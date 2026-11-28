@@ -3,175 +3,10 @@ title: "SDK calls"
 description: "Every call you write on a stream or a request: its signature, when to use it, one example and what makes it fail."
 ---
 
-<!--
-  How a page writes tabs: put consecutive fences that share `group=` and give each a `tab="Label"`.
-  The first fence may add `label="..."`, the name the screen reader gives the row. A fence still
-  needs its `sample=`, so every tab is compiled. See src/plugins/remark-tabs.mjs.
-
-  ```kotlin tab="Ktor" group=name sample=ktor-routing
-  ```kotlin tab="Spring WebMVC" group=name sample=spring-controller
--->
-
-One entry per call, in one shape: the signature as declared, when to use it, one example, what
-makes it fail, and where the guide goes on. Every example is compiled with the site, so a renamed
-call breaks the build.
-
-Calls on a stream (`patchElements` to `comment`) run inside `respondDatastar` on Ktor and
-`datastarStream` on Spring WebMVC. WebFlux has no stream object; its calls are the events at
-[the end of the page](#in-webflux).
-
-## Opening a response
-
-### respondDatastar
-
-```kotlin sample=none
-suspend fun ApplicationCall.respondDatastar(
-    authorisation: StreamAuthorisation? = null,
-    heartbeat: Duration? = streamlord.heartbeat,
-    block: suspend DatastarStream.() -> Unit,
-)
-suspend fun ApplicationCall.respondDatastar(events: Flow<DatastarEvent>, authorisation: StreamAuthorisation? = null, heartbeat: Duration? = streamlord.heartbeat)
-suspend fun ApplicationCall.respondDatastar(response: DatastarResponse)
-```
-
-**Use it when** a Ktor route answers with one frame or many. The `200` goes out as the block starts.
-
-```kotlin sample=ktor-routing
-get("/gate") {
-    call.respondDatastar {
-        patchElements("""<p id="gate">Gorvek opens the gate</p>""")
-    }
-}
-```
-
-**Watch out:** read signals and set sessions before it; inside the block a `413` can no longer
-be sent. **More:** [Ktor, one-shot streams](/ktor/#one-shot-streams).
-
-### datastarStream
-
-```kotlin sample=none
-fun HttpServletResponse.datastarStream(
-    streamlord: Streamlord = Streamlord.Default,
-    request: HttpServletRequest? = null,
-    authorisation: StreamAuthorisation? = null,
-    timeout: Duration? = null,
-    executor: AsyncTaskExecutor? = null,
-    heartbeat: Duration? = streamlord.heartbeat,
-    block: suspend DatastarStream.() -> Unit,
-): StreamingResponseBody
-fun HttpServletResponse.datastarStream(events: Flow<DatastarEvent>, streamlord: Streamlord = Streamlord.Default, /* the same options */): StreamingResponseBody
-```
-
-**Use it when** a Spring WebMVC handler answers with a stream. Return what it gives you.
-
-```kotlin sample=spring-controller
-@RestController
-class GateStreamController(private val streamlord: Streamlord) {
-    @GetMapping("/gate")
-    fun gate(response: HttpServletResponse) =
-        response.datastarStream(streamlord) {
-            patchElements("""<p id="gate">Merigall bars the gate</p>""")
-        }
-}
-```
-
-**Watch out:** take the bean through the constructor, never as a handler parameter, and call it
-before anything writes to the response. **More:** [Spring WebMVC](/spring-webmvc/#streaming-from-a-controller).
-
-### asDatastarResponse
-
-```kotlin sample=none
-fun Flow<DatastarEvent>.asDatastarResponse(
-    streamlord: Streamlord = Streamlord.Default,
-): ResponseEntity<Flow<ServerSentEvent<String>>>
-```
-
-**Use it when** a WebFlux handler returns a flow of events.
-
-```kotlin sample=spring
-@GetMapping("/gate")
-fun gate(): ResponseEntity<Flow<ServerSentEvent<String>>> =
-    flowOf(PatchElements("""<p id="gate">Gorvek opens the gate</p>""")).asDatastarResponse()
-```
-
-**Watch out:** a bare flow gets the content type and none of the proxy headers; return this instead.
-**More:** [Spring WebFlux](/spring-webflux/).
-
-### respondElements
-
-```kotlin sample=none
-suspend fun ApplicationCall.respondElements(
-    elements: String,   // or Html
-    selector: String? = null,
-    mode: ElementPatchMode = ElementPatchMode.DEFAULT,
-    namespace: ElementNamespace = ElementNamespace.DEFAULT,
-    useViewTransition: Boolean = false,
-    viewTransitionSelector: String? = null,
-)
-```
-
-**Use it when** the answer is one patch and no stream is needed. On Spring that is `datastarElements`.
-
-```kotlin tab="Ktor" group=elements label="Framework" sample=ktor-routing
-get("/gate") {
-    call.respondElements("""<p id="gate">Gorvek opens the gate</p>""")
-}
-```
-
-```kotlin tab="Spring" group=elements sample=spring
-@GetMapping("/gate")
-fun gate(): ResponseEntity<String> =
-    datastarElements("""<p id="gate">Gorvek opens the gate</p>""")
-```
-
-**Watch out:** always `200`, because Datastar's client reads the body of no other status; the
-Spring form is `datastarElements(elements, selector, mode, namespace, useViewTransition,
-viewTransitionSelector, streamlord)`. **More:** [Ktor, no stream at all](/ktor/#no-stream-at-all).
-
-### respondSignals
-
-```kotlin sample=none
-suspend fun ApplicationCall.respondSignals(signals: String, onlyIfMissing: Boolean = false)
-suspend inline fun <reified T> ApplicationCall.respondSignals(value: T, onlyIfMissing: Boolean = false)
-```
-
-**Use it when** the answer sets signals and holds no elements. On Spring that is `datastarSignals`.
-
-```kotlin tab="Ktor" group=signalsanswer label="Framework" sample=ktor-routing
-get("/health") {
-    call.respondSignals(mapOf("health" to 80))
-}
-```
-
-```kotlin tab="Spring" group=signalsanswer sample=spring
-@GetMapping("/health")
-fun health(): ResponseEntity<String> = datastarSignals(mapOf("health" to 80))
-```
-
-**Watch out:** a `null` value removes the signal; a class needs a codec on the instance.
-**More:** [Signals in a plain answer](/signals/#signals-in-a-plain-answer).
-
-### respondScript
-
-```kotlin sample=none
-suspend fun ApplicationCall.respondScript(script: String, attributes: Map<String, String> = emptyMap())
-```
-
-**Use it when** the answer is a script and nothing else. On Spring that is `datastarScript`.
-
-```kotlin tab="Ktor" group=scriptanswer label="Framework" sample=ktor-routing
-get("/horn") {
-    call.respondScript("console.log('Merigall sounds the horn')")
-}
-```
-
-```kotlin tab="Spring" group=scriptanswer sample=spring
-@GetMapping("/horn")
-fun horn(): ResponseEntity<String> = datastarScript("console.log('Merigall sounds the horn')")
-```
-
-**Watch out:** text from a reader never goes into the script as it is; see the link. **More:**
-[Security, no script breakout](/security/#no-script-breakout).
+The calls you make while answering a Datastar request, one entry each: the signature, when to
+use it, an example, and what goes wrong. Calls on a stream run inside the block you pass to
+`respondDatastar` (Ktor) or `datastarStream` (Spring WebMVC). WebFlux has no stream object, so
+its calls are the events at [the end of the page](#in-webflux).
 
 ## On a stream
 
@@ -182,96 +17,106 @@ suspend fun patchElements(
     elements: String,   // or Html
     selector: String? = null,
     mode: ElementPatchMode = ElementPatchMode.DEFAULT,
-    namespace: ElementNamespace = ElementNamespace.DEFAULT,
-    useViewTransition: Boolean = false,
-    viewTransitionSelector: String? = null,
-    eventId: String? = null,
-    retry: Duration? = null,
+    /* more: namespace, useViewTransition, viewTransitionSelector, eventId, retry */
 )
-suspend inline fun DatastarStream.patchElements(selector: String? = null, /* the same options */ block: TagConsumer<*>.() -> Unit)
+// The kotlinx.html form is in streamlord-html:
+// import io.github.markusaugust.streamlord.html.patchElements
+suspend inline fun DatastarStream.patchElements(
+    selector: String? = null,
+    mode: ElementPatchMode = ElementPatchMode.DEFAULT,
+    block: TagConsumer<*>.() -> Unit,
+)
 ```
 
-**Use it when** the page should show new or changed HTML. The `selector` says where, the `mode`
-says how, and the last overload takes the kotlinx.html DSL.
+**Use it when** the page should show new or changed HTML. With no selector, the element replaces
+the one on the page with the same id. Modes: OUTER (the default, spelled `DEFAULT`), INNER,
+REPLACE, PREPEND, APPEND, BEFORE, AFTER, REMOVE.
 
-```kotlin sample=stream
+```kotlin tab="String" group=markup label="Markup style" sample=stream
 patchElements("""<li>Gorvek takes the gate</li>""", selector = "#roll", mode = ElementPatchMode.APPEND)
+```
+
+```kotlin tab="Template" group=markup sample=stream
+patchElements(
+    pebble.render("roll/entry.peb", mapOf("text" to "Gorvek takes the gate")),
+    selector = "#roll",
+    mode = ElementPatchMode.APPEND,
+)
+```
+
+```kotlin tab="kotlinx.html DSL" group=markup sample=stream
 patchElements(selector = "#roll", mode = ElementPatchMode.APPEND) {
-    li { +"Merigall counts the dead" }
+    li { +"Gorvek takes the gate" }
 }
 ```
 
-**Fails when** a mode other than the default or `REPLACE` has no selector:
-`DatastarEventValidationException`. **More:** [the eight patch modes](/protocol/#the-eight-patch-modes).
-
-### removeElements
-
-```kotlin sample=none
-suspend fun removeElements(
-    selector: String,
-    useViewTransition: Boolean = false,
-    viewTransitionSelector: String? = null,
-    eventId: String? = null,
-    retry: Duration? = null,
-)
-```
-
-**Use it when** an element should leave the page. As an event, `PatchElements.remove(selector)`.
-
-```kotlin sample=stream
-removeElements("#quest-7")
-```
-
-**Watch out:** a selector that matches nothing patches nothing, and the client only logs it.
-**More:** [Removing elements](/protocol/#removing-elements).
+**Fails when** a mode other than OUTER or REPLACE has no selector, or the HTML is blank.
+**More:** [the eight patch modes](/protocol/#the-eight-patch-modes).
 
 ### patchSignals
 
 ```kotlin sample=none
-suspend fun patchSignals(signals: String, onlyIfMissing: Boolean = false, eventId: String? = null, retry: Duration? = null)
-suspend fun patchSignals(vararg signals: Pair<String, Any?>, onlyIfMissing: Boolean = false, eventId: String? = null, retry: Duration? = null)
-suspend inline fun <reified T> DatastarStream.patchSignals(value: T, onlyIfMissing: Boolean = false, eventId: String? = null, retry: Duration? = null)
+suspend fun patchSignals(signals: String, onlyIfMissing: Boolean = false /* more */)
+suspend fun patchSignals(
+    vararg signals: Pair<String, Any?>,
+    onlyIfMissing: Boolean = false,
+)
+suspend inline fun <reified T> DatastarStream.patchSignals(value: T /* more */)
 ```
 
 **Use it when** the server sets what the page's signals hold. Pairs are the short form, JSON text
-the raw one, and a value goes through the codec.
+the raw one, and a class is written by your codec. `onlyIfMissing` sets only the signals the page
+does not have yet.
 
 ```kotlin sample=stream
-patchSignals("health" to 80, "draft" to null)
-patchSignals("""{"hero":"Gorvek"}""", onlyIfMissing = true)
+patchSignals("gorvekHealth" to 80, "draft" to null)
+patchSignals("""{"hero":"Merigall"}""", onlyIfMissing = true)
 ```
 
-**Watch out:** `null` removes a signal, and a name the client cannot hold, such as `__proto__`,
-throws before anything is sent. **More:** [Patching signals back](/signals/#patching-signals-back).
+**Watch out:** `null` removes a signal, and a name with a hyphen in it is refused.
+**More:** [Patching signals back](/signals/#patching-signals-back).
+
+### removeElements
+
+```kotlin sample=none
+suspend fun removeElements(selector: String /* more: useViewTransition, eventId, retry */)
+```
+
+**Use it when** an element should leave the page. As an event it is `PatchElements.remove(selector)`.
+
+```kotlin sample=stream
+removeElements("#sentry-gorvek-slew")
+```
+
+**Watch out:** a selector that matches nothing does nothing; the browser only logs it.
+**More:** [Removing elements](/protocol/#removing-elements).
 
 ### removeSignals
 
 ```kotlin sample=none
-suspend fun removeSignals(vararg names: String, eventId: String? = null, retry: Duration? = null)
+suspend fun removeSignals(vararg names: String /* more: eventId, retry */)
 ```
 
 **Use it when** a signal should be gone, not empty. A dotted name reaches a nested one.
 
 ```kotlin sample=stream
-removeSignals("draft", "form.email")
+removeSignals("merigallDraft", "form.email")
 ```
 
-**Watch out:** a name under another removed name is left out, since the parent takes it with it.
-**More:** [Patching signals back](/signals/#patching-signals-back).
+**Watch out:** a name with a hyphen in it is refused. **More:** [Patching signals back](/signals/#patching-signals-back).
 
 ### executeScript
 
 ```kotlin sample=none
 suspend fun executeScript(
     script: String,
-    autoRemove: Boolean = true,
+    autoRemove: Boolean = true,   // the script tag removes itself after it runs
     attributes: Map<String, String> = emptyMap(),
-    eventId: String? = null,
-    retry: Duration? = null,
+    /* more: eventId, retry */
 )
 ```
 
-**Use it when** nothing else says it: `redirect`, `replaceUrl` and `pushUrl` are this call with the
+**Use it when** nothing else fits. `redirect`, `replaceUrl` and `pushUrl` are this call with the
 script written for you.
 
 ```kotlin sample=stream
@@ -279,8 +124,8 @@ val hero = "Gorvek of Bonereach"
 executeScript("document.title = ${JsonWriter.writeString(hero)}")
 ```
 
-**Fails when** the script is empty or an attribute name is refused. Quote any text from outside
-with `JsonWriter.writeString`. **More:** [Security, no script breakout](/security/#no-script-breakout).
+**Fails when** the script is blank or an attribute name is refused. Put text from outside in
+through `JsonWriter.writeString`, as above. **More:** [Security](/security/#no-script-breakout).
 
 ### redirect
 
@@ -291,12 +136,11 @@ suspend fun redirect(url: String)
 **Use it when** the browser should load another page, as after a login.
 
 ```kotlin sample=stream
-redirect("/halls/bonereach")
+redirect("/halls/gorvek")
 ```
 
-**Fails when** the URL is neither relative nor `http`, `https`, `mailto` or `tel`:
-`IllegalArgumentException`, so `javascript:` never reaches a page. **More:**
-[Live views](/live-views/#the-address-bar-belongs-to-the-server).
+**Fails when** the URL is not relative or `http`, `https`, `mailto` or `tel`, so a `javascript:`
+URL never reaches the page. **More:** [Live views](/live-views/#the-address-bar-belongs-to-the-server).
 
 ### replaceUrl
 
@@ -304,15 +148,15 @@ redirect("/halls/bonereach")
 suspend fun replaceUrl(url: String)
 ```
 
-**Use it when** the address bar should name the state the server just rendered, and the back
-button should not fill up with it.
+**Use it when** the address bar should name what the server just rendered, without adding a
+history entry.
 
 ```kotlin sample=stream
 replaceUrl("/search?q=merigall")
 ```
 
-**Watch out:** the browser refuses an address on another origin, and the page is not reloaded.
-**More:** [The address bar belongs to the server](/live-views/#the-address-bar-belongs-to-the-server).
+**Watch out:** the browser refuses a URL on another origin. **More:**
+[The address bar belongs to the server](/live-views/#the-address-bar-belongs-to-the-server).
 
 ### pushUrl
 
@@ -323,11 +167,19 @@ suspend fun pushUrl(url: String)
 **Use it when** a step should be a history entry the reader can go back from.
 
 ```kotlin sample=stream
-pushUrl("/quests/7")
+pushUrl("/quests/gorvek")
 ```
 
-**Watch out:** Back fires `popstate` on `window` and loads nothing; the page asks the server for
-the earlier view. **More:** [The address bar belongs to the server](/live-views/#the-address-bar-belongs-to-the-server).
+**Watch out:** Back changes the address without loading anything, so the page asks the server for
+the earlier view:
+
+```kotlin sample=html
+div {
+    dataOn("popstate", "@get(location.pathname + location.search)") { window = true }
+}
+```
+
+**More:** [The address bar belongs to the server](/live-views/#the-address-bar-belongs-to-the-server).
 
 ### send
 
@@ -338,10 +190,10 @@ suspend fun send(event: DatastarEvent)
 **Use it when** you already hold an event, built by a function that knows no framework.
 
 ```kotlin sample=stream
-send(PatchSignals("""{"health":80}"""))
+send(PatchSignals("""{"gorvekHealth":80}"""))
 ```
 
-**Fails when** the event is refused by the guard, with the stream already open.
+**Watch out:** the stream is already open, so an event refused here cuts it short.
 **More:** [Ktor, events you already hold](/ktor/#events-you-already-hold).
 
 ### sendAll
@@ -353,11 +205,11 @@ suspend fun sendAll(events: Flow<DatastarEvent>)
 **Use it when** the events come as a flow and each should go out as it arrives.
 
 ```kotlin sample=stream
-sendAll(flowOf(PatchElements("""<p id="gate">Open</p>"""), PatchSignals("""{"health":80}""")))
+sendAll(flowOf(PatchElements("""<p id="gate">Merigall bars it</p>"""), PatchSignals("""{"gorvekHealth":80}""")))
 ```
 
-**Watch out:** it returns when the flow completes; a flow that never does keeps the stream open.
-**More:** [Spring WebMVC, a flow as the response](/spring-webmvc/#a-flow-as-the-response).
+**Watch out:** it returns when the flow ends; a flow that never ends keeps the stream open.
+**More:** [Ktor, events you already hold](/ktor/#events-you-already-hold).
 
 ### sendLatest
 
@@ -365,23 +217,22 @@ sendAll(flowOf(PatchElements("""<p id="gate">Open</p>"""), PatchSignals("""{"hea
 suspend fun <S> sendLatest(
     states: Flow<S>,
     minInterval: Duration = Duration.ZERO,
-    resumeFrom: String? = null,
+    /* more: resumeFrom, the id a reconnecting browser last saw */
     render: suspend (S) -> List<DatastarEvent>,
 )
 ```
 
-**Use it when** a view should follow a state: it renders the newest state, at most once per
-`minInterval`, and sends nothing when the bytes match the last send.
+**Use it when** a view should follow a state. It draws the newest state, at most once per
+`minInterval`, and sends nothing when the drawing would be the one the reader already has.
 
 ```kotlin sample=stream
 val health = MutableStateFlow(80)
 sendLatest(health, minInterval = 50.milliseconds) { hp ->
-    listOf(PatchElements("""<p id="health">Gorvek has $hp</p>""", selector = "#health"))
+    listOf(PatchElements("""<p id="health">Gorvek has $hp</p>"""))
 }
 ```
 
-**Watch out:** `minInterval` must be zero or a finite positive duration. **More:**
-[Live views](/live-views/).
+**Fails when** `minInterval` is negative or infinite. **More:** [Live views](/live-views/).
 
 ### comment
 
@@ -389,15 +240,14 @@ sendLatest(health, minInterval = 50.milliseconds) { hp ->
 suspend fun comment(text: String = "keep-alive")
 ```
 
-**Use it when** a quiet stream needs a sign of life for a proxy. The plugin or bean sends one by
-itself every `heartbeat`.
+**Use it when** a quiet stream needs a sign of life for what sits between server and browser.
+After `heartbeat` of silence one is sent for you; WebFlux sends none.
 
 ```kotlin sample=stream
 comment("Merigall still watches")
 ```
 
-**Watch out:** the client ignores it; it is for what sits between. **More:**
-[Heartbeats](/operations/#heartbeats).
+**Watch out:** the browser ignores it. **More:** [Heartbeats](/operations/#heartbeats).
 
 ## On a request
 
@@ -405,18 +255,18 @@ comment("Merigall still watches")
 
 ```kotlin sample=none
 suspend fun ApplicationCall.readSignals(): Signals
-suspend inline fun <reified T : Any> ApplicationCall.readSignals(): T?
-fun HttpServletRequest.readSignals(streamlord: Streamlord = Streamlord.Default): Signals   // and readSignals<T>(streamlord): T?
-suspend fun ServerWebExchange.readSignals(streamlord: Streamlord = Streamlord.Default): Signals   // and readSignals<T>(streamlord): T?
+fun HttpServletRequest.readSignals(streamlord: Streamlord = Streamlord.Default): Signals
+suspend fun ServerWebExchange.readSignals(
+    streamlord: Streamlord = Streamlord.Default,
+): Signals
 ```
 
-**Use it when** a handler needs what the page sent. Without a codec you read by name; with one,
-`readSignals<T>()` fills your class and gives `null` when no signals came.
+**Use it when** a handler needs what the page sent and you have no class for it. You read by
+name, and a name that was never set gives `null`.
 
 ```kotlin tab="Ktor" group=read label="Framework" sample=ktor-routing
 post("/rest") {
     val hero = call.readSignals().string("hero") ?: "Gorvek"
-    val search = call.readSignals<SearchSignals>()
 }
 ```
 
@@ -424,97 +274,148 @@ post("/rest") {
 @RestController
 class ReadSignalsMvcController(private val streamlord: Streamlord) {
     @PostMapping("/rest")
-    fun rest(request: HttpServletRequest): String {
-        val hero = request.readSignals(streamlord).string("hero") ?: "Gorvek"
-        val search = request.readSignals<SearchSignals>(streamlord)
-        return hero + search?.query
-    }
+    fun rest(request: HttpServletRequest): String =
+        request.readSignals(streamlord).string("hero") ?: "Gorvek"
 }
 ```
 
-```kotlin tab="Spring WebFlux" group=read sample=spring
-@PostMapping("/rest")
-suspend fun rest(exchange: ServerWebExchange): String {
-    val hero = exchange.readSignals().string("hero") ?: "Gorvek"
-    val search = exchange.readSignals<SearchSignals>()
-    return hero + search?.query
+```kotlin tab="Spring WebFlux" group=read sample=spring-controller
+@RestController
+class ReadSignalsFluxController(private val streamlord: Streamlord) {
+    @PostMapping("/rest")
+    suspend fun rest(exchange: org.springframework.web.server.ServerWebExchange): String =
+        exchange.readSignals(streamlord).string("hero") ?: "Gorvek"
 }
 ```
 
-**Fails when** the body is not `application/json` (`SignalsMediaTypeException`), is over the limit
-(`SignalsTooLargeException`) or the codec cannot read it (`SignalsDecodeException`). Read before
-the stream opens, so each can still be a status. **More:** [Signals, without a codec](/signals/#without-a-codec).
+**Fails when** the JSON is malformed, or the request is read a second time: the body can be
+read once. **More:** [Signals](/signals/#without-a-codec) has the other refusals.
+
+### readSignals with a class
+
+```kotlin sample=none
+suspend inline fun <reified T : Any> ApplicationCall.readSignals(): T?
+inline fun <reified T : Any> HttpServletRequest.readSignals(streamlord: Streamlord): T?
+suspend inline fun <reified T : Any> ServerWebExchange.readSignals(
+    streamlord: Streamlord,
+): T?
+```
+
+**Use it when** the signals have a shape worth naming. The codec you configured fills your class,
+and the result is `null` when the request carried no signals.
+
+```kotlin tab="Ktor" group=readclass label="Framework" sample=ktor-routing
+post("/search") {
+    val search = call.readSignals<SearchSignals>()
+}
+```
+
+```kotlin tab="Spring WebMVC" group=readclass sample=spring-controller
+@RestController
+class ReadClassMvcController(private val streamlord: Streamlord) {
+    @PostMapping("/search")
+    fun search(request: HttpServletRequest): String? =
+        request.readSignals<SearchSignals>(streamlord)?.query
+}
+```
+
+```kotlin tab="Spring WebFlux" group=readclass sample=spring-controller
+@RestController
+class ReadClassFluxController(private val streamlord: Streamlord) {
+    @PostMapping("/search")
+    suspend fun search(exchange: org.springframework.web.server.ServerWebExchange): String? =
+        exchange.readSignals<SearchSignals>(streamlord)?.query
+}
+```
+
+**Fails when** no codec is configured: the built-in one cannot build a class and the request ends
+in a `500`. **More:** [Signals, with a codec](/signals/#with-a-codec).
 
 ### readSignalsOr
 
 ```kotlin sample=none
 suspend inline fun <reified T : Any> ApplicationCall.readSignalsOr(default: T): T
-inline fun <reified T : Any> HttpServletRequest.readSignalsOr(default: T, streamlord: Streamlord = Streamlord.Default): T
-suspend inline fun <reified T : Any> ServerWebExchange.readSignalsOr(default: T, streamlord: Streamlord = Streamlord.Default): T
+inline fun <reified T : Any> HttpServletRequest.readSignalsOr(
+    default: T,
+    streamlord: Streamlord,
+): T
+suspend inline fun <reified T : Any> ServerWebExchange.readSignalsOr(
+    default: T,
+    streamlord: Streamlord,
+): T
 ```
 
-**Use it when** a missing set of signals should be your class with its defaults. It is
-`readSignals<T>() ?: default`, and it needs a codec.
+**Use it when** a request with no signals should give your class with its defaults. It is
+`readSignals<T>() ?: default`.
 
 ```kotlin tab="Ktor" group=reador label="Framework" sample=ktor-routing
 post("/search") {
-    val signals = call.readSignalsOr(SearchSignals())
-    call.respondText(signals.query)
+    val search = call.readSignalsOr(SearchSignals(query = "Merigall"))
 }
 ```
 
 ```kotlin tab="Spring WebMVC" group=reador sample=spring-controller
 @RestController
-class ReadSignalsOrMvcController(private val streamlord: Streamlord) {
+class ReadOrMvcController(private val streamlord: Streamlord) {
     @PostMapping("/search")
     fun search(request: HttpServletRequest): String =
-        request.readSignalsOr(SearchSignals(), streamlord).query
+        request.readSignalsOr(SearchSignals(query = "Merigall"), streamlord).query
 }
 ```
 
 ```kotlin tab="Spring WebFlux" group=reador sample=spring-controller
 @RestController
-class ReadSignalsOrFluxController(private val streamlord: Streamlord) {
+class ReadOrFluxController(private val streamlord: Streamlord) {
     @PostMapping("/search")
     suspend fun search(exchange: org.springframework.web.server.ServerWebExchange): String =
-        exchange.readSignalsOr(SearchSignals(), streamlord).query
+        exchange.readSignalsOr(SearchSignals(query = "Merigall"), streamlord).query
 }
 ```
 
-**Fails when** `readSignals` does, and the codec on the instance is the built-in one, which cannot
-build a class. **More:** [Signals, with a codec](/signals/#with-a-codec).
+**Fails when** signals arrived and the codec cannot read them into the class; with none, the
+default returns, even on the built-in codec. **More:** [Signals](/signals/#with-a-codec).
 
 ### readSignalsJson
 
 ```kotlin sample=none
 suspend fun ApplicationCall.readSignalsJson(): String?
-fun HttpServletRequest.readSignalsJson(streamlord: Streamlord = Streamlord.Default): String?
-suspend fun ServerWebExchange.readSignalsJson(streamlord: Streamlord = Streamlord.Default): String?
+fun HttpServletRequest.readSignalsJson(
+    streamlord: Streamlord = Streamlord.Default,
+): String?
+suspend fun ServerWebExchange.readSignalsJson(
+    streamlord: Streamlord = Streamlord.Default,
+): String?
 ```
 
-**Use it when** you want the raw JSON the page sent, to log it or to pass it on.
+**Use it when** you want the raw JSON the page sent, to log it or pass it on. It is `null` when
+the request carried none.
 
 ```kotlin tab="Ktor" group=readjson label="Framework" sample=ktor-routing
-post("/echo") {
-    call.respondText(call.readSignalsJson() ?: "{}")
+post("/scroll") {
+    call.respondText(call.readSignalsJson() ?: """{"hero":"Gorvek"}""")
 }
 ```
 
 ```kotlin tab="Spring WebMVC" group=readjson sample=spring-controller
 @RestController
 class ReadJsonMvcController(private val streamlord: Streamlord) {
-    @PostMapping("/echo")
-    fun echo(request: HttpServletRequest): String = request.readSignalsJson(streamlord) ?: "{}"
+    @PostMapping("/scroll")
+    fun scroll(request: HttpServletRequest): String =
+        request.readSignalsJson(streamlord) ?: """{"hero":"Gorvek"}"""
 }
 ```
 
-```kotlin tab="Spring WebFlux" group=readjson sample=spring
-@PostMapping("/echo")
-suspend fun echo(exchange: ServerWebExchange): String = exchange.readSignalsJson() ?: "{}"
+```kotlin tab="Spring WebFlux" group=readjson sample=spring-controller
+@RestController
+class ReadJsonFluxController(private val streamlord: Streamlord) {
+    @PostMapping("/scroll")
+    suspend fun scroll(exchange: org.springframework.web.server.ServerWebExchange): String =
+        exchange.readSignalsJson(streamlord) ?: """{"hero":"Gorvek"}"""
+}
 ```
 
-**Fails when** the body is too large or not declared `application/json`; it gives `null`
-when the request carried none. **More:** [Signals, the size limit](/signals/#the-size-limit).
+**Fails when** the body is over the size limit or not declared `application/json`.
+**More:** [Signals, the size limit](/signals/#the-size-limit).
 
 ### isDatastarRequest
 
@@ -528,31 +429,236 @@ val ServerWebExchange.isDatastarRequest: Boolean
 
 ```kotlin tab="Ktor" group=isdatastar label="Framework" sample=ktor-routing
 get("/gate") {
-    if (call.isDatastarRequest) call.respondElements("""<p id="gate">Open</p>""")
-    else call.respondText("<h1>The gate</h1>", ContentType.Text.Html)
+    if (call.isDatastarRequest) call.respondElements("""<p id="gate">Gorvek opens the gate</p>""")
+    else call.respondText("<h1>Gorvek's gate</h1>", ContentType.Text.Html)
 }
 ```
 
-```kotlin tab="Spring WebMVC" group=isdatastar sample=spring
-@GetMapping("/gate")
-fun gate(request: HttpServletRequest): ResponseEntity<String> =
-    if (request.isDatastarRequest) datastarElements("""<p id="gate">Open</p>""")
-    else ResponseEntity.ok("<h1>The gate</h1>")
+```kotlin tab="Spring WebMVC" group=isdatastar sample=spring-controller
+@RestController
+class GateMvcController(private val streamlord: Streamlord) {
+    @GetMapping("/gate")
+    fun gate(request: HttpServletRequest): ResponseEntity<String> =
+        if (request.isDatastarRequest) {
+            datastarElements("""<p id="gate">Gorvek opens the gate</p>""", streamlord = streamlord)
+        } else {
+            ResponseEntity.ok("<h1>Gorvek's gate</h1>")
+        }
+}
 ```
 
-```kotlin tab="Spring WebFlux" group=isdatastar sample=spring
-@GetMapping("/gate")
-fun gate(exchange: ServerWebExchange): ResponseEntity<String> =
-    if (exchange.isDatastarRequest) datastarElements("""<p id="gate">Open</p>""")
-    else ResponseEntity.ok("<h1>The gate</h1>")
+```kotlin tab="Spring WebFlux" group=isdatastar sample=spring-controller
+@RestController
+class GateFluxController(private val streamlord: Streamlord) {
+    @GetMapping("/gate")
+    fun gate(exchange: org.springframework.web.server.ServerWebExchange): ResponseEntity<String> =
+        if (exchange.isDatastarRequest) {
+            datastarElements("""<p id="gate">Gorvek opens the gate</p>""", streamlord = streamlord)
+        } else {
+            ResponseEntity.ok("<h1>Gorvek's gate</h1>")
+        }
+}
 ```
 
-**Watch out:** the header is the client's to send, so it chooses a shape, never grants anything.
+**Watch out:** any client can send the header, so use it to pick a shape, not to trust a caller.
 **More:** [Live views](/live-views/#the-address-bar-belongs-to-the-server).
+
+## Opening a response
+
+### Open a stream
+
+```kotlin sample=none
+// Ktor
+suspend fun ApplicationCall.respondDatastar(
+    authorisation: StreamAuthorisation? = null,
+    heartbeat: Duration? = streamlord.heartbeat,
+    block: suspend DatastarStream.() -> Unit,
+)
+// Spring WebMVC, returns StreamingResponseBody
+fun HttpServletResponse.datastarStream(
+    streamlord: Streamlord = Streamlord.Default,
+    /* more: request, authorisation, timeout, executor, heartbeat */
+    block: suspend DatastarStream.() -> Unit,
+)
+// Spring WebFlux
+fun Flow<DatastarEvent>.asDatastarResponse(streamlord: Streamlord = Streamlord.Default)
+```
+
+**Use it when** a route answers with one frame or many. Ktor and WebMVC give you the stream to
+call; WebFlux takes a flow of events. `respondDatastar` and `datastarStream` also take a flow.
+
+```kotlin tab="Ktor" group=open label="Framework" sample=ktor-routing
+get("/gate") {
+    call.respondDatastar {
+        patchElements("""<p id="gate">Gorvek opens the gate</p>""")
+    }
+}
+```
+
+```kotlin tab="Spring WebMVC" group=open sample=spring-controller
+@RestController
+class OpenMvcController(private val streamlord: Streamlord) {
+    @GetMapping("/gate")
+    fun gate(response: HttpServletResponse) =
+        response.datastarStream(streamlord) {
+            patchElements("""<p id="gate">Gorvek opens the gate</p>""")
+        }
+}
+```
+
+```kotlin tab="Spring WebFlux" group=open sample=spring-controller
+@RestController
+class OpenFluxController(private val streamlord: Streamlord) {
+    @GetMapping("/gate")
+    fun gate(): ResponseEntity<Flow<ServerSentEvent<String>>> =
+        flowOf(PatchElements("""<p id="gate">Gorvek opens the gate</p>"""))
+            .asDatastarResponse(streamlord)
+}
+```
+
+**Fails when** `heartbeat` is not positive or the response has already been sent; `datastarStream`
+also when `timeout` or `executor` is given with no request Spring is handling. Read signals
+first: once a stream is open its status is sent. `asDatastarResponse` also works from WebMVC but
+sends no heartbeat, no gzip and no `authorisation` check. **More:**
+[Ktor](/ktor/#one-shot-streams), [Spring WebMVC](/spring-webmvc/#streaming-from-a-controller),
+[Spring WebFlux](/spring-webflux/).
+
+## One-shot answers
+
+These answer with one patch and open no stream. The status is always `200`.
+
+### Answer with elements
+
+```kotlin sample=none
+suspend fun ApplicationCall.respondElements(
+    elements: String,   // or Html
+    selector: String? = null,
+    mode: ElementPatchMode = ElementPatchMode.DEFAULT,
+    /* more: namespace, useViewTransition, viewTransitionSelector */
+)
+fun datastarElements(
+    elements: String,
+    selector: String? = null,
+    /* more: mode, namespace, ... */
+    streamlord: Streamlord = Streamlord.Default,
+): ResponseEntity<String>
+```
+
+**Use it when** the whole answer is one patch. `respondElements` is Ktor, `datastarElements` is
+Spring.
+
+```kotlin tab="Ktor" group=answerelements label="Framework" sample=ktor-routing
+get("/gate") {
+    call.respondElements("""<p id="gate">Merigall bars the gate</p>""")
+}
+```
+
+```kotlin tab="Spring WebMVC" group=answerelements sample=spring-controller
+@RestController
+class ElementsMvcController(private val streamlord: Streamlord) {
+    @GetMapping("/gate")
+    fun gate(): ResponseEntity<String> =
+        datastarElements("""<p id="gate">Merigall bars the gate</p>""", streamlord = streamlord)
+}
+```
+
+```kotlin tab="Spring WebFlux" group=answerelements sample=spring-controller
+@RestController
+class ElementsFluxController(private val streamlord: Streamlord) {
+    @GetMapping("/gate")
+    fun gate(): ResponseEntity<String> =
+        datastarElements("""<p id="gate">Merigall bars the gate</p>""", streamlord = streamlord)
+}
+```
+
+**Fails when** the patch would fail on a stream: a mode other than OUTER or REPLACE needs a
+selector. **More:** [Ktor, no stream at all](/ktor/#no-stream-at-all).
+
+### Answer with signals
+
+```kotlin sample=none
+suspend fun ApplicationCall.respondSignals(
+    signals: String,
+    onlyIfMissing: Boolean = false,
+)
+suspend inline fun <reified T> ApplicationCall.respondSignals(value: T /* more */)
+fun datastarSignals(
+    signals: String,
+    onlyIfMissing: Boolean = false,
+): ResponseEntity<String>
+inline fun <reified T> datastarSignals(
+    value: T,
+    onlyIfMissing: Boolean = false,
+    streamlord: Streamlord,
+)
+```
+
+**Use it when** the answer only sets signals. The text form takes JSON and no `streamlord`; the
+typed form encodes with the codec of the instance you pass.
+
+```kotlin tab="Ktor" group=answersignals label="Framework" sample=ktor-routing
+get("/health") {
+    call.respondSignals(mapOf("gorvekHealth" to 80))
+}
+```
+
+```kotlin tab="Spring WebMVC" group=answersignals sample=spring-controller
+@RestController
+class SignalsMvcController(private val streamlord: Streamlord) {
+    @GetMapping("/health")
+    fun health(): ResponseEntity<String> =
+        datastarSignals(mapOf("gorvekHealth" to 80), streamlord = streamlord)
+}
+```
+
+```kotlin tab="Spring WebFlux" group=answersignals sample=spring-controller
+@RestController
+class SignalsFluxController(private val streamlord: Streamlord) {
+    @GetMapping("/health")
+    fun health(): ResponseEntity<String> =
+        datastarSignals(mapOf("gorvekHealth" to 80), streamlord = streamlord)
+}
+```
+
+**Watch out:** `null` removes a signal. **More:** [Signals in a plain answer](/signals/#signals-in-a-plain-answer).
+
+### Answer with a script
+
+```kotlin sample=none
+suspend fun ApplicationCall.respondScript(
+    script: String,
+    attributes: Map<String, String> = emptyMap(),
+)
+fun datastarScript(
+    script: String,
+    attributes: Map<String, String> = emptyMap(),
+): ResponseEntity<String>
+```
+
+**Use it when** the answer is a script and nothing else. Neither form takes a `streamlord`.
+
+```kotlin tab="Ktor" group=answerscript label="Framework" sample=ktor-routing
+get("/horn") {
+    call.respondScript("console.log('Merigall sounds the horn')")
+}
+```
+
+```kotlin tab="Spring WebMVC" group=answerscript sample=spring
+@GetMapping("/horn")
+fun horn(): ResponseEntity<String> = datastarScript("console.log('Merigall sounds the horn')")
+```
+
+```kotlin tab="Spring WebFlux" group=answerscript sample=spring
+@GetMapping("/horn")
+fun horn(): ResponseEntity<String> = datastarScript("console.log('Merigall sounds the horn')")
+```
+
+**Watch out:** text from a reader must not go into the script as it is. **More:**
+[Security](/security/#no-script-breakout).
 
 ## In WebFlux
 
-A flow carries the events these calls send. Each call has an event of the same name:
+A flow carries the events that the stream calls send. Each call has an event:
 
 | On a stream | As an event |
 | --- | --- |
@@ -563,12 +669,49 @@ A flow carries the events these calls send. Each call has an event of the same n
 | `executeScript(script)` | `ExecuteScript(script)` |
 | `redirect`, `replaceUrl`, `pushUrl` | `ExecuteScript.redirect`, `.replaceUrl`, `.pushUrl` |
 
-```kotlin sample=spring
-@GetMapping("/gate")
-fun gate(): ResponseEntity<Flow<ServerSentEvent<String>>> =
-    flowOf(
-        PatchElements("""<p id="gate">Gorvek opens the gate</p>"""),
-        PatchElements.remove("#sentry"),
-        ExecuteScript.redirect("/halls/bonereach"),
-    ).asDatastarResponse()
+### asServerSentEvents
+
+```kotlin sample=none
+fun Flow<DatastarEvent>.asServerSentEvents(
+    streamlord: Streamlord = Streamlord.Default,
+): Flow<ServerSentEvent<String>>
 ```
+
+**Use it when** you build the `ResponseEntity` yourself. `asDatastarResponse` is this plus the
+content type and headers.
+
+```kotlin sample=spring-controller
+@RestController
+class BareFluxController(private val streamlord: Streamlord) {
+    @GetMapping("/gate", produces = ["text/event-stream"])
+    fun gate(): Flow<ServerSentEvent<String>> =
+        flowOf(PatchElements.remove("#sentry"), ExecuteScript.redirect("/halls/gorvek"))
+            .asServerSentEvents(streamlord)
+}
+```
+
+**Watch out:** a bare flow gets the content type and none of the headers that keep a proxy from
+holding events back. **More:** [Spring WebFlux](/spring-webflux/).
+
+### toResponseEntity
+
+```kotlin sample=none
+fun DatastarResponse.toResponseEntity(
+    streamlord: Streamlord = Streamlord.Default,
+): ResponseEntity<String>
+```
+
+**Use it when** you hold a `DatastarResponse` and want it as a Spring answer; `datastarElements`
+and its kin build one for you.
+
+```kotlin sample=spring-controller
+@RestController
+class ResponseMvcController(private val streamlord: Streamlord) {
+    @GetMapping("/gate")
+    fun gate(): ResponseEntity<String> =
+        ElementsResponse("""<p id="gate">Gorvek opens the gate</p>""").toResponseEntity(streamlord)
+}
+```
+
+**Watch out:** always `200`; the client reads the body of no other status.
+**More:** [Strings](/strings/#on-spring).

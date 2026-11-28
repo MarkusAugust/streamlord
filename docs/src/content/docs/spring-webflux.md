@@ -7,7 +7,7 @@ On the reactive side there is no servlet stream to write into. There is a `Flow`
 Spring knows how to turn `ServerSentEvent` into a response. The adapter's whole job is the step
 between: turning Streamlord's `DatastarEvent` into Spring's `ServerSentEvent`.
 
-Every call this page uses, with its signature and an example, is on [SDK calls](/sdk-calls/).
+The calls you make on a stream or a request are listed in [SDK calls](/sdk-calls/).
 
 ```kotlin sample=spring
 @GetMapping("/counter")
