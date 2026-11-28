@@ -7,62 +7,34 @@ description: "What is planned but not shipped, in the order it will land, and wh
 >
 > Gorvek of Bonereach
 
-Nothing on this page has shipped yet; an item leaves it in the release that delivers it. It is
-written down so you can see what is coming, decide whether to wait for it, and know what to do
-today instead. Nothing here changes an API you already call. Two things reach a build that works
-today, and each says so where it stands: [two artifacts get new names](#new-names-for-the-kotlinxhtml-modules),
-and two new warnings appear in the editors, which a
-[strict check](/editors/#a-stricter-check) fails on. A third, the [compiler plugin](#a-compiler-plugin-for-unmarked-values), reaches only a build
-that adds it.
+Nothing on this page has shipped yet. An item leaves the page in the release that delivers it.
+Nothing here changes an API you already call, except where an item says so. The order is the order
+of the work, and nothing has a date.
 
 | Order | Planned | What you do today |
 |---|---|---|
 | 1 | [The check for your build, in one line](#the-check-for-your-build-in-one-line) | the test that calls `analyzeProject` |
-| 2 | [A command and the rules, for coding agents](#a-command-and-the-rules-for-coding-agents) | point the agent at `llms.txt`, and have it and CI run the strict test |
+| 2 | [A command and the rules, for coding agents](#a-command-and-the-rules-for-coding-agents) | point the agent at `llms.txt`, and run the strict test |
 | 3 | [Values from outside, in the DSL](#values-from-outside-in-the-dsl) | keep request data out of expression attributes |
-| 4 | [A compiler plugin for values without their `+`](#a-compiler-plugin-for-unmarked-values) | the strict test, IntelliJ, and `Html` for markup you built |
+| 4 | [A compiler plugin for unmarked values](#a-compiler-plugin-for-unmarked-values) | the strict test, IntelliJ, and `Html` for markup you built |
 | 5 | [New names for the kotlinx.html modules](#new-names-for-the-kotlinxhtml-modules) | nothing |
-| 6 | [The front page](#the-front-page) | read [Write markup](/markup/#a-string) and [The analysis](/editors/#check-the-same-in-ci) |
+| 6 | [The front page](#the-front-page) | read [Write markup](/markup/) and [Editors and CI](/editors/#check-the-same-in-ci) |
 | 7 | [Values from outside, in templates](#values-from-outside-in-templates) | keep the tag out of expression attributes |
-| 8 | [Replay in the Stream Inspector](#replay-in-the-stream-inspector) | watch it arrive live |
-| 9 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the notes on [Values from outside](/values/#where-escaping-is-not-enough) |
+| 8 | [Replay in the Stream Inspector](#replay-in-the-stream-inspector) | watch the stream arrive live |
+| 9 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the three habits in that section |
 | 10 | [Starter templates](#starter-templates) | copy the `demo` module |
-
-The order is the order of the work, and nothing has a date.
 
 ## The check for your build, in one line
 
-The editors catch a mistake as you type, and CI has no editor. The
-[test over your own sources](/editors/#check-the-same-in-ci) closes that, and until now it
-has been five lines you copy: read the folder, keep the failures, assert there are none, format
-them yourself. It read `.kt` files only, so a template or an HTML file was judged in the editor and
-never in the build.
+Built, and shipping in the next release: `Analyzer().checkProject()`, one call that reads every
+Kotlin, HTML and template file under `src/main` and fails with each finding written as a compiler
+writes it. `checkProject(strict = true)` fails on what `failures(strict = true)` keeps.
+`analyzeProject` reads HTML and template files too from then on, so a folder with HTML in it can
+fail where it did not before. `failures()` stays as it is. No Gradle or Maven plugin is planned.
 
-Built, and shipping in the next release: one function in `streamlord-analysis` that reads a
-project's sources and fails with every finding written as a compiler writes them, so the test is
-one call:
-
-```kotlin sample=none
-@Test
-fun `markup holds`() = Analyzer().checkProject()
-```
-
-`checkProject(strict = true)` fails on what
-[`failures(strict = true)`](/editors/#a-stricter-check) keeps. It reads the Kotlin
-sources under `src/main` and the markup beside them, the HTML and template files the editors read,
-each with the rules the editor gives that kind of file. `failures()` stays as it is.
-`analyzeProject` now reads the HTML and template files too, so a folder with HTML in it can fail
-where it did not before. The test and both editors take which files to read, and the rules for
-each kind, from the same place in `streamlord-analysis`, and [the command for
-agents](#a-command-and-the-rules-for-coding-agents) will too. IntelliJ still says more than the others
-where it knows a value's type. No Gradle or Maven plugin is planned;
-[Considered, not prioritised](#considered-not-prioritised) says why. The item leaves this page in
-the release that carries it.
-
-**Until then**, on 0.23.0: write the test with `analyzeProject` on `src/main/kotlin`, and assert
-that `failures()` is empty. `checkProject` reads the templates too; before it ships, walk the
-folder yourself, as [A walk over your own folders](/editors/#check-the-same-in-ci)
-does, and hand each file's text to `analyzeHtml`:
+**Until then**, on 0.23.0: write the test with `analyzeProject` on `src/main/kotlin` and assert
+that `failures()` is empty. For templates, walk the folder yourself and hand each file to
+`analyzeHtml`:
 
 ```kotlin sample=none
 @Test
@@ -84,28 +56,19 @@ fun `no template ships markup the analysis calls an error`() {
 }
 ```
 
-A JTE, FreeMarker, Velocity or Razor file has syntax of its own that the analysis must be told of:
-give `analyzeHtml` a `Source(text, SourceLanguage.HTML, engine = TemplateEngine.JTE)` in place of
-the text.
+For a JTE, FreeMarker, Velocity or Razor file, pass
+`Source(text, SourceLanguage.HTML, engine = TemplateEngine.JTE)` so the analysis knows the syntax.
 
 ## A command and the rules, for coding agents
 
-A coding agent writes the mistakes on this site as readily as a person does, and faster: a `$count`
-that Kotlin fills in where a signal was meant, [the `$` trap](/values/#the-dollar-trap); a value from a
-request written into an expression; a value in an HTML string left without the `+` that
-[marks it for `interpolate`](/values/#markup-you-built-yourself). Telling the agent the rules is advice: a page it may not have read, a skill it may not follow.
-What runs whether the agent chooses it or not is the compiler when it builds, the test when it tests, and CI whatever it does. An agent
-can take a test or a build setting out as easily as it wrote them, so CI, and a person reading the
-change, is where that shows. And an agent told of a mistake as it writes makes fewer of them.
+A coding agent makes the same mistakes as a person, faster. Telling it the rules is advice it may
+not follow; a test and CI run whatever it chooses. Planned, three things:
 
-Planned, three things.
-
-**A command.** `streamlord-analysis` gets an entry point that reads a project as
-[the one-line check](#the-check-for-your-build-in-one-line) does and writes each finding as JSON:
-its code, severity, file, line and column, the message, the link, and the fixes as edits to apply.
-It ends with 0 when nothing fails and 1 when something does, and with `--strict` it fails on what
-`failures(strict = true)` keeps. It is no new artifact: a project that has the analysis for its
-tests runs it with its own build tool, in the module that has the dependency.
+- **A command.** An entry point in `streamlord-analysis` that checks a project as
+  `checkProject` does and writes each finding as JSON: code, severity, file, line, column,
+  message, link, and fixes as edits. It exits with 1 when something fails, and `--strict` fails on
+  what the strict check keeps. It is no new artifact: you run it with your own build tool. Measured
+  with a prototype, it took 0.2 to 1 second on 1 700 to 17 000 lines.
 
 ```sh
 mvn -q exec:java -Dexec.classpathScope=test \
@@ -125,56 +88,35 @@ tasks.register<JavaExec>("checkMarkup") {
 ./gradlew -q checkMarkup --args=--strict
 ```
 
-That is quick enough to run after every edit. **Measured** on a laptop, with an entry point written
-for the measurement, the analysis of 0.23.0, and Kotlin sources of 1 700 and of 17 000 lines, the
-whole command took 193 and 548 ms through `java` with the classpath in hand, 449 and 834 ms through
-Gradle with its daemon running, 690 and 1 002 ms through Maven's `exec:java`, and 1 860 ms through
-Gradle with no daemon on the smaller one.
+- **Feedback as the agent writes.** The documentation will show a hook, as Claude Code calls it,
+  that runs the command after each edit and once more before the agent says it is done. It is
+  feedback, not a stop, since the agent can edit its own settings. Other harnesses can run the
+  same command.
+- **The rules in one file.** A short file beside [`llms.txt`](/llms.txt) with the rules alone:
+  the `$` trap, how a value is marked, where a value must never stand, what throws, and the test
+  that fails a build, with the list of codes made from the analysis.
 
-**Feedback as the agent writes.** A coding agent's harness can run a command of yours at set
-moments, which Claude Code calls a hook. The documentation will show the few lines that run the
-command after each edit and hand the findings to the model, and run it once more before the agent
-says it is done. That is feedback and no stop, since the lines are in a settings file the agent can
-edit. Other harnesses with such a moment take the same command.
+After those, `explain <code>` will print a rule with a wrong and a right form, and `--fix` will
+apply a fix only where there is one right answer. A fix that is a choice of yours, such as wrapping
+a value in `Trusted`, is printed and never applied.
 
-**The rules in one file.** The site already serves [`llms.txt`](/llms.txt), an index of these
-pages, and [`llms-full.txt`](/llms-full.txt), every page of what has shipped in one file, built from the sources of the pages, some 90 000 tokens, more
-than an agent reads before it writes. Planned beside them is a short file of the rules alone,
-linked first from the index: what the `$` trap is, how a value is marked, where a value must never
-stand, what throws at run time, the test that fails a build, and how to read a finding, with the
-list of codes made from the analysis and not by hand.
-
-After those, two more ways to call the command. `explain` with a finding's code prints that rule,
-with a wrong form and the right one. `--fix` applies a fix only where the analysis says there is
-one right answer, a misspelt attribute for one, which is a mark the fixes do not carry today. A fix that is a choice of yours is printed and
-never applied: above all one that wraps a value in
-[`Trusted`](/values/#markup-you-built-yourself), which says the value is safe.
-
-**Until then:** point the agent at [`llms.txt`](/llms.txt). Put the strict test from
-[The analysis](/editors/#a-stricter-check) in the project, tell the agent to run the
-tests before it finishes, and have CI run them whatever the agent does.
+**Until then:** point the agent at [`llms.txt`](/llms.txt), put the
+[strict test](/editors/#a-stricter-check) in the project, tell the agent to run the tests before it
+finishes, and have CI run them whatever the agent does.
 
 ## Values from outside, in the DSL
 
-[`interpolate`](/values/#markup-you-built-yourself) asks where a value landed, which it can only do
-because each value is marked where it stands, or its placeholder left standing in the format. The DSL has no mark: `dataText(expression)` takes a
-`String` and the call itself is the position, so `dataText(userName)` writes whatever `userName`
-holds into an expression the browser runs. Markup written as a string is covered twice, by
-`interpolate` at run time and by the editors. The DSL is covered by advice alone.
+`interpolate` checks a value where it lands. The DSL has no such check: `dataText(userName)` writes
+whatever `userName` holds into an expression the browser runs.
 
-Planned: a diagnostic in `streamlord-analysis`, so it lands in both editors and in the
-[check you run from a test](/editors/#check-the-same-in-ci), for an expression-valued DSL attribute whose argument is
-not a literal, a constant or one of Streamlord's expression helpers: `dataText(userName)`. It is a
-warning with a code of its own. A name may hold an expression you built, `val twice = "\$count *
-2"`, as well as a value from a request, and the text cannot tell the two apart, so `failures()`
-lets it through and only `failures(strict = true)` keeps it. IntelliJ knows the type of a value
-and whether it is a constant, and says nothing where that shows the expression is yours. It
-carries a fix that moves the value into a `data-*` attribute, as below. Nothing in the SDK
-changes.
+Planned: a warning with its own code, in both editors and in the check, for an expression attribute
+in the DSL whose argument is not a literal, a constant or one of Streamlord's helpers. Only the
+strict check fails on it, since the text cannot tell an expression you built from a request's
+value. IntelliJ, which knows types, says nothing where the type shows the expression is yours. It
+comes with a fix that moves the value into a `data-*` attribute.
 
-**Until then:** keep request data out of expression attributes. Put the value in a `data-*`
-attribute of its own, where kotlinx.html escapes it for you, and read it in the expression with
-`el.dataset`:
+**Until then:** keep request data out of expression attributes. Put it in a `data-*` attribute and
+read it with `el.dataset`:
 
 ```kotlin sample=none
 span {
@@ -183,221 +125,111 @@ span {
 }
 ```
 
-When a value really has to reach an expression, patch it into a signal from the server rather than
-writing it into the markup, which is what signals are for.
+When a value has to reach an expression, send it as a signal from the server instead.
 
 ## A compiler plugin for unmarked values
 
-The analysis reads text. It sees that `$name` stands without its `+` in the block of
-`interpolate`, and often cannot see what `name` is: a number, a `String`, markup that was built.
-IntelliJ knows the type of every value and judges by it, and the test in the build does not. So
-the test is milder than the editor, and it runs only when something runs it. The compiler knows
-the types too, and runs on every build.
+The analysis reads text and often cannot tell what a value is. IntelliJ knows the type of every
+value; the build does not. Planned: a Kotlin compiler plugin that gives the build the same
+knowledge for two findings, a `String` without its `+` in `interpolate { }` and a non-constant
+argument to a DSL expression attribute. Each finding is a warning that fails nothing, or an error
+with the plugin's `strict` option. You add it to your build yourself, and nothing changes for a
+build that does not.
 
-Planned: a Kotlin compiler plugin that gives the build what IntelliJ has, for the two findings
-that need types: a `String` that is no constant, written without its `+` in the block of
-`interpolate`, and an argument that is no constant, no literal and none of Streamlord's expression
-helpers, such as `signal("count")`, handed to a DSL attribute that takes an expression:
-`dataText(userName)`. A type tells a `String` from a number, and not your `String` from a
-request's, so the plugin warns of some code that is right, as IntelliJ does, and each finding is a
-warning that fails nothing. With the plugin's `strict` option each is an error. It is a plugin you
-add to a build yourself, and nothing changes for a build that does not.
+It starts with a trial, to learn whether the analysis can run inside the compiler, whether the
+compiler can turn a plugin's warning into an error, and how Maven and Gradle builds add it. What
+the trial finds goes on this page. One cost is known: the compiler gives plugins no stable API, so
+the plugin has to be built for each Kotlin version.
 
-It starts with a trial, because three things are not known and each decides its shape: whether
-the analysis can run inside the compiler and be handed the types, so that the plugin holds no
-rules of its own; whether the compiler's own switches can make a plugin's warning an error, or the
-plugin needs its option for that; and how it is added to a Maven build and to a Gradle build with
-no build plugin of Streamlord's. What the trial finds goes on this page. One cost is known already:
-the Kotlin compiler promises a plugin no stable interface, so the plugin is built for each Kotlin
-version it supports, and has to be brought along when a new one arrives.
-
-**Until then:** the strict test fails on every value without its `+` that the text shows in an
-HTML string, and IntelliJ warns by type as you write. Declare markup you built as `Html`, and the
-editors and the test know that it stands unmarked on purpose. For `dataText(userName)` nothing
-warns yet: [keep request data out of expression attributes](#values-from-outside-in-the-dsl).
+**Until then:** the strict test, IntelliJ's warnings as you type, and `Html` for markup you built.
+For `dataText(userName)`, see [the item above](#values-from-outside-in-the-dsl).
 
 ## New names for the kotlinx.html modules
 
-`streamlord-html` is the support for the kotlinx.html DSL, one of three ways to write markup, and
-its name says it is all of HTML. `streamlord-html-pro` is the same DSL's helpers for Datastar Pro.
-
-Planned: the two get names that say what they are.
+Planned: the two DSL modules get names that say they are for kotlinx.html.
 
 | Today | After |
 |---|---|
 | `io.github.markusaugust.streamlord:streamlord-html` | `io.github.markusaugust.streamlord:streamlord-kotlinx-html` |
 | `io.github.markusaugust.streamlord:streamlord-html-pro` | `io.github.markusaugust.streamlord:streamlord-kotlinx-html-datastar-pro` |
 
-In the release that renames them the old coordinates are published too, as relocations: a build
-that names them at that version resolves to the new ones. After that release only the new names
-are published, so the build changes its two coordinates to go further. Packages and imports do
-not change. It comes early because it only gets dearer.
+In the release that renames them, the old names are published too, and point to the new ones.
+After that release only the new names are published. Packages and imports do not change.
 
-**Until then:** nothing. In the release that renames them, change the two coordinates to those in
-the table.
+**Until then:** nothing. In that release, change the two names in your build.
 
 ## The front page
 
-The front page tells the story of one mistake that compiles and is caught. Its CI panel shows a
-test written by hand, a walk over the files that keeps the errors, from before `analyzeProject`
-existed. And it does not show the block form of `interpolate`, a value written where it stands in
-an HTML string and marked with `+`, at all.
+Planned: the front page's CI panel shows the one-line check, and the block form of `interpolate`
+gets a place of its own, both compiled when the page is built.
 
-Planned: the CI panel shows [the one-line check](#the-check-for-your-build-in-one-line), and the
-block form gets a place of its own, both as code that was compiled the morning the page was built,
-like the rest of it.
-
-**Until then:** [Values from outside](/values/#markup-you-built-yourself) has the block form, and
-[The analysis](/editors/#check-the-same-in-ci) has the test.
+**Until then:** [Values from outside](/values/) and [Editors and CI](/editors/#check-the-same-in-ci).
 
 ## Values from outside, in templates
 
-A template has the DSL's gap in another shape. `data-text="'{{ name }}'"` looks like a safe way to
-show a value and is code injection, as
-[Write markup](/markup/#a-template) measures, and the editors say
-nothing about it: the analysis declines to judge a value that holds template syntax, since it
-cannot know what the engine will put there.
+`data-text="'{{ name }}'"` looks safe and is code injection, and the editors say nothing about it.
+Planned: the DSL's warning for a template tag inside an expression attribute, and silence for the
+safe form, `data-value="{{ name }}"`. It comes after the DSL's because it is harder.
 
-Planned: the DSL's diagnostic for a template tag inside an attribute the catalog marks as taking
-an expression, `data-text="'{{ name }}'"`, with the delimiters the analysis already knows. Silence
-where the tag is the whole value of an ordinary attribute, `data-value="{{ name }}"`, which is the
-form the templates page recommends. That puts the three ways of writing markup on the same
-footing: the compiler never sees a Datastar expression, so the editors and CI read it instead. It
-comes after the DSL's because it is the harder half: the analysis has to say something of a value
-it skips today.
-
-**Until then:** keep the tag out of expression attributes. Put the value in an attribute of its
-own, where your engine escapes it for HTML, and read it with `el.dataset`:
-
-```html
-<span data-value="{{ name }}" data-text="el.dataset.value"></span>
-```
-
-Never put the tag in a JavaScript string, `data-text="'{{ name }}'"`: the browser undoes the
-engine's HTML escaping before Datastar reads the attribute, so a value with a quote in it is code.
+**Until then:** put the value in an attribute of its own and read it with `el.dataset`, as
+[Write markup](/markup/#a-template) shows. Never put the tag inside a JavaScript string.
 
 ## Replay in the Stream Inspector
 
-The inspector opens a real Datastar request, exactly as the browser client would, parses the
-stream, and keeps every frame it decoded. It also keeps the signal store, applying each
-`datastar-patch-signals` with `mergePatchAsClient`, the merge as Datastar's client does it (RFC 7386 for an ordinary patch, but `onlyIfMissing` leaf by
-leaf, and an object onto an array sets its indices), so what it shows is what the client would hold. What it does not keep is the store at each step: one
-running value, and no way back. When a handler emits fifteen frames in half a second, you watch
-the number settle and cannot ask what it was at frame nine.
+The inspector shows the signals as they are now, not as they were at an earlier event. Planned: a
+control to step back through the events and see the signals at each one. It needs no new capture,
+only the control, in both editors.
 
-Planned: a position control over the frames already on screen. Step back, and the store panel shows
-what the client would have held at that point. This needs no new capture and no protocol work:
-every frame is kept with its arguments, `mergePatchAsClient` is a pure function, so the store at
-any index is a fold from the start. The work is the control and the wiring, in both plugins. It
-comes after the diagnostics because nothing is wrong without it: it shows more of a stream that
-already ran right or wrong.
-
-**Until then:** watch the frames arrive. To see the store at one frame, stop the stream there and
-send the request again.
+**Until then:** stop the stream at the event you want, and send the request again.
 
 ## The reading of markup, before 1.0
 
-`interpolate` reads markup as the browser's tokenizer does, in every way a patch may be read, and
-takes the strictest. The editors read Kotlin as text. Each has places where it may read otherwise
-than the browser or the compiler would:
+`interpolate` and the editors read markup as the browser does, but not in every case:
 
-- Inside a `<select>` the browser drops start tags such as `<title>` or `<style>` that the reading
-  still takes as the start of text, as [Values from outside](/values/#where-escaping-is-not-enough) says. Markup you write can do this,
-  never a value.
-- The browser's tree builder has rules past its tokenizer, for elements that close others or are
-  dropped where they stand. The reading follows some of them, and which it misses has not been
-  measured.
-- In the block form of `interpolate` a `+` is the block's, so an `operator fun String.unaryPlus()`
-  of your own is not called there. A call written without a receiver, `toString()` or an
-  extension of your own on `Any`, is made on the block. The editors read text and cannot see
-  either.
+- Inside a `<select>`, the browser drops tags such as `<title>` or `<style>` that the reading
+  takes as the start of text. Only markup you write can do this, never a value.
+- Some of the browser's rules for elements that close others are not followed. Which ones has not
+  been measured.
+- In `interpolate { }`, a `+` is always the block's, and a call written without a receiver is made
+  on the block. The editors cannot see either.
 
-Planned: one pass over all of them before 1.0, measuring the reading against a real HTML parser,
-so that 1.0 has no known place where the reading is wrong.
+Planned: one pass before 1.0 that measures the reading against a real HTML parser, so 1.0 has no
+known place where it is wrong.
 
 **Until then:** leave `<title>` and `<style>` out of a `<select>`, close every element you open in
 markup you hand to `interpolate`, and in a block write the receiver of a call that needs one.
 
 ## Starter templates
 
-After 1.0, not before.
+After 1.0, not before. Planned: one template repository for both adapters, with a running page and
+a search that answers over the wire. It waits because a template that falls behind teaches the
+wrong API.
 
-A hypermedia library is judged in the first ten minutes, and ten minutes is about what it takes to
-wire Ktor or Spring Boot up from nothing. A repository with a running page, a search box that
-answers over the wire, and a "Use this template" button removes that.
-
-Planned: one template for both adapters. A template is one more thing to keep in step with every
-release, and one that has fallen a version behind teaches the wrong API with full confidence,
-which is also why it waits: every release so far has changed the surface.
-
-**Until then:** `demo` in this repository is a real application that runs the real library: a
-search answered over SSE, a stream held open for twelve seconds, the eight patch modes, form
-validation, and a page served under a Content Security Policy. It is a module in a Gradle build
-rather than a template, so copying it means copying a directory and its build file, but nothing in
-it is a toy.
+**Until then:** copy the `demo` module in this repository. It is a real application.
 
 ## Considered, not prioritised
 
-Weighed and set aside for now, with the reason, so the same ground is not covered twice:
+- **A Gradle or Maven plugin for the check.** Two more artifacts to keep in step, to save a test
+  that will be one line.
+- **A package of its own for the command**, a jar or an npm package. The command is quick enough on
+  the classpath you have.
+- **An MCP server for agents.** An agent chooses whether to call a tool; a test and CI do not wait
+  for it to choose.
+- **A limit on concurrent streams.** HTTP/2 in front of the service solves what a page needs
+  without a counter that can lock a reader out.
+- **Delimiters for more template engines**, such as Qute or Rocker. The safe form,
+  `data-value="{$name}" data-text="el.dataset.value"`, gives no finding in any of them.
+- **A mode that refuses unknown signals.** The [drift check](/editors/#signals-no-page-declares)
+  catches the same thing without failing every handler. Your codec can do it if you want it.
+- **Slowing a stream down in the Stream Inspector.** The browser's own throttling does that
+  properly.
+- **A template renderer interface.** It would move `pebble.render(...)` into configuration and
+  cost a module per engine, when any engine already works because Streamlord takes a `String`.
+- **A typed expression in the DSL.** It would rewrite every `dataText("$count * 2")` and do nothing
+  for templates. The planned warning covers all three styles without changing the SDK.
 
-- **A Gradle plugin and a Maven plugin for the check.** An earlier version of this page planned a
-  `streamlordCheck` task in each. Set aside: it is two more artifacts to publish and keep in step
-  with every release, to save a test that [will be one line](#the-check-for-your-build-in-one-line).
-  The test runs where your tests run, in either build tool, with nothing but the analysis on the
-  test classpath.
-- **A package of its own for the command.** A jar that holds everything, or the analysis as
-  JavaScript in an npm package run with `npx`. Set aside: the command is quick enough on the
-  classpath a project has. Measured on the 1 700 lines of [the command](#a-command-and-the-rules-for-coding-agents),
-  the analysis as JavaScript in Node took 129 ms, against 449 through Gradle and 690 through Maven. That is too little to earn one more thing to publish. It
-  is the same analysis in either case, so this can be taken up again without loss.
-- **An MCP server for agents.** It would offer the check as a tool an agent may call. An agent
-  chooses whether to call a tool, as it chooses whether to follow a skill. The compiler, the test
-  and CI do not wait for it to choose.
-- **A limit on concurrent streams.** An open stream holds a socket and a coroutine for as long as
-  it lasts, and a limiter that counts arrivals misses that: five streams a minute is five
-  connections held. Streamlord knows which responses are streams, so it could count them, but a
-  registry of who holds what needs a counter that comes down on every way out, and one miss locks
-  a reader out of their own page. What a page mostly needs is not to starve itself, and
-  [terminating HTTP/2 in front of the service](/operations/#deploys-and-connections) does
-  that without a cap.
-- **Delimiters the analysis has not met.** The analysis knows a closed set of template delimiters,
-  which covers most engines. One outside it, Qute with `{name}`, Closure with `{$name}`, Rocker
-  with `@name`, gets `signal-name-expected` on an attribute that takes a signal name. A setting
-  for your engine's delimiters would cure that one rule, in two editors, for engines nobody has
-  reported using. The form that works today gives no finding for any of them:
-  `<span data-value="{$name}" data-text="el.dataset.value"></span>`.
-- **A runtime mode that refuses unknown signals.** It would catch the same drift that
-  [`signalDrift`](/editors/#check-the-same-in-ci) catches without a request in flight, and it fails every handler the
-  moment any page gains a signal. If you want it anyway it is your codec's setting, not ours:
-  `KotlinxSignalsCodec(json = Json { ignoreUnknownKeys = false })`.
-- **Simulating latency or a dropped connection in the Stream Inspector.** The inspector is a
-  client inside the editor, not the browser, so slowing it down says nothing about how the
-  Datastar client copes; the browser's own throttling does that properly. Cutting a stream off to
-  see whether the *server* notices is the useful half, and the Stop button already does it.
-- **An `ElementsRenderer` port.** The 0.1.0 roadmap planned one for 0.3: template engines behind
-  an interface, configured once, rather than called at each site. Every release since went past it
-  and the argument got weaker each time. It would buy no new ability, only move `pebble.render(...)`
-  from the call site into a configuration, and it would cost a module per engine to version and
-  keep in step. Worse, it would make the engines we wrote adapters for first-class and everything
-  else a thing you glue together yourself, when today any engine works, including one you wrote
-  yesterday, because Streamlord only ever wanted a `String`.
-- **A typed expression in the DSL.** An earlier version of this page planned that
-  expression-valued attributes would stop taking a bare `String` and take a type only the
-  expression helpers build, so that `dataText(userName)` would not compile. Set aside: it would
-  have rewritten every `dataText("$count * 2")` in every project to guard against a mistake few
-  make, broken the one API the documentation leads with, and done nothing for templates, where
-  the compiler never sees the markup. The escape hatch for an expression written by hand would
-  have had to exist, and the hazard would have lived on inside it. The
-  [diagnostic above](#values-from-outside-in-the-dsl), with [its other half](#values-from-outside-in-templates), covers all three styles
-  without a change to the SDK.
-- **Escaping on the way out of the DSL.** kotlinx.html escapes text and attribute values already.
-  What it cannot do is refuse a value in an expression position, which is
-  [its own entry](#values-from-outside-in-the-dsl) rather than a second escaping layer.
+## Open question
 
-## Open questions
-
-One thing is undecided: whether the starter template is a repository of its own, or the `demo`
-module with a page on how to copy it. The first has the button, and the second cannot fall behind.
-
-If you have an opinion on any of it, or use an engine or a pattern the list sets aside, the
+Whether the starter template is a repository of its own, or the `demo` module with a page on how to
+copy it. If you have an opinion on this or anything above, the
 [issue tracker](https://github.com/MarkusAugust/streamlord/issues) is the place for it.
