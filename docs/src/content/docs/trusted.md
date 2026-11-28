@@ -71,5 +71,15 @@ val name = "x'); steal(); ('"
 interpolate { """<button onclick="greet('${+Trusted(name)}')">Greet Merigall</button>""" }   // passes, and runs it
 ```
 
-Write `+name` there and `interpolate` throws, which is the point. **More:**
-[Why values are refused, Trusted in full](/why-values-are-refused/#trusted-in-full).
+Write `+name` there and `interpolate` throws, which is the point. Run it: the button calls the
+live service; the result below was recorded when the page was built. The same button with
+`+name`, and the name yours to type:
+
+```kotlin sample=none run=onclick recorded=d2c8cdfd7457
+patchElements(
+    interpolate { """<button onclick="greet('${+name}')">Greet Merigall</button>""" },
+    selector = "#greet",
+)
+```
+
+**More:** [Why values are refused, Trusted in full](/why-values-are-refused/#trusted-in-full).

@@ -84,4 +84,12 @@ class SignalsTest {
             SIGNALS.decode("""{"source":"<div></div>","heads":13}"""),
         )
     }
+
+    @Test
+    fun `the Run buttons read their signals`() {
+        assertEquals(
+            RunSignals(run = RunInputs(escape = EscapeRun(name = "<b>Merigall</b>"), modes = ModesRun(mode = "remove"))),
+            SIGNALS.decode("""{"run":{"escape":{"name":"<b>Merigall</b>","_said":""},"modes":{"mode":"remove"}}}"""),
+        )
+    }
 }

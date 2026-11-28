@@ -278,3 +278,124 @@ body {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
+
+/*
+ * The Run panels after a `run=` fence. :docs-samples writes them, and the service patches the
+ * output, so they live in markdown and their rules are here. See src/plugins/remark-run.mjs.
+ */
+.run {
+  display: grid;
+  gap: var(--lt-spacing-3);
+  margin-block: calc(-1 * var(--lt-spacing-2)) var(--lt-spacing-6);
+  padding: var(--lt-spacing-4);
+  border: 1px solid var(--lt-color-neutral-border-subtle);
+  border-radius: var(--lt-spacing-1);
+}
+.run__inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lt-spacing-3);
+}
+.run__field {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+.run__field .lt-input,
+.run__field .lt-select {
+  inline-size: 100%;
+  box-sizing: border-box;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.run__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lt-spacing-3);
+}
+.run__status,
+.run__note {
+  margin: 0;
+  font-size: var(--lt-font-size-xs);
+  color: var(--lt-color-neutral-text-subtle);
+}
+.run__note {
+  color: var(--lt-color-warning-text);
+}
+.run__out {
+  display: grid;
+  gap: var(--lt-spacing-2);
+  min-inline-size: 0;
+}
+.run__label {
+  margin: 0;
+  font-size: var(--lt-font-size-xs);
+  font-weight: var(--lt-font-weight-semibold);
+  color: var(--lt-color-neutral-text-subtle);
+}
+.run__rendered {
+  margin: 0;
+  padding: var(--lt-spacing-3);
+  background: var(--lt-color-neutral-surface);
+  border-radius: var(--lt-spacing-1);
+  overflow-wrap: anywhere;
+}
+.run__rendered > :first-child {
+  margin-block-start: 0;
+}
+.run__rendered > :last-child {
+  margin-block-end: 0;
+}
+ul.run__rendered {
+  padding-inline-start: var(--lt-spacing-8);
+}
+.run__wire {
+  display: grid;
+  gap: var(--lt-spacing-2);
+  min-inline-size: 0;
+}
+.run__wire .wire__frame {
+  margin: 0;
+  padding: var(--lt-spacing-3);
+  background: var(--lt-color-neutral-surface);
+  border-radius: var(--lt-spacing-1);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--lt-font-size-xs);
+  line-height: var(--lt-line-height-compact);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.run__refused {
+  display: grid;
+  gap: var(--lt-spacing-1);
+  padding: var(--lt-spacing-3);
+  background: var(--lt-color-danger-surface);
+  border-inline-start: 3px solid var(--lt-color-danger-border-strong);
+  border-radius: var(--lt-spacing-1);
+  color: var(--lt-color-danger-text-strong);
+  overflow-wrap: anywhere;
+}
+.run__refused p {
+  margin: 0;
+}
+.run__refused .run__label {
+  color: var(--lt-color-danger-text);
+}
+/* The modes' wall: two courses and the stone, and whatever the patch set down, marked. */
+.run__wall {
+  display: grid;
+  gap: var(--lt-spacing-2);
+}
+.run__wall p {
+  margin: 0;
+  padding: var(--lt-spacing-2) var(--lt-spacing-3);
+  border: 1px solid var(--lt-color-neutral-border-subtle);
+  border-radius: var(--lt-spacing-1);
+}
+.run__wall .run__stone {
+  border-color: var(--lt-color-accent-border-strong);
+}
+.run__wall p:not([class]) {
+  border: 1px dashed var(--lt-color-success-border-strong);
+  background: var(--lt-color-success-surface);
+  color: var(--lt-color-success-text-strong);
+}

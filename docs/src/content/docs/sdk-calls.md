@@ -78,6 +78,13 @@ patchSignals("gorvekHealth" to 80, "draft" to null)
 patchSignals("""{"hero":"Merigall"}""", onlyIfMissing = true)
 ```
 
+Run it: the button calls the live service; the result below was recorded when the page was
+built. The hero is yours to name; the JSON is written for you:
+
+```kotlin sample=none run=signals recorded=3c236c6fc0ce
+patchSignals("hero" to hero, "gorvekHealth" to 80)
+```
+
 **Watch out:** `null` removes a signal, and the pairs form refuses a name with a hyphen; JSON text takes one.
 **More:** [Patching signals back](/signals/#patching-signals-back).
 
@@ -142,6 +149,12 @@ suspend fun redirect(url: String)
 
 ```kotlin sample=stream
 redirect("/halls/gorvek")
+```
+
+Try a path such as `/halls/gorvek`, and then a `javascript:` URL:
+
+```kotlin sample=none run=redirect recorded=a8bfac901c8a
+redirect(url)
 ```
 
 **Fails when** the URL is not relative or `http`, `https`, `mailto` or `tel`, so a `javascript:`

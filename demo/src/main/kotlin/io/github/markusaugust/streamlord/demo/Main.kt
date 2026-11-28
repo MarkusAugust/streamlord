@@ -128,6 +128,7 @@ internal val SIGNALS: KotlinxSignalsCodec =
                 typeOf<AssertSignals>() to AssertSignals.serializer(),
                 typeOf<OrdersSignals>() to OrdersSignals.serializer(),
                 typeOf<TableSignals>() to TableSignals.serializer(),
+                typeOf<RunSignals>() to RunSignals.serializer(),
             ),
         requireNamedSerializers = true,
     )
@@ -355,6 +356,19 @@ public fun Application.live() {
             }
             ledger.change("POST ${call.request.uri}")
             call.respondSignals("{}")
+        }
+
+        /*
+         * The Run buttons on the reference pages: a fixed example by id, run with the values the
+         * reader chose, and its report patched into the page. Runnable.kt holds the examples.
+         */
+        post("/run/{id}") {
+            val runnable = RUNNABLES.firstOrNull { it.id == call.parameters["id"] }
+            if (runnable == null) {
+                call.respondText("No such example", status = HttpStatusCode.NotFound)
+                return@post
+            }
+            call.respondDatastar(runnable.answer(call.readSignalsOr(RunSignals()).run).asFlow())
         }
 
         get("/search") {

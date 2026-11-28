@@ -691,6 +691,35 @@ val applyWireTranscripts =
 
 tasks.named("checkDocSamples") { dependsOn(applyWireTranscripts) }
 
+/*
+ * The Run buttons: each `run=` fence set to its region in the demo's Runnable.kt, and each
+ * example's panel, with the output its defaults give, written to docs/src/generated/run. In CI a
+ * change fails instead of being written, as the transcripts do. Runnables.kt says the rest.
+ */
+val applyRunnables =
+    tasks.register<JavaExec>("applyRunnables") {
+        description = "Holds the Run fences to the demo's code and records each example's output."
+        group = "verification"
+        dependsOn(tasks.named("compileKotlin"))
+        classpath = sourceSets.main.get().runtimeClasspath
+        mainClass.set("RunnablesKt")
+        val ci = providers.environmentVariable("CI").map { it.isNotBlank() }.orElse(false).get()
+        args(
+            rootProject.layout.projectDirectory.dir("docs/src/content/docs").asFile.absolutePath,
+            rootProject.layout.projectDirectory
+                .file("demo/src/main/kotlin/io/github/markusaugust/streamlord/demo/Runnable.kt")
+                .asFile.absolutePath,
+            rootProject.layout.projectDirectory.dir("docs/src/generated/run").asFile.absolutePath,
+            if (ci) "fail" else "write",
+        )
+        // It edits the pages and the generated folder in place; see ApplyWireTranscripts.
+        outputs.upToDateWhen { false }
+    }
+
+tasks.named("checkDocSamples") { dependsOn(applyRunnables) }
+// The test holds the committed pages and panels to the demo, so it reads them after they are written.
+tasks.named("test") { mustRunAfter(applyRunnables) }
+
 
 /*
  * Writes the project's version into every coordinate the documentation prints, so that a version
