@@ -1,43 +1,18 @@
 ---
 title: "Send your first stream"
-description: "From an empty route to a patched element, and the bytes in between."
+description: "Build the button from the introduction: click it, and the server adds a line to a list. Then let the server change a number, and keep a stream open."
 ---
 
 > *Sit. Read. The stream was always yours to bend.*
 >
 > Sarn the Faceless
 
-The smallest useful thing Streamlord does: a request arrives, the server sends HTML for part of
-the page, and the browser puts it where you said.
+This page builds the example from the [introduction](/introduction/) one step at a time. It
+assumes you have [installed Streamlord](/install/).
 
-Not installed yet? [Install Streamlord](/install/) first.
+## 1. The page
 
-## Before the first code
-
-[Datastar](https://data-star.dev/guide) is a small client library. The browser keeps a store of
-signals, and attributes on your elements read and write them. The server never builds a client
-application: it answers requests with events that change the page. Three ideas are enough to read
-the first example. These two lines show the first two:
-
-```html
-<span data-text="$count"></span>
-<button data-on:click="@get('/feed')">Load the feed</button>
-```
-
-- **A [signal](/words/#signal)** is a named value in the browser, such as `$count`. The elements bound to it update
-  when it changes.
-- **A `data-*` attribute** is how an element joins in. `data-text="$count"` shows a signal, and
-  `data-on:click="@get('/feed')"` asks the server for a [stream](/words/#stream) when the element is clicked.
-- **A stream of [events](/words/#event)** is what the server sends back. It has two kinds of
-  event: one [patches](/words/#patch) elements into the page, and the other patches signals.
-
-The [Datastar guide](https://data-star.dev/guide) covers the client in full. This page only needs
-those three.
-
-## The page
-
-Datastar needs to be on the page, and something needs to ask for the stream. This is plain HTML;
-no build step, no bundle of yours. Save it as `src/main/resources/static/index.html`:
+Start with an HTML page. Save it as `src/main/resources/static/index.html`:
 
 ```html
 <!doctype html>
@@ -57,7 +32,14 @@ no build step, no bundle of yours. Save it as `src/main/resources/static/index.h
 </html>
 ```
 
-Ktor serves that file as a static resource:
+Two lines matter:
+
+- `data-on:click="@get('/feed')"` means: when this button is clicked, send a GET request to
+  `/feed`.
+- `<ul id="feed">` is an empty list. The server will add lines to it.
+
+Spring Boot serves a file in `src/main/resources/static/` with no extra code. On Ktor, add one
+line to your routing:
 
 ```kotlin sample=declarations
 import io.ktor.server.application.Application
@@ -71,9 +53,9 @@ fun Application.pages() {
 }
 ```
 
-On Spring Boot, a file under `src/main/resources/static/` is served as it is, with nothing to add.
+## 2. The route
 
-## The route
+Now the server side. This route answers the button:
 
 ```kotlin tab="Ktor" group=route label="Framework" sample=ktor-routing
 get("/feed") {
@@ -107,21 +89,29 @@ class FirstFeedController(private val streamlord: Streamlord) {
 }
 ```
 
-`li { +"A new head hangs on the wall" }` is kotlinx.html: inside a tag, its `+` adds the string as
-text, escaped, so a `<` in it reaches the page as `&lt;`. `selector = "#feed"` names the element
-the [patch](/words/#patch) is aimed at, and `mode = ElementPatchMode.APPEND` adds the `<li>` after
-that element's last child, so what the list already holds stays.
+Read it from the outside in:
 
-On Spring the `Streamlord` bean is declared by you, since there is no auto-configuration;
-[One bean, declared by you](/spring-webmvc/#one-bean-declared-by-you) adds a codec for signals as
-data classes. `respondDatastar` (on Spring, `datastarStream`) opens a Server-Sent Events response, runs your
-block, and closes when the block returns. Everything you call inside it writes one event.
+- `respondDatastar` starts the answer. On Spring it is called `datastarStream`. The answer is
+  called a **stream**, because it can carry several instructions in a row. It ends when the block
+  ends.
+- `patchElements` is one instruction: put this HTML into the page. Datastar calls each
+  instruction an **event**, and changing part of the page is called **patching** it.
+- `selector = "#feed"` says which element to change: the list with `id="feed"`.
+- `mode = ElementPatchMode.APPEND` says to add the new HTML at the end of the list. What the list
+  already holds stays.
+- `li { +"A new head hangs on the wall" }` writes the HTML with kotlinx.html. The `+` adds text to
+  the `<li>`.
+
+Click the button twice, and the list has two lines.
+
+On Spring you declare the `Streamlord` bean yourself, as above. Spring has no automatic setup for
+it.
 
 <details>
 <summary>The whole file, for Ktor</summary>
 
-It needs `ktor-server-core` and `ktor-server-cio` beside `streamlord-ktor` and `streamlord-html`,
-because the adapter does not bring Ktor.
+Your build needs `ktor-server-core` and `ktor-server-cio` beside `streamlord-ktor` and
+`streamlord-html`.
 
 ```kotlin sample=file
 import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
@@ -155,9 +145,8 @@ fun main() {
 <details>
 <summary>The whole file, for Spring WebMVC</summary>
 
-It needs `spring-boot-starter-webmvc` from Spring Boot 4 beside `streamlord-spring` and
-`streamlord-html`. Put `index.html` under `src/main/resources/static/`, run `main`, and open `/`
-on the port Boot names in its log.
+Your build needs `spring-boot-starter-webmvc` from Spring Boot 4 beside `streamlord-spring` and
+`streamlord-html`. Run `main` and open the port Boot prints in its log.
 
 ```kotlin sample=file
 package gallowmark
@@ -201,14 +190,15 @@ fun main(args: Array<String>) {
 }
 ```
 
-`proxyBeanMethods = false` lets Spring use the class as it is, `final`, so the file needs no
-Kotlin compiler plugin for Spring.
+`proxyBeanMethods = false` lets this file work without Kotlin's Spring compiler plugin.
 
 </details>
 
-## What went over the wire
+## 3. What the browser receives
 
-That route builds one event:
+You never write this yourself, but it helps to see it once. This is the text the route sends:
+
+<!-- Builds the transcript below; not shown.
 
 ```kotlin wire=first-feed
 PatchElements(
@@ -217,8 +207,7 @@ PatchElements(
     mode = ElementPatchMode.APPEND,
 )
 ```
-
-and this is exactly what the encoder makes of it:
+-->
 
 ```wire=first-feed
 event: datastar-patch-elements
@@ -227,23 +216,24 @@ data: mode append
 data: elements <li>A new head hangs on the wall</li>
 ```
 
-That is the whole exchange. The browser appends the `<li>` to `#feed` and nothing else on the
-page is touched. You will rarely construct a `PatchElements` yourself, since `patchElements { }` does
-it for you, but it is the thing the protocol carries, and worth seeing once.
+One event, four lines. Datastar reads them and adds the `<li>` to `#feed`. Nothing else on the
+page changes.
 
-## Adding state
+## 4. Let the server change a value
 
-Elements are half of Datastar. The other half is signals: a small reactive store in the browser
-that your server can patch in the same stream. Put a signal on the page:
+Datastar can also keep values in the page. Such a value is called a **signal**, and you read it
+by writing `$` before its name. Add these two lines to the page:
 
 ```html
 <p>Heads on the wall: <span data-text="$heads"></span></p>
 <button data-show="$heads > 0">Count them</button>
 ```
 
-`$heads` reads a signal the server has not set yet, so Datastar creates it as an empty string:
-the span shows nothing and the button stays hidden, since `'' > 0` is false. Patch it in the same
-stream:
+`data-text` shows the value of `$heads`. `data-show` shows the button only when `$heads` is more
+than 0. Until the server sends a value, `$heads` is empty, so the span shows nothing and the
+button is hidden.
+
+Now send the value from the same route, with `patchSignals`:
 
 ```kotlin sample=ktor-routing
 get("/feed") {
@@ -256,10 +246,9 @@ get("/feed") {
 }
 ```
 
-Now the span reads 13 and the button appears. You never wrote a line of JavaScript, and the server never
-learned what the page looks like.
+Click the button, and the span reads 13 and the button appears. You wrote no JavaScript.
 
-The same two calls, with the text and the count yours to choose, run on the live service:
+Try it here. Choose the text and the number, and run the same two calls on the live service:
 
 ```kotlin run=feed
 patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
@@ -268,11 +257,13 @@ patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
 patchSignals("heads" to heads)
 ```
 
-## Make it live
+## 5. A stream that stays open
 
-A stream does not have to close. Hand `respondDatastar` a `Flow` of events instead of a block,
-and the response stays open for as long as the flow produces. This one counts up once a second and
-never ends:
+So far each stream ends as soon as its block ends. To keep updating the page, hand
+`respondDatastar` a Kotlin `Flow` instead of a block. Every value the flow emits becomes one
+event, and the stream stays open as long as the flow runs.
+
+This flow counts up once a second, forever:
 
 ```kotlin sample=file
 import kotlinx.coroutines.delay
@@ -290,13 +281,13 @@ val headCount: Flow<Int> =
     }
 ```
 
-The page asks for the stream as it loads, with `data-init`:
+On the page, `data-init` sends the request as soon as the page loads, with no click:
 
 ```html
 <p data-init="@get('/heads')">Heads on the wall: <span id="heads"></span></p>
 ```
 
-The route maps each number to an element patch:
+The route turns each number into a small piece of HTML:
 
 ```kotlin tab="Ktor" group=live label="Framework" sample=file
 import io.github.markusaugust.streamlord.html.patchElements
@@ -369,22 +360,14 @@ class FluxHeadsController(private val streamlord: Streamlord) {
 }
 ```
 
-Each patch has no selector, so Datastar finds `<span id="heads">` by its `id` and
-[morphs](/words/#morph) it. On Spring WebMVC, `timeout = Duration.INFINITE` keeps Spring from
-ending the stream after its async timeout; [Streams that stay open](/spring-webmvc/#streams-that-stay-open)
-says why, and what each open stream holds. On Ktor, what happens when the reader leaves
-is in [When the client leaves](/ktor/#when-the-client-leaves).
+This time the patch has no selector. Datastar then looks for the element with the same `id`,
+here `<span id="heads">`, and updates it in place. The number on the page goes up once a second.
 
-## Where to go next
+On Spring WebMVC, `timeout = Duration.INFINITE` matters. Without it, Spring closes the stream
+after its async timeout, which is 30 seconds on Tomcat.
 
-The same feed, three ways further:
+## Next
 
-- **Keep it open.** [Make it live](#make-it-live) keeps a stream open on a flow, which is how
-  you build a counter, a progress bar or a live log. Reading signals back is on
-  [Read and write signals](/signals/).
-- **Test it.** [Testing](/testing/) opens with a test of this very route: it reads the response
-  back and asserts the `<li>` and `heads` without a browser.
-- **Catch the mistakes before they ship.** Write `"$heads"` in a Kotlin string and Kotlin
-  takes it for itself. [The editors](/editors/) mark that as you type, and
-  [the analysis](/analysis/) fails the build on it in CI. [Avoid the $ trap](/dollar-trap/) explains
-  why it compiles at all.
+- [Read and write signals](/signals/) shows how the server reads what the user types.
+- [Test an endpoint](/testing/) tests this route without a browser.
+- [Set up the editors](/editors/) catches mistakes in your Datastar code as you type.

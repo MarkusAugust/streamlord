@@ -34,7 +34,6 @@ export const NAVIGATION: Section[] = [
       { slug: "trusted", title: "When Trusted is needed" },
       { slug: "messages", title: "Editor messages" },
       { slug: "protocol", title: "Patch modes and the wire" },
-      { slug: "words", title: "Words used here" },
     ],
   },
   {
