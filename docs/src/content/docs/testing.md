@@ -196,19 +196,23 @@ controller. A `suspend` controller runs in one async cycle and its stream in a s
 `MockMvcTester.datastar(method, uri, signals)`, which ships in `streamlord-spring`, keeps
 dispatching until the stream has ended. It sends the `Accept` and `Datastar-Request` headers
 Datastar's client sends, and the signals in the `datastar` query parameter for GET and DELETE and
-as a JSON body otherwise. Spring Boot 4 configures a `MockMvcTester` for `@WebMvcTest` and `@AutoConfigureMockMvc`, and
-`MockMvcTester.of(controller)` builds one without Boot:
+as a JSON body otherwise. Spring Boot 4 configures a `MockMvcTester` for `@WebMvcTest` and
+`@AutoConfigureMockMvc`. `@WebMvcTest` loads your controller but not your `@Configuration`, so
+add `@Import` of the class that declares the `Streamlord` bean, or the context fails with no bean
+of that type. `MockMvcTester.of(controller)` builds one without Boot:
 
 ```kotlin sample=spring-test
 @RestController
-class Feed {
+class Feed(
+    private val streamlord: Streamlord,
+) {
     @GetMapping("/feed")
     fun feed(
         request: HttpServletRequest,
         response: HttpServletResponse,
     ): StreamingResponseBody {
-        val heads = request.readSignals().int("heads") ?: 0
-        return response.datastarStream(request = request) {
+        val heads = request.readSignals(streamlord).int("heads") ?: 0
+        return response.datastarStream(streamlord, request) {
             patchElements(
                 "<li>A new head</li>",
                 selector = "#feed",
@@ -220,7 +224,7 @@ class Feed {
 }
 
 private val mvc =
-    MockMvcTester.of(listOf(Feed())) {
+    MockMvcTester.of(listOf(Feed(Streamlord()))) {
         it.setControllerAdvice(StreamlordExceptionHandler()).build()
     }
 
