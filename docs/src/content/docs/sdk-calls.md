@@ -24,16 +24,21 @@ suspend fun patchElements(
 suspend inline fun DatastarStream.patchElements(
     selector: String? = null,
     mode: ElementPatchMode = ElementPatchMode.DEFAULT,
+    /* more: namespace, useViewTransition, viewTransitionSelector, eventId, retry */
     block: TagConsumer<*>.() -> Unit,
 )
 ```
 
 **Use it when** the page should show new or changed HTML. With no selector, the element replaces
-the one on the page with the same id. Modes: OUTER (the default, spelled `DEFAULT`), INNER,
+the one on the page with the same id. Modes: `DEFAULT`, which is OUTER,, INNER,
 REPLACE, PREPEND, APPEND, BEFORE, AFTER, REMOVE.
 
 ```kotlin tab="String" group=markup label="Markup style" sample=stream
-patchElements("""<li>Gorvek takes the gate</li>""", selector = "#roll", mode = ElementPatchMode.APPEND)
+patchElements(
+    """<li>Gorvek takes the gate</li>""",
+    selector = "#roll",
+    mode = ElementPatchMode.APPEND,
+)
 ```
 
 ```kotlin tab="Template" group=markup sample=stream
@@ -50,7 +55,7 @@ patchElements(selector = "#roll", mode = ElementPatchMode.APPEND) {
 }
 ```
 
-**Fails when** a mode other than OUTER or REPLACE has no selector, or the HTML is blank.
+**Fails when** a mode other than OUTER or REPLACE has no selector.
 **More:** [the eight patch modes](/protocol/#the-eight-patch-modes).
 
 ### patchSignals
@@ -73,7 +78,7 @@ patchSignals("gorvekHealth" to 80, "draft" to null)
 patchSignals("""{"hero":"Merigall"}""", onlyIfMissing = true)
 ```
 
-**Watch out:** `null` removes a signal, and a name with a hyphen in it is refused.
+**Watch out:** `null` removes a signal, and the pairs form refuses a name with a hyphen; JSON text takes one.
 **More:** [Patching signals back](/signals/#patching-signals-back).
 
 ### removeElements
@@ -124,8 +129,8 @@ val hero = "Gorvek of Bonereach"
 executeScript("document.title = ${JsonWriter.writeString(hero)}")
 ```
 
-**Fails when** the script is blank or an attribute name is refused. Put text from outside in
-through `JsonWriter.writeString`, as above. **More:** [Security](/security/#no-script-breakout).
+**Fails when** the script is blank or an attribute name is refused; quote outside text with
+`JsonWriter.writeString`, as above. **More:** [Security](/security/#no-script-breakout).
 
 ### redirect
 
@@ -175,6 +180,7 @@ the earlier view:
 
 ```kotlin sample=html
 div {
+    id = "gorvek-hall"
     dataOn("popstate", "@get(location.pathname + location.search)") { window = true }
 }
 ```
@@ -205,7 +211,12 @@ suspend fun sendAll(events: Flow<DatastarEvent>)
 **Use it when** the events come as a flow and each should go out as it arrives.
 
 ```kotlin sample=stream
-sendAll(flowOf(PatchElements("""<p id="gate">Merigall bars it</p>"""), PatchSignals("""{"gorvekHealth":80}""")))
+sendAll(
+    flowOf(
+        PatchElements("""<p id="gate">Merigall bars it</p>"""),
+        PatchSignals("""{"gorvekHealth":80}"""),
+    ),
+)
 ```
 
 **Watch out:** it returns when the flow ends; a flow that never ends keeps the stream open.
@@ -288,16 +299,18 @@ class ReadSignalsFluxController(private val streamlord: Streamlord) {
 }
 ```
 
-**Fails when** the JSON is malformed, or the request is read a second time: the body can be
-read once. **More:** [Signals](/signals/#without-a-codec) has the other refusals.
+**Fails when** the JSON is malformed, or, on Ktor and Spring WebMVC, the body is read a second
+time. **More:** [Signals](/signals/#where-they-come-from), [the size limit](/signals/#the-size-limit).
 
 ### readSignals with a class
 
 ```kotlin sample=none
 suspend inline fun <reified T : Any> ApplicationCall.readSignals(): T?
-inline fun <reified T : Any> HttpServletRequest.readSignals(streamlord: Streamlord): T?
+inline fun <reified T : Any> HttpServletRequest.readSignals(
+    streamlord: Streamlord = Streamlord.Default,
+): T?
 suspend inline fun <reified T : Any> ServerWebExchange.readSignals(
-    streamlord: Streamlord,
+    streamlord: Streamlord = Streamlord.Default,
 ): T?
 ```
 
@@ -307,6 +320,7 @@ and the result is `null` when the request carried no signals.
 ```kotlin tab="Ktor" group=readclass label="Framework" sample=ktor-routing
 post("/search") {
     val search = call.readSignals<SearchSignals>()
+    call.respondText("Gorvek hears " + search?.query)
 }
 ```
 
@@ -314,8 +328,8 @@ post("/search") {
 @RestController
 class ReadClassMvcController(private val streamlord: Streamlord) {
     @PostMapping("/search")
-    fun search(request: HttpServletRequest): String? =
-        request.readSignals<SearchSignals>(streamlord)?.query
+    fun search(request: HttpServletRequest): String =
+        "Gorvek hears " + request.readSignals<SearchSignals>(streamlord)?.query
 }
 ```
 
@@ -323,8 +337,8 @@ class ReadClassMvcController(private val streamlord: Streamlord) {
 @RestController
 class ReadClassFluxController(private val streamlord: Streamlord) {
     @PostMapping("/search")
-    suspend fun search(exchange: org.springframework.web.server.ServerWebExchange): String? =
-        exchange.readSignals<SearchSignals>(streamlord)?.query
+    suspend fun search(exchange: org.springframework.web.server.ServerWebExchange): String =
+        "Gorvek hears " + exchange.readSignals<SearchSignals>(streamlord)?.query
 }
 ```
 
@@ -337,11 +351,11 @@ in a `500`. **More:** [Signals, with a codec](/signals/#with-a-codec).
 suspend inline fun <reified T : Any> ApplicationCall.readSignalsOr(default: T): T
 inline fun <reified T : Any> HttpServletRequest.readSignalsOr(
     default: T,
-    streamlord: Streamlord,
+    streamlord: Streamlord = Streamlord.Default,
 ): T
 suspend inline fun <reified T : Any> ServerWebExchange.readSignalsOr(
     default: T,
-    streamlord: Streamlord,
+    streamlord: Streamlord = Streamlord.Default,
 ): T
 ```
 
@@ -481,11 +495,13 @@ fun HttpServletResponse.datastarStream(
     block: suspend DatastarStream.() -> Unit,
 )
 // Spring WebFlux
-fun Flow<DatastarEvent>.asDatastarResponse(streamlord: Streamlord = Streamlord.Default)
+fun Flow<DatastarEvent>.asDatastarResponse(
+    streamlord: Streamlord = Streamlord.Default,
+): ResponseEntity<Flow<ServerSentEvent<String>>>
 ```
 
-**Use it when** a route answers with one frame or many. Ktor and WebMVC give you the stream to
-call; WebFlux takes a flow of events. `respondDatastar` and `datastarStream` also take a flow.
+**Use it when** a route answers with SSE events, one or a long run of them. Ktor and WebMVC give
+you a stream to call; WebFlux takes a flow of events.
 
 ```kotlin tab="Ktor" group=open label="Framework" sample=ktor-routing
 get("/gate") {
@@ -516,10 +532,10 @@ class OpenFluxController(private val streamlord: Streamlord) {
 }
 ```
 
-**Fails when** `heartbeat` is not positive or the response has already been sent; `datastarStream`
-also when `timeout` or `executor` is given with no request Spring is handling. Read signals
-first: once a stream is open its status is sent. `asDatastarResponse` also works from WebMVC but
-sends no heartbeat, no gzip and no `authorisation` check. **More:**
+**Fails when** `heartbeat` is not positive, the response was already sent, or `datastarStream`
+gets `timeout` or `executor` with no request Spring is handling. On Ktor, read signals before
+opening: a read that fails inside the block cuts the stream, where before it a status is sent.
+`asDatastarResponse` also works on WebMVC, with no heartbeat, gzip or `authorisation`. **More:**
 [Ktor](/ktor/#one-shot-streams), [Spring WebMVC](/spring-webmvc/#streaming-from-a-controller),
 [Spring WebFlux](/spring-webflux/).
 
@@ -589,8 +605,8 @@ fun datastarSignals(
 inline fun <reified T> datastarSignals(
     value: T,
     onlyIfMissing: Boolean = false,
-    streamlord: Streamlord,
-)
+    streamlord: Streamlord = Streamlord.Default,
+): ResponseEntity<String>
 ```
 
 **Use it when** the answer only sets signals. The text form takes JSON and no `streamlord`; the
@@ -701,8 +717,8 @@ fun DatastarResponse.toResponseEntity(
 ): ResponseEntity<String>
 ```
 
-**Use it when** you hold a `DatastarResponse` and want it as a Spring answer; `datastarElements`
-and its kin build one for you.
+**Use it when** you hold a `DatastarResponse` and want it as a Spring answer; `datastarElements`,
+`datastarSignals` and `datastarScript` build one for you.
 
 ```kotlin sample=spring-controller
 @RestController
