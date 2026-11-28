@@ -445,7 +445,7 @@ them. Read what `allows` needs before the stream opens; see [Heartbeats](#what-t
 
 ## What a hand-written stream gets wrong
 
-The two routes in [the introduction](/introduction/#the-same-endpoint-twice), a hand-written
+The two routes in [the introduction](/introduction/), a hand-written
 stream and Streamlord's, send the same bytes, one event at a time, and the same headers to a request
 that keeps the connection open; the last bullet says what the hand-written one gets wrong on one
 that asks to close it. The difference is what the hand-written one leaves to you:

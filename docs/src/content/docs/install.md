@@ -1,25 +1,18 @@
 ---
 title: "Install Streamlord"
-description: "You need one artifact, two if you want the DSL, three at most. Here is which."
+description: "Two steps: add the adapter for your framework to your build, and add the Datastar script to your page."
 ---
 
-**Most projects take two.** One adapter for your framework, plus `streamlord-html` if you want to
-write markup in Kotlin. A third only when you want your [signals](/words/#signal) as data classes.
+## 1. Add the adapter
 
-Start by copying the block for your framework, and read the rest of this page only if you want to
-know why.
+Pick the block for your framework.
 
-## Ktor
-
-The adapter does not bring Ktor: your build already has `ktor-server-core` and an engine such as
-`ktor-server-cio`, which [your first stream](/first-stream/) runs on.
+### Ktor
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 dependencies {
     implementation("io.github.markusaugust.streamlord:streamlord-ktor:0.23.0")
     implementation("io.github.markusaugust.streamlord:streamlord-html:0.23.0")
-    // Optional, for your signals as data classes:
-    // implementation("io.github.markusaugust.streamlord:streamlord-json-kotlinx:0.23.0")
 }
 ```
 
@@ -34,23 +27,17 @@ dependencies {
   <artifactId>streamlord-html</artifactId>
   <version>0.23.0</version>
 </dependency>
-<!-- Optional, for your signals as data classes:
-<dependency>
-  <groupId>io.github.markusaugust.streamlord</groupId>
-  <artifactId>streamlord-json-kotlinx</artifactId>
-  <version>0.23.0</version>
-</dependency>
--->
 ```
 
-## Spring WebMVC or WebFlux (Spring Boot 4)
+Ktor itself is not included. Your build already has `ktor-server-core` and an engine, such as
+`ktor-server-cio`.
+
+### Spring Boot 4
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 dependencies {
     implementation("io.github.markusaugust.streamlord:streamlord-spring:0.23.0")
     implementation("io.github.markusaugust.streamlord:streamlord-html:0.23.0")
-    // Optional, for your signals as data classes:
-    // implementation("io.github.markusaugust.streamlord:streamlord-json-jackson:0.23.0")
 }
 ```
 
@@ -65,58 +52,46 @@ dependencies {
   <artifactId>streamlord-html</artifactId>
   <version>0.23.0</version>
 </dependency>
-<!-- Optional, for your signals as data classes:
-<dependency>
-  <groupId>io.github.markusaugust.streamlord</groupId>
-  <artifactId>streamlord-json-jackson</artifactId>
-  <version>0.23.0</version>
-</dependency>
--->
 ```
 
-That is the whole answer. `streamlord-core` arrives with the adapter, so you never name it.
+This works for WebMVC and for WebFlux.
 
-## The three questions
+### What each line is
 
-**Which framework?** `streamlord-ktor` or `streamlord-spring`. Take exactly one. It is the only
-one you must take, and it brings `streamlord-core` with it.
+- **`streamlord-ktor` or `streamlord-spring`** is the adapter. You always need exactly one.
+- **`streamlord-html`** lets you write HTML in Kotlin with the kotlinx.html DSL. If you write HTML
+  as strings or with a template engine, leave it out.
 
-**How do you write HTML?** Take `streamlord-html` for the kotlinx.html DSL. Skip it if you write
-markup as strings or render it from templates. Both work with the adapter alone, and both are
-[first-class](/choosing-a-style/).
+## 2. Add Datastar to your page
 
-**Do you want signals as data classes?** Take one [codec](/words/#codec) module. Skip it and the built-in reader
-gives you `signals.string("query")` with no dependency at all.
+Streamlord runs on your server. Datastar runs in the browser, so your page loads it:
 
-If you answered *framework, no, no*, you take one artifact and you are done.
+```html
+<script type="module" src="https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js"></script>
+```
 
-## Choosing the codec
+This release of Streamlord speaks Datastar 1.0.5. You can also serve the file yourself.
 
-Only if you answered yes to the third question. Match what your application already has, because
-the point of these modules is to reuse the JSON library you have rather than add a second one.
+That is all you need. Next: [send your first stream](/first-stream/).
 
-| Codec module | Take it when |
+## Later, if you need it
+
+**Signals as a data class.** Reading one value at a time, such as `signals.string("query")`,
+needs nothing more. To read signals into a data class of your own, add the module that matches
+the JSON library you already use:
+
+| You already use | Add |
 |---|---|
-| `streamlord-json-kotlinx` | you already use kotlinx.serialization |
-| `streamlord-json-jackson` | Spring Boot 4, which ships Jackson 3 (`tools.jackson`) |
-| `streamlord-json-jackson2` | your application already uses Jackson 2 (`com.fasterxml`) |
+| kotlinx.serialization | `streamlord-json-kotlinx` |
+| Jackson 3, as Spring Boot 4 does | `streamlord-json-jackson` |
+| Jackson 2 | `streamlord-json-jackson2` |
 
-## What you still have to bring
+**Datastar Pro.** `streamlord-html-pro` adds DSL helpers for the Pro attributes, such as
+`dataPersist`. It does not include Pro itself. The helpers do nothing until you load the Pro
+script you bought a licence for.
 
-The Datastar client bundle. Streamlord is the server half; it does not ship, fetch or vendor the
-JavaScript, and it has no opinion about whether you take it from a CDN or serve it from your own
-static files. **1.0.5** is what this release speaks.
+**Ktor 3.0 on Netty.** The Netty that Ktor 3.0 brings has known vulnerabilities. Move to Ktor 3.6,
+or raise Netty to 4.1.141.Final in your build.
 
-## Versions
-
-JDK 21 builds Streamlord; the artifacts target JDK 17, the oldest realm both Ktor 3 and Spring
-Framework 7 still tolerate. Kotlin 2.4 builds it, to the level of Kotlin 2.2, so a project on
-Kotlin 2.2 or newer compiles against it; Boot 4.0 manages 2.2, and the documentation's examples are
-compiled with 2.2 on every build. The Ktor adapter runs on Ktor 3.0 and newer. Its tests run on
-the newest and on 3.0, all but the one for `HttpRequestLifecycle`, which came in 3.4. The Spring
-adapter is compiled and tested against Framework 7.1 (Boot 4) on every build. Boot 3 is not
-supported.
-
-The warnings for older Ktor engines, the Jackson and Netty versions your scanner will report, what
-each module brings and why there is no single artifact are on
-[Install and modules, in depth](/install-in-depth/).
+**Versions.** Kotlin 2.2 or newer, JDK 17 or newer, Ktor 3.0 or newer, Spring Boot 4. Spring Boot 3
+is not supported.
