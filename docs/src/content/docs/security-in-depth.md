@@ -178,8 +178,8 @@ still code your page runs, with the page's own rights, so a value from a user wr
 script injection whatever the policy says. Keep user input out of expressions: put it in markup
 through `interpolate` or the DSL, which escape it, or in a signal the expression reads.
 
-On WebFlux the filter is yours, because a `WebFilter` returns a `Mono` and that is the one
-dependency this adapter will not take. The Streamlord half is a single call:
+On WebFlux the filter is yours: Streamlord ships the one call a `WebFilter` needs, not the
+filter. The Streamlord half is that single call:
 
 ```kotlin sample=none
 class CspNonceWebFilter : WebFilter {

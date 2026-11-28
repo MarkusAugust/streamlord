@@ -268,8 +268,10 @@ div {
 }
 ```
 
-Escaping is the other half. Hand Streamlord placeholders, as [`interpolate`](/strings/) takes, and
-it escapes; hand it a finished string and the escaping was your template engine's job.
+Escaping is the other half. [`interpolate`](/syntax/#value) escapes every plain value you mark
+or put in a placeholder, and writes a `Trusted` or an `Html` it built as markup, so never wrap a
+value from the request in `Trusted`. Hand it a finished string and the escaping was your template
+engine's job.
 
 ## Signals are the reader's
 

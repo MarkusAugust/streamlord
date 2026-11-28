@@ -4,7 +4,7 @@ description: "datastarStream on a servlet response, and the one bean that config
 ---
 
 Spring is the Shield. Spring and the servlet API are `compileOnly`, so the adapter adds no version
-of either. It is tested against Framework 7.0 (Boot 4) on every build; Boot 3 is not supported.
+of either. It is tested against Framework 7.1 (Boot 4) on every build; Boot 3 is not supported.
 The calls are listed with their signatures in [SDK calls](/sdk-calls/).
 
 ## One bean, declared by you
@@ -187,10 +187,13 @@ fun panel(): org.springframework.http.ResponseEntity<String> =
     datastarElements("""<div id="panel">Quiet.</div>""")
 ```
 
-A plain `text/html` response, which Datastar reads as an element patch. Signals in such an answer go in its HTML, as [Read and write signals](/signals/#signals-in-a-plain-answer) shows. To run that HTML through the markup check
-([Strings](/strings/)), pass the bean: `datastarElements(html, streamlord = bean)`. It also takes the `Html` that
+A plain `text/html` response, which Datastar reads as an element patch. Signals in such an answer go in its HTML, as [Read and write signals](/signals/#signals-in-a-plain-answer) shows. To run that HTML through
+[the markup check](/why-values-are-refused/#the-guard), declare the bean with `guardElements = true` and pass it:
+`datastarElements(html, streamlord = bean)`. A bean without that setting checks no more than
+`Streamlord.Default` does. It also takes the `Html` that
 [`interpolate`](/strings/#values-from-outside) returns: `ResponseEntity.ok(interpolate(...))` compiles,
-but no Spring message converter writes an `Html`, so pass it here or write `.text`. It is the answer the browser can cache:
+but Spring's JSON converter then writes the `Html` as a JSON string with `Content-Type:
+application/json`, which Datastar reads as signals, not elements. Pass it here or write `.text`. It is the answer the browser can cache:
 [Cache a one-off answer](/caching/) shows the headers, and the one a `304` loses when it is set on the
 entity.
 

@@ -52,7 +52,8 @@ and the data are the ones Ktor and WebMVC send, and the Datastar client reads bo
 ## The markup check
 
 `asDatastarResponse()` uses `Streamlord.Default`, which has the check on markup switched off. To
-run your HTML through [the check](/why-values-are-refused/#the-guard), pass the bean. You declare it once, as on
+run your HTML through [the check](/why-values-are-refused/#the-guard), declare the bean with
+`guardElements = true` and pass it: `asDatastarResponse(streamlord)`. You declare it once, as on
 [Spring WebMVC](/spring-webmvc/#one-bean-declared-by-you), and it arrives through the controller's
 constructor:
 

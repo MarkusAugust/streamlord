@@ -9,8 +9,8 @@ description: "respondDatastar, readSignals, and the plugin that wires them toget
 
 Ktor is the Sword. The adapter is two plugins and a set of extension functions on
 `ApplicationCall`: four that answer (`respondDatastar`, `respondElements`, `respondSignals`,
-`respondScript`), four that read (`readSignals`, `readSignalsOr`, `readSignalsJson`,
-`asIncomingRequest`), several of them with overloads, and three properties, `streamlord`,
+`respondScript`), three that read (`readSignals`, `readSignalsOr`, `readSignalsJson`),
+`asIncomingRequest`, which wraps the call for the core, several of them with overloads, and three properties, `streamlord`,
 `isDatastarRequest` and `cspNonce`. They are listed with their signatures in [SDK calls](/sdk-calls/).
 It brings no Ktor version of its own: Ktor is `compileOnly`, so you stay on whatever you had, from
 Ktor 3.0 on.
@@ -67,8 +67,8 @@ post("/search") {
 }
 ```
 
-Read the signals and set a session or a cookie before `respondDatastar`, as the example does. The
-`200` and its headers go out as the stream opens, so a `SignalsTooLargeException` thrown inside
+Read the signals and set a session or a cookie before `respondDatastar`, as the example does. Once
+`respondDatastar` starts, the `200` and its headers are fixed, so a `SignalsTooLargeException` thrown inside
 the block can no longer become a `413`, and a session set there throws `TooLateSessionSetException`.
 
 ### Events you already hold

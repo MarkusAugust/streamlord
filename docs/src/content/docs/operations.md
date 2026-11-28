@@ -254,7 +254,8 @@ table is in [the depth page](/operations-in-depth/#six-streams-measured).
 ## Asking again while the stream runs
 
 A stream is authorised once and then lives for hours. Pass a `StreamAuthorisation` where you open
-it and Streamlord asks again on an interval. The check is your own Kotlin and never reaches the
+it, and Streamlord asks again before a write once `every` has passed, so a stream that sits idle
+is asked at its next heartbeat. The check is your own Kotlin and never reaches the
 browser:
 
 ```kotlin tab="Ktor" group=authorise label="Framework" sample=ktor-routing
