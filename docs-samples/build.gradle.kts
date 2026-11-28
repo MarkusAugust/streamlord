@@ -47,6 +47,11 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.jackson.kotlin)
+    // The whole Spring file on the first-stream page starts with Boot. Its annotations and
+    // runApplication, without what Boot would bring: the samples compile against the adapter's
+    // own Spring, not the one Boot manages.
+    compileOnly(libs.spring.boot) { isTransitive = false }
+    compileOnly(libs.spring.boot.autoconfigure) { isTransitive = false }
 
     // The caching page's handlers run on a real Tomcat, for what MockMvc and the test host do not
     // show: the headers an engine writes on a 304.

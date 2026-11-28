@@ -46,15 +46,15 @@ get("/feed") {
 ```
 
 Both send the same bytes, and the same headers to a request that keeps the connection open. The
-difference is what the first one leaves to you: flushing every event, prefixing every line of
-markup, refusing a mode that has no selector, escaping the JSON, and the three headers a stream
+difference is what the first one leaves to you: flushing every [event](/words/#event), prefixing every line of
+markup, refusing a [mode](/words/#mode) that has no [selector](/words/#selector), escaping the JSON, and the three headers a [stream](/words/#stream)
 needs. [What a hand-written stream gets wrong](/operations-in-depth/#what-a-hand-written-stream-gets-wrong)
 lists each one.
 
 ## Four tools, designed together
 
 With Datastar your server
-sends HTML and signal patches down one Server-Sent Events connection, and the browser applies
+sends HTML and [signal](/words/#signal) [patches](/words/#patch) down one Server-Sent Events connection, and the browser applies
 them. There is no client bundle of yours to build, no JSON API to design, and no second model of
 your page living in a framework.
 
@@ -113,6 +113,18 @@ patchElements(
 The template tab renders `feed/head.peb`, which holds `<li>{{ text }}</li>`. Every entry point
 that takes HTML takes a `String`, so a template engine needs no integration: render, then pass
 the result. [Pick a markup style](/choosing-a-style/) compares them.
+
+## Does it fit?
+
+It runs on Ktor 3.0 and newer, and on Spring Boot 4 with WebMVC or WebFlux; Spring Boot 3 is not
+supported. Your project needs Kotlin 2.2 or newer and JDK 17 or newer.
+[Versions](/install/#versions) has the detail.
+
+It replaces the JSON endpoint and the client component you would write for a form, a search box or
+a list that updates: the handler reads the signals and answers with the HTML. It keeps your
+server-rendered pages, which gain `data-*` attributes. It is not for an application that must work
+offline, since every patch comes from your server, and it has nothing to do where the page never
+asks the server: Datastar's attributes do that in the browser alone.
 
 ## What it costs you
 

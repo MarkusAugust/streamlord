@@ -57,6 +57,56 @@ every body it sends signals in. A body declared as anything else, or a body with
 
 ## A form
 
+The inputs bind signals, and the button posts them:
+
+```html
+<input data-bind:title />
+<button data-on:click="@post('/quests')">Add</button>
+<p id="quest-error"></p>
+<ul id="quests"></ul>
+```
+
+```kotlin tab="Ktor" group=formread label="Framework" sample=ktor-routing
+post("/quests") {
+    val title = call.readSignals().string("title").orEmpty().trim()
+    call.respondDatastar {
+        if (title.isEmpty()) {
+            patchElements { p { id = "quest-error"; +"Name the quest first." } }
+        } else {
+            patchElements(selector = "#quests", mode = ElementPatchMode.APPEND) { li { +title } }
+            patchElements { p { id = "quest-error" } }
+            patchSignals("title" to "")
+        }
+    }
+}
+```
+
+```kotlin tab="Spring WebMVC" group=formread sample=spring-controller
+@RestController
+class QuestController(private val streamlord: Streamlord) {
+    @PostMapping("/quests")
+    fun add(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ): StreamingResponseBody {
+        val title = request.readSignals(streamlord).string("title").orEmpty().trim()
+        return response.datastarStream(streamlord, request) {
+            if (title.isEmpty()) {
+                patchElements { p { id = "quest-error"; +"Name the quest first." } }
+            } else {
+                patchElements(selector = "#quests", mode = ElementPatchMode.APPEND) { li { +title } }
+                patchElements { p { id = "quest-error" } }
+                patchSignals("title" to "")
+            }
+        }
+    }
+}
+```
+
+`data-bind:title` keeps the signal `title` equal to what is typed, and `@post` sends it in the
+body. An empty title gets the message in `#quest-error`. Any other is appended to the list, the
+message is emptied, and `patchSignals("title" to "")` empties the signal and with it the input.
+
 A form sent with `contentType: 'form'` carries its own fields, not signals:
 `application/x-www-form-urlencoded`, or `multipart/form-data` when the form says
 `enctype="multipart/form-data"`. `readSignals` refuses it with the same exception, and its message

@@ -97,6 +97,22 @@ the cheapest way in, not every way. A handler that changes something on `GET`, o
 that answers yes to other sites, opens it again, so keep CSRF tokens or `SameSite` cookies as well.
 The edge cases are in [the depth page](/security-in-depth/#forms-from-other-sites-in-detail).
 
+## A CSRF token on a request
+
+Render the token into an attribute of its own, and name it in the action's `headers`:
+
+```html
+<button
+  data-csrf="TOKEN"
+  data-on:click="@post('/quests', {headers: {'X-CSRF-TOKEN': el.dataset.csrf}})"
+>Add</button>
+```
+
+Datastar adds each header in `headers` to the request, beside the signals in the body; name the
+one your CSRF protection reads. `el.dataset.csrf` reads the token as text, the way
+[a value in an expression](/templates/#do-not-render-a-value-into-an-expression) should be read,
+and `interpolate` and the kotlinx.html DSL both escape a token you put in `data-csrf`.
+
 ## A page on another origin
 
 The page does nothing when clicked, and the console says the request was blocked by CORS policy.
