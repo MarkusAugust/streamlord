@@ -69,7 +69,9 @@ export const NAVIGATION: Section[] = [
   },
   {
     title: "Deeper",
-    pages: [{ slug: "why-values-are-refused", title: "Why values are refused" }],
+    pages: [
+      { slug: "why-values-are-refused", title: "Why values are refused" },
+    ],
   },
   {
     title: "Beyond",
