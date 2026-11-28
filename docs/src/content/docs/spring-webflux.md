@@ -31,7 +31,7 @@ A list of events built by a function of your own is a flow like any other:
 `searchEvents(hits).asFlow().asDatastarResponse()`. [Ktor](/ktor/#events-you-already-hold) has
 the function, and [Testing](/testing-other-setups/#a-function-that-returns-its-events) the test of it.
 
-Markup that holds a value from outside is built with [`interpolate`](/strings/#values-from-outside),
+Markup that holds a value from outside is built with [`interpolate`](/trusted/),
 and `PatchElements` takes the `Html` it returns as it is:
 
 ```kotlin sample=spring

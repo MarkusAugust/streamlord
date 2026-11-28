@@ -171,7 +171,7 @@ page runs. A `data-nonce` on the `<html>` element switches the client to compili
 nonce-bearing script elements instead, and the value in that attribute has to be the value in the
 response's `Content-Security-Policy` header. The aliased bundle, which reads `data-star-*`
 attributes, reads it from `data-star-nonce`; `dataNonce` writes the name
-[`DatastarAttributes.prefix`](/html-dsl/#the-aliased-bundle) gives.
+[`DatastarAttributes.prefix`](/syntax/#the-aliased-prefix) gives.
 
 CSP mode changes how an expression is compiled, not what it may do. Every `data-*` expression is
 still code your page runs, with the page's own rights, so a value from a user written into one is

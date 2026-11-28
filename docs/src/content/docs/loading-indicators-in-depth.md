@@ -258,6 +258,6 @@ instead, which covers the command and not the change.
 
 A command that fails sends no new view, so the button's listener takes the class off on an error.
 The `datastar-fetch` event reaches it for every request on the page, and `evt.detail.el === el`
-keeps it to the button's own, as [Components](/components/#showing-a-change-before-the-server-answers)
+keeps it to the button's own, as [Components](/markup/#your-own-javascript-and-custom-elements)
 uses it.
 

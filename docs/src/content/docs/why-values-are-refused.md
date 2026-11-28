@@ -3,7 +3,7 @@ title: "Why interpolate refuses a value"
 description: "The full rules behind interpolate: where a value lands, what is escaped, what is refused and why, how the markup is read, and what the editors say at each place."
 ---
 
-The guide, [Write markup with strings](/strings/), shows how to write a value into a string. This
+The guide, [Write markup with strings](/markup/#a-string), shows how to write a value into a string. This
 page holds the rules behind it, for the day a value is refused and you want to know why, or you
 audit a codebase for what can reach a page.
 

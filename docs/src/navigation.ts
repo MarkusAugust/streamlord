@@ -40,14 +40,7 @@ export const NAVIGATION: Section[] = [
     title: "Guides",
     pages: [
       { slug: "signals", title: "Read and write signals" },
-      { slug: "strings", title: "Write markup with strings" },
-      { slug: "html-dsl", title: "Write markup with the DSL" },
-      { slug: "templates", title: "Render markup from templates" },
-      { slug: "choosing-a-style", title: "Pick a markup style" },
-      {
-        slug: "components",
-        title: "Custom elements and your JS",
-      },
+      { slug: "markup", title: "Write markup" },
       { slug: "loading-indicators", title: "Show a loading indicator" },
       { slug: "live-views", title: "Build a live view" },
       { slug: "dollar-trap", title: "Avoid the $ trap" },

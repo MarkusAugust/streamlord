@@ -737,4 +737,4 @@ class ResponseMvcController(private val streamlord: Streamlord) {
 ```
 
 **Watch out:** always `200`; the client reads the body of no other status.
-**More:** [Strings](/strings/#on-spring).
+**More:** [Strings](/spring-webmvc/).

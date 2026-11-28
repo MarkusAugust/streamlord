@@ -169,7 +169,7 @@ Write HTML with the kotlinx.html DSL above, as a Kotlin string, or with a templa
 (Pebble, Thymeleaf, JTE, kte, FreeMarker, Velocity, Mustache).
 Every entry point that takes HTML takes a
 `String`, so all three are equals, and both editors check Datastar in all three.
-[Pick a markup style](https://streamlord.sobernetics.no/choosing-a-style/) helps you pick.
+[Pick a markup style](https://streamlord.sobernetics.no/markup/) helps you pick.
 
 ## Install
 

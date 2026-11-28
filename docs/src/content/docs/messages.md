@@ -10,7 +10,7 @@ Each warning, error and hint from the editors carries a code in brackets, such a
 
 A *mark* is a `+` in front of a value inside `interpolate { }`, as in `${+name}`. It marks
 where a value goes; `interpolate` then escapes it, refuses it, or writes it as markup, by its kind
-and where it lands. See [Strings](/strings/#values-from-outside).
+and where it lands. See [Strings](/trusted/).
 
 The five you will meet most: [`unescaped-interpolation`](#unescaped-interpolation),
 [`kotlin-interpolation`](#kotlin-interpolation), [`interpolate-template`](#interpolate-template),
@@ -38,7 +38,7 @@ Quick fix: write the string as `interpolate { }` with a `+` mark, or wrap HTML y
 interpolate { "<p>${+name}</p>" }
 ```
 
-More: [Strings](/strings/#values-from-outside).
+More: [Strings](/trusted/).
 
 ### `kotlin-interpolation`
 
@@ -80,7 +80,7 @@ interpolate("<p>$name</p>")
 interpolate("<p>%s</p>", name)
 ```
 
-More: [Strings](/strings/#values-from-outside).
+More: [Strings](/trusted/).
 
 ### `unsafe-interpolation`
 
@@ -104,7 +104,7 @@ Quick fix: start a URL with `/`, `#` or `https://`, mark the value with `+`, quo
 interpolate { "<a href=\"${+link}\">Merigall</a>" }
 ```
 
-More: [Strings](/strings/#values-from-outside).
+More: [Strings](/trusted/).
 
 ### `interpolate-placeholders`
 
@@ -127,7 +127,7 @@ interpolate("<p>%s %s</p>", name)
 interpolate("<p>%s %s</p>", name, name)
 ```
 
-More: [Strings](/strings/#values-from-outside).
+More: [Strings](/trusted/).
 
 ## Expressions
 
@@ -184,7 +184,7 @@ dataOnClick(postExpr("'/ride', {contentType: 'form'}"))
 dataOnClick(post("/ride") { contentType = FetchOptions.ContentType.FORM })
 ```
 
-More: [Write markup with the DSL](/html-dsl/#actions-render-their-options-only-when-set).
+More: [Write markup with the DSL](/markup/#the-kotlinxhtml-dsl).
 
 ### `statement-split`
 
@@ -495,7 +495,7 @@ Quick fix: change to the name with the prefix the setting names.
 <button data-star-on:click="@get('/rides')"></button>
 ```
 
-More: [Write markup with the DSL](/html-dsl/#the-aliased-bundle) and [Datastar:
+More: [Write markup with the DSL](/syntax/#the-aliased-prefix) and [Datastar:
 data-on](https://data-star.dev/reference/attributes#data-on).
 
 ### `unknown-modifier`
@@ -514,7 +514,7 @@ Quick fix: change to the nearest real modifier.
 <input data-on:input__debounce.300ms="@get('/search')">
 ```
 
-More: [Write markup with the DSL](/html-dsl/#modifiers-are-a-block-not-a-string) and [Datastar:
+More: [Write markup with the DSL](/markup/#the-kotlinxhtml-dsl) and [Datastar:
 data-on](https://data-star.dev/reference/attributes#data-on).
 
 ### `modifier-args`
@@ -533,7 +533,7 @@ Quick fix: add or change the argument.
 <input data-on:input__debounce.500ms="@get('/search')">
 ```
 
-More: [Write markup with the DSL](/html-dsl/#modifiers-are-a-block-not-a-string) and [Datastar:
+More: [Write markup with the DSL](/markup/#the-kotlinxhtml-dsl) and [Datastar:
 data-on](https://data-star.dev/reference/attributes#data-on).
 
 ### `missing-key`

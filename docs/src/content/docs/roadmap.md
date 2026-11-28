@@ -22,7 +22,7 @@ that adds it.
 | 3 | [Values from outside, in the DSL](#values-from-outside-in-the-dsl) | keep request data out of expression attributes |
 | 4 | [A compiler plugin for values without their `+`](#a-compiler-plugin-for-unmarked-values) | the strict test, IntelliJ, and `Html` for markup you built |
 | 5 | [New names for the kotlinx.html modules](#new-names-for-the-kotlinxhtml-modules) | nothing |
-| 6 | [The front page](#the-front-page) | read [Strings](/strings/) and [The analysis](/analysis/) |
+| 6 | [The front page](#the-front-page) | read [Strings](/markup/#a-string) and [The analysis](/analysis/) |
 | 7 | [Values from outside, in templates](#values-from-outside-in-templates) | keep the tag out of expression attributes |
 | 8 | [Replay in the Stream Inspector](#replay-in-the-stream-inspector) | watch it arrive live |
 | 9 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the notes on [Why interpolate refuses a value](/why-values-are-refused/#how-the-markup-is-read) |
@@ -93,7 +93,7 @@ the text.
 A coding agent writes the mistakes on this site as readily as a person does, and faster: a `$count`
 that Kotlin fills in where a signal was meant, [the `$` trap](/dollar-trap/); a value from a
 request written into an expression; a value in an HTML string left without the `+` that
-[marks it for `interpolate`](/strings/#values-from-outside). Telling the agent the rules is advice: a page it may not have read, a skill it may not follow.
+[marks it for `interpolate`](/trusted/). Telling the agent the rules is advice: a page it may not have read, a skill it may not follow.
 What runs whether the agent chooses it or not is the compiler when it builds, the test when it tests, and CI whatever it does. An agent
 can take a test or a build setting out as easily as it wrote them, so CI, and a person reading the
 change, is where that shows. And an agent told of a mistake as it writes makes fewer of them.
@@ -156,7 +156,7 @@ tests before it finishes, and have CI run them whatever the agent does.
 
 ## Values from outside, in the DSL
 
-[`interpolate`](/strings/#values-from-outside) asks where a value landed, which it can only do
+[`interpolate`](/trusted/) asks where a value landed, which it can only do
 because each value is marked where it stands, or its placeholder left standing in the format. The DSL has no mark: `dataText(expression)` takes a
 `String` and the call itself is the position, so `dataText(userName)` writes whatever `userName`
 holds into an expression the browser runs. Markup written as a string is covered twice, by
@@ -247,14 +247,14 @@ Planned: the CI panel shows [the one-line check](#the-check-for-your-build-in-on
 block form gets a place of its own, both as code that was compiled the morning the page was built,
 like the rest of it.
 
-**Until then:** [Strings](/strings/#values-from-outside) has the block form, and
+**Until then:** [Strings](/trusted/) has the block form, and
 [The analysis](/analysis/#a-test-over-your-own-sources) has the test.
 
 ## Values from outside, in templates
 
 A template has the DSL's gap in another shape. `data-text="'{{ name }}'"` looks like a safe way to
 show a value and is code injection, as
-[Render markup from templates](/templates/#do-not-render-a-value-into-an-expression) measures, and the editors say
+[Render markup from templates](/markup/#a-template) measures, and the editors say
 nothing about it: the analysis declines to judge a value that holds template syntax, since it
 cannot know what the engine will put there.
 

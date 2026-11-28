@@ -54,3 +54,23 @@
   from = "/casing/"
   to = "/signals/#names"
   status = 301
+[[redirects]]
+  from = "/strings/"
+  to = "/markup/#a-string"
+  status = 301
+[[redirects]]
+  from = "/html-dsl/"
+  to = "/markup/#the-kotlinxhtml-dsl"
+  status = 301
+[[redirects]]
+  from = "/templates/"
+  to = "/markup/#a-template"
+  status = 301
+[[redirects]]
+  from = "/choosing-a-style/"
+  to = "/markup/#which-one-to-pick"
+  status = 301
+[[redirects]]
+  from = "/components/"
+  to = "/markup/#your-own-javascript-and-custom-elements"
+  status = 301

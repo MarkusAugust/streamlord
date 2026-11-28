@@ -110,7 +110,7 @@ Render the token into an attribute of its own, and name it in the action's `head
 
 Datastar adds each header in `headers` to the request, beside the signals in the body; name the
 one your CSRF protection reads. `el.dataset.csrf` reads the token as text, the way
-[a value in an expression](/templates/#do-not-render-a-value-into-an-expression) should be read,
+[a value in an expression](/markup/#a-template) should be read,
 and `interpolate` and the kotlinx.html DSL both escape a token you put in `data-csrf`.
 
 ## A page on another origin

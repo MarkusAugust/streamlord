@@ -3,7 +3,7 @@ title: "Syntax at a glance"
 description: "Every piece of Streamlord syntax you write in markup: the form, when to use it, one example, what goes wrong, and where the guide goes on."
 ---
 
-Where a form works in all three [markup styles](/choosing-a-style/), tabs show each.
+Where a form works in all three [markup styles](/markup/#which-one-to-pick), tabs show each.
 
 ## Write HTML
 
@@ -145,7 +145,7 @@ interpolate { """<ul class="lt-list">${+rows.joinToHtml()}</ul>""" }
 ```
 
 **If you get it wrong:** `joinToString` gives a `String`, which `interpolate` escapes, so the rows
-show as their own tags. **More:** [Strings](/strings/#markup-built-from-markup).
+show as their own tags. **More:** [Strings](/syntax/#html-and-text).
 
 ### `interpolate("..%s..", value)`
 
@@ -183,7 +183,7 @@ get("/cases") {
 
 **If you get it wrong:** a value rendered inside a Datastar attribute, `data-text="'{$name}'"`, runs as
 JavaScript even when the engine escapes it. Put it in an attribute of its own and read it with
-`el.dataset`. **More:** [Render markup from templates](/templates/#do-not-render-a-value-into-an-expression).
+`el.dataset`. **More:** [Render markup from templates](/markup/#a-template).
 
 ### The kotlinx.html DSL
 
@@ -199,7 +199,7 @@ patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
 ```
 
 **If you get it wrong:** an element holds one attribute of a name, so a second `dataText` on the
-same element throws as the page renders. **More:** [Write markup with the DSL](/html-dsl/).
+same element throws as the page renders. **More:** [Write markup with the DSL](/markup/#the-kotlinxhtml-dsl).
 
 ### Multi-dollar string
 
@@ -309,7 +309,7 @@ fun gorvekSearch(): String =
 
 **If you get it wrong:** a misspelled modifier does not compile in the DSL, while the browser
 silently ignores a misspelled suffix in a string. **More:**
-[Write markup with the DSL](/html-dsl/#modifiers-are-a-block-not-a-string).
+[Write markup with the DSL](/markup/#the-kotlinxhtml-dsl).
 
 ### The aliased prefix
 
@@ -333,8 +333,8 @@ fun gorvekLine(): String = $$"""<span data-star-text="$gorvek"></span>"""
 **If you get it wrong:** the DSL then writes `data-star-` for you, but a string or a template keeps
 the prefix you typed, so type it there. `interpolate` knows `data-` and `data-star-`; any other
 alias goes in as `interpolate(prefixes, ...)`. **More:**
-[Write markup with the DSL](/html-dsl/#the-aliased-bundle).
+[Write markup with the DSL](/syntax/#the-aliased-prefix).
 
 ## Datastar attributes in the DSL
 
-Every helper, what it writes and an example: [Write markup with the DSL](/html-dsl/#every-helper).
+Every helper, what it writes and an example: [Write markup with the DSL](/markup/#the-kotlinxhtml-dsl).

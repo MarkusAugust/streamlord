@@ -12,7 +12,7 @@ with a sentence about what to do.
 **A value is written where it stands.** `interpolate { """<a href="${+url}">${+title}</a>""" }`
 marks each value with `+`, and `interpolate` escapes or refuses it by where it landed, as it does
 the value of a `%s`. Nothing you have written changes: the placeholder form stays. The editors' fix
-for a value in an HTML string now writes the block. [Strings](/strings/#values-from-outside) has
+for a value in an HTML string now writes the block. [Strings](/trusted/) has
 the rules.
 
 **A build can ask for every mark.** `failures(strict = true)` also fails on the warnings of a
