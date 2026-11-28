@@ -39,22 +39,24 @@ same route on Spring is just as short.
 
 ## Why use it
 
-**Your whole page in Kotlin.** You write the HTML and the handlers in one language, in Ktor or in
-Spring, as a DSL, a string or a template, whichever you already use.
+**Everything is Kotlin.** You write both the page and the code that answers it in Kotlin. You use
+the framework you already have, Ktor or Spring. The HTML can be written with the kotlinx.html DSL,
+as a plain string, or with a template engine.
 
-**Mistakes caught before the browser.** Datastar lives inside attribute values and strings, where
-the compiler cannot look. Streamlord's editor plugins for VS Code and IntelliJ read them as you
-type, and the same check runs as a test in CI.
+**Mistakes show up while you type.** Datastar code is text inside HTML attributes, such as
+`data-on:click="@get('/feed')"`. The Kotlin compiler does not check that text, so a mistake there
+would only show up in the browser. Streamlord's plugins for VS Code and IntelliJ check it as you
+type:
 
 ![VS Code with dataText("$count") underlined in red, and the hover: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count").](../../assets/editor-dollar-trap.png)
 
-Here Kotlin would fill in `$count` before the browser ever sees it. It compiles, so nothing else
-would have told you.
+This code compiles, but Kotlin replaces `$count` with a number before the browser sees it. The
+editor marks it in red. The same check can also run as a test, so your CI catches it too.
 
-**Tests that read like what you meant.** A test can ask "did this endpoint add a line to `#feed`?"
-instead of comparing bytes.
+**Tests say what you mean.** A test can check that an endpoint added a line to `#feed`. You do not
+have to compare raw text.
 
-**Small.** The core needs only the Kotlin standard library and coroutines.
+**Few dependencies.** Streamlord itself needs only the Kotlin standard library and coroutines.
 
 ## Does it fit?
 
