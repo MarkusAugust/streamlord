@@ -191,8 +191,41 @@ A plain `text/html` response, which Datastar reads as an element patch. Signals 
 ([Strings](/strings/)), pass the bean: `datastarElements(html, streamlord = bean)`. It also takes the `Html` that
 [`interpolate`](/strings/#values-from-outside) returns: `ResponseEntity.ok(interpolate(...))` compiles,
 but no Spring message converter writes an `Html`, so pass it here or write `.text`. It is the answer the browser can cache:
-[Cache a plain answer](/caching/) shows the headers, and the one a `304` loses when it is set on the
+[Cache a one-off answer](/caching/) shows the headers, and the one a `304` loses when it is set on the
 entity.
+
+## Send signals
+
+Inside a stream, `patchSignals` writes a signal patch, as it does in Ktor. A signal patched to
+`null` is removed:
+
+```kotlin sample=spring-controller
+@RestController
+class SendSignalsController(private val streamlord: Streamlord) {
+    @PostMapping("/quests/done")
+    fun done(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ): StreamingResponseBody =
+        response.datastarStream(streamlord, request) {
+            patchSignals("quests" to 12, "draft" to null)
+        }
+}
+```
+
+An answer that is not a stream sends signals with `datastarSignals`, which takes JSON or any value
+the codec can encode:
+
+```kotlin sample=spring-controller
+@RestController
+class SignalsAnswerController(private val streamlord: Streamlord) {
+    @GetMapping("/gorvek/health")
+    fun health(): ResponseEntity<String> =
+        datastarSignals(mapOf("gorvekHealth" to 80), streamlord = streamlord)
+}
+```
+
+[Read and write signals](/signals/) has the rest, and what a patch can hold.
 
 ## Reading signals
 

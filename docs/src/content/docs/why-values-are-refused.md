@@ -1,5 +1,5 @@
 ---
-title: "Why values are refused"
+title: "Why interpolate refuses a value"
 description: "The full rules behind interpolate: where a value lands, what is escaped, what is refused and why, how the markup is read, and what the editors say at each place."
 ---
 

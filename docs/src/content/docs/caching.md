@@ -1,5 +1,5 @@
 ---
-title: "Cache a plain answer"
+title: "Cache a one-off answer"
 description: "Answer a table as plain HTML with an ETag, and the browser keeps it and asks before it uses it again."
 ---
 
@@ -7,6 +7,7 @@ description: "Answer a table as plain HTML with an ETag, and the browser keeps i
 >
 > Gorvek of Bonereach
 
+A one-off answer is a response that is not a stream: one `text/html` body that ends when it is sent.
 A stream is not cached: every stream Streamlord builds carries `Cache-Control: no-cache`, because
 Datastar's SDK specification requires it. An answer that stays the same until your data changes,
 such as a page of a table, goes out as one `text/html` body instead, `respondElements` in Ktor and

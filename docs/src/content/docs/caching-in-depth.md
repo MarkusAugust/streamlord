@@ -1,5 +1,5 @@
 ---
-title: "Cache a plain answer, in depth"
+title: "Cache a one-off answer, in depth"
 description: "The measured details behind the caching guide: what makes a good tag, sorting and fast presses, Ktor tags, and what the framework filters do."
 ---
 

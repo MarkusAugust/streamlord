@@ -11,7 +11,7 @@ or into a class of your own.
 
 The built-in reader needs no dependency and no data class:
 
-```kotlin sample=ktor-routing
+```kotlin tab="Ktor" group=plainread label="Framework" sample=ktor-routing
 get("/page") {
     val signals = call.readSignals()
 
@@ -19,6 +19,22 @@ get("/page") {
     val page = signals.int("page") ?: 1
     val advanced = signals.boolean("advanced") ?: false
     val city = signals.path("address", "city")
+}
+```
+
+```kotlin tab="Spring WebMVC" group=plainread sample=spring-controller
+@RestController
+class PlainSignalsController(private val streamlord: Streamlord) {
+    @GetMapping("/page")
+    fun page(request: HttpServletRequest): String {
+        val signals = request.readSignals(streamlord)
+
+        val query = signals.string("search") ?: ""
+        val page = signals.int("page") ?: 1
+        val advanced = signals.boolean("advanced") ?: false
+        val city = signals.path("address", "city")
+        return "$query $page $advanced $city"
+    }
 }
 ```
 
@@ -80,12 +96,27 @@ install(StreamlordPlugin) { codec = KotlinxSignalsCodec() }
 data class SearchSignals(val query: String = "", val page: Int = 1)
 ```
 
-```kotlin sample=ktor-routing
+```kotlin tab="Ktor" group=classread label="Framework" sample=ktor-routing
 post("/search") {
     val signals = call.readSignalsOr(SearchSignals())
     val hits = repository.search(signals.query)
 }
 ```
+
+```kotlin tab="Spring WebMVC" group=classread sample=spring-controller
+@RestController
+class ClassSignalsController(private val streamlord: Streamlord) {
+    @PostMapping("/search")
+    fun search(request: HttpServletRequest): String {
+        val signals = request.readSignalsOr(SearchSignals(), streamlord)
+        val hits = repository.search(signals.query)
+        return hits.toString()
+    }
+}
+```
+
+On Spring the codec is the one bean that [Spring WebMVC](/spring-webmvc/#one-bean-declared-by-you)
+declares.
 
 The class is an ordinary `@Serializable` data class, and nothing about it is Streamlord's.
 `signals` is a `SearchSignals`, so `signals.query` is a `String` the compiler knows about, and the
@@ -202,11 +233,25 @@ filter as one expression, for `@setAll` and `@toggleAll` as well.
 
 The same store, in the other direction:
 
-```kotlin sample=ktor-routing
+```kotlin tab="Ktor" group=patchback label="Framework" sample=ktor-routing
 get("/feed") {
     call.respondDatastar {
         patchSignals("total" to 13, "draft" to null)
     }
+}
+```
+
+```kotlin tab="Spring WebMVC" group=patchback sample=spring-controller
+@RestController
+class PatchBackController(private val streamlord: Streamlord) {
+    @GetMapping("/feed")
+    fun feed(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ): StreamingResponseBody =
+        response.datastarStream(streamlord, request) {
+            patchSignals("total" to 13, "draft" to null)
+        }
 }
 ```
 
@@ -224,7 +269,24 @@ An answer that is no stream sets signals in one of two ways. Nothing but signals
 `call.respondSignals(...)` in Ktor and `datastarSignals(...)` in Spring, and Datastar merges it as
 a patch. With elements, `call.respondElements(...)` or `datastarElements(...)`, the signals go in
 the HTML as an element that sets them and removes itself, put inside the element the answer
-replaces:
+replaces. Signals alone look like this:
+
+```kotlin tab="Ktor" group=jsonanswer label="Framework" sample=ktor-routing
+get("/health") {
+    call.respondSignals(mapOf("gorvekHealth" to 80))
+}
+```
+
+```kotlin tab="Spring WebMVC" group=jsonanswer sample=spring-controller
+@RestController
+class HealthSignalsController(private val streamlord: Streamlord) {
+    @GetMapping("/health")
+    fun health(): ResponseEntity<String> =
+        datastarSignals(mapOf("gorvekHealth" to 80), streamlord = streamlord)
+}
+```
+
+Elements carry their signals like this:
 
 ```kotlin tab="kotlinx.html DSL" group=markup label="Markup style" sample=declarations
 fun TagConsumer<*>.ordersSignals(page: Int) {

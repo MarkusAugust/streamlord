@@ -151,6 +151,8 @@ abstract class ExtractDocSamples : DefaultTask() {
              */
             "spring-controller" ->
                 "import org.springframework.web.bind.annotation.*\n" +
+                    "import org.springframework.context.annotation.Bean\n" +
+                    "import org.springframework.context.annotation.Configuration\n" +
                     "import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody\n" +
                     "import org.springframework.http.ResponseEntity\n" +
                     "import org.springframework.http.codec.ServerSentEvent\n" +
@@ -203,6 +205,8 @@ abstract class ExtractDocSamples : DefaultTask() {
             "assertions" -> "$imports\n\nfun $name(events: DatastarEvents) {\n$body\n}\n"
             "stream" -> "$imports\n\nsuspend fun DatastarStream.$name() {\n$body\n}\n"
             "declarations" -> "$imports\n\n$body\n"
+            /* A whole file, exactly as the reader copies it: no wrapper and no shared imports. */
+            "file" -> "$body\n"
             else -> null
         }
 
@@ -210,6 +214,7 @@ abstract class ExtractDocSamples : DefaultTask() {
         listOf(
             "assertions",
             "declarations",
+            "file",
             "html",
             "ktor-application",
             "ktor-routing",

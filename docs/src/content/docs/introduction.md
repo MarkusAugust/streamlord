@@ -1,34 +1,12 @@
 ---
 title: "Introduction"
 description: "A Datastar toolchain for Kotlin: an SDK for Ktor and Spring, assertions for your tests, an analysis for your CI, and two editor extensions."
-lengthException: "shortened in a later step"
 ---
 
-Streamlord is a [Datastar](https://data-star.dev) toolchain for Kotlin. With Datastar your server
-sends HTML and signal patches down one Server-Sent Events connection, and the browser applies
-them. There is no client bundle of yours to build, no JSON API to design, and no second model of
-your page living in a framework.
+Streamlord is a [Datastar](https://data-star.dev) toolchain for Kotlin: an SDK for Ktor and Spring,
+assertions for your tests, an analysis for your CI, and two editor extensions.
 
-Streamlord is four tools, designed together. Adopt one, or all four:
-
-- **The SDK.** Adapters for [Ktor](/ktor/) and [Spring](/spring-webmvc/) over one core that
-  speaks the Datastar 1.0.5 protocol exactly.
-- **Assertions for your tests.** `streamlord-test` reads a response back into the events it
-  carried, so a [test](/testing/) says what the endpoint meant instead of comparing bytes.
-- **The analysis.** Datastar lives inside attribute values and Kotlin strings, where no compiler
-  looks. [`streamlord-analysis`](/analysis/) reads them, and one test fails the build on a
-  mistake in CI.
-- **The editors.** A [VS Code extension and an IntelliJ plugin](/editors/) run the same analysis
-  as you type, with the fix a click away.
-
-The last two are the ones no other Datastar library on the JVM has.
-
-![VS Code with dataText("$count") underlined in red, and the hover: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count").](../../assets/editor-dollar-trap.png)
-
-That is `dataText("$count")` in VS Code. It compiles, because `count` is a parameter, and it would
-send the browser whatever number `count` held instead of the signal `$count`. The editor marks it as an error before you
-build, and the quick fix rewrites it to `signal("count")`. The same check runs in IntelliJ, and
-[in CI](/analysis/) as a test you add, with no editor at all.
+**Start here:** [install it](/install/) and [send your first stream](/first-stream/).
 
 ## The same endpoint, twice
 
@@ -67,28 +45,43 @@ get("/feed") {
 }
 ```
 
-Both send the same bytes, one event at a time, and the same headers to a request that keeps the
-connection open; the headers below say what the first gets wrong on one that asks to close it. The
-difference is what the first one leaves to you:
+Both send the same bytes, and the same headers to a request that keeps the connection open. The
+difference is what the first one leaves to you: flushing every event, prefixing every line of
+markup, refusing a mode that has no selector, escaping the JSON, and the three headers a stream
+needs. [What a hand-written stream gets wrong](/operations-in-depth/#what-a-hand-written-stream-gets-wrong)
+lists each one.
 
-- **Flushing.** Every event needs its `flush()`. Leave one out and the event waits in a buffer
-  until the next flush or the end of the response, which on a stream that stays open can be
-  minutes. Streamlord flushes after every event.
-- **Markup over several lines.** Every line needs its own `data: elements` prefix. Write
-  `"data: elements $html\n"` with a newline inside `html`, and every line after the first is
-  dropped; a blank line inside it ends the event early. Streamlord splits it for you.
-- **A mode that needs a selector.** `mode append` without a `selector` line goes out by hand.
-  Streamlord refuses to build it and throws `DatastarEventValidationException` where the event is
-  constructed, before a byte of it is written.
-- **The JSON.** By hand you write the signals and escape them yourself. Streamlord encodes
-  `"heads" to 13`, or a data class through a [codec](/signals/).
-- **The headers.** `Cache-Control: no-cache` because the specification asks for it,
-  `X-Accel-Buffering: no` because nginx holds the stream back without it, and
-  `Connection: keep-alive` on HTTP/1.1 only, because HTTP/2 forbids it, and not to a request
-  whose `Connection` header asks to close. The version by hand still answers that one with
-  `keep-alive` on CIO, Netty and Tomcat, where Tomcat sends its own `close` beside it; Jetty
-  drops the `keep-alive` itself. `respondDatastar` sets all three and reads the protocol version
-  and the request's own `Connection` itself.
+## Four tools, designed together
+
+With Datastar your server
+sends HTML and signal patches down one Server-Sent Events connection, and the browser applies
+them. There is no client bundle of yours to build, no JSON API to design, and no second model of
+your page living in a framework.
+
+Streamlord is four tools, designed together. Adopt one, or all four:
+
+- **The SDK.** Adapters for [Ktor](/ktor/) and [Spring](/spring-webmvc/) over one core that
+  speaks the Datastar 1.0.5 protocol exactly. Ktor is the Sword, Spring is the Shield. Neither is
+  the port the other was bolted onto, and Ktor and Spring WebMVC put identical bytes on the wire.
+- **Assertions for your tests.** `streamlord-test` reads a response back into the events it
+  carried, so a [test](/testing/) says what the endpoint meant instead of comparing bytes. It
+  binds no test framework, and it reads a Ktor test response, a Spring one, or a stream that stays
+  open.
+- **The analysis.** Datastar lives inside attribute values and Kotlin strings, where no compiler
+  looks. [`streamlord-analysis`](/analysis/) reads them, and one test fails the build on a
+  mistake in CI, even in a file no editor ever opened.
+- **The editors.** A [VS Code extension and an IntelliJ plugin](/editors/) run the same analysis
+  as you type, with the fix a click away. The code on this site is highlighted by the very same
+  grammars.
+
+The last two are the ones no other Datastar library on the JVM has.
+
+![VS Code with dataText("$count") underlined in red, and the hover: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count").](../../assets/editor-dollar-trap.png)
+
+That is `dataText("$count")` in VS Code. It compiles, because `count` is a parameter, and it would
+send the browser whatever number `count` held instead of the signal `$count`. The editor marks it as an error before you
+build, and the quick fix rewrites it to `signal("count")`. The same check runs in IntelliJ, and
+[in CI](/analysis/) as a test you add, with no editor at all.
 
 ## Three ways to write markup
 
@@ -119,30 +112,7 @@ patchElements(
 
 The template tab renders `feed/head.peb`, which holds `<li>{{ text }}</li>`. Every entry point
 that takes HTML takes a `String`, so a template engine needs no integration: render, then pass
-the result. [Choosing a style](/choosing-a-style/) compares them.
-
-## What you get
-
-**Two realms, served without favour.** Ktor is the Sword, Spring is the Shield. Neither is the
-port the other was bolted onto: both are adapters over the same core, and Ktor and Spring WebMVC
-put identical bytes on the wire.
-
-**An encoder that cannot be talked into lying.** Eight patch modes exist, and every mode except
-`outer` and `replace` requires a selector. Streamlord refuses to construct an event the client
-would reject, at the point you construct it, rather than letting you discover it in a browser
-console.
-
-**Tests that say what the endpoint meant.** `events.assertPatchElements(selector = "#feed", ...)`
-checks the event, not the bytes it was written as, and ignores what it did not ask about. It binds
-no test framework, and it reads a Ktor test response, a Spring one, or a stream that stays open.
-
-**An analysis that reads what the compiler does not.** The check your editor runs is a library.
-Point one test at `src/main/kotlin` and the build fails on an interpolated signal in a file no
-editor ever opened.
-
-**Editors that read Datastar as a language.** A VS Code extension and an IntelliJ plugin colour
-signals, actions and modifiers inside your Kotlin and your HTML, and say so when a modifier is
-misspelled. The code on this site is highlighted by the very same grammars.
+the result. [Pick a markup style](/choosing-a-style/) compares them.
 
 ## What it costs you
 
@@ -151,14 +121,7 @@ coroutines, and nothing else, not even a JSON library, because it has its own st
 parser and writer. The framework adapters compile against your framework and add no version of
 their own. You reach for a codec module only when you want data classes as signals.
 
-```kotlin sample=none
-dependencies {
-    implementation("io.github.markusaugust.streamlord:streamlord-ktor:0.23.0")
-    // Optional: the kotlinx.html DSL, and data classes as signals.
-    implementation("io.github.markusaugust.streamlord:streamlord-html:0.23.0")
-    implementation("io.github.markusaugust.streamlord:streamlord-json-kotlinx:0.23.0")
-}
-```
+[Install Streamlord](/install/) shows the one artifact, or two, that you take.
 
 ## What it does not do
 

@@ -1,5 +1,5 @@
 ---
-title: "Your first stream"
+title: "Send your first stream"
 description: "From an empty route to a patched element, and the bytes in between."
 ---
 
@@ -10,21 +10,73 @@ description: "From an empty route to a patched element, and the bytes in between
 The smallest useful thing Streamlord does: a request arrives, the server sends HTML for part of
 the page, and the browser puts it where you said.
 
+Not installed yet? [Install Streamlord](/install/) first.
+
+## Before the first code
+
+[Datastar](https://data-star.dev/guide) is a small client library. The browser keeps a store of
+signals, and attributes on your elements read and write them. The server never builds a client
+application: it answers requests with events that change the page. Three ideas are enough to read
+the first example. These two lines show the first two:
+
+```html
+<span data-text="$count"></span>
+<button data-on:click="@get('/feed')">Load the feed</button>
+```
+
+- **A signal** is a named value in the browser, such as `$count`. The elements bound to it update
+  when it changes.
+- **A `data-*` attribute** is how an element joins in. `data-text="$count"` shows a signal, and
+  `data-on:click="@get('/feed')"` asks the server for a stream when the element is clicked.
+- **A stream of events** is what the server sends back. It has two kinds of event: one patches
+  elements into the page (a script is one of those), and the other patches signals. A one-off
+  answer can also be plain HTML, JSON or a script.
+
+The [Datastar guide](https://data-star.dev/guide) covers the client in full. This page only needs
+those three.
+
 ## The page
 
 Datastar needs to be on the page, and something needs to ask for the stream. This is plain HTML;
-no build step, no bundle of yours.
+no build step, no bundle of yours. Save it as `src/main/resources/static/index.html`:
 
 ```html
-<script type="module" src="/static/datastar.js"></script>
-
-<button data-on:click="@get('/feed')">Load the feed</button>
-<ul id="feed"></ul>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Gallowmark feed</title>
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js"
+    ></script>
+  </head>
+  <body>
+    <button data-on:click="@get('/feed')">Load the feed</button>
+    <ul id="feed"></ul>
+  </body>
+</html>
 ```
+
+Ktor serves that file as a static resource:
+
+```kotlin sample=declarations
+import io.ktor.server.application.Application
+import io.ktor.server.http.content.staticResources
+import io.ktor.server.routing.routing
+
+fun Application.pages() {
+    routing {
+        staticResources("/", "static")
+    }
+}
+```
+
+On Spring Boot, a file under `src/main/resources/static/` is served as it is, with nothing to add.
 
 ## The route
 
-```kotlin sample=ktor-routing
+```kotlin tab="Ktor" group=route label="Framework" sample=ktor-routing
 get("/feed") {
     call.respondDatastar {
         patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
@@ -34,8 +86,67 @@ get("/feed") {
 }
 ```
 
-`respondDatastar` opens a Server-Sent Events response, runs your block, and closes when the block
-returns. Everything you call inside it writes one frame.
+```kotlin tab="Spring WebMVC" group=route sample=spring-controller
+@Configuration
+class StreamlordConfig {
+    @Bean
+    fun streamlord(): Streamlord = Streamlord()
+}
+
+@RestController
+class FirstFeedController(private val streamlord: Streamlord) {
+    @GetMapping("/feed")
+    fun feed(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ): StreamingResponseBody =
+        response.datastarStream(streamlord, request) {
+            patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
+                li { +"A new head hangs on the wall" }
+            }
+        }
+}
+```
+
+On Spring the `Streamlord` bean is declared by you, since there is no auto-configuration;
+[One bean, declared by you](/spring-webmvc/#one-bean-declared-by-you) adds a codec for signals as
+data classes. `respondDatastar` (on Spring, `datastarStream`) opens a Server-Sent Events response, runs your
+block, and closes when the block returns. Everything you call inside it writes one event.
+
+<details>
+<summary>The whole file, for Ktor</summary>
+
+It needs `ktor-server-core` and `ktor-server-cio` beside `streamlord-ktor` and `streamlord-html`,
+because the adapter does not bring Ktor.
+
+```kotlin sample=file
+import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
+import io.github.markusaugust.streamlord.html.patchElements
+import io.github.markusaugust.streamlord.ktor.respondDatastar
+import io.ktor.server.cio.CIO
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.http.content.staticResources
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
+import kotlinx.html.li
+
+fun main() {
+    embeddedServer(CIO, port = 8080) {
+        routing {
+            staticResources("/", "static")
+            get("/feed") {
+                call.respondDatastar {
+                    patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
+                        li { +"A new head hangs on the wall" }
+                    }
+                }
+            }
+        }
+    }.start(wait = true)
+}
+```
+
+</details>
 
 ## What went over the wire
 
@@ -94,5 +205,5 @@ The same feed, three ways further:
   back and asserts the `<li>` and `heads` without a browser.
 - **Catch the mistakes before they ship.** Write `"$heads"` in a Kotlin string and Kotlin
   takes it for itself. [The editors](/editors/) mark that as you type, and
-  [the analysis](/analysis/) fails the build on it in CI. [The $ trap](/dollar-trap/) explains
+  [the analysis](/analysis/) fails the build on it in CI. [Avoid the $ trap](/dollar-trap/) explains
   why it compiles at all.

@@ -1,5 +1,5 @@
 ---
-title: "Choosing a style"
+title: "Pick a markup style"
 description: "Three ways to write markup, served as equals, and what each one costs."
 ---
 

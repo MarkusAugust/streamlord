@@ -154,7 +154,7 @@ on an exchange from a `WebFilter` of your own.
 
 An answer the browser may keep is one `text/html` body, not a stream: `datastarElements`, which
 [Spring WebMVC](/spring-webmvc/) shows and which works the same here, with an ETag checked on the
-exchange. It is on [Cache a plain answer](/caching/).
+exchange. It is on [Cache a one-off answer](/caching/).
 
 A page served from another origin is on [Security checklist](/security/#a-page-on-another-origin), and the
 limit on incoming signals, `maxSignalsSize` on the bean, on [Signals](/signals/#the-size-limit).

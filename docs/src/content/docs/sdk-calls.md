@@ -145,7 +145,7 @@ redirect("/halls/gorvek")
 ```
 
 **Fails when** the URL is not relative or `http`, `https`, `mailto` or `tel`, so a `javascript:`
-URL never reaches the page. **More:** [Live views](/live-views/#the-address-bar-belongs-to-the-server).
+URL never reaches the page. **More:** [Build a live view](/live-views/#the-address-bar-belongs-to-the-server).
 
 ### replaceUrl
 
@@ -243,7 +243,7 @@ sendLatest(health, minInterval = 50.milliseconds) { hp ->
 }
 ```
 
-**Fails when** `minInterval` is negative or infinite. **More:** [Live views](/live-views/).
+**Fails when** `minInterval` is negative or infinite. **More:** [Build a live view](/live-views/).
 
 ### comment
 
@@ -475,7 +475,7 @@ class GateFluxController(private val streamlord: Streamlord) {
 ```
 
 **Watch out:** any client can send the header, so use it to pick a shape, not to trust a caller.
-**More:** [Live views](/live-views/#the-address-bar-belongs-to-the-server).
+**More:** [Build a live view](/live-views/#the-address-bar-belongs-to-the-server).
 
 ## Opening a response
 

@@ -3,15 +3,16 @@ title: "Syntax at a glance"
 description: "Every piece of Streamlord syntax you write in markup: the form, when to use it, one example, what goes wrong, and where the guide goes on."
 ---
 
-One entry per piece of syntax, in one shape: the form, when to use it, one example, what goes
-wrong, and where the guide goes on. Where a form works in all three
-[markup styles](/choosing-a-style/), the tabs show the DSL, a string and a template.
+Where a form works in all three [markup styles](/choosing-a-style/), the tabs show the DSL, a
+string and a template.
 
 ## Write HTML
 
 ### Put a user's value into HTML
 
-**Form:** `+name` in the DSL, `${+name}` inside `interpolate { }`, your engine's tag in a template.
+**Form:** `+name` in the DSL, which is kotlinx.html's own "add text" and escapes what it adds;
+`${+name}` inside `interpolate { }`, where the `+` marks a value for `interpolate` to escape; your
+engine's tag in a template.
 
 **Use it when** a value comes from outside your code, such as a name a user typed.
 
@@ -28,8 +29,9 @@ fun keeperLine(name: String): Html = interpolate { "<p>${+name}</p>" }
 <p>{{ name }}</p>
 ```
 
-**If you get it wrong:** a string value written without the `+` goes in unescaped, and a template
-engine with escaping switched off does the same. **More:** [Strings](/strings/#values-from-outside).
+**If you get it wrong:** in the DSL, `p { name }` without the `+` drops the text, and nothing
+appears. In a string, a value written without the `+` goes in unescaped, and a template engine
+with escaping switched off does the same. **More:** [Strings](/strings/#values-from-outside).
 
 ### `interpolate { }`
 
@@ -47,7 +49,7 @@ get("/gate") {
 ```
 
 **If you get it wrong:** a `+` only marks a value inside the block's own string.
-**More:** [Why values are refused](/why-values-are-refused/#how-a-value-is-marked).
+**More:** [Why interpolate refuses a value](/why-values-are-refused/#how-a-value-is-marked).
 
 ### `+value`
 
@@ -101,7 +103,7 @@ fun `the keeper bars the gate`() {
 **If you get it wrong:** an `Html` never equals a `String`, so `assertEquals("<p>x</p>", html)`
 compiles and fails with two identical printouts. On Spring, no converter writes an `Html` as
 markup, so use `datastarElements(html)` or `html.text`. **More:**
-[Why values are refused](/why-values-are-refused/#markup-built-from-markup).
+[Why interpolate refuses a value](/why-values-are-refused/#markup-built-from-markup).
 
 ### `joinToHtml()`
 
@@ -132,7 +134,7 @@ fun rowByFormat(url: String): Html =
 
 **If you get it wrong:** a miscounted `%s` throws `IllegalArgumentException`, and a Kotlin `$name`
 inside the format is filled in by Kotlin before `interpolate` can escape it. `%%` writes one `%`.
-**More:** [Why values are refused](/why-values-are-refused/#the-same-rule-with-arguments).
+**More:** [Why interpolate refuses a value](/why-values-are-refused/#the-same-rule-with-arguments).
 
 ### Templates: render, then pass the string
 
@@ -155,7 +157,7 @@ get("/cases") {
 
 **If you get it wrong:** a value rendered inside a Datastar attribute, `data-text="'{$name}'"`, runs as
 JavaScript even when the engine escapes it. Put it in an attribute of its own and read it with
-`el.dataset`. **More:** [Templates](/templates/#do-not-render-a-value-into-an-expression).
+`el.dataset`. **More:** [Render markup from templates](/templates/#do-not-render-a-value-into-an-expression).
 
 ### The kotlinx.html DSL
 
@@ -171,7 +173,7 @@ patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
 ```
 
 **If you get it wrong:** an element holds one attribute of a name, so a second `dataText` on the
-same element throws as the page renders. **More:** [The kotlinx.html DSL](/html-dsl/).
+same element throws as the page renders. **More:** [Write markup with the DSL](/html-dsl/).
 
 ### Multi-dollar string
 
@@ -281,7 +283,7 @@ fun gorvekSearch(): String =
 
 **If you get it wrong:** a misspelled modifier does not compile in the DSL, while the browser
 silently ignores a misspelled suffix in a string. **More:**
-[The kotlinx.html DSL](/html-dsl/#modifiers-are-a-block-not-a-string).
+[Write markup with the DSL](/html-dsl/#modifiers-are-a-block-not-a-string).
 
 ### The aliased prefix
 
@@ -305,7 +307,7 @@ fun gorvekLine(): String = $$"""<span data-star-text="$gorvek"></span>"""
 **If you get it wrong:** the DSL then writes `data-star-` for you, but a string or a template keeps
 the prefix you typed, so type it there. `interpolate` knows `data-` and `data-star-`; any other
 alias goes in as `interpolate(prefixes, ...)`. **More:**
-[The kotlinx.html DSL](/html-dsl/#the-aliased-bundle).
+[Write markup with the DSL](/html-dsl/#the-aliased-bundle).
 
 ## Datastar attributes in the DSL
 
@@ -337,7 +339,7 @@ Also in the same shape: `dataOnSubmit`, `dataOnChange`, `dataOnInput`, `dataOnKe
 `dataOnInterval`, `dataOnSignalPatch`, `dataJsonSignals`, and the Pro helpers of
 `streamlord-html-pro` (`dataAnimate`, `dataPersist`, `dataQueryString`, `dataScrollIntoView`,
 `dataViewTransition` and others; see [Datastar Pro](/datastar-pro/)). `dataSignals("{count: 0}")`
-takes an object expression. **More:** [The kotlinx.html DSL](/html-dsl/).
+takes an object expression. **More:** [Write markup with the DSL](/html-dsl/).
 
 <!-- Compiled with the site, not shown.
 

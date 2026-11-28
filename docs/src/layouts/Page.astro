@@ -76,6 +76,7 @@ const { title, description, slug, headings } = Astro.props
         <article class="prose">
           <h1 class="lt-heading" data-size="xl">{title}</h1>
           <p class="lt-paragraph" data-variant="lead">{description}</p>
+          <Toc headings={headings} compact />
           <slot />
         </article>
         <Wire />

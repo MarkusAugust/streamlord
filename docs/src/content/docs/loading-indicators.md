@@ -260,7 +260,7 @@ With the String tab, the answer is `call.respondElements(ordersTableHtml(...))` 
 `datastarElements(ordersTableHtml(...))`. It builds its rows with `interpolate`, which escapes
 what the database holds, as [Strings](/strings/#values-from-outside) explains. In the Template tab the engine escapes
 `{{ }}`, and a value a button sets is read from an attribute, as
-[Templates](/templates/#do-not-render-a-value-into-an-expression) explains. A page that no longer
+[Render markup from templates](/templates/#do-not-render-a-value-into-an-expression) explains. A page that no longer
 exists is brought back into range with `coerceIn`, and an element in the answer that sets
 `$orders.page` tells the page so, as [Signals](/signals/#signals-in-a-plain-answer) shows.
 

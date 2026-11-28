@@ -1,5 +1,5 @@
 ---
-title: "Live views"
+title: "Build a live view"
 description: "A page whose state the server owns, kept up to date over a stream, and the URL that goes with it."
 ---
 
