@@ -76,9 +76,9 @@ That is all you need. Next: [send your first stream](/first-stream/).
 
 ## Later, if you need it
 
-**Signals as a data class.** Reading one value at a time, such as `signals.string("query")`,
-needs nothing more. To read signals into a data class of your own, add the module that matches
-the JSON library you already use:
+**Reading values into a data class.** Datastar sends the values on the page, which it calls
+signals, to your server. Reading them one at a time needs no extra module. To read them into a
+data class of your own, add the module that matches the JSON library you already use:
 
 | You already use | Add |
 |---|---|
