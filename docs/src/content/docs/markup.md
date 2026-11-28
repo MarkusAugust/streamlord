@@ -3,7 +3,8 @@ title: "Write markup"
 description: "Three ways to write the HTML you send: the kotlinx.html DSL, a string, or a template. Pick the one your team reads best."
 ---
 
-Every Streamlord call that takes HTML takes all three. Here is the same line in each:
+Every Streamlord call that takes HTML takes a string, and `patchElements` also takes a DSL block.
+Here is the same line in each:
 
 ```kotlin tab="kotlinx.html DSL" group=markup label="Markup style" sample=stream
 patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
@@ -200,5 +201,6 @@ the same page. Two rules keep them apart:
   ```
 
 - **Protect what the widget builds.** When the server updates an element, Datastar makes it match
-  the new HTML, which removes anything a widget added inside it. Add `data-ignore-morph` to the
-  element, every time you render it, and Datastar leaves its inside alone.
+  the new HTML, which removes anything a widget added inside it. Add `data-ignore-morph` to the element every time you render it. Datastar then leaves the
+  whole element alone, its attributes and what is inside it. To change the widget, change the
+  signals it reads through `data-attr`.

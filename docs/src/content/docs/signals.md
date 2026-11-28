@@ -68,12 +68,13 @@ class QuestController(private val streamlord: Streamlord) {
 What happens:
 
 - `readSignals()` reads the signals that came with the request.
-- `.string("title")` gives the value of `title`, or `null` if the page did not send it.
+- `.string("title")` gives the value of `title`. It gives `null` if the page did not send it, or
+  sent something that is not a string.
 - An empty title puts a message in `#quest-error`.
 - Any other title is added to the list, and the message is cleared.
 
-There are readers for the other types too: `int`, `long`, `double`, `boolean`, and `path` for a
-value inside an object, such as `path("address", "city")`. [SDK calls](/sdk-calls/#readsignals)
+There are readers for the other types too: `int`, `long`, `double` and `boolean`. For a value
+inside an object, use `obj("address")?.string("city")`. [SDK calls](/sdk-calls/#readsignals)
 lists them all.
 
 ## Patching signals back
@@ -162,8 +163,8 @@ alone. The kotlinx.html DSL picks the right form for you.
 ## The size limit
 
 Signals larger than 1 MiB are refused with `SignalsTooLargeException`, which you answer with a
-`413`, as [Security](/security/#bounded-input) shows. Change the limit with `maxSignalsSize`, in
-bytes:
+`413`, as [Security](/security/#bounded-input) shows. Change the limit with `maxSignalsSize`: bytes for a body, characters for the query string of a
+`GET`:
 
 ```kotlin sample=statements
 val streamlord = Streamlord(maxSignalsSize = 4096)

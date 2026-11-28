@@ -34,8 +34,7 @@ get("/feed") {
 }
 ```
 
-`selector = "#feed"` says which element to change, and `APPEND` says to add to the end of it. The
-same route on Spring is just as short.
+`selector = "#feed"` says which element to change, and `APPEND` says to add to the end of it. On Spring the same call goes inside a controller, as [your first stream](/first-stream/) shows.
 
 ## Why use it
 
@@ -56,7 +55,8 @@ editor marks it in red. The same check can also run as a test, so your CI catche
 **Tests say what you mean.** A test can check that an endpoint added a line to `#feed`. You do not
 have to compare raw text.
 
-**Few dependencies.** Streamlord itself needs only the Kotlin standard library and coroutines.
+**Few dependencies.** The core and the adapters need only the Kotlin standard library and
+coroutines. `streamlord-html` adds kotlinx.html.
 
 ## Does it fit?
 

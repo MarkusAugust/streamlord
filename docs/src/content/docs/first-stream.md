@@ -104,8 +104,8 @@ Read it from the outside in:
 
 Click the button twice, and the list has two lines.
 
-On Spring you declare the `Streamlord` bean yourself, as above. Spring has no automatic setup for
-it.
+On Spring, declare the `Streamlord` bean yourself, as above. Without one, every call falls back
+to `Streamlord.Default` and your settings are not used.
 
 <details>
 <summary>The whole file, for Ktor</summary>
