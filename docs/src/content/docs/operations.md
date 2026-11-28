@@ -1,6 +1,7 @@
 ---
 title: "Operations"
 description: "Reconnects, heartbeats, proxies and threads: what a long-lived stream needs before it goes to production."
+lengthException: "shortened in a later step"
 ---
 
 > *A stream that stops when no one is watching was never a stream. It was a message.*

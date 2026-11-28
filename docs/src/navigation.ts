@@ -8,6 +8,12 @@
 export type Section = {
   title: string
   pages: { slug: string; title: string }[]
+  /**
+   * A group the reader looks things up in rather than reads on through: the
+   * pager neither walks into it nor out of it, though it is published and
+   * listed like any other.
+   */
+  outsideReadingOrder?: boolean
 }
 
 export const NAVIGATION: Section[] = [
@@ -35,7 +41,7 @@ export const NAVIGATION: Section[] = [
       { slug: "spring-webmvc", title: "Spring WebMVC" },
       { slug: "spring-webflux", title: "Spring WebFlux" },
       { slug: "live-views", title: "Live views" },
-      { slug: "signals", title: "Signals and codecs" },
+      { slug: "signals", title: "Read and write signals" },
     ],
   },
   {
@@ -44,19 +50,18 @@ export const NAVIGATION: Section[] = [
       { slug: "html-dsl", title: "The kotlinx.html DSL" },
       { slug: "strings", title: "Strings" },
       { slug: "templates", title: "Templates" },
-      { slug: "casing", title: "Casing" },
       { slug: "choosing-a-style", title: "Choosing a style" },
       { slug: "components", title: "Components and plain JavaScript" },
-      { slug: "loading-indicators", title: "Loading indicators" },
+      { slug: "loading-indicators", title: "Show a loading indicator" },
     ],
   },
   {
     title: "The tooling",
     pages: [
       { slug: "dollar-trap", title: "The $ trap" },
-      { slug: "testing", title: "Testing" },
-      { slug: "analysis", title: "The analysis" },
-      { slug: "editors", title: "The editors" },
+      { slug: "testing", title: "Test an endpoint" },
+      { slug: "analysis", title: "Check your markup in CI" },
+      { slug: "editors", title: "Set up the editors" },
     ],
   },
   {
@@ -68,20 +73,34 @@ export const NAVIGATION: Section[] = [
     ],
   },
   {
-    title: "Beyond",
+    title: "Deeper",
     pages: [
+      { slug: "casing", title: "Casing" },
+      { slug: "signals-in-depth", title: "Codecs, patches and limits" },
+      { slug: "testing-other-setups", title: "Testing in other setups" },
+      {
+        slug: "loading-indicators-in-depth",
+        title: "Loading indicators in depth",
+      },
+      { slug: "editors-in-depth", title: "The editors in depth" },
+      { slug: "analysis-in-depth", title: "The analysis in depth" },
       { slug: "native-image", title: "Native image" },
       { slug: "datastar-pro", title: "Datastar Pro" },
       { slug: "java", title: "Java" },
       { slug: "architecture", title: "Architecture" },
-      { slug: "changelog", title: "Changelog" },
+    ],
+  },
+  {
+    title: "Project",
+    outsideReadingOrder: true,
+    pages: [
       { slug: "roadmap", title: "Roadmap" },
+      { slug: "changelog", title: "Changelog" },
       { slug: "licence", title: "Licence and cost" },
     ],
   },
 ]
 
-/** Every page in reading order, which is what the pager walks. */
 /** The first page of the reading order. The landing page points at it. */
 export const FIRST_PAGE = "introduction"
 
@@ -90,15 +109,21 @@ export function href(slug: string): string {
   return `/${slug}/`
 }
 
+/** Every published page, in menu order. A page not in it is not built. */
 export const READING_ORDER = NAVIGATION.flatMap((section) => section.pages)
 
+/** The pages the pager walks: the menu order without the groups outside it. */
+const PAGER_ORDER = NAVIGATION.filter(
+  (section) => !section.outsideReadingOrder,
+).flatMap((section) => section.pages)
+
 export function neighbours(slug: string) {
-  const index = READING_ORDER.findIndex((page) => page.slug === slug)
+  const index = PAGER_ORDER.findIndex((page) => page.slug === slug)
   return {
-    previous: index > 0 ? READING_ORDER[index - 1] : undefined,
+    previous: index > 0 ? PAGER_ORDER[index - 1] : undefined,
     next:
-      index >= 0 && index < READING_ORDER.length - 1
-        ? READING_ORDER[index + 1]
+      index >= 0 && index < PAGER_ORDER.length - 1
+        ? PAGER_ORDER[index + 1]
         : undefined,
   }
 }

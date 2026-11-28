@@ -1,6 +1,7 @@
 ---
 title: "Spring WebMVC"
 description: "datastarStream on a servlet response, and the one bean that configures it."
+lengthException: "shortened in a later step"
 ---
 
 Spring is the Shield. Spring and the servlet API are `compileOnly`, so the adapter adds no

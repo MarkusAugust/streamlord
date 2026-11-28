@@ -1,6 +1,7 @@
 ---
 title: "Caching"
 description: "Answer a table as plain HTML with an ETag, and the browser keeps it and asks before it uses it again."
+lengthException: "shortened in a later step"
 ---
 
 > *What I have taken, I keep. What I keep, I do not carry up the hill twice.*

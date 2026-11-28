@@ -8,12 +8,15 @@ import kotlin.test.assertEquals
  * The loading-indicators page shows each sample in three tabs. A reader copies one, so the three
  * have to be the same markup: the same tags, the same attributes in the same order, since the order
  * is one of the page's rules, and the same text. A value broken over lines reads as it would on one.
- * The Template tabs are read from the page itself.
+ * The Template tabs are read from the guide and the page that goes deeper, in that order.
  */
 class LoadingIndicatorsPageTest {
     private val templates =
         Regex("""```html tab="Template" group=markup\n(.*?)\n```""", RegexOption.DOT_MATCHES_ALL)
-            .findAll(File("../docs/src/content/docs/loading-indicators.md").readText())
+            .findAll(
+                listOf("loading-indicators", "loading-indicators-in-depth")
+                    .joinToString("\n") { File("../docs/src/content/docs/$it.md").readText() },
+            )
             .map { it.groupValues[1] }
             .toList()
 

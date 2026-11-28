@@ -1,6 +1,7 @@
 ---
 title: "Ktor"
 description: "respondDatastar, readSignals, and the plugin that wires them together."
+lengthException: "shortened in a later step"
 ---
 
 > *That it flows when I say flow. That it stops when I say stop.*

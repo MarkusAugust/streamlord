@@ -1,6 +1,7 @@
 ---
 title: "Security"
 description: "Every byte from the browser is untrusted, and the protocol has more sharp edges than it looks."
+lengthException: "shortened in a later step"
 ---
 
 > *Enterprise is a siege. I have watched the Greycloaks take a village with a single open gate;

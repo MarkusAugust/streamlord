@@ -1,6 +1,7 @@
 ---
 title: "Strings"
 description: "A function that returns HTML is a first-class way to write markup here."
+lengthException: "shortened in a later step"
 ---
 
 Every place Streamlord takes HTML takes a `String`, and the `Html` that

@@ -1,6 +1,7 @@
 ---
 title: "Introduction"
 description: "A Datastar toolchain for Kotlin: an SDK for Ktor and Spring, assertions for your tests, an analysis for your CI, and two editor extensions."
+lengthException: "shortened in a later step"
 ---
 
 Streamlord is a [Datastar](https://data-star.dev) toolchain for Kotlin. With Datastar your server
