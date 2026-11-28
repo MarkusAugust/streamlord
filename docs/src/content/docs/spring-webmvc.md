@@ -18,15 +18,20 @@ fun streamlord(mapper: tools.jackson.databind.ObjectMapper): Streamlord =
     Streamlord(codec = JacksonSignalsCodec(mapper))
 ```
 
-`JacksonSignalsCodec` from `streamlord-json-jackson` matches Boot 4, which ships Jackson 3. The same
-constructor takes the options, each explained where it matters:
+`JacksonSignalsCodec` from `streamlord-json-jackson` matches Boot 4, which ships Jackson 3. The
+helpers take the bean explicitly, which is what keeps the adapter free of a component scan. The
+same constructor takes the options, each explained where it matters:
 
-- `heartbeat` and `compress`: [Streams in production](/operations/#heartbeats).
-- `maxSignalsSize`: [Signals](/signals/#the-size-limit).
-- `CspNonceFilter`, a bean you declare like any other: [Security checklist](/security/#csp).
+- `heartbeat`, a keep-alive comment after this long without an event, 30 seconds unless you set it:
+  [Streams in production](/operations/#heartbeats).
+- `compress`, which gzips a stream when the request passed to `datastarStream` takes it:
+  [Streams in production](/operations/#compression).
+- `maxSignalsSize`, the most a request may send in signals, 1 MiB unless you set it:
+  [Signals](/signals/#the-size-limit).
 
-A page served from another origin needs a CORS mapping that names its methods; see
-[Security checklist](/security/#a-page-on-another-origin).
+`CspNonceFilter` is not an option of the bean. It is a separate bean you declare like any other;
+see [Security checklist](/security/#csp). A page served from another origin needs a CORS mapping
+that names its methods; see [Security checklist](/security/#a-page-on-another-origin).
 
 ## Streaming from a controller
 
@@ -39,11 +44,11 @@ class SearchController(private val streamlord: Streamlord) {
     fun search(
         request: HttpServletRequest,
         response: HttpServletResponse,
-    ): org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody {
+    ): StreamingResponseBody {
         val signals = request.readSignalsOr(SearchSignals(), streamlord)
         val hits = repository.search(signals.query)
 
-        return response.datastarStream(streamlord) {
+        return response.datastarStream(streamlord, request) {
             patchElements(
                 renderResults(hits),
                 selector = "#results",
@@ -55,10 +60,15 @@ class SearchController(private val streamlord: Streamlord) {
 }
 ```
 
+Pass both the bean and the request, as the sample does. Without the bean the stream runs on
+`Streamlord.Default`, so your `heartbeat` and `compress` are ignored; without the request nothing is
+gzipped. Every Spring example on this site does the same.
+
 `datastarStream` returns a `StreamingResponseBody`. Spring frees the servlet container's thread
 and runs the block on a thread from its own async executor, and that thread stays with the stream
-until the block returns. Call it before anything writes to the response; one written through
-`getWriter()`, or already committed, makes it throw `IllegalStateException`.
+until the block returns. Everything inside the block writes one event. Call it before anything writes
+to the response; one written through `getWriter()`, or already committed, makes it throw
+`IllegalStateException`.
 
 Events can also be built before the stream opens, by a function that returns them, and handed over
 whole. One that cannot be built then throws before `datastarStream` is called:
@@ -70,16 +80,17 @@ class SearchEventsController(private val streamlord: Streamlord) {
     fun search(
         request: HttpServletRequest,
         response: HttpServletResponse,
-    ): org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody {
+    ): StreamingResponseBody {
         val signals = request.readSignalsOr(SearchSignals(), streamlord)
         val events = searchEvents(repository.search(signals.query))
 
-        return response.datastarStream(events.asFlow(), streamlord)
+        return response.datastarStream(events.asFlow(), streamlord, request)
     }
 }
 ```
 
 `searchEvents` is the function on [Ktor](/ktor/#events-you-already-hold); it knows no framework.
+Inside a block, `send` writes one such event, and the events on the wire are the same either way.
 
 **Do not take `Streamlord` as a parameter of the handler method.** It compiles and starts, and
 Spring then tries to build a new one for every request, fails, and answers `500` before the handler
@@ -92,20 +103,24 @@ Spring ends an async request after the container's timeout, 30 seconds on Tomcat
 interrupted, and the response ends as if the stream had finished, so Datastar's client does not
 reconnect. A stream meant to stay open gives itself a longer one:
 
-```kotlin sample=spring
-@GetMapping("/feed")
-fun feed(
-    request: HttpServletRequest,
-    response: HttpServletResponse,
-): org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody =
-    response.datastarStream(
-        request = request,
-        timeout = kotlin.time.Duration.INFINITE,
-        heartbeat = 15.seconds,
-    ) {
-        patchElements("""<div id="feed">Open</div>""")
-        awaitCancellation()
-    }
+```kotlin sample=spring-controller
+@RestController
+class OpenFeedController(private val streamlord: Streamlord) {
+    @GetMapping("/feed")
+    fun feed(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ): StreamingResponseBody =
+        response.datastarStream(
+            streamlord,
+            request,
+            timeout = kotlin.time.Duration.INFINITE,
+            heartbeat = 15.seconds,
+        ) {
+            patchElements("""<div id="feed">Open</div>""")
+            awaitCancellation()
+        }
+}
 ```
 
 `Duration.INFINITE` lifts the limit, and only with a heartbeat, which is on by default, is that
@@ -123,18 +138,21 @@ spring.threads.virtual.enabled=true
 Or keep the long streams off that executor altogether, so the short requests behind them never
 wait. `executor` gives one stream an executor of its own:
 
-```kotlin sample=spring
-private val feeds = org.springframework.core.task.VirtualThreadTaskExecutor("feed-")
+```kotlin sample=spring-controller
+@RestController
+class SeparateFeedController(private val streamlord: Streamlord) {
+    private val feeds = org.springframework.core.task.VirtualThreadTaskExecutor("feed-")
 
-@GetMapping("/feed")
-fun feed(
-    request: HttpServletRequest,
-    response: HttpServletResponse,
-): org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody =
-    response.datastarStream(request = request, executor = feeds) {
-        patchElements("""<div id="feed">Open</div>""")
-        awaitCancellation()
-    }
+    @GetMapping("/feed")
+    fun feed(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ): StreamingResponseBody =
+        response.datastarStream(streamlord, request, executor = feeds) {
+            patchElements("""<div id="feed">Open</div>""")
+            awaitCancellation()
+        }
+}
 ```
 
 `timeout` and `executor` need a request that Spring MVC is handling, and a `suspend` controller has
@@ -169,9 +187,10 @@ fun panel(): org.springframework.http.ResponseEntity<String> =
     datastarElements("""<div id="panel">Quiet.</div>""")
 ```
 
-A plain `text/html` response, which Datastar reads as an element patch. To put the guard on that
-HTML, pass the bean: `datastarElements(html, streamlord = bean)`. It also takes the `Html` that
-[`interpolate`](/strings/#values-from-outside) returns. It is the answer the browser can cache:
+A plain `text/html` response, which Datastar reads as an element patch. Signals in such an answer go in its HTML, as [Signals and codecs](/signals/#signals-in-a-plain-answer) shows. To run that HTML through the markup check
+([Strings](/strings/)), pass the bean: `datastarElements(html, streamlord = bean)`. It also takes the `Html` that
+[`interpolate`](/strings/#values-from-outside) returns: `ResponseEntity.ok(interpolate(...))` compiles,
+but no Spring message converter writes an `Html`, so pass it here or write `.text`. It is the answer the browser can cache:
 [Cache a plain answer](/caching/) shows the headers, and the one a `304` loses when it is set on the
 entity.
 

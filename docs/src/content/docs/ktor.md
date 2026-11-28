@@ -8,7 +8,10 @@ description: "respondDatastar, readSignals, and the plugin that wires them toget
 > Gorvek of Bonereach
 
 Ktor is the Sword. The adapter is two plugins and a set of extension functions on
-`ApplicationCall` that answer and read, listed with their signatures in [SDK calls](/sdk-calls/).
+`ApplicationCall`: four that answer (`respondDatastar`, `respondElements`, `respondSignals`,
+`respondScript`), four that read (`readSignals`, `readSignalsOr`, `readSignalsJson`,
+`asIncomingRequest`), several of them with overloads, and three properties, `streamlord`,
+`isDatastarRequest` and `cspNonce`. They are listed with their signatures in [SDK calls](/sdk-calls/).
 It brings no Ktor version of its own: Ktor is `compileOnly`, so you stay on whatever you had, from
 Ktor 3.0 on.
 
@@ -20,23 +23,33 @@ install(StreamlordPlugin) {
 }
 ```
 
-The plugin is where the configured `Streamlord` instance lives, and every call reads it from the
-`call`. The codec is optional: without one, the built-in codec reads signals by name rather than
-into a data class. These options are the plugin's, and each is explained where it matters:
+`StreamlordPlugin` is where the configured `Streamlord` instance lives, and every call reads it from
+the `call`. The codec is optional: without one, the built-in codec handles maps and raw JSON, and
+you read signals by name rather than into a data class. Its other options are explained where they
+matter:
 
-- `heartbeat` and `compress`: [Streams in production](/operations/#heartbeats).
-- `requireJsonContentType`: [Security checklist](/security/#forms-from-other-sites).
-- `maxSignalsSize`: [Signals](/signals/#the-size-limit).
-- `CspNoncePlugin`, a second plugin and off unless you install it: [Security checklist](/security/#csp).
-- `authorisation` on `respondDatastar`: [Streams in production](/operations/#asking-again-while-the-stream-runs).
+- `heartbeat`, on every stream silent that long, 30 seconds unless you set it, or per stream with
+  the `heartbeat` parameter of `respondDatastar`: [Streams in production](/operations/#heartbeats).
+- `compress`, which gzips every stream whose request takes it: [Streams in production](/operations/#compression).
+- `requireJsonContentType`, on unless you set it to `false`, which refuses signals in a body not
+  declared `application/json`: [Security checklist](/security/#forms-from-other-sites).
+- `maxSignalsSize`, the most a request may send in signals, 1 MiB unless you set it:
+  [Signals](/signals/#the-size-limit).
+
+Two things are not options of this plugin. `CspNoncePlugin` is a second plugin, independent of this
+one and off unless you install it; it owns the Content Security Policy nonce and gives `call.cspNonce`
+its value, and it is on [Security checklist](/security/#csp). `authorisation` is a parameter of
+`respondDatastar`, for a stream that should be asked again whether it may still run; it is on
+[Streams in production](/operations/#asking-again-while-the-stream-runs).
 
 A page served from another origin does nothing when clicked until Ktor's CORS plugin allows the
 `Datastar-Request` header; see [Security checklist](/security/#a-page-on-another-origin).
 
 ## One-shot streams
 
-The response opens, your block runs, and the response closes when the block returns. This is the
-shape most endpoints take.
+A one-shot stream opens the response, runs your block, and closes when the block returns. This is the
+shape most endpoints take. It is a stream in the protocol sense, a `text/event-stream` response
+that can carry many events, but it lives for milliseconds.
 
 ```kotlin sample=ktor-routing
 post("/search") {
@@ -63,7 +76,8 @@ the block can no longer become a `413`, and a session set there throws `TooLateS
 Build events before the response opens, as you read signals there. One that cannot be built, such
 as a `PatchSignals` whose text is no JSON, throws `DatastarEventValidationException`. Before
 `respondDatastar` that is an exception `StatusPages` can answer with a status; inside the block the
-reader gets a `200` and a stream cut short.
+reader gets a `200` and a stream cut short, and Datastar's client asks again, up to ten more times
+over about three minutes, and each one runs your handler again.
 
 ```kotlin sample=declarations
 fun searchEvents(hits: List<Hit>): List<DatastarEvent> =
@@ -89,11 +103,14 @@ post("/search") {
 `send` writes one event you hold, and `call.respondDatastar(events.asFlow())` puts the same bytes
 on the wire. A function that returns its events needs no server to test; see
 [Testing](/testing/#a-function-that-returns-its-events). Outside a stream, `PatchSignals` takes
-its JSON as text, and `JsonWriter.write` from `core.json` writes it from a map.
+its JSON as text, and `JsonWriter.write` from `core.json` writes that text from a map, escaping
+every string in it. With `guardElements` on, the check that refuses unsafe markup ([Strings](/strings/)) reads an event as it is sent, so a held one
+it refuses still fails with the stream open. Pass it through `call.streamlord.guard(event)` first
+where that failure is to be a status too.
 
 ## When the block fails
 
-A block that throws ends the stream: the frames it sent go out, and the connection is then cut,
+A block that throws ends the stream: the events it sent go out, and the connection is then cut,
 which Datastar's client retries. Catch what you can inside the block and send the page what it
 should show. A body of your own, a `respondBytesWriter` among them, is best ended the same way:
 
@@ -120,7 +137,8 @@ write within ten seconds of the open.
 ## Long-lived streams
 
 Hand `respondDatastar` a `Flow` instead of a block, and the response stays open for as long as the
-flow produces. It ends when the flow ends. When the client leaves first, see
+flow produces. It ends when the flow ends. One mutex per stream means concurrent coroutines writing
+to the same stream never interleave their events. When the client leaves first, see
 [below](#when-the-client-leaves): Ktor does not stop it on its own.
 
 ```kotlin sample=ktor-routing
@@ -181,12 +199,14 @@ get("/page") {
 }
 ```
 
-With a codec configured, `call.readSignals<T>()` gives you a data class; the reading calls are in
-[SDK calls](/sdk-calls/#on-a-request).
+`Signals` is dependency-free: `string`, `int`, `long`, `double`, `decimal`, `boolean`, `obj`, `array`,
+`has`, and `path` for reaching into nested objects. With a codec configured,
+`call.readSignals<T>()` gives you a data class and `call.readSignalsOr(default)` one without the null
+check; the reading calls are in [SDK calls](/sdk-calls/#on-a-request).
 
 ## What this page does not cover
 
 Error handling is yours. Map `SignalsTooLargeException` to `413`, `JsonParseException` and
 `SignalsDecodeException` to `400`, and `SignalsMediaTypeException` to `415` in a `StatusPages`
 block; [Security checklist](/security/#bounded-input) has the block. Authentication, rate limiting
-and tracing are Ktor's, unchanged; Streamlord adds no interceptors.
+and tracing are Ktor's, unchanged; Streamlord adds no interceptors and has no opinion about them.

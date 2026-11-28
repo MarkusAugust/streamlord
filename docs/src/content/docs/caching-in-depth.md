@@ -3,27 +3,30 @@ title: "Cache a plain answer, in depth"
 description: "The measured details behind the caching guide: what makes a good tag, sorting and fast presses, Ktor tags, and what the framework filters do."
 ---
 
-[Cache a plain answer](/caching/) shows the headers to set. This page keeps the details behind
-them. The sizes and behaviours were measured in Chrome with Datastar 1.0.5.
+Read this if you are choosing a version for your ETag, sorting or paging a cached table, or wondering
+why a framework filter is not enough. The measurements were made in Chrome with Datastar 1.0.5,
+except where a section names a server.
 
 ## What the tag has to cover
 
-Fifty rows of three short cells, each one `<tr><td>1001</td><td>Gorvek</td><td>three swords</td></tr>`,
-come to 2,952 bytes of HTML with the table around them, and the `304` that stands in for them has
-headers and no body. How much the work weighs depends on your database and your markup, not on
-Streamlord.
+The version has to be cheaper than the rows. A counter you raise on every write is the simplest.
+The time of the newest change on the page is not enough: a deleted row leaves no time behind, and
+moves the rows after it onto other pages. The tag also has to cover everything else the answer
+depends on. If two users see different tables at the same URL, put the user in it; and put the
+version of your code in it, so that a deploy that changes the markup changes the tag.
 
-Datastar reads the body of a `200` and of nothing else, and it never sees the `304`. The `304` has
-to carry the same `ETag` and `Cache-Control` as the `200`: RFC 9110 requires it, in section 15.4.5. A
-cache sent a `304` without them keeps the ones it stored, so a browser copes, but the answer
-breaks the RFC, and a cache in between is owed the rules.
+An ETag spares the server the work, not the request. Fifty rows of three short cells, each one
+`<tr><td>1001</td><td>Gorvek</td><td>three swords</td></tr>`, come to 2,952 bytes of HTML with the
+table around them, and the `304` that stands in for them has headers and no body. How much the work
+weighs depends on your database and your markup, not on Streamlord.
 
-The server still has to tell whether anything changed, so the version has to be cheaper than the
-rows. A counter you raise on every write is the simplest. The time of the newest change on the
-page is not enough: a deleted row leaves no time behind, and moves the rows after it onto other
-pages. The tag also has to cover everything else the answer depends on. If two users see
-different tables at the same URL, put the user in it; and put the version of your code in it, so
-that a deploy that changes the markup changes the tag.
+## The 304 and what it carries
+
+Datastar reads the body of a `200` and of nothing else, and it never sees the `304`: the browser
+hands it the table it kept, as a `200`. The `304` has to carry the same `ETag` and `Cache-Control`
+as the `200`: RFC 9110 requires it, in section 15.4.5. A cache sent a `304` without them keeps the
+ones it stored, so a browser copes, but the answer breaks the RFC, and a cache in between is owed
+the rules.
 
 ## Sorting and fast presses
 
@@ -62,6 +65,8 @@ before, and the cache works as before, since it keys on the URL with the signals
 
 ## Ktor entity tags
 
+`Orders` stands for your repository: `version(page)` is the cheap question, `page(page)` the
+expensive one, and `orderTable` builds the markup. Both headers are set before the check, so the
 `304` carries them too. `EntityTagVersion` comes with Ktor itself, in `ktor-http`, from Ktor 3.0,
 and its `check` compares tags the way the RFC asks: it takes a weak tag, `W/"…"`, which promises
 the same content but not the same bytes, and a list of several. It answers `If-None-Match: *` with
@@ -78,11 +83,10 @@ entity never reaches the `304`. On a real Tomcat with Spring 7.0.10, the entity'
 
 ## max-age, measured
 
-In Chrome with Datastar 1.0.5, going back to a page inside the `max-age` time sent no request, and
-a table changed on the server in between was not seen until the time ran out. That includes the
-user's own change: someone who edits an order on page 2, goes to page 3 and back, sees the order as
-it was. The two also combine: `private, max-age=10` with an ETag is used as it is for ten seconds
-and asked about after that.
+For thirty seconds nothing leaves the browser. In Chrome with Datastar 1.0.5, going back to a page
+inside that time sent no request, and a table changed on the server in between was not seen
+until the time ran out. That includes the user's own change: someone who edits an order on page 2,
+goes to page 3 and back, sees the order as it was.
 
 ## What the plugins do not do
 

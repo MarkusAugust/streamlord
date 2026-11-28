@@ -3,7 +3,7 @@ title: "Ktor, in depth"
 description: "How each Ktor engine ends a failed stream, what Streamlord does to cut the connection, and the edge cases of a client that leaves."
 ---
 
-[Ktor](/ktor/) shows the shapes. This page keeps the engine details behind two of them.
+Read this if you deploy on Tomcat, Jetty or Netty, or a stream's failure or a vanished client must end the way you expect. [Ktor](/ktor/) shows the shapes; this page keeps the engine details behind two of them.
 
 ## How a failed stream ends
 
@@ -51,7 +51,7 @@ the first ones still land in the operating system's buffer. The heartbeat, on by
 stream that waits write too, so it ends a few heartbeats after the client left. With the heartbeat
 off, a stream that waits for an event that has not happened yet waits on with nobody listening.
 
-The plugin works on the CIO and Netty engines. It does nothing under `testApplication`, and on
+Ktor's `HttpRequestLifecycle` plugin, which [the Ktor page](/ktor/#when-the-client-leaves) installs, works on the CIO and Netty engines. It does nothing under `testApplication`, and on
 CIO it does nothing for an HTTP/1.0 request or one that sends `Connection: close`, because CIO
 stops watching such a connection once the request is read. Install it on the routes that stream
 rather than on the whole application: a short request is better left to finish what it started.

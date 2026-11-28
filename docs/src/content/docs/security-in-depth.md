@@ -3,8 +3,8 @@ title: "Security checklist, in depth"
 description: "The long sections behind the security checklist: how the guards work, the JSON escapes, signal names, request-line limits, CSP detail, CORS measurements and delivery order."
 ---
 
-[Security checklist](/security/) lists what to do. This page keeps the reasons and the
-measurements behind it.
+Read this if you want to know why a guard exists, what it covers and what was measured, behind the
+list on [Security checklist](/security/).
 
 ## No SSE injection
 
@@ -138,15 +138,30 @@ is too large, and the type a codec failed to decode into. Map the four exception
 put a catch-all `exception<Throwable>` in `StatusPages` that answers `500` without the message,
 so that nothing your own code throws is shown either.
 
-It answers with the status and no body, so nothing of a codec's message reaches the client, and
-it has the lowest precedence: an advice of your own that handles the same exceptions, or
-`Exception`, decides instead when its `@Order` comes first; one with no `@Order` of its own ties
-with it, and Spring's registration order picks. A status needs a response that has not started, so
-read the signals before the stream opens: once a stream has sent its first event, or its first
-heartbeat comment, at most five seconds after it opened while a heartbeat is on, the handler throws
-the exception on and the container cuts the stream off, which Datastar's client retries. An advice
-of your own should do the same when `response.isCommitted`: an answer there ends the stream as if
-it had finished, and the client does not come back.
+`StreamlordExceptionHandler`, which [the checklist](/security/#bounded-input) imports, answers with
+the status and no body, so nothing of a codec's message reaches the client. It has the lowest
+precedence: an advice of your own that handles the same exceptions, or `Exception`, decides instead
+when its `@Order` comes first; one with no `@Order` of its own ties with it, and Spring's
+registration order picks. A status needs a response that has not started, so read the signals before
+the stream opens: once a stream has sent its first event, or its first heartbeat comment, at most
+five seconds after it opened while a heartbeat is on, the handler throws the exception on and the
+container cuts the stream off, which Datastar's client retries. An advice of your own should do the
+same when `response.isCommitted`: an answer there ends the stream as if it had finished, and the
+client does not come back.
+
+## Forms from other sites, in detail
+
+The three content types a form may send, and why `application/json` needs a preflight, are on
+[the checklist](/security/#forms-from-other-sites). Datastar's client declares every body that
+carries signals `Content-Type: application/json`, so Streamlord refuses a body declared any other
+way, or not at all, with `SignalsMediaTypeException` before any codec reads it.
+`StreamlordExceptionHandler` answers it with `415`, as does the `StatusPages` block on
+[the checklist](/security/#bounded-input). A declared type is checked before the body is read.
+Signals in the query string, which `@get` and `@delete` send, are not affected, nor is a request with
+neither a body nor a `Content-Type`. A request your own page sends with `contentType: 'form'`
+carries a form rather than signals: from `@post`, `@put`, `@patch` or `@query` it is refused the same
+way, while from `@get` or `@delete` the fields travel in the query string, where no `datastar`
+parameter is found, so reading signals from it gives none.
 
 ## CSP, in detail
 
@@ -208,6 +223,8 @@ headless Chrome 153 on the 1.0.5 bundle). Load one copy. The starter policy does
 policy of its own that passes every string through.
 
 
+### The policy without Trusted Types
+
 To go back to the policy without Trusted Types, name it yourself:
 
 ```kotlin sample=ktor-application
@@ -222,8 +239,8 @@ fun cspNonceFilter(): CspNonceFilter =
     CspNonceFilter(policy = { n -> "default-src 'self'; script-src 'self' 'nonce-$n'; object-src 'none'; base-uri 'self'" })
 ```
 
-On the plugin, `reportOnly = true` writes `Content-Security-Policy-Report-Only` instead, so the
-what the policy would have blocked and blocks nothing. On an application that has never had a
+On the plugin, `reportOnly = true` writes `Content-Security-Policy-Report-Only` instead, so the browser
+logs what the policy would have blocked and blocks nothing. On an application that has never had a
 policy, spend a deploy or two there first. Setting `policy = null` generates the nonce and writes
 no header at all, for when a proxy or a header writer of your own already writes the policy. That
 writer has to take the nonce from the request, `call.cspNonce` on Ktor and the
@@ -239,7 +256,7 @@ All three are in Datastar 1.0.5's `engine/csp.ts`, and none of them announce the
   already decided.
 - **A missing `data-nonce` fails quietly.** The client stays on `Function(...)` and your
   `script-src` is what blocks the expressions. A page that loads is not evidence that the nonce
-  arrived, which is why the test at the end of this section is worth writing.
+  arrived, which is why [the test at the end of this section](#the-test-worth-writing) is worth writing.
 - **An empty `data-nonce` throws `NonceRequired`** and the client does not start. The plugin, the
   filter and `dataNonce` all refuse an empty nonce before it reaches the markup, so this one can
   only happen if you write the attribute yourself, and then both editors flag it. They warn too on
@@ -262,7 +279,6 @@ If your pages are static, the honest answer is that Datastar's CSP mode is not a
 since the client has no hash-based alternative to `data-nonce`. What is still worth doing is the
 rest of a policy, `object-src 'none'` and `base-uri 'self'` and a tight `default-src`, set as
 headers by your host, with the expression compiler left out of it.
-
 
 ### The test worth writing
 
@@ -332,8 +348,19 @@ means the surface you can depend on is the surface that was meant.
 
 ## CORS, in detail
 
-Needs `ktor-server-cors`. Each line is one refusal less, measured with Chrome 148 against Ktor
-3.6.1:
+The page does nothing when clicked, and the console says the request was blocked by CORS policy.
+That is a page calling a service on another origin, a documentation site and its demo, a front
+end and its API, whose service has not said yes. A refusal is quiet on the page and loud in the
+console: the browser names the CORS policy there and not the `403`, the client asks ten more
+times over about three minutes, and then gives up with `FetchFailed`. The `datastar-fetch` event
+says `retrying` and `retries-failed` on the way, for a page that wants to show it.
+
+The browser asks first. Datastar's client sets `Datastar-Request: true` on every request it
+sends, and that header is not one a browser sends unasked, so `@get` is preflighted as well as
+`@post`. The service has to answer yes to the header by name:
+
+Needs `ktor-server-cors`. Each line of the Ktor sample on [the checklist](/security/#a-page-on-another-origin)
+is one refusal less, measured with Chrome 148 against Ktor 3.6.1:
 
 - Without `Datastar-Request` every preflight is a `403` and your handler never runs.
 - `Content-Type` is what `@post`, `@put`, `@patch` and `@query` need, since they declare their
@@ -350,9 +377,10 @@ about once.
 
 On Spring the defaults allow every request header and every origin, and `GET`, `HEAD` and `POST`
 only. Naming origins and methods replaces both lists, so name them all, as
-[the checklist](/security/#a-page-on-another-origin) does. `@query` needs `"QUERY"` in that list.
-Once you list `allowedHeaders` yourself, `Datastar-Request`, `Content-Type` and `last-event-id` go
-in it. Measured on WebMVC with Spring 7.0; WebFlux is not measured here.
+[the checklist](/security/#a-page-on-another-origin) does, on WebFlux with the same two calls on
+`CorsRegistry`. `@query` needs `"QUERY"` in that list. Once you list `allowedHeaders` yourself,
+`Datastar-Request`, `Content-Type` and `last-event-id` go in it. Measured on WebMVC with Spring 7.0;
+WebFlux is not measured here.
 
 The client sends no cookies to another origin and has no setting that makes it, so a session
 cookie does not travel: such a service knows its reader by a token it issued and checks, sent in

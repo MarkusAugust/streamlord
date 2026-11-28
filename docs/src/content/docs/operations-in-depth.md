@@ -1,15 +1,50 @@
 ---
 title: "Streams in production, in depth"
-description: "The measured and edge material behind the production guide: resuming, heartbeats, compression, proxies, threads, deploys and connection limits."
+description: "The measured and edge material behind the production guide: client source, resuming, heartbeats, compression, proxies, threads, deploys and connection limits."
 ---
 
-[Streams in production](/operations/) says what to do. This page keeps the reading and the
-measurements behind it. Everything here was read out of the Datastar 1.0.5 client source,
+Read this if you run streams behind a proxy, on Spring WebMVC or through deploys, and want the
+source lines and measurements behind [Streams in production](/operations/).
+
+Datastar's documentation does not describe what its client does when a connection drops, and no
+SDK describes it either. Everything here was read out of the Datastar 1.0.5 client source,
 measured against a deployed service or in this repository's own tests, and each claim says which;
-the few that are neither say so. The ones marked **observed** are behaviour of the client, not
-promises of the protocol. Check them against the version you ship.
+the few that are neither say so. The ones marked **observed** are
+behaviour of the client, not promises of the protocol. Check them against the version you ship.
+
+## The client source
+
+`@get` is the only action whose connection closes while the page is hidden:
+
+```
+createHttpMethod('get', 'GET', false)   // fetch.ts:241, openWhenHidden defaults to false
+createHttpMethod('post', 'POST')        // every other method defaults to true
+```
+
+A long-lived stream is almost always a `@get`, so this is almost always your case. The client
+aborts the request on `visibilitychange` and builds a fresh one when the page comes back
+(`fetch.ts:507-513`). **Observed.**
+
+On the guide, [the table of values](/operations/#when-datastar-reconnects-and-when-it-does-not) shows what each does. The default is `retry: 'auto'`, which reconnects **only on a transport failure**. Not on a 4xx or
+5xx (`fetch.ts:594`), and not when a 200 stream ends cleanly (`fetch.ts:680`). Returning 503 from
+a handler under load does not buy you a retry; it buys you a dead stream.
+
+`'never'` gives up at the first failure: the `catch` around the request rejects without a retry
+(`fetch.ts:689`), and the action fails with that error. Datastar 1.0.4 read the setting only for
+an answer that was not a 200, so there `never` still reconnected after a dropped connection, as
+`auto` does. If your pages may still load 1.0.4, do not count on `never` to stop a stream.
+
+Backoff is `retryInterval` (1000 ms) multiplied by `retryScaler` (2) up to `retryMaxWait`
+(30 000 ms), for at most `retryMaxCount` (10) retries over the whole action: a 200 in between
+does not start the count again, and the wait goes back to `retryInterval` only after a stream that
+ended. A retry that is waiting when the page is hidden is dropped, and the request is sent anew
+when the page shows again.
 
 ## Resuming in detail
+
+Two SSE fields the
+[SDK specification](https://github.com/starfederation/datastar/blob/develop/sdk/ADR.md) requires
+and Datastar's own reference never mentions.
 
 **`retry:`** sets the client's base retry interval, overriding
 `retryInterval` (`fetch.ts:668`). **Observed.** It holds for the rest of the action, across
@@ -56,14 +91,30 @@ the client holding the id of an event it never applied, and a server that starts
 that event. Where losing one matters, keep frames small, or resume from one id earlier and let
 the page take a repeat.
 
-Number your events, read the header, start after it: the sample is on [the guide](/operations/#resuming-id-and-last-event-id).
+Number your events, read the header, start after it, as [the guide](/operations/#resuming-id-and-last-event-id) shows.
 
 The header name is lower-case on the wire. Ktor and the servlet adapter both look headers up
 case-insensitively, so either spelling finds it.
 
 ## What the heartbeat does not do
 
-The interval and the first comment are on [the guide](/operations/#heartbeats). Four things it does not do:
+An idle proxy closes a connection that has been silent too long. An SSE comment is the cheapest
+thing you can put on the wire: the client ignores it, the proxy sees traffic. Every stream
+Streamlord opens has one: a stream that has written nothing for 30 seconds gets a `: keep-alive`
+comment, and any frame starts the wait again, so a busy stream carries none. The heartbeat runs
+alongside your handler and stops when it returns.
+
+The first comes sooner, after five seconds of silence from the start. Some servers send no
+headers until the first byte of the body and give up on a response that has written nothing for a
+while: Netty does after ten seconds. A stream that writes within those five seconds carries no
+early comment.
+
+Thirty seconds sits under the idle timeout of most proxies, but a proxy that closes after exactly
+thirty silent seconds races it. Set the interval below your proxy's, once, or turn it off with
+`null`:
+
+On Spring it is a parameter of the bean you already declare,
+`Streamlord(codec = JacksonSignalsCodec(mapper), heartbeat = 15.seconds)`.
 
 Four things it does not do:
 
@@ -117,23 +168,30 @@ get("/report") {
 
 On Spring it is the same parameter:
 
-```kotlin sample=spring
-@GetMapping("/report")
-fun report(
-    request: HttpServletRequest,
-    response: HttpServletResponse,
-): org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody =
-    response.datastarStream(request = request, heartbeat = 5.seconds) {
-        patchElements("""<div id="report">Working</div>""")
-        delay(120.seconds)
-        patchElements("""<div id="report">Done</div>""")
-    }
+```kotlin sample=spring-controller
+@RestController
+class ReportController(private val streamlord: Streamlord) {
+    @GetMapping("/report")
+    fun report(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ): StreamingResponseBody =
+        response.datastarStream(streamlord, request, heartbeat = 5.seconds) {
+            patchElements("""<div id="report">Working</div>""")
+            delay(120.seconds)
+            patchElements("""<div id="report">Done</div>""")
+        }
+}
 ```
 
 One that is not positive throws where you call it, before the response starts.
 
 ## Compression, measured
 
+A view that re-renders a whole region sends most of the same markup again on every change. Turn
+gzip on once, as [the guide](/operations/#compression) shows.
+
+On Spring it is the bean, `Streamlord(codec = JacksonSignalsCodec(mapper), compress = true)`, and
 `datastarStream` needs the request to see what the browser accepts. A stream is gzipped only when
 the request's `Accept-Encoding` takes it, and then carries `Content-Encoding: gzip`; with
 `compress` on, every stream carries `Vary: Accept-Encoding`, on Ktor and on WebMVC when the request
@@ -178,27 +236,24 @@ Four things to know:
   and who can watch the sizes of encrypted traffic, can recover the secret a little at a time.
   Keep tokens and other secrets out of streams that carry text anyone else can influence, or leave
   those streams uncompressed.
-- **A proxy has to pass it through as it comes.** `X-Accel-Buffering: no`, below, tells nginx. A
+- **A proxy has to pass it through as it comes.** `X-Accel-Buffering: no`, in [Proxy headers in detail](#proxy-headers-in-detail), tells nginx. A
   CDN that decompresses and re-encodes may hold events back, **not measured here**; the Railway
   measurement below was taken without gzip.
 
 ## Proxy headers in detail
 
+Streamlord sets two headers on every stream it opens, which is `respondDatastar` on Ktor,
+`datastarStream` on WebMVC and `asDatastarResponse` on WebFlux:
+
+| Header | Why |
+|---|---|
+| `Cache-Control: no-cache` | required by the SDK specification |
+| `X-Accel-Buffering: no` | nginx buffers a response body by default, which holds your events back until the stream ends |
+
 `Connection: keep-alive` is added **only for HTTP/1.1**, because the header is forbidden over
 HTTP/2 and the specification says as much. Ktor reads the request's protocol version by itself.
 The servlet adapter reads it from the request you hand it, or else from the one Spring MVC is
 handling for that response:
-
-```kotlin sample=spring
-@GetMapping("/feed")
-fun feed(
-    request: HttpServletRequest,
-    response: HttpServletResponse,
-): org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody =
-    response.datastarStream(request = request) {
-        patchElements("""<div id="feed">Open</div>""")
-    }
-```
 
 With neither, the header is left out: outside a request Spring MVC is handling, and in a
 `suspend` controller after it has suspended, since Spring's request holder does not follow it to
@@ -233,6 +288,10 @@ That is one proxy. nginx needs `X-Accel-Buffering: no`, which Streamlord sends, 
 shape of the test worth running against it.
 
 ## Threads, measured
+
+**Ktor** and **Spring WebFlux** hold no thread per stream. Ktor writes into the response channel
+from the handler's own coroutine, and `asServerSentEvents` is a `Flow` mapping that Spring drives
+reactively.
 
 **Spring WebMVC** does hold one. `datastarStream` returns a `StreamingResponseBody` and bridges
 into the suspending core with `runBlocking`, inside `datastarStream`, which occupies the executing thread
@@ -291,7 +350,7 @@ was severed exactly as before. The grace period drains requests that are about t
 response that intends to stay open for an hour is not something it waits for.
 
 So a deploy cuts your streams, and that is the behaviour to design around rather than configure
-away. The good news is in the table [further up](/operations/#when-datastar-reconnects-and-when-it-does-not):
+away. The good news is in the table [on the guide](/operations/#when-datastar-reconnects-and-when-it-does-not):
 a severed connection is a transport failure, and a transport failure is the one case the default
 `retry: 'auto'` does reconnect from. The first time a stream is cut, its reader comes back on
 the new instance after the one second base interval, and so do all the others, together. If that
@@ -335,6 +394,10 @@ revokes access, a subscription lapses or a role changes. Nobody asks again, so t
 on. How much that matters depends on what you are pushing: public dashboard numbers, little;
 another team's documents after someone left that team, rather more.
 
+The check is your own Kotlin, compiled with the rest of your application. It never reaches the
+browser and is never named in markup. Look in a database, read a cached token, ask your session
+store; Streamlord fixes the contract and not the logic.
+
 Four things it does, each for a reason:
 
 - **It asks at the open, before your handler runs.** The cheapest place to refuse a connection is
@@ -369,7 +432,7 @@ get("/feed") {
 `redirect("/login")` works there too, and so does anything else the stream can send. It has
 `StreamAuthorisation.LAST_WORDS_LIMIT`, five seconds, to say it.
 
-What the client does next is the rule from [further up this page](/operations/#when-datastar-reconnects-and-when-it-does-not):
+What the client does next is the rule from [the guide](/operations/#when-datastar-reconnects-and-when-it-does-not):
 a 200 stream that ends cleanly does not reconnect under the default `retry: 'auto'`, which is what
 you want. A reader who should be let back in reloads or follows your redirect; one who should not
 is not hammering your endpoint in the meantime.
@@ -378,4 +441,4 @@ On Spring the parameter is the same, on `datastarStream(streamlord, request, aut
 
 On WebMVC the heartbeat asks from a thread of `Dispatchers.IO`, without the request's
 thread-locals, Spring Security's context among them, while the first answer and the block have
-them. Read what `allows` needs before the stream opens; see [Heartbeats](/operations/#heartbeats).
+them. Read what `allows` needs before the stream opens; see [Heartbeats](#what-the-heartbeat-does-not-do).

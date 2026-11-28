@@ -3,7 +3,8 @@ title: "Spring WebMVC, in depth"
 description: "The headers a stream sets, the executor and timeout details, what a returned flow gives up, and how an exception advice meets a started stream."
 ---
 
-[Spring WebMVC](/spring-webmvc/) shows the shapes. This page keeps the details behind them.
+Read this if streams on Spring WebMVC run long, run many at once, or sit behind a filter or an advice
+of your own. [Spring WebMVC](/spring-webmvc/) shows the shapes; this page keeps the details behind them.
 
 ## Headers and writes before the stream
 
@@ -17,7 +18,7 @@ Every header the stream needs is set before `datastarStream` returns, but `Conte
 which waits for the stream's first write. A block that fails before it writes anything leaves
 the response to an error answer without it, so a `500` or a mapped `413` does not claim to be
 gzipped. Such an answer does keep `Connection: keep-alive`, beside the `Connection: close` Tomcat
-adds to it; see [Streams in production](/operations/#through-the-proxy).
+adds to it; see [Proxy headers in detail](/operations-in-depth/#proxy-headers-in-detail).
 
 A filter that caches the response, as Spring's `ShallowEtagHeaderFilter` does to compute an ETag,
 would hold the events back until the stream ends; the stream writes past its
@@ -42,6 +43,17 @@ java.lang.IllegalArgumentException: Number of provided arguments must be less th
 The constructor is the only way in.
 
 ## Streams that stay open, in detail
+
+Two things decide how long a stream may live and how many can run at once: its timeout, which
+one stream can set for itself, and Spring's async executor, which every async request in the
+application shares.
+
+**How long.** Spring gives an async request the container's timeout, 30 seconds on Tomcat, and
+then ends it: the block is interrupted, and the response ends as if the stream had finished,
+so Datastar's client does not reconnect and the page stops updating. A stream meant to stay open
+gives itself a longer one:
+
+The sample on [the guide](/spring-webmvc/#streams-that-stay-open) does exactly that.
 
 `Duration.INFINITE` lifts the limit, and only with a heartbeat, which is on by default, is that
 safe: without one, a stream that writes nothing is never told that its client left, closed
@@ -68,9 +80,18 @@ threads:
 spring.task.execution.pool.core-size=64
 ```
 
+or, on Java 21, a virtual thread for each:
+
+```properties
+spring.threads.virtual.enabled=true
+```
+
 Declaring an `Executor` bean of your own makes Boot skip `applicationTaskExecutor`, and these
 settings with it: Spring MVC then starts a new thread for every request, without limit, and says
 nothing about it. `spring.task.execution.mode=force` keeps Boot's executor alongside yours.
+
+Or keep the long streams off that executor altogether, so the short requests behind them never
+wait. `executor` gives one stream an executor of its own:
 
 `VirtualThreadTaskExecutor` needs Java 21. On older Java, build a `ThreadPoolTaskExecutor` with
 `corePoolSize` set to the number of streams it should run at once, call `initialize()` before the
@@ -90,9 +111,12 @@ does without.
 The heartbeat does not use that executor. It runs on `Dispatchers.IO`, beside the block, so a
 block that blocks its thread does not hold the comment back. An authorisation asked by the
 heartbeat runs there too, without the request's thread-locals; see
-[Streams in production](/operations/#heartbeats).
+[Streams in production](/operations-in-depth/#what-the-heartbeat-does-not-do).
 
 ## A flow as the response, in detail
+
+`asDatastarResponse()` from [Spring WebFlux](/spring-webflux/) works from a WebMVC controller
+too:
 
 It needs `kotlinx-coroutines-reactor`, which brings Reactor with it. Spring MVC writes a returned
 `Flow` through Reactor, and without the two it cannot write one at all: the request fails with a

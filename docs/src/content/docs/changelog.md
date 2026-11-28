@@ -35,7 +35,7 @@ in a `<foreignObject>`, or send shapes with `namespace = ElementNamespace.SVG`, 
 **The starter CSP requires Trusted Types.** `CspNonce.starterPolicy`, the default of
 `CspNoncePlugin` and `CspNonceFilter`, allows only Datastar's policy, so other code that writes
 into the DOM as markup or a script, or a library that creates a policy of its own, is refused, and
-so is a patch with an inline `on*` attribute or a `<script src>`. [The policy is yours](/security/#the-policy-is-yours) shows how to set one without.
+so is a patch with an inline `on*` attribute or a `<script src>`. [The policy is yours](/security-in-depth/#the-policy-without-trusted-types) shows how to set one without.
 
 **`viewTransitionSelector` comes after `useViewTransition`** in `ElementsResponse`,
 `respondElements`, `datastarElements`, `elementsResponse`, `PatchElements.remove` and
@@ -316,7 +316,7 @@ shows it.
 before it threw go out first. Tomcat and Jetty ended such a stream as if it had finished, and now
 cut it as CIO and Netty do. On Ktor's servlet engine, Streamlord throws a stream's failure only
 once the engine's response writer has finished. Catch inside the block what the page should show;
-[Ktor](/ktor/#when-the-block-fails) says which engines are cut and shows how to end a
+[Ktor](/ktor-in-depth/#how-a-failed-stream-ends) says which engines are cut and shows how to end a
 `respondBytesWriter` of your own.
 
 **`StreamlordExceptionHandler` takes the exception in its handlers.** Only if you call
