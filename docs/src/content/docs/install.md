@@ -1,6 +1,7 @@
 ---
 title: "Install and modules"
 description: "You need one artifact, two if you want the DSL, three at most. Here is which."
+lengthException: "shortened in a later step"
 ---
 
 **Most projects take two.** One adapter for your framework, plus `streamlord-html` if you want to

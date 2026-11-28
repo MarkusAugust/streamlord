@@ -187,6 +187,7 @@ part_docs() {
     step "bun install" bun install --frozen-lockfile
     step "bun run build" bun run build
     step "bun run check:links" bun run check:links
+    step "bun run check:length" bun run check:length
     step "bun run lint" bun run lint
     step "bun run typecheck" bun run typecheck
 }

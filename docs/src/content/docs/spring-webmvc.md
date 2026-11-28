@@ -187,7 +187,7 @@ fun panel(): org.springframework.http.ResponseEntity<String> =
     datastarElements("""<div id="panel">Quiet.</div>""")
 ```
 
-A plain `text/html` response, which Datastar reads as an element patch. Signals in such an answer go in its HTML, as [Signals and codecs](/signals/#signals-in-a-plain-answer) shows. To run that HTML through the markup check
+A plain `text/html` response, which Datastar reads as an element patch. Signals in such an answer go in its HTML, as [Read and write signals](/signals/#signals-in-a-plain-answer) shows. To run that HTML through the markup check
 ([Strings](/strings/)), pass the bean: `datastarElements(html, streamlord = bean)`. It also takes the `Html` that
 [`interpolate`](/strings/#values-from-outside) returns: `ResponseEntity.ok(interpolate(...))` compiles,
 but no Spring message converter writes an `Html`, so pass it here or write `.text`. It is the answer the browser can cache:

@@ -46,7 +46,7 @@ A table the reader can sort is the common case for sending one signal:
 ```
 
 The handler reads it with the rest of the signals, `call.readSignals().string("sort")` in Ktor,
-as [Signals and codecs](/signals/) shows. Each page in each sort is then a URL of its own, kept
+as [Read and write signals](/signals/) shows. Each page in each sort is then a URL of its own, kept
 on its own. In Chrome with Datastar 1.0.5, sorting another way gave a new URL, and sorting back
 gave the very same URL as the first time, so the table kept for it was used again. The first look
 at each sort is a `200`. The ETag needs no sort in it, since the browser keeps each URL apart; it

@@ -17,7 +17,7 @@ the rules.
 
 **A build can ask for every mark.** `failures(strict = true)` also fails on the warnings of a
 value written without its mark. `failures()` is as it was.
-[The analysis](/analysis/#a-test-over-your-own-sources) shows the test.
+[The analysis](/analysis/#fail-on-a-value-written-without-its-mark) shows the test.
 
 ## 0.22.0
 
@@ -209,7 +209,7 @@ Spring Boot's printing off because a stream test failed now and then with
 `ConcurrentModificationException`, the header that caused it is now set before the controller
 returns. Two causes remain, and keep the setting needed where they apply: a test that sends
 `Accept-Encoding: gzip` to a stream with `compress = true`, and Spring Security writing its
-headers when the response commits. [Testing](/testing/#a-header-set-while-the-stream-runs) says
+headers when the response commits. [Testing](/testing-other-setups/#a-header-set-while-the-stream-runs) says
 what to do about each.
 
 ## 0.13.0
@@ -303,7 +303,7 @@ it, made once, so that mapper keeps its own rules; a mapper of a subclass that d
 **`Jackson2SignalsCodec` refuses a `null` inside a Kotlin parameter's `List<Int>`.** A page that
 sends one gets a `400`; declare the element `List<Int?>` if it may. A mapper set to skip such a
 `null` with `setDefaultSetterInfo` no longer does for these parameters: put
-`@JsonSetter(contentNulls = Nulls.SKIP)` on the parameter instead. [Signals](/signals/#where-the-codecs-differ)
+`@JsonSetter(contentNulls = Nulls.SKIP)` on the parameter instead. [Signals](/signals-in-depth/#where-the-codecs-differ)
 lists where each codec refuses a `null`.
 
 **`requireNamedSerializers = true` wants a container named whole.** A `List<Signals>` that went

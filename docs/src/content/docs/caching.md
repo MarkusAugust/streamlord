@@ -57,7 +57,7 @@ The browser hands Datastar the table it kept, as a `200`. The `304` has to carry
 `Cache-Control` as the `200`, and the adapters below do. The version has to be cheaper than the
 rows: a counter you raise on every write is the simplest. The rules for a good tag are in
 [the depth page](/caching-in-depth/#what-the-tag-has-to-cover). An answer that also sets signals
-carries them in its HTML; [Signals and codecs](/signals/#signals-in-a-plain-answer) shows the way
+carries them in its HTML; [Read and write signals](/signals/#signals-in-a-plain-answer) shows the way
 that does not fail quietly.
 
 ## Which signals go in the URL

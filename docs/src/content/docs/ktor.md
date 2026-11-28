@@ -102,7 +102,7 @@ post("/search") {
 
 `send` writes one event you hold, and `call.respondDatastar(events.asFlow())` puts the same bytes
 on the wire. A function that returns its events needs no server to test; see
-[Testing](/testing/#a-function-that-returns-its-events). Outside a stream, `PatchSignals` takes
+[Testing](/testing-other-setups/#a-function-that-returns-its-events). Outside a stream, `PatchSignals` takes
 its JSON as text, and `JsonWriter.write` from `core.json` writes that text from a map, escaping
 every string in it. With `guardElements` on, the check that refuses unsafe markup ([the guard](/why-values-are-refused/#the-guard)) reads an event as it is sent, so a held one
 it refuses still fails with the stream open. Pass it through `call.streamlord.guard(event)` first
@@ -184,7 +184,7 @@ get("/panel") {
 
 Datastar reads a plain `text/html` response as a patch. It costs one round trip and no streaming
 machinery, and it is the answer the browser can cache: [Cache a plain answer](/caching/). Signals in
-such an answer go in its HTML, as [Signals and codecs](/signals/#signals-in-a-plain-answer) shows.
+such an answer go in its HTML, as [Read and write signals](/signals/#signals-in-a-plain-answer) shows.
 
 ## Reading signals
 

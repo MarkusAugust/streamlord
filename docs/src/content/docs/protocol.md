@@ -1,6 +1,7 @@
 ---
 title: "The protocol"
 description: "Since 1.0, Datastar knows two SSE events. Everything else is built on those two."
+lengthException: "shortened in a later step"
 ---
 
 > *You were told there were five rites. Whoever told you that read a grimoire from before the

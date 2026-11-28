@@ -1,6 +1,7 @@
 ---
 title: "Editor messages"
 description: "Every message the editors and checkProject give, what it means and how to fix it."
+lengthException: "a catalog with one entry per code; each entry's length is held by MessagesPageTest"
 ---
 
 Each warning, error and hint from the editors carries a code in brackets, such as
@@ -435,7 +436,7 @@ Quick fix: write the regular expression literal.
 <div data-on-signal-patch="@get('/save')" data-on-signal-patch-filter="{include: /^user/i}"></div>
 ```
 
-More: [Signals and codecs](/signals/) and [Datastar:
+More: [Read and write signals](/signals/) and [Datastar:
 data-on-signal-patch-filter](https://data-star.dev/reference/attributes#data-on-signal-patch-filter).
 
 ## Attributes
@@ -723,7 +724,7 @@ Quick fix: none.
 <button data-indicator:busy data-on:click="@get('/rides')"></button>
 ```
 
-More: [Loading indicators](/loading-indicators/#what-data-indicator-follows) and [Datastar:
+More: [Loading indicators](/loading-indicators-in-depth/#what-it-follows-and-the-hidden-message) and [Datastar:
 data-indicator](https://data-star.dev/reference/attributes#data-indicator).
 
 ### `indicator-order`
@@ -742,7 +743,7 @@ Quick fix: move the indicator before it.
 <div data-indicator:busy data-init="@get('/rides')"></div>
 ```
 
-More: [Loading indicators](/loading-indicators/#the-indicator-before-data-init) and [Datastar:
+More: [Loading indicators](/loading-indicators-in-depth/#the-indicator-before-data-init) and [Datastar:
 data-indicator](https://data-star.dev/reference/attributes#data-indicator).
 
 ## Signals and keys
@@ -781,7 +782,7 @@ dataSignals("selected" to null)
 dataSignals("selected" to "")
 ```
 
-More: [Signals and codecs](/signals/#signals-that-stay-in-the-browser) and [Datastar:
+More: [Signals in depth](/signals-in-depth/#what-a-declared-class-leaves-out) and [Datastar:
 data-signals](https://data-star.dev/reference/attributes#data-signals).
 
 ### `unknown-signal`

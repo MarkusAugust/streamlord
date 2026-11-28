@@ -6,6 +6,8 @@ const docs = defineCollection({
   schema: z.object({
     title: z.string(),
     description: z.string(),
+    // Why the page may exceed the length check; see scripts/check-length.ts.
+    lengthException: z.string().optional(),
   }),
 })
 

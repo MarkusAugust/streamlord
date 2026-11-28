@@ -29,7 +29,7 @@ Spring's.
 
 A list of events built by a function of your own is a flow like any other:
 `searchEvents(hits).asFlow().asDatastarResponse()`. [Ktor](/ktor/#events-you-already-hold) has
-the function, and [Testing](/testing/#a-function-that-returns-its-events) the test of it.
+the function, and [Testing](/testing-other-setups/#a-function-that-returns-its-events) the test of it.
 
 Markup that holds a value from outside is built with [`interpolate`](/strings/#values-from-outside),
 and `PatchElements` takes the `Html` it returns as it is:
@@ -93,7 +93,7 @@ codec, and `exchange.readSignalsJson()` gives the text; the calls are in
 `SignalsMediaTypeException`, one over the limit `SignalsTooLargeException`, and one the codec cannot
 read `SignalsDecodeException`; `@Import(StreamlordExceptionHandler::class)` answers them with `415`,
 `413` and `400`, as on WebMVC, and the block is on [Security checklist](/security/#bounded-input). A form sent with `contentType: 'form'` holds fields
-rather than signals: [Signals](/signals/#a-form) shows how to read one.
+rather than signals: [Signals in depth](/signals-in-depth/#forms-on-spring-and-in-the-query-string) shows how to read one.
 
 ## Redirects, the address bar and removing signals
 
