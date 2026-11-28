@@ -4,7 +4,7 @@ description: "Most values need no Trusted: where a value lands decides whether i
 ---
 
 `Trusted` is your word that a value is markup you wrote yourself. `interpolate` then writes it
-into the page exactly as it is, without escaping it:
+into the page exactly as it is: not escaped, and not refused where a `String` would be:
 
 ```kotlin sample=statements
 val badge = "<b>Gorvek</b>"

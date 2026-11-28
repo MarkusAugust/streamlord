@@ -3,35 +3,9 @@ title: "Syntax at a glance"
 description: "Every piece of Streamlord syntax you write in markup: the form, when to use it, one example, what goes wrong, and where the guide goes on."
 ---
 
-Where a form works in all three [markup styles](/choosing-a-style/), the tabs show the DSL, a
-string and a template.
+Where a form works in all three [markup styles](/choosing-a-style/), tabs show each.
 
 ## Write HTML
-
-### Put a user's value into HTML
-
-**Form:** `+name` in the DSL, which is kotlinx.html's own "add text" and escapes what it adds;
-`${+name}` inside `interpolate { }`, where the `+` marks where a value goes and `interpolate`
-escapes a `String`; your engine's tag in a template.
-
-**Use it when** a value comes from outside your code, such as a name a user typed.
-
-```kotlin tab="kotlinx.html DSL" group=markup label="Markup style" sample=html
-val name = "Gorvek"
-p { +name }
-```
-
-```kotlin tab="String" group=markup sample=declarations
-fun keeperLine(name: String): Html = interpolate { "<p>${+name}</p>" }
-```
-
-```html tab="Template" group=markup
-<p>{{ name }}</p>
-```
-
-**If you get it wrong:** in the DSL, `p { name }` without the `+` drops the text, and nothing
-appears. In a string, a value written without the `+` goes in unescaped, and a template engine
-with escaping switched off does the same. **More:** [Strings](/strings/#values-from-outside).
 
 ### `interpolate { }`
 
@@ -48,18 +22,46 @@ get("/gate") {
 }
 ```
 
-**If you get it wrong:** a `+` only marks a value inside the block's own string.
 **More:** [Why interpolate refuses a value](/why-values-are-refused/#how-a-value-is-marked).
 
 ### `+value`
 
-**Form:** `${+name}` inside `interpolate { }`.
+**What it is:** inside `interpolate { }`, `${+value}` marks where a value goes. The `+` does not
+escape anything. `interpolate` reads the finished markup, finds each mark, and then decides by the
+kind of value and where it landed:
 
-**Use it when** a value comes from outside your code, such as a name a user typed. The `+` only
-marks where a value goes; `interpolate` then looks at what kind of value it is. A `String` is
-escaped, or refused where escaping cannot make it safe. An `Html` you built is written as markup,
-and a `Trusted` as it is: that is why `Trusted` is written `${+Trusted(text)}`. (In the
-kotlinx.html DSL, `li { +"text" }` is kotlinx.html's own "add text", a different `+`.)
+| The value | What `interpolate` does with it |
+|---|---|
+| A `String`, or any other object, written as its `toString()` (`null` is empty) | Escapes it in element text, an ordinary attribute and a link. Throws `UnsafeInterpolationException` where escaping cannot make it safe: an unsafe link such as `javascript:`, `style`, a Datastar attribute, `onclick`, `<script>`, a tag or attribute name, an unquoted value. |
+| An `Html`, from `interpolate` or `joinToHtml()` | Writes it as markup in element text, when it closes every tag it opens. Anywhere else, escapes it as text. |
+| A `Trusted` | Writes its text as markup, unescaped and not refused. |
+
+A number is never marked: `+` on a number is Kotlin's own, so Kotlin writes the digits.
+
+The same user's value in each markup style:
+
+```kotlin tab="kotlinx.html DSL" group=markup label="Markup style" sample=html
+val name = "Gorvek"
+p { +name }
+```
+
+```kotlin tab="String" group=markup sample=declarations
+fun keeperLine(name: String): Html = interpolate { "<p>${+name}</p>" }
+```
+
+```html tab="Template" group=markup
+<p>{{ name }}</p>
+```
+
+**What it is not:**
+
+- Not escaping. The `+` is only the mark.
+- Not the DSL's `+`. In kotlinx.html, `p { +name }` is kotlinx.html's "add text", which escapes.
+  A different function.
+- Not optional. `${value}` without the `+` is Kotlin's own template: Kotlin writes the value into
+  the string before `interpolate` sees it, unescaped and unchecked. The editors warn, and
+  [the strict check](/analysis/#fail-on-a-value-written-without-its-mark) fails the build.
+- Not a mark outside its own block: only in the string its `interpolate { }` returns.
 
 ```kotlin sample=declarations
 fun welcome(name: String = "Gorvek"): Html =
@@ -72,17 +74,25 @@ Type a name with a tag in it and run it:
 patchElements(interpolate { """<p class="lt-text">Welcome, ${+name}</p>""" }, selector = "#greeting")
 ```
 
-**If you get it wrong:** `${name}` without the `+` goes in unescaped. The editors warn, and a test
-with `checkProject(strict = true)` fails the build. **More:**
-[the strict check](/analysis/#fail-on-a-value-written-without-its-mark).
 
 ### `Trusted(...)`
 
-**Form:** `${+Trusted(text)}`.
+**What it is:** `Trusted(text)` wraps a string you vouch for as markup. `interpolate` writes its
+text as it is: not escaped, and not refused where a `String` would be. Write it
+`${+Trusted(text)}` in the block, or pass it as a value: `interpolate("<p>%s</p>", Trusted(text))`.
+In the block, `${Trusted(text)}` without the `+` writes the same.
 
-**Use it when** `interpolate` stops a value you wrote yourself, such as a style or an `onclick`:
-`Trusted` writes it unchanged, with no escaping. Alone in a link it is not checked; beside other
-values, the whole link is.
+**What it is not:**
+
+- Not a sanitizer. It does not read or clean the HTML. A user's text inside it reaches the page
+  as code.
+- Not a pass for the values beside it. They are judged with its text in the markup:
+  `<a ${+Trusted("onclick")}="${+name}">` throws, since `name` now lands in an event handler.
+- Not checked alone in a link, but checked with the rest of the link when other values stand in
+  it.
+- Not anything outside `interpolate`. The kotlinx.html DSL does not use it.
+
+**Use it when** `interpolate` refuses a value you wrote yourself, such as a style:
 
 ```kotlin sample=statements
 val banner = Trusted("color: crimson")
@@ -90,7 +100,7 @@ val banner = Trusted("color: crimson")
 interpolate { """<p style="${+banner}">Merigall holds the wall</p>""" }
 ```
 
-The colour is yours to pick from a list, since a style is a place for your own values:
+Run it with a colour from the list:
 
 ```kotlin run=trusted
 val banner = Trusted("color: $color")
@@ -98,8 +108,7 @@ val banner = Trusted("color: $color")
 patchElements(interpolate { """<p style="${+banner}">Merigall holds the wall</p>""" }, selector = "#banner")
 ```
 
-**If you get it wrong:** a user's text inside `Trusted` reaches the page unchanged and can run
-script. **More:** [When Trusted is needed](/trusted/).
+**More:** [When Trusted is needed](/trusted/).
 
 ### `Html` and `.text`
 
