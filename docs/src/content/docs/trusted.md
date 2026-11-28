@@ -3,6 +3,20 @@ title: "When Trusted is needed"
 description: "Most values need no Trusted: where a value lands decides whether interpolate escapes it, stops it, or needs your word."
 ---
 
+`Trusted` is your word that a value is markup you wrote yourself. `interpolate` then writes it
+into the page exactly as it is, without escaping it:
+
+```kotlin sample=statements
+val badge = "<b>Gorvek</b>"
+
+interpolate { """<p>${+badge}</p>""" }            // <p>&lt;b&gt;Gorvek&lt;/b&gt;</p>
+interpolate { """<p>${+Trusted(badge)}</p>""" }   // <p><b>Gorvek</b></p>
+```
+
+Wrap only markup you built. Never wrap what a user typed: it would reach the page as code.
+
+## Where it is needed
+
 `+value` already escapes text and attributes and stops unsafe links.
 
 | Where the value lands | Need Trusted? |

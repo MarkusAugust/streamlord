@@ -9,7 +9,7 @@ import { SERVICE } from "../config"
 import { fence } from "../fences"
 import feed13 from "../generated/feed-13.sse?raw"
 import { FAVICON } from "../icon"
-import { NAVIGATION, READING_ORDER } from "../navigation"
+import { NAVIGATION } from "../navigation"
 import {
   CLAIM,
   CORPUS_CASES,
@@ -29,9 +29,8 @@ import "../styles/global.css"
 // encoder, and stale in CI the day either changes; never typed here.
 const FEED_FRAMES = feed13.trim().split("\n\n")
 
-// The one section of the list the hero has just made a promise about: the buttons offer the
-// editors, and the guides on testing, analysis and the editors are in this group. The eye should
-// find it without being shouted at. Named here rather than in the markup, because it is a choice.
+// The one section of the list the hero has just made a promise about, so the eye should find
+// it without being shouted at. Named here rather than in the markup, because it is a choice.
 const FEATURED = "Guides"
 
 // Written the way it would be written, not the way a phone would like it. A narrow screen
@@ -143,32 +142,6 @@ const BROKEN_LINES = BROKEN.map((text, index) => {
   }
 })
 
-// The first visit's way in: four pages, each with the one thing it gives. The names are the
-// menu's own, read from the navigation, so a renamed page is renamed here too.
-const TITLES = new Map(READING_ORDER.map((page) => [page.slug, page.title]))
-const START = [
-  {
-    slug: "install",
-    line: "One adapter, and a second jar if you want the DSL.",
-  },
-  { slug: "first-stream", line: "An empty route to a patched element." },
-  { slug: "sdk-calls", line: "Every call, with what it sends." },
-  {
-    slug: "syntax",
-    line: "`+`, `Trusted`, attributes, actions and modifiers.",
-  },
-].map((item) => ({
-  ...item,
-  href: `/${item.slug}/`,
-  title:
-    TITLES.get(item.slug) ??
-    (() => {
-      throw new Error(
-        `the Get started strip names a page that is not in the menu: ${item.slug}`,
-      )
-    })(),
-}))
-
 const VSCODE =
   "https://marketplace.visualstudio.com/items?itemName=MarkusAugust.streamlord"
 const INTELLIJ = "https://plugins.jetbrains.com/plugin/34587-streamlord"
@@ -274,13 +247,14 @@ const TOOLS = [
           <!--
             The reader here has chosen Datastar and is choosing a library for it, so the row
             reads as the journey they are actually on: proof that this one works, then the
-            reason to take it over the official SDK. The way in is the Get started band under the
-            buttons, once the reader has decided.
+            reason to take it over the official SDK, then the way in. Install is a need you
+            have after deciding, and it is one screen down in the list below.
           -->
           <div class="hero__actions">
             <!-- Linked only now that the service it talks to exists outside this machine. -->
             <a class="lt-button" href="/live/">See it run</a>
             <a class="lt-button" data-variant="secondary" href="/editors/">The editors</a>
+            <a class="lt-button" data-variant="ghost" href="/first-stream/">Your first stream</a>
           </div>
         </div>
 
@@ -305,26 +279,6 @@ const TOOLS = [
             Gorvek of Bonereach, who walked out of the Ashfall with iron in his hand
           </figcaption>
         </figure>
-
-        <!-- The four pages a first visit needs, before anything is explained. On a phone it
-             comes before the creed, by `order`, so it is not below the fold. -->
-        <nav class="start" aria-label="Get started">
-          <h2 class="lt-heading start__title" data-size="s">Get started</h2>
-          <ul class="start__links">
-            {
-              START.map((item) => (
-                <li>
-                  <a class="start__link" href={item.href}>
-                    <span class="start__name">{item.title}</span>
-                    <span class="start__line">
-                      {item.line.split("`").map((part, at) => (at % 2 === 1 ? <code>{part}</code> : part))}
-                    </span>
-                  </a>
-                </li>
-              ))
-            }
-          </ul>
-        </nav>
       </div>
     </header>
 
@@ -846,63 +800,6 @@ const TOOLS = [
         font-style: normal;
       }
 
-      /* The Get started band, inside the hero on its deep ground. It spans both columns, under a
-         single rule, and holds four links. On a phone the hero is one column, and `order` puts the
-         band before the creed so it is on the first screen without a script. */
-      .start {
-        grid-column: 1 / -1;
-        padding-block-start: var(--lt-spacing-5);
-        border-block-start: 1px solid rgba(0, 177, 250, 0.25);
-        display: grid;
-        gap: var(--lt-spacing-3);
-      }
-      @media (max-width: 55.99rem) {
-        .start {
-          order: 1;
-        }
-        .creed {
-          order: 2;
-        }
-      }
-      .start__title {
-        margin: 0;
-      }
-      .start__links {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-        gap: var(--lt-spacing-3);
-      }
-      .start__links > li {
-        display: grid;
-      }
-      .start__link {
-        display: grid;
-        gap: var(--lt-spacing-1);
-        align-content: start;
-        padding: var(--lt-spacing-3) var(--lt-spacing-4);
-        border: 1px solid rgba(0, 177, 250, 0.35);
-        border-radius: var(--lt-radius-m, 0.5rem);
-        color: var(--lt-color-neutral-text-strong);
-        text-decoration: none;
-        overflow-wrap: anywhere;
-      }
-      .start__link:hover,
-      .start__link:focus-visible {
-        border-color: var(--lt-color-accent-fill);
-      }
-      .start__name {
-        color: var(--lt-color-accent-text);
-        font-weight: 600;
-      }
-      .start__line {
-        color: var(--lt-color-neutral-text-subtle);
-        font-size: var(--lt-font-size-s);
-        line-height: var(--lt-line-height-article);
-      }
-
       .page {
         max-width: 60rem;
         margin: 0 auto;
@@ -1134,6 +1031,22 @@ const TOOLS = [
         margin: 0;
         color: var(--lt-color-neutral-text-subtle);
       }
+      /* The frames, as the live page shows them. The server writes the SDK panel's, so those
+         are :global; the test panel's are written here from the generated transcript. */
+      .run__frames :global(.wire__frame),
+      .assert__frames .wire__frame {
+        margin: 0;
+        padding: var(--lt-spacing-3);
+        overflow-x: auto;
+        background: var(--lt-color-neutral-surface);
+        border-radius: var(--lt-spacing-1);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: var(--lt-font-size-xs);
+        line-height: var(--lt-line-height-compact);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
       /* The test: the frames, the two lines, two buttons, then the reader's verdict. */
       .assert__row {
         display: flex;
