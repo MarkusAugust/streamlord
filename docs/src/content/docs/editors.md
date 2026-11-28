@@ -92,7 +92,7 @@ whether handed to the DSL or standing free, and in HTML and template files: Kotl
 interpolation traps, syntax errors with the right column, missing ids, unknown attributes and
 modifiers, capitals in keys, signal names the client cannot hold, and the places where Datastar's
 own rewrite of an expression does what JavaScript would not, such as a `$name` in the text of a
-template literal that also holds a `${...}`. An empty `data-nonce` on `<html>` is an error, since
+template literal whose `${...}` holds a brace. An empty `data-nonce` on `<html>` is an error, since
 Datastar throws `NonceRequired` and does not start, and one that is no base64 value a warning,
 since a browser ignores it in the policy and blocks the scripts.
 

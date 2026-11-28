@@ -51,8 +51,8 @@ lets through.
 `interpolate(...)` call that throws when it runs, with a `%s` too many or too few
 (`interpolate-placeholders`) or a value it is known to refuse where it lands
 (`unsafe-interpolation`). It keeps the `unsafe-interpolation` warnings too: a Kotlin template that
-writes a value into an HTML string where escaping cannot save it, a warning only because the text
-alone cannot tell a number from a string. The same code is a hint where the value is most likely
+writes a value into an HTML string where escaping cannot save it. Such a string never throws, so
+the finding is a warning and not an error, and the build fails on it all the same. The same code is a hint where the value is most likely
 safe, `colspan=$n` with an `Int` `n`, or `<h$level>`, and a hint does not fail a build.
 [Why interpolate refuses a value](/why-values-are-refused/#the-editors-rule-at-run-time) has what each code
 means.

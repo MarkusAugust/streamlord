@@ -50,10 +50,11 @@ fun `markup holds`() = Analyzer().checkProject()
 `checkProject(strict = true)` fails on what
 [`failures(strict = true)`](/analysis/#fail-on-a-value-written-without-its-mark) keeps. It reads the Kotlin
 sources under `src/main` and the markup beside them, the HTML and template files the editors read,
-each with the rules the editor gives that kind of file. `analyzeProject` and `failures()` stay as
-they are. It is one way in for every caller: the test, [the command for
-agents](#a-command-and-the-rules-for-coding-agents) and both editors read a project through it, so
-they find the same files and hold them to the same rules. IntelliJ still says more than the others
+each with the rules the editor gives that kind of file. `failures()` stays as it is.
+`analyzeProject` now reads the HTML and template files too, so a folder with HTML in it can fail
+where it did not before. The test and both editors take which files to read, and the rules for
+each kind, from the same place in `streamlord-analysis`, and [the command for
+agents](#a-command-and-the-rules-for-coding-agents) will too. IntelliJ still says more than the others
 where it knows a value's type. No Gradle or Maven plugin is planned;
 [Considered, not prioritised](#considered-not-prioritised) says why. The item leaves this page in
 the release that carries it.

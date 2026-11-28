@@ -108,14 +108,14 @@ More: [Strings](/strings/#values-from-outside).
 
 ### `interpolate-placeholders`
 
-`interpolate` throws when it runs: the string has a different number of `%s` than values, or a `%`
-that is not doubled. It also throws for a value that holds a mark of its own block that it would
+`interpolate` throws when it runs: the string has a different number of `%s` placeholders than
+values. Write `%%s` for a `%s` meant as text. It also throws for a value that holds a mark of its own block that it would
 escape, such as `listOf(+name)`, `"Hi ${+name}"`, or `+name` handed to the placeholder form, and
 for an `Html` holding a marked value it would escape. And it throws if it runs while the block
 around it is still being built.
 
-Severity: Error where it certainly throws, warning where it may. Hint for a collection passed as
-one value: nothing throws, but the list is written as one text.
+Severity: Error where it certainly throws, warning where it may. Hint for a collection written in
+place as one value, such as `listOf(a, b)`: nothing throws, but the list is written as one text.
 
 Quick fix: mark the name in this block, pass the elements or the value itself, or write the
 elements out.
@@ -152,8 +152,9 @@ More: [Datastar expressions](https://data-star.dev/guide/datastar_expressions).
 
 A Datastar attribute that needs an expression has none.
 
-Severity: Warning in HTML, and for an empty expression passed to an action helper such as
-`dataOnClick(postExpr(""))`. Error for `dataShow("")` and the other helpers, which throw as the
+Severity: Warning in HTML for a value of only spaces, or an empty `data-signals`; an empty value
+on an attribute that needs one is [`missing-value`](#missing-value), an error. Warning also for an
+empty expression passed to an action helper such as `dataOnClick(postExpr(""))`. Error for `dataShow("")` and the other helpers, which throw as the
 page renders.
 
 Quick fix: none.
@@ -187,8 +188,8 @@ More: [Write markup with the DSL](/html-dsl/#actions-render-their-options-only-w
 
 ### `statement-split`
 
-Datastar splits an expression at each `;`, and a `;` inside brackets splits the value too, so only
-the last piece is returned.
+Where Datastar uses an expression's value, it splits the expression at each `;` outside a string or
+a regular expression, a `;` inside brackets too, and returns only the last piece.
 
 Severity: Warning.
 
@@ -205,8 +206,9 @@ More: [Datastar expressions](https://data-star.dev/guide/datastar_expressions).
 
 ### `literal-rewritten`
 
-Datastar rewrites a `$name` inside a regular expression, a template literal or some strings into
-`$['name']`, which breaks the quote or changes the pattern.
+Datastar rewrites a `$name` inside a regular expression, in the text of a template literal whose
+`${...}` holds a brace, or in some strings, into `$['name']`, which breaks the quote or changes the
+pattern.
 
 Severity: Warning.
 
@@ -805,8 +807,8 @@ signals](https://data-star.dev/guide/reactive_signals).
 
 ### `signal-never-declared`
 
-A signals class read with `call.readSignals<Ride>()` has a property that no page declares, so it
-always holds its default. The check reads the whole project.
+A signal the server reads, a property of a class read with `call.readSignals<Ride>()` or a lookup
+such as `signals.string("query")`, is one no page declares, so it always holds its default or null. The check reads the whole project.
 
 Severity: Warning.
 
@@ -906,7 +908,8 @@ data-attr](https://data-star.dev/reference/attributes#data-attr).
 ### `key-refused`
 
 The helper throws as the page renders: the key ends in `_`, which runs into the `__` that starts
-the modifiers, or `$` cannot reach it.
+the modifiers, holds a space, a quote or another character that ends an attribute name, or is a
+signal name `$` cannot reach.
 
 Severity: Error.
 
