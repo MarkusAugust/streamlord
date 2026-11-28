@@ -22,7 +22,11 @@ export const NAVIGATION: Section[] = [
   },
   {
     title: "Reference",
-    pages: [{ slug: "sdk-calls", title: "SDK calls" }],
+    pages: [
+      { slug: "sdk-calls", title: "SDK calls" },
+      { slug: "syntax", title: "Syntax at a glance" },
+      { slug: "trusted", title: "When Trusted is needed" },
+    ],
   },
   {
     title: "The adapters",
