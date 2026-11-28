@@ -21,6 +21,10 @@ export const NAVIGATION: Section[] = [
     ],
   },
   {
+    title: "Reference",
+    pages: [{ slug: "sdk-calls", title: "SDK calls" }],
+  },
+  {
     title: "The adapters",
     pages: [
       { slug: "ktor", title: "Ktor" },
