@@ -102,3 +102,11 @@
   from = "/caching/"
   to = "/operations/#cache-a-one-off-answer"
   status = 301
+[[redirects]]
+  from = "/datastar-pro/"
+  to = "/install/#later-if-you-need-it"
+  status = 301
+[[redirects]]
+  from = "/architecture/"
+  to = "/introduction/"
+  status = 301

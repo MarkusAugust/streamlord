@@ -6,8 +6,7 @@
  * leading epigraph do not count; headings, table cells and inline code do.
  * A page that has no code block at all is held to the total alone.
  *
- * Pages in the Deeper and Project menu groups are exempt, since that is where long material
- * lives. So is a page whose front matter says why: `lengthException: "a reason"`. An exception
+ * Pages in the Project menu group, the roadmap, changelog and licence, are exempt. So is a page whose front matter says why: `lengthException: "a reason"`. An exception
  * is a debt, and the reason says when it is paid.
  */
 import { readdirSync, readFileSync } from "node:fs"
@@ -17,7 +16,7 @@ import { NAVIGATION } from "../src/navigation"
 const DIR = "src/content/docs"
 const BEFORE_FIRST_CODE = 150
 const TOTAL = 1500
-const EXEMPT_GROUPS = new Set(["Deeper", "Project"])
+const EXEMPT_GROUPS = new Set(["Project"])
 
 const exemptSlugs = new Set(
   NAVIGATION.filter((section) => EXEMPT_GROUPS.has(section.title)).flatMap(
@@ -177,7 +176,7 @@ if (failures.length > 0) {
   console.error(`\n${failures.length} page(s) too long:`)
   for (const line of failures) console.error(`  ${line}`)
   console.error(
-    "\nShorten the page, move the long material to a page in Deeper, or give the page a lengthException with a reason.",
+    "\nShorten the page, or give it a lengthException with a reason.",
   )
   process.exit(1)
 }

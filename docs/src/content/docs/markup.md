@@ -101,7 +101,7 @@ action, `post("/save") { ... }`, are written only when set.
 Also in the same shape: `dataOnSubmit`, `dataOnChange`, `dataOnInput`, `dataOnKeydown`,
 `dataOnInterval`, `dataOnSignalPatch`, `dataJsonSignals`, and the Pro helpers of
 `streamlord-html-pro` (`dataAnimate`, `dataPersist`, `dataQueryString`, `dataScrollIntoView`,
-`dataViewTransition` and others; see [Datastar Pro](/datastar-pro/)). `dataSignals("{count: 0}")`
+`dataViewTransition` and others; see [Datastar Pro](/install/#later-if-you-need-it)). `dataSignals("{count: 0}")`
 takes an object expression.
 
 <!-- Compiled with the site, not shown.

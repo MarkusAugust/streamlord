@@ -331,7 +331,7 @@ Quick fix: none.
 <button data-on:click="@clipboard('Gorvek')"></button>
 ```
 
-More: [Datastar Pro](/datastar-pro/) and [Datastar:
+More: [Datastar Pro](/install/#later-if-you-need-it) and [Datastar:
 actions](https://data-star.dev/reference/actions).
 
 ### `action-arity`
@@ -475,7 +475,7 @@ Quick fix: none.
 <div data-persist></div>
 ```
 
-More: [Datastar Pro](/datastar-pro/) and [Datastar:
+More: [Datastar Pro](/install/#later-if-you-need-it) and [Datastar:
 data-persist](https://data-star.dev/reference/attributes#data-persist).
 
 ### `prefix-mismatch`

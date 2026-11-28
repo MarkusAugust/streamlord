@@ -62,14 +62,6 @@ export const NAVIGATION: Section[] = [
     ],
   },
   {
-    title: "Deeper",
-    pages: [
-      { slug: "install-in-depth", title: "Install and modules, in depth" },
-      { slug: "datastar-pro", title: "Datastar Pro" },
-      { slug: "architecture", title: "Architecture" },
-    ],
-  },
-  {
     title: "Project",
     outsideReadingOrder: true,
     pages: [
