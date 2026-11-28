@@ -50,8 +50,9 @@ has the call.
 The protocol decides, and the adapters follow it: the `datastar` query parameter for `GET` and
 `DELETE`, the request body for `POST`, `PUT`, `PATCH` and `QUERY`. You never write that rule down
 yourself. A body must be declared `Content-Type: application/json`, as Datastar's client declares
-every body it sends signals in. One declared otherwise, or not at all, is refused with
-`SignalsMediaTypeException`, a 415, for the reason on
+every body it sends signals in. A body declared as anything else, or a body with no
+`Content-Type`, is refused with `SignalsMediaTypeException`, which you map to 415 (Spring's
+`StreamlordExceptionHandler` does; on Ktor, StatusPages), for the reason on
 [Security](/security/#forms-from-other-sites).
 
 ## A form

@@ -128,8 +128,8 @@ default is to skip a `null` in a collection, as
 refuses one. To have it dropped, put `@JsonSetter(contentNulls = Nulls.SKIP)` on the parameter.
 
 Objects and arrays nested more than 64 deep are refused before any codec reads them, so all
-three, and the built-in reader, answer a body of twenty thousand `[` with a 400 rather than a
-`StackOverflowError`.
+three, and the built-in reader, refuse a body of twenty thousand `[` with an exception you map to
+400, rather than a `StackOverflowError`.
 
 A Kotlin class or interface read through Jackson needs `jackson-module-kotlin` on the mapper.
 Without it Jackson drops what the browser sent or leaves `null` in a property that cannot hold

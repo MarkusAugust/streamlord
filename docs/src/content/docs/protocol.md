@@ -175,7 +175,8 @@ so it and all after it are dropped. HTML inside SVG goes in a `<foreignObject>`.
 ## How it is verified
 
 The encoder is checked against the **official Datastar SDK golden files** on every build, and
-the Ktor adapter runs the official conformance server in-process during its tests. When the
+the Ktor adapter's tests answer the official SDK test cases in-process, through the endpoint the
+official test runner calls. When the
 specification and this documentation disagree, the specification wins and this page is the bug.
 
 ## Older documentation

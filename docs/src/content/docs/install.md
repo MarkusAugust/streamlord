@@ -114,7 +114,7 @@ Framework 7 still tolerate. Kotlin 2.4 builds it, to the level of Kotlin 2.2, so
 Kotlin 2.2 or newer compiles against it; Boot 4.0 manages 2.2, and the documentation's examples are
 compiled with 2.2 on every build. The Ktor adapter runs on Ktor 3.0 and newer. Its tests run on
 the newest and on 3.0, all but the one for `HttpRequestLifecycle`, which came in 3.4. The Spring
-adapter is compiled and tested against Framework 7.0 (Boot 4) on every build. Boot 3 is not
+adapter is compiled and tested against Framework 7.1 (Boot 4) on every build. Boot 3 is not
 supported.
 
 The warnings for older Ktor engines, the Jackson and Netty versions your scanner will report, what

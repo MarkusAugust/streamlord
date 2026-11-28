@@ -29,8 +29,8 @@ suspend inline fun DatastarStream.patchElements(
 )
 ```
 
-**Use it when** the page should show new or changed HTML. With no selector, the element replaces
-the one on the page with the same id. Modes: `DEFAULT`, which is OUTER,, INNER,
+**Use it when** the page should show new or changed HTML. With no selector, the element is morphed
+into the one on the page with the same id. Modes: `DEFAULT`, which is OUTER, INNER,
 REPLACE, PREPEND, APPEND, BEFORE, AFTER, REMOVE.
 
 ```kotlin tab="String" group=markup label="Markup style" sample=stream
@@ -260,7 +260,8 @@ suspend fun comment(text: String = "keep-alive")
 ```
 
 **Use it when** a quiet stream needs a sign of life for what sits between server and browser.
-After `heartbeat` of silence one is sent for you; WebFlux sends none.
+A stream silent for `heartbeat` gets one for you, and one that has sent nothing yet gets its
+first within five seconds; WebFlux sends none.
 
 ```kotlin sample=stream
 comment("Merigall still watches")

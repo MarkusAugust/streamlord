@@ -221,12 +221,12 @@ Netty 4.1.114.Final, which has known vulnerabilities, among them HTTP request sm
 MadeYouReset attack on HTTP/2 ([CVE-2025-55163](https://github.com/advisories/GHSA-prj3-ccx8-p6x4)).
 Streamlord brings neither Ktor nor Netty, so the remedy is in your build. Either move to a newer
 Ktor (3.6.0 brings Netty 4.2.17.Final), or keep Ktor and raise Netty to the newest 4.1 release,
-4.1.140.Final at the time of writing; neither had an advisory against it then. The adapter's
+4.1.141.Final at the time of writing; neither had an advisory against it then. The adapter's
 tests on Ktor 3.0 run on that Netty. In Gradle:
 
 ```kotlin sample=none
 dependencies {
-    implementation(platform("io.netty:netty-bom:4.1.140.Final"))
+    implementation(platform("io.netty:netty-bom:4.1.141.Final"))
 }
 ```
 
@@ -238,7 +238,7 @@ In Maven, import the same BOM:
     <dependency>
       <groupId>io.netty</groupId>
       <artifactId>netty-bom</artifactId>
-      <version>4.1.140.Final</version>
+      <version>4.1.141.Final</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
