@@ -69,8 +69,8 @@ All notable changes to Streamlord are recorded here. The format follows
   the entry of the code on the messages page. `Issue(start, end, message, severity, code, link,
   fixes)` is now `Issue(start, end, message, severity, code, fixes)`, `copy(link = ...)` is gone,
   `component6()` is the fixes where it was the link, and `link` is a `String`, not a `String?`,
-  and no longer part of `equals`, `hashCode` or `toString`. The change is one of source and of
-  binary.
+  and no longer part of `equals`, `hashCode` or `toString`. It breaks both
+  source and binary compatibility.
 - A literal in a `Trusted(...)` marked in `interpolate { }`, alone, as a branch of a marked `if`,
   or handed to the placeholder form whose `Html` is marked, is read as the block's markup, as one
   in a `Trusted` written unmarked is: `${+name}` in it is no longer hinted, and a value Kotlin

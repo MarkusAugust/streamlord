@@ -76,7 +76,7 @@ interface Issue {
     /** `error`, `warning`, `info` or `hint`. */
     val severity: String
     val code: String
-    val link: String?
+    val link: String
     val fixes: Array<Fix>?
 }
 

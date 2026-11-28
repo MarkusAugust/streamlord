@@ -55,13 +55,17 @@ dataText("$count")
 dataText(signal("count"))
 ```
 
-More: [The $ trap](/dollar-trap/) and [Datastar expressions](https://data-star.dev/guide/datastar_expressions).
+More: [The $ trap](/dollar-trap/) and [Datastar
+expressions](https://data-star.dev/guide/datastar_expressions).
 
 ### `interpolate-template`
 
 You called `interpolate`, but a plain `$name` in its string is filled in by Kotlin before
-`interpolate` sees it, so it is not escaped. Markup held in a `String` and handed to it is the
-same.
+`interpolate` sees it, so it is not escaped. If the value is an `Html`, Kotlin writes it into the
+markup, so a `%s` in it counts as a placeholder and `%%` as a per cent sign, and `interpolate`
+throws or changes the markup. A `String` of markup handed to it as a value is the other way round:
+`interpolate` escapes it and prints its tags as text. Pass the `Html`, `joinToHtml()` of a list,
+or `Trusted(...)`.
 
 Severity: Warning.
 
@@ -78,13 +82,15 @@ More: [Strings](/strings/#values-from-outside).
 
 ### `unsafe-interpolation`
 
-The value goes where escaping cannot make it safe: the start of a URL, a Datastar expression, a
-script or style, or a tag or attribute name. It also covers a value marked in an `Html` that
-`interpolate` refuses outside element text.
+The value goes where escaping cannot make it safe: a URL that loads code from wherever the value
+points, as in `<script src="https://$host/a.js">`, a URL that starts with a scheme that runs, as
+in `href="javascript:$x"`, a Datastar expression, a script or style, an end tag, a list of
+attributes, or a tag or attribute name. It also covers an unquoted attribute value, an unsigned
+number, and a value marked in an `Html` that `interpolate` refuses outside element text.
 
 Severity: Error where `interpolate` certainly throws. Warning otherwise, and `checkProject` fails
-on it too. Hint where an attribute value only lacks quotes, or an unsigned number needs
-`toLong()`.
+on it too. Hint where an attribute value only lacks quotes, an unsigned number needs `toLong()`,
+or the value is a tag name, end tag or attribute name and the editor cannot tell its type.
 
 Quick fix: start a URL with `/`, `#` or `https://`, mark the value with `+`, quote it, or `Convert
 ... with toLong()`.
@@ -100,8 +106,11 @@ More: [Strings](/strings/#values-from-outside).
 
 ### `interpolate-placeholders`
 
-`interpolate` throws when it runs: the string has a different number of `%s` than values, a `%`
-that is not doubled, or a `+` mark from an outer block.
+`interpolate` throws when it runs: the string has a different number of `%s` than values, or a `%`
+that is not doubled. It also throws for a value that holds a mark of its own block that it would
+escape, such as `listOf(+name)`, `"Hi ${+name}"`, or `+name` handed to the placeholder form, and
+for an `Html` holding a marked value it would escape. And it throws if it runs while the block
+around it is still being built.
 
 Severity: Error where it certainly throws, warning where it may. Hint for a collection passed as
 one value: nothing throws, but the list is written as one text.
@@ -141,7 +150,9 @@ More: [Datastar expressions](https://data-star.dev/guide/datastar_expressions).
 
 A Datastar attribute that needs an expression has none.
 
-Severity: Warning in HTML. Error in Kotlin, where the helper throws as the page renders.
+Severity: Warning in HTML, and for an empty expression passed to an action helper such as
+`dataOnClick(postExpr(""))`. Error for `dataShow("")` and the other helpers, which throw as the
+page renders.
 
 Quick fix: none.
 
@@ -152,7 +163,8 @@ dataShow("")
 dataShow(signal("open"))
 ```
 
-More: [Datastar: data-show](https://data-star.dev/reference/attributes#data-show) and [The $ trap](/dollar-trap/).
+More: [Datastar: data-show](https://data-star.dev/reference/attributes#data-show) and [The $
+trap](/dollar-trap/).
 
 ### `one-value`
 
@@ -225,7 +237,8 @@ Quick fix: remove an extra `$`.
 <p data-text="$year"></p>
 ```
 
-More: [Casing](/casing/#keys-that-are-not-signal-names) and [Datastar expressions](https://data-star.dev/guide/datastar_expressions).
+More: [Casing](/casing/#keys-that-are-not-signal-names) and [Datastar
+expressions](https://data-star.dev/guide/datastar_expressions).
 
 ### `signal-kebab`
 
@@ -242,7 +255,8 @@ Quick fix: write the camel-case signal, or add spaces for a subtraction.
 <p data-text="$total - 1"></p>
 ```
 
-More: [Casing](/casing/#the-hyphen-after-a-signal) and [Datastar signals](https://data-star.dev/guide/reactive_signals).
+More: [Casing](/casing/#the-hyphen-after-a-signal) and [Datastar
+signals](https://data-star.dev/guide/reactive_signals).
 
 ### `scope-name`
 
@@ -260,7 +274,8 @@ Quick fix: none.
 <button data-on:click="$kind = evt.type"></button>
 ```
 
-More: [Datastar: data-on](https://data-star.dev/reference/attributes#data-on) and [Datastar expressions](https://data-star.dev/guide/datastar_expressions).
+More: [Datastar: data-on](https://data-star.dev/reference/attributes#data-on) and [Datastar
+expressions](https://data-star.dev/guide/datastar_expressions).
 
 ## Actions
 
@@ -309,11 +324,12 @@ Severity: Hint.
 Quick fix: none.
 
 ```html
-<!-- wrong -->
+<!-- needs the Pro bundle -->
 <button data-on:click="@clipboard('Gorvek')"></button>
 ```
 
-More: [Datastar Pro](/datastar-pro/) and [Datastar: actions](https://data-star.dev/reference/actions).
+More: [Datastar Pro](/datastar-pro/) and [Datastar:
+actions](https://data-star.dev/reference/actions).
 
 ### `action-arity`
 
@@ -400,7 +416,8 @@ nearest.
 <div data-on:datastar-fetch="evt.detail.type == 'finished' && ($busy = false)"></div>
 ```
 
-More: [Loading indicators](/loading-indicators/) and [Datastar: data-on](https://data-star.dev/reference/attributes#data-on).
+More: [Loading indicators](/loading-indicators/) and [Datastar:
+data-on](https://data-star.dev/reference/attributes#data-on).
 
 ### `filter-pattern`
 
@@ -418,7 +435,8 @@ Quick fix: write the regular expression literal.
 <div data-on-signal-patch="@get('/save')" data-on-signal-patch-filter="{include: /^user/i}"></div>
 ```
 
-More: [Signals and codecs](/signals/) and [Datastar: data-on-signal-patch-filter](https://data-star.dev/reference/attributes#data-on-signal-patch-filter).
+More: [Signals and codecs](/signals/) and [Datastar:
+data-on-signal-patch-filter](https://data-star.dev/reference/attributes#data-on-signal-patch-filter).
 
 ## Attributes
 
@@ -437,7 +455,8 @@ Quick fix: change to the nearest real attribute.
 <div data-signals:count="0"></div>
 ```
 
-More: [Datastar: data-signals](https://data-star.dev/reference/attributes#data-signals) and [The editors](/editors/).
+More: [Datastar: data-signals](https://data-star.dev/reference/attributes#data-signals) and [The
+editors](/editors/).
 
 ### `pro-attribute`
 
@@ -449,11 +468,12 @@ Severity: Hint.
 Quick fix: none.
 
 ```html
-<!-- wrong -->
+<!-- needs the Pro bundle -->
 <div data-persist></div>
 ```
 
-More: [Datastar Pro](/datastar-pro/) and [Datastar: data-persist](https://data-star.dev/reference/attributes#data-persist).
+More: [Datastar Pro](/datastar-pro/) and [Datastar:
+data-persist](https://data-star.dev/reference/attributes#data-persist).
 
 ### `prefix-mismatch`
 
@@ -472,7 +492,8 @@ Quick fix: change to the name with the prefix the setting names.
 <button data-star-on:click="@get('/rides')"></button>
 ```
 
-More: [The kotlinx.html DSL](/html-dsl/#the-aliased-bundle) and [Datastar: data-on](https://data-star.dev/reference/attributes#data-on).
+More: [The kotlinx.html DSL](/html-dsl/#the-aliased-bundle) and [Datastar:
+data-on](https://data-star.dev/reference/attributes#data-on).
 
 ### `unknown-modifier`
 
@@ -490,7 +511,8 @@ Quick fix: change to the nearest real modifier.
 <input data-on:input__debounce.300ms="@get('/search')">
 ```
 
-More: [The kotlinx.html DSL](/html-dsl/#modifiers-are-a-block-not-a-string) and [Datastar: data-on](https://data-star.dev/reference/attributes#data-on).
+More: [The kotlinx.html DSL](/html-dsl/#modifiers-are-a-block-not-a-string) and [Datastar:
+data-on](https://data-star.dev/reference/attributes#data-on).
 
 ### `modifier-args`
 
@@ -508,7 +530,8 @@ Quick fix: add or change the argument.
 <input data-on:input__debounce.500ms="@get('/search')">
 ```
 
-More: [The kotlinx.html DSL](/html-dsl/#modifiers-are-a-block-not-a-string) and [Datastar: data-on](https://data-star.dev/reference/attributes#data-on).
+More: [The kotlinx.html DSL](/html-dsl/#modifiers-are-a-block-not-a-string) and [Datastar:
+data-on](https://data-star.dev/reference/attributes#data-on).
 
 ### `missing-key`
 
@@ -559,7 +582,8 @@ Quick fix: none.
 <html data-nonce="YWJjMTIz"></html>
 ```
 
-More: [Security](/security/#csp) and [Datastar: CSP](https://data-star.dev/reference/security#content-security-policy).
+More: [Security](/security/#csp) and [Datastar:
+CSP](https://data-star.dev/reference/security#content-security-policy).
 
 ### `signal-name-expected`
 
@@ -576,7 +600,8 @@ Quick fix: none.
 <input data-bind="user.name">
 ```
 
-More: [Datastar: data-bind](https://data-star.dev/reference/attributes#data-bind) and [Signals and codecs](/signals/).
+More: [Datastar: data-bind](https://data-star.dev/reference/attributes#data-bind) and [Signals and
+codecs](/signals/).
 
 ### `unexpected-value`
 
@@ -698,7 +723,8 @@ Quick fix: none.
 <button data-indicator:busy data-on:click="@get('/rides')"></button>
 ```
 
-More: [Loading indicators](/loading-indicators/#what-data-indicator-follows) and [Datastar: data-indicator](https://data-star.dev/reference/attributes#data-indicator).
+More: [Loading indicators](/loading-indicators/#what-data-indicator-follows) and [Datastar:
+data-indicator](https://data-star.dev/reference/attributes#data-indicator).
 
 ### `indicator-order`
 
@@ -716,7 +742,8 @@ Quick fix: move the indicator before it.
 <div data-indicator:busy data-init="@get('/rides')"></div>
 ```
 
-More: [Loading indicators](/loading-indicators/#the-indicator-before-data-init) and [Datastar: data-indicator](https://data-star.dev/reference/attributes#data-indicator).
+More: [Loading indicators](/loading-indicators/#the-indicator-before-data-init) and [Datastar:
+data-indicator](https://data-star.dev/reference/attributes#data-indicator).
 
 ## Signals and keys
 
@@ -735,7 +762,8 @@ Quick fix: change to a name Datastar can reach.
 <input data-bind="user">
 ```
 
-More: [Casing](/casing/#why-a-signal-name-has-no-hyphen) and [Datastar: data-bind](https://data-star.dev/reference/attributes#data-bind).
+More: [Casing](/casing/#why-a-signal-name-has-no-hyphen) and [Datastar:
+data-bind](https://data-star.dev/reference/attributes#data-bind).
 
 ### `signal-null`
 
@@ -753,7 +781,8 @@ dataSignals("selected" to null)
 dataSignals("selected" to "")
 ```
 
-More: [Signals and codecs](/signals/#signals-that-stay-in-the-browser) and [Datastar: data-signals](https://data-star.dev/reference/attributes#data-signals).
+More: [Signals and codecs](/signals/#signals-that-stay-in-the-browser) and [Datastar:
+data-signals](https://data-star.dev/reference/attributes#data-signals).
 
 ### `unknown-signal`
 
@@ -770,12 +799,13 @@ Quick fix: change to the nearest declared signal.
 <div data-signals="{userName: ''}"><p data-text="$userName"></p></div>
 ```
 
-More: [The analysis](/analysis/#signals-the-pages-never-declare) and [Datastar signals](https://data-star.dev/guide/reactive_signals).
+More: [The analysis](/analysis/#signals-the-pages-never-declare) and [Datastar
+signals](https://data-star.dev/guide/reactive_signals).
 
 ### `signal-never-declared`
 
-A Kotlin signals class or a signal lookup names a signal that no markup declares, so it always
-holds its default.
+A signals class read with `call.readSignals<Ride>()` has a property that no page declares, so it
+always holds its default. The check reads the whole project.
 
 Severity: Warning.
 
@@ -784,12 +814,16 @@ Quick fix: none.
 ```kotlin sample=none
 // wrong
 class Ride(val seats: Int = 0)
+fun Route.ride() = post("/ride") { val ride = call.readSignals<Ride>() }
+fun page() = div { dataSignals("name" to "") }
 // right
 class Ride(val seats: Int = 0)
-// and the page declares it: dataSignals("seats" to 0)
+fun Route.ride() = post("/ride") { val ride = call.readSignals<Ride>() }
+fun page() = div { dataSignals("seats" to 0) }
 ```
 
-More: [The analysis](/analysis/#signals-the-pages-never-declare) and [Datastar signals](https://data-star.dev/guide/reactive_signals).
+More: [The analysis](/analysis/#signals-the-pages-never-declare) and [Datastar
+signals](https://data-star.dev/guide/reactive_signals).
 
 ### `key-case`
 
@@ -807,7 +841,8 @@ Quick fix: write the kebab-case key with its `__case`, or use the object form.
 <div data-on:widget-loaded__case.camel="x()"></div>
 ```
 
-More: [Datastar: casing](https://data-star.dev/reference/attributes#attribute-casing) and [Casing](/casing/).
+More: [Datastar: casing](https://data-star.dev/reference/attributes#attribute-casing) and
+[Casing](/casing/).
 
 ### `key-case-wire`
 
@@ -826,7 +861,8 @@ dataOn("keyDown", "x()")
 dataOn("keydown", "x()")
 ```
 
-More: [Casing](/casing/#the-dsl-applies-the-rule-for-you) and [Datastar: casing](https://data-star.dev/reference/attributes#attribute-casing).
+More: [Casing](/casing/#the-dsl-applies-the-rule-for-you) and [Datastar:
+casing](https://data-star.dev/reference/attributes#attribute-casing).
 
 ### `signal-name-hyphen`
 
@@ -844,7 +880,8 @@ dataSignals("first-name" to "")
 dataSignals("firstName" to "")
 ```
 
-More: [Casing](/casing/#why-a-signal-name-has-no-hyphen) and [Datastar: data-signals](https://data-star.dev/reference/attributes#data-signals).
+More: [Casing](/casing/#why-a-signal-name-has-no-hyphen) and [Datastar:
+data-signals](https://data-star.dev/reference/attributes#data-signals).
 
 ### `attribute-name-case`
 
@@ -862,7 +899,8 @@ dataAttr("strokeWidth", "2")
 dataAttr("stroke-width", "2")
 ```
 
-More: [Casing](/casing/#keys-that-are-not-signal-names) and [Datastar: data-attr](https://data-star.dev/reference/attributes#data-attr).
+More: [Casing](/casing/#keys-that-are-not-signal-names) and [Datastar:
+data-attr](https://data-star.dev/reference/attributes#data-attr).
 
 ### `key-refused`
 
@@ -880,7 +918,8 @@ dataClass("isOpen_", "true")
 dataClass("is-open", "true")
 ```
 
-More: [Casing](/casing/#keys-that-are-not-signal-names) and [Datastar: data-class](https://data-star.dev/reference/attributes#data-class).
+More: [Casing](/casing/#keys-that-are-not-signal-names) and [Datastar:
+data-class](https://data-star.dev/reference/attributes#data-class).
 
 ## Content security policy
 
@@ -899,7 +938,8 @@ html { dataNonce("") }
 html { dataNonce(request.cspNonce) }
 ```
 
-More: [Security](/security/#csp) and [Datastar: CSP](https://data-star.dev/reference/security#content-security-policy).
+More: [Security](/security/#csp) and [Datastar:
+CSP](https://data-star.dev/reference/security#content-security-policy).
 
 ### `invalid-nonce`
 
@@ -917,7 +957,8 @@ Quick fix: none.
 <html data-nonce="YWJjMTIz"></html>
 ```
 
-More: [Security](/security/#csp) and [Datastar: CSP](https://data-star.dev/reference/security#content-security-policy).
+More: [Security](/security/#csp) and [Datastar:
+CSP](https://data-star.dev/reference/security#content-security-policy).
 
 ## Patching
 
@@ -937,7 +978,8 @@ patchElements("<div>Gorvek rides</div>")
 patchElements("<div id=\"rider\">Gorvek rides</div>")
 ```
 
-More: [The protocol](/protocol/) and [Datastar events](https://data-star.dev/reference/sse_events).
+More: [The protocol](/protocol/) and [Datastar
+events](https://data-star.dev/reference/sse_events).
 
 ### `mode-needs-selector`
 
@@ -954,7 +996,8 @@ patchElements("<li id=\"brann\">Brann</li>", mode = ElementPatchMode.APPEND)
 patchElements("<li id=\"brann\">Brann</li>", selector = "#riders", mode = ElementPatchMode.APPEND)
 ```
 
-More: [The protocol](/protocol/#the-eight-patch-modes) and [Datastar events](https://data-star.dev/reference/sse_events).
+More: [The protocol](/protocol/#the-eight-patch-modes) and [Datastar
+events](https://data-star.dev/reference/sse_events).
 
 ### `blank-selector`
 
@@ -971,7 +1014,8 @@ removeElements("")
 removeElements("#rider")
 ```
 
-More: [The protocol](/protocol/#removing-elements) and [Datastar events](https://data-star.dev/reference/sse_events).
+More: [The protocol](/protocol/#removing-elements) and [Datastar
+events](https://data-star.dev/reference/sse_events).
 
 ### `selector-newline`
 
@@ -988,7 +1032,8 @@ patchElements("<p id=\"a\">x</p>", selector = "#a\n#b")
 patchElements("<p id=\"a\">x</p>", selector = "#a, #b")
 ```
 
-More: [Security](/security/#no-sse-injection) and [Datastar events](https://data-star.dev/reference/sse_events).
+More: [Security](/security/#no-sse-injection) and [Datastar
+events](https://data-star.dev/reference/sse_events).
 
 ### `event-refused`
 
@@ -1006,7 +1051,8 @@ patchSignals("[1, 2]")
 patchSignals("{\"seats\": 2}")
 ```
 
-More: [The protocol](/protocol/) and [Datastar events](https://data-star.dev/reference/sse_events).
+More: [The protocol](/protocol/) and [Datastar
+events](https://data-star.dev/reference/sse_events).
 
 ### `script-close`
 
@@ -1024,7 +1070,8 @@ executeScript("el.innerHTML = </script>")
 executeScript("el.innerHTML = '<\\/script>'")
 ```
 
-More: [Security](/security/#no-script-breakout) and [Datastar events](https://data-star.dev/reference/sse_events).
+More: [Security](/security/#no-script-breakout) and [Datastar
+events](https://data-star.dev/reference/sse_events).
 
 ## Markup structure
 
@@ -1043,7 +1090,8 @@ patchElements("<div id=\"a\"><span>x</div>")
 patchElements("<div id=\"a\"><span>x</span></div>")
 ```
 
-More: [The protocol](/protocol/) and [Datastar events](https://data-star.dev/reference/sse_events).
+More: [The protocol](/protocol/) and [Datastar
+events](https://data-star.dev/reference/sse_events).
 
 ### `stray-close`
 
@@ -1060,7 +1108,8 @@ patchElements("<div id=\"a\">x</div></div>")
 patchElements("<div id=\"a\">x</div>")
 ```
 
-More: [The protocol](/protocol/) and [Datastar events](https://data-star.dev/reference/sse_events).
+More: [The protocol](/protocol/) and [Datastar
+events](https://data-star.dev/reference/sse_events).
 
 ### `top-level-text`
 
@@ -1077,4 +1126,5 @@ patchElements("Gorvek rides")
 patchElements("<p id=\"rider\">Gorvek rides</p>")
 ```
 
-More: [The protocol](/protocol/) and [Datastar events](https://data-star.dev/reference/sse_events).
+More: [The protocol](/protocol/) and [Datastar
+events](https://data-star.dev/reference/sse_events).
