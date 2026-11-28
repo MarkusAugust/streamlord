@@ -26,6 +26,12 @@ export const NAVIGATION: Section[] = [
     ],
   },
   {
+    title: "Learn",
+    pages: [
+      { slug: "learn-signals", title: "1. A page that remembers a value" },
+    ],
+  },
+  {
     title: "Reference",
     outsideReadingOrder: true,
     pages: [
