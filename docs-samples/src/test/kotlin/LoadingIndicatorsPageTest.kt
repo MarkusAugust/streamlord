@@ -16,8 +16,7 @@ class LoadingIndicatorsPageTest {
             .findAll(
                 listOf("loading-indicators", "loading-indicators-in-depth")
                     .joinToString("\n") { File("../docs/src/content/docs/$it.md").readText() },
-            )
-            .map { it.groupValues[1] }
+            ).map { it.groupValues[1] }
             .toList()
 
     // The Template tabs in page order: 0 archive, 1 the widget, 2 the table (with the engine's own tags, so
