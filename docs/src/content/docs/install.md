@@ -15,7 +15,8 @@ know why.
 dependencies {
     implementation("io.github.markusaugust.streamlord:streamlord-ktor:0.23.0")
     implementation("io.github.markusaugust.streamlord:streamlord-html:0.23.0")
-    implementation("io.github.markusaugust.streamlord:streamlord-json-kotlinx:0.23.0")
+    // Optional, for your signals as data classes:
+    // implementation("io.github.markusaugust.streamlord:streamlord-json-kotlinx:0.23.0")
 }
 ```
 
@@ -30,20 +31,23 @@ dependencies {
   <artifactId>streamlord-html</artifactId>
   <version>0.23.0</version>
 </dependency>
+<!-- Optional, for your signals as data classes:
 <dependency>
   <groupId>io.github.markusaugust.streamlord</groupId>
   <artifactId>streamlord-json-kotlinx</artifactId>
   <version>0.23.0</version>
 </dependency>
+-->
 ```
 
-## Spring Boot 4
+## Spring WebMVC or WebFlux (Spring Boot 4)
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 dependencies {
     implementation("io.github.markusaugust.streamlord:streamlord-spring:0.23.0")
     implementation("io.github.markusaugust.streamlord:streamlord-html:0.23.0")
-    implementation("io.github.markusaugust.streamlord:streamlord-json-jackson:0.23.0")
+    // Optional, for your signals as data classes:
+    // implementation("io.github.markusaugust.streamlord:streamlord-json-jackson:0.23.0")
 }
 ```
 
@@ -58,11 +62,13 @@ dependencies {
   <artifactId>streamlord-html</artifactId>
   <version>0.23.0</version>
 </dependency>
+<!-- Optional, for your signals as data classes:
 <dependency>
   <groupId>io.github.markusaugust.streamlord</groupId>
   <artifactId>streamlord-json-jackson</artifactId>
   <version>0.23.0</version>
 </dependency>
+-->
 ```
 
 That is the whole answer. `streamlord-core` arrives with the adapter, so you never name it.

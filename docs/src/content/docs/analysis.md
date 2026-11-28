@@ -54,7 +54,7 @@ lets through.
 writes a value into an HTML string where escaping cannot save it, a warning only because the text
 alone cannot tell a number from a string. The same code is a hint where the value is most likely
 safe, `colspan=$n` with an `Int` `n`, or `<h$level>`, and a hint does not fail a build.
-[Why values are refused](/why-values-are-refused/#the-editors-rule-at-run-time) has what each code
+[Why interpolate refuses a value](/why-values-are-refused/#the-editors-rule-at-run-time) has what each code
 means.
 
 ## See every finding

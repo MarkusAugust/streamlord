@@ -193,7 +193,7 @@ val codec = KotlinxSignalsCodec(
 ```
 
 Types you leave out still resolve themselves, so this costs nothing on the JVM. The rest of what
-an image needs (the build file, the resources, the container) is on [Native image](/native-image/).
+an image needs (the build file, the resources, the container) is on [Build a native image](/native-image/).
 
 ## What a patch can and cannot hold
 
@@ -261,7 +261,7 @@ id to match patches nothing, and Datastar only logs `PatchElementsNoTargetsFound
 `set` writes the value as a JavaScript literal, so text from your data cannot become code. In a
 string, write only a number there, as the guide's String tab, `ordersSignalsHtml`, does; in a template, read the value
 from an attribute your engine escapes, as
-[Templates](/templates/#do-not-render-a-value-into-an-expression) shows.
+[Render markup from templates](/templates/#do-not-render-a-value-into-an-expression) shows.
 
 Not `data-signals` on an element in the answer. It is read when the element arrives, and again
 only when the attribute's value changes, and a morph leaves an attribute whose value is the same

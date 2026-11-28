@@ -199,7 +199,7 @@ Latin-1.
 
 **Raise what your build pins, if a scanner reports it.** On Spring Boot, Jackson to 3.1.8 and
 2.21.8 for CVE-2026-110879, since Boot's dependency management wins over the codec's version. On
-Ktor 3.0's Tomcat or Jetty engine, Tomcat to 10.1.61 and Jetty to 11.0.26. [Install](/install/) has
+Ktor 3.0's Tomcat or Jetty engine, Tomcat to 10.1.61 and Jetty to 11.0.26. [Install](/install-in-depth/) has
 the lines for Maven and Gradle.
 
 ## 0.14.0

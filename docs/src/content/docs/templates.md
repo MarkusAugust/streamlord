@@ -123,7 +123,7 @@ Qute's `{name}` and Rocker's `@name` go in `data-value` the same way. With the `
 `Gorvek`, `O'Brien`, `x' + (window.__pwn = 1) + '`, `a\`, a line break and
 `</span><img src=x onerror=alert(1)>` each show as written and nothing runs, and the editors
 report nothing for any of the three tags. It is the rule `interpolate` enforces in Kotlin, where
-`data-text="%s"` throws; [Why values are refused](/why-values-are-refused/#why-escaping-is-not-enough) says why.
+`data-text="%s"` throws; [Why interpolate refuses a value](/why-values-are-refused/#why-escaping-is-not-enough) says why.
 
 ## The guard
 

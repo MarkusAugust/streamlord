@@ -6,9 +6,15 @@ description: "Streamlord in a GraalVM native image: the build file, the serializ
 > *I carry what I need and leave the rest at the gate.*
 
 Streamlord's core has no reflection in it, so most of the SDK goes into a native image untouched.
+
+One part of the SDK uses reflection, on purpose: on Ktor's Tomcat and Jetty engines, Streamlord
+cuts the connection under a stream whose block threw, by reaching into the engine, since Ktor has
+no API for it ([Ktor, in depth](/ktor-in-depth/)). In a native image without metadata for those engines' fields it
+does nothing, and the stream ends as the engine ends it. CIO and Netty, which a native image
+usually runs on, cut the connection themselves and need none of it.
+
 Three things need your attention: the serializers your codec would otherwise look up, the resources
-you read by name, and the flags your server framework wants. This documentation's own search
-service is built exactly this way, with no hand-written reflection metadata at all.
+you read by name, and the flags your server framework wants.
 
 ## 1. The build file
 
@@ -81,11 +87,8 @@ you use one. And where the sample names `kotlinx.io.bytestring.ByteString` and
 `kotlinx.io.SegmentPool`, this names the `kotlinx.io` package, which covers those two and the
 further classes Ktor reaches through the filesystem.
 
-One part of the SDK uses reflection, on purpose: on Ktor's Tomcat and Jetty engines, Streamlord
-cuts the connection under a stream whose block threw, by reaching into the engine, since Ktor has
-no API for it ([Ktor, in depth](/ktor-in-depth/)). In a native image without metadata for those engines' fields it
-does nothing, and the stream ends as the engine ends it. CIO and Netty, which a native image
-usually runs on, cut the connection themselves and need none of it.
+This documentation's own search
+service is built exactly this way, with no hand-written reflection metadata at all.
 
 ## 2. Name your serializers
 

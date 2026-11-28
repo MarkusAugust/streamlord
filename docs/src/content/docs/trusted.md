@@ -3,8 +3,7 @@ title: "When Trusted is needed"
 description: "Most values need no Trusted: where a value lands decides whether interpolate escapes it, stops it, or needs your word."
 ---
 
-Most of the time you do not need `Trusted`. `+value` already escapes text and attributes and
-stops unsafe links.
+`+value` already escapes text and attributes and stops unsafe links.
 
 | Where the value lands | Need Trusted? |
 |---|---|

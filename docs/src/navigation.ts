@@ -27,6 +27,7 @@ export const NAVIGATION: Section[] = [
   },
   {
     title: "Reference",
+    outsideReadingOrder: true,
     pages: [
       { slug: "sdk-calls", title: "SDK calls" },
       { slug: "syntax", title: "Syntax at a glance" },
@@ -45,7 +46,7 @@ export const NAVIGATION: Section[] = [
       { slug: "choosing-a-style", title: "Pick a markup style" },
       {
         slug: "components",
-        title: "Use custom elements and your own JavaScript",
+        title: "Custom elements and your JS",
       },
       { slug: "loading-indicators", title: "Show a loading indicator" },
       { slug: "live-views", title: "Build a live view" },
@@ -61,6 +62,7 @@ export const NAVIGATION: Section[] = [
       { slug: "ktor", title: "Ktor" },
       { slug: "spring-webmvc", title: "Spring WebMVC" },
       { slug: "spring-webflux", title: "Spring WebFlux" },
+      { slug: "java", title: "Java" },
     ],
   },
   {
@@ -68,31 +70,33 @@ export const NAVIGATION: Section[] = [
     pages: [
       { slug: "operations", title: "Streams in production" },
       { slug: "security", title: "Security checklist" },
-      { slug: "caching", title: "Cache a plain answer" },
+      { slug: "caching", title: "Cache a one-off answer" },
       { slug: "native-image", title: "Build a native image" },
     ],
   },
   {
     title: "Deeper",
     pages: [
+      { slug: "install-in-depth", title: "Install and modules, in depth" },
       { slug: "signals-in-depth", title: "Signals in depth" },
-      { slug: "testing-other-setups", title: "Testing in other setups" },
+      {
+        slug: "why-values-are-refused",
+        title: "Why interpolate refuses a value",
+      },
       {
         slug: "loading-indicators-in-depth",
         title: "Loading indicators in depth",
       },
-      { slug: "editors-in-depth", title: "The editors in depth" },
+      { slug: "testing-other-setups", title: "Testing in other setups" },
       { slug: "analysis-in-depth", title: "The analysis in depth" },
-      { slug: "why-values-are-refused", title: "Why values are refused" },
+      { slug: "editors-in-depth", title: "The editors in depth" },
       { slug: "operations-in-depth", title: "Streams in production, in depth" },
       { slug: "security-in-depth", title: "Security checklist, in depth" },
-      { slug: "caching-in-depth", title: "Cache a plain answer, in depth" },
+      { slug: "caching-in-depth", title: "Cache a one-off answer, in depth" },
       { slug: "ktor-in-depth", title: "Ktor, in depth" },
       { slug: "spring-webmvc-in-depth", title: "Spring WebMVC, in depth" },
-      { slug: "install-in-depth", title: "Install and modules, in depth" },
       { slug: "casing", title: "Casing" },
       { slug: "datastar-pro", title: "Datastar Pro" },
-      { slug: "java", title: "Java" },
       { slug: "architecture", title: "Architecture" },
     ],
   },

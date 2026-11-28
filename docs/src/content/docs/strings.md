@@ -32,7 +32,7 @@ interpolate { "<p>Gorvek greets ${+name}</p>" }
 ```
 
 In the DSL the `+` is kotlinx.html's own "add text", a different `+`. The Template tab is Pebble;
-[Templates](/templates/) has the others.
+[Render markup from templates](/templates/) has the others.
 
 ## Multi-dollar strings
 
@@ -79,7 +79,7 @@ fun hit(title: String, url: String): Html =
 A number needs no mark. A value you forget to mark is warned about by the editors, and one test
 holds a whole project to it: [the analysis](/analysis/#a-test-over-your-own-sources). Java takes the
 values as arguments, [`interpolate("..%s..", value)`](/syntax/#interpolates-value). The places that
-refuse a value, and why, are in [Why values are refused](/why-values-are-refused/), and the opt-in
+refuse a value, and why, are in [Why interpolate refuses a value](/why-values-are-refused/), and the opt-in
 check for finished strings is [the guard](/why-values-are-refused/#the-guard).
 
 ### When you mean it to be markup
@@ -110,7 +110,7 @@ In element text it is written as it is, provided it closes what it opens. Anywhe
 `title="..."`, it is escaped like a string. Join a list of rows with `joinToHtml()`, never
 `joinToString`, which gives a `String` and shows the tags as text: see
 [`Html`](/syntax/#html-and-text) and [`joinToHtml()`](/syntax/#jointohtml). The exact cases are in
-[Why values are refused](/why-values-are-refused/#markup-built-from-markup).
+[Why interpolate refuses a value](/why-values-are-refused/#markup-built-from-markup).
 
 ### This is the editors' rule, at run time
 

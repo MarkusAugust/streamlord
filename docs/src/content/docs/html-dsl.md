@@ -125,4 +125,4 @@ web-component API, is in beta and not covered by the DSL. And the DSL is one of
 templates better, those are served as equals.
 
 Custom elements, chart libraries and your own scripts next to the attributes are on
-[Components and plain JavaScript](/components/).
+[Custom elements and your JS](/components/).

@@ -25,7 +25,7 @@ that adds it.
 | 6 | [The front page](#the-front-page) | read [Strings](/strings/) and [The analysis](/analysis/) |
 | 7 | [Values from outside, in templates](#values-from-outside-in-templates) | keep the tag out of expression attributes |
 | 8 | [Replay in the Stream Inspector](#replay-in-the-stream-inspector) | watch it arrive live |
-| 9 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the notes on [Why values are refused](/why-values-are-refused/#how-the-markup-is-read) |
+| 9 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the notes on [Why interpolate refuses a value](/why-values-are-refused/#how-the-markup-is-read) |
 | 10 | [Starter templates](#starter-templates) | copy the `demo` module |
 
 The order is the order of the work, and nothing has a date.
@@ -253,7 +253,7 @@ like the rest of it.
 
 A template has the DSL's gap in another shape. `data-text="'{{ name }}'"` looks like a safe way to
 show a value and is code injection, as
-[Templates](/templates/#do-not-render-a-value-into-an-expression) measures, and the editors say
+[Render markup from templates](/templates/#do-not-render-a-value-into-an-expression) measures, and the editors say
 nothing about it: the analysis declines to judge a value that holds template syntax, since it
 cannot know what the engine will put there.
 
@@ -301,8 +301,7 @@ takes the strictest. The editors read Kotlin as text. Each has places where it m
 than the browser or the compiler would:
 
 - Inside a `<select>` the browser drops start tags such as `<title>` or `<style>` that the reading
-  still takes as the start of text, as [Why values are
-  refused](/why-values-are-refused/#how-the-markup-is-read) says. Markup you write can do this,
+  still takes as the start of text, as [Why interpolate refuses a value](/why-values-are-refused/#how-the-markup-is-read) says. Markup you write can do this,
   never a value.
 - The browser's tree builder has rules past its tokenizer, for elements that close others or are
   dropped where they stand. The reading follows some of them, and which it misses has not been

@@ -1,5 +1,5 @@
 ---
-title: "Use custom elements and your own JavaScript"
+title: "Custom elements and your JS"
 description: "Custom elements, third-party widgets and your own scripts next to a page the server morphs."
 ---
 

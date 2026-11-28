@@ -21,6 +21,10 @@ You would also get both adapters, one of which has no framework to bind to.
 There is no `streamlord-all` for the same reason. A single artifact would have to depend on Ktor
 *and* Spring *and* three JSON libraries, and you use one of each at most.
 
+## What each codec brings
+
+The three codec modules, what each puts on your classpath, and how your build treats it.
+
 ### What each one puts on your classpath
 
 Resolved from the build, not from memory. `kotlin-stdlib` is left out of all three, and so is

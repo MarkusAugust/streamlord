@@ -56,7 +56,7 @@ dataText("$count")
 dataText(signal("count"))
 ```
 
-More: [The $ trap](/dollar-trap/) and [Datastar
+More: [Avoid the $ trap](/dollar-trap/) and [Datastar
 expressions](https://data-star.dev/guide/datastar_expressions).
 
 ### `interpolate-template`
@@ -164,8 +164,7 @@ dataShow("")
 dataShow(signal("open"))
 ```
 
-More: [Datastar: data-show](https://data-star.dev/reference/attributes#data-show) and [The $
-trap](/dollar-trap/).
+More: [Datastar: data-show](https://data-star.dev/reference/attributes#data-show) and [Avoid the $ trap](/dollar-trap/).
 
 ### `one-value`
 
@@ -183,7 +182,7 @@ dataOnClick(postExpr("'/ride', {contentType: 'form'}"))
 dataOnClick(post("/ride") { contentType = FetchOptions.ContentType.FORM })
 ```
 
-More: [The kotlinx.html DSL](/html-dsl/#actions-render-their-options-only-when-set).
+More: [Write markup with the DSL](/html-dsl/#actions-render-their-options-only-when-set).
 
 ### `statement-split`
 
@@ -493,7 +492,7 @@ Quick fix: change to the name with the prefix the setting names.
 <button data-star-on:click="@get('/rides')"></button>
 ```
 
-More: [The kotlinx.html DSL](/html-dsl/#the-aliased-bundle) and [Datastar:
+More: [Write markup with the DSL](/html-dsl/#the-aliased-bundle) and [Datastar:
 data-on](https://data-star.dev/reference/attributes#data-on).
 
 ### `unknown-modifier`
@@ -512,7 +511,7 @@ Quick fix: change to the nearest real modifier.
 <input data-on:input__debounce.300ms="@get('/search')">
 ```
 
-More: [The kotlinx.html DSL](/html-dsl/#modifiers-are-a-block-not-a-string) and [Datastar:
+More: [Write markup with the DSL](/html-dsl/#modifiers-are-a-block-not-a-string) and [Datastar:
 data-on](https://data-star.dev/reference/attributes#data-on).
 
 ### `modifier-args`
@@ -531,7 +530,7 @@ Quick fix: add or change the argument.
 <input data-on:input__debounce.500ms="@get('/search')">
 ```
 
-More: [The kotlinx.html DSL](/html-dsl/#modifiers-are-a-block-not-a-string) and [Datastar:
+More: [Write markup with the DSL](/html-dsl/#modifiers-are-a-block-not-a-string) and [Datastar:
 data-on](https://data-star.dev/reference/attributes#data-on).
 
 ### `missing-key`
@@ -979,7 +978,7 @@ patchElements("<div>Gorvek rides</div>")
 patchElements("<div id=\"rider\">Gorvek rides</div>")
 ```
 
-More: [The protocol](/protocol/) and [Datastar
+More: [Patch modes and the wire](/protocol/) and [Datastar
 events](https://data-star.dev/reference/sse_events).
 
 ### `mode-needs-selector`
@@ -997,7 +996,7 @@ patchElements("<li id=\"brann\">Brann</li>", mode = ElementPatchMode.APPEND)
 patchElements("<li id=\"brann\">Brann</li>", selector = "#riders", mode = ElementPatchMode.APPEND)
 ```
 
-More: [The protocol](/protocol/#the-eight-patch-modes) and [Datastar
+More: [Patch modes and the wire](/protocol/#the-eight-patch-modes) and [Datastar
 events](https://data-star.dev/reference/sse_events).
 
 ### `blank-selector`
@@ -1015,7 +1014,7 @@ removeElements("")
 removeElements("#rider")
 ```
 
-More: [The protocol](/protocol/#removing-elements) and [Datastar
+More: [Patch modes and the wire](/protocol/#removing-elements) and [Datastar
 events](https://data-star.dev/reference/sse_events).
 
 ### `selector-newline`
@@ -1052,7 +1051,7 @@ patchSignals("[1, 2]")
 patchSignals("{\"seats\": 2}")
 ```
 
-More: [The protocol](/protocol/) and [Datastar
+More: [Patch modes and the wire](/protocol/) and [Datastar
 events](https://data-star.dev/reference/sse_events).
 
 ### `script-close`
@@ -1091,7 +1090,7 @@ patchElements("<div id=\"a\"><span>x</div>")
 patchElements("<div id=\"a\"><span>x</span></div>")
 ```
 
-More: [The protocol](/protocol/) and [Datastar
+More: [Patch modes and the wire](/protocol/) and [Datastar
 events](https://data-star.dev/reference/sse_events).
 
 ### `stray-close`
@@ -1109,7 +1108,7 @@ patchElements("<div id=\"a\">x</div></div>")
 patchElements("<div id=\"a\">x</div>")
 ```
 
-More: [The protocol](/protocol/) and [Datastar
+More: [Patch modes and the wire](/protocol/) and [Datastar
 events](https://data-star.dev/reference/sse_events).
 
 ### `top-level-text`
@@ -1127,5 +1126,5 @@ patchElements("Gorvek rides")
 patchElements("<p id=\"rider\">Gorvek rides</p>")
 ```
 
-More: [The protocol](/protocol/) and [Datastar
+More: [Patch modes and the wire](/protocol/) and [Datastar
 events](https://data-star.dev/reference/sse_events).
