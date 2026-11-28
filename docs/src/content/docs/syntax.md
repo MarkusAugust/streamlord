@@ -22,7 +22,7 @@ get("/gate") {
 }
 ```
 
-**More:** [Why interpolate refuses a value](/values/#where-escaping-is-not-enough).
+**More:** [Values from outside](/values/#where-escaping-is-not-enough).
 
 ### `+value`
 
@@ -103,7 +103,7 @@ val banner = Trusted("color: $color")
 patchElements(interpolate { """<p style="${+banner}">Merigall holds the wall</p>""" }, selector = "#banner")
 ```
 
-**More:** [When Trusted is needed](/values/#markup-you-built-yourself).
+**More:** [Values from outside](/values/#markup-you-built-yourself).
 
 ### `Html` and `.text`
 
@@ -121,9 +121,9 @@ fun `the keeper bars the gate`() {
 ```
 
 **If you get it wrong:** an `Html` never equals a `String`, so `assertEquals("<p>x</p>", html)`
-compiles and fails, and the message shows the same text twice, as a `String` and as an `Html`. On Spring, no converter writes an `Html` as
-markup, so use `datastarElements(html)` or `html.text`. **More:**
-[Why interpolate refuses a value](/values/#where-escaping-is-not-enough).
+compiles and fails, and the message shows the same text twice, as a `String` and as an `Html`. On Spring, `ResponseEntity.ok(html)` is written as JSON, so
+use `datastarElements(html)` or `html.text`. **More:**
+[Values from outside](/values/#markup-you-built-yourself).
 
 ### `joinToHtml()`
 
@@ -139,7 +139,7 @@ interpolate { """<ul class="lt-list">${+rows.joinToHtml()}</ul>""" }
 ```
 
 **If you get it wrong:** `joinToString` gives a `String`, which `interpolate` escapes, so the rows
-show as their own tags. **More:** [Strings](/syntax/#html-and-text).
+show as their own tags. **More:** [`Html` and `.text`](#html-and-text).
 
 ### `interpolate("..%s..", value)`
 
@@ -154,7 +154,7 @@ fun rowByFormat(url: String): Html =
 
 **If you get it wrong:** a miscounted `%s` throws `IllegalArgumentException`, and a Kotlin `$name`
 inside the format is filled in by Kotlin before `interpolate` can escape it. `%%` writes one `%`.
-**More:** [Why interpolate refuses a value](/values/#where-escaping-is-not-enough).
+**More:** [Values from outside](/values/#where-escaping-is-not-enough).
 
 ### Templates: render, then pass the string
 
@@ -177,7 +177,7 @@ get("/cases") {
 
 **If you get it wrong:** a value rendered inside a Datastar attribute, `data-text="'{$name}'"`, runs as
 JavaScript even when the engine escapes it. Put it in an attribute of its own and read it with
-`el.dataset`. **More:** [Render markup from templates](/markup/#a-template).
+`el.dataset`. **More:** [Write markup](/markup/#a-template).
 
 ### The kotlinx.html DSL
 
@@ -193,7 +193,7 @@ patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
 ```
 
 **If you get it wrong:** an element holds one attribute of a name, so a second `dataText` on the
-same element throws as the page renders. **More:** [Write markup with the DSL](/markup/#the-kotlinxhtml-dsl).
+same element throws as the page renders. **More:** [Write markup](/markup/#the-kotlinxhtml-dsl).
 
 ### Multi-dollar string
 
@@ -223,16 +223,9 @@ tag completion, `data-*` completion.
 fun gate(keeper: String): String = $$"""<p id="gate">$$keeper bars the gate</p>"""
 ```
 
-**If you get it wrong:** nothing breaks without it. The annotation comes from
-`org.intellij.lang.annotations`, which your build already has through the Kotlin standard library;
-Streamlord declares it `compileOnly`, so nothing new reaches you. Streamlord's own parameters carry
-it (`patchElements`, `PatchElements`, `respondElements`, `datastarElements`, `ElementsResponse`,
-with `JSON` for signals and `JavaScript` for scripts), so a literal passed straight in needs
-nothing. IntelliJ gives `data-*` completion once the official Datastar plugin is there. The VS Code
-extension reads the annotation by its short or its qualified name, or a string that opens with a
-tag, and gives the string the diagnostics, completion, hover and highlighting of a template file. A
-string passed to an annotated parameter in the same file gets all of it but the highlighting. Both
-editors judge the values written into such a string.
+**If you get it wrong:** nothing breaks without it; you only lose the editor's help. A string
+passed straight to `patchElements`, `respondElements` or `datastarElements` needs no annotation,
+since their parameters carry it.
 
 ## Signals in expressions
 
@@ -276,7 +269,7 @@ button {
 ```
 
 **If you get it wrong:** a name with a hyphen, `signal("first-name")`, throws
-`InvalidSignalNameException`; write `signal("['first-name']")`. **More:** [Casing](/signals/#names).
+`InvalidSignalNameException`; write `signal("['first-name']")`. **More:** [Read and write signals](/signals/#names).
 
 ### Modifiers
 
@@ -303,7 +296,7 @@ fun gorvekSearch(): String =
 
 **If you get it wrong:** a misspelled modifier does not compile in the DSL, while the browser
 silently ignores a misspelled suffix in a string. **More:**
-[Write markup with the DSL](/markup/#the-kotlinxhtml-dsl).
+[Write markup](/markup/#the-kotlinxhtml-dsl).
 
 ### The aliased prefix
 
@@ -326,9 +319,8 @@ fun gorvekLine(): String = $$"""<span data-star-text="$gorvek"></span>"""
 
 **If you get it wrong:** the DSL then writes `data-star-` for you, but a string or a template keeps
 the prefix you typed, so type it there. `interpolate` knows `data-` and `data-star-`; any other
-alias goes in as `interpolate(prefixes, ...)`. **More:**
-[Write markup with the DSL](/syntax/#the-aliased-prefix).
+alias goes in as `interpolate(prefixes, ...)`. 
 
 ## Datastar attributes in the DSL
 
-Every helper, what it writes and an example: [Write markup with the DSL](/markup/#the-kotlinxhtml-dsl).
+Every helper, what it writes and an example: [Write markup](/markup/#the-kotlinxhtml-dsl).
