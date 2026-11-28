@@ -148,8 +148,8 @@ events.assertNoSignal("draft")
 events.assertEventTypes(PatchElements::class, PatchSignals::class)
 ```
 
-Each check looks only at what it asks about. Add another patch to the route, and the tests above
-stay green. `assertSignal` works out the final value the way the browser does, applying every
+Most checks look only at what they ask about, so another patch in the route leaves them green.
+`assertEventTypes` and `assertExactly` check the whole stream. `assertSignal` works out the final value the way the browser does, applying every
 signal patch in order.
 
 When the whole stream matters, check all of it with `assertExactly`:
@@ -272,8 +272,7 @@ fun `a click reaches the page that is already open`() =
     }
 ```
 
-This needs a real server on a real port, because Ktor's test host only hands over a stream once it
-has ended. On Spring Boot, use `@SpringBootTest(webEnvironment = RANDOM_PORT)`. Each `await` waits
+`LiveDatastarStream.open` connects to a URL, so it needs a real server on a real port. On Spring Boot, use `@SpringBootTest(webEnvironment = RANDOM_PORT)`. Each `await` waits
 up to five seconds for what it asks for.
 
 ## One trap on Ktor

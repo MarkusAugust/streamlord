@@ -42,7 +42,8 @@ val archiveOrdersHtml =
 
 Three details:
 
-- The signal name has a `_` in it, so it stays in the browser and is never sent to the server.
+- The last part of the signal name starts with `_`, so the signal stays in the browser and is never
+  sent to the server.
 - The message starts `hidden`, so nobody sees it before Datastar has read the page.
   `data-attr:hidden` then shows it while the signal is `true`.
 - The signal follows the requests of its own element only. A request sent by another button does
@@ -115,8 +116,8 @@ one. So you can render the whole region every time, and Datastar works out what 
 Four rules keep the view working:
 
 - **Patch inside the element that opens the stream.** `#view` carries `data-init`, and the patch
-  goes into it with `INNER`. If you replaced `#view` itself, its `data-init` would run again and
-  open a second stream.
+  goes into it with `INNER`. If you patched `#view` itself, a patch without its `data-init` would close the stream, and a
+  `replace` would run `data-init` again on every patch and reconnect over and over.
 - **Use `requestCancellation = CLEANUP`.** Then the stream closes when its element leaves the
   page.
 - **Let only the view change its region.** Commands answer `204` and leave the page alone.

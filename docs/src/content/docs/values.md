@@ -45,11 +45,14 @@ In some places the browser does not show a value, it runs it. Escaping cannot he
 
 | Where the value lands | What `interpolate` does |
 |---|---|
-| Element text, an ordinary attribute such as `title`, a `<textarea>` | Escapes it |
-| A link such as `href` or `src` | Escapes it, and throws if the link would run code, such as `javascript:` |
+| Element text, a quoted ordinary attribute such as `title`, a `<textarea>` | Escapes it |
+| A link such as `href` or `src` | Escapes it, and throws unless the link is relative or starts with `http`, `https`, `mailto` or `tel` |
 | A link that loads code, such as `<script src>` | Throws, unless the markup before it fixes the site, such as `https://cdn.example/` |
 | `style`, or a Datastar attribute such as `data-text` | Throws, unless it is a number (or a boolean, in a Datastar attribute) |
-| `onclick` and other event handlers, `<script>`, `<style>`, a tag or attribute name | Throws |
+| `onclick` and other event handlers, `<script>`, `<style>`, a tag or attribute name, a value in an attribute without quotes | Throws |
+
+A Kotlin number, such as an `Int`, is written as it is everywhere: `+` on a number is Kotlin's own
+and marks nothing.
 
 Here a name lands in `onclick`, and `interpolate` refuses it. Run it and see the message:
 
@@ -98,7 +101,7 @@ a normal Kotlin string, Kotlin wins:
 dataOnClick("$count++")   // if count is 3, the browser gets "3++"
 ```
 
-That compiles, and the page silently does nothing. There are three ways to write it right:
+That compiles, and the button does nothing. The only sign is an error in the browser console. There are three ways to write it right:
 
 ```kotlin sample=html
 button { dataOnClick(increment("count")) }   // a helper writes the expression for you
@@ -110,10 +113,12 @@ button { dataOnClick("${'$'}count++") }      // any Kotlin version
 
 You do not have to remember all of this. Streamlord tells you:
 
-- **In the editor.** The VS Code and IntelliJ plugins mark a value without `+`, a refused value,
-  and the `$` trap as you type, with a fix a click away. See [Editors and CI](/editors/).
-- **In CI.** The same check runs as a test, so a mistake in a file nobody opened still fails the
-  build. See [Check your markup in CI](/editors/#check-the-same-in-ci).
+- **In the editor.** The VS Code and IntelliJ plugins mark a value without `+`, a refused value
+  and the `$` trap as you type. The missing `+` and the `$` trap have a fix a click away. See
+  [Editors and CI](/editors/).
+- **In CI.** The same check runs as a test, so a refused value or the `$` trap in a file nobody
+  opened fails the build. A value without `+` fails it only with `checkProject(strict = true)`. See
+  [Editors and CI](/editors/#check-the-same-in-ci).
 - **When the page is built.** `interpolate` throws for a refused value, and the DSL throws for an
   expression the `$` trap has emptied.
 
@@ -126,7 +131,6 @@ piece of HTML before it is sent, turn on `guardElements`:
 val streamlord = Streamlord(guardElements = true)
 ```
 
-It throws for three mistakes: a Datastar attribute whose expression is empty or broken, which is
-what the `$` trap leaves when the variable was empty; a misspelled attribute such as
+It throws for three mistakes: a Datastar attribute whose expression is empty or only operators, which is what the `$` trap leaves when the variable was empty; a misspelled attribute such as
 `data-onn:click`; and a patch with no selector whose top-level element has no `id`. It cannot see
 the `$` trap when the variable held a value, so the editor and CI are still the checks to have.

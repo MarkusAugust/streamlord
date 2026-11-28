@@ -91,7 +91,7 @@ The same check also runs as a test, so CI catches what nobody's editor saw.
 
 ## What the plugin does
 
-- **Marks mistakes**, with a fix a click away: the `$` trap, an expression that does not parse,
+- **Marks mistakes**, most with a fix a click away: the `$` trap, an expression that does not parse,
   a misspelled attribute or modifier, a value from outside without `+`, a signal no page defines.
 - **Completes** signals, actions, attributes, modifiers and ids. Signals come from the whole
   project, since the page that defines one is rarely the file that reads it.
@@ -138,8 +138,7 @@ fun `no value reaches a page without its mark`() = Analyzer().checkProject(stric
 
 ### Signals no page declares
 
-A handler reads a signal, but no page declares it. That compiles, and the handler always gets the
-default. The editors warn about it, and so does this test:
+A handler reads a signal, but no page declares it. That compiles, and the read always gives null, or the property's default in a signals class. The editors warn about it, and so does this test:
 
 ```kotlin sample=test
 @Test
