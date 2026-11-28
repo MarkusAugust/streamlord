@@ -422,11 +422,3 @@ ul.runnable__rendered {
   background: var(--lt-color-success-surface);
   color: var(--lt-color-success-text-strong);
 }
-
-/* A live example in a chapter: the HTML shown above it, running on the page. */
-.live-example {
-  margin-block: var(--lt-spacing-3) var(--lt-spacing-5);
-  padding: var(--lt-spacing-3);
-  border: 1px solid var(--lt-color-neutral-border-subtle);
-  border-radius: var(--lt-spacing-1);
-}
