@@ -64,7 +64,7 @@ fun welcome(name: String = "Gorvek"): Html =
 
 **If you get it wrong:** `${name}` without the `+` goes in unescaped. The editors warn, and a test
 with `checkProject(strict = true)` fails the build. **More:**
-[the analysis test](/analysis/#a-test-over-your-own-sources).
+[the strict check](/analysis/#fail-on-a-value-written-without-its-mark).
 
 ### `Trusted(...)`
 

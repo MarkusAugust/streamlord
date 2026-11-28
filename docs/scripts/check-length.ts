@@ -28,7 +28,7 @@ const exemptSlugs = new Set(
 const words = (text: string): number =>
   text.split(/\s+/).filter((word) => word.length > 0).length
 
-type Count = { before: number | undefined; total: number }
+type Count = { before: number | undefined; total: number; unclosed: boolean }
 
 /** The front matter and the rest, read from text with CRLF line ends or a BOM. */
 export function split(raw: string): { front: string; body: string } {
@@ -40,34 +40,54 @@ export function split(raw: string): { front: string; body: string } {
 }
 
 /**
- * A blockquote at the top of the page that ends with a line naming who said it, as the
- * site's epigraphs do: `> *quote*`, a bare `>`, then `> Gorvek of Bonereach`.
+ * Takes a leading epigraph off the body. The site's epigraphs are a blockquote of an italic quote,
+ * a bare `>` line, and a line naming who said it: a capital, a few words, no closing punctuation.
  */
-const EPIGRAPH = /^\s*(?:>.*\n)*?>[ \t]*\n>[ \t]*[^\s*_>][^\n.!?]{0,60}\n/
+export function withoutEpigraph(body: string): string {
+  const lines = body.replace(/^\s*\n/, "").split("\n")
+  let end = 0
+  while (end < lines.length && /^>/.test(lines[end])) end++
+  if (end < 3) return body
+  const quote = lines.slice(0, end - 2).map((line) => line.replace(/^>\s?/, ""))
+  const bare = lines[end - 2].replace(/^>/, "").trim() === ""
+  const name = lines[end - 1].replace(/^>\s?/, "").trim()
+  const italic = /^\*[^*][\s\S]*\*$/.test(quote.join(" ").trim())
+  const named =
+    /^\p{Lu}[^\n]{0,60}$/u.test(name) &&
+    !/[.!?:;*_]$/.test(name) &&
+    name.split(/\s+/).length <= 6
+  return bare && italic && named ? lines.slice(end).join("\n") : body
+}
 
-/** Prose with what a reader does not read as words taken out: tags with their attributes, and table pipes. */
-function prose(line: string): string {
-  const parts = line.split(/(`[^`]*`)/)
-  return parts
+/** Prose with what a reader does not read as words taken out: markers, tags with their attributes, table pipes. */
+function clean(text: string): string {
+  const stripped = text
+    .split("\n")
+    .map((line) =>
+      line
+        .replace(/^\s*(?:>\s?)+/, "")
+        .replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "")
+        .replace(/^\s*\|?[\s:|-]+\|?\s*$/, " ")
+        .replace(/\|/g, " "),
+    )
+    .join("\n")
+  // Inline code is prose and keeps its words; a tag outside it does not, over as many lines as it takes.
+  return stripped
+    .split(/(`[^`\n]*`)/)
     .map((part, index) =>
-      index % 2 === 1 ? part : part.replace(/<\/?[A-Za-z][^>]*>/g, " "),
+      index % 2 === 1 ? part : part.replace(/<\/?[A-Za-z][^<>]*>/g, " "),
     )
     .join("")
-    .replace(/^\s*\|?[\s:|-]+\|?\s*$/, " ")
-    .replace(/\|/g, " ")
 }
 
 export function count(raw: string): Count {
-  const body = split(raw)
-    .body.replace(EPIGRAPH, "")
+  const body = withoutEpigraph(split(raw).body)
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/<svg[\s\S]*?<\/svg>/g, "")
 
-  let before: number | undefined
-  let total = 0
+  const chunks: string[] = [""]
   let fence: { mark: string; length: number } | undefined
   for (const line of body.split("\n")) {
-    const opening = line.match(/^\s*(`{3,}|~{3,})/)
     if (fence) {
       // A fence closes on its own mark, at least as long as it opened.
       const closing = line.match(/^\s*(`{3,}|~{3,})\s*$/)
@@ -75,30 +95,49 @@ export function count(raw: string): Count {
         closing &&
         closing[1][0] === fence.mark &&
         closing[1].length >= fence.length
-      )
+      ) {
         fence = undefined
+        chunks.push("")
+      }
       continue
     }
+    const opening = line.match(/^\s*(`{3,}|~{3,})/)
     if (opening) {
-      if (before === undefined) before = total
       fence = { mark: opening[1][0], length: opening[1].length }
       continue
     }
-    total += words(prose(line))
+    chunks[chunks.length - 1] += `${line}\n`
   }
-  return { before, total }
+  const hasFence = chunks.length > 1 || fence !== undefined
+  return {
+    before: hasFence ? words(clean(chunks[0])) : undefined,
+    total: words(clean(chunks.join("\n"))),
+    unclosed: fence !== undefined,
+  }
 }
 
-/** The reason in `lengthException`, as any YAML scalar writes it; undefined when the key is absent. */
-function exception(front: string): string | undefined {
-  const match = front.match(/^lengthException:[ \t]*(.*)$/m)
-  if (!match) return undefined
-  let value = match[1].trim()
+/**
+ * The reason in `lengthException`, as any YAML scalar writes it; undefined when the key is absent,
+ * and an empty string when the key holds nothing: nothing at all, `null`, `~`, a comment, or a
+ * block scalar with no lines.
+ */
+export function exception(front: string): string | undefined {
+  const lines = front.split("\n")
+  const at = lines.findIndex((line) => /^lengthException:/.test(line))
+  if (at < 0) return undefined
+  let value = lines[at].replace(/^lengthException:/, "").trim()
   const quoted = value.match(/^"((?:[^"\\]|\\.)*)"|^'((?:[^']|'')*)'/)
-  value = quoted
-    ? (quoted[1] ?? quoted[2]).trim()
-    : value.replace(/\s+#.*$/, "").trim()
-  return value
+  if (quoted) return (quoted[1] ?? quoted[2]).trim()
+  value = value.replace(/(^|\s)#.*$/, "").trim()
+  if (/^[|>][+-]?\d*$/.test(value)) {
+    const content: string[] = []
+    for (const line of lines.slice(at + 1)) {
+      if (line.trim() !== "" && !/^\s/.test(line)) break
+      content.push(line.trim())
+    }
+    return content.join(" ").trim()
+  }
+  return /^(null|Null|NULL|~)$/.test(value) ? "" : value
 }
 
 const failures: string[] = []
@@ -113,7 +152,11 @@ for (const file of readdirSync(DIR).filter((name) => name.endsWith(".md"))) {
     failures.push(`${slug}: lengthException has no reason`)
     continue
   }
-  const { before, total } = count(source)
+  const { before, total, unclosed } = count(source)
+  if (unclosed) {
+    failures.push(`${slug}: a code fence is never closed`)
+    continue
+  }
   const reasons: string[] = []
   if (before !== undefined && before > BEFORE_FIRST_CODE)
     reasons.push(

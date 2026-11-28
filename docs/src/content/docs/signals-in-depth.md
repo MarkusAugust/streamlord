@@ -51,7 +51,7 @@ with `age: Int? = null` can come back from the browser as `"age": ""`, which a r
 refuses. Give such a field the value the page starts it with, `""` or `0`, or make the type take
 what the browser sends. The editors warn on a pair written `"selected" to null` in `dataSignals`.
 A codec set to skip defaults, kotlinx's `encodeDefaults = false` or Jackson's
-`NON_DEFAULT`, writes no field at its default, so `SearchSignals()` declares none.
+`NON_DEFAULT`, writes no field at its default, so `SearchSignals()` from [the guide](/signals/#declaring-them-from-the-class) declares none.
 
 A key keeps the codec's spelling, hyphens included. `@SerialName("first-name")` declares the
 signal `first-name`, which an expression reaches as `$['first-name']`, written
@@ -59,7 +59,8 @@ signal `first-name`, which an expression reaches as `$['first-name']`, written
 (see [Casing](/casing/)). Keep the names in camelCase and the question never comes up.
 
 
-The built-in codec cannot encode a data class either, so `toJsonValue` needs a codec installed. In
+The built-in codec cannot encode a data class, so `toJsonValue` needs a codec installed, as
+[With a codec](/signals/#with-a-codec) shows. In
 Spring it is on the `Streamlord` bean:
 
 ```kotlin sample=spring-controller
@@ -76,8 +77,8 @@ class SearchPageController(private val streamlord: Streamlord) {
 ## Unknown keys and the strictest reading
 
 The failure to watch for is a signal a handler reads that no page ever declares. That compiles, deploys, and hands the handler a default on every request. `signalDrift`
-in `streamlord-analysis` compares the two sets across your whole project and reports it, which is
-on [The analysis](/analysis/#signals-the-pages-never-declare).
+in `streamlord-analysis` compares the two sets across your whole project and reports it, as
+[A walk over your own folders](/analysis-in-depth/#a-walk-over-your-own-folders) shows.
 
 If you also want it to fail at request time, that is your codec's own setting rather than
 something Streamlord adds: `KotlinxSignalsCodec(json = Json { ignoreUnknownKeys = false })`
@@ -247,7 +248,8 @@ same holds for every name the HTML DSL writes.
 
 ## Signals in a plain answer, in detail
 
-An answer for a table, `div { id = "orders-table"; ...; ordersSignals(page) }` inside
+The element of [the guide's example](/signals/#signals-in-a-plain-answer), `ordersSignals(page)`,
+put inside an answer for a table, `div { id = "orders-table"; ...; ordersSignals(page) }` in
 `elements { }`, then carries the page it shows; from a `FlowContent` function, call it as
 `consumer.ordersSignals(page)`. The element removes itself once it has run, so the next answer's copy is new to the
 page and runs again, every time. `hidden` keeps it out of the layout for the moment it is there. An
@@ -257,7 +259,7 @@ answer that has no element to put it in can patch a container of its own,
 id to match patches nothing, and Datastar only logs `PatchElementsNoTargetsFound`.
 
 `set` writes the value as a JavaScript literal, so text from your data cannot become code. In a
-string, write only a number there, as `ordersSignalsHtml` does; in a template, read the value
+string, write only a number there, as the guide's String tab, `ordersSignalsHtml`, does; in a template, read the value
 from an attribute your engine escapes, as
 [Templates](/templates/#do-not-render-a-value-into-an-expression) shows.
 
@@ -274,9 +276,9 @@ Incoming signals are capped at 1 MiB by default, and the cap is applied *while r
 declared `Content-Length` above the limit is rejected before a byte is read; a chunked body is
 cut off one byte past it. Nothing larger than the cap ever sits in memory. Signals sent by `@get`
 or `@delete` travel in the URL, which the server refuses at 4 to 8 KiB, long before the cap,
-so send large ones with `@post` ([Security](/security/#bounded-input) has the numbers). Map
+so send large ones with `@post` ([Security](/security-in-depth/#bounded-input-in-detail) has the numbers). Map
 `SignalsTooLargeException` to `413` in your framework's error handling, and a body that will not
-parse or decode to `400`. See [Security](/security/#bounded-input).
+parse or decode to `400`.
 
 The cap is `maxSignalsSize`:
 

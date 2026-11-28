@@ -17,7 +17,7 @@ the rules.
 
 **A build can ask for every mark.** `failures(strict = true)` also fails on the warnings of a
 value written without its mark. `failures()` is as it was.
-[The analysis](/analysis/#a-test-over-your-own-sources) shows the test.
+[The analysis](/analysis/#fail-on-a-value-written-without-its-mark) shows the test.
 
 ## 0.22.0
 

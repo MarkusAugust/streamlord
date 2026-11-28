@@ -54,9 +54,7 @@ answers leave in place.
   cancels by method and URL "regardless of which element initiated it". Give each its own URL, as
   `/orders` and `/invoices`, or a part that tells them apart, `/orders?list=open`.
 
-Both editors warn of a `data-indicator` written after a `data-init` that sends a request on the
-same element, with a fix that moves it first, and of a `data-indicator` on an element that sends
-nothing.
+Both editors warn of a `data-indicator` on an element that sends nothing.
 
 
 ## A server that cannot be reached
@@ -64,7 +62,7 @@ nothing.
 A server that cannot be reached gives no answer to show. Datastar tries again with the indicator
 on, and the defaults the reference gives, a second at first, doubling, at most thirty, ten tries,
 come to some three minutes; in Chrome, after eight seconds against a closed port it was still
-`true`, with four `retrying` events behind it. `retryMaxCount = 2` in `loadOrders`,
+`true`, with four `retrying` events behind it. `retryMaxCount = 2` in the guide's `loadOrders`,
 `retryMaxCount: 2` in markup, gave up after three seconds. When it gives up, Datastar sends
 `retries-failed`, and the widget's `data-on:datastar-fetch` sets `$orders._unreachable`, which
 shows the message; the next request from the widget hides it again. `evt.detail.el === el` keeps
@@ -73,7 +71,7 @@ Datastar's documentation.
 
 ## What it follows, and the hidden message
 
-The signal of the archive button is `false` until its request starts, `true` while it runs, and `false` again
+The signal of [the guide's archive button](/loading-indicators/#one-button-one-indicator) is `false` until its request starts, `true` while it runs, and `false` again
 when it is over. For a stream, over means the stream closed. For one HTML or JSON answer, it means
 the answer has been patched in: the start came first, then the patch, then the end. A request that
 ends in an error, or one a newer request cancelled, is over too.
@@ -260,7 +258,6 @@ instead, which covers the command and not the change.
 
 A command that fails sends no new view, so the button's listener takes the class off on an error.
 The `datastar-fetch` event reaches it for every request on the page, and `evt.detail.el === el`
-keeps it to the button's own: the event's `el` is in the 1.0.5 client, as
-[Components](/components/#showing-a-change-before-the-server-answers) uses it, and not in
-Datastar's documentation.
+keeps it to the button's own, as [Components](/components/#showing-a-change-before-the-server-answers)
+uses it.
 

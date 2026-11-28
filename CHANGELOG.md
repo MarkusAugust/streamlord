@@ -550,7 +550,7 @@ Nothing breaks: the placeholder form of `interpolate` and `failures()` are as th
   without `+` in the block of `interpolate`, a template in its format, a `String` in an HTML string
   that is not `interpolate`'s, and a bare dollar in a `data-*` expression of one. `failures()` is as
   it was, and `ProjectIssue.failsStrict` says it of one issue.
-  See [The analysis](https://streamlord.sobernetics.no/analysis/#a-test-over-your-own-sources).
+  See [The analysis](https://streamlord.sobernetics.no/analysis/#fail-on-a-value-written-without-its-mark).
 
 ### Editors
 

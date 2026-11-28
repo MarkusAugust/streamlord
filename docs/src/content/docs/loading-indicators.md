@@ -275,10 +275,11 @@ widgets on one page.
 
 ## A request that fails
 
-A request whose answer is an error, a 404 or a 500, is over and the indicator goes out, but the
-client reads the body of a `200` and of nothing else, so the table stays as it was and says
-nothing. Answer a failure the widget can show as a `200`, with the table's id, a button, and
-`Cache-Control: no-store`:
+A request whose answer is an error, a 404 or a 500, is over, and the indicator goes out, but the
+1.0.5 client reads the body of a `200` and of nothing else, so the table stays as it was and says
+nothing. Answer a failure the widget can show as a `200`, with the table's id and a button, which
+the widget already sends for, and with `Cache-Control: no-store`, so that no cache keeps the
+failure as the page:
 
 ```kotlin tab="kotlinx.html DSL" group=markup label="Markup style" sample=declarations
 fun TagConsumer<*>.ordersFailed() {

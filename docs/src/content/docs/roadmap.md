@@ -12,7 +12,7 @@ written down so you can see what is coming, decide whether to wait for it, and k
 today instead. Nothing here changes an API you already call. Two things reach a build that works
 today, and each says so where it stands: [two artifacts get new names](#new-names-for-the-kotlinxhtml-modules),
 and two new warnings appear in the editors, which a
-[strict check](/analysis/#a-test-over-your-own-sources) fails on. A third, the [compiler plugin](#a-compiler-plugin-for-unmarked-values), reaches only a build
+[strict check](/analysis/#fail-on-a-value-written-without-its-mark) fails on. A third, the [compiler plugin](#a-compiler-plugin-for-unmarked-values), reaches only a build
 that adds it.
 
 | Order | Planned | What you do today |
@@ -48,7 +48,7 @@ fun `markup holds`() = Analyzer().checkProject()
 ```
 
 `checkProject(strict = true)` fails on what
-[`failures(strict = true)`](/analysis/#a-test-over-your-own-sources) keeps. It reads the Kotlin
+[`failures(strict = true)`](/analysis/#fail-on-a-value-written-without-its-mark) keeps. It reads the Kotlin
 sources under `src/main` and the markup beside them, the HTML and template files the editors read,
 each with the rules the editor gives that kind of file. `analyzeProject` and `failures()` stay as
 they are. It is one way in for every caller: the test, [the command for
@@ -58,9 +58,10 @@ where it knows a value's type. No Gradle or Maven plugin is planned;
 [Considered, not prioritised](#considered-not-prioritised) says why. The item leaves this page in
 the release that carries it.
 
-**Until then:** write the test from [The analysis](/analysis/#a-test-over-your-own-sources):
-`analyzeProject` on `src/main/kotlin`, and assert that `failures()` is empty. For HTML and template
-files, walk the folder yourself and hand each file's text to `analyzeHtml`:
+**Until then**, on 0.23.0: write the test with `analyzeProject` on `src/main/kotlin`, and assert
+that `failures()` is empty. `checkProject` reads the templates too; before it ships, walk the
+folder yourself, as [A walk over your own folders](/analysis-in-depth/#a-walk-over-your-own-folders)
+does, and hand each file's text to `analyzeHtml`:
 
 ```kotlin sample=none
 @Test
@@ -91,8 +92,8 @@ the text.
 A coding agent writes the mistakes on this site as readily as a person does, and faster: a `$count`
 that Kotlin fills in where a signal was meant, [the `$` trap](/dollar-trap/); a value from a
 request written into an expression; a value in an HTML string left without the `+` that
-[marks it for `interpolate`](/strings/#values-from-outside). What runs whether the agent chooses it
-or not is the compiler when it builds, the test when it tests, and CI whatever it does. An agent
+[marks it for `interpolate`](/strings/#values-from-outside). Telling the agent the rules is advice: a page it may not have read, a skill it may not follow.
+What runs whether the agent chooses it or not is the compiler when it builds, the test when it tests, and CI whatever it does. An agent
 can take a test or a build setting out as easily as it wrote them, so CI, and a person reading the
 change, is where that shows. And an agent told of a mistake as it writes makes fewer of them.
 
@@ -136,7 +137,7 @@ says it is done. That is feedback and no stop, since the lines are in a settings
 edit. Other harnesses with such a moment take the same command.
 
 **The rules in one file.** The site already serves [`llms.txt`](/llms.txt), an index of these
-pages, and [`llms-full.txt`](/llms-full.txt), every page in one file, some 90 000 tokens, more
+pages, and [`llms-full.txt`](/llms-full.txt), every page of what has shipped in one file, built from the sources of the pages, some 90 000 tokens, more
 than an agent reads before it writes. Planned beside them is a short file of the rules alone,
 linked first from the index: what the `$` trap is, how a value is marked, where a value must never
 stand, what throws at run time, the test that fails a build, and how to read a finding, with the
@@ -144,18 +145,18 @@ list of codes made from the analysis and not by hand.
 
 After those, two more ways to call the command. `explain` with a finding's code prints that rule,
 with a wrong form and the right one. `--fix` applies a fix only where the analysis says there is
-one right answer, a misspelt attribute for one. A fix that is a choice of yours is printed and
+one right answer, a misspelt attribute for one, which is a mark the fixes do not carry today. A fix that is a choice of yours is printed and
 never applied: above all one that wraps a value in
 [`Trusted`](/trusted/), which says the value is safe.
 
 **Until then:** point the agent at [`llms.txt`](/llms.txt). Put the strict test from
-[The analysis](/analysis/#a-test-over-your-own-sources) in the project, tell the agent to run the
+[The analysis](/analysis/#fail-on-a-value-written-without-its-mark) in the project, tell the agent to run the
 tests before it finishes, and have CI run them whatever the agent does.
 
 ## Values from outside, in the DSL
 
 [`interpolate`](/strings/#values-from-outside) asks where a value landed, which it can only do
-because each value is marked where it stands. The DSL has no mark: `dataText(expression)` takes a
+because each value is marked where it stands, or its placeholder left standing in the format. The DSL has no mark: `dataText(expression)` takes a
 `String` and the call itself is the position, so `dataText(userName)` writes whatever `userName`
 holds into an expression the browser runs. Markup written as a string is covered twice, by
 `interpolate` at run time and by the editors. The DSL is covered by advice alone.
@@ -278,8 +279,8 @@ engine's HTML escaping before Datastar reads the attribute, so a value with a qu
 
 The inspector opens a real Datastar request, exactly as the browser client would, parses the
 stream, and keeps every frame it decoded. It also keeps the signal store, applying each
-`datastar-patch-signals` with `mergePatchAsClient`, the merge as Datastar's client does it, so
-what it shows is what the client would hold. What it does not keep is the store at each step: one
+`datastar-patch-signals` with `mergePatchAsClient`, the merge as Datastar's client does it (RFC 7386 for an ordinary patch, but `onlyIfMissing` leaf by
+leaf, and an object onto an array sets its indices), so what it shows is what the client would hold. What it does not keep is the store at each step: one
 running value, and no way back. When a handler emits fifteen frames in half a second, you watch
 the number settle and cannot ask what it was at frame nine.
 
@@ -366,7 +367,7 @@ Weighed and set aside for now, with the reason, so the same ground is not covere
   reported using. The form that works today gives no finding for any of them:
   `<span data-value="{$name}" data-text="el.dataset.value"></span>`.
 - **A runtime mode that refuses unknown signals.** It would catch the same drift that
-  [`signalDrift`](/analysis/#signals-the-pages-never-declare) catches without a request in flight, and it fails every handler the
+  [`signalDrift`](/analysis-in-depth/#a-walk-over-your-own-folders) catches without a request in flight, and it fails every handler the
   moment any page gains a signal. If you want it anyway it is your codec's setting, not ours:
   `KotlinxSignalsCodec(json = Json { ignoreUnknownKeys = false })`.
 - **Simulating latency or a dropped connection in the Stream Inspector.** The inspector is a

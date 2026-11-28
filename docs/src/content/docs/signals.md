@@ -63,7 +63,7 @@ post("/quests") {
 ```
 
 Spring takes the field with `@RequestParam` or `@ModelAttribute`, as
-[Codecs, patches and limits](/signals-in-depth/#forms-on-spring-and-in-the-query-string) shows.
+[Signals in depth](/signals-in-depth/#forms-on-spring-and-in-the-query-string) shows.
 
 ## With a codec
 

@@ -54,6 +54,7 @@ Needs `streamlord-test` and `spring-test` in `testImplementation`, and `assertj-
 `MockMvcTester`. On Spring Boot 4, `spring-boot-starter-webmvc-test` brings all but
 `streamlord-test`.
 
+Each WebMVC example below is the body of a test class, with these imports. Both helpers are
 Kotlin functions; Java cannot call them.
 
 ```kotlin sample=declarations

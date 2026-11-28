@@ -196,7 +196,7 @@ controller. A `suspend` controller runs in one async cycle and its stream in a s
 `MockMvcTester.datastar(method, uri, signals)`, which ships in `streamlord-spring`, keeps
 dispatching until the stream has ended. It sends the `Accept` and `Datastar-Request` headers
 Datastar's client sends, and the signals in the `datastar` query parameter for GET and DELETE and
-as a JSON body otherwise. Spring Boot 4 configures a `MockMvcTester` for `@WebMvcTest`, and
+as a JSON body otherwise. Spring Boot 4 configures a `MockMvcTester` for `@WebMvcTest` and `@AutoConfigureMockMvc`, and
 `MockMvcTester.of(controller)` builds one without Boot:
 
 ```kotlin sample=spring-test

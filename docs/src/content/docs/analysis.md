@@ -123,8 +123,9 @@ checking attributes and expressions; the id and completeness rules belong to `va
 return a list of `Issue`, each carrying the range it covers as `start` and `end`, a `severity`, a
 `code` from the enum `IssueCode`, a `message`, its quick fixes and a `link` to the entry for the
 code on [Editor messages](/messages/), which is exactly what the two editors render.
-For a single string, `issue.format(path, source)` writes a finding as `format()` does, and
-`position(source)` gives the line and column.
+For a single string, `issue.format(path, source)` writes a finding as `format()` does. The offsets
+`start` and `end` locate it in the text, and a finding from `analyzeProject` has its `line` and
+`column` already.
 
 ## Signals the pages never declare
 

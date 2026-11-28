@@ -782,7 +782,7 @@ dataSignals("selected" to null)
 dataSignals("selected" to "")
 ```
 
-More: [Read and write signals](/signals/#signals-that-stay-in-the-browser) and [Datastar:
+More: [Signals in depth](/signals-in-depth/#what-a-declared-class-leaves-out) and [Datastar:
 data-signals](https://data-star.dev/reference/attributes#data-signals).
 
 ### `unknown-signal`
