@@ -71,17 +71,12 @@ export const NAVIGATION: Section[] = [
   {
     title: "Deeper",
     pages: [
+      { slug: "why-values-are-refused", title: "Why values are refused" },
       { slug: "operations-in-depth", title: "Streams in production, in depth" },
       { slug: "security-in-depth", title: "Security checklist, in depth" },
       { slug: "caching-in-depth", title: "Cache a plain answer, in depth" },
       { slug: "ktor-in-depth", title: "Ktor, in depth" },
       { slug: "spring-webmvc-in-depth", title: "Spring WebMVC, in depth" },
-    ],
-  },
-  {
-    title: "Deeper",
-    pages: [
-      { slug: "why-values-are-refused", title: "Why values are refused" },
     ],
   },
   {
