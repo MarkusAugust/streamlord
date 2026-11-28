@@ -53,7 +53,7 @@ fun runRegions(source: String): Map<String, String> {
     val regions = LinkedHashMap<String, String>()
     val lines = source.lines()
     val offsets = lines.runningFold(0) { at, line -> at + line.length + 1 }
-    val calls = RUNNABLE_CALL.findAll(source).map { it.range.first to it.groupValues[1] }.toList()
+    val calls = RUNNABLE_CALL.findAll(source).map { Call(it.groupValues[1], it.range.first, callEnd(source, it.range.first)) }.toList()
     var index = 0
     while (index < lines.size) {
         val match = REGION_START.find(lines[index])
@@ -68,10 +68,9 @@ fun runRegions(source: String): Map<String, String> {
                 ?: error("Runnable.kt: the region run:$id never ends; close it with // end run")
 
         val at = offsets[index]
-        val call = calls.lastOrNull { it.first < at } ?: error("Runnable.kt: run:$id is in no Runnable(...)")
-        check(call.second == id) { "Runnable.kt: run:$id sits in Runnable(\"${call.second}\", ...)" }
-        val next = calls.firstOrNull { it.first > at }?.first ?: source.length
-        check(offsets[end] < next) { "Runnable.kt: run:$id ends in the next Runnable(...)" }
+        val call = calls.lastOrNull { at in it.start..it.end } ?: error("Runnable.kt: run:$id is in no Runnable(...)")
+        check(call.id == id) { "Runnable.kt: run:$id sits in Runnable(\"${call.id}\", ...)" }
+        check(offsets[end] < call.end) { "Runnable.kt: run:$id ends outside Runnable(\"$id\", ...)" }
         check(lines[index - 1].trimEnd().endsWith("->")) {
             "Runnable.kt: run:$id does not start where its code does; the line before it must open the lambda"
         }
@@ -86,6 +85,62 @@ fun runRegions(source: String): Map<String, String> {
     return regions
 }
 
+/** A `Runnable("<id>", ...) { ... }` call, from its name to the end of its trailing lambda. */
+private class Call(
+    val id: String,
+    val start: Int,
+    val end: Int,
+)
+
+/**
+ * Where the call starting at [start] ends: past its parentheses and the lambda that follows them,
+ * counted with the brackets in strings, characters and comments left out, since the examples'
+ * markup holds brackets of its own.
+ */
+private fun callEnd(
+    source: String,
+    start: Int,
+): Int {
+    val parenthesis = closing(source, source.indexOf('(', start), '(', ')')
+    val lambda = (parenthesis + 1 until source.length).firstOrNull { !source[it].isWhitespace() }
+    return if (lambda != null && source[lambda] == '{') closing(source, lambda, '{', '}') else parenthesis
+}
+
+/** The index of the [close] that matches the [open] at [from]. */
+private fun closing(
+    source: String,
+    from: Int,
+    open: Char,
+    close: Char,
+): Int {
+    var depth = 0
+    var at = from
+    while (at < source.length) {
+        when {
+            source.startsWith("\"\"\"", at) -> at = source.indexOf("\"\"\"", at + 3).let { if (it < 0) source.length else it + 2 }
+            source[at] == '"' -> at = closingQuote(source, at, '"')
+            source[at] == '\'' -> at = closingQuote(source, at, '\'')
+            source.startsWith("//", at) -> at = source.indexOf('\n', at).let { if (it < 0) source.length else it }
+            source.startsWith("/*", at) -> at = source.indexOf("*/", at + 2).let { if (it < 0) source.length else it + 1 }
+            source[at] == open -> depth++
+            source[at] == close -> if (--depth == 0) return at
+        }
+        at++
+    }
+    return source.length
+}
+
+/** The index of the quote that closes the literal opening at [open], past escaped ones. */
+private fun closingQuote(
+    source: String,
+    open: Int,
+    quote: Char,
+): Int {
+    var at = open + 1
+    while (at < source.length && source[at] != quote) at += if (source[at] == '\\') 2 else 1
+    return at
+}
+
 /** A fenced block as markdown reads one: its lines, its indent, its info string and its body. */
 private class Fence(
     val open: Int,
@@ -95,16 +150,30 @@ private class Fence(
     val body: List<String>,
 )
 
-private val FENCE_OPEN = Regex("""^(\s*)(`{3,}|~{3,})(.*)$""")
+private val FENCE_OPEN = Regex("""^( *)(`{3,}|~{3,})(.*)$""")
 
-/** Every fenced block in [lines], opened by ``` or ~~~ at any indent and closed by a run of the same, as long or longer. */
+private val COMMENT_OPEN = Regex("""^ {0,3}<!--""")
+
+/**
+ * Every fenced block in [lines] as markdown reads the top level of a page: opened by ``` or ~~~
+ * indented at most three spaces, and closed by a run of the same, as long or longer. A fence
+ * indented four or more is an indented code block, and one inside an HTML comment is the
+ * comment's text, so neither is a fence. A Run fence nested in a list or a quote is refused by
+ * the site's remark step, so the top level is all there is to read.
+ */
 private fun fences(lines: List<String>): List<Fence> {
     val found = mutableListOf<Fence>()
     var index = 0
     while (index < lines.size) {
+        if (COMMENT_OPEN.containsMatchIn(lines[index])) {
+            val after = lines[index].substringAfter("<!--")
+            index =
+                if ("-->" in after) index + 1 else (index + 1 until lines.size).firstOrNull { "-->" in lines[it] }?.plus(1) ?: lines.size
+            continue
+        }
         val open = FENCE_OPEN.find(lines[index])
         // A backtick fence's info string may not hold a backtick; then it is inline code, not a fence.
-        if (open == null || (open.groupValues[2][0] == '`' && '`' in open.groupValues[3])) {
+        if (open == null || open.groupValues[1].length > 3 || (open.groupValues[2][0] == '`' && '`' in open.groupValues[3])) {
             index++
             continue
         }
@@ -323,6 +392,20 @@ fun runPanel(
 }
 
 /**
+ * The ids the fence check found on each page, by its path under the pages folder: written beside the
+ * panels as pages.json, so the site's remark step fails a page whose panels markdown reads otherwise.
+ */
+fun runPages(onPage: Map<String, List<String>>): String {
+    // Laid out as the site's formatter lays out JSON, so its lint passes the file as written.
+    if (onPage.isEmpty()) return "{}"
+    val entries =
+        onPage.toSortedMap().map { (page, ids) ->
+            "  ${JsonPrimitive(page)}: [${ids.joinToString(", ") { JsonPrimitive(it).toString() }}]"
+        }
+    return entries.joinToString(",\n", "{\n", "\n}")
+}
+
+/**
  * Holds the fences to the regions and writes the panels.
  *
  * args: the pages, Runnable.kt, the folder the panels go in, and `fail` to fail on a change
@@ -340,9 +423,13 @@ fun main(args: Array<String>) {
 
     for (id in RUNNABLES.map { it.id }.toSet() - regions.keys) problems += "Runnable.kt: the example $id has no // run:$id region"
 
+    val onPage = sortedMapOf<String, MutableList<String>>()
     for (page in pages.walkTopDown().filter { it.extension == "md" }.sortedBy { it.path }) {
         val text = page.readText()
-        for (fence in runFences(text)) shown.getOrPut(fence.id) { mutableListOf() } += "${page.name}:${fence.line}"
+        for (fence in runFences(text)) {
+            shown.getOrPut(fence.id) { mutableListOf() } += "${page.name}:${fence.line}"
+            onPage.getOrPut(page.relativeTo(pages).invariantSeparatorsPath) { mutableListOf() } += fence.id
+        }
         val (synced, found) = syncRunFences(text, regions)
         problems += found.map { "${page.name} $it" }
         if (synced != text) {
@@ -359,7 +446,9 @@ fun main(args: Array<String>) {
     }
 
     target.mkdirs()
-    val wanted = RUNNABLES.associate { "${it.id}.html" to runPanel(it, recordedOutput(it)) + "\n" }
+    val wanted =
+        RUNNABLES.associate { "${it.id}.html" to runPanel(it, recordedOutput(it)) + "\n" } +
+            ("pages.json" to runPages(onPage) + "\n")
     for ((name, panel) in wanted) {
         val file = File(target, name)
         if (!file.exists() || file.readText() != panel) {

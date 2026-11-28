@@ -10,7 +10,8 @@
     "lint": "biome check .",
     "typecheck": "tsc --noEmit",
     "check:links": "bun scripts/check-links.ts",
-    "check:length": "bun scripts/check-length.ts"
+    "check:length": "bun scripts/check-length.ts",
+    "test": "bun test src"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "7.3.10",

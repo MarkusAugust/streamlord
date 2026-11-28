@@ -74,6 +74,58 @@ class RunnablesTest {
     }
 
     @Test
+    fun `a region after the last example is in no Runnable`() {
+        val source =
+            """
+            |val all = listOf(
+            |    Runnable("gate", Gate(), Gate.serializer(), Shows.BLOCK) { (name) ->
+            |        // run:gate
+            |        x(name)
+            |        // end run
+            |    },
+            |)
+            |
+            |fun later() = run { ->
+            |    // run:loose
+            |    y()
+            |    // end run
+            |}
+            """.trimMargin()
+
+        val failure = assertFailsWith<IllegalStateException> { runRegions(source) }
+        assertTrue(failure.message!!.contains("run:loose is in no Runnable"), failure.message)
+    }
+
+    @Test
+    fun `a fence markdown does not read as one is not a Run fence`() {
+        val page =
+            """
+            |Text.
+            |
+            |    ```kotlin run=indented
+            |    old()
+            |    ```
+            |
+            |<!--
+            |```kotlin run=commented
+            |old()
+            |```
+            |-->
+            |
+            |```kotlin run=gate
+            |old()
+            |```
+            """.trimMargin()
+
+        assertEquals(listOf("gate"), runFences(page).map { it.id })
+
+        val (synced, problems) = syncRunFences(page, mapOf("gate" to "a()"))
+
+        assertEquals(emptyList(), problems)
+        assertEquals(page.replace("```kotlin run=gate\nold()", "```kotlin run=gate\na()"), synced)
+    }
+
+    @Test
     fun `fences are found as markdown finds them, indented or with tildes`() {
         val page =
             """
@@ -146,6 +198,14 @@ class RunnablesTest {
         assertEquals(wall.replace(stone, new + stone), after(ElementPatchMode.BEFORE))
         assertEquals(wall.replace(stone, stone + new), after(ElementPatchMode.AFTER))
         assertEquals(wall.replace(stone, ""), after(ElementPatchMode.REMOVE))
+    }
+
+    @Test
+    fun `the pages each example is on are listed by page, as the site's formatter writes JSON`() {
+        assertEquals(
+            "{\n  \"a.md\": [\"y\", \"z\"],\n  \"b.md\": [\"x\"]\n}",
+            runPages(mapOf("b.md" to listOf("x"), "a.md" to listOf("y", "z"))),
+        )
     }
 
     @Test

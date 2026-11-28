@@ -35,11 +35,14 @@ const panels = Object.fromEntries(
       readFileSync(`${panelsDir}/${name}`, "utf8"),
     ]),
 )
+// Which page the fence check found each panel on, so the remark step can hold markdown to it.
+const shown = JSON.parse(readFileSync(`${panelsDir}/pages.json`, "utf8"))
+const pages = fileURLToPath(new URL("./src/content/docs", import.meta.url))
 
 export default defineConfig({
   site: "https://streamlord.sobernetics.no",
   markdown: {
-    remarkPlugins: [remarkTabs, [remarkRun, { service, panels }]],
+    remarkPlugins: [remarkTabs, [remarkRun, { service, panels, shown, pages }]],
     rehypePlugins: [rehypeTables, rehypeCodeBreaks],
     shikiConfig: {
       themes: shikiThemes,
