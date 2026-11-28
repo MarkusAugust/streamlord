@@ -113,7 +113,7 @@ You do not have to remember all of this. Streamlord tells you:
 - **In the editor.** The VS Code and IntelliJ plugins mark a value without `+`, a refused value,
   and the `$` trap as you type, with a fix a click away. See [Set up the editors](/editors/).
 - **In CI.** The same check runs as a test, so a mistake in a file nobody opened still fails the
-  build. See [Check your markup in CI](/analysis/).
+  build. See [Check your markup in CI](/editors/#check-the-same-in-ci).
 - **When the page is built.** `interpolate` throws for a refused value, and the DSL throws for an
   expression the `$` trap has emptied.
 

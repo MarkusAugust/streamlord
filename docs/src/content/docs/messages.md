@@ -6,7 +6,7 @@ lengthException: "a catalog with one entry per code; each entry's length is held
 
 Each warning, error and hint from the editors carries a code in brackets, such as
 `[unsafe-interpolation]`. Click it and you land on its entry here. `checkProject` and
-[the analysis](/analysis/) in a test print the same codes.
+[the analysis](/editors/#check-the-same-in-ci) in a test print the same codes.
 
 A *mark* is a `+` in front of a value inside `interpolate { }`, as in `${+name}`. It marks
 where a value goes; `interpolate` then escapes it, refuses it, or writes it as markup, by its kind
@@ -802,7 +802,7 @@ Quick fix: change to the nearest declared signal.
 <div data-signals="{userName: ''}"><p data-text="$userName"></p></div>
 ```
 
-More: [The analysis](/analysis/#signals-the-pages-never-declare) and [Datastar
+More: [The analysis](/editors/#signals-no-page-declares) and [Datastar
 signals](https://data-star.dev/guide/reactive_signals).
 
 ### `signal-never-declared`
@@ -825,7 +825,7 @@ fun Route.ride() = post("/ride") { val ride = call.readSignals<Ride>() }
 fun page() = div { dataSignals("seats" to 0) }
 ```
 
-More: [The analysis](/analysis/#signals-the-pages-never-declare) and [Datastar
+More: [The analysis](/editors/#signals-no-page-declares) and [Datastar
 signals](https://data-star.dev/guide/reactive_signals).
 
 ### `key-case`

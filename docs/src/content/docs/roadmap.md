@@ -12,7 +12,7 @@ written down so you can see what is coming, decide whether to wait for it, and k
 today instead. Nothing here changes an API you already call. Two things reach a build that works
 today, and each says so where it stands: [two artifacts get new names](#new-names-for-the-kotlinxhtml-modules),
 and two new warnings appear in the editors, which a
-[strict check](/analysis/#fail-on-a-value-written-without-its-mark) fails on. A third, the [compiler plugin](#a-compiler-plugin-for-unmarked-values), reaches only a build
+[strict check](/editors/#a-stricter-check) fails on. A third, the [compiler plugin](#a-compiler-plugin-for-unmarked-values), reaches only a build
 that adds it.
 
 | Order | Planned | What you do today |
@@ -22,7 +22,7 @@ that adds it.
 | 3 | [Values from outside, in the DSL](#values-from-outside-in-the-dsl) | keep request data out of expression attributes |
 | 4 | [A compiler plugin for values without their `+`](#a-compiler-plugin-for-unmarked-values) | the strict test, IntelliJ, and `Html` for markup you built |
 | 5 | [New names for the kotlinx.html modules](#new-names-for-the-kotlinxhtml-modules) | nothing |
-| 6 | [The front page](#the-front-page) | read [Strings](/markup/#a-string) and [The analysis](/analysis/) |
+| 6 | [The front page](#the-front-page) | read [Strings](/markup/#a-string) and [The analysis](/editors/#check-the-same-in-ci) |
 | 7 | [Values from outside, in templates](#values-from-outside-in-templates) | keep the tag out of expression attributes |
 | 8 | [Replay in the Stream Inspector](#replay-in-the-stream-inspector) | watch it arrive live |
 | 9 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the notes on [Why interpolate refuses a value](/values/#where-escaping-is-not-enough) |
@@ -33,7 +33,7 @@ The order is the order of the work, and nothing has a date.
 ## The check for your build, in one line
 
 The editors catch a mistake as you type, and CI has no editor. The
-[test over your own sources](/analysis/#a-test-over-your-own-sources) closes that, and until now it
+[test over your own sources](/editors/#check-the-same-in-ci) closes that, and until now it
 has been five lines you copy: read the folder, keep the failures, assert there are none, format
 them yourself. It read `.kt` files only, so a template or an HTML file was judged in the editor and
 never in the build.
@@ -48,7 +48,7 @@ fun `markup holds`() = Analyzer().checkProject()
 ```
 
 `checkProject(strict = true)` fails on what
-[`failures(strict = true)`](/analysis/#fail-on-a-value-written-without-its-mark) keeps. It reads the Kotlin
+[`failures(strict = true)`](/editors/#a-stricter-check) keeps. It reads the Kotlin
 sources under `src/main` and the markup beside them, the HTML and template files the editors read,
 each with the rules the editor gives that kind of file. `failures()` stays as it is.
 `analyzeProject` now reads the HTML and template files too, so a folder with HTML in it can fail
@@ -61,7 +61,7 @@ the release that carries it.
 
 **Until then**, on 0.23.0: write the test with `analyzeProject` on `src/main/kotlin`, and assert
 that `failures()` is empty. `checkProject` reads the templates too; before it ships, walk the
-folder yourself, as [A walk over your own folders](/analysis-in-depth/#a-walk-over-your-own-folders)
+folder yourself, as [A walk over your own folders](/editors/#check-the-same-in-ci)
 does, and hand each file's text to `analyzeHtml`:
 
 ```kotlin sample=none
@@ -151,7 +151,7 @@ never applied: above all one that wraps a value in
 [`Trusted`](/values/#markup-you-built-yourself), which says the value is safe.
 
 **Until then:** point the agent at [`llms.txt`](/llms.txt). Put the strict test from
-[The analysis](/analysis/#fail-on-a-value-written-without-its-mark) in the project, tell the agent to run the
+[The analysis](/editors/#a-stricter-check) in the project, tell the agent to run the
 tests before it finishes, and have CI run them whatever the agent does.
 
 ## Values from outside, in the DSL
@@ -163,7 +163,7 @@ holds into an expression the browser runs. Markup written as a string is covered
 `interpolate` at run time and by the editors. The DSL is covered by advice alone.
 
 Planned: a diagnostic in `streamlord-analysis`, so it lands in both editors and in the
-[check you run from a test](/analysis/), for an expression-valued DSL attribute whose argument is
+[check you run from a test](/editors/#check-the-same-in-ci), for an expression-valued DSL attribute whose argument is
 not a literal, a constant or one of Streamlord's expression helpers: `dataText(userName)`. It is a
 warning with a code of its own. A name may hold an expression you built, `val twice = "\$count *
 2"`, as well as a value from a request, and the text cannot tell the two apart, so `failures()`
@@ -248,7 +248,7 @@ block form gets a place of its own, both as code that was compiled the morning t
 like the rest of it.
 
 **Until then:** [Strings](/values/#markup-you-built-yourself) has the block form, and
-[The analysis](/analysis/#a-test-over-your-own-sources) has the test.
+[The analysis](/editors/#check-the-same-in-ci) has the test.
 
 ## Values from outside, in templates
 
@@ -367,7 +367,7 @@ Weighed and set aside for now, with the reason, so the same ground is not covere
   reported using. The form that works today gives no finding for any of them:
   `<span data-value="{$name}" data-text="el.dataset.value"></span>`.
 - **A runtime mode that refuses unknown signals.** It would catch the same drift that
-  [`signalDrift`](/analysis-in-depth/#a-walk-over-your-own-folders) catches without a request in flight, and it fails every handler the
+  [`signalDrift`](/editors/#check-the-same-in-ci) catches without a request in flight, and it fails every handler the
   moment any page gains a signal. If you want it anyway it is your codec's setting, not ours:
   `KotlinxSignalsCodec(json = Json { ignoreUnknownKeys = false })`.
 - **Simulating latency or a dropped connection in the Stream Inspector.** The inspector is a

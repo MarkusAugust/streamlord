@@ -82,3 +82,7 @@
   from = "/loading-indicators/"
   to = "/live-views/#show-that-a-request-is-running"
   status = 301
+[[redirects]]
+  from = "/analysis/"
+  to = "/editors/#check-the-same-in-ci"
+  status = 301

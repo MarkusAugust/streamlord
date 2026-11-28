@@ -61,7 +61,7 @@ fun keeperLine(name: String): Html = interpolate { "<p>${+name}</p>" }
   A different function.
 - Not optional. `${value}` without the `+` is Kotlin's own template: Kotlin writes the value into
   the string before `interpolate` sees it, unescaped and unchecked. The editors warn, and
-  [the strict check](/analysis/#fail-on-a-value-written-without-its-mark) fails the build.
+  [the strict check](/editors/#a-stricter-check) fails the build.
 - Not a mark outside its own block: only in the string its `interpolate { }` returns.
 
 ```kotlin sample=declarations
