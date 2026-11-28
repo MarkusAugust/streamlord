@@ -78,7 +78,6 @@ export const NAVIGATION: Section[] = [
     title: "Deeper",
     pages: [
       { slug: "install-in-depth", title: "Install and modules, in depth" },
-      { slug: "signals-in-depth", title: "Signals in depth" },
       {
         slug: "why-values-are-refused",
         title: "Why interpolate refuses a value",
@@ -95,7 +94,6 @@ export const NAVIGATION: Section[] = [
       { slug: "caching-in-depth", title: "Cache a one-off answer, in depth" },
       { slug: "ktor-in-depth", title: "Ktor, in depth" },
       { slug: "spring-webmvc-in-depth", title: "Spring WebMVC, in depth" },
-      { slug: "casing", title: "Casing" },
       { slug: "datastar-pro", title: "Datastar Pro" },
       { slug: "architecture", title: "Architecture" },
     ],

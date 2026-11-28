@@ -105,7 +105,7 @@ kotlinx.serialization compiler plugin and resolved where you write it, so the im
 the bytecode.
 
 The same table serves the other direction. A page that declares its signals from the class,
-`dataSignals(codec.toJsonValue(SearchSignals()))` (see [Signals](/signals/#declaring-them-from-the-class)), encodes through the
+`dataSignals(codec.toJsonValue(SearchSignals()))` (see [Signals](/signals/#with-a-codec)), encodes through the
 serializer named here, so it needs no entry of its own. The service behind this site renders its
 CSP page that way, and the image is called for that page before it ships.
 

@@ -187,7 +187,7 @@ fun panel(): org.springframework.http.ResponseEntity<String> =
     datastarElements("""<div id="panel">Quiet.</div>""")
 ```
 
-A plain `text/html` response, which Datastar reads as an element patch. Signals in such an answer go in its HTML, as [Read and write signals](/signals/#signals-in-a-plain-answer) shows. To run that HTML through
+A plain `text/html` response, which Datastar reads as an element patch. Signals in such an answer go in its HTML, as [Read and write signals](/caching/#signals-in-a-plain-answer) shows. To run that HTML through
 [the markup check](/why-values-are-refused/#the-guard), declare the bean with `guardElements = true` and pass it:
 `datastarElements(html, streamlord = bean)`. A bean without that setting checks no more than
 `Streamlord.Default` does. It also takes the `Html` that

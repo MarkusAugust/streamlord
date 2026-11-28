@@ -190,7 +190,7 @@ get("/panel") {
 
 Datastar reads a plain `text/html` response as a patch. It costs one round trip and no streaming
 machinery, and it is the answer the browser can cache: [Cache a one-off answer](/caching/). Signals in
-such an answer go in its HTML, as [Read and write signals](/signals/#signals-in-a-plain-answer) shows.
+such an answer go in its HTML, as [Read and write signals](/caching/#signals-in-a-plain-answer) shows.
 
 ## Reading signals
 

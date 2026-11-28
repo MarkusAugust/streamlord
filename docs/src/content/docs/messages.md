@@ -240,7 +240,7 @@ Quick fix: remove an extra `$`.
 <p data-text="$year"></p>
 ```
 
-More: [Casing](/casing/#keys-that-are-not-signal-names) and [Datastar
+More: [Casing](/signals/#names) and [Datastar
 expressions](https://data-star.dev/guide/datastar_expressions).
 
 ### `signal-kebab`
@@ -258,7 +258,7 @@ Quick fix: write the camel-case signal, or add spaces for a subtraction.
 <p data-text="$total - 1"></p>
 ```
 
-More: [Casing](/casing/#the-hyphen-after-a-signal) and [Datastar
+More: [Casing](/signals/#names) and [Datastar
 signals](https://data-star.dev/guide/reactive_signals).
 
 ### `scope-name`
@@ -765,7 +765,7 @@ Quick fix: change to a name Datastar can reach.
 <input data-bind="user">
 ```
 
-More: [Casing](/casing/#why-a-signal-name-has-no-hyphen) and [Datastar:
+More: [Casing](/signals/#names) and [Datastar:
 data-bind](https://data-star.dev/reference/attributes#data-bind).
 
 ### `signal-null`
@@ -784,7 +784,7 @@ dataSignals("selected" to null)
 dataSignals("selected" to "")
 ```
 
-More: [Signals in depth](/signals-in-depth/#what-a-declared-class-leaves-out) and [Datastar:
+More: [Signals in depth](/signals/#with-a-codec) and [Datastar:
 data-signals](https://data-star.dev/reference/attributes#data-signals).
 
 ### `unknown-signal`
@@ -845,7 +845,7 @@ Quick fix: write the kebab-case key with its `__case`, or use the object form.
 ```
 
 More: [Datastar: casing](https://data-star.dev/reference/attributes#attribute-casing) and
-[Casing](/casing/).
+[Casing](/signals/#names).
 
 ### `key-case-wire`
 
@@ -864,7 +864,7 @@ dataOn("keyDown", "x()")
 dataOn("keydown", "x()")
 ```
 
-More: [Casing](/casing/#the-dsl-applies-the-rule-for-you) and [Datastar:
+More: [Casing](/signals/#names) and [Datastar:
 casing](https://data-star.dev/reference/attributes#attribute-casing).
 
 ### `signal-name-hyphen`
@@ -883,7 +883,7 @@ dataSignals("first-name" to "")
 dataSignals("firstName" to "")
 ```
 
-More: [Casing](/casing/#why-a-signal-name-has-no-hyphen) and [Datastar:
+More: [Casing](/signals/#names) and [Datastar:
 data-signals](https://data-star.dev/reference/attributes#data-signals).
 
 ### `attribute-name-case`
@@ -902,7 +902,7 @@ dataAttr("strokeWidth", "2")
 dataAttr("stroke-width", "2")
 ```
 
-More: [Casing](/casing/#keys-that-are-not-signal-names) and [Datastar:
+More: [Casing](/signals/#names) and [Datastar:
 data-attr](https://data-star.dev/reference/attributes#data-attr).
 
 ### `key-refused`
@@ -922,7 +922,7 @@ dataClass("isOpen_", "true")
 dataClass("is-open", "true")
 ```
 
-More: [Casing](/casing/#keys-that-are-not-signal-names) and [Datastar:
+More: [Casing](/signals/#names) and [Datastar:
 data-class](https://data-star.dev/reference/attributes#data-class).
 
 ## Content security policy

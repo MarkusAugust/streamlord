@@ -282,7 +282,7 @@ button {
 ```
 
 **If you get it wrong:** a name with a hyphen, `signal("first-name")`, throws
-`InvalidSignalNameException`; write `signal("['first-name']")`. **More:** [Casing](/casing/#why-a-signal-name-has-no-hyphen).
+`InvalidSignalNameException`; write `signal("['first-name']")`. **More:** [Casing](/signals/#names).
 
 ### Modifiers
 

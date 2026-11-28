@@ -262,7 +262,7 @@ what the database holds, as [Strings](/strings/#values-from-outside) explains. I
 `{{ }}`, and a value a button sets is read from an attribute, as
 [Render markup from templates](/templates/#do-not-render-a-value-into-an-expression) explains. A page that no longer
 exists is brought back into range with `coerceIn`, and an element in the answer that sets
-`$orders.page` tells the page so, as [Signals](/signals/#signals-in-a-plain-answer) shows.
+`$orders.page` tells the page so, as [Signals](/caching/#signals-in-a-plain-answer) shows.
 
 ### How it works
 

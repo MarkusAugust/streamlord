@@ -94,7 +94,7 @@ codec, and `exchange.readSignalsJson()` gives the text; the calls are in
 `SignalsMediaTypeException`, one over the limit `SignalsTooLargeException`, and one the codec cannot
 read `SignalsDecodeException`; `@Import(StreamlordExceptionHandler::class)` answers them with `415`,
 `413` and `400`, as on WebMVC, and the block is on [Security checklist](/security/#bounded-input). A form sent with `contentType: 'form'` holds fields
-rather than signals: [Signals in depth](/signals-in-depth/#forms-on-spring-and-in-the-query-string) shows how to read one.
+rather than signals: [Signals in depth](/signals/#a-form) shows how to read one.
 
 ## Redirects, the address bar and removing signals
 

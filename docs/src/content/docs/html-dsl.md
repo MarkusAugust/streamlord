@@ -28,7 +28,7 @@ div {
 `dataSignals("count", "0")`, which writes `data-signals:count`. Pairs, as above, where the key of
 each pair is a signal name as `data-signals:name` reads it. An object expression as a string,
 `dataSignals("{count: 0}")`. And a JSON object, such as a class your codec encoded with
-`toJsonValue`, whose keys are written as they stand; [Signals](/signals/#declaring-them-from-the-class)
+`toJsonValue`, whose keys are written as they stand; [Signals](/signals/#with-a-codec)
 shows it with the class a handler reads.
 
 An element holds one attribute of a name, so each helper writes its attribute once: a second

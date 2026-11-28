@@ -173,7 +173,7 @@ most pages the camelCase name is the one the browser already read. In `signal`, 
 expression helpers a hyphen in a key you quote is fine, `signal("form['first-name']")`. One the
 client reads as a minus or as part of a signal, `signal("items[\$i-1]")`, throws, and the exception
 says to write the subtraction in the expression: `"\$items[\$i - 1]"`. The editors flag each such
-call before it runs, and [Casing](/casing/) has the rule.
+call before it runs, and [Casing](/signals/#names) has the rule.
 
 **A key with a hyphen inside a value is written as it stands.** `"user" to mapOf("first-name" to
 "")` declares `$user['first-name']`, where 0.14.0 declared `$user.firstName`. Read it with
@@ -268,7 +268,7 @@ name, or as none, now throw where you write them:
   custom property with capitals in `dataStyle` are refused. A class from a library, such as
   `MuiButton-root`, goes in the object form: `dataClass("{'MuiButton-root': ...}")`.
 
-[Casing](/casing/) has the rule the names now follow.
+[Casing](/signals/#names) has the rule the names now follow.
 
 **Durations, retries and ids the browser cannot honour throw.** A modifier duration that is
 negative or over `Int.MAX_VALUE` milliseconds, a flag such as `debounceLeading` without its
@@ -303,7 +303,7 @@ it, made once, so that mapper keeps its own rules; a mapper of a subclass that d
 **`Jackson2SignalsCodec` refuses a `null` inside a Kotlin parameter's `List<Int>`.** A page that
 sends one gets a `400`; declare the element `List<Int?>` if it may. A mapper set to skip such a
 `null` with `setDefaultSetterInfo` no longer does for these parameters: put
-`@JsonSetter(contentNulls = Nulls.SKIP)` on the parameter instead. [Signals](/signals-in-depth/#where-the-codecs-differ)
+`@JsonSetter(contentNulls = Nulls.SKIP)` on the parameter instead. [Signals](/signals/#with-a-codec)
 lists where each codec refuses a `null`.
 
 **`requireNamedSerializers = true` wants a container named whole.** A `List<Signals>` that went
@@ -478,7 +478,7 @@ release it carries the API reference generated from the KDoc.
 **A hyphen after a signal is part of the name.** Datastar 1.0.4 reads `$foo-bar` as the signal
 `foo-bar`, and `$count-1` as the signal `count-1`, not as subtraction. Only `$a-$b` subtracts.
 The editors now say so, and offer both fixes: a camelCase signal name, or the subtraction written
-with spaces. See [Casing](/casing/).
+with spaces. See [Casing](/signals/#names).
 
 ## 0.3.0
 

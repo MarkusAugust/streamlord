@@ -643,7 +643,7 @@ class SignalsFluxController(private val streamlord: Streamlord) {
 }
 ```
 
-**Watch out:** `null` removes a signal. **More:** [Signals in a plain answer](/signals/#signals-in-a-plain-answer).
+**Watch out:** `null` removes a signal. **More:** [Signals in a plain answer](/caching/#signals-in-a-plain-answer).
 
 ### Answer with a script
 

@@ -58,8 +58,35 @@ The browser hands Datastar the table it kept, as a `200`. The `304` has to carry
 `Cache-Control` as the `200`, and the adapters below do. The version has to be cheaper than the
 rows: a counter you raise on every write is the simplest. The rules for a good tag are in
 [the depth page](/caching-in-depth/#what-the-tag-has-to-cover). An answer that also sets signals
-carries them in its HTML; [Read and write signals](/signals/#signals-in-a-plain-answer) shows the way
+carries them in its HTML; [Read and write signals](/caching/#signals-in-a-plain-answer) shows the way
 that does not fail quietly.
+
+## Signals in a plain answer
+
+A plain answer can set signals too. Put an element in the HTML that sets them and then removes
+itself:
+
+```kotlin tab="kotlinx.html DSL" group=markup label="Markup style" sample=declarations
+fun TagConsumer<*>.ordersSignals(page: Int) {
+    div {
+        hidden = true
+        dataInit(statements(set("orders.page", page), "el.remove()"))
+    }
+}
+```
+
+```kotlin tab="String" group=markup sample=declarations
+fun ordersSignalsHtml(page: Int): String =
+    $$"""<div hidden data-init="$orders.page = $$page; el.remove()"></div>"""
+```
+
+```html tab="Template" group=markup
+<div hidden data-page="{{ page }}" data-init="$orders.page = Number(el.dataset.page); el.remove()"></div>
+```
+
+`data-init` runs once when the element appears, and the element then removes itself, so the next
+answer sets the signal again. Do not use `data-signals` for this: when the page is updated in
+place, an attribute whose value has not changed does not run again.
 
 ## Which signals go in the URL
 

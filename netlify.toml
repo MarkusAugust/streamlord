@@ -48,3 +48,9 @@
   to = "https://streamlord.sobernetics.no/:splat"
   status = 301
   force = true
+
+# Pages folded into others when the documentation was cut down.
+[[redirects]]
+  from = "/casing/"
+  to = "/signals/#names"
+  status = 301
