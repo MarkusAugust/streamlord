@@ -64,6 +64,12 @@ fun welcome(name: String = "Gorvek"): Html =
     interpolate { """<p class="lt-text">Welcome, ${+name}</p>""" }
 ```
 
+Type a name with a tag in it and run it:
+
+```kotlin run=escape
+patchElements(interpolate { """<p class="lt-text">Welcome, ${+name}</p>""" }, selector = "#greeting")
+```
+
 **If you get it wrong:** `${name}` without the `+` goes in unescaped. The editors warn, and a test
 with `checkProject(strict = true)` fails the build. **More:**
 [the strict check](/analysis/#fail-on-a-value-written-without-its-mark).
@@ -80,6 +86,14 @@ values, the whole link is.
 val banner = Trusted("color: crimson")
 
 interpolate { """<p style="${+banner}">Merigall holds the wall</p>""" }
+```
+
+The colour is yours to pick from a list, since a style is a place for your own values:
+
+```kotlin run=trusted
+val banner = Trusted("color: $color")
+
+patchElements(interpolate { """<p style="${+banner}">Merigall holds the wall</p>""" }, selector = "#banner")
 ```
 
 **If you get it wrong:** a user's text inside `Trusted` reaches the page unchanged and can run

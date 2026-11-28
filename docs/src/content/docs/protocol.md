@@ -37,6 +37,20 @@ Give it a selector and it is fine:
 PatchElements("<li>x</li>", selector = "#list", mode = ElementPatchMode.APPEND)
 ```
 
+Pick a mode and run it; the patch is aimed at the stone in a small wall:
+
+```kotlin run=modes
+val chosen = ElementPatchMode.entries.first { it.wire == mode }
+
+if (chosen == ElementPatchMode.REMOVE) {
+    removeElements("#stone")
+} else {
+    patchElements(selector = "#stone", mode = chosen) {
+        p { +"Merigall's stone" }
+    }
+}
+```
+
 ## The two events
 
 | Event | What it does | In Streamlord |

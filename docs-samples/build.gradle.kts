@@ -269,6 +269,9 @@ abstract class ExtractDocSamples : DefaultTask() {
 
                 if (info.substringBefore(" ") != "kotlin") continue
 
+                // A Run example: the demo compiles it, and :docs-samples:applyRunnables holds it to that code.
+                if (info.split(" ").any { it.startsWith("run=") }) continue
+
                 val wire = info.split(" ").firstOrNull { it.startsWith("wire=") }?.removePrefix("wire=")
                 if (wire != null) {
                     val fn = "wire_" + wire.replace('-', '_')
@@ -690,6 +693,39 @@ val applyWireTranscripts =
     }
 
 tasks.named("checkDocSamples") { dependsOn(applyWireTranscripts) }
+
+/*
+ * The Run buttons: each `run=` fence set to its region in the demo's Runnable.kt, and each
+ * example's panel, with the output its defaults give, written to docs/src/generated/run. In CI a
+ * change fails instead of being written, as the transcripts do. Runnables.kt says the rest.
+ */
+val applyRunnables =
+    tasks.register<JavaExec>("applyRunnables") {
+        description = "Holds the Run fences to the demo's code and records each example's output."
+        group = "verification"
+        dependsOn(tasks.named("compileKotlin"))
+        classpath = sourceSets.main.get().runtimeClasspath
+        mainClass.set("RunnablesKt")
+        // In CI a stale page or panel fails the build rather than being rewritten, as the transcripts do.
+        val failOnChange =
+            objects.property<Boolean>().value(providers.environmentVariable("CI").map { it.isNotBlank() }.orElse(false))
+        inputs.property("failOnChange", failOnChange)
+        val pages = rootProject.layout.projectDirectory.dir("docs/src/content/docs").asFile.absolutePath
+        val source =
+            rootProject.layout.projectDirectory
+                .file("demo/src/main/kotlin/io/github/markusaugust/streamlord/demo/Runnable.kt")
+                .asFile.absolutePath
+        val panels = rootProject.layout.projectDirectory.dir("docs/src/generated/run").asFile.absolutePath
+        argumentProviders.add(
+            CommandLineArgumentProvider { listOf(pages, source, panels, if (failOnChange.get()) "fail" else "write") },
+        )
+        // It edits the pages and the generated folder in place; see ApplyWireTranscripts.
+        outputs.upToDateWhen { false }
+    }
+
+tasks.named("checkDocSamples") { dependsOn(applyRunnables) }
+// The test holds the committed pages and panels to the demo, so it reads them after they are written.
+tasks.named("test") { mustRunAfter(applyRunnables) }
 
 
 /*

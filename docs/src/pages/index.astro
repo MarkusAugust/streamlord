@@ -1134,22 +1134,6 @@ const TOOLS = [
         margin: 0;
         color: var(--lt-color-neutral-text-subtle);
       }
-      /* The frames, as the live page shows them. The server writes the SDK panel's, so those
-         are :global; the test panel's are written here from the generated transcript. */
-      .run__frames :global(.wire__frame),
-      .assert__frames .wire__frame {
-        margin: 0;
-        padding: var(--lt-spacing-3);
-        overflow-x: auto;
-        background: var(--lt-color-neutral-surface);
-        border-radius: var(--lt-spacing-1);
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-        font-size: var(--lt-font-size-xs);
-        line-height: var(--lt-line-height-compact);
-        white-space: pre-wrap;
-        overflow-wrap: anywhere;
-      }
-
       /* The test: the frames, the two lines, two buttons, then the reader's verdict. */
       .assert__row {
         display: flex;
