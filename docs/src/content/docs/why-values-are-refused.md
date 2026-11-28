@@ -7,45 +7,13 @@ The guide, [Write markup with strings](/strings/), shows how to write a value in
 page holds the rules behind it, for the day a value is refused and you want to know why, or you
 audit a codebase for what can reach a page.
 
-## How a value is marked
+## Most readers need one section
 
-The `+` marks a value. It may stand in a loop, `rows.joinToString("") { "<li>${+it}</li>" }`, and
-a trim call on the string runs before the values go in. A value written without the mark is filled
-in by Kotlin as in any string, neither escaped nor refused: that is right for a constant and for
-markup you built, and the editors warn of anything else and offer to mark it. A number is never
-marked, since `+` on a number is Kotlin's own, and is written as the number it is. A mark belongs
-to the block it is written in, and written anywhere else it is no mark and no value stands there:
-do nothing to the string but trim it. Inside the block `this` is the block. So is the receiver of a call written without one, `toString()` or an extension of your
-own on `Any`, and a `unaryPlus` of your own on `String` is not reached there, since the block's `+`
-comes first. The editors know the block by the name `interpolate`, and not by another name you
-import it under.
-
-
-## A mark you forget
-
-A mark you forget is caught by the editors alone: the code compiles, and the value is written as
-it is. Where nobody has an editor open, [the analysis](/analysis/#a-test-over-your-own-sources)
-holds the project to it in one test:
-
-```kotlin sample=test
-@Test
-fun `no value reaches a page without its mark`() = Analyzer().checkProject(strict = true)
-```
-
-
-## The same rule with arguments
-
-The same rule with the values as arguments, which is the form Java has:
-
-```kotlin sample=declarations
-fun hitByPlace(title: String, url: String): Html =
-    interpolate("""<li><a class="lt-link" href="%s">%s</a></li>""", url, title)
-```
-
-`%s` is a placeholder and `%%` writes one `%`. Every other `%` is literal, so `width: 50%` and
-`/a%20b` need no ceremony. A miscounted placeholder throws rather than shipping a half-filled page.
-In a block a `%` is always literal.
-
+- `UnsafeInterpolationException`: [the refusal table](#the-refusal-table).
+- A `<script src>` or `<link href>` is refused: [links that load code](#links-that-load-code).
+- An editor warning: [the editors' rule](#the-editors-rule-at-run-time).
+- The editor offers to rewrite a string: [the rewrite](#the-rewrite-before-and-after).
+- An exception from the guard: [the guard](#the-guard).
 
 ## The refusal table
 
@@ -76,7 +44,6 @@ toward the URL as the markup does: it is written as it stands, and the URL is st
 so `href="${+a}${+b}"` given `Trusted("")` and `javascript:alert(1)` throws. Only a URL with no other value in it goes
 unjudged.
 
-
 ## Links that load code
 
 A URL that loads code asks more of the markup. `https://` settles the scheme of a `<script src>`
@@ -86,7 +53,6 @@ takes nothing. A single `/` is not enough on its own either, since the value cou
 and name another host; `/js/${+file}` is. The same goes for `<link href>`, whatever its `rel`, since a stylesheet or a
 module loads from there too. The exception says so, and its `loadsCode` tells such a refusal apart.
 Wrap a URL you chose yourself in `Trusted`.
-
 
 ## How the markup is read
 
@@ -105,7 +71,6 @@ One thing the reading does not follow yet is the browser building the page: insi
 browser drops start tags such as `<title>` or `<style>` that the reading still takes as the start of
 text, so markup that writes one there can put a later value somewhere it is not judged. Only
 markup you write yourself can do this, never a value; leave such tags out of a `<select>`.
-
 
 ## Why escaping is not enough
 
@@ -133,9 +98,51 @@ or `true`/`false`. A number here is a `kotlin.Number`: a `UInt` or a `ULong` is 
 refused there; write `n.toLong()`. No string renders that way and also closes a quote, so the common honest case
 of a server-rendered initial signal needs no waiver.
 
+## How a value is marked
+
+```kotlin sample=declarations
+fun rows(heroes: List<String>): String =
+    interpolate { heroes.joinToString("") { "<li>${+it}</li>" } }.text
+```
+
+The `+` marks a value, and it may stand in a loop, as above. A trim call on the string runs before
+the values go in.
+
+A value written without the mark is filled in by Kotlin as in any string, neither escaped nor
+refused. That is right for a constant and for markup you built, and the editors warn of anything
+else and offer to mark it. A number is never marked, since `+` on a number is Kotlin's own.
+
+A mark belongs to the block it is written in. Written anywhere else it is no mark, and no value
+stands there. Inside the block `this` is the block, and so is the receiver of a call written without
+one, such as `toString()` or an extension of your own on `Any`. A `unaryPlus` of your own on `String`
+is not reached there, since the block's `+` comes first. The editors know the block by the name
+`interpolate`, not by another name you import it under.
+
+## A mark you forget
+
+A mark you forget is caught by the editors alone: the code compiles, and the value is written as
+it is. Where nobody has an editor open, [the analysis](/analysis/#a-test-over-your-own-sources)
+holds the project to it in one test:
+
+```kotlin sample=test
+@Test
+fun `no value reaches a page without its mark`() = Analyzer().checkProject(strict = true)
+```
+
+## The same rule with arguments
+
+This is the form Java has:
+
+```kotlin sample=declarations
+fun hitByPlace(title: String, url: String): Html =
+    interpolate("""<li><a class="lt-link" href="%s">%s</a></li>""", url, title)
+```
+
+`%s` is a placeholder and `%%` writes one `%`. Every other `%` is literal, so `width: 50%` and
+`/a%20b` need no ceremony. A miscounted placeholder throws rather than shipping a half-filled page.
+In a block a `%` is always literal.
 
 ## Markup built from markup
-
 
 What `interpolate` returns is `Html`: markup whose values have been through it. Hand it to
 `patchElements`, `respondElements` or `datastarElements` as it is; inside `respondDatastar { }`
@@ -175,11 +182,9 @@ writes its markup, so `"<main>$page</main>"` works too, but the editors cannot s
 `assertEquals("<p>x</p>", interpolate(...))`, or AssertJ's `isEqualTo`, compiles and fails though
 both print the same, so compare `.text`.
 
-
 ## Trusted, in full
 
-
-Wrap it in `Trusted`, which writes the value as it stands wherever it lands:
+`Trusted` writes a value as it stands, wherever it lands:
 
 ```kotlin sample=statements
 val hits = repository.search("gate")
@@ -206,23 +211,38 @@ interpolate { """<button ${+onclick}="${+name}">""" }  // throws: the browser ru
 interpolate { "<${+script}>${+name}</${+script}>" }    // throws: a script body
 ```
 
-
 ## The editors' rule, at run time
-
 
 The editors ask the same question of a Kotlin template in an HTML string as you type, with the
 same reading of the markup: core's, which `interpolate` uses and the VS Code analysis is held to.
 Every `$name`, `${...}` and value joined with `+` is judged by where it lands, in a `+` chain handed
 straight to a DSL call too:
 
-| Where the value lands | What the editors say |
-|---|---|
-| Element text, a quoted attribute, a URL whose literal start settles the scheme (`#`, `/`, `?`, `https://`) | `unescaped-interpolation`: a hint, a warning when the value is a `String`, or markup anywhere but element text, where markup says nothing; with a fix that marks the values with `+` in `interpolate { }`, and in element text a second, "Mark … as markup", that wraps the value in `Trusted(...)` |
-| The start of a URL, `style`, a `data-*` expression, signal path or filter, `<script>`, `<style>`, `on*`, `srcdoc` | `unsafe-interpolation`: a warning, since escaping cannot help there, but none for a number, a boolean or null in code, nor for a boolean in `style`; at the start of a URL, the URL of a `<meta>` refresh among them, with the fix that marks the values with `+` in `interpolate { }`, which refuses a URL that runs, and none after a scheme the markup writes that does more than navigate, `javascript:` or `data:`, since `interpolate` refuses every value there; in the body of a `<style>` with the fix that marks the value as `Trusted(...)` |
-| A URL the browser loads code from (`src` of a script, an iframe or an embed, `href` of a base or a link, `data` of an object) whose literal start does not fix the host | `unsafe-interpolation`: a warning, and no fix, since `interpolate` refuses it too; in a call to `interpolate`, an error where the value is known |
-| An attribute value without quotes | `unsafe-interpolation`: a warning, a hint for a number or a boolean, with a fix that quotes the value, put first only for a number or a boolean, since any other value is still to be escaped once it is quoted |
-| A tag name, an attribute name, a list of attributes, an end tag | `unsafe-interpolation`: a hint, a warning when the value is a `String` or markup; an end tag takes no attributes, so write it from literals alone |
-| `$name` where a Datastar signal could stand | `kotlin-interpolation`, the [dollar trap](/dollar-trap/); a hint when `name` is declared a number or a boolean, which is safe to write in, so only what you meant is in question |
+- `unescaped-interpolation`: element text, a quoted attribute, or a URL whose literal start settles
+  the scheme (`#`, `/`, `?`, `https://`). It is a hint, and a warning when the value is a `String`,
+  or markup anywhere but element text. The fix marks the values with `+` in `interpolate { }`. In
+  element text there is a second fix, "Mark ... as markup", that wraps the value in `Trusted(...)`.
+- `unsafe-interpolation`, a warning: the start of a URL, `style`, a `data-*` expression, signal path
+  or filter, `<script>`, `<style>`, `on*` or `srcdoc`. Escaping cannot help there. There is no
+  warning for a number, a boolean or null in code, nor for a boolean in `style`.
+  - At the start of a URL, a `<meta>` refresh included, the fix marks the values with `+`, and
+    `interpolate` then refuses a URL that runs. There is no fix after a scheme the markup writes
+    that does more than navigate, `javascript:` or `data:`, since `interpolate` refuses every value
+    there.
+  - In the body of a `<style>`, the fix marks the value as `Trusted(...)`.
+- `unsafe-interpolation` for a URL the browser loads code from (`src` of a script, an iframe or an
+  embed, `href` of a base or a link, `data` of an object) whose literal start does not fix the host:
+  a warning with no fix, since `interpolate` refuses it too. In a call to `interpolate` it is an
+  error where the value is known.
+- `unsafe-interpolation` for an attribute value without quotes: a warning, and a hint for a number
+  or a boolean. The fix quotes the value, and is put first only for a number or a boolean, since any
+  other value is still to be escaped once it is quoted.
+- `unsafe-interpolation` for a tag name, an attribute name, a list of attributes or an end tag: a
+  hint, and a warning when the value is a `String` or markup. An end tag takes no attributes, so
+  write it from literals alone.
+- `kotlin-interpolation` for a `$name` where a Datastar signal could stand: the
+  [dollar trap](/dollar-trap/). It is a hint when `name` is declared a number or a boolean, which is
+  safe to write in, so only what you meant is in question.
 
 A value the editor can see is yours says nothing anywhere: a `const val`, also a qualified one such
 as `${Routes.SAVE}`, a literal, `${"$"}`, an enum entry such as `${Tab.HOME}`, an `if` or a `when`
@@ -230,18 +250,28 @@ whose every branch is one, and a call to one of Streamlord's expression helpers 
 all yours or a declared number or boolean, `${signal("count")}` or `${post("/save")}`. A helper is
 only as safe as what it is given: `${signal(query)}` writes the request's text into a Datastar
 expression, where it runs, so it is judged as the `String` it returns. IntelliJ reads the enum
-itself and takes an entry only when the enum does not override `toString`. Any other value is judged by what `interpolate` would let in
-where it lands. A number or a boolean says nothing in text, an attribute, a URL, a `data-*`
+itself and takes an entry only when the enum does not override `toString`.
+
+Any other value is judged by what `interpolate` would let in
+where it lands.
+
+A number or a boolean says nothing in text, an attribute, a URL, a `data-*`
 expression or `style`, nor in a `<script>`, a `<style>` or an event handler, which digits, `true` and
 `false` cannot end, though a `kotlin.Number`, which any class may be, is no digits there; one that may
-be null, an `Int?`, only where escaping is enough and in code, which `null` cannot end either. Where `interpolate` would refuse such a value, the rewrite leaves it
-unmarked. An unsigned number, a `UInt` or a `3u`, says nothing where escaping is enough and is a hint
+be null, an `Int?`, only where escaping is enough and in code, which `null` cannot end either. 
+Where `interpolate` would refuse such a value, the rewrite leaves it unmarked.
+
+An unsigned number, a `UInt` or a `3u`, says nothing where escaping is enough and is a hint
 in a `data-*` expression or `style`: Kotlin writes its digits, but `interpolate` would refuse it
-there. A value that is markup you built, as a whole, says nothing in element text and is a warning
+there.
+
+A value that is markup you built, as a whole, says nothing in element text and is a warning
 anywhere else, where its quotes and tags can end what holds it: an HTML literal, an
 `interpolate(...)` or `Trusted(...)` call, a value declared `Html` or `@Language("HTML")`,
 kotlinx.html output, or a `joinToString` whose every element is markup. `Html` and `Trusted` are
-Streamlord's own; a `com.acme.Html` is judged as any type the editor does not know. Markup joined
+Streamlord's own; a `com.acme.Html` is judged as any type the editor does not know.
+
+Markup joined
 to a value is read as one string: in `${"<b>" + query + "</b>"}` the literals are markup and
 `query` is the value that is judged. An `if`, a `when` or an `?:` is judged by its weakest result,
 so `${if (blank) "nothing" else query}` is the `String` it may be.
@@ -249,8 +279,8 @@ so `${if (blank) "nothing" else query}` is the `String` it may be.
 VS Code knows what the file it is in declares, each name in the scope it is declared in, and every
 `const val` in the workspace that the file does not declare as something else; it reads a comparison
 as a Boolean, arithmetic of numbers it knows as a number, and the `name` of an entry of an enum the
-file shows as yours; IntelliJ also knows
-the types, and what it knows of a value comes before anything the text suggests. Nothing here is an error, because a value the text cannot see into may well
+file shows as yours. IntelliJ also knows the types, and what it knows of a value comes before
+anything the text suggests. Nothing here is an error, because a value the text cannot see into may well
 be a number.
 
 For a `String` in element text the editors cannot tell which you hold, so they offer both the
@@ -259,9 +289,7 @@ in the list, and in VS Code neither is the preferred fix, the one Auto Fix appli
 outside wants the rewrite, a fragment you rendered yourself wants `Trusted`, or better, to be
 declared `Html`.
 
-
 ## The rewrite, before and after
-
 
 "Mark the values with + in interpolate { }" is offered on a value's warning wherever `interpolate`
 accepts every value of the string, and as a context action anywhere else in such a string: among
@@ -380,9 +408,7 @@ At run time the source is gone and only the finished string arrives, so each val
 or left a placeholder, for the same question to be asked. That is the whole of what `interpolate`
 wants from you.
 
-
 ## The guard
-
 
 The DSL guards its own expressions because it builds them. A string arrives finished, so the
 guard has to walk it, and that is opt-in:

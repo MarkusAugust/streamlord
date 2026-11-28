@@ -123,10 +123,10 @@ Qute's `{name}` and Rocker's `@name` go in `data-value` the same way. With the `
 `Gorvek`, `O'Brien`, `x' + (window.__pwn = 1) + '`, `a\`, a line break and
 `</span><img src=x onerror=alert(1)>` each show as written and nothing runs, and the editors
 report nothing for any of the three tags. It is the rule `interpolate` enforces in Kotlin, where
-`data-text="%s"` throws; [Values from outside](/strings/#values-from-outside) says why.
+`data-text="%s"` throws; [Why values are refused](/why-values-are-refused/#why-escaping-is-not-enough) says why.
 
 ## The guard
 
-Template output is a string like any other, so [`guardElements`](/strings/) walks it the same way
+Template output is a string like any other, so [`guardElements`](/why-values-are-refused/#the-guard) walks it the same way
 and catches the same mistyped attributes. What it will not catch is a mistake inside the template
 language itself; that belongs to your engine's own checks.

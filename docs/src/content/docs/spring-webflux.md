@@ -52,7 +52,7 @@ and the data are the ones Ktor and WebMVC send, and the Datastar client reads bo
 ## The guard
 
 `asDatastarResponse()` uses `Streamlord.Default`, which has the elements guard switched off. To
-run your HTML through [the guard](/strings/), pass the bean you declared. It arrives through the
+run your HTML through [the guard](/why-values-are-refused/#the-guard), pass the bean you declared. It arrives through the
 controller's constructor:
 
 ```kotlin sample=spring-controller

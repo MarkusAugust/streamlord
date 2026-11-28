@@ -142,7 +142,7 @@ input {
 ```
 
 `searchResults` goes through `interpolate`, because the query is the reader's own text and lands
-in HTML; [Strings](/strings/) has why. `searchUrl` is the one place the URL is built, so the
+in HTML; [Strings](/why-values-are-refused/#why-escaping-is-not-enough) has why. `searchUrl` is the one place the URL is built, so the
 browser's code never learns how, and there is nothing to keep in step.
 
 `replaceUrl` swaps the current history entry, so a search that changes on every keystroke does

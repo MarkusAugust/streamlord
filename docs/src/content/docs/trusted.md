@@ -73,4 +73,4 @@ interpolate { """<button onclick="greet('${+Trusted(name)}')">Greet Merigall</bu
 ```
 
 Write `+name` there and `interpolate` throws, which is the point. **More:**
-[Strings, when you mean it to be markup](/strings/#when-you-mean-it-to-be-markup).
+[Why values are refused, Trusted in full](/why-values-are-refused/#trusted-in-full).
