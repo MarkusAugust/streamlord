@@ -13,7 +13,7 @@ name needs no codec. Install the plugin to read signals into a data class or sen
 which takes a codec, or to change a default: the signals size
 limit, the heartbeat, compression, the JSON content-type check or the markup check.
 
-Ktor is the Sword. The adapter is two plugins and a set of extension functions on
+The adapter is two plugins and a set of extension functions on
 `ApplicationCall`: four that answer (`respondDatastar`, `respondElements`, `respondSignals`,
 `respondScript`), three that read (`readSignals`, `readSignalsOr`, `readSignalsJson`),
 `asIncomingRequest`, which wraps the call for the core, several of them with overloads, and three properties, `streamlord`,
