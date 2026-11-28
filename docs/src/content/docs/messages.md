@@ -111,8 +111,8 @@ More: [Values from outside](/values/#markup-you-built-yourself).
 `interpolate` throws when it runs: the string has a different number of `%s` placeholders than
 values. Write `%%s` for a `%s` meant as text. It also throws for a value that holds a mark of its own block that it would
 escape, such as `listOf(+name)`, `"Hi ${+name}"`, or `+name` handed to the placeholder form, and
-for an `Html` holding a marked value it would escape. And it throws if it runs while the block
-around it is still being built.
+for an `Html` holding a marked value it would escape. It also throws when its markup holds a mark that an outer `interpolate { }` made, as in
+`interpolate { val m = +name; interpolate { "<p>$m</p>" } }`.
 
 Severity: Error where it certainly throws, warning where it may. Hint for a collection written in
 place as one value, such as `listOf(a, b)`: nothing throws, but the list is written as one text.

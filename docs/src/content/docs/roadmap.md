@@ -18,7 +18,7 @@ of the work, and nothing has a date.
 | 3 | [Values from outside, in the DSL](#values-from-outside-in-the-dsl) | keep request data out of expression attributes |
 | 4 | [A compiler plugin for unmarked values](#a-compiler-plugin-for-unmarked-values) | the strict test, IntelliJ, and `Html` for markup you built |
 | 5 | [New names for the kotlinx.html modules](#new-names-for-the-kotlinxhtml-modules) | nothing |
-| 6 | [The front page](#the-front-page) | read [Write markup](/markup/) and [Editors and CI](/editors/#check-the-same-in-ci) |
+| 6 | [The front page](#the-front-page) | read [Values from outside](/values/) and [Editors and CI](/editors/#check-the-same-in-ci) |
 | 7 | [Values from outside, in templates](#values-from-outside-in-templates) | keep the tag out of expression attributes |
 | 8 | [Replay in the Stream Inspector](#replay-in-the-stream-inspector) | watch the stream arrive live |
 | 9 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the three habits in that section |
@@ -190,8 +190,8 @@ only the control, in both editors.
   takes as the start of text. Only markup you write can do this, never a value.
 - Some of the browser's rules for elements that close others are not followed. Which ones has not
   been measured.
-- In `interpolate { }`, a `+` is always the block's, and a call written without a receiver is made
-  on the block. The editors cannot see either.
+- In `interpolate { }`, a `+` on a value whose type has no `+` of its own is always the block's,
+  and a call written without a receiver is made on the block. The editors cannot see either.
 
 Planned: one pass before 1.0 that measures the reading against a real HTML parser, so 1.0 has no
 known place where it is wrong.

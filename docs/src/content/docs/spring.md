@@ -135,7 +135,7 @@ signals is a `suspend` call, so the handler is one too:
 @RestController
 class FluxSearchController(private val streamlord: Streamlord) {
     @PostMapping("/search")
-    suspend fun search(exchange: ServerWebExchange): ResponseEntity<Flow<ServerSentEvent<String>>> {
+    suspend fun search(exchange: org.springframework.web.server.ServerWebExchange): ResponseEntity<Flow<ServerSentEvent<String>>> {
         val query = exchange.readSignals(streamlord).string("query") ?: ""
         val hits = repository.search(query)
         return flowOf(PatchElements(renderResults(hits), selector = "#results", mode = ElementPatchMode.INNER))

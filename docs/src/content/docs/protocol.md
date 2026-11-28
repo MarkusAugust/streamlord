@@ -8,7 +8,7 @@ description: "Since 1.0, Datastar knows two SSE events. Everything else is built
 
 ## The eight patch modes
 
-A patch of elements has one of eight modes. The `selector` names the element it acts on.
+A patch of elements has one of eight modes. The `selector` names the elements it acts on: every element it matches.
 
 | Mode | What it does | Needs a selector |
 |---|---|---|
@@ -62,7 +62,8 @@ Removal is not a third event: it is a `PatchElements` with mode `remove`. A sign
 deleted either. It is patched to `null`, and RFC 7386 says a null member is a removal.
 
 `ExecuteScript` looks like a third event and is not. The SDK specification defines it as sugar on
-top of `patch-elements`: a `<script>` appended to `body`, which removes itself once it has run.
+top of `patch-elements`: a `<script>` appended to `body`, which removes itself once it has run unless you pass
+`autoRemove = false`.
 Streamlord models it as its own type because you will want it, and encodes it as what it is.
 
 ## What goes on the wire
