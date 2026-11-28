@@ -419,7 +419,7 @@ nearest.
 <div data-on:datastar-fetch="evt.detail.type == 'finished' && ($busy = false)"></div>
 ```
 
-More: [Loading indicators](/loading-indicators/) and [Datastar:
+More: [Loading indicators](/live-views/#show-that-a-request-is-running) and [Datastar:
 data-on](https://data-star.dev/reference/attributes#data-on).
 
 ### `filter-pattern`
@@ -726,7 +726,7 @@ Quick fix: none.
 <button data-indicator:busy data-on:click="@get('/rides')"></button>
 ```
 
-More: [Loading indicators](/loading-indicators-in-depth/#what-it-follows-and-the-hidden-message) and [Datastar:
+More: [Loading indicators](/live-views/#show-that-a-request-is-running) and [Datastar:
 data-indicator](https://data-star.dev/reference/attributes#data-indicator).
 
 ### `indicator-order`
@@ -745,7 +745,7 @@ Quick fix: move the indicator before it.
 <div data-indicator:busy data-init="@get('/rides')"></div>
 ```
 
-More: [Loading indicators](/loading-indicators-in-depth/#the-indicator-before-data-init) and [Datastar:
+More: [Loading indicators](/live-views/#show-that-a-request-is-running) and [Datastar:
 data-indicator](https://data-star.dev/reference/attributes#data-indicator).
 
 ## Signals and keys

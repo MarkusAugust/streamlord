@@ -41,8 +41,7 @@ export const NAVIGATION: Section[] = [
       { slug: "signals", title: "Read and write signals" },
       { slug: "markup", title: "Write markup" },
       { slug: "values", title: "Values from outside" },
-      { slug: "loading-indicators", title: "Show a loading indicator" },
-      { slug: "live-views", title: "Build a live view" },
+      { slug: "live-views", title: "Live views and loading indicators" },
       { slug: "testing", title: "Test an endpoint" },
       { slug: "analysis", title: "Check your markup in CI" },
       { slug: "editors", title: "Set up the editors" },
@@ -70,10 +69,6 @@ export const NAVIGATION: Section[] = [
     title: "Deeper",
     pages: [
       { slug: "install-in-depth", title: "Install and modules, in depth" },
-      {
-        slug: "loading-indicators-in-depth",
-        title: "Loading indicators in depth",
-      },
       { slug: "testing-other-setups", title: "Testing in other setups" },
       { slug: "analysis-in-depth", title: "The analysis in depth" },
       { slug: "editors-in-depth", title: "The editors in depth" },

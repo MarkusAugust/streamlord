@@ -153,7 +153,7 @@ redirect(url)
 ```
 
 **Fails when** the URL is not relative or `http`, `https`, `mailto` or `tel`, so a `javascript:`
-URL never reaches the page. **More:** [Build a live view](/live-views/#the-address-bar-belongs-to-the-server).
+URL never reaches the page. **More:** [Build a live view](/live-views/#keep-the-address-bar-in-step).
 
 ### replaceUrl
 
@@ -169,7 +169,7 @@ replaceUrl("/search?q=merigall")
 ```
 
 **Watch out:** the browser refuses a URL on another origin. **More:**
-[The address bar belongs to the server](/live-views/#the-address-bar-belongs-to-the-server).
+[The address bar belongs to the server](/live-views/#keep-the-address-bar-in-step).
 
 ### pushUrl
 
@@ -193,7 +193,7 @@ div {
 }
 ```
 
-**More:** [The address bar belongs to the server](/live-views/#the-address-bar-belongs-to-the-server).
+**More:** [The address bar belongs to the server](/live-views/#keep-the-address-bar-in-step).
 
 ### send
 
@@ -484,7 +484,7 @@ class GateFluxController(private val streamlord: Streamlord) {
 ```
 
 **Watch out:** any client can send the header, so use it to pick a shape, not to trust a caller.
-**More:** [Build a live view](/live-views/#the-address-bar-belongs-to-the-server).
+**More:** [Build a live view](/live-views/#keep-the-address-bar-in-step).
 
 ## Opening a response
 

@@ -78,3 +78,7 @@
   from = "/dollar-trap/"
   to = "/values/#the-dollar-trap"
   status = 301
+[[redirects]]
+  from = "/loading-indicators/"
+  to = "/live-views/#show-that-a-request-is-running"
+  status = 301
