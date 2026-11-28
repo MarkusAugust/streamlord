@@ -37,10 +37,9 @@ Give it a selector and it is fine:
 PatchElements("<li>x</li>", selector = "#list", mode = ElementPatchMode.APPEND)
 ```
 
-Run it: the button calls the live service; the result below was recorded when the page was
-built. Pick a mode, and the patch is aimed at the stone in a small wall:
+Pick a mode and run it; the patch is aimed at the stone in a small wall:
 
-```kotlin sample=none run=modes recorded=c5b34663fa83
+```kotlin run=modes
 val chosen = ElementPatchMode.entries.first { it.wire == mode }
 
 if (chosen == ElementPatchMode.REMOVE) {

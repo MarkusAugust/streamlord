@@ -1,9 +1,14 @@
+import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
+import io.github.markusaugust.streamlord.core.domain.PatchElements
 import io.github.markusaugust.streamlord.demo.RUNNABLES
 import io.github.markusaugust.streamlord.demo.RUN_VALUE_MAX
 import io.github.markusaugust.streamlord.demo.Runnable
-import io.github.markusaugust.streamlord.demo.recordedOutput
+import io.github.markusaugust.streamlord.demo.recordedEvents
 import kotlinx.coroutines.runBlocking
+import kotlinx.html.ButtonType
+import kotlinx.html.InputType
 import kotlinx.html.button
+import kotlinx.html.code
 import kotlinx.html.div
 import kotlinx.html.id
 import kotlinx.html.input
@@ -15,34 +20,43 @@ import kotlinx.html.stream.createHTML
 import kotlinx.html.unsafe
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
-import java.security.MessageDigest
 import kotlin.system.exitProcess
 
 /*
  * The Run buttons, held to the service that answers them.
  *
  * A ```kotlin fence marked `run=<id>` shows one of the demo's runnable examples, and its body is
- * the region between `// run:<id>` and `// end run` in demo's Runnable.kt: the code the button
- * runs. Locally a fence that differs is rewritten from the region; in CI it fails the build. So
- * there is one copy of the code, and the page shows it.
+ * the region between `// run:<id>` and `// end run` in demo's Runnable.kt: the whole of the code
+ * that example runs. Locally a fence that differs is rewritten from the region; in CI it fails the
+ * build. So there is one copy of the code, and the page shows it.
  *
  * Each example's panel is written to docs/src/generated/run/<id>.html: the values the reader may
  * choose, the button, and the output the example gives for its defaults, recorded by running the
- * route's own code. The site's remark step puts the panel after its fence. The service's address
- * is the one thing it fills in, since it differs between a local build and the published one.
+ * route's own code. The site's remark step puts the panel after its fence and fills in the
+ * service's address, which differs between a local build and the published one.
  */
 
 /** Where the site's remark step writes the service's address. */
 const val RUN_SERVICE = "__SERVICE__"
 
-/** Every region in [source], by id, without the marker lines and dedented to the marker's indent. */
+private val REGION_START = Regex("""^(\s*)// run:([a-z]+)\s*$""")
+private val RUNNABLE_CALL = Regex("""\bRunnable\(\s*"([a-z]+)"""")
+
+/**
+ * Every region in [source], by id, without the marker lines and dedented to the marker's indent.
+ *
+ * A region is tied to its example by where it stands: inside `Runnable("<id>", ...)`, starting on
+ * the line after that example's lambda opens and ending on the line before it closes, so a marker
+ * moved to another example, or a line of the code left out of the region, fails here.
+ */
 fun runRegions(source: String): Map<String, String> {
     val regions = LinkedHashMap<String, String>()
     val lines = source.lines()
-    val start = Regex("""^(\s*)// run:([a-z]+)\s*$""")
+    val offsets = lines.runningFold(0) { at, line -> at + line.length + 1 }
+    val calls = RUNNABLE_CALL.findAll(source).map { it.range.first to it.groupValues[1] }.toList()
     var index = 0
     while (index < lines.size) {
-        val match = start.find(lines[index])
+        val match = REGION_START.find(lines[index])
         if (match == null) {
             index++
             continue
@@ -52,12 +66,62 @@ fun runRegions(source: String): Map<String, String> {
         val end =
             (index + 1 until lines.size).firstOrNull { lines[it].trim() == "// end run" }
                 ?: error("Runnable.kt: the region run:$id never ends; close it with // end run")
+
+        val at = offsets[index]
+        val call = calls.lastOrNull { it.first < at } ?: error("Runnable.kt: run:$id is in no Runnable(...)")
+        check(call.second == id) { "Runnable.kt: run:$id sits in Runnable(\"${call.second}\", ...)" }
+        val next = calls.firstOrNull { it.first > at }?.first ?: source.length
+        check(offsets[end] < next) { "Runnable.kt: run:$id ends in the next Runnable(...)" }
+        check(lines[index - 1].trimEnd().endsWith("->")) {
+            "Runnable.kt: run:$id does not start where its code does; the line before it must open the lambda"
+        }
+        check(lines.getOrNull(end + 1)?.trim()?.trimEnd(',', ')') == "}") {
+            "Runnable.kt: run:$id does not end where its code does; the line after // end run must close the lambda"
+        }
         check(id !in regions) { "Runnable.kt: two regions are named run:$id" }
+
         regions[id] = lines.subList(index + 1, end).joinToString("\n") { it.removePrefix(indent).trimEnd() }
         index = end + 1
     }
     return regions
 }
+
+/** A fenced block as markdown reads one: its lines, its indent, its info string and its body. */
+private class Fence(
+    val open: Int,
+    val close: Int,
+    val indent: String,
+    val info: String,
+    val body: List<String>,
+)
+
+private val FENCE_OPEN = Regex("""^(\s*)(`{3,}|~{3,})(.*)$""")
+
+/** Every fenced block in [lines], opened by ``` or ~~~ at any indent and closed by a run of the same, as long or longer. */
+private fun fences(lines: List<String>): List<Fence> {
+    val found = mutableListOf<Fence>()
+    var index = 0
+    while (index < lines.size) {
+        val open = FENCE_OPEN.find(lines[index])
+        // A backtick fence's info string may not hold a backtick; then it is inline code, not a fence.
+        if (open == null || (open.groupValues[2][0] == '`' && '`' in open.groupValues[3])) {
+            index++
+            continue
+        }
+        val (indent, run, info) = open.destructured
+        val closing =
+            (index + 1 until lines.size).firstOrNull {
+                val line = lines[it].trim()
+                line.startsWith(run) && line.all { char -> char == run[0] }
+            } ?: lines.size
+        val body = lines.subList(index + 1, closing).map { it.removePrefix(indent) }
+        found += Fence(index, closing, indent, info.trim(), body)
+        index = closing + 1
+    }
+    return found
+}
+
+private fun runIdOf(info: String): String? = info.split(" ").firstOrNull { it.startsWith("run=") }?.removePrefix("run=")
 
 /** A fence that shows a runnable: the id it names, the line it opens on, and its body. */
 data class RunFence(
@@ -66,86 +130,79 @@ data class RunFence(
     val body: String,
 )
 
-private fun runIdOf(info: String): String? = info.split(" ").firstOrNull { it.startsWith("run=") }?.removePrefix("run=")
-
 /** The `run=` fences in a page's text. */
-fun runFences(text: String): List<RunFence> {
-    val lines = text.lines()
-    val fences = mutableListOf<RunFence>()
-    var index = 0
-    while (index < lines.size) {
-        if (!lines[index].startsWith("```")) {
-            index++
-            continue
-        }
-        val info = lines[index].removePrefix("```").trim()
-        val closing = (index + 1 until lines.size).firstOrNull { lines[it].startsWith("```") } ?: break
-        val id = runIdOf(info)
-        if (id != null) fences += RunFence(id, index + 1, lines.subList(index + 1, closing).joinToString("\n"))
-        index = closing + 1
+fun runFences(text: String): List<RunFence> =
+    fences(text.lines()).mapNotNull { fence ->
+        runIdOf(fence.info)?.let { RunFence(it, fence.open + 1, fence.body.joinToString("\n")) }
     }
-    return fences
-}
 
-/**
- * [text] with every `run=` fence's body set to its region, and the problems found on the way.
- *
- * A fence also carries `recorded=` and the [digests] of its panel. Astro caches a rendered page
- * by its markdown, so a panel that changed under a page that did not would never reach it; the
- * digest makes a new recording a change to the page, and the site's build refuses a panel whose
- * digest the page does not name.
- */
+/** [text] with every `run=` fence's body set to its region, and the problems found on the way. */
 fun syncRunFences(
     text: String,
     regions: Map<String, String>,
-    digests: Map<String, String> = emptyMap(),
 ): Pair<String, List<String>> {
     val problems = mutableListOf<String>()
     val lines = text.lines().toMutableList()
-    var index = 0
-    while (index < lines.size) {
-        if (!lines[index].startsWith("```")) {
-            index++
-            continue
-        }
-        val info = lines[index].removePrefix("```").trim()
-        val closing = (index + 1 until lines.size).firstOrNull { lines[it].startsWith("```") } ?: break
-        val id = runIdOf(info)
-        if (id == null) {
-            index = closing + 1
-            continue
-        }
-        if (!info.startsWith("kotlin ")) problems += "line ${index + 1}: a run= fence is Kotlin, and its marker reads '$info'"
-        if (info.split(" ").none { it == "sample=none" }) {
-            problems += "line ${index + 1}: run=$id needs sample=none beside it; the demo compiles the code, not this module"
-        }
+    // From the last, so that a rewritten body does not move the fences still to come.
+    for (fence in fences(lines).reversed()) {
+        val id = runIdOf(fence.info) ?: continue
+        if (fence.info.substringBefore(" ") != "kotlin") problems += "line ${fence.open + 1}: a run= fence is Kotlin, not '${fence.info}'"
         val region = regions[id]
         if (region == null) {
-            problems += "line ${index + 1}: no runnable is named '$id'. Known: ${regions.keys.joinToString()}"
-            index = closing + 1
+            problems += "line ${fence.open + 1}: no runnable is named '$id'. Known: ${regions.keys.joinToString()}"
             continue
         }
-        digests[id]?.let { digest ->
-            val tokens = info.split(" ").filterNot { it.startsWith("recorded=") } + "recorded=$digest"
-            lines[index] = "```" + tokens.joinToString(" ")
-        }
-        val wanted = region.split("\n")
-        repeat(closing - index - 1) { lines.removeAt(index + 1) }
-        lines.addAll(index + 1, wanted)
-        index += wanted.size + 2
+        repeat(fence.close - fence.open - 1) { lines.removeAt(fence.open + 1) }
+        lines.addAll(fence.open + 1, region.split("\n").map { if (it.isEmpty()) it else fence.indent + it })
     }
-    return lines.joinToString("\n") to problems
+    return lines.joinToString("\n") to problems.reversed()
 }
 
-/** The first twelve hex digits of the SHA-256 of [panel], as the site's remark step computes them. */
-fun runDigest(panel: String): String =
-    MessageDigest
-        .getInstance("SHA-256")
-        .digest(panel.toByteArray())
-        .joinToString("") { "%02x".format(it) }
-        .take(12)
+/**
+ * [markup] with [patch] applied as the browser applies it to the element its `#id` selector names:
+ * what a recorded wall shows after the example's own patch. Outer morphs the element into the new
+ * one and replace swaps it, which leave the same markup when the new element shares nothing with it.
+ */
+fun applyPatch(
+    markup: String,
+    patch: PatchElements,
+): String {
+    val id = requireNotNull(patch.selector?.removePrefix("#")) { "a patch the wall can apply names its element by #id" }
+    val open = Regex("""<([a-z][a-z0-9]*)\b[^>]*\bid="${Regex.escape(id)}"[^>]*>""").find(markup) ?: error("no element #$id")
+    val tag = Regex("""<(/?)${open.groupValues[1]}\b[^>]*>""")
+    var depth = 1
+    var after = open.range.last + 1
+    var closeStart = after
+    while (depth > 0) {
+        val next = tag.find(markup, after) ?: error("#$id never closes")
+        depth += if (next.groupValues[1] == "/") -1 else 1
+        closeStart = next.range.first
+        after = next.range.last + 1
+    }
+    val start = open.range.first
+    val inside = open.range.last + 1
+    val new = patch.elements.orEmpty()
+    return when (patch.mode) {
+        ElementPatchMode.OUTER, ElementPatchMode.REPLACE -> markup.replaceRange(start, after, new)
+        ElementPatchMode.INNER -> markup.replaceRange(inside, closeStart, new)
+        ElementPatchMode.PREPEND -> markup.replaceRange(inside, inside, new)
+        ElementPatchMode.APPEND -> markup.replaceRange(closeStart, closeStart, new)
+        ElementPatchMode.BEFORE -> markup.replaceRange(start, start, new)
+        ElementPatchMode.AFTER -> markup.replaceRange(after, after, new)
+        ElementPatchMode.REMOVE -> markup.replaceRange(start, after, "")
+    }
+}
 
-/** The panel after an example's fence: the values, the button, and the recorded output. */
+/** The output the page is built with: the report for the defaults, with any patch the browser applies to it applied. */
+fun recordedOutput(runnable: Runnable<*>): String {
+    val events = runBlocking { recordedEvents(runnable) }
+    val report = (events.first() as PatchElements).elements.orEmpty()
+    return events.drop(1).filterIsInstance<PatchElements>().fold(report, ::applyPatch)
+}
+
+private fun literal(value: Any): String = if (value is Int) value.toString() else JsonPrimitive(value.toString()).toString()
+
+/** The panel after an example's fence: the values, the button, one line of status, and the recorded output. */
 fun runPanel(
     runnable: Runnable<*>,
     recorded: String,
@@ -154,29 +211,42 @@ fun runPanel(
     val state = "\$run.$id"
     // An object of the expression language rather than JSON text, as the site's pages write theirs: keys
     // as names, which the analysis reads as declarations, and each value a JSON literal, which is one there too.
-    val values =
-        runnable.inputs.joinToString(", ") { input ->
-            val value = input.default
-            "${input.name}: " + if (value is Int) value.toString() else JsonPrimitive(value.toString()).toString()
-        }
-    val signals = "{run: {$id: {$values, _said: \"\"}}}"
+    val values = runnable.inputs.joinToString(", ") { "${it.name}: ${literal(it.default)}" }
+    val signals = "{run: {$id: {$values, _said: \"\", _shown: \"recorded\"}}}"
 
-    // The request's own life tells the page whether the service answered: a patch means it did, and an
-    // error status or retries run out mean it did not, so the recorded output stays.
+    // The request's life says which line of status is true. A patch is the service answering. A 4xx
+    // is the service refusing the request, except a 404, which is a service without this route,
+    // as the deployed one is until a release: that and a 5xx or the retries running out are no answer.
     val heard =
-        "evt.detail.el === el && (evt.detail.type === 'datastar-patch-elements' ? ($state._said = 'live') : " +
-            "['error', 'retries-failed'].includes(evt.detail.type) && ($state._said = 'recorded'))"
+        "evt.detail.el === el && (evt.detail.type === 'datastar-patch-elements' ? ($state._said = 'live', $state._shown = 'live') : " +
+            "evt.detail.type === 'error' && /^4/.test(evt.detail.argsRaw.status) && evt.detail.argsRaw.status !== '404' ? " +
+            "($state._said = 'refused') : ['error', 'retries-failed'].includes(evt.detail.type) && ($state._said = 'offline'))"
     val ask =
         "@post('$RUN_SERVICE/run/$id', {filterSignals: {include: /^run\\.$id\\./}, retryInterval: 500, retryMaxCount: 1})"
-    val status =
-        "$state._busy ? 'Running' : $state._said === 'live' ? 'The service answered just now' : 'Recorded when the page was built'"
 
-    return createHTML(prettyPrint = false).div("run") {
+    // One line of status at a time. Each says which output is below it, since after a failure the
+    // inputs may hold values the output was not made with.
+    val lines =
+        listOf(
+            "!$state._busy && $state._said === ''" to null,
+            "$state._busy" to "Running.",
+            "!$state._busy && $state._said === 'live'" to "The service answered just now.",
+            "!$state._busy && $state._said === 'refused' && $state._shown === 'recorded'" to
+                "The service refused the request; below is the recording with the values first shown.",
+            "!$state._busy && $state._said === 'refused' && $state._shown === 'live'" to
+                "The service refused the request; below is its last answer.",
+            "!$state._busy && $state._said === 'offline' && $state._shown === 'recorded'" to
+                "The service did not answer; below is the recording with the values first shown.",
+            "!$state._busy && $state._said === 'offline' && $state._shown === 'live'" to
+                "The service did not answer; below is its last answer.",
+        )
+
+    return createHTML(prettyPrint = false).div("runnable") {
         attributes["data-signals"] = signals
-        div("run__inputs") {
+        div("runnable__inputs") {
             for (given in runnable.inputs) {
                 val field = "run-$id-${given.name}"
-                div("lt-field run__field") {
+                div("lt-field runnable__field") {
                     label("lt-label") {
                         htmlFor = field
                         +given.name
@@ -196,10 +266,16 @@ fun runPanel(
                     } else {
                         input(classes = "lt-input") {
                             this.id = field
+                            val range = given.range
                             if (given.default is Int) {
-                                type = kotlinx.html.InputType.number
+                                type = InputType.number
+                                attributes["step"] = "1"
+                                if (range != null) {
+                                    attributes["min"] = range.first.toString()
+                                    attributes["max"] = range.last.toString()
+                                }
                             } else {
-                                type = kotlinx.html.InputType.text
+                                type = InputType.text
                                 maxLength = RUN_VALUE_MAX.toString()
                             }
                             value = given.default.toString()
@@ -210,28 +286,37 @@ fun runPanel(
                 }
             }
         }
-        div("run__row") {
+        div("runnable__row") {
             button(classes = "lt-button") {
-                type = kotlinx.html.ButtonType.button
+                type = ButtonType.button
                 attributes["data-indicator"] = "run.$id._busy"
                 attributes["data-attr:aria-busy"] = "$state._busy"
                 attributes["data-on:datastar-fetch"] = heard
                 attributes["data-on:click"] = ask
                 +"Run"
             }
-            p("run__status") {
-                attributes["data-text"] = status
-                +"Recorded when the page was built"
+            div("runnable__status") {
+                attributes["aria-live"] = "polite"
+                for ((shown, text) in lines) {
+                    p {
+                        attributes["data-show"] = shown
+                        if (text == null) {
+                            +"Recorded when the page was built, with "
+                            runnable.inputs.forEachIndexed { index, given ->
+                                if (index > 0) +", "
+                                code { +"${given.name} = ${literal(given.default)}" }
+                            }
+                            +"."
+                        } else {
+                            attributes["style"] = "display: none"
+                            +text
+                        }
+                    }
+                }
             }
         }
-        p("run__note") {
-            attributes["data-show"] = "$state._said === 'recorded'"
-            attributes["style"] = "display: none"
-            +"The service did not answer, so this is the result recorded when the page was built."
-        }
-        div("run__out") {
+        div("runnable__out") {
             this.id = "run-$id"
-            attributes["aria-live"] = "polite"
             unsafe { +recorded }
         }
     }
@@ -253,45 +338,32 @@ fun main(args: Array<String>) {
     val stale = mutableListOf<String>()
     val shown = mutableMapOf<String, MutableList<String>>()
 
-    val missing = RUNNABLES.map { it.id }.toSet() - regions.keys
-    for (id in missing) problems += "Runnable.kt: the example $id has no // run:$id region"
-
-    val wanted = RUNNABLES.associate { "${it.id}.html" to runPanel(it, runBlocking { recordedOutput(it) }) + "\n" }
-    val digests = RUNNABLES.associate { it.id to runDigest(wanted.getValue("${it.id}.html")) }
+    for (id in RUNNABLES.map { it.id }.toSet() - regions.keys) problems += "Runnable.kt: the example $id has no // run:$id region"
 
     for (page in pages.walkTopDown().filter { it.extension == "md" }.sortedBy { it.path }) {
         val text = page.readText()
         for (fence in runFences(text)) shown.getOrPut(fence.id) { mutableListOf() } += "${page.name}:${fence.line}"
-        val (synced, found) = syncRunFences(text, regions, digests)
+        val (synced, found) = syncRunFences(text, regions)
         problems += found.map { "${page.name} $it" }
         if (synced != text) {
-            if (failOnChange) {
-                stale += page.name
-            } else {
-                page.writeText(synced)
-            }
+            if (failOnChange) stale += page.name else page.writeText(synced)
         }
     }
 
     for (runnable in RUNNABLES) {
         val where = shown[runnable.id].orEmpty()
-        if (where.isEmpty()) problems += "no page shows the runnable ${runnable.id}; add a ```kotlin sample=none run=${runnable.id} fence"
-        if (where.size >
-            1
-        ) {
-            problems += "the runnable ${runnable.id} is shown twice, at ${where.joinToString()}; its output id must be unique"
+        when {
+            where.isEmpty() -> problems += "no page shows ${runnable.id}; add a ```kotlin run=${runnable.id} fence"
+            where.size > 1 -> problems += "${runnable.id} is shown twice, at ${where.joinToString()}; its output id must be unique"
         }
     }
 
     target.mkdirs()
+    val wanted = RUNNABLES.associate { "${it.id}.html" to runPanel(it, recordedOutput(it)) + "\n" }
     for ((name, panel) in wanted) {
         val file = File(target, name)
         if (!file.exists() || file.readText() != panel) {
-            if (failOnChange) {
-                stale += "generated/run/$name"
-            } else {
-                file.writeText(panel)
-            }
+            if (failOnChange) stale += "generated/run/$name" else file.writeText(panel)
         }
     }
     for (file in target.listFiles().orEmpty().filter { it.name !in wanted }) {

@@ -269,6 +269,9 @@ abstract class ExtractDocSamples : DefaultTask() {
 
                 if (info.substringBefore(" ") != "kotlin") continue
 
+                // A Run example: the demo compiles it, and :docs-samples:applyRunnables holds it to that code.
+                if (info.split(" ").any { it.startsWith("run=") }) continue
+
                 val wire = info.split(" ").firstOrNull { it.startsWith("wire=") }?.removePrefix("wire=")
                 if (wire != null) {
                     val fn = "wire_" + wire.replace('-', '_')
@@ -703,14 +706,18 @@ val applyRunnables =
         dependsOn(tasks.named("compileKotlin"))
         classpath = sourceSets.main.get().runtimeClasspath
         mainClass.set("RunnablesKt")
-        val ci = providers.environmentVariable("CI").map { it.isNotBlank() }.orElse(false).get()
-        args(
-            rootProject.layout.projectDirectory.dir("docs/src/content/docs").asFile.absolutePath,
+        // In CI a stale page or panel fails the build rather than being rewritten, as the transcripts do.
+        val failOnChange =
+            objects.property<Boolean>().value(providers.environmentVariable("CI").map { it.isNotBlank() }.orElse(false))
+        inputs.property("failOnChange", failOnChange)
+        val pages = rootProject.layout.projectDirectory.dir("docs/src/content/docs").asFile.absolutePath
+        val source =
             rootProject.layout.projectDirectory
                 .file("demo/src/main/kotlin/io/github/markusaugust/streamlord/demo/Runnable.kt")
-                .asFile.absolutePath,
-            rootProject.layout.projectDirectory.dir("docs/src/generated/run").asFile.absolutePath,
-            if (ci) "fail" else "write",
+                .asFile.absolutePath
+        val panels = rootProject.layout.projectDirectory.dir("docs/src/generated/run").asFile.absolutePath
+        argumentProviders.add(
+            CommandLineArgumentProvider { listOf(pages, source, panels, if (failOnChange.get()) "fail" else "write") },
         )
         // It edits the pages and the generated folder in place; see ApplyWireTranscripts.
         outputs.upToDateWhen { false }

@@ -368,7 +368,7 @@ public fun Application.live() {
                 call.respondText("No such example", status = HttpStatusCode.NotFound)
                 return@post
             }
-            call.respondDatastar(runnable.answer(call.readSignalsOr(RunSignals()).run).asFlow())
+            call.respondDatastar(runnable.answer(call.readSignalsOr(RunSignals()).run[runnable.id]).asFlow())
         }
 
         get("/search") {

@@ -1,6 +1,8 @@
 package io.github.markusaugust.streamlord.demo
 
 import io.github.markusaugust.streamlord.core.port.driven.decode
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -88,8 +90,8 @@ class SignalsTest {
     @Test
     fun `the Run buttons read their signals`() {
         assertEquals(
-            RunSignals(run = RunInputs(escape = EscapeRun(name = "<b>Merigall</b>"), modes = ModesRun(mode = "remove"))),
-            SIGNALS.decode("""{"run":{"escape":{"name":"<b>Merigall</b>","_said":""},"modes":{"mode":"remove"}}}"""),
+            RunSignals(run = mapOf("escape" to buildJsonObject { put("name", "<b>Merigall</b>") })),
+            SIGNALS.decode("""{"run":{"escape":{"name":"<b>Merigall</b>"}}}"""),
         )
     }
 }

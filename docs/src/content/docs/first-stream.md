@@ -193,10 +193,9 @@ Now `<span data-text="$heads"></span>` anywhere on the page reads 13, and a butt
 `data-show="$heads > 0"` appears. You never wrote a line of JavaScript, and the server never
 learned what the page looks like.
 
-Run it: the button calls the live service; the result below was recorded when the page was
-built. The same two calls, with the text and the count yours to choose:
+The same two calls, with the text and the count yours to choose, run on the live service:
 
-```kotlin sample=none run=feed recorded=9cc0f7cb73ca
+```kotlin run=feed
 patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
     li { +text }
 }

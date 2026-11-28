@@ -1,6 +1,8 @@
+import { readdirSync, readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import type { ShikiConfig } from "astro"
 import { defineConfig } from "astro/config"
+import { loadEnv } from "vite"
 import { rehypeCodeBreaks } from "./src/plugins/rehype-code-breaks.mjs"
 import { rehypeTables } from "./src/plugins/rehype-tables.mjs"
 import { remarkRun } from "./src/plugins/remark-run.mjs"
@@ -8,27 +10,36 @@ import { remarkTabs } from "./src/plugins/remark-tabs.mjs"
 import { serviceUrl } from "./src/service"
 import { datastarLangs, hangingIndent, shikiThemes } from "./src/shiki"
 
-// The Run panels ask the same service the pages do; `astro dev` is the one command run locally.
-const service = serviceUrl(
-  process.env.PUBLIC_SERVICE_URL,
-  process.argv.includes("dev"),
+// The Run panels ask the same service the pages do, read from the same variables; see service.ts.
+const dev = process.argv.includes("dev")
+const env = loadEnv(
+  dev ? "development" : "production",
+  process.cwd(),
+  "PUBLIC_",
+)
+const service = serviceUrl(env.PUBLIC_SERVICE_URL, dev)
+
+/*
+ * The panels' contents, read here and handed to the remark step as an option rather than read by
+ * it. Astro keeps rendered markdown in its content store and clears the store when the config
+ * changes, and the remark options are part of the config: so a new recording reaches the pages
+ * without the page itself changing. A running `astro dev` reads its config once; restart it to
+ * see a panel :docs-samples has rewritten.
+ */
+const panelsDir = fileURLToPath(new URL("./src/generated/run", import.meta.url))
+const panels = Object.fromEntries(
+  readdirSync(panelsDir)
+    .filter((name) => name.endsWith(".html"))
+    .map((name) => [
+      name.slice(0, -".html".length),
+      readFileSync(`${panelsDir}/${name}`, "utf8"),
+    ]),
 )
 
 export default defineConfig({
   site: "https://streamlord.sobernetics.no",
   markdown: {
-    remarkPlugins: [
-      remarkTabs,
-      [
-        remarkRun,
-        {
-          service,
-          panels: fileURLToPath(
-            new URL("./src/generated/run", import.meta.url),
-          ),
-        },
-      ],
-    ],
+    remarkPlugins: [remarkTabs, [remarkRun, { service, panels }]],
     rehypePlugins: [rehypeTables, rehypeCodeBreaks],
     shikiConfig: {
       themes: shikiThemes,

@@ -78,10 +78,9 @@ patchSignals("gorvekHealth" to 80, "draft" to null)
 patchSignals("""{"hero":"Merigall"}""", onlyIfMissing = true)
 ```
 
-Run it: the button calls the live service; the result below was recorded when the page was
-built. The hero is yours to name; the JSON is written for you:
+Name the hero and run it; the JSON is written for you:
 
-```kotlin sample=none run=signals recorded=3c236c6fc0ce
+```kotlin run=signals
 patchSignals("hero" to hero, "gorvekHealth" to 80)
 ```
 
@@ -147,13 +146,9 @@ suspend fun redirect(url: String)
 
 **Use it when** the browser should load another page, as after a login.
 
-```kotlin sample=stream
-redirect("/halls/gorvek")
-```
+Run it with `/halls/gorvek`, and then with a `javascript:` URL:
 
-Try a path such as `/halls/gorvek`, and then a `javascript:` URL:
-
-```kotlin sample=none run=redirect recorded=a8bfac901c8a
+```kotlin run=redirect
 redirect(url)
 ```
 

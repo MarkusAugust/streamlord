@@ -64,10 +64,9 @@ fun welcome(name: String = "Gorvek"): Html =
     interpolate { """<p class="lt-text">Welcome, ${+name}</p>""" }
 ```
 
-Run it: the button calls the live service; the result below was recorded when the page was
-built. Type a name with a tag in it:
+Type a name with a tag in it and run it:
 
-```kotlin sample=none run=escape recorded=063b226b09c9
+```kotlin run=escape
 patchElements(interpolate { """<p class="lt-text">Welcome, ${+name}</p>""" }, selector = "#greeting")
 ```
 
@@ -91,7 +90,7 @@ interpolate { """<p style="${+banner}">Merigall holds the wall</p>""" }
 
 The colour is yours to pick from a list, since a style is a place for your own values:
 
-```kotlin sample=none run=trusted recorded=4c0822735bc4
+```kotlin run=trusted
 val banner = Trusted("color: $color")
 
 patchElements(interpolate { """<p style="${+banner}">Merigall holds the wall</p>""" }, selector = "#banner")

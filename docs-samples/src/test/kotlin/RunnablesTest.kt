@@ -1,85 +1,124 @@
+import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
+import io.github.markusaugust.streamlord.core.domain.PatchElements
 import io.github.markusaugust.streamlord.demo.RUNNABLES
-import io.github.markusaugust.streamlord.demo.recordedOutput
-import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
  * The Run buttons against the code they run: the fence on the page is the region in the demo's
- * Runnable.kt, and the panel the site is built with is the one this build records.
+ * Runnable.kt, the region is the whole of the code its own example runs, and the recorded wall is
+ * the one the browser would show.
  */
 class RunnablesTest {
     private val demoSource = File("../demo/src/main/kotlin/io/github/markusaugust/streamlord/demo/Runnable.kt")
     private val pages = File("../docs/src/content/docs")
-    private val panels = File("../docs/src/generated/run")
 
     @Test
-    fun `a region is the code between its markers, dedented to the marker`() {
+    fun `a region is the whole body of its own example's code, dedented`() {
         val source =
             """
-            |fun x() {
+            |Runnable("gate", Gate(), Gate.serializer(), Shows.BLOCK) { (name) ->
             |    // run:gate
             |    patchElements(selector = "#gate") {
-            |        p { +"Merigall" }
+            |        p { +name }
             |    }
             |
             |    // end run
-            |}
+            |},
             """.trimMargin()
 
         assertEquals(
-            mapOf("gate" to "patchElements(selector = \"#gate\") {\n    p { +\"Merigall\" }\n}\n"),
+            mapOf("gate" to "patchElements(selector = \"#gate\") {\n    p { +name }\n}\n"),
             runRegions(source),
         )
     }
 
     @Test
-    fun `a fence that differs from its region is rewritten, and one with an unknown id is a problem`() {
+    fun `two examples' markers swapped fail, though each region still has a name`() {
+        val source = demoSource.readText()
+        val swapped =
+            source
+                .replace("// run:escape", "// run:SWAP")
+                .replace("// run:signals", "// run:escape")
+                .replace("// run:SWAP", "// run:signals")
+
+        val failure = assertFailsWith<IllegalStateException> { runRegions(swapped) }
+        assertTrue(failure.message!!.contains("run:signals sits in Runnable(\"escape\""), failure.message)
+    }
+
+    @Test
+    fun `a line of the example outside its region fails`() {
+        val source =
+            """
+            |Runnable("gate", Gate(), Gate.serializer(), Shows.BLOCK) { (name) ->
+            |    val hidden = name.uppercase()
+            |    // run:gate
+            |    patchElements(selector = "#gate") { p { +hidden } }
+            |    // end run
+            |},
+            """.trimMargin()
+
+        val failure = assertFailsWith<IllegalStateException> { runRegions(source) }
+        assertTrue(failure.message!!.contains("run:gate does not start where its code does"), failure.message)
+    }
+
+    @Test
+    fun `a region outside every example fails`() {
+        val source = "// run:loose\nx()\n// end run\n"
+
+        val failure = assertFailsWith<IllegalStateException> { runRegions(source) }
+        assertTrue(failure.message!!.contains("run:loose is in no Runnable"), failure.message)
+    }
+
+    @Test
+    fun `fences are found as markdown finds them, indented or with tildes`() {
         val page =
             """
             |Text.
             |
-            |```kotlin sample=none run=gate
-            |patchElements(selector = "#old")
-            |```
+            |  ```kotlin run=gate
+            |  old()
+            |  ```
             |
-            |```kotlin sample=none run=nowhere
-            |x()
+            |~~~kotlin run=wall
             |```
+            |still inside
+            |~~~
             |
-            |```kotlin sample=stream
+            |````kotlin sample=stream
             |untouched()
-            |```
+            |````
             """.trimMargin()
 
-        val (synced, problems) = syncRunFences(page, mapOf("gate" to "a()\nb()"), mapOf("gate" to "0123456789ab"))
+        assertEquals(listOf("gate", "wall"), runFences(page).map { it.id })
 
-        assertTrue(synced.contains("```kotlin sample=none run=gate recorded=0123456789ab\na()\nb()\n```"), synced)
-        assertTrue(synced.contains("```kotlin sample=none run=nowhere\nx()\n```"), synced)
+        val (synced, problems) = syncRunFences(page, mapOf("gate" to "a()\nb()", "wall" to "c()"))
+
+        assertEquals(emptyList(), problems)
+        assertTrue(synced.contains("  ```kotlin run=gate\n  a()\n  b()\n  ```"), synced)
+        assertTrue(synced.contains("~~~kotlin run=wall\nc()\n~~~"), synced)
         assertTrue(synced.contains("untouched()"), synced)
-        assertEquals(1, problems.size, problems.toString())
-        assertTrue(problems.single().contains("no runnable is named 'nowhere'"), problems.single())
     }
 
     @Test
-    fun `a run fence must say sample=none`() {
-        val (_, problems) = syncRunFences("```kotlin run=gate\na()\n```", mapOf("gate" to "a()"))
+    fun `a fence naming an example that does not exist is a problem`() {
+        val (_, problems) = syncRunFences("```kotlin run=nowhere\nx()\n```", mapOf("gate" to "a()"))
 
-        assertTrue(problems.single().contains("needs sample=none"), problems.toString())
+        assertTrue(problems.single().contains("no runnable is named 'nowhere'"), problems.toString())
     }
 
     @Test
     fun `every fence on the pages is its region, and every example is shown once`() {
         val regions = runRegions(demoSource.readText())
         assertEquals(RUNNABLES.map { it.id }.toSet(), regions.keys)
-        val digests = RUNNABLES.associate { it.id to runDigest(runPanel(it, runBlocking { recordedOutput(it) }) + "\n") }
 
         val shown = mutableMapOf<String, Int>()
         for (page in pages.walkTopDown().filter { it.extension == "md" }) {
             val text = page.readText()
-            val (synced, problems) = syncRunFences(text, regions, digests)
+            val (synced, problems) = syncRunFences(text, regions)
             assertEquals(emptyList(), problems, page.name)
             assertEquals(text, synced, "${page.name} shows a Run example that is not the demo's code")
             for (fence in runFences(text)) shown[fence.id] = (shown[fence.id] ?: 0) + 1
@@ -88,23 +127,33 @@ class RunnablesTest {
     }
 
     @Test
-    fun `the panels the site is built with are the ones recorded now`() {
-        for (runnable in RUNNABLES) {
-            val panel = runPanel(runnable, runBlocking { recordedOutput(runnable) }) + "\n"
-            assertEquals(panel, File(panels, "${runnable.id}.html").readText(), "generated/run/${runnable.id}.html is stale")
-        }
-        assertEquals(RUNNABLES.map { "${it.id}.html" }.toSet(), panels.list().orEmpty().toSet())
+    fun `the recorded wall is the patch applied as the browser applies each mode`() {
+        val wall = """<div id="wall"><p>a</p><p class="s" id="stone">The stone</p><p>b</p></div>"""
+        val new = "<p>M</p>"
+
+        fun after(mode: ElementPatchMode) =
+            applyPatch(
+                wall,
+                if (mode == ElementPatchMode.REMOVE) PatchElements.remove("#stone") else PatchElements(new, "#stone", mode),
+            )
+
+        val stone = """<p class="s" id="stone">The stone</p>"""
+        assertEquals(wall.replace(stone, new), after(ElementPatchMode.OUTER))
+        assertEquals(wall.replace(stone, new), after(ElementPatchMode.REPLACE))
+        assertEquals(wall.replace("The stone", new), after(ElementPatchMode.INNER))
+        assertEquals(wall.replace(">The stone", ">${new}The stone"), after(ElementPatchMode.PREPEND))
+        assertEquals(wall.replace("The stone<", "The stone$new<"), after(ElementPatchMode.APPEND))
+        assertEquals(wall.replace(stone, new + stone), after(ElementPatchMode.BEFORE))
+        assertEquals(wall.replace(stone, stone + new), after(ElementPatchMode.AFTER))
+        assertEquals(wall.replace(stone, ""), after(ElementPatchMode.REMOVE))
     }
 
     @Test
-    fun `a panel is the same every time, namespaced, and asks for its own signals only`() {
+    fun `a panel asks for its own signals only, and binds each input under its id`() {
         for (runnable in RUNNABLES) {
             val id = runnable.id
-            val recorded = runBlocking { recordedOutput(runnable) }
-            val panel = runPanel(runnable, recorded)
+            val panel = runPanel(runnable, "")
 
-            assertEquals(panel, runPanel(runnable, runBlocking { recordedOutput(runnable) }))
-            assertTrue(panel.contains("""id="run-$id" aria-live="polite">$recorded</div>"""), panel)
             assertTrue(panel.contains("@post('__SERVICE__/run/$id', {filterSignals: {include: /^run\\.$id\\./}"), panel)
             assertTrue(panel.contains("data-signals=\"{run: {$id: {"), panel)
             for (input in runnable.inputs) assertTrue(panel.contains("""data-bind="run.$id.${input.name}""""), panel)
