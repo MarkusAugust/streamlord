@@ -47,9 +47,9 @@ Needs `ktor-server-test-host` and `streamlord-test` in `testImplementation`. A m
 test cannot see, such as an interpolated signal in markup, is caught by
 [the analysis](/analysis/) in CI, which reads your sources instead of your responses.
 
-### An exception in the stream does not fail the test on Ktor 3.6.0
+### An exception in the stream does not fail the test
 
-When the block given to `respondDatastar` throws, the test host answers 200 with the events sent
+When the block given to `respondDatastar` throws, Ktor's test host (3.6.0 and 3.6.1) answers 200 with the events sent
 before the exception, and the exception reaches neither your route nor the test. A real server
 passes it on and logs it. Make the handler above crash between its two events, and
 `assertPatchElements` still passes; `assertSignal("heads", 13)` is what fails, because the signal
@@ -58,7 +58,7 @@ never came. So assert the last event you expect as well, or the whole stream wit
 
 ### Keep a streamed test response under 1 MiB on Ktor 3.6.0
 
-The test host in Ktor 3.6.0 hangs on a streamed response of 1 MiB or more, and the test fails
+The test host in Ktor 3.6.0 hangs on a streamed response of 1 MiB or more (3.6.1 no longer does), and the test fails
 after a minute with `UncompletedCoroutinesError`. Streamed means `respondBytesWriter`,
 `respondTextWriter`, and so `respondDatastar`; a plain `respondText` is not affected, and neither
 is a real server. It is a Ktor bug, [KTOR-9968](https://youtrack.jetbrains.com/issue/KTOR-9968).
