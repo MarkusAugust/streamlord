@@ -3,6 +3,10 @@ title: "Ktor"
 description: "respondDatastar, readSignals, and the plugin that wires them together."
 ---
 
+> *That it flows when I say flow. That it stops when I say stop.*
+>
+> Gorvek of Bonereach
+
 Ktor is the Sword. The adapter is two plugins and a set of extension functions on
 `ApplicationCall` that answer and read, listed with their signatures in [SDK calls](/sdk-calls/).
 It brings no Ktor version of its own: Ktor is `compileOnly`, so you stay on whatever you had, from

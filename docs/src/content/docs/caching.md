@@ -3,24 +3,15 @@ title: "Cache a plain answer"
 description: "Answer a table as plain HTML with an ETag, and the browser keeps it and asks before it uses it again."
 ---
 
+> *What I have taken, I keep. What I keep, I do not carry up the hill twice.*
+>
+> Gorvek of Bonereach
+
 A stream is not cached: every stream Streamlord builds carries `Cache-Control: no-cache`. An
 answer that stays the same until your data changes, such as a page of a table, goes out as one
 `text/html` body instead, `respondElements` in Ktor and `datastarElements` in Spring, and the
 browser caches it like any other response. Streamlord sets no cache header on it. These are the
 ones to set. The [live page](/live/#caching) runs it against the deployed service.
-
-## What caching saves
-
-| Headers on the answer             | Reaches your server       | Builds the table          | Sends the table           | Always current |
-| --------------------------------- | ------------------------- | ------------------------- | ------------------------- | -------------- |
-| none                              | every time                | every time                | every time                | yes            |
-| `no-cache` and an ETag            | every time                | only when it changed      | only when it changed      | yes            |
-| `private, max-age`                | not until it runs out     | not until it runs out     | not until it runs out     | no             |
-| `public, max-age`, behind a CDN   | once per max-age, for all | once per max-age, for all | once per max-age, for all | no             |
-
-An ETag does not spare the server the request. It spares it the work: reading the rows, writing the
-markup and sending what it wrote. Only `max-age` keeps requests from reaching the server at all,
-and it pays for that in data that can be out of date; see [ETag or max-age](#etag-or-max-age).
 
 ## What goes over the wire
 
@@ -181,6 +172,19 @@ class OrderFluxController(
 ```
 
 The same shape on the exchange: the header first, then the check.
+
+## What caching saves
+
+| Headers on the answer             | Reaches your server       | Builds the table          | Sends the table           | Always current |
+| --------------------------------- | ------------------------- | ------------------------- | ------------------------- | -------------- |
+| none                              | every time                | every time                | every time                | yes            |
+| `no-cache` and an ETag            | every time                | only when it changed      | only when it changed      | yes            |
+| `private, max-age`                | not until it runs out     | not until it runs out     | not until it runs out     | no             |
+| `public, max-age`, behind a CDN   | once per max-age, for all | once per max-age, for all | once per max-age, for all | no             |
+
+An ETag does not spare the server the request. It spares it the work: reading the rows, writing the
+markup and sending what it wrote. Only `max-age` keeps requests from reaching the server at all,
+and it pays for that in data that can be out of date; see [ETag or max-age](#etag-or-max-age).
 
 ## ETag or max-age
 

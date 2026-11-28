@@ -3,6 +3,9 @@ title: "Security checklist"
 description: "What to map, set and sanitise so that a Streamlord application holds up against what the browser sends."
 ---
 
+> *Enterprise is a siege. I have watched the Greycloaks take a village with a single open gate;
+> Streamlord leaves none.*
+
 Every byte from the browser is untrusted. Streamlord guards the protocol for you: it refuses a
 selector or event id that could forge a frame, escapes script bodies and JSON, and caps incoming
 signals. What is left is a short list of things only you can do. Why each guard exists, and the

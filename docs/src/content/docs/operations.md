@@ -3,6 +3,10 @@ title: "Streams in production"
 description: "What a long-lived stream needs before it goes to production: reconnects, heartbeats, compression, proxies, threads and deploys."
 ---
 
+> *A stream that stops when no one is watching was never a stream. It was a message.*
+>
+> Gorvek of Bonereach
+
 A stream that stays open meets things a request never does: a hidden tab, a dropped connection,
 an idle proxy, a deploy. Datastar's documentation does not describe what its client does about
 them, so these are read from the Datastar 1.0.5 client source and measured. The proof and the
