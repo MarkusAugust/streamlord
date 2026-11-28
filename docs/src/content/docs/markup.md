@@ -157,7 +157,7 @@ inside `interpolate { }` and put `+` in front of the value:
 fun greeting(name: String): Html = interpolate { "<p>Gorvek greets ${+name}</p>" }
 ```
 
-[When Trusted is needed](/values/#markup-you-built-yourself) explains what `interpolate` does with it.
+[Values from outside](/values/#markup-you-built-yourself) explains what `interpolate` does with it.
 
 ## A template
 

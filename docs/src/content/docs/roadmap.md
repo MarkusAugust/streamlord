@@ -22,10 +22,10 @@ that adds it.
 | 3 | [Values from outside, in the DSL](#values-from-outside-in-the-dsl) | keep request data out of expression attributes |
 | 4 | [A compiler plugin for values without their `+`](#a-compiler-plugin-for-unmarked-values) | the strict test, IntelliJ, and `Html` for markup you built |
 | 5 | [New names for the kotlinx.html modules](#new-names-for-the-kotlinxhtml-modules) | nothing |
-| 6 | [The front page](#the-front-page) | read [Strings](/markup/#a-string) and [The analysis](/editors/#check-the-same-in-ci) |
+| 6 | [The front page](#the-front-page) | read [Write markup](/markup/#a-string) and [The analysis](/editors/#check-the-same-in-ci) |
 | 7 | [Values from outside, in templates](#values-from-outside-in-templates) | keep the tag out of expression attributes |
 | 8 | [Replay in the Stream Inspector](#replay-in-the-stream-inspector) | watch it arrive live |
-| 9 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the notes on [Why interpolate refuses a value](/values/#where-escaping-is-not-enough) |
+| 9 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the notes on [Values from outside](/values/#where-escaping-is-not-enough) |
 | 10 | [Starter templates](#starter-templates) | copy the `demo` module |
 
 The order is the order of the work, and nothing has a date.
@@ -247,14 +247,14 @@ Planned: the CI panel shows [the one-line check](#the-check-for-your-build-in-on
 block form gets a place of its own, both as code that was compiled the morning the page was built,
 like the rest of it.
 
-**Until then:** [Strings](/values/#markup-you-built-yourself) has the block form, and
+**Until then:** [Values from outside](/values/#markup-you-built-yourself) has the block form, and
 [The analysis](/editors/#check-the-same-in-ci) has the test.
 
 ## Values from outside, in templates
 
 A template has the DSL's gap in another shape. `data-text="'{{ name }}'"` looks like a safe way to
 show a value and is code injection, as
-[Render markup from templates](/markup/#a-template) measures, and the editors say
+[Write markup](/markup/#a-template) measures, and the editors say
 nothing about it: the analysis declines to judge a value that holds template syntax, since it
 cannot know what the engine will put there.
 
@@ -302,7 +302,7 @@ takes the strictest. The editors read Kotlin as text. Each has places where it m
 than the browser or the compiler would:
 
 - Inside a `<select>` the browser drops start tags such as `<title>` or `<style>` that the reading
-  still takes as the start of text, as [Why interpolate refuses a value](/values/#where-escaping-is-not-enough) says. Markup you write can do this,
+  still takes as the start of text, as [Values from outside](/values/#where-escaping-is-not-enough) says. Markup you write can do this,
   never a value.
 - The browser's tree builder has rules past its tokenizer, for elements that close others or are
   dropped where they stand. The reading follows some of them, and which it misses has not been

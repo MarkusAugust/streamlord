@@ -370,4 +370,4 @@ after its async timeout, which is 30 seconds on Tomcat.
 
 - [Read and write signals](/signals/) shows how the server reads what the user types.
 - [Test an endpoint](/testing/) tests this route without a browser.
-- [Set up the editors](/editors/) catches mistakes in your Datastar code as you type.
+- [Editors and CI](/editors/) catches mistakes in your Datastar code as you type.

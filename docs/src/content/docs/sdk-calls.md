@@ -543,8 +543,8 @@ class OpenFluxController(private val streamlord: Streamlord) {
 
 **Fails when** `heartbeat` is not positive or the response was already sent; on Ktor, read
 signals before opening, since a failed read inside the block cuts the stream. **More:**
-[Ktor](/ktor/#read-first-then-answer), [Spring WebMVC](/spring/#answer-with-a-stream),
-[Spring WebFlux](/spring/#webflux).
+[Ktor](/ktor/#read-first-then-answer), [Spring](/spring/#answer-with-a-stream),
+[Spring](/spring/#webflux).
 
 ## One-shot answers
 
@@ -714,7 +714,7 @@ class BareFluxController(private val streamlord: Streamlord) {
 ```
 
 **Watch out:** a bare flow gets the content type and none of the headers that keep a proxy from
-holding events back. **More:** [Spring WebFlux](/spring/#webflux).
+holding events back. **More:** [Spring](/spring/#webflux).
 
 ### toResponseEntity
 

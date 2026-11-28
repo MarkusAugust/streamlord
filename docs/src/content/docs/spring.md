@@ -23,9 +23,9 @@ is enough.
 The same constructor takes the settings:
 
 - `heartbeat`, a keep-alive sent on a stream that has been quiet this long, 30 seconds unless you
-  set it: [Streams in production](/operations/#heartbeats).
+  set it: [Production](/operations/#heartbeats).
 - `compress`, to gzip streams for a browser that accepts it:
-  [Streams in production](/operations/#compression).
+  [Production](/operations/#compression).
 - `maxSignalsSize`, the most signals a request may send, 1 MiB unless you set it.
 - `guardElements`, off unless you turn it on, which checks every piece of HTML before it is sent:
   [the guard](/values/#the-guard).

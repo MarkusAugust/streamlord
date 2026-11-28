@@ -25,9 +25,9 @@ Its settings:
 
 - `codec`, to read signals into a data class or send one: [Read and write signals](/signals/#with-a-codec).
 - `heartbeat`, a keep-alive sent on a stream that has been quiet this long, 30 seconds unless you
-  set it: [Streams in production](/operations/#heartbeats).
+  set it: [Production](/operations/#heartbeats).
 - `compress`, to gzip streams for a browser that accepts it:
-  [Streams in production](/operations/#compression).
+  [Production](/operations/#compression).
 - `maxSignalsSize`, the most signals a request may send, 1 MiB unless you set it.
 - `requireJsonContentType`, on unless you turn it off, which refuses signals in a body not
   declared as JSON: [Security checklist](/security/#forms-from-other-sites).

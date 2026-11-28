@@ -10,7 +10,7 @@ Each warning, error and hint from the editors carries a code in brackets, such a
 
 A *mark* is a `+` in front of a value inside `interpolate { }`, as in `${+name}`. It marks
 where a value goes; `interpolate` then escapes it, refuses it, or writes it as markup, by its kind
-and where it lands. See [Strings](/values/#markup-you-built-yourself).
+and where it lands. See [Values from outside](/values/#markup-you-built-yourself).
 
 The five you will meet most: [`unescaped-interpolation`](#unescaped-interpolation),
 [`kotlin-interpolation`](#kotlin-interpolation), [`interpolate-template`](#interpolate-template),
@@ -38,7 +38,7 @@ Quick fix: write the string as `interpolate { }` with a `+` mark, or wrap HTML y
 interpolate { "<p>${+name}</p>" }
 ```
 
-More: [Strings](/values/#markup-you-built-yourself).
+More: [Values from outside](/values/#markup-you-built-yourself).
 
 ### `kotlin-interpolation`
 
@@ -57,7 +57,7 @@ dataText("$count")
 dataText(signal("count"))
 ```
 
-More: [Avoid the $ trap](/values/#the-dollar-trap) and [Datastar
+More: [The dollar trap](/values/#the-dollar-trap) and [Datastar
 expressions](https://data-star.dev/guide/datastar_expressions).
 
 ### `interpolate-template`
@@ -80,7 +80,7 @@ interpolate("<p>$name</p>")
 interpolate("<p>%s</p>", name)
 ```
 
-More: [Strings](/values/#markup-you-built-yourself).
+More: [Values from outside](/values/#markup-you-built-yourself).
 
 ### `unsafe-interpolation`
 
@@ -104,7 +104,7 @@ Quick fix: start a URL with `/`, `#` or `https://`, mark the value with `+`, quo
 interpolate { "<a href=\"${+link}\">Merigall</a>" }
 ```
 
-More: [Strings](/values/#markup-you-built-yourself).
+More: [Values from outside](/values/#markup-you-built-yourself).
 
 ### `interpolate-placeholders`
 
@@ -127,7 +127,7 @@ interpolate("<p>%s %s</p>", name)
 interpolate("<p>%s %s</p>", name, name)
 ```
 
-More: [Strings](/values/#markup-you-built-yourself).
+More: [Values from outside](/values/#markup-you-built-yourself).
 
 ## Expressions
 
@@ -166,7 +166,7 @@ dataShow("")
 dataShow(signal("open"))
 ```
 
-More: [Datastar: data-show](https://data-star.dev/reference/attributes#data-show) and [Avoid the $ trap](/values/#the-dollar-trap).
+More: [Datastar: data-show](https://data-star.dev/reference/attributes#data-show) and [The dollar trap](/values/#the-dollar-trap).
 
 ### `one-value`
 
@@ -240,7 +240,7 @@ Quick fix: remove an extra `$`.
 <p data-text="$year"></p>
 ```
 
-More: [Casing](/signals/#names) and [Datastar
+More: [Read and write signals](/signals/#names) and [Datastar
 expressions](https://data-star.dev/guide/datastar_expressions).
 
 ### `signal-kebab`
@@ -258,7 +258,7 @@ Quick fix: write the camel-case signal, or add spaces for a subtraction.
 <p data-text="$total - 1"></p>
 ```
 
-More: [Casing](/signals/#names) and [Datastar
+More: [Read and write signals](/signals/#names) and [Datastar
 signals](https://data-star.dev/guide/reactive_signals).
 
 ### `scope-name`
@@ -419,7 +419,7 @@ nearest.
 <div data-on:datastar-fetch="evt.detail.type == 'finished' && ($busy = false)"></div>
 ```
 
-More: [Loading indicators](/live-views/#show-that-a-request-is-running) and [Datastar:
+More: [Live views and loading indicators](/live-views/#show-that-a-request-is-running) and [Datastar:
 data-on](https://data-star.dev/reference/attributes#data-on).
 
 ### `filter-pattern`
@@ -726,7 +726,7 @@ Quick fix: none.
 <button data-indicator:busy data-on:click="@get('/rides')"></button>
 ```
 
-More: [Loading indicators](/live-views/#show-that-a-request-is-running) and [Datastar:
+More: [Live views and loading indicators](/live-views/#show-that-a-request-is-running) and [Datastar:
 data-indicator](https://data-star.dev/reference/attributes#data-indicator).
 
 ### `indicator-order`
@@ -745,7 +745,7 @@ Quick fix: move the indicator before it.
 <div data-indicator:busy data-init="@get('/rides')"></div>
 ```
 
-More: [Loading indicators](/live-views/#show-that-a-request-is-running) and [Datastar:
+More: [Live views and loading indicators](/live-views/#show-that-a-request-is-running) and [Datastar:
 data-indicator](https://data-star.dev/reference/attributes#data-indicator).
 
 ## Signals and keys
@@ -765,7 +765,7 @@ Quick fix: change to a name Datastar can reach.
 <input data-bind="user">
 ```
 
-More: [Casing](/signals/#names) and [Datastar:
+More: [Read and write signals](/signals/#names) and [Datastar:
 data-bind](https://data-star.dev/reference/attributes#data-bind).
 
 ### `signal-null`
@@ -784,7 +784,7 @@ dataSignals("selected" to null)
 dataSignals("selected" to "")
 ```
 
-More: [Signals in depth](/signals/#with-a-codec) and [Datastar:
+More: [Read and write signals](/signals/#with-a-codec) and [Datastar:
 data-signals](https://data-star.dev/reference/attributes#data-signals).
 
 ### `unknown-signal`
@@ -845,7 +845,7 @@ Quick fix: write the kebab-case key with its `__case`, or use the object form.
 ```
 
 More: [Datastar: casing](https://data-star.dev/reference/attributes#attribute-casing) and
-[Casing](/signals/#names).
+[Read and write signals](/signals/#names).
 
 ### `key-case-wire`
 
@@ -864,7 +864,7 @@ dataOn("keyDown", "x()")
 dataOn("keydown", "x()")
 ```
 
-More: [Casing](/signals/#names) and [Datastar:
+More: [Read and write signals](/signals/#names) and [Datastar:
 casing](https://data-star.dev/reference/attributes#attribute-casing).
 
 ### `signal-name-hyphen`
@@ -883,7 +883,7 @@ dataSignals("first-name" to "")
 dataSignals("firstName" to "")
 ```
 
-More: [Casing](/signals/#names) and [Datastar:
+More: [Read and write signals](/signals/#names) and [Datastar:
 data-signals](https://data-star.dev/reference/attributes#data-signals).
 
 ### `attribute-name-case`
@@ -902,7 +902,7 @@ dataAttr("strokeWidth", "2")
 dataAttr("stroke-width", "2")
 ```
 
-More: [Casing](/signals/#names) and [Datastar:
+More: [Read and write signals](/signals/#names) and [Datastar:
 data-attr](https://data-star.dev/reference/attributes#data-attr).
 
 ### `key-refused`
@@ -922,7 +922,7 @@ dataClass("isOpen_", "true")
 dataClass("is-open", "true")
 ```
 
-More: [Casing](/signals/#names) and [Datastar:
+More: [Read and write signals](/signals/#names) and [Datastar:
 data-class](https://data-star.dev/reference/attributes#data-class).
 
 ## Content security policy
