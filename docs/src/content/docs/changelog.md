@@ -316,7 +316,7 @@ shows it.
 before it threw go out first. Tomcat and Jetty ended such a stream as if it had finished, and now
 cut it as CIO and Netty do. On Ktor's servlet engine, Streamlord throws a stream's failure only
 once the engine's response writer has finished. Catch inside the block what the page should show;
-[Ktor](/ktor-in-depth/#how-a-failed-stream-ends) says which engines are cut and shows how to end a
+[Ktor](/ktor/#when-the-block-fails) says which engines are cut and shows how to end a
 `respondBytesWriter` of your own.
 
 **`StreamlordExceptionHandler` takes the exception in its handlers.** Only if you call

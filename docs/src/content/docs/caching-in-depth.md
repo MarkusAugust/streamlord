@@ -65,9 +65,9 @@ before, and the cache works as before, since it keys on the URL with the signals
 
 ## Ktor entity tags
 
-`Orders` stands for your repository: `version(page)` is the cheap question, `page(page)` the
-expensive one, and `orderTable` builds the markup. Both headers are set before the check, so the
-`304` carries them too. `EntityTagVersion` comes with Ktor itself, in `ktor-http`, from Ktor 3.0,
+In the Ktor sample on [the guide](/caching/#set-the-headers-on-each-adapter), `Orders` stands for
+your repository: `version(page)` is the cheap question, `page(page)` the expensive one, and
+`orderTable` builds the markup. Both headers are set before the check, so the `304` carries them too. `EntityTagVersion` comes with Ktor itself, in `ktor-http`, from Ktor 3.0,
 and its `check` compares tags the way the RFC asks: it takes a weak tag, `W/"…"`, which promises
 the same content but not the same bytes, and a list of several. It answers `If-None-Match: *` with
 the table, where the RFC asks for a `304`, but no browser sends that. A header it cannot read,

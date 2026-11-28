@@ -111,7 +111,7 @@ early comment.
 
 Thirty seconds sits under the idle timeout of most proxies, but a proxy that closes after exactly
 thirty silent seconds races it. Set the interval below your proxy's, once, or turn it off with
-`null`:
+`null`, as [the guide](/operations/#heartbeats) shows.
 
 On Spring it is a parameter of the bean you already declare,
 `Streamlord(codec = JacksonSignalsCodec(mapper), heartbeat = 15.seconds)`.
@@ -253,7 +253,7 @@ Streamlord sets two headers on every stream it opens, which is `respondDatastar`
 `Connection: keep-alive` is added **only for HTTP/1.1**, because the header is forbidden over
 HTTP/2 and the specification says as much. Ktor reads the request's protocol version by itself.
 The servlet adapter reads it from the request you hand it, or else from the one Spring MVC is
-handling for that response:
+handling for that response; the WebMVC sample on [the guide](/operations/#through-the-proxy) passes it.
 
 With neither, the header is left out: outside a request Spring MVC is handling, and in a
 `suspend` controller after it has suspended, since Spring's request holder does not follow it to
