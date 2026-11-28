@@ -87,7 +87,8 @@ All notable changes to Streamlord are recorded here. The format follows
   or an element open, since core escapes it there as it reads it. A literal in a template of its
   format, `${"<i>"}`, counts as the markup it writes, and a list joined with literals,
   `listOf(+name).joinToString("", "<script>", "</script>")`, as the string it gives, each mark
-  where it lands (#374). A mark of an outer block written in a block inside it is an error, with
+  where it lands, literals among its elements too, `listOf("<script>", +name, "</script>")`
+  (#374). A mark of an outer block written in a block inside it is an error, with
   the value marked in that block as its fix, and a warning where the inner block is a lambda kept
   for later. Where the value is joined with `+` or is an element of a list, the fix marks it
   `+name`, as the fix for a value of the block's own does, where it wrote `${+name}` into code, and
