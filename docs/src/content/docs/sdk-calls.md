@@ -500,8 +500,8 @@ fun Flow<DatastarEvent>.asDatastarResponse(
 ): ResponseEntity<Flow<ServerSentEvent<String>>>
 ```
 
-**Use it when** a route answers with SSE events, one or a long run of them. Ktor and WebMVC give
-you a stream to call; WebFlux takes a flow of events.
+**Use it when** a route answers with events. Ktor and WebMVC give you a stream; WebFlux takes a
+flow.
 
 ```kotlin tab="Ktor" group=open label="Framework" sample=ktor-routing
 get("/gate") {
@@ -532,10 +532,8 @@ class OpenFluxController(private val streamlord: Streamlord) {
 }
 ```
 
-**Fails when** `heartbeat` is not positive, the response was already sent, or `datastarStream`
-gets `timeout` or `executor` with no request Spring is handling. On Ktor, read signals before
-opening: a read that fails inside the block cuts the stream, where before it a status is sent.
-`asDatastarResponse` also works on WebMVC, with no heartbeat, gzip or `authorisation`. **More:**
+**Fails when** `heartbeat` is not positive or the response was already sent; on Ktor, read
+signals before opening, since a failed read inside the block cuts the stream. **More:**
 [Ktor](/ktor/#one-shot-streams), [Spring WebMVC](/spring-webmvc/#streaming-from-a-controller),
 [Spring WebFlux](/spring-webflux/).
 
