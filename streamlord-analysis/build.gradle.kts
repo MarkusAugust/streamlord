@@ -167,6 +167,7 @@ tasks.withType<Test>().configureEach {
     inputs.dir(root.dir("conformance/client")).withPropertyName("clientFixtures").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(root.dir("conformance/dsl")).withPropertyName("dslFixtures").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(root.dir("conformance/dom")).withPropertyName("domFixtures").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(root.file("docs/src/content/docs/messages.md")).withPropertyName("messagesPage")
     // `-PrecordVerdicts=true` has VerdictDigestTest write test/fixtures/verdicts.txt anew instead of comparing with it.
     providers.gradleProperty("recordVerdicts").orNull?.let { systemProperty("streamlord.record", it) }
 }

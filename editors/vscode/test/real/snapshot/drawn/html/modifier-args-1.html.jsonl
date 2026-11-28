@@ -1,5 +1,5 @@
 {"what":"file","language":"html"}
-{"what":"diagnostic","code":"modifier-args","link":"https://data-star.dev/reference/attributes#data-on","message":"Datastar reads __debounce.5x as 5 ms. Write __debounce.5ms.","range":"1:23-1:34","severity":"Warning","source":"streamlord"}
+{"what":"diagnostic","code":"modifier-args","link":"https://streamlord.sobernetics.no/messages/#modifier-args","message":"Datastar reads __debounce.5x as 5 ms. Write __debounce.5ms.","range":"1:23-1:34","severity":"Warning","source":"streamlord"}
 {"what":"action","at":"1:1-2:1","n":0,"after":"<input data-on:input__debounce.5ms=\"$a = 1\">\n","edits":[{"file":"drawn/html/modifier-args-1.html","range":"1:31-1:34","text":".5ms"}],"kind":"quickfix","preferred":true,"title":"Change to __debounce.5ms"}
 {"what":"action","at":"1:23-1:34","n":0,"after":"<input data-on:input__debounce.5ms=\"$a = 1\">\n","edits":[{"file":"drawn/html/modifier-args-1.html","range":"1:31-1:34","text":".5ms"}],"kind":"quickfix","preferred":true,"title":"Change to __debounce.5ms"}
 {"what":"hover","at":"1:2-1:7","answers":[{"contents":[{"value":"01ba790ba8f1"}],"range":"1:2-1:7"}]}

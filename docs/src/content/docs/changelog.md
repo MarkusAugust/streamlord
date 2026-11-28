@@ -150,11 +150,11 @@ wrap the whole URL you chose, or put the host in the literal. Nor does a `Truste
 attribute name: the values beside it are judged where its text puts them, so a value after
 `<%s>` with `Trusted("script")`, or in `%s="%s"` with `Trusted("onclick")`, throws. Write such
 names in the literal, or wrap the whole of what you chose.
-[Strings](/strings/#values-from-outside) says why.
+[Strings](/why-values-are-refused/#trusted-in-full) says why.
 
 **The editors judge every Kotlin value in an HTML string.** `${...}`, values joined with `+`
 and `$$` literals are judged as `$name` was, by where they land, under two new codes,
-`unescaped-interpolation` and `unsafe-interpolation`; [Strings](/strings/#this-is-the-editors-rule-at-run-time)
+`unescaped-interpolation` and `unsafe-interpolation`; [Strings](/why-values-are-refused/#the-editors-rule-at-run-time)
 has the table. A check from a test that filtered on `kotlin-interpolation` to catch values in HTML
 should filter on the new codes. Code that calls streamlord-analysis needs recompiling:
 `AnalyzeOptions`, `KotlinString` and `Fix` have new JVM constructors, `Fix` is no longer a data class,
@@ -383,7 +383,7 @@ does. See [Spring WebFlux](/spring-webflux/).
 **`interpolate` refuses more.** A value in `onclick` or another event handler, in `srcdoc`, a
 string in `style`, and a `javascript:` URL at the start of `href` or `src` now throw
 `UnsafeInterpolationException`. If one of yours throws, the value was reaching something the
-browser runs; wrap it in `Trusted` only if you wrote it yourself. See [Strings](/strings/).
+browser runs; wrap it in `Trusted` only if you wrote it yourself. See [Strings](/why-values-are-refused/#why-escaping-is-not-enough).
 
 **Map a body that will not parse to `400`.** `JsonParseException` and `SignalsCodecException`
 are a `500` until you do. See [Security](/security/).
@@ -451,7 +451,7 @@ to completion again, which an over-strict pattern had excluded.
 placeholders you leave and decides what to do with each value by where it landed. Text and ordinary
 attributes are escaped; a `data-*` attribute Datastar reads, a tag or attribute name, an unquoted
 value and a script body are refused, because escaping cannot save those. `Trusted(...)` waives it
-for markup you rendered yourself. See [Strings](/strings/).
+for markup you rendered yourself. See [Strings](/why-values-are-refused/#the-refusal-table).
 
 ## 0.4.0
 
@@ -501,7 +501,7 @@ so `data-signals="{count: 0}"` is no longer flagged as a syntax error.
 on with `Streamlord(guardElements = true)`, or `install(StreamlordPlugin) { guardElements = true }`
 on Ktor, and every element patch leaving that instance is walked: an expression an eaten Kotlin
 template left behind throws with the attribute named, and a `data-*` name one letter from a real
-one throws `MistypedAttributeException`. Off by default. See [Strings](/strings/).
+one throws `MistypedAttributeException`. Off by default. See [Strings](/why-values-are-refused/#the-guard).
 
 ## 0.1.1
 

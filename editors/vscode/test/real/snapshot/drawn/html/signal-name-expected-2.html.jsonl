@@ -1,7 +1,7 @@
 {"what":"file","language":"html"}
-{"what":"diagnostic","code":"signal-name-expected","message":"data-bind takes a signal name, not an expression.","range":"1:19-1:25","severity":"Warning","source":"streamlord"}
-{"what":"diagnostic","code":"signal-name-expected","message":"data-bind takes a signal name, not an expression.","range":"1:45-1:52","severity":"Warning","source":"streamlord"}
-{"what":"diagnostic","code":"signal-name-expected","message":"data-bind takes a signal name, not an expression.","range":"1:72-1:77","severity":"Warning","source":"streamlord"}
+{"what":"diagnostic","code":"signal-name-expected","link":"https://streamlord.sobernetics.no/messages/#signal-name-expected","message":"data-bind takes a signal name, not an expression.","range":"1:19-1:25","severity":"Warning","source":"streamlord"}
+{"what":"diagnostic","code":"signal-name-expected","link":"https://streamlord.sobernetics.no/messages/#signal-name-expected","message":"data-bind takes a signal name, not an expression.","range":"1:45-1:52","severity":"Warning","source":"streamlord"}
+{"what":"diagnostic","code":"signal-name-expected","link":"https://streamlord.sobernetics.no/messages/#signal-name-expected","message":"data-bind takes a signal name, not an expression.","range":"1:72-1:77","severity":"Warning","source":"streamlord"}
 {"what":"hover","at":"1:2-1:7","answers":[{"contents":[{"value":"01ba790ba8f1"}],"range":"1:2-1:7"}]}
 {"what":"hover","at":"1:8-1:17","answers":[{"contents":[{"value":"dc28109c20fa"}],"range":"1:8-1:17"}]}
 {"what":"hover","at":"1:28-1:33","answers":[{"contents":[{"value":"01ba790ba8f1"}],"range":"1:28-1:33"}]}

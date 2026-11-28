@@ -68,7 +68,6 @@ internal fun fetchTypeIssues(
                     (near?.let { " Did you mean $it?" } ?: ""),
                 Severity.WARNING,
                 IssueCode.FETCH_EVENT_TYPE,
-                Docs.ACTIONS,
                 listOfNotNull(near?.let { Fix("Change to $it", start + 1, end - 1, it) }),
             )
     }

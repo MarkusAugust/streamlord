@@ -1,5 +1,5 @@
 {"what":"file","language":"html"}
-{"what":"diagnostic","code":"wrong-element","link":"https://data-star.dev/reference/security#content-security-policy","message":"data-nonce only works on <html>.","range":"1:33-1:43","severity":"Warning","source":"streamlord"}
+{"what":"diagnostic","code":"wrong-element","link":"https://streamlord.sobernetics.no/messages/#wrong-element","message":"data-nonce only works on <html>.","range":"1:33-1:43","severity":"Warning","source":"streamlord"}
 {"what":"hover","at":"1:2-1:6","answers":[{"contents":[{"value":"139b643a8093"}],"range":"1:2-1:6"}]}
 {"what":"hover","at":"1:7-1:17","answers":[{"contents":["On the html element: enables CSP mode with this nonce.\n\n`data-nonce=\"nonce\"`\n\n[Datastar reference](https://data-star.dev/reference/security#content-security-policy)"],"range":"1:7-1:17"}]}
 {"what":"hover","at":"1:28-1:32","answers":[{"contents":[{"value":"bc844e599acf"}],"range":"1:28-1:32"}]}

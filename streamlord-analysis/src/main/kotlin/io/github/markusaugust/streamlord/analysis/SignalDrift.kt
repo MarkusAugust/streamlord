@@ -443,7 +443,6 @@ public fun signalDrift(facts: Map<String, SignalFacts>): SignalDriftReport {
                                 "always be its default. Check the name against the page, or drop the property.",
                         severity = Severity.WARNING,
                         code = IssueCode.SIGNAL_NEVER_DECLARED,
-                        link = Docs.SIGNALS,
                     )
             }
         }
@@ -460,7 +459,6 @@ public fun signalDrift(facts: Map<String, SignalFacts>): SignalDriftReport {
                             "Check the name against the page.",
                     severity = Severity.WARNING,
                     code = IssueCode.SIGNAL_NEVER_DECLARED,
-                    link = Docs.SIGNALS,
                 )
         }
 

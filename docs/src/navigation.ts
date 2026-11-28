@@ -32,6 +32,7 @@ export const NAVIGATION: Section[] = [
       { slug: "sdk-calls", title: "SDK calls" },
       { slug: "syntax", title: "Syntax at a glance" },
       { slug: "trusted", title: "When Trusted is needed" },
+      { slug: "messages", title: "Editor messages" },
     ],
   },
   {
@@ -48,7 +49,7 @@ export const NAVIGATION: Section[] = [
     title: "Markup",
     pages: [
       { slug: "html-dsl", title: "The kotlinx.html DSL" },
-      { slug: "strings", title: "Strings" },
+      { slug: "strings", title: "Write markup with strings" },
       { slug: "templates", title: "Templates" },
       { slug: "choosing-a-style", title: "Choosing a style" },
       { slug: "components", title: "Components and plain JavaScript" },
@@ -75,8 +76,7 @@ export const NAVIGATION: Section[] = [
   {
     title: "Deeper",
     pages: [
-      { slug: "casing", title: "Casing" },
-      { slug: "signals-in-depth", title: "Codecs, patches and limits" },
+      { slug: "signals-in-depth", title: "Signals in depth" },
       { slug: "testing-other-setups", title: "Testing in other setups" },
       {
         slug: "loading-indicators-in-depth",
@@ -84,6 +84,8 @@ export const NAVIGATION: Section[] = [
       },
       { slug: "editors-in-depth", title: "The editors in depth" },
       { slug: "analysis-in-depth", title: "The analysis in depth" },
+      { slug: "why-values-are-refused", title: "Why values are refused" },
+      { slug: "casing", title: "Casing" },
       { slug: "native-image", title: "Native image" },
       { slug: "datastar-pro", title: "Datastar Pro" },
       { slug: "java", title: "Java" },

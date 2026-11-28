@@ -141,7 +141,6 @@ private class Judge(
         to: Int,
         message: String,
         code: IssueCode,
-        link: String,
         fixes: List<Fix> = emptyList(),
     ) {
         val (start, end) = span(from, to)
@@ -150,7 +149,7 @@ private class Judge(
                 val (a, b) = span(it.start, it.end)
                 it.copy(start = a, end = b)
             }
-        out += Issue(start, end, message, Severity.WARNING, code, link, mapped)
+        out += Issue(start, end, message, Severity.WARNING, code, mapped)
     }
 
     fun shown(v: Value): String = js.substring(v.start, v.end).takeIf { it.length <= SHORT && '\n' !in it } ?: "this value"
@@ -266,7 +265,6 @@ private class Judge(
         node: JsNode,
         fields: List<ValueField>,
         unknown: (String) -> String,
-        link: String,
     ) {
         val byName = fields.associateBy { it.name }
         for (property in node.items) {
@@ -293,7 +291,6 @@ private class Judge(
                     keyRange.last + 1,
                     unknown(key) + (near?.let { " Did you mean $it?" } ?: ""),
                     IssueCode.UNKNOWN_OPTION,
-                    link,
                     listOfNotNull(near?.let { Fix("Change to $it", inner, inner + key.length, it) }),
                 )
                 continue
@@ -310,18 +307,17 @@ private class Judge(
                         v.end,
                         "${field.name} takes ${field.type}, and with ${shown(v)} ${field.otherwise}.",
                         IssueCode.OPTION_VALUE,
-                        link,
                     )
                 }
 
                 !field.kind.takes(v) || v.written == Written.NULL -> {
                     wrong(field.kind, v, field.otherwise, filterChanges = false, url = false)?.let {
-                        issue(v.start, v.end, "${field.name} takes ${field.kind.phrase()}, and $it", IssueCode.OPTION_VALUE, link)
+                        issue(v.start, v.end, "${field.name} takes ${field.kind.phrase()}, and $it", IssueCode.OPTION_VALUE)
                     }
                 }
 
                 field.kind == ArgumentKind.FILTER && v.written == Written.OBJECT -> {
-                    judgeObject(property.inner!!, catalog.filterFields, filterKey, link)
+                    judgeObject(property.inner!!, catalog.filterFields, filterKey)
                 }
             }
         }
@@ -357,7 +353,6 @@ internal fun actionArgumentIssues(
             val spec = catalog.actionsByName.getValue(name)
             val kinds = catalog.actionKinds.getValue(name)
             val values = catalog.actionValues[name].orEmpty()
-            val link = "${Docs.ACTIONS}#${spec.name.lowercase()}"
             val parameters = spec.parameters
             // The client hands the dispatcher the action's name and the event before what the author wrote.
             val pieces = call.items.drop(2).filterNotNull()
@@ -369,7 +364,6 @@ internal fun actionArgumentIssues(
                     at(call.end),
                     "@${spec.name} needs ${count(required)}, as in ${spec.signature}, and is given ${pieces.size}.",
                     IssueCode.ACTION_ARITY,
-                    link,
                 )
             } else if (pieces.size > parameters.size) {
                 issue(
@@ -377,7 +371,6 @@ internal fun actionArgumentIssues(
                     at(pieces.last().outerEnd),
                     "@${spec.name} takes at most ${count(parameters.size)}, as in ${spec.signature}, and Datastar ignores the rest.",
                     IssueCode.ACTION_ARITY,
-                    link,
                 )
             }
             for ((n, piece) in pieces.withIndex()) {
@@ -403,7 +396,7 @@ internal fun actionArgumentIssues(
                             filterChanges = true,
                             url = url,
                             known = !spec.pro,
-                        )?.let { issue(v.start, v.end, takes + it, IssueCode.ACTION_ARGUMENT, link) }
+                        )?.let { issue(v.start, v.end, takes + it, IssueCode.ACTION_ARGUMENT) }
                     }
 
                     v.written == Written.STRING && v.text != null && values.getOrNull(n).let { !it.isNullOrEmpty() && v.text !in it } -> {
@@ -423,7 +416,6 @@ internal fun actionArgumentIssues(
                             ) { "'$it'" }} as $parameter$source, and ${shown(v)} is none of them." +
                                 (near?.let { " Did you mean '$it'?" } ?: ""),
                             IssueCode.ACTION_ARGUMENT,
-                            link,
                             listOfNotNull(near?.let { Fix("Change to '$it'", v.start, v.end, js[v.start] + it + js[v.start]) }),
                         )
                     }
@@ -433,12 +425,11 @@ internal fun actionArgumentIssues(
                             piece,
                             catalog.optionFields,
                             { "@${spec.name} has no option $it, so Datastar ignores it." },
-                            "${Docs.ACTIONS}#options",
                         )
                     }
 
                     kind == ArgumentKind.FILTER && v.written == Written.OBJECT -> {
-                        judgeObject(piece, catalog.filterFields, filterKey, link)
+                        judgeObject(piece, catalog.filterFields, filterKey)
                     }
                 }
             }
@@ -449,7 +440,7 @@ internal fun actionArgumentIssues(
 
 /**
  * The warnings for [js], the value of the attribute [name] that the client hands to `filtered`, judged as a signal filter is
- * in `filterSignals`; [parsed] is what [JsParser.expression] read of it, and [link] the attribute's documentation.
+ * in `filterSignals`; [parsed] is what [JsParser.expression] read of it.
  */
 internal fun filterValueIssues(
     catalog: Catalog,
@@ -457,7 +448,6 @@ internal fun filterValueIssues(
     parsed: Parsed,
     span: (Int, Int) -> Pair<Int, Int>,
     name: String,
-    link: String,
 ): List<Issue> {
     val root = parsed.nodes.lastOrNull() ?: return emptyList()
     val judge = Judge(catalog, js, { it }, span)
@@ -465,10 +455,10 @@ internal fun filterValueIssues(
         val v = value(root)
         if (!ArgumentKind.FILTER.takes(v) || v.written == Written.NULL) {
             wrong(ArgumentKind.FILTER, v, "", filterChanges = false, url = false)?.let {
-                issue(v.start, v.end, "$name takes ${ArgumentKind.FILTER.phrase()}, and $it", IssueCode.OPTION_VALUE, link)
+                issue(v.start, v.end, "$name takes ${ArgumentKind.FILTER.phrase()}, and $it", IssueCode.OPTION_VALUE)
             }
         } else if (v.written == Written.OBJECT) {
-            judgeObject(root, catalog.filterFields, filterKey, link)
+            judgeObject(root, catalog.filterFields, filterKey)
         }
     }
     return judge.out
