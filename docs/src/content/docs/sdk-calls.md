@@ -136,7 +136,7 @@ executeScript("document.title = ${JsonWriter.writeString(hero)}")
 ```
 
 **Fails when** the script is blank or an attribute name is refused; quote outside text with
-`JsonWriter.writeString`, as above. **More:** [Security](/security/#no-script-breakout).
+`JsonWriter.writeString`, as above. **More:** [Security](/security/#check-where-you-redirect).
 
 ### redirect
 
@@ -677,7 +677,7 @@ fun horn(): ResponseEntity<String> = datastarScript("console.log('Merigall sound
 ```
 
 **Watch out:** text from a reader must not go into the script as it is. **More:**
-[Security](/security/#no-script-breakout).
+[Security](/security/#check-where-you-redirect).
 
 ## In WebFlux
 

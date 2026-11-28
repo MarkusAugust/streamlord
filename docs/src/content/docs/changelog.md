@@ -35,7 +35,7 @@ in a `<foreignObject>`, or send shapes with `namespace = ElementNamespace.SVG`, 
 **The starter CSP requires Trusted Types.** `CspNonce.starterPolicy`, the default of
 `CspNoncePlugin` and `CspNonceFilter`, allows only Datastar's policy, so other code that writes
 into the DOM as markup or a script, or a library that creates a policy of its own, is refused, and
-so is a patch with an inline `on*` attribute or a `<script src>`. [The policy is yours](/security-in-depth/#the-policy-without-trusted-types) shows how to set one without.
+so is a patch with an inline `on*` attribute or a `<script src>`. [The policy is yours](/security/) shows how to set one without.
 
 **`viewTransitionSelector` comes after `useViewTransition`** in `ElementsResponse`,
 `respondElements`, `datastarElements`, `elementsResponse`, `PatchElements.remove` and

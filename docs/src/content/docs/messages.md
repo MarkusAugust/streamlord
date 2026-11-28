@@ -1036,7 +1036,7 @@ patchElements("<p id=\"a\">x</p>", selector = "#a\n#b")
 patchElements("<p id=\"a\">x</p>", selector = "#a, #b")
 ```
 
-More: [No SSE injection](/security-in-depth/#no-sse-injection) and [Datastar
+More: [No SSE injection](/security/) and [Datastar
 events](https://data-star.dev/reference/sse_events).
 
 ### `event-refused`
@@ -1074,7 +1074,7 @@ executeScript("el.innerHTML = </script>")
 executeScript("el.innerHTML = '<\\/script>'")
 ```
 
-More: [Security](/security/#no-script-breakout) and [Datastar
+More: [Security](/security/#check-where-you-redirect) and [Datastar
 events](https://data-star.dev/reference/sse_events).
 
 ## Markup structure
