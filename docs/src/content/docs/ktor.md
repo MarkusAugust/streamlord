@@ -108,7 +108,7 @@ post("/search") {
 
 `send` writes one event you hold, and `call.respondDatastar(events.asFlow())` puts the same bytes
 on the wire. A function that returns its events needs no server to test; see
-[Testing](/testing-other-setups/#a-function-that-returns-its-events). Outside a stream, `PatchSignals` takes
+[Testing](/testing/). Outside a stream, `PatchSignals` takes
 its JSON as text, and `JsonWriter.write` from `core.json` writes that text from a map, escaping
 every string in it. With `guardElements` on, the check that refuses unsafe markup ([the guard](/values/#the-guard)) reads an event as it is sent, so a held one
 it refuses still fails with the stream open. Pass it through `call.streamlord.guard(event)` first

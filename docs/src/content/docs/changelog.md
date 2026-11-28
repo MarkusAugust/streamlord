@@ -209,7 +209,7 @@ Spring Boot's printing off because a stream test failed now and then with
 `ConcurrentModificationException`, the header that caused it is now set before the controller
 returns. Two causes remain, and keep the setting needed where they apply: a test that sends
 `Accept-Encoding: gzip` to a stream with `compress = true`, and Spring Security writing its
-headers when the response commits. [Testing](/testing-other-setups/#a-header-set-while-the-stream-runs) says
+headers when the response commits. [Testing](/testing/) says
 what to do about each.
 
 ## 0.13.0

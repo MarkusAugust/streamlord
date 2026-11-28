@@ -69,7 +69,6 @@ export const NAVIGATION: Section[] = [
     title: "Deeper",
     pages: [
       { slug: "install-in-depth", title: "Install and modules, in depth" },
-      { slug: "testing-other-setups", title: "Testing in other setups" },
       { slug: "analysis-in-depth", title: "The analysis in depth" },
       { slug: "editors-in-depth", title: "The editors in depth" },
       { slug: "operations-in-depth", title: "Streams in production, in depth" },
