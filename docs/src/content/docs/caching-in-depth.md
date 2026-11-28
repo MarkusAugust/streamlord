@@ -97,7 +97,7 @@ what is said of `CachingHeaders` is also held by the tests that run this page's 
 - **Spring's `ShallowEtagHeaderFilter`** makes the ETag from a hash of the finished body and
   answers `304` when it matches. The table is built every time, so it saves sending, not building.
   It sets no `Cache-Control`. A stream goes past it unheld, see
-  [Spring WebMVC, in depth](/spring-webmvc-in-depth/#headers-and-writes-before-the-stream).
+  [Spring WebMVC, in depth](/spring/).
 - **Ktor's `ConditionalHeaders`** answers `304` for a version you give it in `version { }`, or for
   an `ETag` already set on the response. Either way it acts after the table is built, so it saves
   sending, not building, and it sets no `Cache-Control`.

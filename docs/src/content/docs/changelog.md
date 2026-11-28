@@ -242,7 +242,7 @@ and no longer compiles. Write `datastarStream(streamlord, request, authorisation
 `block = …`. Java source written against 0.12 no longer compiles either: the new parameters take
 a `kotlin.time.Duration`, which Java can only pass as `null`, and a `null` heartbeat means none
 at all. Binaries compiled against 0.12 still link.
-[Spring WebMVC](/spring-webmvc/#streams-that-stay-open) shows `timeout` and `executor`.
+[Spring WebMVC](/spring/#keep-a-stream-open) shows `timeout` and `executor`.
 
 **Signals in a body must be sent as `application/json`.** Datastar's client always does, so pages
 change nothing. A client of your own that posts signals without that `Content-Type` now gets
@@ -316,7 +316,7 @@ shows it.
 before it threw go out first. Tomcat and Jetty ended such a stream as if it had finished, and now
 cut it as CIO and Netty do. On Ktor's servlet engine, Streamlord throws a stream's failure only
 once the engine's response writer has finished. Catch inside the block what the page should show;
-[Ktor](/ktor/#when-the-block-fails) says which engines are cut and shows how to end a
+[Ktor](/ktor/#when-something-fails) says which engines are cut and shows how to end a
 `respondBytesWriter` of your own.
 
 **`StreamlordExceptionHandler` takes the exception in its handlers.** Only if you call
@@ -369,7 +369,7 @@ release was compiled against. Upgrade to this release. If you cannot yet, put
 **Take the `Streamlord` bean through the constructor on Spring.** The samples used to take it as
 a parameter of the handler method, where Spring builds a new default instance instead of
 injecting yours. If you copied them, your codec and `guardElements` are being ignored. See
-[Spring WebMVC](/spring-webmvc/).
+[Spring WebMVC](/spring/).
 
 **A refused stream stays refused.** A handler that caught the refusal of a `StreamAuthorisation`
 and carried on used to keep writing. Every write after a refusal is now refused again. Nothing
@@ -378,7 +378,7 @@ to change in your code.
 **Return `asDatastarResponse()` from a WebFlux controller.** The bare flow from
 `asServerSentEvents()` went out without `Cache-Control: no-cache` and `X-Accel-Buffering: no`,
 because a `Flow` cannot carry headers. The new function returns it in a `ResponseEntity` that
-does. See [Spring WebFlux](/spring-webflux/).
+does. See [Spring WebFlux](/spring/#webflux).
 
 **`interpolate` refuses more.** A value in `onclick` or another event handler, in `srcdoc`, a
 string in `style`, and a `javascript:` URL at the start of `href` or `src` now throw

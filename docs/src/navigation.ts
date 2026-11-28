@@ -50,9 +50,7 @@ export const NAVIGATION: Section[] = [
     title: "Frameworks",
     pages: [
       { slug: "ktor", title: "Ktor" },
-      { slug: "spring-webmvc", title: "Spring WebMVC" },
-      { slug: "spring-webflux", title: "Spring WebFlux" },
-      { slug: "java", title: "Java" },
+      { slug: "spring", title: "Spring" },
     ],
   },
   {
@@ -71,8 +69,6 @@ export const NAVIGATION: Section[] = [
       { slug: "operations-in-depth", title: "Streams in production, in depth" },
       { slug: "security-in-depth", title: "Security checklist, in depth" },
       { slug: "caching-in-depth", title: "Cache a one-off answer, in depth" },
-      { slug: "ktor-in-depth", title: "Ktor, in depth" },
-      { slug: "spring-webmvc-in-depth", title: "Spring WebMVC, in depth" },
       { slug: "datastar-pro", title: "Datastar Pro" },
       { slug: "architecture", title: "Architecture" },
     ],

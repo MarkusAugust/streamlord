@@ -147,7 +147,7 @@ fun streamlord(mapper: tools.jackson.databind.ObjectMapper): Streamlord =
 ```
 
 One stream can take its own interval with `heartbeat` on `respondDatastar` or `datastarStream`.
-WebFlux has no Streamlord stream to write the comment, so it has [its own recipe](/spring-webflux/#heartbeats).
+WebFlux has no Streamlord stream to write the comment, so it has [its own recipe](/spring/#webflux).
 What the heartbeat does not do is in [the depth page](/operations-in-depth/#what-the-heartbeat-does-not-do).
 
 ## Compression
@@ -218,7 +218,7 @@ class FeedFluxController {
 ```
 
 On WebFlux return `asDatastarResponse`, not the bare flow, or nginx holds the events back; see
-[Spring WebFlux](/spring-webflux/). What Tomcat and Jetty do to the connection header, and the
+[Spring WebFlux](/spring/#webflux). What Tomcat and Jetty do to the connection header, and the
 Railway check, are in [the depth page](/operations-in-depth/#proxy-headers-in-detail).
 
 ## Threads

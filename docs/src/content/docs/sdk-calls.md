@@ -208,7 +208,7 @@ send(PatchSignals("""{"gorvekHealth":80}"""))
 ```
 
 **Watch out:** the stream is already open, so an event refused here cuts it short.
-**More:** [Ktor, events you already hold](/ktor/#events-you-already-hold).
+**More:** [Ktor, events you already hold](/ktor/#read-first-then-answer).
 
 ### sendAll
 
@@ -228,7 +228,7 @@ sendAll(
 ```
 
 **Watch out:** it returns when the flow ends; a flow that never ends keeps the stream open.
-**More:** [Ktor, events you already hold](/ktor/#events-you-already-hold).
+**More:** [Ktor, events you already hold](/ktor/#read-first-then-answer).
 
 ### sendLatest
 
@@ -543,8 +543,8 @@ class OpenFluxController(private val streamlord: Streamlord) {
 
 **Fails when** `heartbeat` is not positive or the response was already sent; on Ktor, read
 signals before opening, since a failed read inside the block cuts the stream. **More:**
-[Ktor](/ktor/#one-shot-streams), [Spring WebMVC](/spring-webmvc/#streaming-from-a-controller),
-[Spring WebFlux](/spring-webflux/).
+[Ktor](/ktor/#read-first-then-answer), [Spring WebMVC](/spring/#answer-with-a-stream),
+[Spring WebFlux](/spring/#webflux).
 
 ## One-shot answers
 
@@ -595,7 +595,7 @@ class ElementsFluxController(private val streamlord: Streamlord) {
 ```
 
 **Fails when** the patch would fail on a stream: a mode other than OUTER or REPLACE needs a
-selector. **More:** [Ktor, no stream at all](/ktor/#no-stream-at-all).
+selector. **More:** [Ktor, no stream at all](/ktor/#one-answer-no-stream).
 
 ### Answer with signals
 
@@ -714,7 +714,7 @@ class BareFluxController(private val streamlord: Streamlord) {
 ```
 
 **Watch out:** a bare flow gets the content type and none of the headers that keep a proxy from
-holding events back. **More:** [Spring WebFlux](/spring-webflux/).
+holding events back. **More:** [Spring WebFlux](/spring/#webflux).
 
 ### toResponseEntity
 
@@ -737,4 +737,4 @@ class ResponseMvcController(private val streamlord: Streamlord) {
 ```
 
 **Watch out:** always `200`; the client reads the body of no other status.
-**More:** [Strings](/spring-webmvc/).
+**More:** [Strings](/spring/).

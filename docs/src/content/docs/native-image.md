@@ -9,7 +9,7 @@ Streamlord's core has no reflection in it, so most of the SDK goes into a native
 
 One part of the SDK uses reflection, on purpose: on Ktor's Tomcat and Jetty engines, Streamlord
 cuts the connection under a stream whose block threw, by reaching into the engine, since Ktor has
-no API for it ([Ktor, in depth](/ktor-in-depth/)). In a native image without metadata for those engines' fields it
+no API for it ([Ktor, in depth](/ktor/#when-something-fails)). In a native image without metadata for those engines' fields it
 does nothing, and the stream ends as the engine ends it. CIO and Netty, which a native image
 usually runs on, cut the connection themselves and need none of it.
 
@@ -142,7 +142,7 @@ Unresolved class: class SearchSignals (kind = CLASS)
 ```
 
 With Jackson the same applies and there is no equivalent shortcut: register your signals classes
-for reflection, or let Spring's AOT processing do it. See [Spring WebMVC](/spring-webmvc/).
+for reflection, or let Spring's AOT processing do it. See [Spring WebMVC](/spring/).
 
 ## 3. Resources you read by name
 

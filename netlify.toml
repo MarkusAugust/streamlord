@@ -86,3 +86,15 @@
   from = "/analysis/"
   to = "/editors/#check-the-same-in-ci"
   status = 301
+[[redirects]]
+  from = "/spring-webmvc/"
+  to = "/spring/"
+  status = 301
+[[redirects]]
+  from = "/spring-webflux/"
+  to = "/spring/#webflux"
+  status = 301
+[[redirects]]
+  from = "/java/"
+  to = "/introduction/#does-it-fit"
+  status = 301
