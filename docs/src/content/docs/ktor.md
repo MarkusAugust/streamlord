@@ -24,8 +24,8 @@ install(StreamlordPlugin) {
 Its settings:
 
 - `codec`, to read signals into a data class or send one: [Read and write signals](/signals/#with-a-codec).
-- `heartbeat`, a keep-alive sent on a stream that has been quiet this long, 30 seconds unless you
-  set it: [Production](/operations/#heartbeats).
+- `heartbeat`, how long a stream may stay quiet before it gets a keep-alive, 30 seconds unless
+  you set it (the first comes after 5 seconds): [Production](/operations/#heartbeats).
 - `compress`, to gzip streams for a browser that accepts it:
   [Production](/operations/#compression).
 - `maxSignalsSize`, the most signals a request may send, 1 MiB unless you set it.
@@ -71,8 +71,8 @@ Where the failure happens decides what the reader gets:
 
   [Security checklist](/security/#bounded-input) has the `StatusPages` block.
 - **Inside the block**, the events already sent stay sent, and the connection is cut. Datastar's
-  client then asks again, up to ten more times over about three minutes, and each time your
-  handler runs again. So catch what you can inside the block, and send the page a message instead.
+  client then asks again, at most ten times in the life of the action, and each time your handler
+  runs again. So catch what you can inside the block, and send the page a message instead.
 
 ## Keep a stream open
 
@@ -102,8 +102,8 @@ route("/counter") {
 }
 ```
 
-The handler then ends with an exception, so a `finally` block or the end of a `flow { }` cleans up
-as usual. Install it only on the routes that stream. It does nothing under `testApplication`.
+The handler then ends with a `CancellationException`, so a `finally` block, or `onCompletion` on a
+flow, cleans up as usual. Install it only on the routes that stream. It does nothing under `testApplication`.
 
 ## One answer, no stream
 

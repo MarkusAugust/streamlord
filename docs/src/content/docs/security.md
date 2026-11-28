@@ -66,8 +66,8 @@ A page on another site can hold a form that posts to yours, and a signed-in visi
 their cookies. Such a form can send plain text that happens to be JSON, but it cannot declare it
 `application/json` without your server agreeing first.
 
-Datastar declares every body it sends as JSON, so Streamlord refuses any body that is not declared
-that way, with `SignalsMediaTypeException`, answered with `415` above. Keep that check on.
+Datastar declares every body of signals it sends as JSON, so Streamlord refuses signals in a body
+declared any other way, with `SignalsMediaTypeException`, answered with `415` above. Keep that check on.
 
 It closes the cheapest way in, not every way. Use CSRF tokens or `SameSite` cookies as well. To send
 a CSRF token with a Datastar request, render it into an attribute and name it in `headers`:

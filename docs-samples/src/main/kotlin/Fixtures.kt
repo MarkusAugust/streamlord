@@ -24,6 +24,12 @@ object repository {
     fun search(query: String): List<Hit> = listOf(Hit("A head on the wall", "/heads/1")).filter { query.isNotEmpty() }
 }
 
+/** Stands for your own session store: asked again each time a stream checks access. */
+@Suppress("ktlint:standard:class-naming") // read as a value in the samples
+object sessions {
+    fun isValid(token: String?): Boolean = token != null
+}
+
 /** A stream of numbers, for the pages that show a long-lived response. */
 val ticks: kotlinx.coroutines.flow.Flow<Int> = kotlinx.coroutines.flow.flowOf(1, 2, 3)
 

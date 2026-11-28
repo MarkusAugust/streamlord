@@ -34,8 +34,9 @@ stream that ends normally, is not retried. Choose with `retry`:
 | `always` | anything except `204` or a redirect, a normal end included |
 | `never` | nothing |
 
-It waits 1 second before the first retry, doubles the wait up to 30 seconds, and gives up after 10
-retries. A stream meant to live for hours needs more:
+It waits 1 second before the first retry and doubles the wait up to 30 seconds. It counts retries
+over the whole life of the action, even when the reconnects in between worked, and gives up after
+10. A stream meant to live through many dropped connections or deploys needs a higher count:
 
 ```kotlin sample=html
 div {
@@ -76,8 +77,9 @@ On Spring, read the same header from the request.
 
 ## Heartbeats
 
-A proxy closes a connection that has been quiet too long. So every Streamlord stream sends a small
-keep-alive comment after 30 seconds without an event. Datastar ignores it, and the proxy sees
+A proxy closes a connection that has been quiet too long. So a Streamlord stream that has sent
+nothing gets a small keep-alive comment after 5 seconds, and after that one each time 30 seconds
+pass with nothing sent. Datastar ignores it, and the proxy sees
 traffic. Set the interval below your proxy's timeout:
 
 ```kotlin tab="Ktor" group=heartbeat label="Framework" sample=ktor-application
@@ -125,8 +127,9 @@ not compress a stream that carries a secret beside text someone else can choose.
 
 ## Deploys and connections
 
-A deploy cuts every open stream. Datastar sees a dropped connection, so with the default `retry`
-every reader reconnects to the new instance on its own.
+A deploy cuts every open stream, and Datastar reconnects each reader to the new instance. Each
+deploy uses one of the action's retries, so set `retryMaxCount` above the number of deploys a page
+may live through.
 
 Over HTTP/1.1 a browser opens at most six connections to one site, across all its tabs, and an open
 stream holds one for its whole life. Serve over HTTP/2, or keep to one or two streams per page.
@@ -140,10 +143,10 @@ asks your check again before it writes, once `every` has passed:
 
 ```kotlin tab="Ktor" group=authorise label="Framework" sample=ktor-routing
 get("/feed") {
-    val session = call.request.headers["Authorization"]
+    val token = call.request.headers["Authorization"]
 
     call.respondDatastar(
-        authorisation = StreamAuthorisation(every = 10.seconds) { session != null },
+        authorisation = StreamAuthorisation(every = 10.seconds) { sessions.isValid(token) },
     ) {
         ticks.collect { tick -> patchSignals("tick" to tick) }
     }
@@ -158,11 +161,11 @@ class AuthorisedFeedController(private val streamlord: Streamlord) {
         request: HttpServletRequest,
         response: HttpServletResponse,
     ): StreamingResponseBody {
-        val session = request.getHeader("Authorization")
+        val token = request.getHeader("Authorization")
         return response.datastarStream(
             streamlord,
             request,
-            authorisation = StreamAuthorisation(every = 10.seconds) { session != null },
+            authorisation = StreamAuthorisation(every = 10.seconds) { sessions.isValid(token) },
         ) {
             ticks.collect { tick -> patchSignals("tick" to tick) }
         }
@@ -170,7 +173,8 @@ class AuthorisedFeedController(private val streamlord: Streamlord) {
 }
 ```
 
-If the check says no, the stream ends. WebFlux has no Streamlord stream to check, so check inside
+The check must look something up each time it is asked, as `sessions.isValid` does here; a value
+read once before the stream never changes. If the check says no, the stream ends. WebFlux has no Streamlord stream to check, so check inside
 your flow there.
 
 ## Cache a one-off answer

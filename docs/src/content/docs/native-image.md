@@ -47,9 +47,10 @@ graalvmNative {
 ```
 
 `fallback.set(false)` makes a build that cannot be native fail, instead of quietly giving you a
-JVM image. The build arguments are Ktor's own list, from
-[ktor-samples/graalvm](https://github.com/ktorio/ktor-samples/tree/main/graalvm), plus two lines
-that Ktor 3.6.1 needs. Take the list whole. The service behind this site is built with exactly
+JVM image. The build arguments are those of Ktor's sample,
+[ktor-samples/graalvm](https://github.com/ktorio/ktor-samples/tree/main/graalvm), with its logback
+line left out until you add logback, the `kotlinx.io` package in place of two of its classes, and
+two lines that Ktor 3.6.1 needs. Take the list whole. The service behind this site is built with exactly
 these arguments.
 
 ## 2. Name your serializers
@@ -81,7 +82,9 @@ A list of your class is named as a whole:
 typeOf<List<SearchSignals>>() to ListSerializer(SearchSignals.serializer())
 ```
 
-With Jackson, register your signals classes for reflection, or let Spring's AOT processing do it.
+With Jackson, register every class you read signals into for reflection, for example with
+`@RegisterReflectionForBinding(SearchSignals::class)`. Spring's AOT processing does not see a class
+you read with `readSignals`.
 
 ## 3. Resources you read by name
 

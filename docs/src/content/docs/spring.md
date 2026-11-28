@@ -22,8 +22,8 @@ is enough.
 
 The same constructor takes the settings:
 
-- `heartbeat`, a keep-alive sent on a stream that has been quiet this long, 30 seconds unless you
-  set it: [Production](/operations/#heartbeats).
+- `heartbeat`, how long a stream may stay quiet before it gets a keep-alive, 30 seconds unless
+  you set it (the first comes after 5 seconds): [Production](/operations/#heartbeats).
 - `compress`, to gzip streams for a browser that accepts it:
   [Production](/operations/#compression).
 - `maxSignalsSize`, the most signals a request may send, 1 MiB unless you set it.
@@ -128,15 +128,16 @@ class CounterController(private val streamlord: Streamlord) {
 }
 ```
 
-Here `ticks` is a `Flow<Int>`. Reading signals is a `suspend` call, so the handler is one too:
+Here `ticks` is a `Flow<Int>`. Pass the bean here too, or its settings are ignored. Reading
+signals is a `suspend` call, so the handler is one too:
 
 ```kotlin sample=spring
 @PostMapping("/search")
 suspend fun search(exchange: ServerWebExchange): ResponseEntity<Flow<ServerSentEvent<String>>> {
-    val query = exchange.readSignals().string("query") ?: ""
+    val query = exchange.readSignals(streamlord).string("query") ?: ""
     val hits = repository.search(query)
     return flowOf(PatchElements(renderResults(hits), selector = "#results", mode = ElementPatchMode.INNER))
-        .asDatastarResponse()
+        .asDatastarResponse(streamlord)
 }
 ```
 
@@ -157,6 +158,8 @@ fun feed(): ResponseEntity<Flow<ServerSentEvent<String>>> {
     return ResponseEntity.ok().headers(response.headers).body(merge(response.body!!, keepAlive))
 }
 ```
+
+The keep-alive never ends, so use this only for a flow that never ends either.
 
 ## Errors
 
