@@ -28,8 +28,8 @@ the `call`. The codec is optional: without one, the built-in codec handles maps 
 you read signals by name rather than into a data class. Its other options are explained where they
 matter:
 
-- `heartbeat`, on every stream silent that long, 30 seconds unless you set it, or per stream with
-  the `heartbeat` parameter of `respondDatastar`: [Streams in production](/operations/#heartbeats).
+- `heartbeat` writes a keep-alive comment on every stream that has been silent that long, 30
+  seconds unless you set it, or per stream with the `heartbeat` parameter of `respondDatastar`: [Streams in production](/operations/#heartbeats).
 - `compress`, which gzips every stream whose request takes it: [Streams in production](/operations/#compression).
 - `requireJsonContentType`, on unless you set it to `false`, which refuses signals in a body not
   declared `application/json`: [Security checklist](/security/#forms-from-other-sites).

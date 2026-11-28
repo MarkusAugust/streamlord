@@ -43,7 +43,7 @@ cleanly.
 
 Backoff starts at `retryInterval` (1000 ms), doubles up to `retryMaxWait` (30 000 ms), and stops
 after `retryMaxCount` (10) retries over the whole action, so a stream meant to live for hours needs
-a larger count. All five are typed:
+a larger count. These are typed:
 
 ```kotlin sample=html
 div {
@@ -63,7 +63,7 @@ div {
 Give each event an id and the client sends the last one it saw as a `last-event-id` header on every
 retry. Number your events, read the header, start after it: that is the whole of a resumable stream.
 
-```kotlin sample=ktor-routing
+```kotlin tab="Ktor" group=resume label="Framework" sample=ktor-routing
 get("/feed") {
     val resumeAfter = call.request.headers["last-event-id"]?.toLongOrNull() ?: 0L
     call.respondDatastar {
@@ -76,6 +76,51 @@ get("/feed") {
                 eventId = entry.toString(),
             )
         }
+    }
+}
+```
+
+```kotlin tab="Spring WebMVC" group=resume sample=spring-controller
+@RestController
+class ResumeController(private val streamlord: Streamlord) {
+    @GetMapping("/feed")
+    fun feed(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ): StreamingResponseBody {
+        val resumeAfter = request.getHeader("last-event-id")?.toLongOrNull() ?: 0L
+        return response.datastarStream(streamlord, request) {
+            for (entry in 1L..20L) {
+                if (entry <= resumeAfter) continue
+                patchElements(
+                    "<li>Merigall rides out, entry $entry</li>",
+                    selector = "#feed",
+                    mode = ElementPatchMode.APPEND,
+                    eventId = entry.toString(),
+                )
+            }
+        }
+    }
+}
+```
+
+```kotlin tab="Spring WebFlux" group=resume sample=spring-controller
+@RestController
+class ResumeFluxController {
+    @GetMapping("/feed")
+    fun feed(exchange: org.springframework.web.server.ServerWebExchange): ResponseEntity<Flow<ServerSentEvent<String>>> {
+        val resumeAfter = exchange.request.headers.getFirst("last-event-id")?.toLongOrNull() ?: 0L
+        return (1L..20L)
+            .asFlow()
+            .filter { it > resumeAfter }
+            .map { entry ->
+                PatchElements(
+                    "<li>Merigall rides out, entry $entry</li>",
+                    selector = "#feed",
+                    mode = ElementPatchMode.APPEND,
+                    eventId = entry.toString(),
+                )
+            }.asDatastarResponse()
     }
 }
 ```
@@ -138,7 +183,8 @@ proxy in front is holding the body back. Streamlord sets `Cache-Control: no-cach
 `X-Accel-Buffering: no` on every stream, which tells nginx not to buffer; in your own nginx
 configuration the same is `proxy_buffering off;`. Set `proxy_read_timeout` above your heartbeat
 interval, so a quiet stretch is not read as a dead one. `Connection: keep-alive` is added only for
-HTTP/1.1, and on WebMVC it needs the request:
+HTTP/1.1. WebMVC finds the request Spring is handling by itself; only a `suspend` controller must
+pass it, and passing it is always safe:
 
 ```kotlin tab="Ktor" group=proxy label="Framework" sample=ktor-routing
 get("/feed") {
@@ -243,7 +289,8 @@ class AuthorisedFeedController(private val streamlord: Streamlord) {
 }
 ```
 
-A refusal ends the stream, and `onRefused` gets the last word. What it does and the `onRefused`
+A refusal ends the stream, and `onRefused` gets the last word. WebFlux has no Streamlord stream to
+authorise, so `asDatastarResponse` takes no `StreamAuthorisation`; check inside your flow instead. What it does and the `onRefused`
 sample are in [the depth page](/operations-in-depth/#authorisation-in-detail). Micrometer metrics
 and tracing across a long-lived stream are not measured yet: see
 [issue #385](https://github.com/MarkusAugust/streamlord/issues/385).

@@ -357,7 +357,7 @@ says `retrying` and `retries-failed` on the way, for a page that wants to show i
 
 The browser asks first. Datastar's client sets `Datastar-Request: true` on every request it
 sends, and that header is not one a browser sends unasked, so `@get` is preflighted as well as
-`@post`. The service has to answer yes to the header by name:
+`@post`. The service has to answer yes to the header by name, as [the checklist](/security/#a-page-on-another-origin) shows.
 
 Needs `ktor-server-cors`. Each line of the Ktor sample on [the checklist](/security/#a-page-on-another-origin)
 is one refusal less, measured with Chrome 148 against Ktor 3.6.1:

@@ -51,9 +51,8 @@ application shares.
 **How long.** Spring gives an async request the container's timeout, 30 seconds on Tomcat, and
 then ends it: the block is interrupted, and the response ends as if the stream had finished,
 so Datastar's client does not reconnect and the page stops updating. A stream meant to stay open
-gives itself a longer one:
-
-The sample on [the guide](/spring-webmvc/#streams-that-stay-open) does exactly that.
+gives itself a longer one, with the `timeout` parameter of `datastarStream`, as the sample on
+[the guide](/spring-webmvc/#streams-that-stay-open) shows.
 
 `Duration.INFINITE` lifts the limit, and only with a heartbeat, which is on by default, is that
 safe: without one, a stream that writes nothing is never told that its client left, closed
@@ -91,9 +90,8 @@ settings with it: Spring MVC then starts a new thread for every request, without
 nothing about it. `spring.task.execution.mode=force` keeps Boot's executor alongside yours.
 
 Or keep the long streams off that executor altogether, so the short requests behind them never
-wait. `executor` gives one stream an executor of its own:
-
-`VirtualThreadTaskExecutor` needs Java 21. On older Java, build a `ThreadPoolTaskExecutor` with
+wait. `executor` gives one stream an executor of its own, as the second sample on
+[the guide](/spring-webmvc/#streams-that-stay-open) shows. `VirtualThreadTaskExecutor` needs Java 21. On older Java, build a `ThreadPoolTaskExecutor` with
 `corePoolSize` set to the number of streams it should run at once, call `initialize()` before the
 first stream and `shutdown()` when the application stops. Its queue has no limit unless you give
 it one, so `maxPoolSize` alone changes nothing. Declared as a `@Bean` instead, it makes Boot drop
@@ -116,9 +114,7 @@ heartbeat runs there too, without the request's thread-locals; see
 ## A flow as the response, in detail
 
 `asDatastarResponse()` from [Spring WebFlux](/spring-webflux/) works from a WebMVC controller
-too:
-
-It needs `kotlinx-coroutines-reactor`, which brings Reactor with it. Spring MVC writes a returned
+too, as [the guide](/spring-webmvc/#a-flow-as-the-response) shows. It needs `kotlinx-coroutines-reactor`, which brings Reactor with it. Spring MVC writes a returned
 `Flow` through Reactor, and without the two it cannot write one at all: the request fails with a
 500 and `HttpMessageNotWritableException: No converter for [...] with preset Content-Type
 'text/event-stream'`.
@@ -138,10 +134,13 @@ events, its guard included, and does nothing more:
 
 Take `datastarStream` when the stream needs a heartbeat, a timeout, gzip or an authorisation.
 Take the flow when what you send is a flow you already have, and the stream should hold no thread
-while it waits. The frames are spelled Spring's way, as on [Spring WebFlux](/spring-webflux/).
+while it waits. The events are spelled Spring's way, as on [Spring WebFlux](/spring-webflux/).
 
 ## Exception advice inside a started stream
 
+`SignalsTooLargeException` should be mapped to `413`, `JsonParseException` and
+`SignalsDecodeException` to `400`, and `SignalsMediaTypeException`, a body not declared
+`application/json`, to `415`. `@Import(StreamlordExceptionHandler::class)` does exactly that,
 or write the `@ControllerAdvice` yourself. An advice that answers an exception thrown inside a
 stream that has started ends it as if it had finished, and Datastar's client does not reconnect;
 throw the exception on when `response.isCommitted`, as `StreamlordExceptionHandler` does, and the
@@ -150,3 +149,5 @@ Spring Boot it does not: Boot's error page runs into the started response, and T
 stream as if it had finished. Over HTTP/1.1, which a proxy in front usually speaks to the
 application, Tomcat and Jetty cut it. Streamlord does not register it for you, because registering
 exception handlers behind your back is exactly the kind of help that turns into a fight. For
+reactive endpoints, see [Spring WebFlux](/spring-webflux/). The one filter the adapter offers,
+`CspNonceFilter`, is a bean you declare like any other, and it is on [Security](/security/).

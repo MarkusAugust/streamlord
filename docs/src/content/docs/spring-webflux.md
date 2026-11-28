@@ -149,7 +149,7 @@ anything past the event it is writing.
 
 ## What this page does not cover
 
-Content Security Policy is on [Security checklist](/security-in-depth/#csp-in-detail), including the three lines that put a nonce
+Content Security Policy is on [Security checklist, in depth](/security-in-depth/#csp-in-detail), including the three lines that put a nonce
 on an exchange from a `WebFilter` of your own.
 
 An answer the browser may keep is one `text/html` body, not a stream: `datastarElements`, which

@@ -66,7 +66,7 @@ gzipped. Every Spring example on this site does the same.
 
 `datastarStream` returns a `StreamingResponseBody`. Spring frees the servlet container's thread
 and runs the block on a thread from its own async executor, and that thread stays with the stream
-until the block returns. Everything inside the block writes one event. Call it before anything writes
+until the block returns. Each call inside the block writes one event. Call it before anything writes
 to the response; one written through `getWriter()`, or already committed, makes it throw
 `IllegalStateException`.
 
