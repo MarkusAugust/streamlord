@@ -1,5 +1,5 @@
 {"what":"file","language":"html"}
-{"what":"diagnostic","code":"unknown-modifier","link":"https://data-star.dev/reference/attributes#data-on","message":"Unknown modifier __event on data-on, which Datastar ignores, so it listens for the event my. Did you mean __prevent?","range":"1:18-1:23","severity":"Warning","source":"streamlord"}
+{"what":"diagnostic","code":"unknown-modifier","link":"https://streamlord.sobernetics.no/messages/#unknown-modifier","message":"Unknown modifier __event on data-on, which Datastar ignores, so it listens for the event my. Did you mean __prevent?","range":"1:18-1:23","severity":"Warning","source":"streamlord"}
 {"what":"action","at":"1:1-2:1","n":0,"after":"<div data-on:my__prevent=\"$a = 1\"></div>\n","edits":[{"file":"drawn/html/unknown-modifier-1.html","range":"1:18-1:23","text":"prevent"}],"kind":"quickfix","preferred":true,"title":"Change to __prevent"}
 {"what":"action","at":"1:18-1:23","n":0,"after":"<div data-on:my__prevent=\"$a = 1\"></div>\n","edits":[{"file":"drawn/html/unknown-modifier-1.html","range":"1:18-1:23","text":"prevent"}],"kind":"quickfix","preferred":true,"title":"Change to __prevent"}
 {"what":"hover","at":"1:2-1:5","answers":[{"contents":[{"value":"4a87e9ccd6f2"}],"range":"1:2-1:5"}]}

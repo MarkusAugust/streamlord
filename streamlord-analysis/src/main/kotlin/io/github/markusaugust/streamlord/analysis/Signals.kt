@@ -1290,7 +1290,6 @@ internal fun dataSignalsPairIssues(
                 message = "Streamlord refuses \"${key.text}\" at runtime: it $reason.",
                 severity = Severity.ERROR,
                 code = IssueCode.KEY_REFUSED,
-                link = Docs.attribute("signals"),
             )
         }
         val end =
@@ -1307,7 +1306,6 @@ internal fun dataSignalsPairIssues(
                     "and an expression that reads it gets \"\". Declare it with the value it starts as, such as \"\".",
             severity = Severity.WARNING,
             code = IssueCode.SIGNAL_NULL,
-            link = Docs.SIGNALS,
         )
     }
 }

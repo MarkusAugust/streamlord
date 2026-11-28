@@ -1,5 +1,5 @@
 {"what":"file","language":"html"}
-{"what":"diagnostic","code":"statement-split","link":"https://data-star.dev/guide/datastar_expressions","message":"Datastar splits an expression whose value is used at every ; outside quotes, this one inside brackets too, and returns only what the last piece gives: the value is lost. A function without parameters called at once, (() => { ... })(), is kept whole.","range":"1:42-1:43","severity":"Warning","source":"streamlord"}
+{"what":"diagnostic","code":"statement-split","link":"https://streamlord.sobernetics.no/messages/#statement-split","message":"Datastar splits an expression whose value is used at every ; outside quotes, this one inside brackets too, and returns only what the last piece gives: the value is lost. A function without parameters called at once, (() => { ... })(), is kept whole.","range":"1:42-1:43","severity":"Warning","source":"streamlord"}
 {"what":"hover","at":"1:2-1:5","answers":[{"contents":[{"value":"4a87e9ccd6f2"}],"range":"1:2-1:5"}]}
 {"what":"hover","at":"1:6-1:15","answers":[{"contents":["Sets the element's text content from an expression.\n\n`data-text=\"expr\"`\n\n[Datastar reference](https://data-star.dev/reference/attributes#data-text)"],"range":"1:6-1:15"}]}
 {"what":"hover","at":"1:63-1:66","answers":[{"contents":[{"value":"4a87e9ccd6f2"}],"range":"1:63-1:66"}]}

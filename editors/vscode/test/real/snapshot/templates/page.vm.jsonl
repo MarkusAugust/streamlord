@@ -1,5 +1,5 @@
 {"what":"file","language":"velocity"}
-{"what":"diagnostic","code":"action-space","link":"https://data-star.dev/reference/actions","message":"Datastar reads an action only as @put( with nothing before the parenthesis. With a space the @ reaches the browser, which cannot parse it.","range":"6:26-6:31","severity":"Error","source":"streamlord"}
+{"what":"diagnostic","code":"action-space","link":"https://streamlord.sobernetics.no/messages/#action-space","message":"Datastar reads an action only as @put( with nothing before the parenthesis. With a space the @ reaches the browser, which cannot parse it.","range":"6:26-6:31","severity":"Error","source":"streamlord"}
 {"what":"action","at":"1:1-8:1","n":0,"after":{"value":"04b8f72c3379"},"edits":[{"file":"templates/page.vm","range":"6:30-6:31","text":""}],"kind":"quickfix","preferred":true,"title":"Remove the space"}
 {"what":"action","at":"6:26-6:31","n":0,"after":{"value":"04b8f72c3379"},"edits":[{"file":"templates/page.vm","range":"6:30-6:31","text":""}],"kind":"quickfix","preferred":true,"title":"Remove the space"}
 {"what":"hover","at":"1:21-1:41","answers":[{"contents":[{"value":"72a588cb09f2"}],"range":"1:21-1:41"}]}

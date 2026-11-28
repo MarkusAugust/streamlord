@@ -361,7 +361,6 @@ private fun unknownSignalIssue(
                 (near?.let { " Did you mean \$$it?" } ?: ""),
         severity = Severity.WARNING,
         code = IssueCode.UNKNOWN_SIGNAL,
-        link = Docs.SIGNALS,
         fixes = near?.let { listOf(Fix("Change to \$$it", nameStart, nameStart + misspelt.length, it)) } ?: emptyList(),
     )
 }

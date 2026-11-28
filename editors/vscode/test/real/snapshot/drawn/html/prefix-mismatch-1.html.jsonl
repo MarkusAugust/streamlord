@@ -1,5 +1,5 @@
 {"what":"file","language":"html"}
-{"what":"diagnostic","code":"prefix-mismatch","message":"This is an aliased Datastar attribute, but the prefix is set to data-. Check streamlord.attributePrefix.","range":"1:6-1:24","severity":"Warning","source":"streamlord"}
+{"what":"diagnostic","code":"prefix-mismatch","link":"https://streamlord.sobernetics.no/messages/#prefix-mismatch","message":"This is an aliased Datastar attribute, but the prefix is set to data-. Check streamlord.attributePrefix.","range":"1:6-1:24","severity":"Warning","source":"streamlord"}
 {"what":"hover","at":"1:2-1:5","answers":[{"contents":[{"value":"4a87e9ccd6f2"}],"range":"1:2-1:5"}]}
 {"what":"hover","at":"1:33-1:36","answers":[{"contents":[{"value":"4a87e9ccd6f2"}],"range":"1:33-1:36"}]}
 {"what":"rename","at":"1:1-2:1","error":"No signal here to rename."}

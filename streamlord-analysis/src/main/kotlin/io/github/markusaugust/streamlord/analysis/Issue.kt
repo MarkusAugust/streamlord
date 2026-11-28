@@ -170,11 +170,12 @@ public data class Issue(
     val message: String,
     val severity: Severity,
     val code: IssueCode,
-    /** Documentation the diagnostic links to. */
-    val link: String? = null,
     /** Quick fixes, the preferred one first. */
     val fixes: List<Fix> = emptyList(),
 ) {
+    /** The entry for [code] on the documentation page of editor messages. */
+    val link: String get() = Docs.message(code)
+
     /** Where [start] falls in [source], the text the issue was found in. */
     internal fun position(source: String): SourcePosition = sourcePosition(source, start)
 
@@ -221,20 +222,12 @@ internal fun sourcePosition(
     return SourcePosition(line, at - lineStart + 1)
 }
 
-/** Where the diagnostics point: in the Datastar reference, and for a Kotlin value in an HTML string in Streamlord's own documentation. */
+/** Where the diagnostics point: each to its entry on Streamlord's page of editor messages, and the hover to Datastar's reference for an action. */
 internal object Docs {
-    /** Streamlord's page on HTML strings and `interpolate`. */
-    public const val STRINGS: String = "https://streamlord.sobernetics.no/strings/"
-    public const val ATTRIBUTES: String = "https://data-star.dev/reference/attributes"
+    /** Streamlord's page on the editor messages; each code has an entry whose anchor is the code's id. */
+    public const val MESSAGES: String = "https://streamlord.sobernetics.no/messages/"
     public const val ACTIONS: String = "https://data-star.dev/reference/actions"
-    public const val SSE: String = "https://data-star.dev/reference/sse_events"
-    public const val EXPRESSIONS: String = "https://data-star.dev/guide/datastar_expressions"
-    public const val SIGNALS: String = "https://data-star.dev/guide/reactive_signals"
-    public const val CASING: String = "https://data-star.dev/reference/attributes#attribute-casing"
 
-    /** The anchor of one attribute in the reference. */
-    public fun attribute(name: String): String = "$ATTRIBUTES#" + if (name.startsWith("data-")) name else "data-$name"
-
-    /** Where the reference describes [spec]: its own page where the catalog names one, its anchor among the attributes otherwise. */
-    public fun attribute(spec: AttributeSpec): String = spec.reference ?: attribute(spec.name)
+    /** The entry for [code] on the page of editor messages. */
+    public fun message(code: IssueCode): String = "$MESSAGES#${code.id}"
 }

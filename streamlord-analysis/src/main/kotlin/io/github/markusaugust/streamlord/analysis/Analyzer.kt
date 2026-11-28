@@ -751,7 +751,6 @@ public class Analyzer(
                                 "before the indicator exists, so the signal stays false. Call dataIndicator first.",
                             Severity.WARNING,
                             IssueCode.INDICATOR_ORDER,
-                            Docs.attribute("indicator"),
                         ),
                     ),
                 )
@@ -771,7 +770,6 @@ public class Analyzer(
                 message = problem.removeSuffix(".") + ". ${site.name} refuses it as the page renders.",
                 severity = Severity.ERROR,
                 code = if (empty) IssueCode.MISSING_NONCE else IssueCode.INVALID_NONCE,
-                link = Docs.attribute(catalog.attributesByName.getValue("nonce")),
             ),
         )
     }
@@ -1201,7 +1199,6 @@ public class Analyzer(
                             "Kotlin interpolates \$${ip.text} here, and $attribute takes a signal name, not an expression. Write $written.",
                         severity = Severity.ERROR,
                         code = IssueCode.KOTLIN_INTERPOLATION,
-                        link = Docs.EXPRESSIONS,
                         fixes = listOf(Fix("Write $written", s.contentStart, s.contentEnd, written)),
                     )
                 continue
@@ -1469,7 +1466,6 @@ public class Analyzer(
                         "${site.name} throws as the page renders: Streamlord refuses an empty expression.",
                         Severity.ERROR,
                         IssueCode.EMPTY_EXPRESSION,
-                        Docs.attribute(attribute),
                     ),
                 )
             } else {
@@ -1498,7 +1494,6 @@ public class Analyzer(
                 if (backend) " The options go in the lambda after the call." else "",
             Severity.WARNING,
             IssueCode.ONE_VALUE,
-            Docs.EXPRESSIONS,
         )
     }
 
@@ -1617,7 +1612,6 @@ public class Analyzer(
                     message = needsSelector,
                     severity = Severity.ERROR,
                     code = IssueCode.MODE_NEEDS_SELECTOR,
-                    link = Docs.SSE,
                     fixes = if (modeArg.named != null) listOf(Fix("Add selector = \"\"", at, at, "selector = \"\", ")) else emptyList(),
                 )
         }
@@ -1724,7 +1718,6 @@ public class Analyzer(
                     message = "${site.name}(\"$name\") listens for $name, which no browser fires: the event is $mixed.",
                     severity = Severity.WARNING,
                     code = IssueCode.KEY_CASE_WIRE,
-                    link = Docs.attribute(spec),
                     fixes = listOf(Fix("Change to $mixed", key.contentStart, key.contentEnd, mixed)),
                 ),
             )
@@ -1739,7 +1732,6 @@ public class Analyzer(
                     message = "${site.name}(\"$name\") listens for $name, which no browser fires: the DOM event is $dom.",
                     severity = Severity.WARNING,
                     code = IssueCode.KEY_CASE_WIRE,
-                    link = Docs.attribute(spec),
                     fixes = listOf(Fix("Change to $dom", key.contentStart, key.contentEnd, dom)),
                 ),
             )
@@ -1757,7 +1749,6 @@ public class Analyzer(
                             "Write it in one case.",
                     severity = Severity.HINT,
                     code = IssueCode.KEY_CASE_WIRE,
-                    link = Docs.attribute(spec),
                 ),
             )
         }
@@ -1773,7 +1764,6 @@ public class Analyzer(
                         rawKeyNote(spec, prefix, name),
                 severity = Severity.HINT,
                 code = IssueCode.KEY_CASE_WIRE,
-                link = Docs.attribute(spec),
             ),
         )
     }
@@ -1889,7 +1879,6 @@ public class Analyzer(
             message = "Streamlord refuses \"$name\" at runtime: it $reason.",
             severity = Severity.ERROR,
             code = IssueCode.KEY_REFUSED,
-            link = Docs.attribute(spec),
         )
 
     /**

@@ -1,5 +1,5 @@
 {"what":"file","language":"kotlin"}
-{"what":"diagnostic","code":"unknown-signal","link":"https://data-star.dev/guide/reactive_signals","message":"No markup or code in the project defines the signal 'id'. Did you mean $d?","range":"8:43-8:51","severity":"Warning","source":"streamlord"}
+{"what":"diagnostic","code":"unknown-signal","link":"https://streamlord.sobernetics.no/messages/#unknown-signal","message":"No markup or code in the project defines the signal 'id'. Did you mean $d?","range":"8:43-8:51","severity":"Warning","source":"streamlord"}
 {"what":"action","at":"1:1-10:1","n":0,"after":{"value":"04a74f20a0f2"},"edits":[{"file":"kotlin/HelpDollar.kt","range":"8:49-8:51","text":"d"}],"kind":"quickfix","preferred":true,"title":"Change to $d"}
 {"what":"action","at":"8:43-8:51","n":0,"after":{"value":"04a74f20a0f2"},"edits":[{"file":"kotlin/HelpDollar.kt","range":"8:49-8:51","text":"d"}],"kind":"quickfix","preferred":true,"title":"Change to $d"}
 {"what":"hover","at":"5:22-5:35","answers":[{"contents":[{"value":"06eca753cc8c"}],"range":"5:22-5:35"}]}

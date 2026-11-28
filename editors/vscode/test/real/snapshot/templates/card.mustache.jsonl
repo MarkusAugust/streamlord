@@ -1,5 +1,5 @@
 {"what":"file","language":"mustache"}
-{"what":"diagnostic","code":"unknown-attribute","link":"https://data-star.dev/reference/attributes#data-on","message":"Unknown Datastar attribute data-onn. Did you mean data-on?","range":"7:11-7:25","severity":"Warning","source":"streamlord"}
+{"what":"diagnostic","code":"unknown-attribute","link":"https://streamlord.sobernetics.no/messages/#unknown-attribute","message":"Unknown Datastar attribute data-onn. Did you mean data-on?","range":"7:11-7:25","severity":"Warning","source":"streamlord"}
 {"what":"action","at":"1:1-9:1","n":0,"after":{"value":"c89407a167c4"},"edits":[{"file":"templates/card.mustache","range":"7:11-7:19","text":"data-on"}],"kind":"quickfix","preferred":true,"title":"Change to data-on"}
 {"what":"action","at":"7:11-7:25","n":0,"after":{"value":"c89407a167c4"},"edits":[{"file":"templates/card.mustache","range":"7:11-7:19","text":"data-on"}],"kind":"quickfix","preferred":true,"title":"Change to data-on"}
 {"what":"hover","at":"1:27-1:44","answers":[{"contents":[{"value":"72a588cb09f2"}],"range":"1:27-1:44"}]}
