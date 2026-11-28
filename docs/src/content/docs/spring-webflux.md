@@ -7,7 +7,7 @@ On the reactive side there is no servlet stream to write into. There is a `Flow`
 Spring knows how to turn `ServerSentEvent` into a response. The adapter's whole job is the step
 between: turning Streamlord's `DatastarEvent` into Spring's `ServerSentEvent`.
 
-The calls you make on a stream or a request are listed in [SDK calls](/sdk-calls/).
+The calls are listed with their signatures in [SDK calls](/sdk-calls/).
 
 ```kotlin sample=spring
 @GetMapping("/counter")
@@ -19,7 +19,7 @@ fun counter(): ResponseEntity<Flow<ServerSentEvent<String>>> =
 
 `asDatastarResponse()` is the flow of server-sent events in a `ResponseEntity` that carries the
 content type and the two headers a stream needs on its way through a proxy,
-`Cache-Control: no-cache` and `X-Accel-Buffering: no`. They are on [Operations](/operations/).
+`Cache-Control: no-cache` and `X-Accel-Buffering: no`. They are on [Streams in production](/operations/#through-the-proxy).
 
 Two smaller pieces sit under it: `asServerSentEvents()` on a `Flow<DatastarEvent>` gives you the
 bare flow, for when you build the response yourself, and `toServerSentEvent()` converts a single
@@ -73,9 +73,7 @@ every request to that handler with `500` and a `BeanInstantiationException`, as
 
 ## Reading signals
 
-The exchange reads them as the servlet request does on WebMVC, by the same rule for where they
-live, with the same limit of size and of 64 levels of nesting, and the same check of the body's
-`Content-Type`. On WebFlux each read is a `suspend` function, so the handler is one too:
+The exchange reads signals by the same rules as WebMVC, with the same limits and the same check of the body's `Content-Type`. On WebFlux each read is a `suspend` function, so the handler is one too:
 
 ```kotlin sample=spring
 @PostMapping("/search")
@@ -87,13 +85,11 @@ suspend fun search(exchange: ServerWebExchange): ResponseEntity<Flow<ServerSentE
 }
 ```
 
-`exchange.readSignals<SearchSignals>(streamlord)` and `exchange.readSignalsOr(SearchSignals(), streamlord)`
-decode them into your class through the bean's codec, and `exchange.readSignalsJson()` gives the
-text. A body that is not declared `application/json` throws `SignalsMediaTypeException`, one
-over the limit `SignalsTooLargeException`, and one the codec cannot read `SignalsDecodeException`;
-`@Import(StreamlordExceptionHandler::class)` answers them with `415`, `413` and `400`, as on WebMVC.
-A form sent with `contentType: 'form'` holds fields rather than signals: [Signals](/signals/#a-form)
-shows how to read one.
+`exchange.readSignals<SearchSignals>(streamlord)` decodes into your class through the bean's codec;
+the calls are in [SDK calls](/sdk-calls/#on-a-request). `@Import(StreamlordExceptionHandler::class)`
+answers the exceptions with `415`, `413` and `400`, as on WebMVC; the block is on
+[Security checklist](/security/#bounded-input). A form sent with `contentType: 'form'` holds fields
+rather than signals: [Signals](/signals/#a-form) shows how to read one.
 
 ## Redirects, the address bar and removing signals
 
@@ -138,7 +134,7 @@ fun feed(): ResponseEntity<Flow<ServerSentEvent<String>>> {
 
 The response keeps the headers `asDatastarResponse()` gave it. The merged flow ends when the
 client goes away, not when `ticks` does, which is what a live feed wants. Why fifteen seconds is
-on [Operations](/operations/#heartbeats).
+on [Streams in production](/operations/#heartbeats).
 
 ## Cancellation
 
@@ -148,14 +144,14 @@ anything past the frame it is writing.
 
 ## What this page does not cover
 
-Content Security Policy is on [Security](/security/), including the three lines that put a nonce
+Content Security Policy is on [Security checklist](/security/#csp), including the three lines that put a nonce
 on an exchange from a `WebFilter` of your own.
 
 An answer the browser may keep is one `text/html` body, not a stream: `datastarElements`, which
 [Spring WebMVC](/spring-webmvc/) shows and which works the same here, with an ETag checked on the
-exchange. It is on [Caching](/caching/).
+exchange. It is on [Cache a plain answer](/caching/).
 
-A page served from another origin is on [Security](/security/#a-page-on-another-origin), and the
+A page served from another origin is on [Security checklist](/security/#a-page-on-another-origin), and the
 limit on incoming signals, `maxSignalsSize` on the bean, on [Signals](/signals/#the-size-limit).
 
 Backpressure strategy, schedulers and the rest of the reactive toolbox are Spring's, and the
