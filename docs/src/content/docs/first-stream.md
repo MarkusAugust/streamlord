@@ -24,13 +24,12 @@ the first example. These two lines show the first two:
 <button data-on:click="@get('/feed')">Load the feed</button>
 ```
 
-- **A signal** is a named value in the browser, such as `$count`. The elements bound to it update
+- **A [signal](/words/#signal)** is a named value in the browser, such as `$count`. The elements bound to it update
   when it changes.
 - **A `data-*` attribute** is how an element joins in. `data-text="$count"` shows a signal, and
-  `data-on:click="@get('/feed')"` asks the server for a stream when the element is clicked.
-- **A stream of events** is what the server sends back. It has two kinds of event: one patches
-  elements into the page (a script is one of those), and the other patches signals. A one-off
-  answer can also be plain HTML, JSON or a script.
+  `data-on:click="@get('/feed')"` asks the server for a [stream](/words/#stream) when the element is clicked.
+- **A stream of [events](/words/#event)** is what the server sends back. It has two kinds of
+  event: one [patches](/words/#patch) elements into the page, and the other patches signals.
 
 The [Datastar guide](https://data-star.dev/guide) covers the client in full. This page only needs
 those three.
@@ -108,6 +107,11 @@ class FirstFeedController(private val streamlord: Streamlord) {
 }
 ```
 
+`li { +"A new head hangs on the wall" }` is kotlinx.html: inside a tag, its `+` adds the string as
+text, escaped, so a `<` in it reaches the page as `&lt;`. `selector = "#feed"` names the element
+the [patch](/words/#patch) is aimed at, and `mode = ElementPatchMode.APPEND` adds the `<li>` after
+that element's last child, so what the list already holds stays.
+
 On Spring the `Streamlord` bean is declared by you, since there is no auto-configuration;
 [One bean, declared by you](/spring-webmvc/#one-bean-declared-by-you) adds a codec for signals as
 data classes. `respondDatastar` (on Spring, `datastarStream`) opens a Server-Sent Events response, runs your
@@ -148,6 +152,60 @@ fun main() {
 
 </details>
 
+<details>
+<summary>The whole file, for Spring WebMVC</summary>
+
+It needs `spring-boot-starter-webmvc` from Spring Boot 4 beside `streamlord-spring` and
+`streamlord-html`. Put `index.html` under `src/main/resources/static/`, run `main`, and open `/`
+on the port Boot names in its log.
+
+```kotlin sample=file
+package gallowmark
+
+import io.github.markusaugust.streamlord.core.application.Streamlord
+import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
+import io.github.markusaugust.streamlord.html.patchElements
+import io.github.markusaugust.streamlord.spring.datastarStream
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
+import kotlinx.html.li
+import org.springframework.boot.autoconfigure.SpringBootApplication
+import org.springframework.boot.runApplication
+import org.springframework.context.annotation.Bean
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody
+
+@SpringBootApplication(proxyBeanMethods = false)
+class GallowmarkApplication {
+    @Bean
+    fun streamlord(): Streamlord = Streamlord()
+}
+
+@RestController
+class FeedController(private val streamlord: Streamlord) {
+    @GetMapping("/feed")
+    fun feed(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ): StreamingResponseBody =
+        response.datastarStream(streamlord, request) {
+            patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
+                li { +"A new head hangs on the wall" }
+            }
+        }
+}
+
+fun main(args: Array<String>) {
+    runApplication<GallowmarkApplication>(*args)
+}
+```
+
+`proxyBeanMethods = false` lets Spring use the class as it is, `final`, so the file needs no
+Kotlin compiler plugin for Spring.
+
+</details>
+
 ## What went over the wire
 
 That route builds one event:
@@ -176,7 +234,16 @@ it for you, but it is the thing the protocol carries, and worth seeing once.
 ## Adding state
 
 Elements are half of Datastar. The other half is signals: a small reactive store in the browser
-that your server can patch in the same stream.
+that your server can patch in the same stream. Put a signal on the page:
+
+```html
+<p>Heads on the wall: <span data-text="$heads"></span></p>
+<button data-show="$heads > 0">Count them</button>
+```
+
+`$heads` reads a signal the server has not set yet, so Datastar creates it as an empty string:
+the span shows nothing and the button stays hidden, since `'' > 0` is false. Patch it in the same
+stream:
 
 ```kotlin sample=ktor-routing
 get("/feed") {
@@ -189,8 +256,7 @@ get("/feed") {
 }
 ```
 
-Now `<span data-text="$heads"></span>` anywhere on the page reads 13, and a button with
-`data-show="$heads > 0"` appears. You never wrote a line of JavaScript, and the server never
+Now the span reads 13 and the button appears. You never wrote a line of JavaScript, and the server never
 learned what the page looks like.
 
 The same two calls, with the text and the count yours to choose, run on the live service:
@@ -202,14 +268,120 @@ patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
 patchSignals("heads" to heads)
 ```
 
+## Make it live
+
+A stream does not have to close. Hand `respondDatastar` a `Flow` of events instead of a block,
+and the response stays open for as long as the flow produces. This one counts up once a second and
+never ends:
+
+```kotlin sample=file
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlin.time.Duration.Companion.seconds
+
+val headCount: Flow<Int> =
+    flow {
+        var count = 13
+        while (true) {
+            emit(count++)
+            delay(1.seconds)
+        }
+    }
+```
+
+The page asks for the stream as it loads, with `data-init`:
+
+```html
+<p data-init="@get('/heads')">Heads on the wall: <span id="heads"></span></p>
+```
+
+The route maps each number to an element patch:
+
+```kotlin tab="Ktor" group=live label="Framework" sample=file
+import io.github.markusaugust.streamlord.html.patchElements
+import io.github.markusaugust.streamlord.ktor.respondDatastar
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.get
+import kotlinx.coroutines.flow.map
+import kotlinx.html.id
+import kotlinx.html.span
+
+fun Route.heads() {
+    get("/heads") {
+        call.respondDatastar(
+            headCount.map { n -> patchElements { span { id = "heads"; +"$n" } } },
+        )
+    }
+}
+```
+
+```kotlin tab="Spring WebMVC" group=live sample=file
+import io.github.markusaugust.streamlord.core.application.Streamlord
+import io.github.markusaugust.streamlord.html.patchElements
+import io.github.markusaugust.streamlord.spring.datastarStream
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
+import kotlinx.coroutines.flow.map
+import kotlinx.html.id
+import kotlinx.html.span
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody
+import kotlin.time.Duration
+
+@RestController
+class HeadsController(private val streamlord: Streamlord) {
+    @GetMapping("/heads")
+    fun heads(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ): StreamingResponseBody =
+        response.datastarStream(
+            headCount.map { n -> patchElements { span { id = "heads"; +"$n" } } },
+            streamlord,
+            request,
+            timeout = Duration.INFINITE,
+        )
+}
+```
+
+```kotlin tab="Spring WebFlux" group=live sample=file
+import io.github.markusaugust.streamlord.core.application.Streamlord
+import io.github.markusaugust.streamlord.html.patchElements
+import io.github.markusaugust.streamlord.spring.asDatastarResponse
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.html.id
+import kotlinx.html.span
+import org.springframework.http.ResponseEntity
+import org.springframework.http.codec.ServerSentEvent
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.RestController
+
+@RestController
+class FluxHeadsController(private val streamlord: Streamlord) {
+    @GetMapping("/heads")
+    fun heads(): ResponseEntity<Flow<ServerSentEvent<String>>> =
+        headCount
+            .map { n -> patchElements { span { id = "heads"; +"$n" } } }
+            .asDatastarResponse(streamlord)
+}
+```
+
+Each patch has no selector, so Datastar finds `<span id="heads">` by its `id` and
+[morphs](/words/#morph) it. On Spring WebMVC, `timeout = Duration.INFINITE` keeps Spring from
+ending the stream after its async timeout; [Streams that stay open](/spring-webmvc/#streams-that-stay-open)
+says why, and what each open stream holds. On Ktor, what happens when the reader leaves
+is in [When the client leaves](/ktor/#when-the-client-leaves).
+
 ## Where to go next
 
 The same feed, three ways further:
 
-- **Keep it open.** The stream above closes immediately. It does not have to: hand
-  `respondDatastar` a `Flow` and it stays open for as long as the flow produces, which is how you
-  build a counter, a progress bar or a live log. That, the plugin, and reading signals back are
-  on the [Ktor](/ktor/) page, or [Spring WebMVC](/spring-webmvc/) if that is your realm.
+- **Keep it open.** [Make it live](#make-it-live) keeps a stream open on a flow, which is how
+  you build a counter, a progress bar or a live log. Reading signals back is on
+  [Read and write signals](/signals/).
 - **Test it.** [Testing](/testing/) opens with a test of this very route: it reads the response
   back and asserts the `<li>` and `heads` without a browser.
 - **Catch the mistakes before they ship.** Write `"$heads"` in a Kotlin string and Kotlin

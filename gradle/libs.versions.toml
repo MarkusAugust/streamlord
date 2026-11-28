@@ -73,6 +73,10 @@ jetty-bom-oldestKtor = { module = "org.eclipse.jetty:jetty-bom", version.ref = "
 spring-web = { module = "org.springframework:spring-web", version.ref = "spring" }
 spring-webmvc = { module = "org.springframework:spring-webmvc", version.ref = "spring" }
 spring-test = { module = "org.springframework:spring-test", version.ref = "spring" }
+# Compile-only, for :docs-samples: the first-stream page's whole Spring file starts the application
+# with Boot. 4.2 is the Boot line on Framework 7.1, the version the adapter is built against.
+spring-boot = { module = "org.springframework.boot:spring-boot", version = "4.2.0" }
+spring-boot-autoconfigure = { module = "org.springframework.boot:spring-boot-autoconfigure", version = "4.2.0" }
 # MockMvcTester asserts with AssertJ: compileOnly for the test helpers in :streamlord-spring, and
 # test-only for its tests and :docs-samples. Spring Boot 4.0 manages the 3.27 line.
 assertj-core = { module = "org.assertj:assertj-core", version = "3.27.7" }

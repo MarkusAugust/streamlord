@@ -4,7 +4,7 @@ description: "You need one artifact, two if you want the DSL, three at most. Her
 ---
 
 **Most projects take two.** One adapter for your framework, plus `streamlord-html` if you want to
-write markup in Kotlin. A third only when you want your signals as data classes.
+write markup in Kotlin. A third only when you want your [signals](/words/#signal) as data classes.
 
 Start by copying the block for your framework, and read the rest of this page only if you want to
 know why.
@@ -85,7 +85,7 @@ one you must take, and it brings `streamlord-core` with it.
 markup as strings or render it from templates. Both work with the adapter alone, and both are
 [first-class](/choosing-a-style/).
 
-**Do you want signals as data classes?** Take one codec module. Skip it and the built-in reader
+**Do you want signals as data classes?** Take one [codec](/words/#codec) module. Skip it and the built-in reader
 gives you `signals.string("query")` with no dependency at all.
 
 If you answered *framework, no, no*, you take one artifact and you are done.

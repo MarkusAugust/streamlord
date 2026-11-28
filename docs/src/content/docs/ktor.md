@@ -7,7 +7,13 @@ description: "respondDatastar, readSignals, and the plugin that wires them toget
 >
 > Gorvek of Bonereach
 
-Ktor is the Sword. The adapter is two plugins and a set of extension functions on
+Nothing needs installing to answer a request or read its signals. Without `StreamlordPlugin`,
+`respondDatastar`, `readSignals` and the rest run on `Streamlord.Default`, and reading signals by
+name needs no codec. Install the plugin to read signals into a data class or send one as signals,
+which takes a codec, or to change a default: the signals size
+limit, the heartbeat, compression, the JSON content-type check or the markup check.
+
+The adapter is two plugins and a set of extension functions on
 `ApplicationCall`: four that answer (`respondDatastar`, `respondElements`, `respondSignals`,
 `respondScript`), three that read (`readSignals`, `readSignalsOr`, `readSignalsJson`),
 `asIncomingRequest`, which wraps the call for the core, several of them with overloads, and three properties, `streamlord`,
