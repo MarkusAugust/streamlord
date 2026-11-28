@@ -55,7 +55,7 @@ data: elements <li>x</li>
 
 The blank line ends the frame. Those bytes are not typed out here. They are written by
 Streamlord's own encoder during the build, from the event above. Single-line fields are guarded so that a selector carrying a
-newline cannot forge a second `data:` line. See [Security](/security/).
+newline cannot forge a second `data:` line. See [Security](/security-in-depth/#no-sse-injection).
 
 ## Removing elements
 

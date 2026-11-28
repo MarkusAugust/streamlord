@@ -12,7 +12,7 @@ service is built exactly this way, with no hand-written reflection metadata at a
 
 One part of the SDK uses reflection, on purpose: on Ktor's Tomcat and Jetty engines, Streamlord
 cuts the connection under a stream whose block threw, by reaching into the engine, since Ktor has
-no API for it ([Ktor](/ktor/)). In a native image without metadata for those engines' fields it
+no API for it ([Ktor, in depth](/ktor-in-depth/)). In a native image without metadata for those engines' fields it
 does nothing, and the stream ends as the engine ends it. CIO and Netty, which a native image
 usually runs on, cut the connection themselves and need none of it.
 

@@ -639,7 +639,7 @@ now requires Trusted Types. Several signatures changed: read Breaking changes fi
   `CspNonce.TRUSTED_TYPES_POLICY`. Other code that writes into the DOM as markup or a script is
   refused, and so is a patch with an inline `on*` attribute or a `<script src>`. A page that needs
   either, or a library that creates a policy of its own, sets its own policy.
-  See [the policy is yours](https://streamlord.sobernetics.no/security/#the-policy-is-yours).
+  See [the policy is yours](https://streamlord.sobernetics.no/security-in-depth/#the-policy-without-trusted-types).
 - `ElementsResponse`, `respondElements` (Ktor), `datastarElements` (Spring), `elementsResponse`
   (streamlord-html), `PatchElements.remove` and `removeElements` take `viewTransitionSelector` after
   `useViewTransition`. Name the arguments that follow it (`eventId` and `retry` of a removal, the

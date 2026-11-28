@@ -1033,7 +1033,7 @@ patchElements("<p id=\"a\">x</p>", selector = "#a\n#b")
 patchElements("<p id=\"a\">x</p>", selector = "#a, #b")
 ```
 
-More: [Security](/security/#no-sse-injection) and [Datastar
+More: [No SSE injection](/security-in-depth/#no-sse-injection) and [Datastar
 events](https://data-star.dev/reference/sse_events).
 
 ### `event-refused`
