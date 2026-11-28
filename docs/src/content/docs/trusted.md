@@ -13,11 +13,13 @@ interpolate { """<p>${+badge}</p>""" }            // <p>&lt;b&gt;Gorvek&lt;/b&gt
 interpolate { """<p>${+Trusted(badge)}</p>""" }   // <p><b>Gorvek</b></p>
 ```
 
-Wrap only markup you built. Never wrap what a user typed: it would reach the page as code.
+The `+` only marks where a value goes; `Trusted` says how it is written. Wrap only markup you
+built. Never wrap what a user typed: it would reach the page as code.
 
 ## Where it is needed
 
-`+value` already escapes text and attributes and stops unsafe links.
+A `String` marked with `+` is already escaped in text and attributes, and an unsafe link is
+stopped.
 
 | Where the value lands | Need Trusted? |
 |---|---|

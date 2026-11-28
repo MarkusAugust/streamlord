@@ -11,8 +11,8 @@ string and a template.
 ### Put a user's value into HTML
 
 **Form:** `+name` in the DSL, which is kotlinx.html's own "add text" and escapes what it adds;
-`${+name}` inside `interpolate { }`, where the `+` marks a value for `interpolate` to escape; your
-engine's tag in a template.
+`${+name}` inside `interpolate { }`, where the `+` marks where a value goes and `interpolate`
+escapes a `String`; your engine's tag in a template.
 
 **Use it when** a value comes from outside your code, such as a name a user typed.
 
@@ -55,9 +55,11 @@ get("/gate") {
 
 **Form:** `${+name}` inside `interpolate { }`.
 
-**Use it when** a value comes from outside your code, such as a name a user typed: the `+` makes
-`interpolate` escape it. (In the kotlinx.html DSL, `li { +"text" }` is kotlinx.html's own "add
-text", a different `+`.)
+**Use it when** a value comes from outside your code, such as a name a user typed. The `+` only
+marks where a value goes; `interpolate` then looks at what kind of value it is. A `String` is
+escaped, or refused where escaping cannot make it safe. An `Html` you built is written as markup,
+and a `Trusted` as it is: that is why `Trusted` is written `${+Trusted(text)}`. (In the
+kotlinx.html DSL, `li { +"text" }` is kotlinx.html's own "add text", a different `+`.)
 
 ```kotlin sample=declarations
 fun welcome(name: String = "Gorvek"): Html =
