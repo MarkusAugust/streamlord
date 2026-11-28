@@ -58,8 +58,19 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis
 
-- An issue on a Kotlin value in an HTML string links to Streamlord's page on strings at its own
-  domain, `https://streamlord.sobernetics.no/strings/`, where it linked to the host behind it.
+- Every issue links to its own entry on the new Editor messages page of the documentation,
+  `https://streamlord.sobernetics.no/messages/#unsafe-interpolation` for the code
+  `unsafe-interpolation`, where it linked to a Datastar reference page, to the strings page, or to
+  nothing. The page holds one entry for each code, with what it means, its severities, a wrong and
+  a right example and the quick fix, and a test fails when a code has no entry. The editors show
+  the link as before: VS Code on the code, IntelliJ at the end of the message. An issue's link is
+  the entry of its code, and the Datastar reference is linked from the entry.
+- **Breaking:** `Issue` has no `link` constructor parameter: `link` is a property the code decides,
+  the entry of the code on the messages page. `Issue(start, end, message, severity, code, link,
+  fixes)` is now `Issue(start, end, message, severity, code, fixes)`, `copy(link = ...)` is gone,
+  `component6()` is the fixes where it was the link, and `link` is a `String`, not a `String?`,
+  and no longer part of `equals`, `hashCode` or `toString`. The change is one of source and of
+  binary.
 - A literal in a `Trusted(...)` marked in `interpolate { }`, alone, as a branch of a marked `if`,
   or handed to the placeholder form whose `Html` is marked, is read as the block's markup, as one
   in a `Trusted` written unmarked is: `${+name}` in it is no longer hinted, and a value Kotlin

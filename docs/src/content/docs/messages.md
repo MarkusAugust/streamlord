@@ -1,83 +1,119 @@
 ---
 title: "Editor messages"
-description: "Every message the editors and the analysis give, what it means and how to fix it."
+description: "Every message the editors and checkProject give, what it means and how to fix it."
 ---
 
 Each warning, error and hint from the editors carries a code in brackets, such as
-`[unsafe-interpolation]`. Click the code, or the link on the diagnostic, and you land on its entry
-here. The command-line and test forms of [the analysis](/analysis/) print the same codes.
+`[unsafe-interpolation]`. Click it and you land on its entry here. `checkProject` and
+[the analysis](/analysis/) in a test print the same codes.
 
-Every entry says what the message means, how severe it is, a wrong line and a right one, the quick
-fix the editors offer, and the page that explains more. Where the page shows two severities, the
-lower one is given when the analysis cannot be sure what a value holds.
+A *mark* is a `+` in front of a value inside `interpolate { }`, as in `${+name}`. It tells
+`interpolate` to escape the value. See [Strings](/strings/#values-from-outside).
 
-```kotlin sample=none
-// Merigall's name goes into the page as it is: [unescaped-interpolation]
-"<p>$name</p>"
-// interpolate escapes it.
-interpolate { "<p>${+name}</p>" }
-```
+The five you will meet most: [`unescaped-interpolation`](#unescaped-interpolation),
+[`kotlin-interpolation`](#kotlin-interpolation), [`interpolate-template`](#interpolate-template),
+[`unsafe-interpolation`](#unsafe-interpolation) and
+[`interpolate-placeholders`](#interpolate-placeholders).
+
 
 ## Values from Kotlin in markup
 
-### `kotlin-interpolation`
-
-Kotlin fills in `$count` before the browser sees it, so Datastar never gets a signal. Severity:
-error. Quick fixes: write `signal("count")`, make the literal `$$"..."`, or escape the dollar.
-
-```kotlin sample=none
-dataText("$count")        // wrong: Kotlin writes the variable's value
-dataText(signal("count")) // right
-```
-
-More: [The $ trap](/dollar-trap/).
-
 ### `unescaped-interpolation`
 
-Kotlin writes a value into element text or an attribute as it is, so text from outside could
-carry markup. Severity: warning, or hint when the analysis cannot see the value. Quick fixes: mark the value with `+` in
-`interpolate { }`, or mark it as markup with `Trusted(...)` when you built it.
+Kotlin puts the value into the HTML exactly as it is. If it can come from a user, a `<script>` in
+it becomes real markup.
+
+Severity: Warning. A hint where the editor cannot tell what the value holds. Safe to ignore only
+for a value you wrote yourself.
+
+Quick fix: write the string as `interpolate { }` with a `+` mark, or wrap HTML you built in
+`Trusted(...)`.
 
 ```kotlin sample=none
-"<p>$name</p>"                         // wrong: Gorvek's name could hold a tag
-interpolate { "<p>${+name}</p>" }      // right: escaped
+// wrong
+"<p>$name</p>"
+// right
+interpolate { "<p>${+name}</p>" }
+```
+
+More: [Strings](/strings/#values-from-outside).
+
+### `kotlin-interpolation`
+
+Kotlin fills in `$count` itself, so the browser never gets a signal named `count`.
+
+Severity: Error. In a Datastar attribute of an HTML string it is a warning, since the value may be
+meant as a server value, and a hint where it is a number or a boolean, which is safe to write
+there.
+
+Quick fix: write `signal("count")`, make the literal `$$"..."`, or escape the dollar.
+
+```kotlin sample=none
+// wrong
+dataText("$count")
+// right
+dataText(signal("count"))
+```
+
+More: [The $ trap](/dollar-trap/) and [Datastar expressions](https://data-star.dev/guide/datastar_expressions).
+
+### `interpolate-template`
+
+You called `interpolate`, but a plain `$name` in its string is filled in by Kotlin before
+`interpolate` sees it, so it is not escaped. Markup held in a `String` and handed to it is the
+same.
+
+Severity: Warning.
+
+Quick fix: make the value a `%s` placeholder, or mark it with `+` in `interpolate { }`.
+
+```kotlin sample=none
+// wrong
+interpolate("<p>$name</p>")
+// right
+interpolate("<p>%s</p>", name)
 ```
 
 More: [Strings](/strings/#values-from-outside).
 
 ### `unsafe-interpolation`
 
-A value lands where escaping is not enough: the start of a URL, a tag or attribute name, a script or
-a style. Severity: warning or error, hint when unsure. Quick fixes: quote the value, or mark it with `+` so `interpolate` refuses what runs.
+The value goes where escaping cannot make it safe: the start of a URL, a Datastar expression, a
+script or style, or a tag or attribute name. It also covers a value marked in an `Html` that
+`interpolate` refuses outside element text.
+
+Severity: Error where `interpolate` certainly throws. Warning otherwise, and `checkProject` fails
+on it too. Hint where an attribute value only lacks quotes, or an unsigned number needs
+`toLong()`.
+
+Quick fix: start a URL with `/`, `#` or `https://`, mark the value with `+`, quote it, or `Convert
+... with toLong()`.
 
 ```kotlin sample=none
-"<a href=\"$link\">Merigall</a>"                // wrong: the value may be javascript:
-interpolate { "<a href=\"${+link}\">Merigall</a>" } // right: a scheme that runs is refused
-```
-
-More: [Strings](/strings/#values-from-outside).
-
-### `interpolate-template`
-
-The literal handed to `interpolate` already holds a Kotlin `$` value, which is filled in before
-`interpolate` can escape or refuse it. Severity: warning. Quick fix: make it a `%s` placeholder, or
-mark the value with `+`.
-
-```kotlin sample=none
-interpolate("<p>$name</p>")        // wrong: Kotlin fills it in first
-interpolate("<p>%s</p>", name)     // right: interpolate escapes it
+// wrong
+"<a href=\"$link\">Merigall</a>"
+// right
+interpolate { "<a href=\"${+link}\">Merigall</a>" }
 ```
 
 More: [Strings](/strings/#values-from-outside).
 
 ### `interpolate-placeholders`
 
-`interpolate` throws here: the number of `%s` placeholders and values differ, a `%` is not doubled,
-or a mark from an outer `interpolate { }` is used in an inner one. Severity: error, warning when unsure. Quick fixes: mark the name in its own block, or pass the value itself.
+`interpolate` throws when it runs: the string has a different number of `%s` than values, a `%`
+that is not doubled, or a `+` mark from an outer block.
+
+Severity: Error where it certainly throws, warning where it may. Hint for a collection passed as
+one value: nothing throws, but the list is written as one text.
+
+Quick fix: mark the name in this block, pass the elements or the value itself, or write the
+elements out.
 
 ```kotlin sample=none
-interpolate("<p>%s %s</p>", name)         // wrong: two placeholders, one value
-interpolate("<p>%s %s</p>", name, house)  // right
+// wrong
+interpolate("<p>%s %s</p>", name)
+// right
+interpolate("<p>%s %s</p>", name, name)
 ```
 
 More: [Strings](/strings/#values-from-outside).
@@ -86,647 +122,959 @@ More: [Strings](/strings/#values-from-outside).
 
 ### `expression-syntax`
 
-The value of a Datastar attribute is not a JavaScript expression the browser can parse. Severity: error. No quick fix; the message
-carries what the parser met.
+The value of a Datastar attribute is not an expression the browser can parse.
+
+Severity: Error.
+
+Quick fix: none. The message names what the parser met.
 
 ```html
-<button data-on:click="@get('/rides'">Ride</button>  <!-- wrong: no closing parenthesis -->
+<!-- wrong -->
+<button data-on:click="@get('/rides'">Ride</button>
+<!-- right -->
 <button data-on:click="@get('/rides')">Ride</button>
 ```
 
-More: [The analysis](/analysis/).
+More: [Datastar expressions](https://data-star.dev/guide/datastar_expressions).
 
 ### `empty-expression`
 
-An attribute that needs an expression has none. In Kotlin the DSL helper throws as the page renders. Severity: warning in HTML, error in Kotlin. No quick fix.
+A Datastar attribute that needs an expression has none.
+
+Severity: Warning in HTML. Error in Kotlin, where the helper throws as the page renders.
+
+Quick fix: none.
 
 ```kotlin sample=none
-dataShow("")            // wrong: throws as the page renders
-dataShow("\$open")      // right
+// wrong
+dataShow("")
+// right
+dataShow(signal("open"))
 ```
 
-More: [The $ trap](/dollar-trap/#the-guard-in-the-dsl).
+More: [Datastar: data-show](https://data-star.dev/reference/attributes#data-show) and [The $ trap](/dollar-trap/).
 
 ### `one-value`
 
-A `...Expr` helper writes its expression in parentheses as one value, so a comma in it is
-JavaScript's comma operator and everything before it is lost. Severity: warning. No quick fix.
+A helper whose name ends in `Expr`, such as `postExpr`, writes its text in parentheses as one
+value. A comma in it is then JavaScript's comma operator, and only what follows it is kept.
+
+Severity: Warning.
+
+Quick fix: none. Put the options in the lambda after the call.
 
 ```kotlin sample=none
-postExpr("'/ride', {retry: 'never'}")   // wrong: only the options survive
-postExpr("'/ride'") { /* options */ }  // right: options go in the lambda
+// wrong
+dataOnClick(postExpr("'/ride', {contentType: 'form'}"))
+// right
+dataOnClick(post("/ride") { contentType = FetchOptions.ContentType.FORM })
 ```
 
 More: [The kotlinx.html DSL](/html-dsl/#actions-render-their-options-only-when-set).
 
 ### `statement-split`
 
-Datastar splits an expression at each `;` and returns only the last piece, so a value used from an
-earlier statement is lost. Severity: warning. No quick fix.
+Datastar splits an expression at each `;`, and a `;` inside brackets splits the value too, so only
+the last piece is returned.
+
+Severity: Warning.
+
+Quick fix: none. A function without parameters, called at once, is kept whole.
 
 ```html
-<p data-text="$first; $last"></p>   <!-- wrong: only $last is returned -->
-<p data-text="$first + ' ' + $last"></p>
+<!-- wrong -->
+<p data-text="(x => { $a; return $b })(1)"></p>
+<!-- right -->
+<p data-text="(() => { $a; return $b })()"></p>
 ```
 
-More: [The analysis](/analysis/).
+More: [Datastar expressions](https://data-star.dev/guide/datastar_expressions).
 
 ### `literal-rewritten`
 
 Datastar rewrites a `$name` inside a regular expression, a template literal or some strings into
-`$['name']`, which breaks the quote or changes the pattern. Severity: warning. No quick fix.
+`$['name']`, which breaks the quote or changes the pattern.
+
+Severity: Warning.
+
+Quick fix: none. Build the pattern with `new RegExp(...)`.
 
 ```html
-<p data-show="/^$prefix/.test($name)"></p>                  <!-- wrong: changes the pattern -->
+<!-- wrong -->
+<p data-show="/^$prefix/.test($name)"></p>
+<!-- right -->
 <p data-show="new RegExp('^' + $prefix).test($name)"></p>
 ```
 
-More: [The $ trap](/dollar-trap/).
+More: [Datastar expressions](https://data-star.dev/guide/datastar_expressions).
 
 ### `signal-not-read`
 
-Datastar reads only ASCII letters, digits and `_` after a `$`, or its pattern is thrown off by a
-quote before it. The `$` is then left as a JavaScript variable name. Severity: warning. Quick fix: remove the extra `$`.
+Datastar does not read `$år` as a signal: after a `$` it reads only ASCII letters, digits and `_`.
+A quote or a comment before the `$` can also throw its pattern off. The browser then looks for a
+JavaScript variable of that name.
+
+Severity: Warning.
+
+Quick fix: remove an extra `$`.
 
 ```html
-<p data-text="$år"></p>     <!-- wrong: not a signal -->
+<!-- wrong -->
+<p data-text="$år"></p>
+<!-- right -->
 <p data-text="$year"></p>
 ```
 
-More: [Casing](/casing/#keys-that-are-not-signal-names).
+More: [Casing](/casing/#keys-that-are-not-signal-names) and [Datastar expressions](https://data-star.dev/guide/datastar_expressions).
 
 ### `signal-kebab`
 
-`$foo-bar` is one signal named `foo-bar`, not a subtraction. Severity: warning. Quick fixes: change
-to the camel-case signal, or add spaces for a subtraction.
+Datastar reads `$total-1` as one signal named `total-1`, not as a subtraction.
+
+Severity: Warning.
+
+Quick fix: write the camel-case signal, or add spaces for a subtraction.
 
 ```html
-<p data-text="$total-1"></p>      <!-- wrong: the signal total-1 -->
+<!-- wrong -->
+<p data-text="$total-1"></p>
+<!-- right -->
 <p data-text="$total - 1"></p>
 ```
 
-More: [Casing](/casing/#the-hyphen-after-a-signal).
+More: [Casing](/casing/#the-hyphen-after-a-signal) and [Datastar signals](https://data-star.dev/guide/reactive_signals).
 
 ### `scope-name`
 
-The expression uses a name Datastar only hands to another attribute: `evt` exists only in `data-on`,
-`patch` only in `data-on-signal-patch`. Severity: warning. No quick fix.
+The expression reads a name Datastar hands only to another attribute: `evt` exists only in
+`data-on`, and `patch` only in `data-on-signal-patch`.
+
+Severity: Warning.
+
+Quick fix: none.
 
 ```html
-<p data-text="evt.type"></p>                    <!-- wrong: evt is undefined here -->
+<!-- wrong -->
+<p data-text="evt.type"></p>
+<!-- right -->
 <button data-on:click="$kind = evt.type"></button>
 ```
 
-More: [The analysis](/analysis/).
+More: [Datastar: data-on](https://data-star.dev/reference/attributes#data-on) and [Datastar expressions](https://data-star.dev/guide/datastar_expressions).
 
 ## Actions
 
 ### `unknown-action`
 
-The action after `@` is not one Datastar has. Severity: warning. Quick fix: change to the nearest
-real action.
+The action after `@` is not one Datastar has.
+
+Severity: Warning.
+
+Quick fix: change to the nearest real action.
 
 ```html
-<button data-on:click="@Post('/ride')"></button>   <!-- wrong -->
+<!-- wrong -->
+<button data-on:click="@Post('/ride')"></button>
+<!-- right -->
 <button data-on:click="@post('/ride')"></button>
 ```
 
-More: [The protocol](/protocol/).
+More: [Datastar: actions](https://data-star.dev/reference/actions).
 
 ### `action-space`
 
-Datastar reads an action only as `@get(` with nothing before the parenthesis. Severity: error.
+A space between an action and its `(` stops Datastar reading it as an action, so the browser gets
+a bare `@`.
+
+Severity: Error.
+
 Quick fix: remove the space.
 
 ```html
-<button data-on:click="@get ('/rides')"></button>   <!-- wrong -->
+<!-- wrong -->
+<button data-on:click="@get ('/rides')"></button>
+<!-- right -->
 <button data-on:click="@get('/rides')"></button>
 ```
 
-More: [The protocol](/protocol/).
+More: [Datastar: @get](https://data-star.dev/reference/actions#get).
 
 ### `pro-action`
 
-The action belongs to Datastar Pro, which is a separate bundle. Severity: hint. No quick fix.
+The action belongs to Datastar Pro, a separate bundle. Add the Pro bundle, or ignore the hint if
+you have it.
+
+Severity: Hint.
+
+Quick fix: none.
 
 ```html
-<button data-on:click="@clipboard('Gorvek')"></button>  <!-- needs the Pro bundle -->
+<!-- wrong -->
+<button data-on:click="@clipboard('Gorvek')"></button>
 ```
 
-More: [Datastar Pro](/datastar-pro/).
+More: [Datastar Pro](/datastar-pro/) and [Datastar: actions](https://data-star.dev/reference/actions).
 
 ### `action-arity`
 
-The action is given too few or too many arguments, and Datastar ignores the extra ones. Severity:
-warning. No quick fix.
+The action is given too few arguments, which Datastar cannot run, or too many, and Datastar
+ignores the extra ones.
+
+Severity: Warning.
+
+Quick fix: none.
 
 ```html
-<button data-on:click="@get()"></button>               <!-- wrong: needs a uri -->
+<!-- wrong -->
+<button data-on:click="@get()"></button>
+<!-- right -->
 <button data-on:click="@get('/rides')"></button>
 ```
 
-More: [The protocol](/protocol/).
+More: [Datastar: @get](https://data-star.dev/reference/actions#get).
 
 ### `action-argument`
 
-An argument has the wrong type, such as a number where the action wants a string. Severity: warning.
-Quick fix, where the value is a known choice: change to the allowed one.
+An argument has the wrong type, such as a number where the action wants a string.
+
+Severity: Warning.
+
+Quick fix: where the argument must be one of a few words, change to the nearest.
 
 ```html
-<button data-on:click="@get(42)"></button>         <!-- wrong: throws FetchNoUrlProvided -->
+<!-- wrong -->
+<button data-on:click="@get(42)"></button>
+<!-- right -->
 <button data-on:click="@get('/rides')"></button>
 ```
 
-More: [The protocol](/protocol/).
+More: [Datastar: @get](https://data-star.dev/reference/actions#get).
 
 ### `unknown-option`
 
-The options object of an action, or a signal filter, has a key Datastar does not read. Severity:
-warning. Quick fix: change to the nearest real option.
+The options of an action, or a signal filter, have a key Datastar does not read, so it is ignored.
+
+Severity: Warning.
+
+Quick fix: change to the nearest real option.
 
 ```html
-<button data-on:click="@get('/rides', {retyr: 'never'})"></button>   <!-- wrong -->
+<!-- wrong -->
+<button data-on:click="@get('/rides', {retyr: 'never'})"></button>
+<!-- right -->
 <button data-on:click="@get('/rides', {retry: 'never'})"></button>
 ```
 
-More: [The protocol](/protocol/).
+More: [Datastar: @get](https://data-star.dev/reference/actions#get).
 
 ### `option-value`
 
-An option has a value of the wrong kind, so Datastar throws or falls back to its default. Severity:
-warning. No quick fix.
+An option has a value of the wrong kind, so Datastar throws or falls back to its default.
+
+Severity: Warning.
+
+Quick fix: none.
 
 ```html
-<button data-on:click="@get('/rides', {retry: 3})"></button>         <!-- wrong -->
+<!-- wrong -->
+<button data-on:click="@get('/rides', {retry: 3})"></button>
+<!-- right -->
 <button data-on:click="@get('/rides', {retry: 'always'})"></button>
 ```
 
-More: [The protocol](/protocol/).
+More: [Datastar: @get](https://data-star.dev/reference/actions#get).
 
 ### `fetch-event-type`
 
-`datastar-fetch` is never dispatched with that type, so the listener never runs. Severity: warning.
-Quick fix: change to `started`, `finished`, `error`, `retrying` or `retries-failed`, whichever is nearest.
+`datastar-fetch` is never sent with that type, so the listener never runs.
+
+Severity: Warning.
+
+Quick fix: change to `started`, `finished`, `error`, `retrying` or `retries-failed`, whichever is
+nearest.
 
 ```html
-<div data-on:datastar-fetch="evt.detail.type == 'done' && ($busy = false)"></div>   <!-- wrong -->
+<!-- wrong -->
+<div data-on:datastar-fetch="evt.detail.type == 'done' && ($busy = false)"></div>
+<!-- right -->
 <div data-on:datastar-fetch="evt.detail.type == 'finished' && ($busy = false)"></div>
 ```
 
-More: [Loading indicators](/loading-indicators/).
+More: [Loading indicators](/loading-indicators/) and [Datastar: data-on](https://data-star.dev/reference/attributes#data-on).
 
 ### `filter-pattern`
 
-Datastar cuts one `/` from each end of a string filter and matches the rest as text, so flags such as
-`/i` are not read. Severity: warning. Quick fix: write the regular expression literal.
+Datastar cuts one `/` from each end of a filter written as a string and matches the rest as text,
+so flags such as `/i` are not read.
+
+Severity: Warning.
+
+Quick fix: write the regular expression literal.
 
 ```html
-<div data-on-signal-patch-filter="{include: '/^user/i'}"></div>   <!-- wrong: /i is matched as text -->
-<div data-on-signal-patch-filter="{include: /^user/i}"></div>
+<!-- wrong -->
+<div data-on-signal-patch="@get('/save')" data-on-signal-patch-filter="{include: '/^user/i'}"></div>
+<!-- right -->
+<div data-on-signal-patch="@get('/save')" data-on-signal-patch-filter="{include: /^user/i}"></div>
 ```
 
-More: [Signals and codecs](/signals/).
+More: [Signals and codecs](/signals/) and [Datastar: data-on-signal-patch-filter](https://data-star.dev/reference/attributes#data-on-signal-patch-filter).
 
 ## Attributes
 
 ### `unknown-attribute`
 
-The name looks like a Datastar attribute but is not one. Severity: warning, hint when the name could
-be someone else's. Quick fix: change to the nearest real attribute.
+The name looks like a Datastar attribute but is not one.
+
+Severity: Warning. A hint where the name could belong to another library.
+
+Quick fix: change to the nearest real attribute.
 
 ```html
-<div data-shwo="$open"></div>   <!-- wrong -->
-<div data-show="$open"></div>
+<!-- wrong -->
+<div data-signal:count="0"></div>
+<!-- right -->
+<div data-signals:count="0"></div>
 ```
 
-More: [The editors](/editors/).
+More: [Datastar: data-signals](https://data-star.dev/reference/attributes#data-signals) and [The editors](/editors/).
 
 ### `pro-attribute`
 
-The attribute belongs to Datastar Pro, which is a separate bundle. Severity: hint. No quick fix.
+The attribute belongs to Datastar Pro, a separate bundle. Add the Pro bundle, or ignore the hint
+if you have it.
+
+Severity: Hint.
+
+Quick fix: none.
 
 ```html
-<div data-persist></div>   <!-- needs the Pro bundle -->
+<!-- wrong -->
+<div data-persist></div>
 ```
 
-More: [Datastar Pro](/datastar-pro/).
+More: [Datastar Pro](/datastar-pro/) and [Datastar: data-persist](https://data-star.dev/reference/attributes#data-persist).
 
 ### `prefix-mismatch`
 
-The attribute prefix in the Streamlord settings and the one written do not match, so Datastar
-ignores the attribute. Severity: warning. Quick fix: change to the prefixed name.
+The editors are set to the attribute prefix `data-star-`, in the Streamlord settings
+(`streamlord.attributePrefix`), so Datastar ignores an attribute written with the plain `data-`
+prefix, and the other way round.
+
+Severity: Warning.
+
+Quick fix: change to the name with the prefix the setting names.
 
 ```html
-<button data-on:click="@get('/rides')"></button>        <!-- wrong when the prefix is data-star- -->
+<!-- wrong -->
+<button data-on:click="@get('/rides')"></button>
+<!-- right -->
 <button data-star-on:click="@get('/rides')"></button>
 ```
 
-More: [The kotlinx.html DSL](/html-dsl/#the-aliased-bundle).
+More: [The kotlinx.html DSL](/html-dsl/#the-aliased-bundle) and [Datastar: data-on](https://data-star.dev/reference/attributes#data-on).
 
 ### `unknown-modifier`
 
-The modifier after `__` is not one this attribute has, so Datastar ignores it. Severity: warning.
+The part after `__` is not a modifier this attribute has, so Datastar ignores it.
+
+Severity: Warning. Error for a key written with a dot, such as `data-on:click.debounce`, which
+Datastar reads as part of the event name.
+
 Quick fix: change to the nearest real modifier.
 
 ```html
-<input data-on:input__debunce.300ms="@get('/search')">   <!-- wrong -->
+<!-- wrong -->
+<input data-on:input__debunce.300ms="@get('/search')">
+<!-- right -->
 <input data-on:input__debounce.300ms="@get('/search')">
 ```
 
-More: [The kotlinx.html DSL](/html-dsl/#modifiers-are-a-block-not-a-string).
+More: [The kotlinx.html DSL](/html-dsl/#modifiers-are-a-block-not-a-string) and [Datastar: data-on](https://data-star.dev/reference/attributes#data-on).
 
 ### `modifier-args`
 
-A modifier has no argument, or one Datastar clamps or misreads. Severity: warning, error where it
-cannot work. Quick fix: add or change the argument.
+A modifier has no argument, or one Datastar reads as something other than you wrote. `__debounce`
+with no time waits 0 ms.
+
+Severity: Warning. Error where the modifier cannot work.
+
+Quick fix: add or change the argument.
 
 ```html
-<input data-on:input__debounce="@get('/search')">         <!-- wrong: waits a default time -->
+<!-- wrong -->
+<input data-on:input__debounce="@get('/search')">
+<!-- right -->
 <input data-on:input__debounce.500ms="@get('/search')">
 ```
 
-More: [The kotlinx.html DSL](/html-dsl/#modifiers-are-a-block-not-a-string).
+More: [The kotlinx.html DSL](/html-dsl/#modifiers-are-a-block-not-a-string) and [Datastar: data-on](https://data-star.dev/reference/attributes#data-on).
 
 ### `missing-key`
 
-The attribute needs a key after the colon. Severity: error. No quick fix.
+The attribute needs a key after the colon, such as the event for `data-on`.
+
+Severity: Error.
+
+Quick fix: none.
 
 ```html
-<button data-on="@get('/rides')"></button>          <!-- wrong: which event? -->
+<!-- wrong -->
+<button data-on="@get('/rides')"></button>
+<!-- right -->
 <button data-on:click="@get('/rides')"></button>
 ```
 
-More: [The editors](/editors/).
+More: [Datastar: data-on](https://data-star.dev/reference/attributes#data-on).
 
 ### `unexpected-key`
 
-The attribute takes no key. Severity: error. No quick fix.
+The attribute takes no key.
+
+Severity: Error.
+
+Quick fix: none.
 
 ```html
-<p data-text:name="$name"></p>    <!-- wrong -->
+<!-- wrong -->
+<p data-text:name="$name"></p>
+<!-- right -->
 <p data-text="$name"></p>
 ```
 
-More: [The editors](/editors/).
+More: [Datastar: data-text](https://data-star.dev/reference/attributes#data-text).
 
 ### `wrong-element`
 
-The attribute works only on another element, or only beside another attribute. Severity: warning.
-No quick fix.
+The attribute works only on another element, or only beside another attribute.
+
+Severity: Warning.
+
+Quick fix: none.
 
 ```html
-<body data-nonce="abc123"></body>    <!-- wrong: only on html -->
-<html data-nonce="abc123"></html>
+<!-- wrong -->
+<body data-nonce="YWJjMTIz"></body>
+<!-- right -->
+<html data-nonce="YWJjMTIz"></html>
 ```
 
-More: [Security](/security/#csp).
+More: [Security](/security/#csp) and [Datastar: CSP](https://data-star.dev/reference/security#content-security-policy).
 
 ### `signal-name-expected`
 
-The attribute takes a signal name, and the value is an expression. Severity: warning. No quick fix.
+`data-bind` takes a signal name, and this value is an expression.
+
+Severity: Warning.
+
+Quick fix: none.
 
 ```html
-<input data-bind="$user.name">    <!-- wrong -->
+<!-- wrong -->
+<input data-bind="user.name + 1">
+<!-- right -->
 <input data-bind="user.name">
 ```
 
-More: [Signals and codecs](/signals/).
+More: [Datastar: data-bind](https://data-star.dev/reference/attributes#data-bind) and [Signals and codecs](/signals/).
 
 ### `unexpected-value`
 
-The attribute takes no value. Severity: warning. No quick fix.
+The attribute takes no value.
+
+Severity: Warning.
+
+Quick fix: none.
 
 ```html
-<div data-ignore="true"></div>   <!-- wrong -->
+<!-- wrong -->
+<div data-ignore="true"></div>
+<!-- right -->
 <div data-ignore></div>
 ```
 
-More: [The editors](/editors/).
+More: [Datastar: data-ignore](https://data-star.dev/reference/attributes#data-ignore).
 
 ### `missing-value`
 
-The attribute needs a value, and Datastar raises `ValueRequired` without one. Severity: error. No
-quick fix.
+The attribute needs a value, and Datastar raises `ValueRequired` without one.
+
+Severity: Error.
+
+Quick fix: none.
 
 ```html
-<p data-text></p>             <!-- wrong -->
+<!-- wrong -->
+<p data-text></p>
+<!-- right -->
 <p data-text="$name"></p>
 ```
 
-More: [The editors](/editors/).
+More: [Datastar: data-text](https://data-star.dev/reference/attributes#data-text).
 
 ### `key-and-value`
 
 The signal is given both as a key and as a value, and Datastar raises `KeyAndValueProvided`.
-Severity: error. No quick fix.
+
+Severity: Error.
+
+Quick fix: none.
 
 ```html
-<input data-bind:name="name">   <!-- wrong: both -->
+<!-- wrong -->
+<input data-bind:name="name">
+<!-- right -->
 <input data-bind:name>
 ```
 
-More: [Signals and codecs](/signals/).
+More: [Datastar: data-bind](https://data-star.dev/reference/attributes#data-bind).
 
 ### `missing-key-or-value`
 
-The attribute needs a signal as a key or as a value, and Datastar raises `KeyOrValueRequired`
-without one. Severity: error. No quick fix.
+The attribute needs a signal, as a key or as a value, and Datastar raises `KeyOrValueRequired`
+without one.
+
+Severity: Error.
+
+Quick fix: none.
 
 ```html
-<input data-bind>          <!-- wrong -->
+<!-- wrong -->
+<input data-bind>
+<!-- right -->
 <input data-bind:name>
 ```
 
-More: [Signals and codecs](/signals/).
+More: [Datastar: data-bind](https://data-star.dev/reference/attributes#data-bind).
 
 ### `repeated-attribute`
 
-The browser keeps the first attribute of a name and drops the next, so Datastar never reads it.
-Severity: warning. No quick fix.
+The browser keeps the first attribute of a name on an element and drops the next, so Datastar
+never reads it.
+
+Severity: Warning.
+
+Quick fix: none. Move the second value into the first.
 
 ```html
-<p data-show="$open" data-show="$ready"></p>    <!-- wrong: the second is dropped -->
+<!-- wrong -->
+<p data-show="$open" data-show="$ready"></p>
+<!-- right -->
 <p data-show="$open && $ready"></p>
 ```
 
-More: [The editors](/editors/).
+More: [Datastar: data-show](https://data-star.dev/reference/attributes#data-show).
 
 ### `computed-value`
 
-A `data-computed` value is not what Datastar accepts: without a key it must be an object of functions,
-and it must not call actions. Severity: error or warning. No quick fix.
+A `data-computed` value is not one Datastar accepts. Without a key it must be an object of
+functions, and it must not call actions.
+
+Severity: Error or warning, as the message says.
+
+Quick fix: none.
 
 ```html
-<p data-computed="{total: $a + $b}"></p>          <!-- wrong: not a function -->
+<!-- wrong -->
+<p data-computed="{total: $a + $b}"></p>
+<!-- right -->
 <p data-computed="{total: () => $a + $b}"></p>
 ```
 
-More: [Signals and codecs](/signals/).
+More: [Datastar: data-computed](https://data-star.dev/reference/attributes#data-computed).
 
 ### `indicator-without-action`
 
 `data-indicator` tracks the requests its own element sends, and nothing on this element sends one.
-Severity: warning. No quick fix.
+
+Severity: Warning.
+
+Quick fix: none.
 
 ```html
-<div data-indicator:busy><button data-on:click="@get('/rides')"></button></div>   <!-- wrong -->
+<!-- wrong -->
+<div data-indicator:busy><button data-on:click="@get('/rides')"></button></div>
+<!-- right -->
 <button data-indicator:busy data-on:click="@get('/rides')"></button>
 ```
 
-More: [Loading indicators](/loading-indicators/#what-data-indicator-follows).
+More: [Loading indicators](/loading-indicators/#what-data-indicator-follows) and [Datastar: data-indicator](https://data-star.dev/reference/attributes#data-indicator).
 
 ### `indicator-order`
 
 `data-indicator` comes after an attribute that starts its request first, so the indicator does not
-exist yet and its signal stays false. Severity: warning. Quick fix: move the indicator before it.
+exist yet and its signal stays false.
+
+Severity: Warning.
+
+Quick fix: move the indicator before it.
 
 ```html
-<div data-init="@get('/rides')" data-indicator:busy></div>   <!-- wrong -->
+<!-- wrong -->
+<div data-init="@get('/rides')" data-indicator:busy></div>
+<!-- right -->
 <div data-indicator:busy data-init="@get('/rides')"></div>
 ```
 
-More: [Loading indicators](/loading-indicators/#the-indicator-before-data-init).
+More: [Loading indicators](/loading-indicators/#the-indicator-before-data-init) and [Datastar: data-indicator](https://data-star.dev/reference/attributes#data-indicator).
 
 ## Signals and keys
 
 ### `signal-name`
 
-The signal name is one Datastar cannot hold or reach with a `$`. Severity: error or warning. Quick
-fix: change to a name it can reach.
+The signal name is one Datastar cannot hold, or that a `$` cannot reach.
+
+Severity: Error or warning, as the message says.
+
+Quick fix: change to a name Datastar can reach.
 
 ```html
-<input data-bind="$user">    <!-- wrong: the $ is part of the name -->
+<!-- wrong -->
+<input data-bind="$user">
+<!-- right -->
 <input data-bind="user">
 ```
 
-More: [Casing](/casing/#why-a-signal-name-has-no-hyphen).
+More: [Casing](/casing/#why-a-signal-name-has-no-hyphen) and [Datastar: data-bind](https://data-star.dev/reference/attributes#data-bind).
 
 ### `signal-null`
 
-Datastar's client holds no `null`: a null among the signals removes the key, and the expression
-reads an empty string. Severity: warning. No quick fix.
+Datastar's client holds no `null`: a null among the signals removes the key, so the signal is
+never declared and an expression that reads it gets an empty string.
 
-```html
-<div data-signals="{selected: null}"></div>   <!-- wrong: selected is not declared -->
-<div data-signals="{selected: ''}"></div>
+Severity: Warning.
+
+Quick fix: none. Declare the value the signal starts as.
+
+```kotlin sample=none
+// wrong
+dataSignals("selected" to null)
+// right
+dataSignals("selected" to "")
 ```
 
-More: [Signals and codecs](/signals/#signals-that-stay-in-the-browser).
+More: [Signals and codecs](/signals/#signals-that-stay-in-the-browser) and [Datastar: data-signals](https://data-star.dev/reference/attributes#data-signals).
 
 ### `unknown-signal`
 
-No markup or code in the project declares the signal an expression reads. Severity: warning. Quick
-fix: change to the nearest declared signal.
+No markup or code in the project declares the signal this expression reads.
+
+Severity: Warning.
+
+Quick fix: change to the nearest declared signal.
 
 ```html
-<div data-signals="{userName: ''}"><p data-text="$username"></p></div>   <!-- wrong -->
+<!-- wrong -->
+<div data-signals="{userName: ''}"><p data-text="$username"></p></div>
+<!-- right -->
 <div data-signals="{userName: ''}"><p data-text="$userName"></p></div>
 ```
 
-More: [The analysis](/analysis/#signals-the-pages-never-declare).
+More: [The analysis](/analysis/#signals-the-pages-never-declare) and [Datastar signals](https://data-star.dev/guide/reactive_signals).
 
 ### `signal-never-declared`
 
-A Kotlin signal class property, or a lookup in server code, names a signal no markup declares, so it
-always holds its default. Severity: warning. No quick fix.
+A Kotlin signals class or a signal lookup names a signal that no markup declares, so it always
+holds its default.
+
+Severity: Warning.
+
+Quick fix: none.
 
 ```kotlin sample=none
-class Ride(val seats: Int = 0)    // wrong when no page declares seats
-// declare it in the page: dataSignals("seats" to 0)
+// wrong
+class Ride(val seats: Int = 0)
+// right
+class Ride(val seats: Int = 0)
+// and the page declares it: dataSignals("seats" to 0)
 ```
 
-More: [The analysis](/analysis/#signals-the-pages-never-declare).
+More: [The analysis](/analysis/#signals-the-pages-never-declare) and [Datastar signals](https://data-star.dev/guide/reactive_signals).
 
 ### `key-case`
 
-The browser lowercases attribute names, so a camel-case key arrives in the wrong case. Severity:
-warning, hint where the browser's own event has that spelling. Quick fix: write the kebab-case key,
-or use the object form.
+The browser lowercases attribute names, so a camel-case key reaches Datastar in the wrong case.
+`__case.camel` tells Datastar to read a hyphenated key as camelCase.
+
+Severity: Warning. A hint where the key is a DOM event the browser fires in lowercase.
+
+Quick fix: write the kebab-case key with its `__case`, or use the object form.
 
 ```html
-<div data-on:widgetLoaded="..."></div>              <!-- wrong: arrives as widgetloaded -->
-<div data-on:widget-loaded__case.camel="..."></div>
+<!-- wrong -->
+<div data-on:widgetLoaded="x()"></div>
+<!-- right -->
+<div data-on:widget-loaded__case.camel="x()"></div>
 ```
 
-More: [Casing](/casing/).
+More: [Datastar: casing](https://data-star.dev/reference/attributes#attribute-casing) and [Casing](/casing/).
 
 ### `key-case-wire`
 
-A Kotlin helper writes a key that comes back in another case on the wire. Severity: warning, hint
-where no spelling gives the name back. Quick fix: change to the spelling the browser fires.
+A helper writes a key that does not come back as you wrote it. The warning says the event you
+name, such as `keyDown`, is one no browser fires. The hint says how the key is written and read
+back, and that no spelling gives some names back.
+
+Severity: Warning for an event no browser fires. Hint for how the key is written and read back.
+
+Quick fix: change to the event the browser fires.
 
 ```kotlin sample=none
-dataOn("keyDown", "x()")   // wrong: no browser fires keyDown
+// wrong
+dataOn("keyDown", "x()")
+// right
 dataOn("keydown", "x()")
 ```
 
-More: [Casing](/casing/#the-dsl-applies-the-rule-for-you).
+More: [Casing](/casing/#the-dsl-applies-the-rule-for-you) and [Datastar: casing](https://data-star.dev/reference/attributes#attribute-casing).
 
 ### `signal-name-hyphen`
 
-A signal name holds a hyphen, which Datastar reads as a capital in a key and as a hyphen in an
-expression. The DSL throws as the page renders. Severity: error. Quick fix: change to camel case.
+A signal name holds a hyphen, which Datastar reads as a capital in an attribute key and as a
+hyphen in an expression. The helper throws as the page renders.
+
+Severity: Error.
+
+Quick fix: change to camel case.
 
 ```kotlin sample=none
-dataSignals("first-name" to "")   // wrong
+// wrong
+dataSignals("first-name" to "")
+// right
 dataSignals("firstName" to "")
 ```
 
-More: [Casing](/casing/#why-a-signal-name-has-no-hyphen).
+More: [Casing](/casing/#why-a-signal-name-has-no-hyphen) and [Datastar: data-signals](https://data-star.dev/reference/attributes#data-signals).
 
 ### `attribute-name-case`
 
-A capital in an attribute name is lowercased by the browser, so the DSL refuses it as the page
-renders. Severity: error. Quick fix: write the name as HTML has it.
+A capital in an attribute name is lowercased by the browser, so `dataAttr` and `dataAnimate` throw
+as the page renders.
+
+Severity: Error.
+
+Quick fix: change to `stroke-width` or `strokewidth`.
 
 ```kotlin sample=none
-attributes["strokeWidth"] = "2"    // wrong
-attributes["stroke-width"] = "2"
+// wrong
+dataAttr("strokeWidth", "2")
+// right
+dataAttr("stroke-width", "2")
 ```
 
-More: [Casing](/casing/#keys-that-are-not-signal-names).
+More: [Casing](/casing/#keys-that-are-not-signal-names) and [Datastar: data-attr](https://data-star.dev/reference/attributes#data-attr).
 
 ### `key-refused`
 
-A key is one the DSL refuses as the page renders: it ends in `_`, which runs into the `__` of the
-modifiers, or `$` cannot reach it. Severity: error. No quick fix.
+The helper throws as the page renders: the key ends in `_`, which runs into the `__` that starts
+the modifiers, or `$` cannot reach it.
+
+Severity: Error.
+
+Quick fix: none.
 
 ```kotlin sample=none
-dataSignals("isOpen_" to false)   // wrong: read as is-open
-dataSignals("isOpen" to false)
+// wrong
+dataClass("isOpen_", "true")
+// right
+dataClass("is-open", "true")
 ```
 
-More: [Casing](/casing/#keys-that-are-not-signal-names).
+More: [Casing](/casing/#keys-that-are-not-signal-names) and [Datastar: data-class](https://data-star.dev/reference/attributes#data-class).
 
 ## Content security policy
 
 ### `missing-nonce`
 
-`data-nonce` is empty, so Datastar raises `NonceRequired` and does not start. Severity: error. No quick
-fix.
+`data-nonce` is empty, so Datastar raises `NonceRequired` and does not start.
+
+Severity: Error.
+
+Quick fix: none.
 
 ```kotlin sample=none
-html { dataNonce("") }       // wrong: throws as the page renders
+// wrong
+html { dataNonce("") }
+// right
 html { dataNonce(request.cspNonce) }
 ```
 
-More: [Security](/security/#csp).
+More: [Security](/security/#csp) and [Datastar: CSP](https://data-star.dev/reference/security#content-security-policy).
 
 ### `invalid-nonce`
 
 The nonce is not a base64 value, so a browser ignores it in the policy and blocks what it would
-allow. Severity: warning, error in the DSL. No quick fix.
+allow.
+
+Severity: Warning in HTML. Error in Kotlin, where `dataNonce` throws as the page renders.
+
+Quick fix: none.
 
 ```html
-<html data-nonce="a.b"></html>          <!-- wrong: a dot is not base64 -->
+<!-- wrong -->
+<html data-nonce="a.b"></html>
+<!-- right -->
 <html data-nonce="YWJjMTIz"></html>
 ```
 
-More: [Security](/security/#csp).
+More: [Security](/security/#csp) and [Datastar: CSP](https://data-star.dev/reference/security#content-security-policy).
 
 ## Patching
 
 ### `missing-id`
 
 An element in a patch has no `id`, so without a selector Datastar finds nothing to replace and
-ignores it. Severity: warning. Quick fix: add an id.
+ignores it.
+
+Severity: Warning.
+
+Quick fix: add the id.
 
 ```kotlin sample=none
-patchElements("<div>Gorvek rides</div>")             // wrong
+// wrong
+patchElements("<div>Gorvek rides</div>")
+// right
 patchElements("<div id=\"rider\">Gorvek rides</div>")
 ```
 
-More: [The protocol](/protocol/).
+More: [The protocol](/protocol/) and [Datastar events](https://data-star.dev/reference/sse_events).
 
 ### `mode-needs-selector`
 
-The patch mode appends or inserts inside another element, so it needs a selector, and the call
-throws without one. Severity: error. Quick fix: add `selector = ""` for you to fill in.
+The patch mode adds to another element, so it needs a selector, and the call throws without one.
+
+Severity: Error.
+
+Quick fix: add `selector = ""` for you to fill in.
 
 ```kotlin sample=none
-patchElements("<li>Brann</li>", mode = ElementPatchMode.APPEND)                     // wrong
-patchElements("<li>Brann</li>", selector = "#riders", mode = ElementPatchMode.APPEND)
+// wrong
+patchElements("<li id=\"brann\">Brann</li>", mode = ElementPatchMode.APPEND)
+// right
+patchElements("<li id=\"brann\">Brann</li>", selector = "#riders", mode = ElementPatchMode.APPEND)
 ```
 
-More: [The protocol](/protocol/#the-eight-patch-modes).
+More: [The protocol](/protocol/#the-eight-patch-modes) and [Datastar events](https://data-star.dev/reference/sse_events).
 
 ### `blank-selector`
 
-The selector is blank, and the call throws. Severity: error. No quick fix.
+The selector is blank, and the call throws.
+
+Severity: Error.
+
+Quick fix: none.
 
 ```kotlin sample=none
-removeElements("")           // wrong
+// wrong
+removeElements("")
+// right
 removeElements("#rider")
 ```
 
-More: [The protocol](/protocol/#removing-elements).
+More: [The protocol](/protocol/#removing-elements) and [Datastar events](https://data-star.dev/reference/sse_events).
 
 ### `selector-newline`
 
-The selector holds a line break or NUL character, and the call throws. Severity: error. No quick fix.
+The selector holds a line break or a NUL character, and the call throws.
+
+Severity: Error.
+
+Quick fix: none.
 
 ```kotlin sample=none
-patchElements(html, selector = "#a\n#b")   // wrong
-patchElements(html, selector = "#a, #b")
+// wrong
+patchElements("<p id=\"a\">x</p>", selector = "#a\n#b")
+// right
+patchElements("<p id=\"a\">x</p>", selector = "#a, #b")
 ```
 
-More: [Security](/security/#no-sse-injection).
+More: [Security](/security/#no-sse-injection) and [Datastar events](https://data-star.dev/reference/sse_events).
 
 ### `event-refused`
 
-The event builder throws as it runs: a blank script, signals that are not one JSON object, or
-options that cannot go together. Severity: error. No quick fix.
+The event call throws as it runs: a blank script, signals that are not one JSON object, or options
+that cannot go together.
+
+Severity: Error.
+
+Quick fix: none.
 
 ```kotlin sample=none
-patchSignals("[1, 2]")                 // wrong: an array, not an object
+// wrong
+patchSignals("[1, 2]")
+// right
 patchSignals("{\"seats\": 2}")
 ```
 
-More: [The protocol](/protocol/).
+More: [The protocol](/protocol/) and [Datastar events](https://data-star.dev/reference/sse_events).
 
 ### `script-close`
 
-A `</script` inside a script body is escaped to `<\/script`, which works only inside a JavaScript
-string or regular expression. Severity: warning. No quick fix.
+A `</script` inside a script is escaped to `<\/script`, which works only inside a JavaScript
+string or regular expression. There is no clean way to write it outside one.
+
+Severity: Warning.
+
+Quick fix: none. Write the `<\/` yourself inside a string, as shown.
 
 ```kotlin sample=none
-executeScript("el.innerHTML = </script>")   // wrong: outside a string
-executeScript("el.innerHTML = '</script>'")
+// wrong
+executeScript("el.innerHTML = </script>")
+// right
+executeScript("el.innerHTML = '<\\/script>'")
 ```
 
-More: [Security](/security/#no-script-breakout).
+More: [Security](/security/#no-script-breakout) and [Datastar events](https://data-star.dev/reference/sse_events).
 
 ## Markup structure
 
 ### `unclosed`
 
-An element in the markup is never closed. Severity: error. No quick fix.
+A patch holds an element that is never closed. The check reads markup handed to a patch.
 
-```html
-<div><span>Merigall</div>    <!-- wrong: span is never closed -->
-<div><span>Merigall</span></div>
+Severity: Error.
+
+Quick fix: none.
+
+```kotlin sample=none
+// wrong
+patchElements("<div id=\"a\"><span>x</div>")
+// right
+patchElements("<div id=\"a\"><span>x</span></div>")
 ```
 
-More: [Strings](/strings/).
+More: [The protocol](/protocol/) and [Datastar events](https://data-star.dev/reference/sse_events).
 
 ### `stray-close`
 
-A closing tag has no opening tag. Severity: error. No quick fix.
+A patch holds a closing tag with no opening tag. The check reads markup handed to a patch.
 
-```html
-<div>Merigall</div></div>    <!-- wrong -->
-<div>Merigall</div>
+Severity: Error.
+
+Quick fix: none.
+
+```kotlin sample=none
+// wrong
+patchElements("<div id=\"a\">x</div></div>")
+// right
+patchElements("<div id=\"a\">x</div>")
 ```
 
-More: [Strings](/strings/).
+More: [The protocol](/protocol/) and [Datastar events](https://data-star.dev/reference/sse_events).
 
 ### `top-level-text`
 
-Datastar patches whole elements, so text at the top of a patch is not one. Severity: warning. No quick fix.
+Datastar patches whole elements, and this patch starts with text that is not in one.
+
+Severity: Warning.
+
+Quick fix: none. Wrap the text in an element.
 
 ```kotlin sample=none
-patchElements("Gorvek rides")                    // wrong
+// wrong
+patchElements("Gorvek rides")
+// right
 patchElements("<p id=\"rider\">Gorvek rides</p>")
 ```
 
-More: [The protocol](/protocol/).
+More: [The protocol](/protocol/) and [Datastar events](https://data-star.dev/reference/sse_events).
