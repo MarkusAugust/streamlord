@@ -169,7 +169,7 @@ replaceUrl("/search?q=merigall")
 ```
 
 **Watch out:** the browser refuses a URL on another origin. **More:**
-[The address bar belongs to the server](/live-views/#keep-the-address-bar-in-step).
+[Keep the address bar in step](/live-views/#keep-the-address-bar-in-step).
 
 ### pushUrl
 
@@ -193,7 +193,7 @@ div {
 }
 ```
 
-**More:** [The address bar belongs to the server](/live-views/#keep-the-address-bar-in-step).
+**More:** [Keep the address bar in step](/live-views/#keep-the-address-bar-in-step).
 
 ### send
 
@@ -208,7 +208,7 @@ send(PatchSignals("""{"gorvekHealth":80}"""))
 ```
 
 **Watch out:** the stream is already open, so an event refused here cuts it short.
-**More:** [Ktor, events you already hold](/ktor/#read-first-then-answer).
+**More:** [Ktor](/ktor/#read-first-then-answer).
 
 ### sendAll
 
@@ -228,7 +228,7 @@ sendAll(
 ```
 
 **Watch out:** it returns when the flow ends; a flow that never ends keeps the stream open.
-**More:** [Ktor, events you already hold](/ktor/#read-first-then-answer).
+**More:** [Ktor](/ktor/#read-first-then-answer).
 
 ### sendLatest
 
@@ -259,15 +259,15 @@ sendLatest(health, minInterval = 50.milliseconds) { hp ->
 suspend fun comment(text: String = "keep-alive")
 ```
 
-**Use it when** a quiet stream needs a sign of life for what sits between server and browser.
-A stream silent for `heartbeat` gets one for you, and one that has sent nothing yet gets its
-first within five seconds; WebFlux sends none.
+**Use it when** you want to write a comment line yourself. You rarely need to: a quiet stream gets
+a keep-alive comment by itself, as [Heartbeats](/operations/#heartbeats) explains. WebFlux sends
+none.
 
 ```kotlin sample=stream
 comment("Merigall still watches")
 ```
 
-**Watch out:** the browser ignores it. **More:** [Heartbeats](/operations/#heartbeats).
+**Watch out:** the browser ignores it.
 
 ## On a request
 
@@ -595,7 +595,7 @@ class ElementsFluxController(private val streamlord: Streamlord) {
 ```
 
 **Fails when** the patch would fail on a stream: a mode other than OUTER or REPLACE needs a
-selector. **More:** [Ktor, no stream at all](/ktor/#one-answer-no-stream).
+selector. **More:** [Ktor, one answer](/ktor/#one-answer-no-stream).
 
 ### Answer with signals
 
@@ -643,7 +643,7 @@ class SignalsFluxController(private val streamlord: Streamlord) {
 }
 ```
 
-**Watch out:** `null` removes a signal. **More:** [Signals in a plain answer](/operations/#cache-a-one-off-answer).
+**Watch out:** `null` removes a signal. **More:** [Cache a one-off answer](/operations/#cache-a-one-off-answer).
 
 ### Answer with a script
 
@@ -737,4 +737,4 @@ class ResponseMvcController(private val streamlord: Streamlord) {
 ```
 
 **Watch out:** always `200`; the client reads the body of no other status.
-**More:** [Strings](/spring/).
+**More:** [Spring](/spring/#answer-without-a-stream).
