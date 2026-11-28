@@ -10,7 +10,7 @@ Each warning, error and hint from the editors carries a code in brackets, such a
 
 A *mark* is a `+` in front of a value inside `interpolate { }`, as in `${+name}`. It marks
 where a value goes; `interpolate` then escapes it, refuses it, or writes it as markup, by its kind
-and where it lands. See [Values from outside](/values/#markup-you-built-yourself).
+and where it lands. See [Values from outside](/values/#mark-the-value-with-).
 
 The five you will meet most: [`unescaped-interpolation`](#unescaped-interpolation),
 [`kotlin-interpolation`](#kotlin-interpolation), [`interpolate-template`](#interpolate-template),
