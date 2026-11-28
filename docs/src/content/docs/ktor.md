@@ -8,8 +8,9 @@ description: "respondDatastar, readSignals, and the plugin that wires them toget
 > Gorvek of Bonereach
 
 Nothing needs installing to answer a request or read its signals. Without `StreamlordPlugin`,
-`respondDatastar`, `readSignals` and the rest run on `Streamlord.Default`, whose built-in codec reads signals by name. Install the plugin only to
-read signals into a data class, which takes a codec, or to change a default: the signals size
+`respondDatastar`, `readSignals` and the rest run on `Streamlord.Default`, and reading signals by
+name needs no codec. Install the plugin to read signals into a data class or send one as signals,
+which takes a codec, or to change a default: the signals size
 limit, the heartbeat, compression, the JSON content-type check or the markup check.
 
 Ktor is the Sword. The adapter is two plugins and a set of extension functions on

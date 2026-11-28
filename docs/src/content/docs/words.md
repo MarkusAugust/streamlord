@@ -7,7 +7,8 @@ description: "Signal, patch, stream, event, selector, mode, morph, one-off answe
 
 A named value Datastar keeps in the browser, such as `$heads`. An element that shows it, as
 `<span data-text="$heads">` does, updates when it changes, and an action such as `@get` or `@post`
-sends the signals with its request, all but those whose name starts with `_`.
+sends the signals with its request, all but those with a `_` at the start of their name or of
+any part of their path.
 [Read and write signals](/signals/) reads them on the server.
 
 ## Patch
@@ -19,8 +20,9 @@ A change the server sends to the page. Patching elements puts HTML into the page
 ## Stream
 
 A `text/event-stream` response that carries [events](#event) one after another. `respondDatastar`
-on Ktor and `datastarStream` on Spring WebMVC open one. It closes when your block returns, or stays
-open for as long as a flow you hand over produces.
+on Ktor and `datastarStream` on Spring WebMVC open one. It closes when your block returns. Hand
+over a flow instead and it stays open while the flow produces, except that Spring WebMVC ends it
+after its async timeout, 30 seconds on Tomcat, unless you pass `timeout`.
 
 ## Event
 
@@ -30,7 +32,7 @@ One message in a stream. Datastar 1.0.5 knows two, `datastar-patch-elements` and
 
 ## Selector
 
-A CSS selector, such as `#feed`, naming the element a patch is aimed at. Without one, in the default
+A CSS selector, such as `#feed`, naming the elements a patch is aimed at: every element it matches. Without one, in the default
 mode, Datastar takes the `id` of each top-level element in the patch and [morphs](#morph) the element
 on the page with that `id`.
 
@@ -43,8 +45,8 @@ morphs what is inside it, and `APPEND` adds the patch after its last child.
 ## Morph
 
 How Datastar applies `OUTER` and `INNER`: it compares the new HTML with what is on the page and
-changes only what differs. An element that stays is the same element, and keeps what the reader
-typed into it.
+changes only what differs. An element that stays is the same element, so it keeps focus, and an
+input keeps what the reader typed unless the patch changes its `value`.
 
 ## One-off answer
 
@@ -54,8 +56,10 @@ one on Ktor, and `datastarElements`, `datastarSignals` and `datastarScript` on S
 
 ## Codec
 
-What reads the signals' JSON into a data class of yours. Without one, the built-in codec reads
-signals by name and throws `SignalsCodecException` when asked for a class.
+What turns signals into a data class of yours and a data class into signals: `readSignals<T>()`
+decodes with it, and `patchSignals(value)` and `respondSignals(value)` encode with it. Reading
+signals by name, `readSignals().string("title")`, never uses it. The built-in codec handles maps,
+lists and plain values, and throws `SignalsCodecException` for a data class either way.
 [Which codec](/signals/#which-codec) names the modules that bring one.
 
 ## `Html`

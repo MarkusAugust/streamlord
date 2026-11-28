@@ -241,8 +241,9 @@ that your server can patch in the same stream. Put a signal on the page:
 <button data-show="$heads > 0">Count them</button>
 ```
 
-Until a signal named `heads` exists, the span is empty and the button hidden. Patch it in the
-same stream:
+`$heads` reads a signal the server has not set yet, so Datastar creates it as an empty string:
+the span shows nothing and the button stays hidden, since `'' > 0` is false. Patch it in the same
+stream:
 
 ```kotlin sample=ktor-routing
 get("/feed") {
@@ -371,8 +372,8 @@ class FluxHeadsController(private val streamlord: Streamlord) {
 Each patch has no selector, so Datastar finds `<span id="heads">` by its `id` and
 [morphs](/words/#morph) it. On Spring WebMVC, `timeout = Duration.INFINITE` keeps Spring from
 ending the stream after its async timeout; [Streams that stay open](/spring-webmvc/#streams-that-stay-open)
-says why, and what each open stream holds. What happens when the reader leaves is in
-[When the client leaves](/ktor/#when-the-client-leaves).
+says why, and what each open stream holds. On Ktor, what happens when the reader leaves
+is in [When the client leaves](/ktor/#when-the-client-leaves).
 
 ## Where to go next
 
