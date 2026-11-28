@@ -7,6 +7,8 @@ Spring is the Shield. Spring and the servlet API are `compileOnly`, so the adapt
 version of either. It compiles and is tested against Framework 7.0 (Boot 4) on every build.
 Boot 3 is not supported.
 
+Every call this page uses, with its signature and an example, is on [SDK calls](/sdk-calls/).
+
 ## One bean, declared by you
 
 There is **no auto-configuration**, on purpose. An adapter that configures itself is an adapter

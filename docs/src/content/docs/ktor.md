@@ -14,6 +14,8 @@ Ktor is the Sword. The adapter is two plugins and a set of extension functions o
 `isDatastarRequest` and `cspNonce`. It brings no Ktor version of its own. Ktor is `compileOnly`, so
 you stay on whatever you had, from Ktor 3.0 on.
 
+Every call this page uses, with its signature and an example, is on [SDK calls](/sdk-calls/).
+
 ## The plugin
 
 ```kotlin sample=ktor-application
