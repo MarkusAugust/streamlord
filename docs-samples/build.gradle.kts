@@ -139,6 +139,7 @@ abstract class ExtractDocSamples : DefaultTask() {
                     "import org.springframework.http.ResponseEntity\n" +
                     "import org.springframework.http.codec.ServerSentEvent\n" +
                     "import org.springframework.context.annotation.*\n" +
+                    "import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody\n" +
                     "import org.springframework.web.server.ServerWebExchange\n" +
                     "import jakarta.servlet.http.HttpServletRequest\n" +
                     "import jakarta.servlet.http.HttpServletResponse\n$imports\n\n" +
@@ -150,6 +151,7 @@ abstract class ExtractDocSamples : DefaultTask() {
              */
             "spring-controller" ->
                 "import org.springframework.web.bind.annotation.*\n" +
+                    "import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody\n" +
                     "import org.springframework.http.ResponseEntity\n" +
                     "import org.springframework.http.codec.ServerSentEvent\n" +
                     "import jakarta.servlet.http.HttpServletRequest\n" +

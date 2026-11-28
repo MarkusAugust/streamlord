@@ -7,7 +7,7 @@ On the reactive side there is no servlet stream to write into. There is a `Flow`
 Spring knows how to turn `ServerSentEvent` into a response. The adapter's whole job is the step
 between: turning Streamlord's `DatastarEvent` into Spring's `ServerSentEvent`.
 
-The calls you make on a stream or a request are listed in [SDK calls](/sdk-calls/).
+The calls are listed with their signatures in [SDK calls](/sdk-calls/).
 
 ```kotlin sample=spring
 @GetMapping("/counter")
@@ -19,7 +19,7 @@ fun counter(): ResponseEntity<Flow<ServerSentEvent<String>>> =
 
 `asDatastarResponse()` is the flow of server-sent events in a `ResponseEntity` that carries the
 content type and the two headers a stream needs on its way through a proxy,
-`Cache-Control: no-cache` and `X-Accel-Buffering: no`. They are on [Operations](/operations/).
+`Cache-Control: no-cache` and `X-Accel-Buffering: no`. They are on [Streams in production](/operations/#through-the-proxy), with the `curl` check that shows whether a proxy holds your events back.
 
 Two smaller pieces sit under it: `asServerSentEvents()` on a `Flow<DatastarEvent>` gives you the
 bare flow, for when you build the response yourself, and `toServerSentEvent()` converts a single
@@ -44,16 +44,17 @@ fun feed(): ResponseEntity<Flow<ServerSentEvent<String>>> =
         }.asDatastarResponse()
 ```
 
-The frames are written by Spring's own encoder, so they are spelled Spring's way: no space after
+The events are written by Spring's own encoder, so they are spelled Spring's way: no space after
 `event:`, `id:` or `retry:`, as in `event:datastar-patch-signals`, and `id:` ahead of `event:`.
 Spring 7.1 writes a space after `data:`, as Ktor and WebMVC do; Spring 7.0 writes none. The fields
 and the data are the ones Ktor and WebMVC send, and the Datastar client reads both spellings alike.
 
-## The guard
+## The markup check
 
-`asDatastarResponse()` uses `Streamlord.Default`, which has the elements guard switched off. To
-run your HTML through [the guard](/why-values-are-refused/#the-guard), pass the bean you declared. It arrives through the
-controller's constructor:
+`asDatastarResponse()` uses `Streamlord.Default`, which has the check on markup switched off. To
+run your HTML through [the check](/why-values-are-refused/#the-guard), pass the bean. You declare it once, as on
+[Spring WebMVC](/spring-webmvc/#one-bean-declared-by-you), and it arrives through the controller's
+constructor:
 
 ```kotlin sample=spring-controller
 @RestController
@@ -73,9 +74,7 @@ every request to that handler with `500` and a `BeanInstantiationException`, as
 
 ## Reading signals
 
-The exchange reads them as the servlet request does on WebMVC, by the same rule for where they
-live, with the same limit of size and of 64 levels of nesting, and the same check of the body's
-`Content-Type`. On WebFlux each read is a `suspend` function, so the handler is one too:
+The exchange reads signals by the same rules as WebMVC, with the same limit of size and of 64 levels of nesting, and the same check of the body's `Content-Type`. On WebFlux each read is a `suspend` function, so the handler is one too:
 
 ```kotlin sample=spring
 @PostMapping("/search")
@@ -87,13 +86,14 @@ suspend fun search(exchange: ServerWebExchange): ResponseEntity<Flow<ServerSentE
 }
 ```
 
-`exchange.readSignals<SearchSignals>(streamlord)` and `exchange.readSignalsOr(SearchSignals(), streamlord)`
-decode them into your class through the bean's codec, and `exchange.readSignalsJson()` gives the
-text. A body that is not declared `application/json` throws `SignalsMediaTypeException`, one
-over the limit `SignalsTooLargeException`, and one the codec cannot read `SignalsDecodeException`;
-`@Import(StreamlordExceptionHandler::class)` answers them with `415`, `413` and `400`, as on WebMVC.
-A form sent with `contentType: 'form'` holds fields rather than signals: [Signals](/signals/#a-form)
-shows how to read one.
+`exchange.readSignals<SearchSignals>(streamlord)` and
+`exchange.readSignalsOr(SearchSignals(), streamlord)` decode them into your class through the bean's
+codec, and `exchange.readSignalsJson()` gives the text; the calls are in
+[SDK calls](/sdk-calls/#on-a-request). A body that is not declared `application/json` throws
+`SignalsMediaTypeException`, one over the limit `SignalsTooLargeException`, and one the codec cannot
+read `SignalsDecodeException`; `@Import(StreamlordExceptionHandler::class)` answers them with `415`,
+`413` and `400`, as on WebMVC, and the block is on [Security checklist](/security/#bounded-input). A form sent with `contentType: 'form'` holds fields
+rather than signals: [Signals](/signals/#a-form) shows how to read one.
 
 ## Redirects, the address bar and removing signals
 
@@ -137,25 +137,26 @@ fun feed(): ResponseEntity<Flow<ServerSentEvent<String>>> {
 ```
 
 The response keeps the headers `asDatastarResponse()` gave it. The merged flow ends when the
-client goes away, not when `ticks` does, which is what a live feed wants. Why fifteen seconds is
-on [Operations](/operations/#heartbeats).
+client goes away, not when `ticks` does, which is what a live feed wants. Fifteen seconds is because an idle proxy closes a connection that has been silent too long, and the
+interval has to sit below its timeout, with room to spare; see
+[Streams in production](/operations/#heartbeats).
 
 ## Cancellation
 
 When the client goes away, WebFlux cancels the subscription, which cancels the coroutine behind
 the flow. A `flow { }` with a `finally` releases what it held, and nothing in Streamlord holds
-anything past the frame it is writing.
+anything past the event it is writing.
 
 ## What this page does not cover
 
-Content Security Policy is on [Security](/security/), including the three lines that put a nonce
+Content Security Policy is on [Security checklist](/security-in-depth/#csp-in-detail), including the three lines that put a nonce
 on an exchange from a `WebFilter` of your own.
 
 An answer the browser may keep is one `text/html` body, not a stream: `datastarElements`, which
 [Spring WebMVC](/spring-webmvc/) shows and which works the same here, with an ETag checked on the
-exchange. It is on [Caching](/caching/).
+exchange. It is on [Cache a plain answer](/caching/).
 
-A page served from another origin is on [Security](/security/#a-page-on-another-origin), and the
+A page served from another origin is on [Security checklist](/security/#a-page-on-another-origin), and the
 limit on incoming signals, `maxSignalsSize` on the bean, on [Signals](/signals/#the-size-limit).
 
 Backpressure strategy, schedulers and the rest of the reactive toolbox are Spring's, and the

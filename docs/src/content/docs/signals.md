@@ -487,7 +487,7 @@ Incoming signals are capped at 1 MiB by default, and the cap is applied *while r
 declared `Content-Length` above the limit is rejected before a byte is read; a chunked body is
 cut off one byte past it. Nothing larger than the cap ever sits in memory. Signals sent by `@get`
 or `@delete` travel in the URL, which the server refuses at 4 to 8 KiB, long before the cap,
-so send large ones with `@post` ([Security](/security/#bounded-input) has the numbers). Map
+so send large ones with `@post` ([Security](/security-in-depth/#bounded-input-in-detail) has the numbers). Map
 `SignalsTooLargeException` to `413` in your framework's error handling, and a body that will not
 parse or decode to `400`. See [Security](/security/#bounded-input).
 

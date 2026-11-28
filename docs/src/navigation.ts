@@ -63,9 +63,19 @@ export const NAVIGATION: Section[] = [
   {
     title: "Running it",
     pages: [
-      { slug: "operations", title: "Operations" },
-      { slug: "security", title: "Security" },
-      { slug: "caching", title: "Caching" },
+      { slug: "operations", title: "Streams in production" },
+      { slug: "security", title: "Security checklist" },
+      { slug: "caching", title: "Cache a plain answer" },
+    ],
+  },
+  {
+    title: "Deeper",
+    pages: [
+      { slug: "operations-in-depth", title: "Streams in production, in depth" },
+      { slug: "security-in-depth", title: "Security checklist, in depth" },
+      { slug: "caching-in-depth", title: "Cache a plain answer, in depth" },
+      { slug: "ktor-in-depth", title: "Ktor, in depth" },
+      { slug: "spring-webmvc-in-depth", title: "Spring WebMVC, in depth" },
     ],
   },
   {
