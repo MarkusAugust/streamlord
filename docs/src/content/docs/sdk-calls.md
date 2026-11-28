@@ -29,8 +29,8 @@ suspend inline fun DatastarStream.patchElements(
 )
 ```
 
-**Use it when** the page should show new or changed HTML. With no selector, the element is morphed
-into the one on the page with the same id. Modes: `DEFAULT`, which is OUTER, INNER,
+**Use it when** the page should show new or changed HTML. With no selector, each top-level element
+finds the one on the page with the same id: OUTER morphs it, and REPLACE swaps it. Modes: `DEFAULT`, which is OUTER, INNER,
 REPLACE, PREPEND, APPEND, BEFORE, AFTER, REMOVE.
 
 ```kotlin tab="String" group=markup label="Markup style" sample=stream
@@ -55,7 +55,9 @@ patchElements(selector = "#roll", mode = ElementPatchMode.APPEND) {
 }
 ```
 
-**Fails when** a mode other than OUTER or REPLACE has no selector.
+**Fails when** a mode other than OUTER or REPLACE has no selector, when there are no elements
+(INNER and REMOVE take none), or when the markup does not fit its namespace, such as a bare
+`<circle>`.
 **More:** [the eight patch modes](/protocol/#the-eight-patch-modes).
 
 ### patchSignals
@@ -207,7 +209,8 @@ suspend fun send(event: DatastarEvent)
 send(PatchSignals("""{"gorvekHealth":80}"""))
 ```
 
-**Watch out:** the stream is already open, so an event refused here cuts it short.
+**Watch out:** the stream is already open, so an event that throws, as it is built or as it is
+sent, cuts the stream short.
 **More:** [Ktor](/ktor/#read-first-then-answer).
 
 ### sendAll
@@ -308,8 +311,8 @@ class ReadSignalsFluxController(private val streamlord: Streamlord) {
 }
 ```
 
-**Fails when** the JSON is malformed, or, on Ktor and Spring WebMVC, the body is read a second
-time. **More:** [Signals](/signals/#where-they-come-from), [the size limit](/signals/#the-size-limit).
+**Fails when** the JSON is malformed, or when the body is read a second time. On WebFlux that
+second read fails with a bare `IllegalStateException: COMPLETED`. **More:** [Signals](/signals/#where-they-come-from), [the size limit](/signals/#the-size-limit).
 
 ### readSignals with a class
 
@@ -616,8 +619,8 @@ inline fun <reified T> datastarSignals(
 ): ResponseEntity<String>
 ```
 
-**Use it when** the answer only sets signals. The text form takes JSON and no `streamlord`; the
-typed form encodes with the codec of the instance you pass.
+**Use it when** the answer only sets signals. The text form takes JSON. The typed form uses the
+plugin's codec on Ktor, and the codec of the `streamlord` you pass on Spring.
 
 ```kotlin tab="Ktor" group=answersignals label="Framework" sample=ktor-routing
 get("/health") {

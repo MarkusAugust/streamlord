@@ -131,13 +131,16 @@ class CounterController(private val streamlord: Streamlord) {
 Here `ticks` is a `Flow<Int>`. Pass the bean here too, or its settings are ignored. Reading
 signals is a `suspend` call, so the handler is one too:
 
-```kotlin sample=spring
-@PostMapping("/search")
-suspend fun search(exchange: ServerWebExchange): ResponseEntity<Flow<ServerSentEvent<String>>> {
-    val query = exchange.readSignals(streamlord).string("query") ?: ""
-    val hits = repository.search(query)
-    return flowOf(PatchElements(renderResults(hits), selector = "#results", mode = ElementPatchMode.INNER))
-        .asDatastarResponse(streamlord)
+```kotlin sample=spring-controller
+@RestController
+class FluxSearchController(private val streamlord: Streamlord) {
+    @PostMapping("/search")
+    suspend fun search(exchange: ServerWebExchange): ResponseEntity<Flow<ServerSentEvent<String>>> {
+        val query = exchange.readSignals(streamlord).string("query") ?: ""
+        val hits = repository.search(query)
+        return flowOf(PatchElements(renderResults(hits), selector = "#results", mode = ElementPatchMode.INNER))
+            .asDatastarResponse(streamlord)
+    }
 }
 ```
 
