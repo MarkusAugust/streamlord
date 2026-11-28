@@ -1,34 +1,12 @@
 ---
 title: "Introduction"
 description: "A Datastar toolchain for Kotlin: an SDK for Ktor and Spring, assertions for your tests, an analysis for your CI, and two editor extensions."
-lengthException: "shortened in a later step"
 ---
 
 Streamlord is a [Datastar](https://data-star.dev) toolchain for Kotlin. With Datastar your server
 sends HTML and signal patches down one Server-Sent Events connection, and the browser applies
 them. There is no client bundle of yours to build, no JSON API to design, and no second model of
 your page living in a framework.
-
-Streamlord is four tools, designed together. Adopt one, or all four:
-
-- **The SDK.** Adapters for [Ktor](/ktor/) and [Spring](/spring-webmvc/) over one core that
-  speaks the Datastar 1.0.5 protocol exactly.
-- **Assertions for your tests.** `streamlord-test` reads a response back into the events it
-  carried, so a [test](/testing/) says what the endpoint meant instead of comparing bytes.
-- **The analysis.** Datastar lives inside attribute values and Kotlin strings, where no compiler
-  looks. [`streamlord-analysis`](/analysis/) reads them, and one test fails the build on a
-  mistake in CI.
-- **The editors.** A [VS Code extension and an IntelliJ plugin](/editors/) run the same analysis
-  as you type, with the fix a click away.
-
-The last two are the ones no other Datastar library on the JVM has.
-
-![VS Code with dataText("$count") underlined in red, and the hover: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count").](../../assets/editor-dollar-trap.png)
-
-That is `dataText("$count")` in VS Code. It compiles, because `count` is a parameter, and it would
-send the browser whatever number `count` held instead of the signal `$count`. The editor marks it as an error before you
-build, and the quick fix rewrites it to `signal("count")`. The same check runs in IntelliJ, and
-[in CI](/analysis/) as a test you add, with no editor at all.
 
 ## The same endpoint, twice
 
@@ -89,6 +67,29 @@ difference is what the first one leaves to you:
   `keep-alive` on CIO, Netty and Tomcat, where Tomcat sends its own `close` beside it; Jetty
   drops the `keep-alive` itself. `respondDatastar` sets all three and reads the protocol version
   and the request's own `Connection` itself.
+
+## Four tools, designed together
+
+Streamlord is four tools, designed together. Adopt one, or all four:
+
+- **The SDK.** Adapters for [Ktor](/ktor/) and [Spring](/spring-webmvc/) over one core that
+  speaks the Datastar 1.0.5 protocol exactly.
+- **Assertions for your tests.** `streamlord-test` reads a response back into the events it
+  carried, so a [test](/testing/) says what the endpoint meant instead of comparing bytes.
+- **The analysis.** Datastar lives inside attribute values and Kotlin strings, where no compiler
+  looks. [`streamlord-analysis`](/analysis/) reads them, and one test fails the build on a
+  mistake in CI.
+- **The editors.** A [VS Code extension and an IntelliJ plugin](/editors/) run the same analysis
+  as you type, with the fix a click away.
+
+The last two are the ones no other Datastar library on the JVM has.
+
+![VS Code with dataText("$count") underlined in red, and the hover: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count").](../../assets/editor-dollar-trap.png)
+
+That is `dataText("$count")` in VS Code. It compiles, because `count` is a parameter, and it would
+send the browser whatever number `count` held instead of the signal `$count`. The editor marks it as an error before you
+build, and the quick fix rewrites it to `signal("count")`. The same check runs in IntelliJ, and
+[in CI](/analysis/) as a test you add, with no editor at all.
 
 ## Three ways to write markup
 

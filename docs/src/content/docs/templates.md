@@ -1,5 +1,5 @@
 ---
-title: "Templates"
+title: "Render markup from templates"
 description: "Pebble, Thymeleaf, JTE, kte, FreeMarker, Velocity, Mustache: render, then pass the string."
 ---
 

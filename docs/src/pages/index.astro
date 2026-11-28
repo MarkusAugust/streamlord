@@ -31,7 +31,7 @@ const FEED_FRAMES = feed13.trim().split("\n\n")
 
 // The one section of the list the hero has just made a promise about, so the eye should find
 // it without being shouted at. Named here rather than in the markup, because it is a choice.
-const FEATURED = "The tooling"
+const FEATURED = "Guides"
 
 // Written the way it would be written, not the way a phone would like it. A narrow screen
 // wraps the long line with a hanging indent (see hangingIndent in src/shiki.ts), and this
@@ -141,6 +141,30 @@ const BROKEN_LINES = BROKEN.map((text, index) => {
     parts: [],
   }
 })
+
+// The first visit's way in: four pages, each with the one thing it gives. Titles are the menu's own.
+const START = [
+  {
+    href: "/install/",
+    title: "Install",
+    line: "One adapter, and a second jar if you want the DSL.",
+  },
+  {
+    href: "/first-stream/",
+    title: "First stream",
+    line: "An empty route to a patched element.",
+  },
+  {
+    href: "/sdk-calls/",
+    title: "SDK calls",
+    line: "Every call, with what it sends.",
+  },
+  {
+    href: "/syntax/",
+    title: "Syntax at a glance",
+    line: "The attributes, actions and modifiers.",
+  },
+]
 
 const VSCODE =
   "https://marketplace.visualstudio.com/items?itemName=MarkusAugust.streamlord"
@@ -281,6 +305,25 @@ const TOOLS = [
         </figure>
       </div>
     </header>
+
+    <!-- A band under the hero: the four pages a first visit needs, before anything is explained. -->
+    <nav class="start" aria-label="Get started">
+      <div class="start__inner">
+        <h2 class="lt-heading start__title" data-size="s">Get started</h2>
+        <ul class="start__links">
+          {
+            START.map((item) => (
+              <li>
+                <a class="start__link" href={item.href}>
+                  <span class="start__name">{item.title}</span>
+                  <span class="start__line">{item.line}</span>
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </nav>
 
     <main class="page" id="content">
       <!--
@@ -798,6 +841,58 @@ const TOOLS = [
         margin: var(--lt-spacing-3) 0 0;
         font-size: var(--lt-font-size-s);
         font-style: normal;
+      }
+
+      /* The Get started band: on the deep ground of the hero, one rule under it, four links that
+         are two across on a phone and four across where there is room. */
+      .start {
+        background: var(--lt-color-neutral-canvas);
+        border-block-end: 1px solid rgba(0, 177, 250, 0.25);
+      }
+      .start__inner {
+        max-width: 60rem;
+        margin: 0 auto;
+        padding: var(--lt-spacing-5);
+        display: grid;
+        gap: var(--lt-spacing-3);
+      }
+      .start__title {
+        margin: 0;
+      }
+      .start__links {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+        gap: var(--lt-spacing-3);
+      }
+      .start__links > li {
+        display: grid;
+      }
+      .start__link {
+        display: grid;
+        gap: var(--lt-spacing-1);
+        align-content: start;
+        padding: var(--lt-spacing-3) var(--lt-spacing-4);
+        border: 1px solid rgba(0, 177, 250, 0.35);
+        border-radius: var(--lt-radius-m, 0.5rem);
+        color: var(--lt-color-neutral-text-strong);
+        text-decoration: none;
+        overflow-wrap: anywhere;
+      }
+      .start__link:hover,
+      .start__link:focus-visible {
+        border-color: var(--lt-color-accent-fill);
+      }
+      .start__name {
+        color: var(--lt-color-accent-text);
+        font-weight: 600;
+      }
+      .start__line {
+        color: var(--lt-color-neutral-text-subtle);
+        font-size: var(--lt-font-size-s);
+        line-height: var(--lt-line-height-article);
       }
 
       .page {

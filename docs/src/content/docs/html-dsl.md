@@ -1,5 +1,5 @@
 ---
-title: "The kotlinx.html DSL"
+title: "Write markup with the DSL"
 description: "Every Datastar attribute, action and modifier of 1.0.5, as typed extension functions."
 ---
 

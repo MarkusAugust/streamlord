@@ -18,12 +18,11 @@ export type Section = {
 
 export const NAVIGATION: Section[] = [
   {
-    title: "Start here",
+    title: "Start",
     pages: [
       { slug: "introduction", title: "Introduction" },
-      { slug: "install", title: "Install and modules" },
-      { slug: "first-stream", title: "Your first stream" },
-      { slug: "protocol", title: "The protocol" },
+      { slug: "install", title: "Install Streamlord" },
+      { slug: "first-stream", title: "Send your first stream" },
     ],
   },
   {
@@ -33,36 +32,35 @@ export const NAVIGATION: Section[] = [
       { slug: "syntax", title: "Syntax at a glance" },
       { slug: "trusted", title: "When Trusted is needed" },
       { slug: "messages", title: "Editor messages" },
+      { slug: "protocol", title: "Patch modes and the wire" },
     ],
   },
   {
-    title: "The adapters",
+    title: "Guides",
+    pages: [
+      { slug: "signals", title: "Read and write signals" },
+      { slug: "strings", title: "Write markup with strings" },
+      { slug: "html-dsl", title: "Write markup with the DSL" },
+      { slug: "templates", title: "Render markup from templates" },
+      { slug: "choosing-a-style", title: "Pick a markup style" },
+      {
+        slug: "components",
+        title: "Use custom elements and your own JavaScript",
+      },
+      { slug: "loading-indicators", title: "Show a loading indicator" },
+      { slug: "live-views", title: "Build a live view" },
+      { slug: "dollar-trap", title: "Avoid the $ trap" },
+      { slug: "testing", title: "Test an endpoint" },
+      { slug: "analysis", title: "Check your markup in CI" },
+      { slug: "editors", title: "Set up the editors" },
+    ],
+  },
+  {
+    title: "Frameworks",
     pages: [
       { slug: "ktor", title: "Ktor" },
       { slug: "spring-webmvc", title: "Spring WebMVC" },
       { slug: "spring-webflux", title: "Spring WebFlux" },
-      { slug: "live-views", title: "Live views" },
-      { slug: "signals", title: "Read and write signals" },
-    ],
-  },
-  {
-    title: "Markup",
-    pages: [
-      { slug: "html-dsl", title: "The kotlinx.html DSL" },
-      { slug: "strings", title: "Write markup with strings" },
-      { slug: "templates", title: "Templates" },
-      { slug: "choosing-a-style", title: "Choosing a style" },
-      { slug: "components", title: "Components and plain JavaScript" },
-      { slug: "loading-indicators", title: "Show a loading indicator" },
-    ],
-  },
-  {
-    title: "The tooling",
-    pages: [
-      { slug: "dollar-trap", title: "The $ trap" },
-      { slug: "testing", title: "Test an endpoint" },
-      { slug: "analysis", title: "Check your markup in CI" },
-      { slug: "editors", title: "Set up the editors" },
     ],
   },
   {
@@ -71,6 +69,7 @@ export const NAVIGATION: Section[] = [
       { slug: "operations", title: "Streams in production" },
       { slug: "security", title: "Security checklist" },
       { slug: "caching", title: "Cache a plain answer" },
+      { slug: "native-image", title: "Build a native image" },
     ],
   },
   {
@@ -90,8 +89,8 @@ export const NAVIGATION: Section[] = [
       { slug: "caching-in-depth", title: "Cache a plain answer, in depth" },
       { slug: "ktor-in-depth", title: "Ktor, in depth" },
       { slug: "spring-webmvc-in-depth", title: "Spring WebMVC, in depth" },
+      { slug: "install-in-depth", title: "Install and modules, in depth" },
       { slug: "casing", title: "Casing" },
-      { slug: "native-image", title: "Native image" },
       { slug: "datastar-pro", title: "Datastar Pro" },
       { slug: "java", title: "Java" },
       { slug: "architecture", title: "Architecture" },

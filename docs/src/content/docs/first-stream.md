@@ -1,5 +1,5 @@
 ---
-title: "Your first stream"
+title: "Send your first stream"
 description: "From an empty route to a patched element, and the bytes in between."
 ---
 
@@ -9,6 +9,28 @@ description: "From an empty route to a patched element, and the bytes in between
 
 The smallest useful thing Streamlord does: a request arrives, the server sends HTML for part of
 the page, and the browser puts it where you said.
+
+## Before the first code
+
+[Datastar](https://data-star.dev) is a small client library. The browser keeps a store of
+signals, and attributes on your elements read and write them. The server never builds a client
+application: it sends events that patch the page. Three ideas are enough to read the first
+example, and this is what two of them look like:
+
+```html
+<span data-text="$count"></span>
+<button data-on:click="@get('/feed')">Load the feed</button>
+```
+
+- **A signal** is a named value in the browser, such as `$count`. Elements bind to it, and the
+  page redraws when it changes.
+- **A `data-*` attribute** is how an element joins in. `data-text="$count"` shows a signal, and
+  `data-on:click="@get('/feed')"` asks the server for a stream when the element is clicked.
+- **An SSE event** is what the server answers with. One kind patches elements into the page, and
+  the other patches signals. That is all the server ever sends.
+
+The [Datastar guide](https://data-star.dev) covers the client in full. This page only needs
+those three.
 
 ## The page
 

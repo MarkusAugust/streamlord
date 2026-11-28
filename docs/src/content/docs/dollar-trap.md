@@ -1,5 +1,5 @@
 ---
-title: "The $ trap"
+title: "Avoid the $ trap"
 description: "Kotlin's dollar and Datastar's dollar are the same character and not the same thing."
 ---
 

@@ -1,7 +1,6 @@
 ---
-title: "The protocol"
+title: "Patch modes and the wire"
 description: "Since 1.0, Datastar knows two SSE events. Everything else is built on those two."
-lengthException: "shortened in a later step"
 ---
 
 > *You were told there were five rites. Whoever told you that read a grimoire from before the
@@ -17,10 +16,6 @@ Older documentation speaks of `merge-fragments`, `remove-fragments`, `merge-sign
 
 Removal is not a third event: it is a `PatchElements` with mode `remove`. A signal does not get
 deleted either. It is patched to `null`, and RFC 7386 says a null member is a removal.
-
-`ExecuteScript` looks like a third event and is not. The SDK specification defines it as sugar on
-top of `patch-elements`: a `<script>` appended to `body`, which removes itself once it has run.
-Streamlord models it as its own type because you will want it, and encodes it as what it is.
 
 ## The eight patch modes
 
@@ -56,6 +51,10 @@ data: elements <li>x</li>
 The blank line ends the frame. Those bytes are not typed out here. They are written by
 Streamlord's own encoder during the build, from the event above. Single-line fields are guarded so that a selector carrying a
 newline cannot forge a second `data:` line. See [Security](/security-in-depth/#no-sse-injection).
+
+`ExecuteScript` looks like a third event and is not. The SDK specification defines it as sugar on
+top of `patch-elements`: a `<script>` appended to `body`, which removes itself once it has run.
+Streamlord models it as its own type because you will want it, and encodes it as what it is.
 
 ## Removing elements
 

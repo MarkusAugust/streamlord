@@ -1,5 +1,5 @@
 ---
-title: "Components and plain JavaScript"
+title: "Use custom elements and your own JavaScript"
 description: "Custom elements, third-party widgets and your own scripts next to a page the server morphs."
 ---
 
