@@ -10,7 +10,7 @@ editor open.
 
 It catches what compiles and still does nothing in the browser: a signal Kotlin interpolated, a
 modifier written with a dot, an attribute one letter from a real one, a signal a handler reads
-that no page declares. The [$ trap](/dollar-trap/) is the best known of them.
+that no page declares. The [$ trap](/values/#the-dollar-trap) is the best known of them.
 
 Take it where your tests can see it, and nowhere else:
 
@@ -54,7 +54,7 @@ lets through.
 writes a value into an HTML string where escaping cannot save it. Such a string never throws, so
 the finding is a warning and not an error, and the build fails on it all the same. The same code is a hint where the value is most likely
 safe, `colspan=$n` with an `Int` `n`, or `<h$level>`, and a hint does not fail a build.
-[Why interpolate refuses a value](/why-values-are-refused/#the-editors-rule-at-run-time) has what each code
+[Why interpolate refuses a value](/values/#where-escaping-is-not-enough) has what each code
 means.
 
 ## See every finding

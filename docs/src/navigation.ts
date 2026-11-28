@@ -31,7 +31,6 @@ export const NAVIGATION: Section[] = [
     pages: [
       { slug: "sdk-calls", title: "SDK calls" },
       { slug: "syntax", title: "Syntax at a glance" },
-      { slug: "trusted", title: "When Trusted is needed" },
       { slug: "messages", title: "Editor messages" },
       { slug: "protocol", title: "Patch modes and the wire" },
     ],
@@ -41,9 +40,9 @@ export const NAVIGATION: Section[] = [
     pages: [
       { slug: "signals", title: "Read and write signals" },
       { slug: "markup", title: "Write markup" },
+      { slug: "values", title: "Values from outside" },
       { slug: "loading-indicators", title: "Show a loading indicator" },
       { slug: "live-views", title: "Build a live view" },
-      { slug: "dollar-trap", title: "Avoid the $ trap" },
       { slug: "testing", title: "Test an endpoint" },
       { slug: "analysis", title: "Check your markup in CI" },
       { slug: "editors", title: "Set up the editors" },
@@ -71,10 +70,6 @@ export const NAVIGATION: Section[] = [
     title: "Deeper",
     pages: [
       { slug: "install-in-depth", title: "Install and modules, in depth" },
-      {
-        slug: "why-values-are-refused",
-        title: "Why interpolate refuses a value",
-      },
       {
         slug: "loading-indicators-in-depth",
         title: "Loading indicators in depth",

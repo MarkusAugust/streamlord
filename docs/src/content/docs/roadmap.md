@@ -25,7 +25,7 @@ that adds it.
 | 6 | [The front page](#the-front-page) | read [Strings](/markup/#a-string) and [The analysis](/analysis/) |
 | 7 | [Values from outside, in templates](#values-from-outside-in-templates) | keep the tag out of expression attributes |
 | 8 | [Replay in the Stream Inspector](#replay-in-the-stream-inspector) | watch it arrive live |
-| 9 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the notes on [Why interpolate refuses a value](/why-values-are-refused/#how-the-markup-is-read) |
+| 9 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the notes on [Why interpolate refuses a value](/values/#where-escaping-is-not-enough) |
 | 10 | [Starter templates](#starter-templates) | copy the `demo` module |
 
 The order is the order of the work, and nothing has a date.
@@ -91,9 +91,9 @@ the text.
 ## A command and the rules, for coding agents
 
 A coding agent writes the mistakes on this site as readily as a person does, and faster: a `$count`
-that Kotlin fills in where a signal was meant, [the `$` trap](/dollar-trap/); a value from a
+that Kotlin fills in where a signal was meant, [the `$` trap](/values/#the-dollar-trap); a value from a
 request written into an expression; a value in an HTML string left without the `+` that
-[marks it for `interpolate`](/trusted/). Telling the agent the rules is advice: a page it may not have read, a skill it may not follow.
+[marks it for `interpolate`](/values/#markup-you-built-yourself). Telling the agent the rules is advice: a page it may not have read, a skill it may not follow.
 What runs whether the agent chooses it or not is the compiler when it builds, the test when it tests, and CI whatever it does. An agent
 can take a test or a build setting out as easily as it wrote them, so CI, and a person reading the
 change, is where that shows. And an agent told of a mistake as it writes makes fewer of them.
@@ -148,7 +148,7 @@ After those, two more ways to call the command. `explain` with a finding's code 
 with a wrong form and the right one. `--fix` applies a fix only where the analysis says there is
 one right answer, a misspelt attribute for one, which is a mark the fixes do not carry today. A fix that is a choice of yours is printed and
 never applied: above all one that wraps a value in
-[`Trusted`](/trusted/), which says the value is safe.
+[`Trusted`](/values/#markup-you-built-yourself), which says the value is safe.
 
 **Until then:** point the agent at [`llms.txt`](/llms.txt). Put the strict test from
 [The analysis](/analysis/#fail-on-a-value-written-without-its-mark) in the project, tell the agent to run the
@@ -156,7 +156,7 @@ tests before it finishes, and have CI run them whatever the agent does.
 
 ## Values from outside, in the DSL
 
-[`interpolate`](/trusted/) asks where a value landed, which it can only do
+[`interpolate`](/values/#markup-you-built-yourself) asks where a value landed, which it can only do
 because each value is marked where it stands, or its placeholder left standing in the format. The DSL has no mark: `dataText(expression)` takes a
 `String` and the call itself is the position, so `dataText(userName)` writes whatever `userName`
 holds into an expression the browser runs. Markup written as a string is covered twice, by
@@ -247,7 +247,7 @@ Planned: the CI panel shows [the one-line check](#the-check-for-your-build-in-on
 block form gets a place of its own, both as code that was compiled the morning the page was built,
 like the rest of it.
 
-**Until then:** [Strings](/trusted/) has the block form, and
+**Until then:** [Strings](/values/#markup-you-built-yourself) has the block form, and
 [The analysis](/analysis/#a-test-over-your-own-sources) has the test.
 
 ## Values from outside, in templates
@@ -302,7 +302,7 @@ takes the strictest. The editors read Kotlin as text. Each has places where it m
 than the browser or the compiler would:
 
 - Inside a `<select>` the browser drops start tags such as `<title>` or `<style>` that the reading
-  still takes as the start of text, as [Why interpolate refuses a value](/why-values-are-refused/#how-the-markup-is-read) says. Markup you write can do this,
+  still takes as the start of text, as [Why interpolate refuses a value](/values/#where-escaping-is-not-enough) says. Markup you write can do this,
   never a value.
 - The browser's tree builder has rules past its tokenizer, for elements that close others or are
   dropped where they stand. The reading follows some of them, and which it misses has not been

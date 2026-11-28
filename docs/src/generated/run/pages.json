@@ -2,6 +2,6 @@
   "first-stream.md": ["feed"],
   "protocol.md": ["modes"],
   "sdk-calls.md": ["signals", "redirect"],
-  "syntax.md": ["escape", "trusted"],
-  "trusted.md": ["onclick"]
+  "syntax.md": ["trusted"],
+  "values.md": ["escape", "onclick"]
 }

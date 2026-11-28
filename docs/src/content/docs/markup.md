@@ -147,7 +147,7 @@ fun counter(count: Int): String =
 ```
 
 `$$count` is a Kotlin value, here the number the counter starts at. A plain `"..."` string would
-have filled in `$count` itself, which is [the $ trap](/dollar-trap/). `@Language("HTML")` makes
+have filled in `$count` itself, which is [the $ trap](/values/#the-dollar-trap). `@Language("HTML")` makes
 IntelliJ highlight and complete the string as HTML.
 
 A value that comes from a user, such as a name, must not go into HTML as it is. Write the string
@@ -157,7 +157,7 @@ inside `interpolate { }` and put `+` in front of the value:
 fun greeting(name: String): Html = interpolate { "<p>Gorvek greets ${+name}</p>" }
 ```
 
-[When Trusted is needed](/trusted/) explains what `interpolate` does with it.
+[When Trusted is needed](/values/#markup-you-built-yourself) explains what `interpolate` does with it.
 
 ## A template
 

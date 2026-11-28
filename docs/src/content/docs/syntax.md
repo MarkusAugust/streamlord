@@ -22,7 +22,7 @@ get("/gate") {
 }
 ```
 
-**More:** [Why interpolate refuses a value](/why-values-are-refused/#how-a-value-is-marked).
+**More:** [Why interpolate refuses a value](/values/#where-escaping-is-not-enough).
 
 ### `+value`
 
@@ -69,12 +69,6 @@ fun welcome(name: String = "Gorvek"): Html =
     interpolate { """<p class="lt-text">Welcome, ${+name}</p>""" }
 ```
 
-Type a name with a tag in it and run it:
-
-```kotlin run=escape
-patchElements(interpolate { """<p class="lt-text">Welcome, ${+name}</p>""" }, selector = "#greeting")
-```
-
 
 ### `Trusted(...)`
 
@@ -109,7 +103,7 @@ val banner = Trusted("color: $color")
 patchElements(interpolate { """<p style="${+banner}">Merigall holds the wall</p>""" }, selector = "#banner")
 ```
 
-**More:** [When Trusted is needed](/trusted/).
+**More:** [When Trusted is needed](/values/#markup-you-built-yourself).
 
 ### `Html` and `.text`
 
@@ -129,7 +123,7 @@ fun `the keeper bars the gate`() {
 **If you get it wrong:** an `Html` never equals a `String`, so `assertEquals("<p>x</p>", html)`
 compiles and fails, and the message shows the same text twice, as a `String` and as an `Html`. On Spring, no converter writes an `Html` as
 markup, so use `datastarElements(html)` or `html.text`. **More:**
-[Why interpolate refuses a value](/why-values-are-refused/#markup-built-from-markup).
+[Why interpolate refuses a value](/values/#where-escaping-is-not-enough).
 
 ### `joinToHtml()`
 
@@ -160,7 +154,7 @@ fun rowByFormat(url: String): Html =
 
 **If you get it wrong:** a miscounted `%s` throws `IllegalArgumentException`, and a Kotlin `$name`
 inside the format is filled in by Kotlin before `interpolate` can escape it. `%%` writes one `%`.
-**More:** [Why interpolate refuses a value](/why-values-are-refused/#the-same-rule-with-arguments).
+**More:** [Why interpolate refuses a value](/values/#where-escaping-is-not-enough).
 
 ### Templates: render, then pass the string
 
@@ -215,7 +209,7 @@ fun gorvekHeads(heads: Int): String =
 
 **If you get it wrong:** in a plain `"""` string `$heads` either fails to compile or sends the value of
 a variable that happens to be in scope. On older Kotlin write `${'$'}heads`.
-**More:** [the `$` trap](/dollar-trap/#three-ways-to-write-it-right).
+**More:** [the `$` trap](/values/#the-dollar-trap).
 
 ### `@Language("HTML")`
 
@@ -263,7 +257,7 @@ fun headsLine(): String = $$"""<span data-text="$heads"></span>"""
 
 **If you get it wrong:** `dataText("$heads")` in plain Kotlin sends the variable's value, such
 as `3`, which is no signal; an empty one throws `InterpolatedExpressionException` as the page
-renders. Templates have no trap. **More:** [The `$` trap](/dollar-trap/#the-guard-in-the-dsl).
+renders. Templates have no trap. **More:** [The `$` trap](/values/#the-dollar-trap).
 
 ### Signal helpers
 

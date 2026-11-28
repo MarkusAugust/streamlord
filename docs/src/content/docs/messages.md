@@ -10,7 +10,7 @@ Each warning, error and hint from the editors carries a code in brackets, such a
 
 A *mark* is a `+` in front of a value inside `interpolate { }`, as in `${+name}`. It marks
 where a value goes; `interpolate` then escapes it, refuses it, or writes it as markup, by its kind
-and where it lands. See [Strings](/trusted/).
+and where it lands. See [Strings](/values/#markup-you-built-yourself).
 
 The five you will meet most: [`unescaped-interpolation`](#unescaped-interpolation),
 [`kotlin-interpolation`](#kotlin-interpolation), [`interpolate-template`](#interpolate-template),
@@ -38,7 +38,7 @@ Quick fix: write the string as `interpolate { }` with a `+` mark, or wrap HTML y
 interpolate { "<p>${+name}</p>" }
 ```
 
-More: [Strings](/trusted/).
+More: [Strings](/values/#markup-you-built-yourself).
 
 ### `kotlin-interpolation`
 
@@ -57,7 +57,7 @@ dataText("$count")
 dataText(signal("count"))
 ```
 
-More: [Avoid the $ trap](/dollar-trap/) and [Datastar
+More: [Avoid the $ trap](/values/#the-dollar-trap) and [Datastar
 expressions](https://data-star.dev/guide/datastar_expressions).
 
 ### `interpolate-template`
@@ -80,7 +80,7 @@ interpolate("<p>$name</p>")
 interpolate("<p>%s</p>", name)
 ```
 
-More: [Strings](/trusted/).
+More: [Strings](/values/#markup-you-built-yourself).
 
 ### `unsafe-interpolation`
 
@@ -104,7 +104,7 @@ Quick fix: start a URL with `/`, `#` or `https://`, mark the value with `+`, quo
 interpolate { "<a href=\"${+link}\">Merigall</a>" }
 ```
 
-More: [Strings](/trusted/).
+More: [Strings](/values/#markup-you-built-yourself).
 
 ### `interpolate-placeholders`
 
@@ -127,7 +127,7 @@ interpolate("<p>%s %s</p>", name)
 interpolate("<p>%s %s</p>", name, name)
 ```
 
-More: [Strings](/trusted/).
+More: [Strings](/values/#markup-you-built-yourself).
 
 ## Expressions
 
@@ -166,7 +166,7 @@ dataShow("")
 dataShow(signal("open"))
 ```
 
-More: [Datastar: data-show](https://data-star.dev/reference/attributes#data-show) and [Avoid the $ trap](/dollar-trap/).
+More: [Datastar: data-show](https://data-star.dev/reference/attributes#data-show) and [Avoid the $ trap](/values/#the-dollar-trap).
 
 ### `one-value`
 

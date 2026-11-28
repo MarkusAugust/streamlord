@@ -258,7 +258,7 @@ fun orders(request: HttpServletRequest): ResponseEntity<String> {
 
 With the String tab, the answer is `call.respondElements(ordersTableHtml(...))` or
 `datastarElements(ordersTableHtml(...))`. It builds its rows with `interpolate`, which escapes
-what the database holds, as [Strings](/trusted/) explains. In the Template tab the engine escapes
+what the database holds, as [Strings](/values/#markup-you-built-yourself) explains. In the Template tab the engine escapes
 `{{ }}`, and a value a button sets is read from an attribute, as
 [Render markup from templates](/markup/#a-template) explains. A page that no longer
 exists is brought back into range with `coerceIn`, and an element in the answer that sets

@@ -31,7 +31,7 @@ A list of events built by a function of your own is a flow like any other:
 `searchEvents(hits).asFlow().asDatastarResponse()`. [Ktor](/ktor/#events-you-already-hold) has
 the function, and [Testing](/testing-other-setups/#a-function-that-returns-its-events) the test of it.
 
-Markup that holds a value from outside is built with [`interpolate`](/trusted/),
+Markup that holds a value from outside is built with [`interpolate`](/values/#markup-you-built-yourself),
 and `PatchElements` takes the `Html` it returns as it is:
 
 ```kotlin sample=spring
@@ -52,7 +52,7 @@ and the data are the ones Ktor and WebMVC send, and the Datastar client reads bo
 ## The markup check
 
 `asDatastarResponse()` uses `Streamlord.Default`, which has the check on markup switched off. To
-run your HTML through [the check](/why-values-are-refused/#the-guard), declare the bean with
+run your HTML through [the check](/values/#the-guard), declare the bean with
 `guardElements = true` and pass it: `asDatastarResponse(streamlord)`. You declare it once, as on
 [Spring WebMVC](/spring-webmvc/#one-bean-declared-by-you), and it arrives through the controller's
 constructor:
