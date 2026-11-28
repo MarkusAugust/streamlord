@@ -76,8 +76,8 @@ data: mode append
 data: elements <li>x</li>
 ```
 
-The blank line ends the frame. Those bytes are not typed out here. They are written by
-Streamlord's own encoder during the build, from the event above. Single-line fields are guarded so that a selector carrying a
+The blank line ends the event. These lines are not typed by hand: Streamlord's own encoder writes
+them into this page when the site is built. Single-line fields are guarded so that a selector carrying a
 newline cannot forge a second `data:` line. See [Security](/security/).
 
 ## Removing elements
@@ -134,9 +134,8 @@ data: viewTransitionSelector #board
 data: elements <ul id="quests"><li>Ashfall</li></ul>
 ```
 
-The client reads `viewTransitionSelector` only when it starts a view transition, so without
-`useViewTransition = true` the selector is left off the wire, and
-`useViewTransition = animate` can name the element whatever `animate` is.
+`viewTransitionSelector` only matters together with `useViewTransition = true`. Without it,
+Streamlord leaves the selector out.
 
 ## SVG and MathML
 
