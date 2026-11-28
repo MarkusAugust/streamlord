@@ -46,7 +46,7 @@ get("/gate") {
 }
 ```
 
-**If you get it wrong:** a `+` written outside the block does nothing, and no value stands there.
+**If you get it wrong:** a `+` only marks a value inside the block's own string.
 **More:** [Strings](/strings/#values-from-outside).
 
 ### `+value`
@@ -71,7 +71,8 @@ with `checkProject(strict = true)` fails the build. **More:**
 **Form:** `${+Trusted(text)}`.
 
 **Use it when** `interpolate` stops a value you wrote yourself, such as a style or an `onclick`:
-`Trusted` writes it unchanged, with no escaping and no checks.
+`Trusted` writes it unchanged, with no escaping. Alone in a link it is not checked; beside other
+values, the whole link is.
 
 ```kotlin sample=statements
 val banner = Trusted("color: crimson")
@@ -186,7 +187,7 @@ fun gorvekHeads(heads: Int): String =
 
 **If you get it wrong:** in a plain `"""` string `$heads` either fails to compile or sends the value of
 a variable that happens to be in scope. On older Kotlin write `${'$'}heads`.
-**More:** [the `$` trap](/dollar-trap/).
+**More:** [the `$` trap](/dollar-trap/#three-ways-to-write-it-right).
 
 ### `@Language("HTML")`
 
@@ -202,7 +203,7 @@ fun gate(keeper: String): String = $$"""<p id="gate">$$keeper bars the gate</p>"
 
 **If you get it wrong:** nothing breaks without it. The Streamlord plugin already treats a string
 that opens with a tag as HTML; the annotation is for IntelliJ without the plugin and for other
-tools. **More:** [Strings](/strings/).
+tools. **More:** [Strings](/strings/#languagehtml).
 
 ## Signals in expressions
 
@@ -227,7 +228,7 @@ fun headsLine(): String = $$"""<span data-text="$heads"></span>"""
 
 **If you get it wrong:** `dataText("$heads")` in plain Kotlin sends the variable's value, such
 as `3`, which is no signal; an empty one throws `InterpolatedExpressionException` as the page
-renders. Templates have no trap. **More:** [The `$` trap](/dollar-trap/).
+renders. Templates have no trap. **More:** [The `$` trap](/dollar-trap/#the-guard-in-the-dsl).
 
 ### Signal helpers
 
@@ -246,7 +247,7 @@ button {
 ```
 
 **If you get it wrong:** a name with a hyphen, `signal("first-name")`, throws
-`InvalidSignalNameException`; write `signal("['first-name']")`. **More:** [Casing](/casing/).
+`InvalidSignalNameException`; write `signal("['first-name']")`. **More:** [Casing](/casing/#why-a-signal-name-has-no-hyphen).
 
 ### Modifiers
 

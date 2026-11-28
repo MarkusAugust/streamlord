@@ -9,13 +9,13 @@ stops unsafe links.
 | Where the value lands | Need Trusted? |
 |---|---|
 | Element text, a comment, `<textarea>`, a plain attribute | No. Escaped. |
-| A link: `<a href>`, `<img src>`, a `<meta>` refresh | No. Escaped; unsafe links throw. |
-| A link that loads code, such as `<script src>`, `<iframe src>`, `<object data>` or `<base href>` | Yes, unless the text before the value names the site. |
-| `style` | Yes, unless a number. |
-| A Datastar attribute that runs code, such as `data-text` | Yes, unless a number or boolean. |
-| `onclick`, `srcdoc`, a tag or attribute name, inside `<script>` | Yes. |
+| A link: `<a href>`, `<img src>` | No. Escaped; unsafe links throw. |
+| A link that loads code, such as `<script src>` or `<base href>` | Yes, unless the text before the value fixes the host: `https://host/` or a path starting with `/`. |
+| A `style` attribute | Yes, unless a number. |
+| A Datastar attribute such as `data-text`, `data-on:click` or `data-bind` | Yes, unless a number or boolean. |
+| `onclick`, `srcdoc`, a tag or attribute name, an unquoted value, inside `<script>` or `<style>` | Yes. |
 
-Where it says yes, a value without `Trusted` throws. Use `Trusted` only for text you wrote.
+Where it says yes, a value without `Trusted` throws.
 
 ## A link
 
@@ -25,9 +25,9 @@ val url = "javascript:alert(1)"
 interpolate { """<a href="${+url}">Gorvek's gate</a>""" }   // throws
 ```
 
-A relative, `http`, `https`, `mailto` or `tel` link goes in; anything else throws. `Trusted` alone in
-a link is written as it is, so a `javascript:` link would pass. Other values in the same link are
-still checked.
+A relative, `http`, `https`, `mailto` or `tel` link goes in; anything else throws. A `Trusted`
+value alone in a link is written as it is, so a `javascript:` link would pass. With other values
+beside it, the whole link is checked.
 
 ## A script with a file name
 
