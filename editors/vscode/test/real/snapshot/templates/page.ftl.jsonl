@@ -1,5 +1,5 @@
 {"what":"file","language":"freemarker"}
-{"what":"diagnostic","code":"modifier-args","link":"https://data-star.dev/reference/attributes#data-on","message":"__once takes no arguments; Datastar ignores .twice.","range":"9:26-9:36","severity":"Warning","source":"streamlord"}
+{"what":"diagnostic","code":"modifier-args","link":"https://streamlord.sobernetics.no/messages/#modifier-args","message":"__once takes no arguments; Datastar ignores .twice.","range":"9:26-9:36","severity":"Warning","source":"streamlord"}
 {"what":"hover","at":"2:20-2:35","answers":[{"contents":[{"value":"72a588cb09f2"}],"range":"2:20-2:35"}]}
 {"what":"hover","at":"4:8-4:17","answers":[{"contents":["**data-text**\n\nSets the element's text content from an expression.\n\n`data-text=\"expr\"`\n\n**Kotlin:** `dataText()`"],"range":"4:8-4:17"}]}
 {"what":"hover","at":"4:19-4:22","answers":[{"contents":["**$hp**\n\nDatastar reads it as `$['hp']`, the signal path hp in its store."],"range":"4:19-4:22"}]}

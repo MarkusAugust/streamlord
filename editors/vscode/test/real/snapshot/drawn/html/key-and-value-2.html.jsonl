@@ -1,8 +1,8 @@
 {"what":"file","language":"html"}
-{"what":"diagnostic","code":"key-and-value","link":"https://data-star.dev/reference/attributes#data-bind","message":"data-bind takes the signal as a key or as a value, not both; Datastar raises KeyAndValueProvided.","range":"1:8-1:21","severity":"Error","source":"streamlord"}
-{"what":"diagnostic","code":"missing-key-or-value","link":"https://data-star.dev/reference/attributes#data-bind","message":"data-bind needs a signal, as a key or as a value; without one Datastar raises KeyOrValueRequired.","range":"1:35-1:44","severity":"Error","source":"streamlord"}
-{"what":"diagnostic","code":"missing-value","link":"https://data-star.dev/reference/attributes#data-text","message":"data-text needs a value; without one Datastar raises ValueRequired.","range":"1:50-1:59","severity":"Error","source":"streamlord"}
-{"what":"diagnostic","code":"missing-value","link":"https://data-star.dev/reference/attributes#data-on","message":"data-on needs a value; without one Datastar raises ValueRequired.","range":"1:74-1:87","severity":"Error","source":"streamlord"}
+{"what":"diagnostic","code":"key-and-value","link":"https://streamlord.sobernetics.no/messages/#key-and-value","message":"data-bind takes the signal as a key or as a value, not both; Datastar raises KeyAndValueProvided.","range":"1:8-1:21","severity":"Error","source":"streamlord"}
+{"what":"diagnostic","code":"missing-key-or-value","link":"https://streamlord.sobernetics.no/messages/#missing-key-or-value","message":"data-bind needs a signal, as a key or as a value; without one Datastar raises KeyOrValueRequired.","range":"1:35-1:44","severity":"Error","source":"streamlord"}
+{"what":"diagnostic","code":"missing-value","link":"https://streamlord.sobernetics.no/messages/#missing-value","message":"data-text needs a value; without one Datastar raises ValueRequired.","range":"1:50-1:59","severity":"Error","source":"streamlord"}
+{"what":"diagnostic","code":"missing-value","link":"https://streamlord.sobernetics.no/messages/#missing-value","message":"data-on needs a value; without one Datastar raises ValueRequired.","range":"1:74-1:87","severity":"Error","source":"streamlord"}
 {"what":"hover","at":"1:2-1:7","answers":[{"contents":[{"value":"01ba790ba8f1"}],"range":"1:2-1:7"}]}
 {"what":"hover","at":"1:8-1:21","answers":[{"contents":[{"value":"80df2f26c8cf"}],"range":"1:8-1:21"}]}
 {"what":"hover","at":"1:29-1:34","answers":[{"contents":[{"value":"01ba790ba8f1"}],"range":"1:29-1:34"}]}

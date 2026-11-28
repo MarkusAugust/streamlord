@@ -81,7 +81,7 @@ internal fun eventArgumentIssues(
         problem: String?,
         code: IssueCode = IssueCode.EVENT_REFUSED,
     ) {
-        if (problem != null) out += Issue(start, end, "$name throws: $problem.", Severity.ERROR, code, Docs.SSE)
+        if (problem != null) out += Issue(start, end, "$name throws: $problem.", Severity.ERROR, code)
     }
 
     fun selectorIssue(
@@ -163,7 +163,7 @@ internal fun elementsIssue(
     // A selector the code computes is taken to be one, which judges the fewest elements as none.
     val given = selector?.text?.takeIf { it != "null" }?.let { literal(selector)?.text ?: "#" }
     val problem = EventRules.elements(elements.text, mode, given, namespace, call.response) ?: return null
-    return Issue(elements.start, elements.end, "$name throws: $problem.", Severity.ERROR, IssueCode.EVENT_REFUSED, Docs.SSE)
+    return Issue(elements.start, elements.end, "$name throws: $problem.", Severity.ERROR, IssueCode.EVENT_REFUSED)
 }
 
 /** The message of a patch in [mode] that [site] makes without a selector, in core's words. */

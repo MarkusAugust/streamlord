@@ -26,6 +26,7 @@ export const NAVIGATION: Section[] = [
       { slug: "sdk-calls", title: "SDK calls" },
       { slug: "syntax", title: "Syntax at a glance" },
       { slug: "trusted", title: "When Trusted is needed" },
+      { slug: "messages", title: "Editor messages" },
     ],
   },
   {

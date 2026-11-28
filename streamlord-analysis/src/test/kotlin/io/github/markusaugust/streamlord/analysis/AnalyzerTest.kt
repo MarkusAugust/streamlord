@@ -150,22 +150,16 @@ class AnalyzerTest {
         )
     }
 
-    /** The reference describes data-nonce on its security page, not among the attributes, where no anchor has it. */
-    @Test
-    fun `an issue on data-nonce links to the security page of the reference`() {
-        val links =
-            analyzer.analyzeHtml("<html data-nonce=\"\"></html><div data-nonce=\"x\"></div>").map { it.link } +
-                analyzer.analyzeKotlin("fun FlowContent.v() = html { dataNonce(\"\") }").map { it.link }
-        assertEquals(listOf(securityCsp, securityCsp, securityCsp), links)
-    }
-
-    private val securityCsp = "https://data-star.dev/reference/security#content-security-policy"
-
     /** Streamlord's documentation is read at its own domain, and an issue never links to the host behind it. */
     @Test
-    fun `an issue on a value in an HTML string links to Streamlord's documentation at its own domain`() {
-        val link = analyzer.analyzeKotlin("fun f(name: String) = \"<p title=\\\"\$name\\\">x</p>\"").single().link
-        assertEquals("https://streamlord.sobernetics.no/strings/", link)
+    fun `an issue links to its entry in the editor messages at Streamlord's own domain`() {
+        val issues =
+            analyzer.analyzeHtml("<html data-nonce=\"\"></html><div data-nonce=\"x\"></div>") +
+                analyzer.analyzeKotlin("fun f(name: String) = \"<p title=\\\"\$name\\\">x</p>\"")
+        assertEquals(
+            listOf("missing-nonce", "wrong-element", "unescaped-interpolation").map { "https://streamlord.sobernetics.no/messages/#$it" },
+            issues.map { it.link },
+        )
     }
 }
 

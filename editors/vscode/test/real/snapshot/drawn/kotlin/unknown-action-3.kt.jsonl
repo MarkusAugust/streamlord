@@ -1,5 +1,5 @@
 {"what":"file","language":"kotlin"}
-{"what":"diagnostic","code":"unknown-action","link":"https://data-star.dev/reference/actions","message":"Unknown action @pots. Did you mean @post?","range":"1:38-1:43","severity":"Warning","source":"streamlord"}
+{"what":"diagnostic","code":"unknown-action","link":"https://streamlord.sobernetics.no/messages/#unknown-action","message":"Unknown action @pots. Did you mean @post?","range":"1:38-1:43","severity":"Warning","source":"streamlord"}
 {"what":"action","at":"1:1-2:1","n":0,"after":"interpolate(\"<button data-on:click=\\\"@post('/x')\\\">%s</button>\", a)\n","edits":[{"file":"drawn/kotlin/unknown-action-3.kt","range":"1:38-1:43","text":"@post"}],"kind":"quickfix","preferred":true,"title":"Change to @post"}
 {"what":"action","at":"1:38-1:43","n":0,"after":"interpolate(\"<button data-on:click=\\\"@post('/x')\\\">%s</button>\", a)\n","edits":[{"file":"drawn/kotlin/unknown-action-3.kt","range":"1:38-1:43","text":"@post"}],"kind":"quickfix","preferred":true,"title":"Change to @post"}
 {"what":"hover","at":"1:22-1:35","answers":[{"contents":[{"value":"5204ed61fb46"}],"range":"1:22-1:35"}]}

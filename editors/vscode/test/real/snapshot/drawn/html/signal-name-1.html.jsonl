@@ -1,5 +1,5 @@
 {"what":"file","language":"html"}
-{"what":"diagnostic","code":"signal-name","link":"https://data-star.dev/reference/attributes#data-bind","message":"data-bind declares the signal $user, as written, which holds the $ itself, so $user does not reach it: that reads the signal user.","range":"1:19-1:24","severity":"Warning","source":"streamlord"}
+{"what":"diagnostic","code":"signal-name","link":"https://streamlord.sobernetics.no/messages/#signal-name","message":"data-bind declares the signal $user, as written, which holds the $ itself, so $user does not reach it: that reads the signal user.","range":"1:19-1:24","severity":"Warning","source":"streamlord"}
 {"what":"action","at":"1:1-2:1","n":0,"after":"<input data-bind=\"user\">\n","edits":[{"file":"drawn/html/signal-name-1.html","range":"1:19-1:20","text":""}],"kind":"quickfix","preferred":true,"title":"Change to user"}
 {"what":"action","at":"1:19-1:24","n":0,"after":"<input data-bind=\"user\">\n","edits":[{"file":"drawn/html/signal-name-1.html","range":"1:19-1:20","text":""}],"kind":"quickfix","preferred":true,"title":"Change to user"}
 {"what":"hover","at":"1:2-1:7","answers":[{"contents":[{"value":"01ba790ba8f1"}],"range":"1:2-1:7"}]}

@@ -1,5 +1,5 @@
 {"what":"file","language":"html"}
-{"what":"diagnostic","code":"computed-value","link":"https://data-star.dev/reference/attributes#data-computed","message":"Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.","range":"1:21-1:27","severity":"Warning","source":"streamlord"}
+{"what":"diagnostic","code":"computed-value","link":"https://streamlord.sobernetics.no/messages/#computed-value","message":"Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.","range":"1:21-1:27","severity":"Warning","source":"streamlord"}
 {"what":"hover","at":"1:2-1:5","answers":[{"contents":[{"value":"4a87e9ccd6f2"}],"range":"1:2-1:5"}]}
 {"what":"hover","at":"1:6-1:19","answers":[{"contents":[{"value":"f24d260f81ba"}],"range":"1:6-1:19"}]}
 {"what":"hover","at":"1:21-1:23","answers":[{"contents":["**$a**\n\nDatastar reads it as `$['a']`, the signal path a in its store."],"range":"1:21-1:23"}]}

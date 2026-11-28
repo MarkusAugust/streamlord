@@ -603,7 +603,7 @@ private fun Analyzer.judgeInterpolated(
                 "builds, and lands in $where, outside element text. The block cannot know the data-* prefixes that Html is " +
                 "built with, so a value marked in it may stand in element text alone. $TEXT_ONLY_ADVICE"
         val severity = if (certain) Severity.ERROR else Severity.WARNING
-        return Issue(range.first, range.last + 1, message, severity, IssueCode.UNSAFE_INTERPOLATION, valueLink(landing))
+        return Issue(range.first, range.last + 1, message, severity, IssueCode.UNSAFE_INTERPOLATION)
     }
     for ((k, ip) in format.interpolations.withIndex()) {
         val landing = landings[k]
@@ -733,10 +733,10 @@ private fun Analyzer.judgeInterpolated(
                     "may stand in element text alone, and it lands in $where. Mark it with +, and interpolate writes the Html " +
                     "as any Html, its marked values in its own element text."
             val severity = if (holds) Severity.ERROR else Severity.WARNING
-            issues += Issue(ip.start, ip.end, heldMessage, severity, IssueCode.UNSAFE_INTERPOLATION, valueLink(landing), fixes)
+            issues += Issue(ip.start, ip.end, heldMessage, severity, IssueCode.UNSAFE_INTERPOLATION, fixes)
             continue
         }
-        issues += Issue(ip.start, ip.end, message, Severity.WARNING, IssueCode.INTERPOLATE_TEMPLATE, valueLink(landing), fixes)
+        issues += Issue(ip.start, ip.end, message, Severity.WARNING, IssueCode.INTERPOLATE_TEMPLATE, fixes)
     }
     for ((k, d) in at.withIndex()) {
         val landing = landings[format.interpolations.size + k]
@@ -755,7 +755,7 @@ private fun Analyzer.judgeInterpolated(
             fixes: List<Fix> = emptyList(),
         ): Issue {
             val severity = if (certain) Severity.ERROR else Severity.WARNING
-            return Issue(r.first, r.last + 1, message, severity, IssueCode.UNSAFE_INTERPOLATION, valueLink(landing), fixes)
+            return Issue(r.first, r.last + 1, message, severity, IssueCode.UNSAFE_INTERPOLATION, fixes)
         }
         // Marked in an Html the placeholder form builds, a value may stand in element text alone: anywhere else interpolate
         // refuses it, whatever it is, since the block cannot know the prefixes that Html is built with. A number's + is
@@ -876,7 +876,7 @@ private fun Analyzer.judgeInterpolated(
                     "interpolate escapes ${shortened(arg.text)} here, so the tags it holds are printed as text: it is markup held " +
                         "as a String. Pass the Html itself, join a list of Html with joinToHtml(), or wrap markup you built " +
                         "yourself in Trusted(...)."
-                issues += Issue(r.first, r.last + 1, message, Severity.WARNING, IssueCode.INTERPOLATE_TEMPLATE, valueLink(landing))
+                issues += Issue(r.first, r.last + 1, message, Severity.WARNING, IssueCode.INTERPOLATE_TEMPLATE)
             }
             continue
         }
@@ -1563,9 +1563,6 @@ private fun Analyzer.placeholderFix(
     return Fix(title, ip.start, ip.end, "%s", listOf(edit), preferred)
 }
 
-/** The page an issue of a value links to: Datastar's guide where Datastar runs it, the strings page anywhere else. */
-private fun valueLink(landing: ValueLanding): String = if (landing.position == Position.DATASTAR) Docs.EXPRESSIONS else Docs.STRINGS
-
 /**
  * What to write instead of a value in a Datastar attribute, ended by [end]: one in Pro's media query
  * is the query, which belongs in the markup or in the DSL's call; any other is read from an attribute of its own.
@@ -1796,7 +1793,6 @@ internal fun Analyzer.traps(
                     " the literal \$\$\"...\" (Kotlin 2.2+), or escape as \${'$'}${ip.text}.",
             severity = Severity.ERROR,
             code = IssueCode.KOTLIN_INTERPOLATION,
-            link = Docs.EXPRESSIONS,
             fixes = fixes,
         )
     }
@@ -1991,7 +1987,7 @@ internal fun Analyzer.judgeValues(
             severity: Severity = Severity.WARNING,
             code: IssueCode = IssueCode.UNSAFE_INTERPOLATION,
             fixes: List<Fix> = emptyList(),
-        ): Issue = Issue(ip.start, ip.end, message, severity, code, valueLink(landing), fixes)
+        ): Issue = Issue(ip.start, ip.end, message, severity, code, fixes)
 
         fun unescaped(): Issue {
             // A String in element text may be markup the author built, which only the author knows: then
@@ -2399,7 +2395,6 @@ internal fun Analyzer.datastarIssue(
             "only a number or a boolean is safe to write in.",
         Severity.WARNING,
         IssueCode.UNSAFE_INTERPOLATION,
-        Docs.EXPRESSIONS,
     )
 
 /**
