@@ -26,7 +26,7 @@ about a signal at all, and the page simply does nothing.
 | [The editors](/editors/) | As you type | Caught | Caught |
 | [The analysis](/analysis/) | In CI, as a test you add | Caught | Caught |
 | [The DSL's own guard](#the-guard-in-the-dsl) | When the event is built | Not caught | Caught |
-| [`guardElements`](/strings/) | When a string patch is built, if you turn it on | Not caught | Caught |
+| [`guardElements`](/why-values-are-refused/#the-guard) | When a string patch is built, if you turn it on | Not caught | Caught |
 
 The first two read your source, so they see the dollar before Kotlin takes it. The last two read
 the text after, and can only tell when what is left cannot be an expression. That is why the
@@ -78,7 +78,7 @@ older compiler.
 ## For strings and templates
 
 The DSL guards its own expressions because it builds them. HTML that arrives as a string has to
-be walked instead, and that is [`guardElements`](/strings/), which is opt-in, because walking every patch
+be walked instead, and that is [`guardElements`](/why-values-are-refused/#the-guard), which is opt-in, because walking every patch
 is a choice you should make rather than inherit.
 
 Templates have no trap at all: the template engine owns the file, and Kotlin never sees the

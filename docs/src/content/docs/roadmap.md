@@ -25,7 +25,7 @@ that adds it.
 | 6 | [The front page](#the-front-page) | what a first visit shows of values and of the check | read [Strings](/strings/) and [The analysis](/analysis/) |
 | 7 | [Values from outside, in templates](#values-from-outside-in-templates) | what the editors and the check say about a template tag in an expression | keep the tag out of expression attributes |
 | 8 | [Replay in the Stream Inspector](#replay-in-the-stream-inspector) | what you can see of a stream after it ran | watch it arrive live |
-| 9 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the narrow places where markup is read otherwise than the browser or the compiler reads it | the notes on [Strings](/strings/#values-from-outside) |
+| 9 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the narrow places where markup is read otherwise than the browser or the compiler reads it | the notes on [Strings](/why-values-are-refused/#how-the-markup-is-read) |
 | 10 | [Starter templates](#starter-templates) | how long it takes to get a first page running | copy the `demo` module |
 
 The order is the order of the work, and nothing has a date.
@@ -340,7 +340,7 @@ takes the strictest. The editors read Kotlin as text. Each has places where it m
 than the browser or the compiler would:
 
 - Inside a `<select>` the browser drops start tags such as `<title>` or `<style>` that the reading
-  still takes as the start of text, as [Strings](/strings/#values-from-outside) says. Markup you
+  still takes as the start of text, as [Strings](/why-values-are-refused/#how-the-markup-is-read) says. Markup you
   write can do this, never a value.
 - The browser's tree builder has rules past its tokenizer, for elements that close others or are
   dropped where they stand. The reading follows some of them, and which it misses has not been

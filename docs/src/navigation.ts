@@ -43,7 +43,7 @@ export const NAVIGATION: Section[] = [
     title: "Markup",
     pages: [
       { slug: "html-dsl", title: "The kotlinx.html DSL" },
-      { slug: "strings", title: "Strings" },
+      { slug: "strings", title: "Write markup with strings" },
       { slug: "templates", title: "Templates" },
       { slug: "casing", title: "Casing" },
       { slug: "choosing-a-style", title: "Choosing a style" },
@@ -66,6 +66,12 @@ export const NAVIGATION: Section[] = [
       { slug: "operations", title: "Operations" },
       { slug: "security", title: "Security" },
       { slug: "caching", title: "Caching" },
+    ],
+  },
+  {
+    title: "Deeper",
+    pages: [
+      { slug: "why-values-are-refused", title: "Why values are refused" },
     ],
   },
   {

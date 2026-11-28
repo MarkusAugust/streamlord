@@ -86,7 +86,7 @@ where the analysis does not look.
 writes a value into an HTML string where escaping cannot save it, a warning only because the text
 alone cannot tell a number from a string. The same code is a hint where the value is most likely
 safe, `colspan=$n` with an `Int` `n`, or `<h$level>`, and a hint does not fail a build.
-[Strings](/strings/#this-is-the-editors-rule-at-run-time) has what each code means.
+[Why values are refused](/why-values-are-refused/#the-editors-rule-at-run-time) has what each code means.
 
 A value written into an HTML string where escaping would have been enough is a hint, or a warning
 for a `String` and for markup outside element text, and fails nothing: it is yours to write. A project that wants none of them asks for it:

@@ -47,7 +47,7 @@ get("/gate") {
 ```
 
 **If you get it wrong:** a `+` only marks a value inside the block's own string.
-**More:** [Strings](/strings/#values-from-outside).
+**More:** [Why values are refused](/why-values-are-refused/#how-a-value-is-marked).
 
 ### `+value`
 
@@ -101,7 +101,7 @@ fun `the keeper bars the gate`() {
 **If you get it wrong:** an `Html` never equals a `String`, so `assertEquals("<p>x</p>", html)`
 compiles and fails with two identical printouts. On Spring, no converter writes an `Html` as
 markup, so use `datastarElements(html)` or `html.text`. **More:**
-[Strings](/strings/#markup-built-from-markup).
+[Why values are refused](/why-values-are-refused/#markup-built-from-markup).
 
 ### `joinToHtml()`
 
@@ -132,7 +132,7 @@ fun rowByFormat(url: String): Html =
 
 **If you get it wrong:** a miscounted `%s` throws `IllegalArgumentException`, and a Kotlin `$name`
 inside the format is filled in by Kotlin before `interpolate` can escape it. `%%` writes one `%`.
-**More:** [Strings](/strings/#values-from-outside).
+**More:** [Why values are refused](/why-values-are-refused/#the-same-rule-with-arguments).
 
 ### Templates: render, then pass the string
 
@@ -201,9 +201,16 @@ tag completion, `data-*` completion.
 fun gate(keeper: String): String = $$"""<p id="gate">$$keeper bars the gate</p>"""
 ```
 
-**If you get it wrong:** nothing breaks without it. The Streamlord plugin already treats a string
-that opens with a tag as HTML; the annotation is for IntelliJ without the plugin and for other
-tools. **More:** [Strings](/strings/#languagehtml).
+**If you get it wrong:** nothing breaks without it. The annotation comes from
+`org.intellij.lang.annotations`, which your build already has through the Kotlin standard library;
+Streamlord declares it `compileOnly`, so nothing new reaches you. Streamlord's own parameters carry
+it (`patchElements`, `PatchElements`, `respondElements`, `datastarElements`, `ElementsResponse`,
+with `JSON` for signals and `JavaScript` for scripts), so a literal passed straight in needs
+nothing. IntelliJ gives `data-*` completion once the official Datastar plugin is there. The VS Code
+extension reads the annotation by its short or its qualified name, or a string that opens with a
+tag, and gives the string the diagnostics, completion, hover and highlighting of a template file. A
+string passed to an annotated parameter in the same file gets all of it but the highlighting. Both
+editors judge the values written into such a string.
 
 ## Signals in expressions
 
