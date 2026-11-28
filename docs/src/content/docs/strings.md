@@ -68,8 +68,9 @@ a tag, and treats the string like a template file. Both editors judge the values
 ## Values from outside
 
 A string arrives finished, so a check on it cannot tell where a value came from. `interpolate`
-keeps each marked value out of the string until the markup is whole, so it knows where the value
-lands and escapes or refuses it there. Your own `hit` function would be:
+keeps each marked value out of the string until the markup is whole, so it knows where each value
+lands, and decides by that place and by the kind of value whether to escape it, refuse it, or write
+it as markup. Your own `hit` function would be:
 
 ```kotlin sample=declarations
 fun hit(title: String, url: String): Html =
@@ -106,8 +107,9 @@ val heading = interpolate { """<h2 class="lt-heading">${+"Gorvek"}</h2>""" }
 interpolate { """<section id="hero">${+heading}<p>${+"<the oath>"}</p></section>""" }
 ```
 
-In element text it is written as it is, provided it closes what it opens. Anywhere else, such as in
-`title="..."`, it is escaped like a string. Join a list of rows with `joinToHtml()`, never
+In element text it is written as it is, provided it closes what it opens and ends nothing it did not
+open. Anywhere else it is judged like a `String`: escaped in `title="..."`, refused in `style` or a
+Datastar attribute. Join a list of rows with `joinToHtml()`, never
 `joinToString`, which gives a `String` and shows the tags as text: see
 [`Html`](/syntax/#html-and-text) and [`joinToHtml()`](/syntax/#jointohtml). The exact cases are in
 [Why interpolate refuses a value](/why-values-are-refused/#markup-built-from-markup).
@@ -115,8 +117,8 @@ In element text it is written as it is, provided it closes what it opens. Anywhe
 ### This is the editors' rule, at run time
 
 As you type, the editors judge each `$name`, `${...}` and `+` value in an HTML string by the place
-it is written in. `unescaped-interpolation` means the value is escaped there and you may have meant
-markup, `unsafe-interpolation` means escaping cannot make it safe, and `interpolate-template` means
+it is written in. `unescaped-interpolation` means Kotlin writes the value in unescaped, in a place where escaping
+would be enough, `unsafe-interpolation` means escaping cannot make it safe, and `interpolate-template` means
 a `$name` was written inside an `interpolate` string, so Kotlin fills it in before it can be
 escaped. The quick fix marks the values with `+` in `interpolate { }`. Each code is on
 [Editor messages](/messages/#unescaped-interpolation), and

@@ -25,7 +25,7 @@ stopped.
 |---|---|
 | Element text, a comment, `<textarea>`, a plain attribute | No. Escaped. |
 | A link: `<a href>`, `<img src>` | No. Escaped; unsafe links throw. |
-| A link that loads code, such as `<script src>` or `<base href>` | Yes, unless the text before the value fixes the host: `https://host/` or a path starting with `/`. |
+| A link that loads code, such as `<script src>` or `<base href>` | Yes, unless the markup before the value fixes the host: a whole origin such as `https://cdn.example/`, or a path such as `/js/`. A lone `/` is not enough. |
 | A `style` attribute | Yes, unless a number. |
 | A Datastar attribute such as `data-text`, `data-on:click` or `data-bind` | Yes, unless a number or boolean. |
 | `onclick`, `srcdoc`, a tag or attribute name, an unquoted value, inside `<script>` or `<style>` | Yes. |

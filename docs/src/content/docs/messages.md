@@ -8,8 +8,9 @@ Each warning, error and hint from the editors carries a code in brackets, such a
 `[unsafe-interpolation]`. Click it and you land on its entry here. `checkProject` and
 [the analysis](/analysis/) in a test print the same codes.
 
-A *mark* is a `+` in front of a value inside `interpolate { }`, as in `${+name}`. It tells
-`interpolate` to escape the value. See [Strings](/strings/#values-from-outside).
+A *mark* is a `+` in front of a value inside `interpolate { }`, as in `${+name}`. It marks
+where a value goes; `interpolate` then escapes it, refuses it, or writes it as markup, by its kind
+and where it lands. See [Strings](/strings/#values-from-outside).
 
 The five you will meet most: [`unescaped-interpolation`](#unescaped-interpolation),
 [`kotlin-interpolation`](#kotlin-interpolation), [`interpolate-template`](#interpolate-template),

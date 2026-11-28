@@ -32,11 +32,12 @@ kind of value and where it landed:
 
 | The value | What `interpolate` does with it |
 |---|---|
-| A `String`, or any other object, written as its `toString()` (`null` is empty) | Escapes it in element text, an ordinary attribute and a link. Throws `UnsafeInterpolationException` where escaping cannot make it safe: an unsafe link such as `javascript:`, `style`, a Datastar attribute, `onclick`, `<script>`, a tag or attribute name, an unquoted value. |
-| An `Html`, from `interpolate` or `joinToHtml()` | Writes it as markup in element text, when it closes every tag it opens. Anywhere else, escapes it as text. |
-| A `Trusted` | Writes its text as markup, unescaped and not refused. |
+| A `String`, or any other object, written as its text (`null` is empty, a list or an array in brackets) | Escapes it in element text, an ordinary attribute and a link. Throws `UnsafeInterpolationException` where escaping cannot make it safe: an unsafe link such as `javascript:`, `style`, a Datastar attribute, `onclick`, `<script>`, a tag or attribute name, an unquoted value. A `Number` is let into `style`, and a `Number` or `Boolean` into a Datastar attribute. |
+| An `Html`, from `interpolate` or `joinToHtml()` | Writes it as markup in element text, when it closes every tag it opens and ends none it did not open. Anywhere else it is judged like a `String`. |
+| A `Trusted` | Writes its text as markup, unescaped and not refused. The values beside it are judged with its text in place, and a link holding other values is checked whole. |
 
-A number is never marked: `+` on a number is Kotlin's own, so Kotlin writes the digits.
+`Int`, `Long`, `Double` and Kotlin's other number types are never marked: `+` on them is Kotlin's
+own, so Kotlin writes the digits. A `Boolean`, an `Int?` or a value typed `Number` is marked.
 
 The same user's value in each markup style:
 
@@ -126,7 +127,7 @@ fun `the keeper bars the gate`() {
 ```
 
 **If you get it wrong:** an `Html` never equals a `String`, so `assertEquals("<p>x</p>", html)`
-compiles and fails with two identical printouts. On Spring, no converter writes an `Html` as
+compiles and fails, and the message shows the same text twice, as a `String` and as an `Html`. On Spring, no converter writes an `Html` as
 markup, so use `datastarElements(html)` or `html.text`. **More:**
 [Why interpolate refuses a value](/why-values-are-refused/#markup-built-from-markup).
 
@@ -336,56 +337,4 @@ alias goes in as `interpolate(prefixes, ...)`. **More:**
 
 ## Datastar attributes in the DSL
 
-Each helper is an extension on a kotlinx.html tag and writes one attribute once. A signal name
-goes in as a plain string, an expression is built with the helpers above, and the options of an
-action, `post("/save") { ... }`, are written only when set.
-
-| Helper | Writes | Example |
-|---|---|---|
-| `dataSignals` | `data-signals:name` | `dataSignals("count", "0")` |
-| `dataComputed` | `data-computed:name` | `dataComputed("double", "${signal("count")} * 2")` |
-| `dataOnClick`, `dataOn` | `data-on:click` | `dataOnClick(post("/save"))` |
-| `dataOnIntersect` | `data-on-intersect` | `dataOnIntersect(get("/more")) { once = true }` |
-| `dataInit` | `data-init` | `dataInit(get("/feed"))` |
-| `dataEffect` | `data-effect` | `dataEffect("console.log('Gorvek')")` |
-| `dataBind` | `data-bind` | `dataBind("search")` |
-| `dataRef` | `data-ref` | `dataRef("gate")` |
-| `dataIndicator` | `data-indicator` | `dataIndicator("busy")` |
-| `dataText` | `data-text` | `dataText(signal("count"))` |
-| `dataShow` | `data-show` | `dataShow(not("open"))` |
-| `dataClass` | `data-class:name` | `dataClass("active", signal("open"))` |
-| `dataStyle` | `data-style:property` | `dataStyle("color", "'red'")` |
-| `dataAttr` | `data-attr:name` | `dataAttr("title", signal("tip"))` |
-| `dataIgnore`, `dataIgnoreMorph` | `data-ignore`, `data-ignore-morph` | `dataIgnoreMorph()` |
-| `dataPreserveAttr` | `data-preserve-attr` | `dataPreserveAttr("open")` |
-| `dataNonce` | `data-nonce` | `dataNonce("abc123")` |
-
-Also in the same shape: `dataOnSubmit`, `dataOnChange`, `dataOnInput`, `dataOnKeydown`,
-`dataOnInterval`, `dataOnSignalPatch`, `dataJsonSignals`, and the Pro helpers of
-`streamlord-html-pro` (`dataAnimate`, `dataPersist`, `dataQueryString`, `dataScrollIntoView`,
-`dataViewTransition` and others; see [Datastar Pro](/datastar-pro/)). `dataSignals("{count: 0}")`
-takes an object expression. **More:** [Write markup with the DSL](/html-dsl/).
-
-<!-- Compiled with the site, not shown.
-
-```kotlin sample=html
-div { dataSignals("count", "0") }
-div { dataComputed("double", "${signal("count")} * 2") }
-div { dataOnClick(post("/save")) }
-div { dataOnIntersect(get("/more")) { once = true } }
-div { dataInit(get("/feed")) }
-div { dataEffect("console.log('Gorvek')") }
-div { dataBind("search") }
-div { dataRef("gate") }
-div { dataIndicator("busy") }
-div { dataText(signal("count")) }
-div { dataShow(not("open")) }
-div { dataClass("active", signal("open")) }
-div { dataStyle("color", "'red'") }
-div { dataAttr("title", signal("tip")) }
-div { dataIgnore() }
-div { dataIgnoreMorph() }
-div { dataPreserveAttr("open") }
-div { dataNonce("abc123") }
-```
--->
+Every helper, what it writes and an example: [Write markup with the DSL](/html-dsl/#every-helper).

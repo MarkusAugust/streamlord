@@ -17,7 +17,8 @@ audit a codebase for what can reach a page.
 
 ## The refusal table
 
-What happens to a value is decided by where it landed, not by where it came from, and it is the
+What happens to a value is decided by its kind and by where it lands, never by where it came
+from. This table is for a `String` and any value that is not `Html` or `Trusted`, and it is the
 same for a value marked with `+` and for the value of a `%s`:
 
 | Where the value lands | What happens to it |
@@ -110,10 +111,12 @@ the values go in.
 
 A value written without the mark is filled in by Kotlin as in any string, neither escaped nor
 refused. That is right for a constant and for markup you built, and the editors warn of anything
-else and offer to mark it. A number is never marked, since `+` on a number is Kotlin's own.
+else and offer to mark it. An `Int`, a `Double` or another of Kotlin's number types is never marked, since `+` on it is
+Kotlin's own; a `Boolean`, an `Int?` or a value typed `Number` is.
 
-A mark belongs to the block it is written in. Written anywhere else it is no mark, and no value
-stands there. Inside the block `this` is the block, and so is the receiver of a call written without
+A mark belongs to the block it is written in. Written in a block inside the one that made it, it
+throws. Written in a later block it is no mark: no value stands there, and its note is written
+with U+FFFD in place of its marker characters. Inside the block `this` is the block, and so is the receiver of a call written without
 one, such as `toString()` or an extension of your own on `Any`. A `unaryPlus` of your own on `String`
 is not reached there, since the block's `+` comes first. The editors know the block by the name
 `interpolate`, not by another name you import it under.
@@ -179,8 +182,8 @@ Only `interpolate` makes an `Html`, and `joinToHtml()` from the ones it made, so
 where it came from. A Kotlin template
 writes its markup, so `"<main>$page</main>"` works too, but the editors cannot see that
 `page` is markup unless its type says so. An `Html` is never equal to a `String`: JUnit's
-`assertEquals("<p>x</p>", interpolate(...))`, or AssertJ's `isEqualTo`, compiles and fails though
-both print the same, so compare `.text`.
+`assertEquals("<p>x</p>", interpolate(...))`, or AssertJ's `isEqualTo`, compiles and fails, and the
+message shows the same text twice, as a `String` and as an `Html`, so compare `.text`.
 
 ## Trusted, in full
 

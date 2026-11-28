@@ -38,6 +38,62 @@ the page renders. Give both in one call, or one signal a call with the first for
 function of yours that writes an attribute its caller may want another value for takes that value
 as a parameter.
 
+## Every helper
+
+Each helper is an extension on a kotlinx.html tag and writes one attribute once. A signal name
+goes in as a plain string, an expression is built with the helpers above, and the options of an
+action, `post("/save") { ... }`, are written only when set.
+
+| Helper | Writes | Example |
+|---|---|---|
+| `dataSignals` | `data-signals:name` | `dataSignals("count", "0")` |
+| `dataComputed` | `data-computed:name` | `dataComputed("double", "${signal("count")} * 2")` |
+| `dataOnClick`, `dataOn` | `data-on:click` | `dataOnClick(post("/save"))` |
+| `dataOnIntersect` | `data-on-intersect` | `dataOnIntersect(get("/more")) { once = true }` |
+| `dataInit` | `data-init` | `dataInit(get("/feed"))` |
+| `dataEffect` | `data-effect` | `dataEffect("console.log('Gorvek')")` |
+| `dataBind` | `data-bind` | `dataBind("search")` |
+| `dataRef` | `data-ref` | `dataRef("gate")` |
+| `dataIndicator` | `data-indicator` | `dataIndicator("busy")` |
+| `dataText` | `data-text` | `dataText(signal("count"))` |
+| `dataShow` | `data-show` | `dataShow(not("open"))` |
+| `dataClass` | `data-class:name` | `dataClass("active", signal("open"))` |
+| `dataStyle` | `data-style:property` | `dataStyle("color", "'red'")` |
+| `dataAttr` | `data-attr:name` | `dataAttr("title", signal("tip"))` |
+| `dataIgnore`, `dataIgnoreMorph` | `data-ignore`, `data-ignore-morph` | `dataIgnoreMorph()` |
+| `dataPreserveAttr` | `data-preserve-attr` | `dataPreserveAttr("open")` |
+| `dataNonce` | `data-nonce` | `dataNonce("abc123")` |
+
+Also in the same shape: `dataOnSubmit`, `dataOnChange`, `dataOnInput`, `dataOnKeydown`,
+`dataOnInterval`, `dataOnSignalPatch`, `dataJsonSignals`, and the Pro helpers of
+`streamlord-html-pro` (`dataAnimate`, `dataPersist`, `dataQueryString`, `dataScrollIntoView`,
+`dataViewTransition` and others; see [Datastar Pro](/datastar-pro/)). `dataSignals("{count: 0}")`
+takes an object expression.
+
+<!-- Compiled with the site, not shown.
+
+```kotlin sample=html
+div { dataSignals("count", "0") }
+div { dataComputed("double", "${signal("count")} * 2") }
+div { dataOnClick(post("/save")) }
+div { dataOnIntersect(get("/more")) { once = true } }
+div { dataInit(get("/feed")) }
+div { dataEffect("console.log('Gorvek')") }
+div { dataBind("search") }
+div { dataRef("gate") }
+div { dataIndicator("busy") }
+div { dataText(signal("count")) }
+div { dataShow(not("open")) }
+div { dataClass("active", signal("open")) }
+div { dataStyle("color", "'red'") }
+div { dataAttr("title", signal("tip")) }
+div { dataIgnore() }
+div { dataIgnoreMorph() }
+div { dataPreserveAttr("open") }
+div { dataNonce("abc123") }
+```
+-->
+
 ## Modifiers are a block, not a string
 
 Datastar writes modifiers as suffixes: `__debounce.300ms`, `__once`, `__prevent`. In the DSL they
