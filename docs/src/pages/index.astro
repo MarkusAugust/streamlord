@@ -160,7 +160,13 @@ const START = [
 ].map((item) => ({
   ...item,
   href: `/${item.slug}/`,
-  title: TITLES.get(item.slug),
+  title:
+    TITLES.get(item.slug) ??
+    (() => {
+      throw new Error(
+        `the Get started strip names a page that is not in the menu: ${item.slug}`,
+      )
+    })(),
 }))
 
 const VSCODE =

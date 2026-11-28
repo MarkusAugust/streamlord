@@ -11,6 +11,9 @@ know why.
 
 ## Ktor
 
+The adapter does not bring Ktor: your build already has `ktor-server-core` and an engine such as
+`ktor-server-cio`, which [your first stream](/first-stream/) runs on.
+
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 dependencies {
     implementation("io.github.markusaugust.streamlord:streamlord-ktor:0.23.0")

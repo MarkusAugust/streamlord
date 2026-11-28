@@ -30,7 +30,7 @@ the first example. These two lines show the first two:
   `data-on:click="@get('/feed')"` asks the server for a stream when the element is clicked.
 - **A stream of events** is what the server sends back. It has two kinds of event: one patches
   elements into the page (a script is one of those), and the other patches signals. A one-off
-  answer can also be plain HTML or JSON.
+  answer can also be plain HTML, JSON or a script.
 
 The [Datastar guide](https://data-star.dev/guide) covers the client in full. This page only needs
 those three.
@@ -87,6 +87,12 @@ get("/feed") {
 ```
 
 ```kotlin tab="Spring WebMVC" group=route sample=spring-controller
+@Configuration
+class StreamlordConfig {
+    @Bean
+    fun streamlord(): Streamlord = Streamlord()
+}
+
 @RestController
 class FirstFeedController(private val streamlord: Streamlord) {
     @GetMapping("/feed")
@@ -102,18 +108,27 @@ class FirstFeedController(private val streamlord: Streamlord) {
 }
 ```
 
-`respondDatastar` (on Spring, `datastarStream`) opens a Server-Sent Events response, runs your
+On Spring the `Streamlord` bean is declared by you, since there is no auto-configuration;
+[One bean, declared by you](/spring-webmvc/#one-bean-declared-by-you) adds a codec for signals as
+data classes. `respondDatastar` (on Spring, `datastarStream`) opens a Server-Sent Events response, runs your
 block, and closes when the block returns. Everything you call inside it writes one event.
 
 <details>
 <summary>The whole file, for Ktor</summary>
 
-```kotlin sample=declarations
+It needs `ktor-server-core` and `ktor-server-cio` beside `streamlord-ktor` and `streamlord-html`,
+because the adapter does not bring Ktor.
+
+```kotlin sample=file
+import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
+import io.github.markusaugust.streamlord.html.patchElements
+import io.github.markusaugust.streamlord.ktor.respondDatastar
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.http.content.staticResources
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
+import kotlinx.html.li
 
 fun main() {
     embeddedServer(CIO, port = 8080) {
