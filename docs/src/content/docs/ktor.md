@@ -116,7 +116,7 @@ get("/panel") {
 ```
 
 Datastar puts it into the page as it would a patch. Such an answer can be cached by the browser,
-as [Cache a one-off answer](/caching/) shows.
+as [Cache a one-off answer](/operations/#cache-a-one-off-answer) shows.
 
 ## A page on another site
 

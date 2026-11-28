@@ -56,9 +56,8 @@ export const NAVIGATION: Section[] = [
   {
     title: "Running it",
     pages: [
-      { slug: "operations", title: "Streams in production" },
+      { slug: "operations", title: "Production" },
       { slug: "security", title: "Security checklist" },
-      { slug: "caching", title: "Cache a one-off answer" },
       { slug: "native-image", title: "Build a native image" },
     ],
   },
@@ -66,9 +65,7 @@ export const NAVIGATION: Section[] = [
     title: "Deeper",
     pages: [
       { slug: "install-in-depth", title: "Install and modules, in depth" },
-      { slug: "operations-in-depth", title: "Streams in production, in depth" },
       { slug: "security-in-depth", title: "Security checklist, in depth" },
-      { slug: "caching-in-depth", title: "Cache a one-off answer, in depth" },
       { slug: "datastar-pro", title: "Datastar Pro" },
       { slug: "architecture", title: "Architecture" },
     ],

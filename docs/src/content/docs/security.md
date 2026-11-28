@@ -304,4 +304,4 @@ view, and nothing enters your chain that you did not install. It touches CSRF in
 refuses signals a form on another site can send, as
 [Forms from other sites](#forms-from-other-sites) describes, and your CSRF token is just another
 value in the markup. A stream you authorised once can be checked again while it runs:
-[Streams in production](/operations/#asking-again-while-the-stream-runs).
+[Streams in production](/operations/#check-access-while-a-stream-runs).

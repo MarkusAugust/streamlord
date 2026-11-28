@@ -358,7 +358,7 @@ Weighed and set aside for now, with the reason, so the same ground is not covere
   connections held. Streamlord knows which responses are streams, so it could count them, but a
   registry of who holds what needs a counter that comes down on every way out, and one miss locks
   a reader out of their own page. What a page mostly needs is not to starve itself, and
-  [terminating HTTP/2 in front of the service](/operations/#six-streams-and-the-page-stalls) does
+  [terminating HTTP/2 in front of the service](/operations/#deploys-and-connections) does
   that without a cap.
 - **Delimiters the analysis has not met.** The analysis knows a closed set of template delimiters,
   which covers most engines. One outside it, Qute with `{name}`, Closure with `{$name}`, Rocker

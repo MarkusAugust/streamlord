@@ -98,3 +98,7 @@
   from = "/java/"
   to = "/introduction/#does-it-fit"
   status = 301
+[[redirects]]
+  from = "/caching/"
+  to = "/operations/#cache-a-one-off-answer"
+  status = 301
