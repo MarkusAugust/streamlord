@@ -3,26 +3,36 @@ title: "Loading indicators in depth"
 description: "The rules a data-indicator rests on, the controls and requests that need more, and the requests that keep it on."
 ---
 
-> *A man who goes quiet in the middle of a fight is either dead or thinking. Say which.*
->
-> Gorvek of Bonereach
-
 [Show a loading indicator](/loading-indicators/) builds one indicator for a whole widget. This
-page holds the rules behind it, each tried in Chrome 157 with Datastar 1.0.5, and the cases
-that need more than the widget gives.
+page holds the rules behind it, each tried in Chrome 157 with Datastar 1.0.5, and the cases that
+need more than the widget gives.
 
 ## How the widget works, in full
 
-A change of the size works as a press does, through `data-on:change`, after the `select` has set
-its signal. In Chrome, Next sent page 2, Sort by who sent the sort with page 1, and a size of 25
-went out as the number 25. A signal you add, a sort direction say, goes into the `filterSignals`
-include as well, or the server never hears it. The underscored signals, `orders._loading` and
-`orders._unreachable`, stay in the browser in any case;
+A press on Next page runs the button's own `data-on:click` first, which sets `$orders.page`, and
+then the click reaches `#orders`, which sends the request. A change of the size works the same
+through `data-on:change`, after the `select` has set its signal. In Chrome, Next sent page 2,
+Sort by who sent the sort with page 1, and a size of 25 went out as the number 25. Every request
+of the widget comes from `#orders`, so its one `data-indicator` counts them all: a press while
+another request was on its way cancelled the older one, and the indicator stayed `true` until the
+newer one was over.
+
+That cancelling is why the page travels in a signal and not in the URL written in `@get`. Datastar
+cancels a request with the same method to the same URL as written, before it adds the signals to
+it as `datastar=`. `@get('/orders?page=3')` and `@get('/orders?page=2')` are two URLs as written,
+both run, and the slower answer lands last.
+
+`filterSignals` sends the signals the server reads and no others, the way
+[Caching](/caching/#which-signals-go-in-the-url) explains. A signal you add, a sort direction say,
+goes into the filter as well, or the server never hears it. The underscored signals,
+`orders._loading` and `orders._unreachable`, stay in the browser in any case;
 [a name that stays in the browser](#a-name-that-stays-in-the-browser) is why.
 
-Before Datastar has read the page there is no signal at all, which is why `#orders-table` holds
-`Loading the orders…` as plain text until the first answer replaces it. `aria-busy` tells a screen
-reader the same, on `#orders`, which the answers leave in place.
+The first view is the `data-init`, written after the `data-indicator` on the same element, so the
+message shows for it as it does for every press after. Before Datastar has read the page there is
+no signal at all, which is why `#orders-table` holds `Loading the orders…` as plain text until the
+first answer replaces it. `aria-busy` tells a screen reader the same, on `#orders`, which the
+answers leave in place.
 
 ## Controls that need more
 
@@ -63,7 +73,7 @@ Datastar's documentation.
 
 ## What it follows, and the hidden message
 
-The signal is `false` until the button's request starts, `true` while it runs, and `false` again
+The signal of the archive button is `false` until its request starts, `true` while it runs, and `false` again
 when it is over. For a stream, over means the stream closed. For one HTML or JSON answer, it means
 the answer has been patched in: the start came first, then the patch, then the end. A request that
 ends in an error, or one a newer request cancelled, is over too.
@@ -71,7 +81,7 @@ ends in an error, or one a newer request cancelled, is over too.
 It follows the requests of its own element and no other. Datastar's reference says only that the
 signal is true "while a fetch request is in flight"; the 1.0.5 client skips any request whose
 element is not the one the attribute stands on. In Chrome, one put on a `div` around the button
-stayed `false` while the button's request ran. That is why the widget lets one element send.
+stayed `false` while the archive button's request ran. That is why the widget lets one element send.
 
 The message starts out `hidden`, so it stays out of sight in the moment before Datastar has read
 the page, and `data-attr:hidden` takes over from there. Datastar's reference suggests a

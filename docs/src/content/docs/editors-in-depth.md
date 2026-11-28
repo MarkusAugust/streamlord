@@ -169,8 +169,7 @@ Analyzer().analyzeKotlin(source) // a Kotlin file: the strings and the DSL calls
 ```
 
 Each returns a list of `Issue`, and an issue carries the range it covers, a `code`, a message, a
-severity, its quick fixes, and a link into the Datastar reference where the reference has a page
-for it; an unclosed tag, for one, has none. `analyzeHtml` judges a template, so it
+severity, its quick fixes, and a link to the entry for its code on [Editor messages](/messages/). `analyzeHtml` judges a template, so it
 checks attributes and expressions and leaves the id and completeness rules alone; those belong to
 markup handed to a patch, and `validateMarkup` is where they live. [The analysis](/analysis/)
 shows the test that runs it over a whole project in CI.

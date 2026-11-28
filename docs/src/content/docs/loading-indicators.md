@@ -8,13 +8,59 @@ description: "One data-indicator for a whole table widget, so a press shows at o
 > Gorvek of Bonereach
 
 A reader who presses a button and sees nothing presses it again. `data-indicator` turns a signal
-on while a request is on its way and off when it is over. This guide builds one indicator for a
-table with pages, a sort and a page size. Everything was tried in Chrome 157 with Datastar 1.0.5.
+on while a request is on its way and off when it is over. This guide starts with one button and
+builds up to one indicator for a table with pages, a sort and a page size. Everything was tried in
+Chrome 157 with Datastar 1.0.5. Where Datastar's documentation says nothing about a behaviour, the
+guide says so, and the 1.0.5 client is the source.
+
+## One button, one indicator
+
+Put `data-indicator` on the button that sends the request, name the signal with an underscore so it
+never travels, and start the message `hidden` so it stays out of sight until Datastar has read the
+page:
+
+```kotlin tab="kotlinx.html DSL" group=markup label="Markup style" sample=declarations
+fun FlowContent.archiveOrders() {
+    button {
+        dataIndicator("orders._archiving")
+        dataOnClick(post("/orders/archive"))
+        +"Archive"
+    }
+    p {
+        hidden = true
+        dataAttr("hidden", "!" + signal("orders._archiving"))
+        +"Archiving…"
+    }
+}
+```
+
+```kotlin tab="String" group=markup sample=declarations
+val archiveOrdersHtml =
+    $$"""
+    <button data-indicator="orders._archiving" data-on:click="@post('/orders/archive')">Archive</button>
+    <p hidden data-attr:hidden="!$orders._archiving">Archiving…</p>
+    """.trimIndent()
+```
+
+```html tab="Template" group=markup
+<button data-indicator="orders._archiving" data-on:click="@post('/orders/archive')">Archive</button>
+<p hidden data-attr:hidden="!$orders._archiving">Archiving…</p>
+```
+
+The signal is `false` until the button's request starts, `true` while it runs, and `false` again
+when it is over. For a stream, over means the stream closed. For one HTML or JSON answer, it means
+the answer has been patched in. It follows the requests of its own element and no other, which is
+why the widget below lets one element send. [Loading indicators in
+depth](/loading-indicators-in-depth/#what-it-follows-and-the-hidden-message) has why the message
+uses `data-attr:hidden` and not `data-show`.
 
 ## One indicator for a whole widget
 
-The element around the controls sends every request of the widget, the controls only set signals,
-and one indicator on that element covers it all:
+A table has many controls. Datastar's how-to on
+[keeping code DRY](https://data-star.dev/how_tos/keep_datastar_code_dry) shows one listener on the
+element around many buttons, since a click bubbles up to it. This guide takes that one step on:
+the element around the controls sends every request of the widget, the controls only set
+signals, and one indicator on that element covers it all:
 
 ```kotlin tab="kotlinx.html DSL" group=markup label="Markup style" sample=declarations
 val loadOrders =
@@ -210,8 +256,9 @@ fun orders(request: HttpServletRequest): ResponseEntity<String> {
 }
 ```
 
-The String tab builds its rows with `interpolate`, which escapes what the database holds, as
-[Strings](/strings/#values-from-outside) explains. In the Template tab the engine escapes
+With the String tab, the answer is `call.respondElements(ordersTableHtml(...))` or
+`datastarElements(ordersTableHtml(...))`. It builds its rows with `interpolate`, which escapes
+what the database holds, as [Strings](/strings/#values-from-outside) explains. In the Template tab the engine escapes
 `{{ }}`, and a value a button sets is read from an attribute, as
 [Templates](/templates/#do-not-render-a-value-into-an-expression) explains. A page that no longer
 exists is brought back into range with `coerceIn`, and an element in the answer that sets
@@ -219,19 +266,12 @@ exists is brought back into range with `coerceIn`, and an element in the answer 
 
 ### How it works
 
-A press on Next page runs the button's own `data-on:click`, which sets `$orders.page`, and then
-the click reaches `#orders`, which sends the request. Every request of the widget comes from
-`#orders`, so its one `data-indicator` counts them all: a press while another request was on its
-way cancelled the older one, and the indicator stayed `true` until the newer one was over.
-
-That cancelling is why the page travels in a signal and not in the URL. Datastar cancels a request
-with the same method to the same URL as written, so `@get('/orders?page=3')` and
-`@get('/orders?page=2')` both run, and the slower answer lands last. `filterSignals` sends the
-signals the server reads and no others, as [Caching](/caching/#which-signals-go-in-the-url)
-explains. The first view is the `data-init`, written after the `data-indicator` on the same
-element. [The widget in full](/loading-indicators-in-depth/#how-the-widget-works-in-full) has the
-rest, and [Controls that need more](/loading-indicators-in-depth/#controls-that-need-more) has a
-delete button, a form and two widgets on one page.
+One press runs the button's own `data-on:click`, which sets a signal, and then the click reaches
+`#orders`, which sends the request. [How the widget works, in
+full](/loading-indicators-in-depth/#how-the-widget-works-in-full) says why the page travels in a
+signal and not in the URL, and [Controls that need
+more](/loading-indicators-in-depth/#controls-that-need-more) has a delete button, a form and two
+widgets on one page.
 
 ## A request that fails
 
@@ -293,47 +333,3 @@ The `catch` names the failure of the query and nothing wider, so a cancelled req
 Ktor and Spring mean it to. A server that cannot be reached gives no answer to show, and
 [the retry detail](/loading-indicators-in-depth/#a-server-that-cannot-be-reached) says how the
 widget gives up.
-
-## What data-indicator follows
-
-The signal is `false` until the element's request starts, `true` while it runs, and `false` again
-when it is over. For a stream, over means the stream closed. For one HTML or JSON answer, it means
-the answer has been patched in:
-
-```kotlin tab="kotlinx.html DSL" group=markup label="Markup style" sample=declarations
-fun FlowContent.archiveOrders() {
-    button {
-        dataIndicator("orders._archiving")
-        dataOnClick(post("/orders/archive"))
-        +"Archive"
-    }
-    p {
-        hidden = true
-        dataAttr("hidden", "!" + signal("orders._archiving"))
-        +"Archiving…"
-    }
-}
-```
-
-```kotlin tab="String" group=markup sample=declarations
-val archiveOrdersHtml =
-    $$"""
-    <button data-indicator="orders._archiving" data-on:click="@post('/orders/archive')">Archive</button>
-    <p hidden data-attr:hidden="!$orders._archiving">Archiving…</p>
-    """.trimIndent()
-```
-
-```html tab="Template" group=markup
-<button data-indicator="orders._archiving" data-on:click="@post('/orders/archive')">Archive</button>
-<p hidden data-attr:hidden="!$orders._archiving">Archiving…</p>
-```
-
-It follows the requests of its own element and no other. Datastar's reference says only that the
-signal is true "while a fetch request is in flight"; the 1.0.5 client skips any request whose
-element is not the one the attribute stands on. That is why the widget lets one element send.
-
-The message starts out `hidden`, with `data-attr:hidden` taking over, and not `style="display:
-none"` with `data-show`: a Content Security Policy without `'unsafe-inline'` refuses a `style`
-attribute. [In depth](/loading-indicators-in-depth/) has the other rules: one name for one element,
-the indicator before `data-init`, a name that stays in the browser, and the requests that keep it
-on.

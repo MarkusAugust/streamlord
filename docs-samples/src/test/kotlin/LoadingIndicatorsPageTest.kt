@@ -20,12 +20,12 @@ class LoadingIndicatorsPageTest {
             .map { it.groupValues[1] }
             .toList()
 
-    // The Template tabs in page order: 0 the widget, 1 the table (with the engine's own tags, so
-    // compared by eye), 2 the failure, 3 archive, 4 the indicator before data-init, 5 the search
+    // The Template tabs in page order: 0 archive, 1 the widget, 2 the table (with the engine's own tags, so
+    // compared by eye), 3 the failure, 4 the indicator before data-init, 5 the search
     // form, 6 the live view's command.
     @Test
     fun `the widget is the same in every tab`() {
-        assertSame(fromDsl { ordersWidget() }, ordersWidgetHtml, templates[0])
+        assertSame(fromDsl { ordersWidget() }, ordersWidgetHtml, templates[1])
     }
 
     @Test
@@ -49,12 +49,12 @@ class LoadingIndicatorsPageTest {
         val consumer = createHTML(prettyPrint = false)
         consumer.ordersFailed()
         assertEquals(markup(ordersFailedHtml), markup(consumer.finalize()))
-        assertEquals(markup(ordersFailedHtml), markup(templates[2]))
+        assertEquals(markup(ordersFailedHtml), markup(templates[3]))
     }
 
     @Test
     fun `the archive button is the same in every tab`() {
-        assertSame(fromDsl { archiveOrders() }, archiveOrdersHtml, templates[3])
+        assertSame(fromDsl { archiveOrders() }, archiveOrdersHtml, templates[0])
     }
 
     @Test

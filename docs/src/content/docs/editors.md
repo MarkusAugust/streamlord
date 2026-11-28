@@ -3,15 +3,19 @@ title: "Set up the editors"
 description: "Install the VS Code extension or the IntelliJ plugin, and what each one checks as you type."
 ---
 
-Install the extension or the plugin. Datastar lives in attribute values and Kotlin strings, where
-no editor checks anything on its own, and these do:
+Datastar lives inside attribute values and inside Kotlin strings, two places where no editor
+checks anything on its own. The extension and the plugin check them as you type:
 
 ```kotlin sample=none
 button { dataOnClick("$count++") }   // flagged: Kotlin filled in $count, so the browser never sees it
 ```
 
-Datastar lives inside attribute values and inside Kotlin strings, two places where no editor
-checks anything on its own. That is what these are for.
+## Install them
+
+**VS Code** 1.105 or newer: open Extensions, search for `Streamlord`, and install the one by
+MarkusAugust. **IntelliJ IDEA** 2026.1 or newer, Community or Ultimate: open Settings, then
+Plugins, then Marketplace, search for `Streamlord`, install it, and restart the IDE. Both are
+listed on the marketplaces:
 
 <!--
   Installed from the marketplaces, with their own marks on the links.
@@ -81,28 +85,37 @@ checks anything on its own. That is what these are for.
   </a>
 </div>
 
-IntelliJ IDEA 2026.1 and newer, Community and Ultimate alike.
-
 ## What they check
 
-**Diagnostics with quick fixes**, in Kotlin strings, handed to the DSL or standing free, and in
-HTML and template files: the `$` interpolation trap, syntax errors with the right column, missing
-ids, unknown attributes and modifiers, and signal names the client cannot hold. A `$name` no file
-defines is a warning, and so is a signal the server reads that no page declares. One switch turns
-both off: `streamlord.diagnostics.unknownSignals` in VS Code, the inspection Streamlord › Unknown
-signals in IntelliJ.
+**Diagnostics with quick fixes** for Datastar expressions and markup, inside Kotlin strings,
+whether handed to the DSL or standing free, and in HTML and template files: Kotlin `$`
+interpolation traps, syntax errors with the right column, missing ids, unknown attributes and
+modifiers, capitals in keys, signal names the client cannot hold, and the places where Datastar's
+own rewrite of an expression does what JavaScript would not, such as a `$name` in the text of a
+template literal that also holds a `${...}`. An empty `data-nonce` on `<html>` is an error, since
+Datastar throws `NonceRequired` and does not start, and one that is no base64 value a warning,
+since a browser ignores it in the policy and blocks the scripts.
+
+**Unknown signals.** A `$name` no file in the project defines is a warning, and so, in a Kotlin
+file, is a signal the server reads that no page declares (`signal-never-declared`). One switch in
+each editor turns both on and off: `streamlord.diagnostics.unknownSignals` in VS Code, and the
+inspection Streamlord › Unknown signals in IntelliJ.
 
 **Completions** for signals, actions, attributes, modifiers, ids and classes. Signals are collected
-from the whole project, since the page that declares one is rarely the file that reads it.
+from the whole project, since the page that declares one is rarely the file that reads it. They
+work where the value runs over several lines or sits in single quotes, and in Kotlin strings,
+where a `\$` or `${'$'}` before the name stays as you wrote it.
 
 **Hover documentation**, snippets, and highlighting of the Datastar tokens only, in the colours of
-your own theme.
+your own theme. **Route code lenses** in VS Code, gutter icons in IntelliJ.
 
 ## Go to a signal, find it, rename it
 
-Ctrl+click (⌘+click on macOS) on a signal goes to every place the project defines it. Find usages
-lists those places and every expression that reads it: Alt+F7 in IntelliJ, ⇧F12 in VS Code. Rename
-rewrites them all: Shift+F6 in IntelliJ, F2 in VS Code.
+Ctrl+click (⌘+click on macOS) on a signal goes to every place the project defines it: a
+`data-signals` on the page, a `patchSignals` in the handler that answers it, a property of a
+signals class. Find usages lists those places and every expression that reads it, in markup and
+in Kotlin strings alike: Alt+F7 in IntelliJ, ⇧F12 in VS Code. Rename rewrites them all, each as
+its place needs: Shift+F6 in IntelliJ, F2 in VS Code.
 
 ```html
 <div data-signals:item-count="0">

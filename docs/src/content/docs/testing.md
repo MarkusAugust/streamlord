@@ -1,5 +1,5 @@
 ---
-title: "Test what an endpoint sent"
+title: "Test an endpoint"
 description: "Assert the events your endpoint sent, in Ktor and in Spring WebMVC, without a browser."
 ---
 
@@ -7,8 +7,8 @@ description: "Assert the events your endpoint sent, in Ktor and in Spring WebMVC
 >
 > Gorvek of Bonereach
 
-How do I assert that my endpoint sent the events I meant? Run it in the same process and read the
-body back as events. No browser is needed.
+One question this page answers: how do I assert that my endpoint sent the events I meant? Run it
+in the same process and read the body back as events. No browser is needed.
 
 ## Assert what the endpoint sent, in Ktor
 
@@ -43,8 +43,27 @@ fun `the feed appends one item and sets the count`() =
     }
 ```
 
-Needs `ktor-server-test-host` and `streamlord-test` in `testImplementation`. A mistake Datastar
-cannot see in a response is caught by [the analysis](/analysis/), which reads your sources.
+Needs `ktor-server-test-host` and `streamlord-test` in `testImplementation`. A mistake a response
+test cannot see, such as an interpolated signal in markup, is caught by
+[the analysis](/analysis/) in CI, which reads your sources instead of your responses.
+
+### An exception in the stream does not fail the test on Ktor 3.6.0
+
+When the block given to `respondDatastar` throws, the test host answers 200 with the events sent
+before the exception, and the exception reaches neither your route nor the test. A real server
+passes it on and logs it. Make the handler above crash between its two events, and
+`assertPatchElements` still passes; `assertSignal("heads", 13)` is what fails, because the signal
+never came. So assert the last event you expect as well, or the whole stream with
+[`assertExactly`](#every-assertion-ignores-what-it-did-not-ask-about).
+
+### Keep a streamed test response under 1 MiB on Ktor 3.6.0
+
+The test host in Ktor 3.6.0 hangs on a streamed response of 1 MiB or more, and the test fails
+after a minute with `UncompletedCoroutinesError`. Streamed means `respondBytesWriter`,
+`respondTextWriter`, and so `respondDatastar`; a plain `respondText` is not affected, and neither
+is a real server. It is a Ktor bug, [KTOR-9968](https://youtrack.jetbrains.com/issue/KTOR-9968).
+Keep the data in a test small enough that the whole stream stays under 1 MiB; it is rare for a
+test to need more than a few events to say what it means.
 
 ## Declare a posted body as JSON
 
@@ -101,11 +120,17 @@ events.assertEventTypes(PatchElements::class, PatchSignals::class)
 events.assertNoPatchElements(selector = "#error")
 ```
 
-## Signals read as what the stream left them
+An `ExecuteScript` goes on the wire as the element patch that appends its `<script>` to `body`,
+and comes back as a `PatchElements`. So `assertEventTypes` refuses `ExecuteScript::class` rather
+than never matching it, and `assertNoPatchElements()` with no arguments fails on a stream that ran
+a script.
+
+## Check the signals the stream set
 
 `assertSignal` folds every signal patch the way the Datastar client merges one. A signal set and
-then changed reads as its last value, and one removed with `null` is gone. Numbers are compared by
-value, and a nested signal is reached with dots:
+then changed reads as its last value, a signal removed with `null` is gone, and `onlyIfMissing`
+does not overwrite what was already there, leaf by leaf. Numbers are compared by value, so `13`
+and `13.0` are the same signal, as they are in the browser. A nested one is reached with dots:
 
 ```kotlin sample=statements
 val events = datastarEvents(wire)
@@ -143,8 +168,13 @@ fun `the search answers with what it found`() =
     }
 ```
 
-Every assertion above works on it. On Spring, hand over `response::getHeader` of the
-`MockHttpServletResponse`, or `result.responseHeaders::getFirst` of a WebTestClient result.
+Every assertion above works on it. HTML is one element patch with the selector, mode, namespace
+and view transition its headers give it, and JSON one signal patch, which `assertSignal` folds.
+JavaScript is the `<script>` the client appends to the head, with the attributes of its header, and
+comes back as the element patch that appends it. An answer of any other type is read as a stream,
+as the client reads it. On Spring, hand over `response::getHeader` of the `MockHttpServletResponse`
+that `MockMvcTester` gives you, or `result.responseHeaders::getFirst` of the result of a
+`WebTestClient` or a `RestTestClient`.
 
 ## The same, in Spring WebMVC
 
@@ -154,11 +184,19 @@ Needs `streamlord-test` and `spring-test` in `testImplementation`, and `assertj-
 
 ### Through the controller, with MockMvcTester
 
-`MockMvcTester.datastar(method, uri, signals)`, which ships in `streamlord-spring`, tests the
-route: status, headers and the answers of `StreamlordExceptionHandler`. It sends the headers
-Datastar's client sends, the signals in the `datastar` query parameter for GET and DELETE and as a
-JSON body otherwise, and waits until no async cycle is left, which a stream needs and `exchange()`
-does not give. Spring Boot 4 configures a `MockMvcTester` for `@WebMvcTest`, and
+There are three ways in. `MockHttpServletResponse` tests a stream alone, with no server. The
+`MockMvcTester` below tests the route: the status, the headers and the answers of
+`StreamlordExceptionHandler`. `RestTestClient` with `datastarRequestFactory()` suits tests that
+already use it. All three are in [Testing in other setups](/testing-other-setups/).
+
+A stream runs in an async cycle of its own, and the body is empty until the test has waited for it
+and dispatched the result. `exchange()` does that once, which is enough for an ordinary
+controller. A `suspend` controller runs in one async cycle and its stream in a second, and
+`exchange()` returns after the first, while the stream may not have written anything yet.
+`MockMvcTester.datastar(method, uri, signals)`, which ships in `streamlord-spring`, keeps
+dispatching until the stream has ended. It sends the `Accept` and `Datastar-Request` headers
+Datastar's client sends, and the signals in the `datastar` query parameter for GET and DELETE and
+as a JSON body otherwise. Spring Boot 4 configures a `MockMvcTester` for `@WebMvcTest`, and
 `MockMvcTester.of(controller)` builds one without Boot:
 
 ```kotlin sample=spring-test
@@ -200,26 +238,25 @@ fun `the feed appends one head`() {
 A bad request fails where the controller reads the signals. Read before `datastarStream`, a body
 over the limit or not JSON gives the `413` or `400` at once. A failure after the first event has
 no status to give, so `assertThat(result).hasFailed()` passes. [What the MockMvcTester
-answers](/testing-other-setups/#what-the-mockmvctester-answers) has the rest, and the page also
-covers the `MockHttpServletResponse` test that needs no server.
+answers](/testing-other-setups/#what-the-mockmvctester-answers) has the rest.
 
 ## Other setups
 
-A stream that stays open, `RestTestClient`, WebFlux, a test with no framework and the notes for
-Ktor 3.6.0 are on [Testing in other setups](/testing-other-setups/). Three of its sections are
-linked from elsewhere, so they stand here as a pointer each.
+[Testing in other setups](/testing-other-setups/) has a stream that stays open, `RestTestClient`,
+WebFlux, a test with no framework, and the decoder behind every assertion. A few older anchors
+point there:
 
-### A function that returns its events
+#### A function that returns its events
 
-A function that returns a list of events needs no route. See
-[Without a framework at all](/testing-other-setups/#a-function-that-returns-its-events).
+A function that returns a list of events needs no route:
+[see how](/testing-other-setups/#a-function-that-returns-its-events).
 
-### A header set while the stream runs
+#### A header set while the stream runs
 
-A `ConcurrentModificationException` in a test of a compressing stream is the test's own doing.
-See [the cause and the fix](/testing-other-setups/#a-header-set-while-the-stream-runs).
+A `ConcurrentModificationException` in a test of a compressing stream:
+[the cause and the fix](/testing-other-setups/#a-header-set-while-the-stream-runs).
 
-### A stream that stays open
+#### A stream that stays open
 
-A live page holds a stream open, and `LiveDatastarStream` reads it as it arrives. See
+A live page holds a stream open, and `LiveDatastarStream` reads it as it arrives:
 [the test](/testing-other-setups/#a-stream-that-stays-open).

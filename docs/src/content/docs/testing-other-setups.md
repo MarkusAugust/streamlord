@@ -1,33 +1,11 @@
 ---
 title: "Testing in other setups"
-description: "Tests for streams that stay open, for Spring's other clients, for no framework at all, and the notes for particular framework versions."
+description: "Tests for streams that stay open, for Spring's other clients and for no framework at all, and the decoder behind every assertion."
 ---
 
-> *A blade is not sharp because the smith says so. It is sharp because it has cut.*
->
-> Gorvek of Bonereach
-
-[Test what an endpoint sent](/testing/) covers the path most projects take, in Ktor and in Spring
-WebMVC. This page holds the rest: a stream that stays open, Spring's other clients, a test with no
-framework, and what is particular to a version.
-
-## Keep a streamed test response under 1 MiB on Ktor 3.6.0
-
-The test host in Ktor 3.6.0 hangs on a streamed response of 1 MiB or more, and the test fails
-after a minute with `UncompletedCoroutinesError`. Streamed means `respondBytesWriter`,
-`respondTextWriter`, and so `respondDatastar`; a plain `respondText` is not affected, and neither
-is a real server. It is a Ktor bug, [KTOR-9968](https://youtrack.jetbrains.com/issue/KTOR-9968).
-Keep the data in a test small enough that the whole stream stays under 1 MiB; it is rare for a
-test to need more than a few events to say what it means.
-
-## An exception in the stream does not fail the test on Ktor 3.6.0
-
-When the block given to `respondDatastar` throws, the test host answers 200 with the events sent
-before the exception, and the exception reaches neither your route nor the test. A real server
-passes it on and logs it. Make the handler above crash between its two events, and
-`assertPatchElements` still passes; `assertSignal("heads", 13)` is what fails, because the signal
-never came. So assert the last event you expect as well, or the whole stream with
-[`assertExactly`](/testing/#every-assertion-ignores-what-it-did-not-ask-about).
+[Test an endpoint](/testing/) covers the path most projects take, in Ktor and in Spring WebMVC.
+This page holds the rest: a stream that stays open, Spring's other clients, a test with no
+framework, and the decoder behind every assertion.
 
 ## The decoder and the list it returns
 
@@ -51,7 +29,7 @@ messages, not events, so the event assertions never see them. Under `runTest`, v
 ahead whenever every coroutine waits, so a stream whose block waits on a real thread writes comment
 after comment without pause: give such a test `Streamlord(heartbeat = null)`.
 
-A `StreamAuthorisation` verdict ages on the real clock, not the virtual one, so a `delay(every)`
+A `StreamAuthorisation` answer ages on the real clock, not the virtual one, so a `delay(every)`
 under `runTest` never makes the stream ask again. A test that wants it to ask again waits in real
 time, with a short `every`.
 
@@ -144,7 +122,7 @@ unresolved exception, not a status.
 Where the controller reads the signals decides when a bad request fails, and so where the test
 sees it:
 
-- **Read before `datastarStream`**, as above, signals over the limit or not JSON fail on the
+- **Read before `datastarStream`**, as in the guide, signals over the limit or not JSON fail on the
   request itself, and `datastar` hands back the `413` or `400` at once.
 - **Read inside the stream's block**, they fail on the stream's thread, before its first event.
   The request has started async with a `200` by then; the status comes with the dispatch, and
@@ -341,7 +319,7 @@ markup is built.
 A function that returns the events of an answer, as
 [`searchEvents`](/ktor/#events-you-already-hold) does, needs no route either. `DatastarEvents`
 takes the list and the raw SSE messages, of which a list that was never on the wire has none, and
-gives it the assertions of this page:
+gives it the assertions of the guide:
 
 ```kotlin sample=test
 @Test
@@ -359,7 +337,7 @@ guard and what the adapter does with a failure are the route's, and a test throu
 
 ## A stream that stays open
 
-Everything above reads a response that has ended. A live page does not end: it holds a stream
+The tests in the guide read a response that has ended. A live page does not end: it holds a stream
 open, a command arrives on another request, and the patch it causes goes down the stream that
 was already there. A test that opens a fresh stream after each command passes while that path is
 broken, because the fresh stream renders the new state on its own.
@@ -431,9 +409,9 @@ Three things it does:
   place, so waiting for a signal never skips a patch another wait is still to see.
 - **It waits on real time**, five seconds by default, also inside `runTest`. A wait that comes up
   empty, or a stream that ends first, fails with the assertion's own message and the stream it
-  read, like every other assertion on this page.
+  read, like every other assertion in the guide.
 - **`close()` lets go of the connection**, and the server finds the reader gone on its next
-  write. `received` keeps everything it read, comments included, for the assertions above.
+  write. `received` keeps everything it read, comments included, for the assertions of the guide.
 
 `open` sends what the browser's `@get` sends: `Datastar-Request: true`, the client's `Accept`, and
 the page's signals as the `datastar` query parameter, `{}` unless you pass `signals`, so a handler

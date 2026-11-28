@@ -3,8 +3,9 @@ title: "Read and write signals"
 description: "Read the browser's signals as a map or as your own data class, and write them back."
 ---
 
-Signals are Datastar's store in the browser. They reach your handler as JSON, and you read them
-by name or into a class of your own.
+Signals are Datastar's store in the browser: a small reactive object it keeps, sends back with
+requests and updates when you patch it. They reach your handler as JSON, and you read them by name
+or into a class of your own.
 
 ## Without a codec
 
@@ -21,21 +22,28 @@ get("/page") {
 }
 ```
 
-Every accessor returns null for a signal the browser never set, which is a normal thing and not
-an error. [readSignals](/sdk-calls/#readsignals) lists them all. Reading two fields does not need
-a class.
+`Signals` has `string`, `int`, `long`, `double`, `decimal` for an exact `BigDecimal`, `boolean`,
+`obj` for a nested object, `array` for a nested list, `has` to ask whether a key is there at all,
+and `path` for reaching through several levels. Every accessor returns null rather than throwing,
+because a signal the browser never set is a normal thing and not an error. For many endpoints that
+is enough, since reading two fields does not need a class. [readSignals](/sdk-calls/#readsignals)
+has the call.
 
 ## Where they come from
 
-Datastar sends signals in the `datastar` query parameter for `GET` and `DELETE`, and in the body
-for the other methods, and the adapters follow that rule. A body must be declared
-`Content-Type: application/json`. Any other type is refused with `SignalsMediaTypeException`, a
-415, for the reason on [Security](/security/#forms-from-other-sites).
+The protocol decides, and the adapters follow it: the `datastar` query parameter for `GET` and
+`DELETE`, the request body for `POST`, `PUT`, `PATCH` and `QUERY`. You never write that rule down
+yourself. A body must be declared `Content-Type: application/json`, as Datastar's client declares
+every body it sends signals in. One declared otherwise, or not at all, is refused with
+`SignalsMediaTypeException`, a 415, for the reason on
+[Security](/security/#forms-from-other-sites).
 
 ## A form
 
-A form sent with `contentType: 'form'` carries its own fields, not signals, and `readSignals`
-refuses it with the same exception. Read the fields as form parameters:
+A form sent with `contentType: 'form'` carries its own fields, not signals:
+`application/x-www-form-urlencoded`, or `multipart/form-data` when the form says
+`enctype="multipart/form-data"`. `readSignals` refuses it with the same exception, and its message
+says to read the fields as form parameters, which is all a handler for a form does:
 
 ```kotlin sample=html
 form {
@@ -59,7 +67,9 @@ Spring takes the field with `@RequestParam` or `@ModelAttribute`, as
 
 ## With a codec
 
-When the shape is worth naming, install a codec once, name the class, and read into it:
+When the shape is worth naming, it takes three things: a codec installed once for the
+application, a class that names the signals this handler accepts, and a read into that class. The
+built-in reader cannot build a data class, so the codec comes first:
 
 ```kotlin sample=ktor-application
 install(StreamlordPlugin) { codec = KotlinxSignalsCodec() }
@@ -77,8 +87,11 @@ post("/search") {
 }
 ```
 
-`signals` is a `SearchSignals`, and the JSON never appears in your code. The browser sends only the
-signals it has, so the defaults on the class are what a missing one becomes.
+The class is an ordinary `@Serializable` data class, and nothing about it is Streamlord's.
+`signals` is a `SearchSignals`, so `signals.query` is a `String` the compiler knows about, and the
+JSON never appears in your code. Defaults matter more than usual here, because the browser sends
+only the signals it has: a page that never set `page` sends no `page`, and the default is what the
+handler gets.
 [readSignalsOr](/sdk-calls/#readsignalsor) returns the default and
 [readSignals with a class](/sdk-calls/#readsignals-with-a-class) returns null when the request
 carried no signals at all.
@@ -92,14 +105,12 @@ carried no signals at all.
 | `streamlord-json-jackson2` | `Jackson2SignalsCodec` | your application already uses Jackson 2 (`com.fasterxml`) |
 | none | the built-in reader | you are happy reading by name |
 
-The wrong Jackson module compiles and then fails at run time on an `ObjectMapper` that is not
-Spring's. Numbers past 2^53 and a native image are on
-[Codecs, patches and limits](/signals-in-depth/#numbers-past-253).
+The two Jackson modules exist because Jackson 3 moved package, and the wrong one compiles and
+then fails at run time on an `ObjectMapper` that is not Spring's.
 
-## Where the codecs differ
-
-Mostly in how strict they are: kotlinx refuses `{"page":3.7}` for an `Int` where Jackson reads
-`3`. [The full table](/signals-in-depth/#where-the-codecs-differ) lists each case.
+The codecs differ mostly in how strict they are: kotlinx refuses `{"page":3.7}` for an `Int`
+where Jackson reads `3`. [Signals in depth](/signals-in-depth/#where-the-codecs-differ) has the
+table of every case, and also numbers past 2^53 and the native image.
 
 ## Declaring them from the class
 
@@ -114,26 +125,35 @@ get("/search") {
 }
 ```
 
-That writes `data-signals="{"query":"","page":1}"`, the names `readSignalsOr(SearchSignals())`
-reads. The codec chooses the names, so a `@SerialName` reaches the page too. A `null` field
-declares nothing, since the client holds no null, and
+That writes `data-signals="{&quot;query&quot;:&quot;&quot;,&quot;page&quot;:1}"`, the names `readSignalsOr(SearchSignals())`
+reads. The codec chooses the names, so a `@SerialName` or a Jackson `@JsonProperty` reaches the
+page too. Pass the value as a pair, `"search" to codec.toJsonValue(...)`, and the fields land
+under `$search` instead, where a read into `SearchSignals` will not find them. `toJsonValue` lives
+with the codec, in `io.github.markusaugust.streamlord.core.port.driven`. A `null` field declares
+nothing, since the client holds no null, and
 [what a declared class leaves out](/signals-in-depth/#what-a-declared-class-leaves-out) has the
 rest. Keep the names in camelCase, as [Casing](/casing/) explains.
 
-## The type is the input surface
+## Read only what the handler needs
 
 The browser sends the whole store on every request, so a signal arriving at a handler is a body
-from a stranger. The class you read into narrows it: a handler that names two signals sees two,
-whatever else the page carries. Declare it per handler, and keep it small.
+from a stranger. The class you read into is where you decide what this handler accepts: a page may
+carry fifteen signals while a handler that names two sees two, because the codecs ignore keys the
+class does not name. Declare it per handler rather than once for the application, and the handler
+documents its own input at the point of use.
 
-An unread signal is harmless. The failure is the opposite one, a signal a handler reads that no
-page declares, which `signalDrift` reports, as
-[The analysis](/analysis/#signals-the-pages-never-declare) shows.
+An unread signal is harmless. The danger is a signal that is read and then trusted, which is why
+the class is worth keeping small. The opposite failure is a signal a handler reads that no page
+declares, which your check reports, as
+[the analysis](/analysis/#signals-the-pages-never-declare) shows.
 
 ## Signals that stay in the browser
 
-A name that starts with an underscore never travels, since every backend action filters the store
-with `/(^|\.)_/` by default. `_drawerOpen` and `form._draft` stay home:
+Whether a drawer is showing, which row the cursor is on, a draft the reader has not sent yet:
+these are state the page needs and no handler reads. Start the name with an underscore and it
+stays behind. Every backend action (`@get`, `@post` and the rest) sends the store through a filter
+whose default excludes `/(^|\.)_/`, so `_drawerOpen` never travels, and neither does
+`form._draft`:
 
 ```kotlin sample=html
 div {
@@ -150,8 +170,10 @@ div {
 }
 ```
 
-The `@post` carries `query` and nothing else. Two options narrow it further, per action:
-`filterSignals` picks from the store by name, and `payloadExpr` sends a value of your own.
+The `@post` carries `query` and nothing else. A handler cannot trust what was never sent, so an
+underscore is also the cheapest way to keep a request small and what the handler can be sent smaller. Two
+options narrow it further, per action: `filterSignals` picks from the store by name, and
+`payloadExpr` sends a value of your own.
 
 ```kotlin sample=html
 div {
@@ -167,8 +189,14 @@ div {
 }
 ```
 
-Every option has a twin ending in `Expr` for a value the page computes, such as
-`retryExpr = $$"$mode"`.
+The client fills each half of the filter on its own: set only `include`, and the default `exclude`
+still keeps the underscored names home. `payloadExpr` sends exactly the expression's value, so
+`readSignals()` on `/rows/delete` sees `ids` and nothing else.
+
+Every option has a twin whose name ends in `Expr`, for a value the page computes: `retryExpr =
+$$"$mode"`, `contentTypeExpr`, `retryMaxCountExpr` and the rest. A filter's halves take one too,
+`SignalFilter(includeExpr = $$"$pattern")`, and `SignalFilter(filterExpr = ...)` is the whole
+filter as one expression, for `@setAll` and `@toggleAll` as well.
 
 ## Patching signals back
 
@@ -182,18 +210,21 @@ get("/feed") {
 }
 ```
 
-A signal patched to `null` is removed, because a signal patch is an RFC 7386 merge patch. A
-dotted name such as `"form.email"` reaches a nested signal. Some keys the client cannot hold,
-`__proto__` and a name with a `.` in a key among them, throw before anything is sent;
-[what a patch can and cannot hold](/signals-in-depth/#what-a-patch-can-and-cannot-hold) lists
-them. [patchSignals](/sdk-calls/#patchsignals) has the call.
+A signal patched to `null` is removed, because a signal patch is an RFC 7386 merge patch. That is
+how you delete, and not a quirk of Streamlord. A dotted name in the pairs, `"form.email"`, reaches
+the nested signal `$form.email`. A key the client cannot hold, such as `__proto__`, or a key
+inside an object that itself contains a dot, throws `DatastarEventValidationException` before
+anything is sent. [What a patch can and cannot
+hold](/signals-in-depth/#what-a-patch-can-and-cannot-hold) lists them, and
+[patchSignals](/sdk-calls/#patchsignals) has the call.
 
 ## Signals in a plain answer
 
 An answer that is no stream sets signals in one of two ways. Nothing but signals is JSON, with
-`respondSignals` or `datastarSignals`, and Datastar merges it as a patch. With elements, the
-signals go in the HTML as an element that sets them and removes itself, put inside the element
-the answer replaces:
+`call.respondSignals(...)` in Ktor and `datastarSignals(...)` in Spring, and Datastar merges it as
+a patch. With elements, `call.respondElements(...)` or `datastarElements(...)`, the signals go in
+the HTML as an element that sets them and removes itself, put inside the element the answer
+replaces:
 
 ```kotlin tab="kotlinx.html DSL" group=markup label="Markup style" sample=declarations
 fun TagConsumer<*>.ordersSignals(page: Int) {
@@ -229,5 +260,5 @@ Map `SignalsTooLargeException` to `413`, as [Security](/security/#bounded-input)
 val streamlord = Streamlord(maxSignalsSize = 4096)
 ```
 
-On Ktor, the plugin takes the same setting. [The limit in
-detail](/signals-in-depth/#the-size-limit-in-detail) covers Spring and the URL.
+On Ktor, the plugin takes the same setting, and on Spring you set it on the bean.
+[The limit in detail](/signals-in-depth/#the-size-limit-in-detail) covers both and the URL.

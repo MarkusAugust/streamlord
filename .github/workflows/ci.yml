@@ -232,9 +232,9 @@ jobs:
           # BUN_VERSION in netlify.toml is the same pin for the build that deploys.
           bun-version: 1.4.3
 
-      # bun install, build, the internal links, lint and typecheck. The site reads the TextMate
-      # grammars and the token colours out of editors/vscode, so a change there can break this
-      # build. That is the coupling working, not a mistake.
+      # bun install, build, the internal links, the length of each guide, lint and typecheck. The
+      # site reads the TextMate grammars and the token colours out of editors/vscode, so a change
+      # there can break this build. That is the coupling working, not a mistake.
       - run: ../check docs
 
   demo-image:

@@ -18,7 +18,7 @@ response, since `@get` calls the browser's own `fetch` and sets no cache mode of
 Streamlord sets no cache header on such an answer. This page shows which ones to set, on each
 adapter, and the [live page](/live/#caching) runs it against the deployed service. An answer that
 also sets signals carries them in its HTML, and
-[Signals and codecs](/signals/#signals-in-a-plain-answer) shows the way that does not fail quietly.
+[Read and write signals](/signals/#signals-in-a-plain-answer) shows the way that does not fail quietly.
 
 ## What caching saves
 
@@ -131,7 +131,7 @@ is the common case:
 ```
 
 The handler reads it with the rest of the signals, `call.readSignals().string("sort")` in Ktor,
-as [Signals and codecs](/signals/) shows. Each page in each sort is then a URL of its own, kept
+as [Read and write signals](/signals/) shows. Each page in each sort is then a URL of its own, kept
 on its own. In Chrome with Datastar 1.0.5, sorting another way gave a new URL, and sorting back
 gave the very same URL as the first time, so the table kept for it was used again. The first look
 at each sort is a `200`. The ETag needs no sort in it, since the browser keeps each URL apart; it

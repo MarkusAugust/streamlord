@@ -105,7 +105,7 @@ post("/search") {
 
 `send` writes one event you hold. `call.respondDatastar(events.asFlow())` puts the same bytes on
 the wire. A function that returns its events needs no server to test; see
-[Testing](/testing/#a-function-that-returns-its-events).
+[Testing](/testing-other-setups/#a-function-that-returns-its-events).
 
 `patchSignals("total" to hits.size)` belongs to the stream. Outside one, `PatchSignals` takes its
 JSON as text, and `JsonWriter.write` from `core.json` writes that text from a map, escaping every
@@ -232,7 +232,7 @@ get("/panel") {
 Datastar reads a plain `text/html` response as a patch. This costs one round trip and no
 streaming machinery, and it is often the right answer. It is also the answer the browser can
 cache: [Caching](/caching/) shows the headers. Signals in such an answer go in its HTML, the way
-[Signals and codecs](/signals/#signals-in-a-plain-answer) shows.
+[Read and write signals](/signals/#signals-in-a-plain-answer) shows.
 
 ## Reading signals
 

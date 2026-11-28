@@ -1,15 +1,11 @@
 ---
-title: "Codecs, patches and limits"
+title: "Signals in depth"
 description: "What each signals codec accepts, what a patch cannot hold, and the numbers, native image and size limits behind the signals guide."
 ---
 
-> *A blade is not sharp because the smith says so. It is sharp because it has cut.*
->
-> Gorvek of Bonereach
-
-The guide to [reading and writing signals](/signals/) shows the working path. This page holds the
-detail behind it: what the codecs differ on, what a declared class leaves out, what a patch cannot
-carry, and the limits.
+[Read and write signals](/signals/) shows the working path. This page holds the detail behind it:
+what the codecs differ on, what a declared class leaves out, what a patch cannot carry, and the
+limits.
 
 ## Forms on Spring and in the query string
 
@@ -63,8 +59,8 @@ signal `first-name`, which an expression reaches as `$['first-name']`, written
 (see [Casing](/casing/)). Keep the names in camelCase and the question never comes up.
 
 
-The built-in codec cannot encode a data class either, so `toJsonValue` needs the codec from step
-one. In Spring it is on the `Streamlord` bean:
+The built-in codec cannot encode a data class either, so `toJsonValue` needs a codec installed. In
+Spring it is on the `Streamlord` bean:
 
 ```kotlin sample=spring-controller
 @RestController
@@ -79,8 +75,7 @@ class SearchPageController(private val streamlord: Streamlord) {
 
 ## Unknown keys and the strictest reading
 
-The failure that is not harmless is the opposite one: a signal a handler reads that no page ever
-declares. That compiles, deploys, and hands the handler a default on every request. `signalDrift`
+The failure to watch for is a signal a handler reads that no page ever declares. That compiles, deploys, and hands the handler a default on every request. `signalDrift`
 in `streamlord-analysis` compares the two sets across your whole project and reports it, which is
 on [The analysis](/analysis/#signals-the-pages-never-declare).
 
@@ -269,7 +264,7 @@ from an attribute your engine escapes, as
 Not `data-signals` on an element in the answer. It is read when the element arrives, and again
 only when the attribute's value changes, and a morph leaves an attribute whose value is the same
 as before. In Chrome with Datastar 1.0.5, a page set `$orders.page` to 9, and an answer with the
-same `data-signals` as the one before, page 0, left it at 9; an element as above, given twice with
+same `data-signals` as the one before, page 0, left it at 9; the element in the guide, given twice with
 the page moved to 9 in between, put it back to 0 both times.
 
 
@@ -290,3 +285,7 @@ val streamlord = Streamlord(maxSignalsSize = 4096)
 ```
 
 The number is bytes, so that is 4 KiB. On Ktor, `install(StreamlordPlugin) { maxSignalsSize = 4096 }`
+does the same, unless the plugin is given a `streamlord` of its own, whose limit then holds. On
+Spring, set it on the bean you declare; a read that is not passed the bean keeps the default. A
+body is counted in bytes. Signals in the URL are counted in characters once decoded, so `é` is one
+there and two in a body.

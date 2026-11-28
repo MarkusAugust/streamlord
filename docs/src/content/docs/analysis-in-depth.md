@@ -3,16 +3,51 @@ title: "The analysis in depth"
 description: "What the signal drift check reads and cannot see, and the analysis running behind a route."
 ---
 
-[Check your markup in CI](/analysis/) shows the tests. This page holds the detail of the signal
-drift check, and the analysis running behind a route of a Ktor service.
+[Check your markup in CI](/analysis/) shows the tests you need. This page holds what sits behind
+the signal check: a walk you write yourself when `analyzeProject` does not look where your files
+are, what the check reads and cannot see, and the analysis running behind a route of a Ktor
+service.
 
-## What the drift check reads
+## A walk over your own folders
+
+`analyzeProject` reads `src/main`. Where your pages live elsewhere, `signalDrift` compares the
+signals directly. It wants the whole project, because the page that declares a signal is almost
+never the file that reads it:
+
+```kotlin sample=test
+@Test
+fun `every signal a handler reads is declared by a page`() {
+    fun files(dir: String, extension: String) =
+        java.io.File(dir).walkTopDown().filter { it.extension == extension }
+
+    val facts = buildMap {
+        files("src/main/kotlin", "kt").forEach {
+            val source = it.readText()
+            put(it.path, collectSignalFacts(Source(source, SourceLanguage.KOTLIN)))
+        }
+        files("src/main/resources/templates", "html").forEach {
+            val source = it.readText()
+            put(it.path, collectSignalFacts(Source(source, SourceLanguage.HTML)))
+        }
+    }
+
+    val report = signalDrift(facts)
+
+    // An empty result means nothing if the check recognised no reads at all.
+    assertTrue(report.read.isNotEmpty(), "no reads found; are the paths right?")
+    // A page declared from a value whose names only its codec knows counts every read as declared.
+    assertEquals(emptySet(), report.declaredByCodec)
+    assertEquals(emptyMap(), report.issues)
+}
+```
 
 Assert on both. `report.issues` being empty is the good answer only when `report.read` is not, because
 a check that matched nothing reports exactly the same empty map as a project in perfect order. That
 is not hypothetical: the first version of this check called a 45-file corpus clean because its
 pattern for a signals class did not allow a modifier before `class`, so every `@Serializable public
 data class` in it was invisible.
+
+## What the drift check reads
 
 Give it every file that declares markup, whatever the markup is written in: Kotlin strings, the
 DSL, a template, an Astro page. A file it never sees is a file whose declarations cannot count,
@@ -74,7 +109,7 @@ also be suppressed from its Alt+Enter menu.
 The analysis takes a string, so it judges what a reader pastes as readily as what CI reads from
 disk. The service behind this site does that at `/judge`, and the route below is the heart of
 it: the paste arrives as the `source` signal, is read as a template when it starts with `<` and
-as Kotlin otherwise, and the verdict is patched into the page with each fix as a button. The analysis is a lexer and a parser
+as Kotlin otherwise, and the result is patched into the page with each fix as a button. The analysis is a lexer and a parser
 over the paste, so it runs on `Dispatchers.Default` and leaves the server's threads to the
 connections:
 
