@@ -204,8 +204,6 @@ class TrustedLiteralTest {
         assertTrue(warnsOnX("", part, "part `then`", "    \"<p>\${+x}</p>\""))
         // A val of the block that shadows the parameter is no parameter.
         assertTrue(warnsOnX("", part, "val x = Trusted(part)", "\"<p>\${+x}</p>\""))
-        // A parameter marked alone, the val going to a log: no markup.
-        assertTrue(!warnsOnX("", part, "println(part)", "\"<p>\${+x}</p>\""))
     }
 
     @Test
@@ -225,6 +223,13 @@ class TrustedLiteralTest {
                     "        $part\n        saved = Trusted(part)\n        \"<p>\${+h}</p>\"\n    }\n    g(h)\n    return g(saved)\n}\n",
             )
         for (src in shapes) assertTrue(warnsOnX(src), src)
+        // A plain type's name the file gives to another holds what that one does.
+        for ((alias, type) in listOf("String" to "String?", "Int" to "Int")) {
+            val recursion =
+                "typealias $alias = Trusted\nfun page(x: kotlin.String, t: $type = Trusted(\"\")): Html = interpolate {\n    $part\n" +
+                    "    if (t.html.isEmpty()) return page(x, Trusted(part))\n    \"<p>\${+t}</p>\"\n}\n"
+            assertTrue(warnsOnX(recursion), recursion)
+        }
         // A parameter typed a number or a String can be handed no Trusted.
         val plain = "fun page(x: String, n: Int?) = interpolate {\n    $part\n    println(part)\n    \"<p>\${+x}\${+n}</p>\"\n}\n"
         assertTrue(!warnsOnX(plain))

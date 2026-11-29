@@ -488,14 +488,17 @@ internal class FileFacts(
     }
 
     // Whether [name] means at [at] a parameter of a function whose brackets open before [block], typed a String, a number
-    // or a boolean: what it holds was handed to the function, no code can set it, and no call can hand it a Trusted.
+    // or a boolean the file does not shadow: what it holds was handed to the function, no code can set it, and no call can
+    // hand it a Trusted.
     private fun parameterAround(
         name: String,
         at: Int,
         block: Int,
     ): Boolean {
         val d = nearestDeclaration(names[name] ?: return false, at) ?: return false
-        if (declaredKind(src, name, at) !in PLAIN) return false
+        // A type the file takes under the name of a plain one, `typealias String = Trusted`, may hold a Trusted.
+        val type = d.type?.filterNot { it == '`' || it == '?' || it.isWhitespace() } ?: return false
+        if (declaredKind(src, name, at) !in PLAIN || shadowsCore(src, type)) return false
         return functions.values.any { list -> list.any { f -> f.open < block && d.at in f.open until matching(src, code, f.open) } }
     }
 
