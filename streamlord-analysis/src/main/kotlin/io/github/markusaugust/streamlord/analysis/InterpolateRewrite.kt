@@ -601,9 +601,19 @@ internal fun importRemoval(
     val facts = fileFacts(src)
     val line = facts.importLines.firstOrNull { importTarget(src, it) == "$pkg.$name" } ?: return emptyList()
     if (usedInCode(src, facts.code, name, dropped)) return emptyList()
-    val from = src.lastIndexOf('\n', line.start - 1) + 1
+    val lineStart = src.lastIndexOf('\n', line.start - 1) + 1
+    val keyword = src.lastIndexOf("import", line.start)
+    // Just past the import and a `;` after it: where other code shares the line, only that stretch goes.
+    var past = line.codeEnd
+    while (past < line.end && src[past].isWhitespace()) past++
+    if (src.getOrNull(past) == ';') past++
+    if (src.substring(lineStart, keyword).isNotBlank() || src.substring(past, line.end).isNotBlank()) {
+        var from = keyword
+        while (from > lineStart && src[from - 1].isWhitespace()) from--
+        return listOf(Edit(if (from == lineStart) keyword else from, past, ""))
+    }
     val to = src.indexOf('\n', line.end).let { if (it < 0) src.length else it + 1 }
-    return listOf(Edit(from, to, ""))
+    return listOf(Edit(lineStart, to, ""))
 }
 
 /** The line break [src] writes: `\r\n` when its first line ends so, else `\n`. */

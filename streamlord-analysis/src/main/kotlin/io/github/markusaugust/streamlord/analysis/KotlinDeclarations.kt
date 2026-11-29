@@ -1470,9 +1470,9 @@ private val RECEIVER_DOT = regex("""\s*\??\s*\.""")
 
 /** The words that may stand before a declaration, each with what it says of it. */
 internal val MODIFIER_WORDS: Map<String, Int> =
-    "public protected internal final lateinit inline suspend tailrec operator infix external data enum annotation inner value actual expect"
+    "public protected internal final lateinit inline suspend tailrec operator infix external data annotation inner value actual expect"
         .split(" ")
-        .associateWith { 0 } + listOf("open", "abstract", "sealed").associateWith { EXTENDED } +
+        .associateWith { 0 } + listOf("open", "abstract", "sealed", "enum").associateWith { EXTENDED } +
         mapOf("private" to PRIVATE, "const" to CONST, "override" to OVERRIDES, "companion" to COMPANION)
 
 private val QUOTED = regex("`[^`\n]+`")

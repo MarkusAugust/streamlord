@@ -13122,6 +13122,12 @@ interpolate-template 116-120 warning: Kotlin fills in the value `name` before in
 == corpus/kotlin-trusted.json: Trusted of a literal a call changes is Trusted's own text: only its value is judged (#391)
 interpolate-template 112-117 warning: Kotlin fills in $name before interpolate sees the markup, so interpolate neither escapes nor refuses it. Mark it with +, and interpolate escapes it.
   fix "Mark $name with +, which interpolate escapes" 112-117 "${+name}"
+== corpus/kotlin-trusted.json: a property an enum's constructor overrides is not the entries' own: an entry's body may override it again (#391)
+unsafe-interpolation 179-187 warning: Kotlin writes ${c.css} into style, where it is read as CSS, so escaping does not help. Choose between classes, or write a number.
+== corpus/kotlin-trusted.json: Drop Trusted takes out only its import where another shares the line (#391)
+trusted-outside-text 175-188 warning: Trusted(name) writes name unescaped and unchecked wherever it lands. If name can hold text from outside, pass name itself to interpolate instead; Trusted is for markup you built.
+  fix "Drop Trusted around name" 175-188 "name" (not preferred)
+    edit 65-126 ""
 == corpus/kotlin-values.json: a nested template that holds a String is a String in text
 unescaped-interpolation 23-30 warning: Kotlin writes ${"$q"} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html.
   fix "Mark the values with + in interpolate { }, which escapes the values" 19-35 "interpolate { \"<p>${+(\"$q\")}</p>\" }.text" (not preferred)
