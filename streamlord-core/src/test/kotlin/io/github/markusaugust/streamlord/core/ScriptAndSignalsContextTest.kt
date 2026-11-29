@@ -98,7 +98,7 @@ class ScriptAndSignalsContextTest {
     @Test
     fun `a JsonNumber holds a JSON number`() {
         for (text in listOf("(window.pwned = 1)", "1e", "01", "+1", ".5", "NaN", "Infinity", "1_000", "")) {
-            assertFailsWith<IllegalArgumentException>(text) { JsonNumber(text) }
+            assertFailsWith<SignalsCodecException>(text) { JsonNumber(text) }
         }
         for (text in listOf("0", "-0", "12", "-1.5", "1e400", "2E-3")) assertEquals(text, JsonNumber(text).text)
     }

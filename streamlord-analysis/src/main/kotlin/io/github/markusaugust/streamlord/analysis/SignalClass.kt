@@ -269,8 +269,8 @@ private fun header(
         var arguments: String? = null
         var argumentsStart = -1
         if (src[i - 1] == ')' && lex.mask[i - 1]) {
-            val open = openingParen(src, lex, i - 1, floor)
-            if (open < 0) break
+            val open = matching(src, lex.mask, i - 1, alone = true)
+            if (open < floor) break
             arguments = src.substring(open + 1, i - 1)
             argumentsStart = open + 1
             i = open
@@ -294,22 +294,4 @@ private fun header(
         }
     }
     return Header(annotations, modifiers)
-}
-
-/** The offset of the `(` that the code `)` at [close] closes, read back to [floor], or -1. */
-private fun openingParen(
-    src: String,
-    lex: KotlinLex,
-    close: Int,
-    floor: Int,
-): Int {
-    var depth = 0
-    for (i in close downTo floor) {
-        if (!lex.mask[i]) continue
-        when (src[i]) {
-            ')' -> depth++
-            '(' -> if (--depth == 0) return i
-        }
-    }
-    return -1
 }

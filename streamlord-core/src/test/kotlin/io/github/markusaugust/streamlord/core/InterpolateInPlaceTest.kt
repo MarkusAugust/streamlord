@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.core
 
+import io.github.markusaugust.streamlord.core.domain.InterpolationMismatchException
 import io.github.markusaugust.streamlord.core.domain.Position
 import io.github.markusaugust.streamlord.core.domain.Trusted
 import io.github.markusaugust.streamlord.core.domain.UnsafeInterpolationException
@@ -203,7 +204,7 @@ class InterpolateInPlaceTest {
                 },
             )
         for (shape in refused) {
-            val e = assertFailsWith<IllegalArgumentException> { shape() }
+            val e = assertFailsWith<InterpolationMismatchException> { shape() }
             assertEquals(true, "another interpolate" in e.message.orEmpty() && "lost" in e.message.orEmpty(), e.message)
         }
         // Every other refusal has its say first.
@@ -281,7 +282,7 @@ class InterpolateInPlaceTest {
                 },
             )
         for (shape in refused) {
-            val e = assertFailsWith<IllegalArgumentException> { shape() }
+            val e = assertFailsWith<InterpolationMismatchException> { shape() }
             assertEquals(true, "+" in e.message.orEmpty() && "lost" in e.message.orEmpty(), e.message)
         }
         // Where it would not be escaped, it is refused as any value there.
@@ -299,7 +300,9 @@ class InterpolateInPlaceTest {
         )
         assertEquals(
             "Value 1 holds a mark",
-            assertFailsWith<IllegalArgumentException> { interpolate { interpolate("<b>%s %s</b>", "a", +name).text } }.message?.take(20),
+            assertFailsWith<InterpolationMismatchException> {
+                interpolate { interpolate("<b>%s %s</b>", "a", +name).text }
+            }.message?.take(20),
         )
     }
 
@@ -559,6 +562,67 @@ class InterpolateInPlaceTest {
                 }
             }
         assertEquals(Position.DATASTAR to 0, refused.position to refused.index)
+    }
+
+    @Test
+    fun `a refusal names the value by its place among the marks, counted from one, where the placeholder form gives its index`() {
+        val name = "Gorvek"
+        val onclick = assertFailsWith<UnsafeInterpolationException> { interpolate { """<a onclick="greet('${+name}')">x</a>""" } }
+        assertEquals(
+            "The 1st marked value in the markup would land inside onclick, which the browser runs, so escaping it",
+            onclick.message?.substringBefore(" would not"),
+        )
+        for ((n, place) in listOf(
+            2 to "2nd",
+            3 to "3rd",
+            4 to "4th",
+            11 to "11th",
+            12 to "12th",
+            13 to "13th",
+            21 to "21st",
+            22 to "22nd",
+            112 to "112th",
+        )) {
+            val refused =
+                assertFailsWith<UnsafeInterpolationException> {
+                    interpolate { (1 until n).joinToString("") { "<p>${+"a"}</p>" } + """<a onclick="${+name}">x</a>""" }
+                }
+            assertEquals("The $place marked value in the markup would land", refused.message?.substringBefore(" inside"))
+        }
+        // The marks are counted in the markup as it is put together: a marked Trusted and each mark in its text, and a mark
+        // written twice, each time.
+        val bare = assertFailsWith<UnsafeInterpolationException> { interpolate { "${+"a"}${+Trusted("<i x=")}${+name}>" } }
+        assertEquals("The 3rd marked value in the markup would land", bare.message?.substringBefore(" in the markup's"))
+        val twice =
+            assertFailsWith<UnsafeInterpolationException> {
+                interpolate {
+                    val m = +name
+                    """<p>$m</p><a onclick="$m">x</a>"""
+                }
+            }
+        assertEquals("The 2nd marked value in the markup would land", twice.message?.substringBefore(" inside"))
+        val url = assertFailsWith<UnsafeInterpolationException> { interpolate { """<script src="${+name}"></script>""" } }
+        assertEquals("The 1st marked value in the markup would land in src", url.message?.substringBefore(", a URL"))
+        val placed = assertFailsWith<UnsafeInterpolationException> { interpolate("""<a onclick="greet('%s')">x</a>""", name) }
+        assertEquals("Value 0 would land inside onclick", placed.message?.substringBefore(", which"))
+    }
+
+    @Test
+    fun `a refusal's message holds no value, the refused one's or the other arguments', and no markup but the attribute's name`() {
+        val user = "Ada <i>"
+        val x = "Gorvek"
+        val refusals =
+            listOf(
+                assertFailsWith<UnsafeInterpolationException> {
+                    interpolate { "<p>${interpolate("<i>%s</i><b title=\"${+x}\">b</b>", user)}</p>" }
+                },
+                assertFailsWith<UnsafeInterpolationException> { interpolate { """<p>$user</p><a onclick="${+x}">x</a>""" } },
+                assertFailsWith<UnsafeInterpolationException> { interpolate { """<p>${+user}</p><script src="${+x}"></script>""" } },
+            )
+        for (refused in refusals) {
+            val message = refused.message.orEmpty()
+            assertEquals(false, listOf("Ada", x).any { it in message }, message)
+        }
     }
 
     @Test

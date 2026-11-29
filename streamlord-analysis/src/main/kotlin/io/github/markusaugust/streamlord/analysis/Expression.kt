@@ -213,7 +213,6 @@ private fun scopeNameIssues(
                         "so here it throws a ReferenceError.",
                 severity = Severity.WARNING,
                 code = IssueCode.SCOPE_NAME,
-                link = Docs.EXPRESSIONS,
             )
         }.toList() + undefinedNameIssues(text, spec, handed, regions, prefix)
 }
@@ -240,7 +239,6 @@ private fun undefinedNameIssues(
                         "so reading from it throws a TypeError.",
                 severity = Severity.WARNING,
                 code = IssueCode.SCOPE_NAME,
-                link = Docs.EXPRESSIONS,
             )
         }.toList()
 }
@@ -695,7 +693,6 @@ internal fun filterPatternIssues(
     properties: List<JsNode?>,
     at: (Int) -> Int,
     json: Boolean,
-    link: String,
 ): List<Issue> =
     properties.filterNotNull().sortedBy { it.start }.mapNotNull { property ->
         val key = property.key?.name?.takeIf { it in FILTER_KEYS && property.plain } ?: return@mapNotNull null
@@ -736,7 +733,6 @@ internal fun filterPatternIssues(
                 "so /$flags stays in it and is matched as text, not read as flags. $advice",
             Severity.WARNING,
             IssueCode.FILTER_PATTERN,
-            link,
             if (fixable) listOf(Fix("Change to $literal", start, end, literal)) else emptyList(),
         )
     }
@@ -812,7 +808,6 @@ public class ExpressionValidator(
                     "$message: Datastar runs it again each time a signal it reads changes. Use ${prefix}effect for a side effect.",
                     Severity.WARNING,
                     IssueCode.COMPUTED_VALUE,
-                    Docs.attribute("computed"),
                 )
         }
         return out
@@ -861,7 +856,6 @@ public class ExpressionValidator(
                             "With a space the @ reaches the browser, which cannot parse it.",
                     severity = Severity.ERROR,
                     code = IssueCode.ACTION_SPACE,
-                    link = Docs.ACTIONS,
                     fixes = listOf(Fix("Remove the space", end, paren, "")),
                 )
         }
@@ -893,9 +887,9 @@ public class ExpressionValidator(
                 val message =
                     "Datastar expression: await is only valid in an async function, and Datastar compiles an expression as a plain one. " +
                         "An action sends its request without it."
-                issues += Issue(awaitAt, awaitAt + AWAIT.length, message, Severity.ERROR, IssueCode.EXPRESSION_SYNTAX, Docs.EXPRESSIONS)
+                issues += Issue(awaitAt, awaitAt + AWAIT.length, message, Severity.ERROR, IssueCode.EXPRESSION_SYNTAX)
             } else if (pos !in spaced) {
-                issues += Issue(pos, end, "Datastar expression: $said", Severity.ERROR, IssueCode.EXPRESSION_SYNTAX, Docs.EXPRESSIONS)
+                issues += Issue(pos, end, "Datastar expression: $said", Severity.ERROR, IssueCode.EXPRESSION_SYNTAX)
             }
         }
 
@@ -950,7 +944,6 @@ public class ExpressionValidator(
                             "as a JavaScript variable and throws a ReferenceError.",
                         Severity.WARNING,
                         IssueCode.SIGNAL_NOT_READ,
-                        Docs.EXPRESSIONS,
                         fixes = listOf(Fix("Remove the extra $extra", start, end, "")),
                     )
                 continue
@@ -978,7 +971,6 @@ public class ExpressionValidator(
                         "Datastar does not rewrite $written$why. The browser reads $written as a JavaScript variable, not as the signal.",
                         Severity.WARNING,
                         IssueCode.SIGNAL_NOT_READ,
-                        Docs.EXPRESSIONS,
                     )
             } else if (next.isJsNamePart()) {
                 var q = p + 1
@@ -993,7 +985,6 @@ public class ExpressionValidator(
                             "the browser looks for a JavaScript variable named $written and fails.",
                         Severity.WARNING,
                         IssueCode.SIGNAL_NOT_READ,
-                        Docs.SIGNALS,
                     )
             }
         }
@@ -1003,7 +994,7 @@ public class ExpressionValidator(
         // An object under `filterSignals`, which the client reads with the same `toRegExp`: its properties are known for
         // its own once it is closed.
         val filters = parsed.finished.filter { it.key?.name == "filterSignals" && it.inner?.type == JsKind.OBJECT }
-        issues += filterPatternIssues(text, filters.flatMap { it.inner!!.items }, ::toText, false, Docs.ACTIONS)
+        issues += filterPatternIssues(text, filters.flatMap { it.inner!!.items }, ::toText, false)
         if (event == DATASTAR_FETCH) issues += fetchTypeIssues(catalog, text, parsed, ::toText)
         return issues
     }
@@ -1063,7 +1054,6 @@ public class ExpressionValidator(
             "Datastar rewrites $written${placeOf(region)} into $becomes$why.$advice",
             Severity.WARNING,
             IssueCode.LITERAL_REWRITTEN,
-            Docs.EXPRESSIONS,
         )
     }
 
@@ -1112,7 +1102,6 @@ public class ExpressionValidator(
                 },
             severity = Severity.WARNING,
             code = IssueCode.SIGNAL_KEBAB,
-            link = Docs.SIGNALS,
             fixes = fixes,
         )
     }
@@ -1137,7 +1126,6 @@ public class ExpressionValidator(
                     message = if (near != null) "Unknown action @$name. Did you mean @$near?" else "Unknown action @$name.",
                     severity = Severity.WARNING,
                     code = IssueCode.UNKNOWN_ACTION,
-                    link = Docs.ACTIONS,
                     fixes = if (near != null) listOf(Fix("Change to @$near", start, end, "@$near")) else emptyList(),
                 ),
             )
@@ -1150,7 +1138,6 @@ public class ExpressionValidator(
                     "@$name is a Datastar Pro action; it needs the Pro bundle.",
                     Severity.HINT,
                     IssueCode.PRO_ACTION,
-                    Docs.ACTIONS,
                 ),
             )
         }
@@ -1172,7 +1159,6 @@ public class ExpressionValidator(
                             "A function without parameters called at once, (() => { ... })(), is kept whole.",
                         Severity.WARNING,
                         IssueCode.STATEMENT_SPLIT,
-                        Docs.EXPRESSIONS,
                     ),
                 )
             }

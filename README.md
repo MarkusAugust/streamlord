@@ -169,7 +169,7 @@ Write HTML with the kotlinx.html DSL above, as a Kotlin string, or with a templa
 (Pebble, Thymeleaf, JTE, kte, FreeMarker, Velocity, Mustache).
 Every entry point that takes HTML takes a
 `String`, so all three are equals, and both editors check Datastar in all three.
-[Choosing a style](https://streamlord.sobernetics.no/choosing-a-style/) helps you pick.
+[Pick a markup style](https://streamlord.sobernetics.no/markup/) helps you pick.
 
 ## Install
 
@@ -194,8 +194,9 @@ dependencies {
 
 The assertions and the analysis are `streamlord-test` and `streamlord-analysis`, both in
 `testImplementation`. There are ten modules and you will never want all of them.
-[Install and modules](https://streamlord.sobernetics.no/install/) explains which and why, with
-Maven as well as Gradle.
+[Install Streamlord](https://streamlord.sobernetics.no/install/) says which, with Maven as well as
+Gradle, and [Install and modules, in depth](https://streamlord.sobernetics.no/install-in-depth/)
+says why.
 
 ## Documentation
 

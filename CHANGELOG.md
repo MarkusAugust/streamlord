@@ -26,7 +26,7 @@ All notable changes to Streamlord are recorded here. The format follows
   with, so it cannot tell such a place from a Datastar expression. Hand the value to that
   placeholder form as one of its own, `interpolate("<b title=\"%s\">b</b>", name)` (#354).
 - **Breaking:** `interpolate` refuses a value that holds a mark of a block being built, where it
-  would escape the value, with an `IllegalArgumentException`: `+name` handed to the placeholder
+  would escape the value, with an `InterpolationMismatchException`: `+name` handed to the placeholder
   form, `interpolate("<b>%s</b>", +name)`, a string with a mark in it, `"Hi ${+name}"`, and an
   `Html` holding one that it escapes into an attribute, where the value was lost without a word
   and the block's id written into the page. Pass the value itself,
@@ -34,9 +34,23 @@ All notable changes to Streamlord are recorded here. The format follows
   outside never stops the page: a mark is refused only while the block that made it is being
   built (#358).
 - **Breaking:** `interpolate { }` refuses markup that holds a mark of another block still being
-  built, with an `IllegalArgumentException`: a mark of an outer block written in a block inside it,
+  built, with an `InterpolationMismatchException`: a mark of an outer block written in a block inside it,
   `interpolate { val m = +name; interpolate { "<p>$m</p>" } }`, where the value was lost and the
   outer block's id written into the page. Mark the value in the block it is written in (#360).
+- A refusal from `interpolate { }` counts the value among the marked values in the markup, from
+  one: "The 1st marked value in the markup would land inside onclick", where it said "Value 0", a
+  number counted from zero that the block form never wrote. The message quotes no value and no
+  markup but the attribute's name. The placeholder form still says "Value 0", the index of the
+  argument (#388).
+- **Breaking:** every failure from a value or from what a client sent is a `StreamlordException`,
+  as its documentation says, so one `catch` holds them all: `redirect` and `ExecuteScript.redirect`
+  refuse a `javascript:` URL with a `DatastarEventValidationException`, `interpolate` refuses a
+  count of placeholders other than the values with the new `InterpolationMismatchException`,
+  `JsonNumber` refuses text that is no JSON number with a `SignalsCodecException`, and
+  `SignalPatchException` is a `StreamlordException`. Each was an `IllegalArgumentException`, which
+  a `catch` of it no longer sees; the editors' error on a miscounted `interpolate` names the new
+  type. A wrong argument to a constructor or a setting, a `maxSignalsSize` that is not positive
+  among them, still throws `IllegalArgumentException`, as the documentation now says (#387).
 - streamlord-spring: two test helpers in `io.github.markusaugust.streamlord.spring.test` read a
   whole stream through MockMvc, a `suspend` controller's too. `MockMvcTester.datastar(method, uri,
   signals)` sends the request as Datastar's client does, and `mockMvc.datastarRequestFactory()`
@@ -58,8 +72,19 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis
 
-- An issue on a Kotlin value in an HTML string links to Streamlord's page on strings at its own
-  domain, `https://streamlord.sobernetics.no/strings/`, where it linked to the host behind it.
+- Every issue links to its own entry on the new Editor messages page of the documentation,
+  `https://streamlord.sobernetics.no/messages/#unsafe-interpolation` for the code
+  `unsafe-interpolation`, where it linked to a Datastar reference page, to the strings page, or to
+  nothing. The page holds one entry for each code, with what it means, its severities, a wrong and
+  a right example and the quick fix, and a test fails when a code has no entry. The editors show
+  the link as before: VS Code on the code, IntelliJ at the end of the message. An issue's link is
+  the entry of its code, and the Datastar reference is linked from the entry.
+- **Breaking:** `Issue` has no `link` constructor parameter: `link` is a property the code decides,
+  the entry of the code on the messages page. `Issue(start, end, message, severity, code, link,
+  fixes)` is now `Issue(start, end, message, severity, code, fixes)`, `copy(link = ...)` is gone,
+  `component6()` is the fixes where it was the link, and `link` is a `String`, not a `String?`,
+  and no longer part of `equals`, `hashCode` or `toString`. It breaks both
+  source and binary compatibility.
 - A literal in a `Trusted(...)` marked in `interpolate { }`, alone, as a branch of a marked `if`,
   or handed to the placeholder form whose `Html` is marked, is read as the block's markup, as one
   in a `Trusted` written unmarked is: `${+name}` in it is no longer hinted, and a value Kotlin
@@ -69,8 +94,8 @@ All notable changes to Streamlord are recorded here. The format follows
 - The placeholder form written in a template's code, `"<p>${interpolate("<b>%s</b>", name)}</p>"`,
   is judged as the placeholder form, where its format was read as free HTML and a `%s` in a
   Datastar attribute was a syntax error. In `interpolate { }`, a value marked in a `Trusted` handed
-  to it is judged where the `Trusted` lands, its literal joined with `+` or trimmed too (#374), and
-  a `+Trusted(...)` in its format where it stands.
+  to it is judged where the `Trusted` lands, its literal joined with `+` or trimmed too, or a list
+  joined with literals (#374), and a `+Trusted(...)` in its format where it stands.
   An `Html` of it written unmarked into a quoted attribute, holding a value marked in it, is an
   error with the mark as its fix. A value marked in it is no longer offered as a `%s` value, which
   core would have written without it (#356).
@@ -81,14 +106,15 @@ All notable changes to Streamlord are recorded here. The format follows
   writes it into an attribute (#358).
 - In `interpolate { }`, a mark is followed wherever Kotlin keeps it in the value, as core refuses
   it: through a `val`, `val m = +name`, a second name, a string joined to it, `"Hi " + +name`,
-  `?:`, `to`, `as Any`, a list, `toString()`, a branch of an `if` (a warning), and the `.text` of
+  `?:`, `to`, `as Any`, a list, `toString()`, `joinToString()` (#374), a branch of an `if` (a warning), and the `.text` of
   an `Html` of the placeholder form holding one. Such an `Html` handed on by name or in brackets is
   an error in an attribute, and in a `<textarea>`, a `<title>`, a comment, or where it leaves a tag
   or an element open, since core escapes it there as it reads it. A literal in a template of its
   format, `${"<i>"}`, counts as the markup it writes, and a list joined with literals,
   `listOf(+name).joinToString("", "<script>", "</script>")`, as the string it gives, each mark
-  where it lands, literals among its elements too, `listOf("<script>", +name, "</script>")`
-  (#374). A mark of an outer block written in a block inside it is an error, with
+  where it lands, literals among its elements too, `listOf("<script>", +name, "</script>")`, and
+  through a `trim()`, `trimStart()` or `trimEnd()` after it, or held by a `val` set to `listOf`,
+  `val l = listOf(+name); l.joinToString()` (#374). A mark of an outer block written in a block inside it is an error, with
   the value marked in that block as its fix, and a warning where the inner block is a lambda kept
   for later. Where the value is joined with `+` or is an element of a list, the fix marks it
   `+name`, as the fix for a value of the block's own does, where it wrote `${+name}` into code, and
@@ -192,6 +218,13 @@ All notable changes to Streamlord are recorded here. The format follows
   read past a brace in a string or a comment, a constructor's annotations are read to their end, and a
   backend action's options lambda still being typed, `post("/x") { payloadExpr = "1"` with no closing brace,
   has its options read.
+- An annotation is read as Kotlin reads it past a comment after its use-site target,
+  `@file:/* c */JvmName("X")`, with blanks before the target's colon, `@field : Transient`, and around
+  a dot, `@file:data . Foo("x")`; `@a.b :` is no annotation, where `@a` was read. `@file:data("x")` and
+  `@file:private` on their line are annotations, so the import goes after them. A function's name may
+  stand on the line after its type parameters, `fun <T>` and then `inner(q: String)`, and a `const val`'s
+  value is a constant however many blanks stand before it. A `(` in a string no longer counts in
+  `readSignals(...)` before a signal read, nor a `)` in a comment in `dataSignals`'s second argument (#343).
 - A value in a literal handed to `Trusted`, `Trusted("Hi <i>$name</i>")`, is told what Trusted does
   with it: it vouches for all of its text, the value too. The advice is to build that markup with
   `interpolate { }` and mark the value, which the fix does, `Trusted(interpolate { ... }.text)`, and
@@ -203,8 +236,11 @@ All notable changes to Streamlord are recorded here. The format follows
   and judged. VS Code colours the qualified name too; an alias it cannot see.
 - A value in a string a `val` of `interpolate`'s block is set to is told where a mark belongs: in the
   block's markup, and not in a string that goes elsewhere, such as a log, where the `+` would be
-  written into the log text. Where such a string goes only its uses tell, which the analysis cannot
-  follow, so the value is warned of as before and the fix that marks it is no longer preferred.
+  written into the log text. The fix that marks it is no longer preferred. Where the block gives a
+  literal of text and marks of the function's String, number or boolean parameters alone, a `val` is
+  no markup at all, `val err = "warn: <b>$x</b>"; log.warn(err); "<p>${+x}</p>"`: its string is
+  not coloured as HTML nor warned of as the block's, and is read as a string outside the block is
+  (#304).
 
 - Long and unfinished text no longer stops the analysis of a file. A lambda with thousands of
   parameters, a type's `<` that never closes and a string that never closes each threw a stack
@@ -277,6 +313,10 @@ All notable changes to Streamlord are recorded here. The format follows
   - A function gives what its own `return`s give. A `return` in a function declared inside it was
     counted as well, so a function that gives only markup was told of where one inside it returned
     text, and one that returns nothing was taken for markup where one inside it returned some.
+    A block after `fun name(...)` whose brackets hold no parameter, `fun require(xs.isNotEmpty())`,
+    or after a `constructor(...)` call on the line after `val v by`, is no function's, and its
+    `return` stays the function's around (#319). A `return` in a call's arguments gives its value up
+    to the next argument, `g(m[k] ?: return 0, 1)` gives `0`, where it was read on to the bracket.
 
   Where a name now means something else, a hint may become a warning or a warning a hint, and
   `failures(strict = true)` keeps warnings: a `String` parameter of a lambda with a comma after the
@@ -395,6 +435,9 @@ All notable changes to Streamlord are recorded here. The format follows
   literal, or are plain literals: `"<b>" + q` and `q + "<b>"` say nothing of the whole, and `q`
   has its warning. `buildString { }` is markup only when every statement in it writes
   kotlinx.html, where one `appendHTML()` among other statements was enough.
+- A literal is markup where each of its templates is, as a sum of them is, so
+  `"<p>${ "${ rows.joinToString("") }" }</p>"` asks the editor about `rows`, as the template
+  without the literal does, and says nothing where `rows` is a `List<Html>` (#334).
 - `${+row(name)}` in `interpolate { }` is a warning where `row` is a function of the file that
   gives markup as a `String`, which `interpolate` escapes.
 - A declared `HashSet<Html>`, `MutableCollection<Trusted>`, `ArrayDeque<Html>` or another of
@@ -417,9 +460,50 @@ All notable changes to Streamlord are recorded here. The format follows
   after `do { } // once more.` or `try { } // tried.` is now read as the loop's end or the handler
   it is, and `interpolate { }` under `// have fun` is read as the call it is, where it was taken
   for a function declared by the name.
+- A new code, `trusted-outside-text`: `Trusted(x)` where `x` is a `String` the source names, a
+  parameter, a property, a lambda's or a loop's over Strings, or a change of one such as
+  `name.uppercase()` or `name!!`, is a warning, and where `x` is what a call gives whose body cannot
+  be seen, `markdownToHtml(md)`, a hint. `Trusted` writes `x` unescaped and unchecked wherever it
+  lands. Where interpolate would escape `x` itself, the advice is to mark it with `+`, or to pass it
+  to the placeholder form, with the fix "Drop Trusted around x", which drops its import too where
+  nothing else names it; anywhere else the advice is what that place needs, for a `val` set to
+  `Trusted(x)` and a function that gives one too, and after a scheme that runs, `javascript:`, to
+  start the URL with `/`, `#` or `https://`. A literal, a constant, markup you built,
+  `interpolate(...).text`, an `Html`'s text, the `toString()` of anything but a `String` and code
+  whose values are marked in the block say nothing; a literal that is one template, `"$name"`, and
+  a `+` chain, `name + "!"`, are read by their values.
+  `checkProject(strict = true)` fails on the warning; a plain `checkProject` does not, so a project
+  that vouches for markup it rendered or sanitised itself still builds (#391).
+- No fix wraps a value in `Trusted(...)` any more: "Mark … as markup" for a `String` in element
+  text, which hid the warning and wrote the text unchecked, and the rewrite of a string with a
+  value in a `<style>`, which marked that value as `Trusted(...)` and let `red;}</style><script>`
+  through. The rewrite now leaves a value in a `<style>` as it was, its warning with it, and the
+  message says that `interpolate` refuses every value marked there but a `Trusted`, which it writes
+  unchecked. A `String` in element text is told to be declared `Html` if it is markup you built. A
+  property of an enum entry that every entry gives the primary constructor as a literal,
+  `${color.css}`, is the author's own (#391).
+- In `interpolate { }`, a `Trusted` written without `+` gets no advice to mark it, since
+  `interpolate` writes it as markup marked or not. A number that may be null, marked where only
+  `Trusted` is let in, is a warning, and an error where IntelliJ resolves it and no null check
+  makes it a number, or it is handed to the placeholder form. A `Boolean?` has no `+` of Kotlin's
+  own: it is an error where only `Trusted` is let in. In `style` and a `data-*` expression a value
+  that may be null throws when it is null. The end tag of `<h${+n}>…</h${+n}>` is not judged a
+  second time. A value that starts a URL is said to be escaped and refused where its scheme runs.
+  A value after a `Trusted` whose text the source does not show, in a tag or an attribute name, is
+  warned that it may land where only `Trusted` is let in. No message tells a `String`, a number or
+  a `Trusted` to be wrapped in `Trusted(...)`, and a tag or an attribute name is not told to quote
+  the attribute value. A function of the file that gives a `Trusted`, `fun badge(n) = Trusted(n)`,
+  is read as one where it is passed, where it was said to be escaped and printed as text (#391).
+- The `missing-id` fix, and every fix of the markup in an ordinary Kotlin literal, escapes the
+  quotes it writes, `patchElements("<div id=\"div\">…")`, where it wrote bare quotes that broke the
+  build; a raw literal, in a `+` chain too, takes them as they are (#391).
 
 ### Editors
 
+- Both editors show `trusted-outside-text` among the warnings of Kotlin values in HTML, offer
+  "Drop Trusted around x" where it applies, and no longer offer "Mark … as markup". IntelliJ reads
+  the type it resolves after a null check, so `${+n}` of an `Int?` checked for null says nothing,
+  and reads a property of an enum the way the text does, from another file too (#391).
 - VS Code no longer lets the colours of a Kotlin literal run on into the code after it. A literal
   whose HTML left something open, `"<lt-suggestion"`, `"<svg "`, `"<!-- note"`,
   `"<a href=\"" + url`, or whose script did, `"<script>console.log(\"x\")</script>"` and
@@ -550,7 +634,7 @@ Nothing breaks: the placeholder form of `interpolate` and `failures()` are as th
   without `+` in the block of `interpolate`, a template in its format, a `String` in an HTML string
   that is not `interpolate`'s, and a bare dollar in a `data-*` expression of one. `failures()` is as
   it was, and `ProjectIssue.failsStrict` says it of one issue.
-  See [The analysis](https://streamlord.sobernetics.no/analysis/#a-test-over-your-own-sources).
+  See [The analysis](https://streamlord.sobernetics.no/analysis/#fail-on-a-value-written-without-its-mark).
 
 ### Editors
 
@@ -639,7 +723,7 @@ now requires Trusted Types. Several signatures changed: read Breaking changes fi
   `CspNonce.TRUSTED_TYPES_POLICY`. Other code that writes into the DOM as markup or a script is
   refused, and so is a patch with an inline `on*` attribute or a `<script src>`. A page that needs
   either, or a library that creates a policy of its own, sets its own policy.
-  See [the policy is yours](https://streamlord.sobernetics.no/security/#the-policy-is-yours).
+  See [the policy is yours](https://streamlord.sobernetics.no/security-in-depth/#the-policy-without-trusted-types).
 - `ElementsResponse`, `respondElements` (Ktor), `datastarElements` (Spring), `elementsResponse`
   (streamlord-html), `PatchElements.remove` and `removeElements` take `viewTransitionSelector` after
   `useViewTransition`. Name the arguments that follow it (`eventId` and `retry` of a removal, the

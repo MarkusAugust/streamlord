@@ -24,7 +24,7 @@ internal fun shortened(text: String): String {
     return if (e.length <= 30) e else e.substring(0, 29) + "…"
 }
 
-private val SPACES = regex("""\s+""")
+internal val SPACES = regex("""\s+""")
 
 /**
  * How many dollars open the template, as its own literal has it: literals joined with `+` each
@@ -462,15 +462,22 @@ internal fun joinedString(
     mask: BooleanArray,
 ): KotlinString? {
     val read = Operands(src, mask)
-    val open = COLLECTION_CALL.matchAt(src, from)?.range?.last ?: return null
+    // A list a `val` holds is read where the val is set to it, `val l = listOf(+name); l.joinToString()`: a list nothing can change.
+    val holder = KOTLIN_NAME.matchAt(src, from)?.takeIf { COLLECTION_CALL.matchAt(src, from) == null }
+    val held =
+        holder?.let { h ->
+            declarationOf(src, h.value, from)?.takeUnless { it.mutable }?.setTo?.takeIf { read.word(it.start) == "listOf" } ?: return null
+        }
+    val open = COLLECTION_CALL.matchAt(src, held?.start ?: from)?.range?.last ?: return null
     val list = parseArgs(src, open) ?: return null
+    if (held != null && src.substring(list.closeParen + 1, held.end).isNotBlank()) return null
     val values = list.args.map { uncommented(src, it) }
     if (list.trailingLambda || values.isEmpty()) return null
 
     // A trim or a comment after a literal leaves it no value of its own.
     fun literalOf(a: Arg) = a.string?.takeIf { it.end == a.end && !it.unterminated }
     if (values.any { marked(it.text) == null && KOTLIN_NAME.matchEntire(it.text) == null && literalOf(it) == null }) return null
-    val dot = read.skip(list.closeParen + 1, true)
+    val dot = read.skip(holder?.range?.last?.plus(1) ?: (list.closeParen + 1), true)
     val name = read.skip(dot + 1, true)
     if (src.getOrNull(dot) != '.' || read.word(name) != "joinToString") return null
     val paren = read.skip(name + "joinToString".length, false)
@@ -533,13 +540,15 @@ internal fun joinedString(
     )
 }
 
+/** A name `joinToString` is called on, `l.joinToString(`, where it starts. */
+private val JOINED_NAME = regex("""(?<![\p{L}\p{Nd}_.])[\p{L}_][\p{L}\p{Nd}_]*(?=\s*\.\s*joinToString\s*\()""")
+
 /** Every [joinedString] of [src], where its collection's call stands in the code [mask] marks. */
 internal fun joinedStrings(
     src: String,
     mask: BooleanArray,
 ): List<KotlinString> =
-    COLLECTION_CALL
-        .findAll(src)
+    (COLLECTION_CALL.findAll(src) + JOINED_NAME.findAll(src))
         .mapNotNull { m ->
             m.range.first
                 .takeIf { mask[it] }

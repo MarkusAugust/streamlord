@@ -1,6 +1,6 @@
 {"what":"file","language":"kte"}
-{"what":"diagnostic","code":"unknown-action","link":"https://data-star.dev/reference/actions","message":"Unknown action @POST. Did you mean @post?","range":"9:30-9:35","severity":"Warning","source":"streamlord"}
-{"what":"diagnostic","code":"modifier-args","link":"https://data-star.dev/reference/attributes#data-on","message":"__debounce without a duration waits 0 ms. Write a duration such as __debounce.500ms or __debounce.1s.","range":"9:64-9:72","severity":"Warning","source":"streamlord"}
+{"what":"diagnostic","code":"unknown-action","link":"https://streamlord.sobernetics.no/messages/#unknown-action","message":"Unknown action @POST. Did you mean @post?","range":"9:30-9:35","severity":"Warning","source":"streamlord"}
+{"what":"diagnostic","code":"modifier-args","link":"https://streamlord.sobernetics.no/messages/#modifier-args","message":"__debounce without a duration waits 0 ms. Write a duration such as __debounce.500ms or __debounce.1s.","range":"9:64-9:72","severity":"Warning","source":"streamlord"}
 {"what":"action","at":"1:1-11:1","n":0,"after":{"value":"ef539a943ef0"},"edits":[{"file":"templates/row.kte","range":"9:30-9:35","text":"@post"}],"kind":"quickfix","preferred":true,"title":"Change to @post"}
 {"what":"action","at":"1:1-11:1","n":1,"after":{"value":"e3acb921b874"},"edits":[{"file":"templates/row.kte","range":"9:72-9:72","text":".500ms"}],"kind":"quickfix","preferred":true,"title":"Add .500ms"}
 {"what":"action","at":"9:30-9:35","n":0,"after":{"value":"ef539a943ef0"},"edits":[{"file":"templates/row.kte","range":"9:30-9:35","text":"@post"}],"kind":"quickfix","preferred":true,"title":"Change to @post"}

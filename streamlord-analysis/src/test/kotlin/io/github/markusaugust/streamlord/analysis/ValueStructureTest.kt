@@ -538,11 +538,23 @@ class ValueStructureTest {
             // A call of a value named as a constructor is declared.
             "val constructor = { 1 }\n    val x = constructor()\n    if (xs.isEmpty()) { return n }",
             "constructor(1) { return n }",
+            // Brackets that hold no parameter are a call's, and a constructor where the line before carries on a call of a value.
+            "fun require(xs.isNotEmpty()) { return n }",
+            "class L {\n        val constructor = { a: Int, f: () -> Unit -> 1 }\n        val v = xs.firstOrNull() ?:\n            constructor(1) { return n }\n    }",
+            "class L {\n        val constructor = { a: Int, f: () -> Unit -> 1 }\n        val v by\n            constructor(1) { return n }\n    }",
             // A type the analysis does not read leaves the block in doubt, as before.
             "fun <T> label(): String where T : Any { return n }",
         )) {
             assertEquals(told, told(badge(inner) + page), inner)
         }
+    }
+
+    @Test
+    fun `a return in a call's arguments gives its value up to the next argument`() {
+        val page = "fun page(n: String, m: Map<String, String>) = \"<p>\${badge(n, m)}</p>\"\nfun g(a: String, b: Any) = a\n"
+        val badge =
+            "fun badge(n: String, m: Map<String, String>): String {\n    g(m[n] ?: return \"<b>x</b>\", n)\n    return \"<b>y</b>\"\n}\n"
+        assertEquals(emptyList(), told(badge + page))
     }
 
     @Test

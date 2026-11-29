@@ -5,6 +5,7 @@ import com.intellij.psi.PsiClassOwner
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiNameIdentifierOwner
+import com.intellij.psi.util.PsiTreeUtil
 import io.github.markusaugust.streamlord.analysis.ValueAnswer
 import io.github.markusaugust.streamlord.analysis.ValueQuestion
 import org.jetbrains.kotlin.analysis.api.KaSession
@@ -27,6 +28,8 @@ import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiUtil
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtStringTemplateEntryWithExpression
+import org.jetbrains.kotlin.psi.KtStringTemplateExpression
+import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry
 import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
 
 /**
@@ -48,7 +51,7 @@ object ValueAnswers {
         return analyze(file) {
             asked.associate { (q, e) ->
                 val type = written(e.expressionType)
-                val constant = e.evaluate() != null || enumEntry(e)
+                val constant = e.evaluate() != null || enumEntry(e) || enumProperty(e)
                 // The analysis reads a declaration only of a value its type leaves open.
                 val target = if (!constant && (type == null || type == "kotlin.String" || type == "kotlin.String?")) declared(e) else null
                 val here = target?.takeIf { it.containingFile.originalFile == file.originalFile }
@@ -110,6 +113,39 @@ object ValueAnswers {
             }
         val name = (entry as? KtQualifiedExpression)?.selectorExpression ?: entry
         return (name as? KtNameReferenceExpression)?.mainReference?.resolve() is KtEnumEntry
+    }
+
+    /**
+     * `c.css` of an enum entry: a `val` of the enum's primary constructor, neither open nor overriding, which every entry calls
+     * with a literal without a template there. Whichever entry it is, the text is the author's. The reference resolves to the
+     * enum it names, a nested one of the same name apart.
+     */
+    private fun enumProperty(expr: KtExpression): Boolean {
+        val e = KtPsiUtil.safeDeparenthesize(expr) as? KtQualifiedExpression ?: return false
+        val parameter = (e.selectorExpression as? KtNameReferenceExpression)?.mainReference?.resolve() as? KtParameter ?: return false
+        if (!parameter.hasValOrVar() || parameter.isMutable || parameter.hasModifier(KtTokens.OPEN_KEYWORD) ||
+            parameter.hasModifier(KtTokens.OVERRIDE_KEYWORD)
+        ) {
+            return false
+        }
+        val owner = PsiTreeUtil.getParentOfType(parameter, KtClass::class.java) ?: return false
+        if (!owner.isEnum()) return false
+        val index = owner.primaryConstructorParameters.indexOf(parameter).takeIf { it >= 0 } ?: return false
+        val entries = owner.declarations.filterIsInstance<KtEnumEntry>()
+        // An entry calls the primary constructor only where it gives it each parameter and no secondary one takes as many.
+        val primary = owner.primaryConstructorParameters.size
+        val secondary = owner.secondaryConstructors.mapTo(HashSet()) { it.valueParameters.size }
+        return entries.isNotEmpty() &&
+            entries.all { entry ->
+                val call = entry.initializerList?.initializers?.singleOrNull() as? KtSuperTypeCallEntry ?: return@all false
+                val args = call.valueArguments
+                if (args.size != primary || args.size in secondary) return@all false
+                val given =
+                    args.firstOrNull { it.getArgumentName()?.asName?.asString() == parameter.name }
+                        ?: args.getOrNull(index)?.takeIf { args.take(index + 1).none { a -> a.isNamed() } }
+                val literal = given?.getArgumentExpression() as? KtStringTemplateExpression
+                literal != null && !literal.hasInterpolation()
+            }
     }
 
     /** The name an expression's value comes from: `x`, `a.x`, `f()`, `a.f()`. */

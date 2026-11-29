@@ -409,6 +409,10 @@ public final class io/github/markusaugust/streamlord/core/domain/InterpolationKt
 	public static synthetic fun valueLandings$default (Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/Map;ILjava/lang/Object;)Ljava/util/List;
 }
 
+public final class io/github/markusaugust/streamlord/core/domain/InterpolationMismatchException : io/github/markusaugust/streamlord/core/StreamlordException {
+	public fun <init> (Ljava/lang/String;)V
+}
+
 public final class io/github/markusaugust/streamlord/core/domain/InterpolationScope {
 	public fun <init> ()V
 	public final fun finished ()V
@@ -869,7 +873,7 @@ public final class io/github/markusaugust/streamlord/core/json/JsonWriterKt {
 	public static final fun toPrettyJson (Lio/github/markusaugust/streamlord/core/json/JsonValue;)Ljava/lang/String;
 }
 
-public final class io/github/markusaugust/streamlord/core/json/SignalPatchException : java/lang/IllegalArgumentException {
+public final class io/github/markusaugust/streamlord/core/json/SignalPatchException : io/github/markusaugust/streamlord/core/StreamlordException {
 	public fun <init> (Ljava/lang/String;Lio/github/markusaugust/streamlord/core/json/JsonObject;Z)V
 	public final fun getRefused ()Z
 	public final fun getStore ()Lio/github/markusaugust/streamlord/core/json/JsonObject;

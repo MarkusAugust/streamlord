@@ -1,0 +1,138 @@
+---
+title: "Values from outside"
+description: "How to put a user's name, a search word or any other value from outside into your HTML, and why Streamlord sometimes refuses one."
+---
+
+A value that comes from a user must never go into HTML as it is.
+
+## Why it matters
+
+Suppose a user types this as their name:
+
+```html
+<img src=x onerror="steal()">
+```
+
+Write that name straight into your page, and the browser does not show it as text. It reads it as
+HTML and runs `steal()`. That is called an injection.
+
+## Mark the value with +
+
+Write the HTML inside `interpolate { }`, and put `+` in front of each value from outside:
+
+```kotlin sample=statements
+val name = "<b>Merigall</b>"
+
+interpolate { "<p>Welcome, ${+name}</p>" }   // <p>Welcome, &lt;b&gt;Merigall&lt;/b&gt;</p>
+```
+
+The `+` marks where the value goes. `interpolate` then looks at where it landed and makes it safe
+there. In text, as here, it escapes the value, so `<b>` shows on the page as the characters
+`<b>`. Try it with a name of your own:
+
+```kotlin run=escape
+patchElements(interpolate { """<p class="lt-text">Welcome, ${+name}</p>""" }, selector = "#greeting")
+```
+
+In the kotlinx.html DSL you need none of this. `p { +name }` escapes the text too. In a template
+your engine escapes it, as long as you never put the value inside a Datastar expression, as
+[Write markup](/markup/#a-template) shows.
+
+## Where escaping is not enough
+
+In some places the browser does not show a value, it runs it. Escaping cannot help there, so
+`interpolate` throws instead of writing the page:
+
+| Where the value lands | What `interpolate` does |
+|---|---|
+| Element text, a quoted ordinary attribute such as `title`, a `<textarea>` | Escapes it |
+| A link such as `href` or `src` | Escapes it, and throws unless the link is relative or starts with `http`, `https`, `mailto` or `tel` |
+| A link that loads code, such as `<script src>` | Throws, unless the markup before it fixes the site, such as `https://cdn.example/` |
+| `style`, or a Datastar attribute such as `data-text` | Throws, unless it is a number (or a boolean, in a Datastar attribute) |
+| `onclick` and other event handlers, `<script>`, `<style>`, a tag or attribute name, a value in an attribute without quotes | Throws |
+
+A Kotlin number, such as an `Int`, is written as it is everywhere: `+` on a number is Kotlin's own
+and marks nothing.
+
+Here a name lands in `onclick`, and `interpolate` refuses it. Run it and see the message:
+
+```kotlin run=onclick
+patchElements(
+    interpolate { """<button onclick="greet('${+name}')">Greet Merigall</button>""" },
+    selector = "#greet",
+)
+```
+
+A refusal is a mistake in your markup, not in the user's input. Fix the markup: put the value in
+text or in an ordinary attribute, and let Datastar or your script read it from there.
+
+## Markup you built yourself
+
+Sometimes the value is HTML you made yourself, such as a list of rows. Then you want it written as
+HTML, not escaped.
+
+If you built it with `interpolate`, it is an `Html`, and `interpolate` writes it as HTML when it
+lands in element text:
+
+```kotlin sample=statements
+val heading = interpolate { "<h2>${+"The gate"}</h2>" }
+
+interpolate { "<section>${+heading}</section>" }   // <section><h2>The gate</h2></section>
+```
+
+If it came from somewhere else, such as your own renderer, wrap it in `Trusted`. That is your word
+that it is safe, and `interpolate` writes it exactly as it is:
+
+```kotlin sample=statements
+val badge = "<b>Gorvek</b>"
+
+interpolate { "<p>${+Trusted(badge)}</p>" }   // <p><b>Gorvek</b></p>
+```
+
+`Trusted` does not check or clean its text. Never wrap text that came from a user, or the
+injection above is back. The editors warn when a `String` from outside goes into `Trusted`, and
+offer to drop `Trusted` where `interpolate` would escape the value itself. See
+[`trusted-outside-text`](/messages/#trusted-outside-text).
+
+## The dollar trap
+
+Datastar writes a signal as `$count`. Kotlin also uses `$` in strings, to fill in a variable. In
+a normal Kotlin string, Kotlin wins:
+
+```kotlin sample=none
+dataOnClick("$count++")   // if count is 3, the browser gets "3++"
+```
+
+That compiles, and the button does nothing. The only sign is an error in the browser console. There are three ways to write it right:
+
+```kotlin sample=html
+button { dataOnClick(increment("count")) }   // a helper writes the expression for you
+button { dataOnClick($$"$count++") }         // Kotlin 2.2+: in $$"..." a single $ is a dollar
+button { dataOnClick("${'$'}count++") }      // any Kotlin version
+```
+
+## How you find out
+
+You do not have to remember all of this. Streamlord tells you:
+
+- **In the editor.** The VS Code and IntelliJ plugins mark a value without `+`, a refused value
+  and the `$` trap as you type. The missing `+` and the `$` trap have a fix a click away. See
+  [Editors and CI](/editors/).
+- **In CI.** The same check runs as a test, so a refused value or the `$` trap in a file nobody
+  opened fails the build. A value without `+` fails it only with `checkProject(strict = true)`. See
+  [Editors and CI](/editors/#check-the-same-in-ci).
+- **When the page is built.** `interpolate` throws for a refused value, and the DSL throws for an
+  expression the `$` trap has emptied.
+
+### The guard
+
+A string you build without `interpolate` is not checked at all. To have Streamlord look at every
+piece of HTML before it is sent, turn on `guardElements`:
+
+```kotlin sample=statements
+val streamlord = Streamlord(guardElements = true)
+```
+
+It throws for three mistakes: a Datastar attribute whose expression is empty or only operators, which is what the `$` trap leaves when the variable was empty; a misspelled attribute such as
+`data-onn:click`; and a patch with no selector whose top-level element has no `id`. It cannot see
+the `$` trap when the variable held a value, so the editor and CI are still the checks to have.

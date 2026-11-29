@@ -1,5 +1,5 @@
 {"what":"file","language":"html"}
-{"what":"diagnostic","code":"indicator-without-action","link":"https://data-star.dev/reference/attributes#data-indicator","message":"data-indicator tracks the requests this element sends, and nothing on it sends one. Put it on the element whose attribute calls @get, @post, @put, @patch, @delete, @query.","range":"1:7-1:26","severity":"Warning","source":"streamlord"}
+{"what":"diagnostic","code":"indicator-without-action","link":"https://streamlord.sobernetics.no/messages/#indicator-without-action","message":"data-indicator tracks the requests this element sends, and nothing on it sends one. Put it on the element whose attribute calls @get, @post, @put, @patch, @delete, @query.","range":"1:7-1:26","severity":"Warning","source":"streamlord"}
 {"what":"hover","at":"1:2-1:6","answers":[{"contents":[{"value":"c1dc2f3cd501"}],"range":"1:2-1:6"}]}
 {"what":"hover","at":"1:7-1:26","answers":[{"contents":[{"value":"f14056469ba7"}],"range":"1:7-1:26"}]}
 {"what":"hover","at":"1:29-1:33","answers":[{"contents":[{"value":"c1dc2f3cd501"}],"range":"1:29-1:33"}]}

@@ -1,9 +1,6 @@
 package io.github.markusaugust.streamlord.intellij
 
-import com.intellij.codeInsight.intention.HighPriorityAction
-import com.intellij.codeInspection.ex.QuickFixWrapper
 import io.github.markusaugust.streamlord.intellij.inspections.KotlinInterpolationInspection
-import io.github.markusaugust.streamlord.intellij.inspections.ReplaceTextFix
 
 private const val Q = "\"\"\""
 private const val IMPORTS =
@@ -25,13 +22,13 @@ private fun widget(
 
 private const val CSS = "\${pageStyle.orEmpty()}"
 
-/** The widget with each value marked where it stands, the CSS the author vouches for among them. */
-private val MARKED = widget("\${+k.pageId}", "\${+Trusted(pageStyle.orEmpty())}", "\${+k.sectionId}", "\${+mainHtml}", "\${+k.streamId}")
+/** The widget with each value marked where it stands but the CSS, which interpolate would refuse marked and which stays as it was. */
+private val MARKED = widget("\${+k.pageId}", CSS, "\${+k.sectionId}", "\${+mainHtml}", "\${+k.streamId}")
 
 /**
  * The rewrite to `interpolate` as the author reaches it: from the caret in each value of a literal
- * with a trim call and a value in a style, and as a context action anywhere in an HTML string
- * whose values interpolate keeps, where no warning stands.
+ * with a trim call and a value in a style, which it leaves as it was, and as a context action anywhere
+ * in an HTML string whose values interpolate keeps, where no warning stands.
  */
 class RewriteActionTest : StreamlordTestCase() {
     override fun setUp() {
@@ -39,13 +36,13 @@ class RewriteActionTest : StreamlordTestCase() {
         myFixture.enableInspections(KotlinInterpolationInspection())
     }
 
-    fun `test the rewrite is offered from each value and leaves one call with the style's value as Trusted`() {
+    fun `test the rewrite is offered from each value and leaves the style's value as it was`() {
         val values = listOf("\${k.pageId}", CSS, "\${k.sectionId}", "\$mainHtml", "\${k.streamId}")
         val source = IMPORTS + SIGNATURE + widget(values[0], values[1], values[2], values[3], values[4]) + "\n"
         val rewritten =
             IMPORTS + SIGNATURE + "interpolate { " + MARKED + " }.text\n"
         // One edit, one title, from whichever value it is offered.
-        val title = "Mark the values with + in interpolate { }, with $CSS as Trusted(...)"
+        val title = "Mark the values with + in interpolate { }, which escapes the values"
         for (value in values) {
             // The caret one character into the value; a fresh file each time, since the last one was rewritten.
             val at = source.indexOf(value) + 1
@@ -61,8 +58,9 @@ class RewriteActionTest : StreamlordTestCase() {
     }
 
     fun `test marking the values with + is the first action offered on each value of the widget`() {
-        val values = listOf("\${k.pageId}", CSS, "\${k.sectionId}", "\$mainHtml", "\${k.streamId}")
-        val source = IMPORTS + SIGNATURE + widget(values[0], values[1], values[2], values[3], values[4]) + "\n"
+        // The value in the style keeps its warning, which offers no fix of its own.
+        val values = listOf("\${k.pageId}", "\${k.sectionId}", "\$mainHtml", "\${k.streamId}")
+        val source = IMPORTS + SIGNATURE + widget(values[0], CSS, values[1], values[2], values[3]) + "\n"
         for (value in values) {
             val at = source.indexOf(value) + 1
             myFixture.configureByText("First${values.indexOf(value)}.kt", source.substring(0, at) + "<caret>" + source.substring(at))
@@ -80,23 +78,12 @@ class RewriteActionTest : StreamlordTestCase() {
         assertEquals(offered.toString(), "Mark \$name with +, which interpolate escapes", offered.first())
     }
 
-    fun `test a fix that marks a value as markup is put above no other where it stands alone`() {
-        // The rewrite is withheld for a string that writes this, so the waiver is the only fix.
-        val source =
-            "import io.github.markusaugust.streamlord.core.domain.Trusted\n\n" +
-                "class Row(val n: String) {\n    fun cell(note: String) = \"<td title=\\\"\${this.n}\\\">\$no<caret>te</td>\"\n}\n"
-        myFixture.configureByText("Alone.kt", source)
-        val fixes = myFixture.getAllQuickFixes().mapNotNull { QuickFixWrapper.unwrap(it) as? ReplaceTextFix }
-        val markup = fixes.single { it.familyName == "Mark \$note as markup" }
-        assertFalse(fixes.map { it.familyName }.toString(), markup is HighPriorityAction)
-    }
-
     fun `test the rewrite of the widget is a context action in its markup, away from every warning`() {
         val source = IMPORTS + SIGNATURE + widget("\${k.pageId}", CSS, "\${k.sectionId}", "\$mainHtml", "\${k.streamId}") + "\n"
         val at = source.indexOf("data-theme") + 3
         myFixture.configureByText("Widget.kt", source.substring(0, at) + "<caret>" + source.substring(at))
         val offered = myFixture.availableIntentions.filter { it.text.startsWith("Mark the values with + in interpolate { }") }
-        assertEquals(listOf("Mark the values with + in interpolate { }, with $CSS as Trusted(...)"), offered.map { it.text })
+        assertEquals(listOf("Mark the values with + in interpolate { }, which escapes the values"), offered.map { it.text })
         myFixture.launchAction(offered.single())
         myFixture.checkResult(
             IMPORTS + SIGNATURE + "interpolate { " + MARKED + " }.text\n",

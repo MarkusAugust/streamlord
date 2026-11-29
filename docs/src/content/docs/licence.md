@@ -79,4 +79,4 @@ giving it away under MIT. All we ask is that what you build gets its own name.
 
 Datastar Pro is Star Federation's commercial product, not ours, and nothing here requires it.
 `streamlord-html-pro` contains no Pro code at all, only the attribute names, and is inert without
-the bundle you licensed yourself. [That page](/datastar-pro/) explains it in full.
+the bundle you licensed yourself. [That page](/install/#later-if-you-need-it) explains it in full.

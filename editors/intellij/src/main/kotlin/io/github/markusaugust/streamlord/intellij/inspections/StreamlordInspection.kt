@@ -106,7 +106,7 @@ abstract class StreamlordInspection internal constructor(
     }
 
     /** The message and the page it links to. */
-    private fun described(issue: Issue): String = issue.message + (issue.link?.let { " See $it" } ?: "")
+    private fun described(issue: Issue): String = "${issue.message} See ${issue.link}"
 
     private fun highlightType(severity: Severity): ProblemHighlightType =
         when (severity) {
@@ -248,6 +248,7 @@ internal fun topicOf(code: IssueCode): Topic =
         IssueCode.UNSAFE_INTERPOLATION,
         IssueCode.INTERPOLATE_TEMPLATE,
         IssueCode.INTERPOLATE_PLACEHOLDERS,
+        IssueCode.TRUSTED_OUTSIDE_TEXT,
         -> Topic.INTERPOLATION
 
         IssueCode.EXPRESSION_SYNTAX,

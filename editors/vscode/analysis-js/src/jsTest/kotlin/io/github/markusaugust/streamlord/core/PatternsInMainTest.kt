@@ -69,7 +69,8 @@ class PatternsInMainTest {
             for (call in Regex("""\b([A-Z][A-Z0-9_]*)\.findAll\(""").findAll(src)) {
                 val name = call.groupValues[1]
                 val declared = Regex("""\bval $name\s*=\s*regex\(""").find(src) ?: continue
-                val literal = patternLiterals(src.substring(declared.range.first)).firstOrNull() ?: continue
+                val pieces = patternCalls(src.substring(declared.range.first)).firstOrNull()?.ifEmpty { null } ?: continue
+                val literal = pieces.joinToString("")
                 seen++
                 val pattern = regex(literal)
                 if (PROBES.any { probe -> pattern.findAll(probe).any { it.range.isEmpty() } }) iterated += "$file: $name"
@@ -284,9 +285,14 @@ class PatternsInMainTest {
     }
 
     /** The string literals in the arguments of each `regex(` call, a Kotlin template in one read as the letter x. */
-    private fun patternLiterals(src: String): List<String> {
-        val out = ArrayList<String>()
+    private fun patternLiterals(src: String): List<String> = patternCalls(src).flatten()
+
+    /** The string literals of each `regex(` call, one list per call: a pattern joined with `+` is their concatenation. */
+    private fun patternCalls(src: String): List<List<String>> {
+        val calls = ArrayList<List<String>>()
         for (call in Regex("""(?<![A-Za-z_.])regex\(""").findAll(src)) {
+            val out = ArrayList<String>()
+            calls += out
             var i = call.range.last + 1
             var depth = 1
             while (i < src.length && depth > 0) {
@@ -313,7 +319,7 @@ class PatternsInMainTest {
                 }
             }
         }
-        return out
+        return calls
     }
 
     private fun templatesAsLetters(text: String): String {

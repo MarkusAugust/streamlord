@@ -3,6 +3,7 @@ package io.github.markusaugust.streamlord.analysis
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** The rewrite to `interpolate` an editor offers for a caret or a selection as a context action: `rewriteAt` over the analysed file. */
 class RewriteAtTest {
@@ -82,5 +83,14 @@ class RewriteAtTest {
         assertNull(offered("fun f(a: String, b: String) = \"<p onclick=\\\"\$a\\\">\$b</p>\"", "<p"))
         assertNull(offered("fun f() = \"<p>x</p>\"", "<p"))
         assertNull(offered(card, "card"))
+    }
+
+    @Test
+    fun `a const val's value is a constant however far it stands from its equals sign`() {
+        for ((name, blanks) in listOf("A" to " ", "A" to " ".repeat(450), "`A`" to " ")) {
+            val src = "const val $name =$blanks\"<p>\${x}</p>\""
+            val fixes = analyzer.analyzeKotlin(src).flatMap { it.fixes }.map { it.title }
+            assertTrue(fixes.none { it.startsWith("Mark the values") }, "${blanks.length}: $fixes")
+        }
     }
 }

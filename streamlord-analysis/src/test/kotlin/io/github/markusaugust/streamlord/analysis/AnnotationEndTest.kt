@@ -2,6 +2,7 @@ package io.github.markusaugust.streamlord.analysis
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** An annotation is read to its end once for the file, as Kotlin reads it, by every reader of it. */
 class AnnotationEndTest {
@@ -68,5 +69,47 @@ class AnnotationEndTest {
             val facts = fileFacts(src)
             assertEquals(src.indexOf(" val"), annotationEnd(src, facts.code, facts.types, 0), name)
         }
+    }
+
+    @Test
+    fun `a file annotation is read past a comment after its target, blanks around a dot, and a modifier's name on its line`() {
+        for (header in listOf("@file:/* c */JvmName(\"X\")", "@file:data . Foo(\"x\")", "@file:data(\"x\")", "@file:private")) {
+            val src = "$header\n\nfun f(s: String) = \"<p>\$s</p>\"\n"
+            val imports =
+                Analyzer()
+                    .analyzeKotlin(src)
+                    .flatMap { it.fixes }
+                    .flatMap { it.edits }
+                    .filter { "import" in it.text }
+            assertEquals(listOf(header.length), imports.map { it.start }.distinct(), header)
+        }
+    }
+
+    @Test
+    fun `an @file target being typed above a comment and a modifier leaves the modifier's declaration whole`() {
+        for (header in listOf(
+            "@file:\n// c\nprivate",
+            "@file:/* c */\nprivate",
+            "@file:/* c\n */private",
+            "@file:/** c\n */ private",
+            "@file:/* a\n/* b */ c */private",
+            "@file:/* (\n */internal",
+        )) {
+            val src = "$header fun f(s: String) = \"<p>\$s</p>\"\n"
+            val fix = Analyzer().analyzeKotlin(src).flatMap { it.fixes }.first { it.title.startsWith("Mark the values") }
+            val applied = fix.apply(src)
+            val word = header.substringAfterLast('/').trim()
+            assertTrue("$word fun f(" in applied && applied.indexOf("import") < applied.indexOf(word), applied)
+        }
+    }
+
+    @Test
+    fun `a use-site target may have blanks before its colon, and a qualified name before a colon is no annotation`() {
+        val core = "import io.github.markusaugust.streamlord.core.domain.*\n"
+        val src = core + "class C(@field : Transient val h: Html) {\n    fun f() = \"<p>\$h</p>\"\n}\n"
+        assertEquals(emptyList(), Analyzer().analyzeKotlin(src))
+        val qualified = "fun f(@a.b : Int) = 1\n"
+        val at = qualified.indexOf('@')
+        assertEquals(at, fileFacts(qualified).let { annotationEnd(qualified, it.code, it.types, at) })
     }
 }

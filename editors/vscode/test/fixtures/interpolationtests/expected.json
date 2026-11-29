@@ -23,7 +23,7 @@
     "end": 1139,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $name into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...)."
+    "message": "Kotlin writes $name into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
    },
    {
     "line": 27,
@@ -32,7 +32,7 @@
     "end": 1164,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...)."
+    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
    },
    {
     "line": 34,
@@ -50,7 +50,7 @@
     "end": 1466,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes ${applicant.email} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...)."
+    "message": "Kotlin writes ${applicant.email} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
    },
    {
     "line": 41,
@@ -59,7 +59,7 @@
     "end": 1734,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...)."
+    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
    },
    {
     "line": 41,
@@ -68,7 +68,7 @@
     "end": 1824,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${if (query.isBlank()) \"nothing…} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...)."
+    "message": "Kotlin writes ${if (query.isBlank()) \"nothing…} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
    },
    {
     "line": 50,
@@ -131,7 +131,7 @@
     "end": 3519,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $error into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate cannot take this string while $error stands in data-on:click."
+    "message": "Kotlin writes $error into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $error stands in data-on:click."
    },
    {
     "line": 90,
@@ -167,7 +167,7 @@
     "end": 4671,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes the value `applicant.name` into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate cannot take this string while the value `query` stands in style."
+    "message": "Kotlin writes the value `applicant.name` into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while the value `query` stands in style."
    },
    {
     "line": 110,
@@ -185,7 +185,7 @@
     "end": 4747,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate cannot take this string while the value `query` stands in style."
+    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while the value `query` stands in style."
    },
    {
     "line": 120,
@@ -194,7 +194,7 @@
     "end": 5196,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes ${applicant.name} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate cannot take this string while $query stands in a <script>."
+    "message": "Kotlin writes ${applicant.name} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $query stands in a <script>."
    },
    {
     "line": 121,
@@ -203,7 +203,7 @@
     "end": 5247,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate cannot take this string while $query stands in a <script>."
+    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $query stands in a <script>."
    },
    {
     "line": 122,
@@ -250,7 +250,7 @@
     "end": 1026,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes ${applicant.name} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...)."
+    "message": "Kotlin writes ${applicant.name} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
    },
    {
     "line": 24,
@@ -259,7 +259,7 @@
     "end": 1051,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...)."
+    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
    },
    {
     "line": 30,
@@ -286,7 +286,7 @@
     "end": 1993,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $name into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...)."
+    "message": "Kotlin writes $name into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
    },
    {
     "line": 45,
@@ -295,7 +295,7 @@
     "end": 2018,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...)."
+    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
    },
    {
     "line": 53,
@@ -313,7 +313,7 @@
     "end": 2345,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes ${applicant.email} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...)."
+    "message": "Kotlin writes ${applicant.email} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
    },
    {
     "line": 61,
@@ -322,7 +322,7 @@
     "end": 2638,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...)."
+    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
    },
    {
     "line": 61,
@@ -331,7 +331,7 @@
     "end": 2728,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${if (query.isBlank()) \"nothing…} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...)."
+    "message": "Kotlin writes ${if (query.isBlank()) \"nothing…} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
    },
    {
     "line": 71,
@@ -394,7 +394,7 @@
     "end": 4444,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $error into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate cannot take this string while $error stands in data-on:click."
+    "message": "Kotlin writes $error into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $error stands in data-on:click."
    },
    {
     "line": 116,
@@ -430,7 +430,7 @@
     "end": 5627,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes the value `applicant.name` into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate cannot take this string while the value `query` stands in style."
+    "message": "Kotlin writes the value `applicant.name` into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while the value `query` stands in style."
    },
    {
     "line": 138,
@@ -448,7 +448,7 @@
     "end": 5703,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate cannot take this string while the value `query` stands in style."
+    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while the value `query` stands in style."
    },
    {
     "line": 148,
@@ -457,7 +457,7 @@
     "end": 6087,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes ${applicant.name} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate cannot take this string while $query stands in a <script>."
+    "message": "Kotlin writes ${applicant.name} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $query stands in a <script>."
    },
    {
     "line": 149,
@@ -466,7 +466,7 @@
     "end": 6138,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate cannot take this string while $query stands in a <script>."
+    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $query stands in a <script>."
    },
    {
     "line": 150,
@@ -513,7 +513,7 @@
     "end": 1191,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $name into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...)."
+    "message": "Kotlin writes $name into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
    },
    {
     "line": 26,
@@ -522,7 +522,7 @@
     "end": 1216,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...)."
+    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
    },
    {
     "line": 30,
@@ -540,7 +540,7 @@
     "end": 1471,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes ${applicant.email} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...)."
+    "message": "Kotlin writes ${applicant.email} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
    },
    {
     "line": 34,
@@ -549,7 +549,7 @@
     "end": 1685,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...)."
+    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
    },
    {
     "line": 34,
@@ -558,7 +558,7 @@
     "end": 1775,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${if (query.isBlank()) \"nothing…} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...)."
+    "message": "Kotlin writes ${if (query.isBlank()) \"nothing…} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
    },
    {
     "line": 42,
@@ -621,7 +621,7 @@
     "end": 3198,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $error into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate cannot take this string while $error stands in data-on:click."
+    "message": "Kotlin writes $error into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $error stands in data-on:click."
    },
    {
     "line": 69,
@@ -666,7 +666,7 @@
     "end": 4262,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes the value `applicant.name` into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate cannot take this string while the value `query` stands in style."
+    "message": "Kotlin writes the value `applicant.name` into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while the value `query` stands in style."
    },
    {
     "line": 93,
@@ -675,7 +675,7 @@
     "end": 4600,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes ${applicant.name} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate cannot take this string while $query stands in a <script>."
+    "message": "Kotlin writes ${applicant.name} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $query stands in a <script>."
    },
    {
     "line": 94,
@@ -684,7 +684,7 @@
     "end": 4653,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate cannot take this string while $query stands in a <script>."
+    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $query stands in a <script>."
    },
    {
     "line": 95,
@@ -723,7 +723,7 @@
     "end": 1994,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes ${everything(query)} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate cannot take this string while $query stands in data-init."
+    "message": "Kotlin writes ${everything(query)} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $query stands in data-init."
    },
    {
     "line": 41,
@@ -743,7 +743,7 @@
     "end": 1548,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 55,
@@ -1409,7 +1409,7 @@
     "end": 22673,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into a <style>, where it is read as CSS, so escaping does not help. Choose between classes, or write a number. interpolate cannot take this string while $html stands in a <style>."
+    "message": "Kotlin writes $query into a <style>, where it is read as CSS, so escaping does not help, and interpolate refuses every value marked there but a Trusted, which it writes unchecked. Choose between classes, or write a Kotlin Int, Long or Double, which Kotlin writes itself."
    },
    {
     "line": 583,
@@ -1418,7 +1418,7 @@
     "end": 22810,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into a <style>, where it is read as CSS, so escaping does not help. Choose between classes, or write a number. interpolate cannot take this string while $query stands in a <style>."
+    "message": "Kotlin writes $html into a <style>, where it is read as CSS, so escaping does not help, and interpolate refuses every value marked there but a Trusted, which it writes unchecked. Choose between classes, or write a Kotlin Int, Long or Double, which Kotlin writes itself."
    },
    {
     "line": 599,
@@ -1733,7 +1733,7 @@
     "end": 29368,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 779,
@@ -1742,7 +1742,7 @@
     "end": 29943,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 799,
@@ -1751,7 +1751,7 @@
     "end": 30592,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 822,
@@ -1760,7 +1760,7 @@
     "end": 31513,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate cannot take this string while ${query} stands in data-text."
+    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while ${query} stands in data-text."
    },
    {
     "line": 823,
@@ -1805,7 +1805,7 @@
     "end": 32637,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $$query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate cannot take this string while $$query stands in data-text."
+    "message": "Kotlin writes $$query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $$query stands in data-text."
    },
    {
     "line": 854,
@@ -1823,7 +1823,7 @@
     "end": 33377,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes the value `query` into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...)."
+    "message": "Kotlin writes the value `query` into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
    },
    {
     "line": 877,
@@ -1850,7 +1850,7 @@
     "end": 34428,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...)."
+    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
    },
    {
     "line": 901,
@@ -1868,112 +1868,139 @@
     "end": 34779,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...)."
+    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
    },
    {
-    "line": 921,
-    "placeholder": "${Trusted(query)}",
+    "line": 918,
+    "placeholder": "Trusted(query)",
     "start": 35720,
-    "end": 35737,
+    "end": 35734,
+    "code": "trusted-outside-text",
+    "severity": "warning",
+    "message": "Trusted(query) writes query unescaped and unchecked wherever it lands. If query can hold text from outside, mark query itself with + in interpolate { } instead; Trusted is for markup you built."
+   },
+   {
+    "line": 922,
+    "placeholder": "${Trusted(query)}",
+    "start": 35873,
+    "end": 35890,
     "code": "unescaped-interpolation",
     "severity": "warning",
     "message": "Kotlin writes ${Trusted(query)} into the HTML as it is, and it is markup: inside an attribute its quotes and tags are only characters, and a quote ends the value. Write text there rather than markup."
    },
    {
     "line": 922,
+    "placeholder": "Trusted(query)",
+    "start": 35875,
+    "end": 35889,
+    "code": "trusted-outside-text",
+    "severity": "warning",
+    "message": "Trusted(query) writes query unescaped and unchecked wherever it lands. If query can hold text from outside, mark query itself with + in interpolate { } instead; Trusted is for markup you built."
+   },
+   {
+    "line": 923,
     "placeholder": "${interpolate(\"<b>%s</b>\", query)}",
-    "start": 35766,
-    "end": 35800,
+    "start": 35919,
+    "end": 35953,
     "code": "unescaped-interpolation",
     "severity": "warning",
     "message": "Kotlin writes ${interpolate(\"<b>%s</b>\", quer…} into the HTML as it is, and it is markup: inside an attribute its quotes and tags are only characters, and a quote ends the value. Write text there rather than markup. Marking the values is not offered here: it would escape ${html.text}, which may be markup you built."
    },
    {
-    "line": 923,
+    "line": 924,
     "placeholder": "${html.text}",
-    "start": 35829,
-    "end": 35841,
+    "start": 35982,
+    "end": 35994,
     "code": "unescaped-interpolation",
     "severity": "warning",
     "message": "Kotlin writes ${html.text} into the HTML as it is, and it is markup: inside an attribute its quotes and tags are only characters, and a quote ends the value. Write text there rather than markup. Marking the values is not offered here: it would escape ${html.text}, which may be markup you built."
    },
    {
-    "line": 924,
+    "line": 925,
     "placeholder": "${Trusted(query)}",
-    "start": 35874,
-    "end": 35891,
+    "start": 36027,
+    "end": 36044,
     "code": "unsafe-interpolation",
     "severity": "warning",
     "message": "Kotlin writes ${Trusted(query)} into data-text, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
    },
    {
     "line": 925,
+    "placeholder": "Trusted(query)",
+    "start": 36029,
+    "end": 36043,
+    "code": "trusted-outside-text",
+    "severity": "warning",
+    "message": "Trusted(query) writes query unescaped and unchecked wherever it lands. If query can hold text from outside, put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; Trusted is for markup you built."
+   },
+   {
+    "line": 926,
     "placeholder": "${interpolate(\"<b>%s</b>\", n)}",
-    "start": 35929,
-    "end": 35959,
+    "start": 36082,
+    "end": 36112,
     "code": "unsafe-interpolation",
     "severity": "warning",
     "message": "Kotlin writes ${interpolate(\"<b>%s</b>\", n)} into a script, which the browser runs, so escaping does not help. Put the value in a data-* attribute and read it from there. Marking the values is not offered here: it would escape ${html.text}, which may be markup you built."
    },
    {
-    "line": 939,
+    "line": 940,
     "placeholder": "${if (flag) \"nothing\" else query}",
-    "start": 36698,
-    "end": 36731,
+    "start": 36851,
+    "end": 36884,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${if (flag) \"nothing\" else query} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate cannot take this string while ${if (flag) \"red\" else query} stands in style."
+    "message": "Kotlin writes ${if (flag) \"nothing\" else query} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while ${if (flag) \"red\" else query} stands in style."
    },
    {
-    "line": 940,
+    "line": 941,
     "placeholder": "${if (flag) \"red\" else query}",
-    "start": 36765,
-    "end": 36794,
+    "start": 36918,
+    "end": 36947,
     "code": "unsafe-interpolation",
     "severity": "warning",
     "message": "Kotlin writes ${if (flag) \"red\" else query} into style, where it is read as CSS, so escaping does not help. Choose between classes, or write a number."
    },
    {
-    "line": 944,
+    "line": 945,
     "placeholder": "${if (flag) maybe else 0}",
-    "start": 36975,
-    "end": 37000,
+    "start": 37128,
+    "end": 37153,
     "code": "unsafe-interpolation",
     "severity": "warning",
     "message": "Kotlin writes ${if (flag) maybe else 0} into style, where it is read as CSS, so escaping does not help. It is a number that may be null, which Kotlin writes as null: give it a value with ?:, or choose between classes."
    },
    {
-    "line": 946,
+    "line": 947,
     "placeholder": "${if (flag) html else \"\"}",
-    "start": 37076,
-    "end": 37101,
+    "start": 37229,
+    "end": 37254,
     "code": "unescaped-interpolation",
     "severity": "warning",
     "message": "Kotlin writes ${if (flag) html else \"\"} into the HTML as it is, and it is markup: inside an attribute its quotes and tags are only characters, and a quote ends the value. Write text there rather than markup. interpolate cannot take this string while ${if (flag) \"red\" else query} stands in style."
    },
    {
-    "line": 959,
+    "line": 960,
     "placeholder": "${when (n) { 0 -> \"none\"; else -> query }}",
-    "start": 37744,
-    "end": 37786,
+    "start": 37897,
+    "end": 37939,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${when (n) { 0 -> \"none\"; else …} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). interpolate cannot take this string while ${when (n) { 0 -> \"red\"; else -…} stands in style."
+    "message": "Kotlin writes ${when (n) { 0 -> \"none\"; else …} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while ${when (n) { 0 -> \"red\"; else -…} stands in style."
    },
    {
-    "line": 960,
+    "line": 961,
     "placeholder": "${when (n) { 0 -> \"red\"; else -> query }}",
-    "start": 37820,
-    "end": 37861,
+    "start": 37973,
+    "end": 38014,
     "code": "unsafe-interpolation",
     "severity": "warning",
     "message": "Kotlin writes ${when (n) { 0 -> \"red\"; else -…} into style, where it is read as CSS, so escaping does not help. Choose between classes, or write a number."
    },
    {
-    "line": 962,
+    "line": 963,
     "placeholder": "${when (n) { 0 -> 1; else -> maybe }}",
-    "start": 37968,
-    "end": 38005,
+    "start": 38121,
+    "end": 38158,
     "code": "unsafe-interpolation",
     "severity": "warning",
     "message": "Kotlin writes ${when (n) { 0 -> 1; else -> ma…} into style, where it is read as CSS, so escaping does not help. It is a number that may be null, which Kotlin writes as null: give it a value with ?:, or choose between classes."
@@ -2023,7 +2050,7 @@
     "end": 1993,
     "code": "interpolate-placeholders",
     "severity": "error",
-    "message": "interpolate throws IllegalArgumentException here: the markup has 2 %s placeholders and 1 value is given. Write %% for a per cent sign that is not a placeholder."
+    "message": "interpolate throws InterpolationMismatchException here: the markup has 2 %s placeholders and 1 value is given. Write %% for a per cent sign that is not a placeholder."
    },
    {
     "line": 41,
@@ -2032,7 +2059,7 @@
     "end": 2235,
     "code": "interpolate-placeholders",
     "severity": "error",
-    "message": "interpolate throws IllegalArgumentException here: the markup has 1 %s placeholder and 2 values are given. Write %% for a per cent sign that is not a placeholder."
+    "message": "interpolate throws InterpolationMismatchException here: the markup has 1 %s placeholder and 2 values are given. Write %% for a per cent sign that is not a placeholder."
    },
    {
     "line": 45,
@@ -2041,7 +2068,7 @@
     "end": 2500,
     "code": "interpolate-placeholders",
     "severity": "error",
-    "message": "interpolate throws IllegalArgumentException here: the markup has 0 %s placeholders and 1 value is given. Write %% for a per cent sign that is not a placeholder."
+    "message": "interpolate throws InterpolationMismatchException here: the markup has 0 %s placeholders and 1 value is given. Write %% for a per cent sign that is not a placeholder."
    },
    {
     "line": 49,
@@ -2077,7 +2104,7 @@
     "end": 3514,
     "code": "unsafe-interpolation",
     "severity": "error",
-    "message": "interpolate always throws here: query lands in the markup's own structure, a tag name, an attribute name or an unquoted value, and only Trusted(...) is let in there. Build that part of the markup from literals, or quote the attribute value; wrap markup you built yourself in Trusted(...)."
+    "message": "interpolate always throws here: query lands in the markup's own structure, a tag name, an attribute name or an unquoted value, and only Trusted(...) is let in there. Build that part of the markup from literals."
    },
    {
     "line": 64,
@@ -2086,7 +2113,7 @@
     "end": 3523,
     "code": "unsafe-interpolation",
     "severity": "error",
-    "message": "interpolate always throws here: query lands in the markup's own structure, a tag name, an attribute name or an unquoted value, and only Trusted(...) is let in there. Build that part of the markup from literals, or quote the attribute value; wrap markup you built yourself in Trusted(...)."
+    "message": "interpolate always throws here: query lands in the markup's own structure, a tag name, an attribute name or an unquoted value, and only Trusted(...) is let in there. Build that part of the markup from literals."
    },
    {
     "line": 68,
@@ -2095,7 +2122,7 @@
     "end": 3727,
     "code": "unsafe-interpolation",
     "severity": "error",
-    "message": "interpolate always throws here: query lands in a script, which the browser runs, and only Trusted(...) is let in there. Put the value in a data-* attribute and read it from there; wrap markup you built yourself in Trusted(...)."
+    "message": "interpolate always throws here: query lands in a script, which the browser runs, and only Trusted(...) is let in there. Put the value in a data-* attribute and read it from there."
    },
    {
     "line": 72,

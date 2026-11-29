@@ -105,7 +105,5 @@ public object EventRules {
             null
         } catch (e: DatastarEventValidationException) {
             e.message
-        } catch (e: IllegalArgumentException) {
-            e.message
         }
 }

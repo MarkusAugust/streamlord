@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.core.json
 
+import io.github.markusaugust.streamlord.core.StreamlordException
 import kotlin.math.floor
 
 /**
@@ -37,7 +38,7 @@ public class SignalPatchException(
     message: String,
     public val store: JsonObject,
     public val refused: Boolean,
-) : IllegalArgumentException(message)
+) : StreamlordException(message)
 
 /**
  * The store as the Datastar 1.0.5 client reads it after a signal patch: `mergePatch` and

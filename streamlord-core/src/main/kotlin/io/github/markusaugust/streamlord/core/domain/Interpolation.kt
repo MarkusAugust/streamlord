@@ -81,6 +81,14 @@ public value class Html
 @OptIn(InternalStreamlordApi::class)
 public fun Iterable<Html>.joinToHtml(separator: Html = Html("")): Html = Html(joinToString(separator.text) { it.text })
 
+/**
+ * Raised when the values handed to [interpolate] do not match its markup: a number of values other
+ * than the placeholders, or a mark of the block form where the value it stands for would be lost.
+ */
+public class InterpolationMismatchException(
+    message: String,
+) : StreamlordException(message)
+
 /** Where a value landed, which is what decides whether it can be made safe. */
 public enum class Position {
     /** Element text. Escaping is enough. */
@@ -143,9 +151,28 @@ public class UnsafeInterpolationException private constructor(
         index: Int,
         attribute: String? = null,
         loadsCode: Boolean = false,
-    ) : this(position, index, attribute, loadsCode, message(position, index, attribute, loadsCode))
+    ) : this(position, index, attribute, loadsCode, message(position, nameOf(index, false), attribute, loadsCode))
+
+    /** A refusal of the value at [index], counted among the block's marks where it is [marked]. */
+    internal constructor(
+        position: Position,
+        index: Int,
+        marked: Boolean,
+        attribute: String?,
+        loadsCode: Boolean = false,
+    ) : this(position, index, attribute, loadsCode, message(position, nameOf(index, marked), attribute, loadsCode))
 
     internal companion object {
+        /** What a message calls the value at [index]: in the block form its place among the marked values, never a value's text. */
+        fun nameOf(
+            index: Int,
+            marked: Boolean,
+        ): String {
+            val n = index + 1
+            val suffix = if (n % 100 in 11..13 || n % 10 !in 1..3) "th" else listOf("st", "nd", "rd")[n % 10 - 1]
+            return if (marked) "The $n$suffix marked value in the markup" else "Value $index"
+        }
+
         /**
          * A value marked in an [Html] the placeholder form built, landing anywhere but element text: the block cannot know
          * the prefixes the Html was built with, so it cannot judge the place.
@@ -159,7 +186,7 @@ public class UnsafeInterpolationException private constructor(
                 index,
                 attribute,
                 false,
-                "Value $index is marked in an Html the placeholder form built, and would land " +
+                "${nameOf(index, true)} is marked in an Html the placeholder form built, and would land " +
                     "${attribute?.let { "in $it" } ?: "outside element text"}. The block cannot know the data-* prefixes that " +
                     "Html was built with, so a value marked in it may stand in element text alone. Hand the value to the " +
                     "placeholder form that builds the Html as one of its own values, interpolate(\"...%s...\", value), which " +
@@ -168,12 +195,12 @@ public class UnsafeInterpolationException private constructor(
 
         private fun message(
             position: Position,
-            index: Int,
+            name: String,
             attribute: String?,
             loadsCode: Boolean,
         ): String {
             if (loadsCode) {
-                return "Value $index would land in $attribute, a URL its tag loads and runs, where the markup before it " +
+                return "$name would land in $attribute, a URL its tag loads and runs, where the markup before it " +
                     "does not fix the host, so any value could point the load at another origin, https or not. Write " +
                     "the host into the markup before the value, as in \"/js/\" or \"https://cdn.example.com/\", " +
                     "or, if you chose the URL yourself, wrap it in Trusted(...)."
@@ -233,7 +260,7 @@ public class UnsafeInterpolationException private constructor(
                         "Build this part of the markup from literals."
                     }
                 }
-            return "Value $index would land $where, so escaping it would not make it safe. $fix " +
+            return "$name would land $where, so escaping it would not make it safe. $fix " +
                 "If you wrote the value yourself and mean it to be markup, wrap it in Trusted(...)."
         }
     }
@@ -294,7 +321,7 @@ public class UnsafeInterpolationException private constructor(
  * Java, `values` is varargs, so a `String[]` passed alone is spread: it is the values.
  *
  * @throws UnsafeInterpolationException if a value landed where escaping cannot help.
- * @throws IllegalArgumentException if the number of values does not match the number of placeholders, or a value that
+ * @throws InterpolationMismatchException if the number of values does not match the number of placeholders, or a value that
  *   would be escaped holds a mark of the block form being built, which would lose the value it stands for.
  */
 public fun interpolate(
@@ -358,8 +385,8 @@ public fun interpolate(
  *
  * @throws UnsafeInterpolationException if a marked value landed where escaping cannot help; its
  *   `index` counts the marks as they stand in the markup, a marked Trusted's or Html's and the marks
- *   in its text among them.
- * @throws IllegalArgumentException if a value that would be escaped holds a mark of a block being built,
+ *   in its text among them, and its message counts it the same way, from one.
+ * @throws InterpolationMismatchException if a value that would be escaped holds a mark of a block being built,
  *   or the markup holds a mark of another block being built.
  */
 public inline fun interpolate(block: InterpolationScope.() -> String): Html = interpolate(ElementsGuard.defaultPrefixes, block)
@@ -422,7 +449,7 @@ public class InterpolationScope
                     val html = interpolated(b.format.toString(), b.values, prefixes, b.numbers, b.textOnly)
                     building.removeLast()
                     if (building.isEmpty()) {
-                        require(!lost) { LOST_IN_ANOTHER_BLOCK }
+                        if (lost) throw InterpolationMismatchException(LOST_IN_ANOTHER_BLOCK)
                         return html
                     }
                     building.last().values += html
@@ -591,14 +618,15 @@ private fun interpolated(
     format: String,
     values: List<Any?>,
     prefixes: List<String>,
-    // What a refusal calls each value: its place among the values, or among the marks of the block form.
-    numbers: List<Int> = values.indices.toList(),
+    // In the block form, each value's place among the block's marks, which a refusal counts it by; null, it is its
+    // place among the values.
+    numbers: List<Int>? = null,
     // The values that may land in element text alone: the marks the placeholder form wrote into an Html, whose prefixes
     // the block form cannot know.
     textOnly: Set<Int> = emptySet(),
 ): Html {
     val placeholders = placeholders(format)
-    require(placeholders.size == values.size) {
+    if (placeholders.size != values.size) {
         // Until 0.22.0 a List handed over alone was the values; it is one value now, as any other.
         val spread =
             if (values.size == 1 && values[0].let { it is Iterable<*> || it is Array<*> }) {
@@ -606,10 +634,21 @@ private fun interpolated(
             } else {
                 ""
             }
-        "The markup has ${placeholders.size} %s ${if (placeholders.size == 1) "placeholder" else "placeholders"} and ${values.size} " +
-            "${if (values.size == 1) "value was" else "values were"} given$spread"
+        throw InterpolationMismatchException(
+            "The markup has ${placeholders.size} %s ${if (placeholders.size == 1) "placeholder" else "placeholders"} and ${values.size} " +
+                "${if (values.size == 1) "value was" else "values were"} given$spread",
+        )
     }
     if (placeholders.isEmpty()) return built(format.replace("%%", "%"))
+
+    fun counted(value: Int) = numbers?.get(value) ?: value
+
+    fun refused(
+        value: Int,
+        position: Position,
+        attribute: String?,
+        loadsCode: Boolean = false,
+    ) = UnsafeInterpolationException(position, counted(value), numbers != null, attribute, loadsCode)
 
     // A Trusted value is markup: it is read in place, and the other values are judged where its text puts them.
     val known = HashMap<Int, String>()
@@ -633,9 +672,11 @@ private fun interpolated(
         if (value is Html && writtenAsMarkup(landscapes, landing, placeholder, value.text)) {
             out.append(value.text)
         } else {
-            if (!landing.position.admits(value)) throw UnsafeInterpolationException(landing.position, numbers[index], landing.attribute)
+            if (!landing.position.admits(value)) {
+                throw refused(index, landing.position, landing.attribute)
+            }
             if (index in textOnly && landing.position != Position.TEXT) {
-                throw UnsafeInterpolationException.outsideHtmlText(numbers[index], landing.attribute)
+                throw UnsafeInterpolationException.outsideHtmlText(counted(index), landing.attribute)
             }
             val written = textOf(value)
             if (lost < 0 && holdsMarkBeingBuilt(written)) lost = index
@@ -643,13 +684,17 @@ private fun interpolated(
         }
     }
     out.append(text, cut, text.length)
-    for (landscape in landscapes) landscape.checkUrls(text, written.starts.asList(), values, numbers)
-    require(lost < 0) { lostMark(numbers[lost]) }
+    for (landscape in landscapes) {
+        landscape.checkUrls(text, written.starts.asList(), values) { value, attribute, loadsCode ->
+            refused(value, Position.URL, attribute, loadsCode)
+        }
+    }
+    if (lost >= 0) throw InterpolationMismatchException(lostMark(UnsafeInterpolationException.nameOf(counted(lost), numbers != null)))
     return built(out.toString())
 }
 
-private fun lostMark(value: Int): String =
-    "Value $value holds a mark that + made in interpolate { }, and would be escaped as text: the value the mark stands " +
+private fun lostMark(name: String): String =
+    "$name holds a mark that + made in interpolate { }, and would be escaped as text: the value the mark stands " +
         "for would be lost, and the mark's note written in its place. Hand the value itself to the placeholder form, " +
         "interpolate(\"...%s...\", name) rather than +name, or mark it, an Html too, where it stands in the block's " +
         "markup: \"...${'$'}{+name}...\"."
@@ -1406,7 +1451,7 @@ private class Landscape(
         text: String,
         placeholders: List<Int>,
         values: List<Any?>,
-        numbers: List<Int>,
+        refused: (value: Int, attribute: String, loadsCode: Boolean) -> UnsafeInterpolationException,
     ) {
         for (attribute in attributeStarts.indices) {
             val refresh = refreshContent(attribute)
@@ -1421,7 +1466,7 @@ private class Landscape(
             // for; a safe scheme is not enough, since a safe scheme can still point at another origin.
             if (!refresh && codeUrl(attribute)) {
                 if (!urlHostFixedBy(name, text.substring(start, placeholders[untrusted]))) {
-                    throw UnsafeInterpolationException(Position.URL, numbers[untrusted], name, loadsCode = true)
+                    throw refused(untrusted, name, true)
                 }
                 continue
             }
@@ -1434,7 +1479,7 @@ private class Landscape(
                     name.asciiLowercase() == "values" -> value.split(';')
                     else -> listOf(value)
                 }
-            if (entries.any { !safeUrl(it) }) throw UnsafeInterpolationException(Position.URL, numbers[untrusted], name)
+            if (entries.any { !safeUrl(it) }) throw refused(untrusted, name, false)
         }
     }
 

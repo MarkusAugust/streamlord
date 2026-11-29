@@ -32,6 +32,11 @@
       "analysis": "expression"
     },
     {
+      "argument": "signal(\"a\") /* ) */",
+      "kotlin": "expression",
+      "analysis": "expression"
+    },
+    {
       "argument": "signal(\"a\") + \" + 1\"",
       "kotlin": "expression",
       "analysis": "expression"

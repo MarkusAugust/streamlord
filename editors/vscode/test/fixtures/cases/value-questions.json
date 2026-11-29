@@ -459,6 +459,16 @@
           "fact": "string"
         },
         {
+          "text": "Trusted(q)",
+          "type": "io.github.markusaugust.streamlord.core.domain.Trusted",
+          "fact": "trusted"
+        },
+        {
+          "text": "q",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
           "text": "$q",
           "type": "kotlin.String",
           "fact": "string"
@@ -481,6 +491,7 @@
         "q warning",
         "${deep1()} warning",
         "${mixed(c, q)} warning",
+        "Trusted(q) warning",
         "$q warning",
         "$it warning",
         "$it warning",
@@ -495,6 +506,7 @@
         "q warning",
         "${deep1()} hint",
         "${mixed(c, q)} hint",
+        "Trusted(q) warning",
         "$q warning",
         "$it hint",
         "$it hint",
@@ -901,15 +913,22 @@
           "text": "names",
           "type": "kotlin.collections.List<kotlin.String>",
           "fact": "collection"
+        },
+        {
+          "text": "q",
+          "type": "kotlin.String",
+          "fact": "string"
         }
       ],
       "issues": [
+        "Trusted(q) warning",
         "${u} hint",
         "${w} hint",
         "${maybe} warning",
         "${names.joinToString(\"\")} warning"
       ],
       "unanswered": [
+        "Trusted(q) warning",
         "${u} hint",
         "${w} warning",
         "${maybe} warning",
@@ -1076,6 +1095,16 @@
           "fact": "string"
         },
         {
+          "text": "a",
+          "type": "kotlin.Int",
+          "fact": "number"
+        },
+        {
+          "text": "a /* \" */",
+          "type": null,
+          "fact": null
+        },
+        {
           "text": "q.trim()",
           "type": "kotlin.String",
           "fact": "string"
@@ -1101,13 +1130,41 @@
           "text": "(/* c */ rows).joinToString(\"\")",
           "type": "kotlin.String",
           "fact": "string"
+        },
+        {
+          "text": "(/* c */ rows)",
+          "type": "kotlin.collections.List<io.github.markusaugust.streamlord.core.domain.Html>",
+          "fact": "markup"
         }
       ],
-      "issues": [
-        "${ \"${ (/* c */ rows).joinToString(\"\") }\" } warning"
-      ],
+      "issues": [],
       "unanswered": [
         "${ \"${ (/* c */ rows).joinToString(\"\") }\" } hint"
+      ]
+    },
+    {
+      "name": "a template inside a literal of a template's code is asked about by its parts, as it is written directly",
+      "kotlin": "import io.github.markusaugust.streamlord.core.domain.Html\nfun f(rows: List<Html>) = \"<p>${ \"${ (rows).joinToString(\"\") }\" }</p>\"\n",
+      "questions": [
+        {
+          "text": "${ \"${ (rows).joinToString(\"\") }\" }",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "(rows).joinToString(\"\")",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "(rows)",
+          "type": "kotlin.collections.List<io.github.markusaugust.streamlord.core.domain.Html>",
+          "fact": "markup"
+        }
+      ],
+      "issues": [],
+      "unanswered": [
+        "${ \"${ (rows).joinToString(\"\") }\" } hint"
       ]
     }
   ]

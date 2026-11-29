@@ -84,7 +84,7 @@ class InspectionTest : StreamlordTestCase() {
                 "needs a key" in it &&
                     it.endsWith(
                         "Also: data-match-media is a Datastar Pro attribute; it needs the Pro bundle. " +
-                            "See https://data-star.dev/reference/attributes#data-match-media",
+                            "See https://streamlord.sobernetics.no/messages/#pro-attribute",
                     )
             },
         )

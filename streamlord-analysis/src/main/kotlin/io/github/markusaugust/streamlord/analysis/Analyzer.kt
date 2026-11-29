@@ -271,10 +271,6 @@ private fun interpolateBlock(names: String): Regex =
             """(?:\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*)?\{""",
     )
 
-private val PREFIXES_GIVEN =
-    regex("""(?:prefixes\s*=\s*)?(?:listOf|mutableListOf|arrayListOf)\s*\(\s*((?:"[^"\\$]*"\s*,\s*)*(?:"[^"\\$]*"\s*,?\s*)?)\)""")
-private val PLAIN_STRING = regex(""""([^"\\$]*)"""")
-
 internal class InterpolateBlock(
     val site: CallSite,
     val braces: IntRange,
@@ -303,14 +299,7 @@ internal fun interpolateBlocks(
             return@mapNotNullTo null
         }
         // The braces of code, a template's code among it: a block may stand in a template of another's markup.
-        var depth = 0
-        val close =
-            (m.range.last until src.length).firstOrNull {
-                code[it] &&
-                    ((src[it] == '{' && ++depth < 0) || (src[it] == '}' && --depth == 0))
-            }
-                ?: return@mapNotNullTo null
-        val list = (m.groups[2] ?: m.groups[3])?.let { PREFIXES_GIVEN.matchEntire(it.value.trim()) }
+        val close = matching(src, code, m.range.last, alone = true).takeIf { it >= 0 } ?: return@mapNotNullTo null
         InterpolateBlock(
             CallSite(
                 "interpolate",
@@ -322,9 +311,7 @@ internal fun interpolateBlocks(
                 nameEnd = name + m.groupValues[1].length,
             ),
             m.range.last..close,
-            list?.let { l ->
-                PLAIN_STRING.findAll(l.groupValues[1]).map { it.groupValues[1] }.toList()
-            },
+            (m.groups[2] ?: m.groups[3])?.let { plainPrefixes(it.value) },
         )
     }
 
@@ -338,6 +325,7 @@ private val KOTLIN_OWN =
         IssueCode.UNSAFE_INTERPOLATION,
         IssueCode.INTERPOLATE_TEMPLATE,
         IssueCode.INTERPOLATE_PLACEHOLDERS,
+        IssueCode.TRUSTED_OUTSIDE_TEXT,
     )
 
 /** The words every message of a refusal of the DSL's as the page renders has. */
@@ -606,8 +594,10 @@ public class Analyzer(
             val mask = if (s.start in topLevel) lex.mask else facts.code
             val read = Operands(src, mask)
 
-            // A call after a string may change its text, marks and all: a list joined in it is then not read.
-            fun keepsText(k: KotlinString) = !k.called && read.postfixEnd(k.end, false) == k.end
+            // A call after a string may change its text, marks and all: a list joined in it is then not read. A trim of its
+            // edges moves no mark within the markup.
+            fun keepsText(k: KotlinString) =
+                !k.called && read.postfixEnd(k.end, false).let { it == k.end || EDGE_TRIMS.matchEntire(src.substring(k.end, it)) != null }
 
             // In a block, a literal handed to joinToString is read with the list it joins, and a list joined in a template
             // or a sum is written out where it stands: in a template the string around it reads it, where it is known.
@@ -627,7 +617,9 @@ public class Analyzer(
             val trusted = facts.trustedAt(s.start)
             val html = innermost?.let { b -> htmls.firstOrNull { it.block === b && it.holds(trusted) } }
             val block = innermost?.takeUnless { html == null && inMarkedValue(src, lex.strings, s, it.braces, trusted) }
-            if (block != null && (isHtmlString(src, s) || '<' in whole.text || whole.interpolations.any { markedValue(it) != null })) {
+            // A `val` that cannot reach the block's markup is a string as anywhere else, its marks aside.
+            val markup = block != null && (isHtmlString(src, s) || '<' in whole.text) && !facts.offMarkup(s.start, block.braces)
+            if (block != null && (markup || whole.interpolations.any { markedValue(it) != null })) {
                 // The literal of the chain an offset is written in; a list joined with literals is one string, read whole.
                 fun literalOf(at: Int) = whole.literals.firstOrNull { at in it.start until it.end && joinedAround(it) == null } ?: first
                 // A quote of the Html's own markup may end the attribute it lands in and put its mark in element text.
@@ -645,7 +637,7 @@ public class Analyzer(
                         hyphenated,
                         facts.inBlockValue(s.start, block.braces),
                         // A Trusted's literal of marks alone the call judges where it lands, its marks among its own values.
-                        html?.let { MarksInHtml(it.givenAt != null, judgedHere = s.start !in it.inPlace) },
+                        html?.let { MarksInHtml(it.givenAt != null, judgedHere = whole.start !in it.inPlace) },
                         held = held,
                         htmlAt = htmlAt,
                         own = { at -> innermostAt(at) === block },
@@ -661,10 +653,36 @@ public class Analyzer(
             val judged = checkFreeHtmlString(whole, opts, src, hyphenated, s.start !in topLevel)
             if (judged.issues.isNotEmpty() || judged.rewrite != null) out += SiteIssues(null, whole, judged.issues, judged.rewrite)
         }
+        resiteTrusted(src, opts, facts, blocks, foreign, out)
         val ignored = dslIgnored(src, lex, foreign, opts.prefix)
         return out.mapNotNull { s ->
             val kept = s.issues.filter { !ignored(it.start) || ownIssue(it) }
             if (kept.size == s.issues.size) s else s.copy(issues = kept).takeIf { kept.isNotEmpty() || it.rewrite != null }
+        }
+    }
+
+    /**
+     * A `Trusted` of text from outside is said by the string it is a value of, where it lands, or else on its own: each issue
+     * under the call as its site, so a host that resolves calls can say the `Trusted` is not core's.
+     */
+    private fun resiteTrusted(
+        src: String,
+        opts: Reading,
+        facts: FileFacts,
+        blocks: List<InterpolateBlock>,
+        foreign: (name: String, nameStart: Int) -> Boolean,
+        out: ArrayList<SiteIssues>,
+    ) {
+        if (facts.trustedCalls.isEmpty()) return
+        val sites = facts.trustedCalls.associate { it.first.nameStart to it.first }
+        val said = out.flatMap { s -> s.issues.filter { it.code == IssueCode.TRUSTED_OUTSIDE_TEXT } }
+        val all = said + trustedOutsideText(src, opts, blocks)
+        if (all.isEmpty()) return
+        for (k in out.indices) out[k] = out[k].copy(issues = out[k].issues.filter { it.code != IssueCode.TRUSTED_OUTSIDE_TEXT })
+        out.removeAll { it.issues.isEmpty() && it.rewrite == null }
+        for (issue in all.distinctBy { it.start }) {
+            val site = sites[issue.start] ?: continue
+            if (!foreign(site.name, site.nameStart)) out += SiteIssues(site, null, listOf(issue))
         }
     }
 
@@ -751,7 +769,6 @@ public class Analyzer(
                                 "before the indicator exists, so the signal stays false. Call dataIndicator first.",
                             Severity.WARNING,
                             IssueCode.INDICATOR_ORDER,
-                            Docs.attribute("indicator"),
                         ),
                     ),
                 )
@@ -771,7 +788,6 @@ public class Analyzer(
                 message = problem.removeSuffix(".") + ". ${site.name} refuses it as the page renders.",
                 severity = Severity.ERROR,
                 code = if (empty) IssueCode.MISSING_NONCE else IssueCode.INVALID_NONCE,
-                link = Docs.attribute(catalog.attributesByName.getValue("nonce")),
             ),
         )
     }
@@ -1166,7 +1182,7 @@ public class Analyzer(
                         val inValue = f.copy(start = f.start - valueStart, end = f.end - valueStart)
                         val at = value!!.toSource(inValue.start, maxOf(inValue.end, inValue.start + 1))
                         val fixEnd = if (f.start == f.end) at.first else at.last + 1
-                        f.copy(start = at.first, end = fixEnd, text = keepDollarEscape(value, src, inValue))
+                        f.copy(start = at.first, end = fixEnd, text = keepDollarEscape(value, src, inValue.start, inValue.text))
                     }
                 }
             issues += i.copy(start = r.first, end = r.last + 1, fixes = fixes)
@@ -1201,7 +1217,6 @@ public class Analyzer(
                             "Kotlin interpolates \$${ip.text} here, and $attribute takes a signal name, not an expression. Write $written.",
                         severity = Severity.ERROR,
                         code = IssueCode.KOTLIN_INTERPOLATION,
-                        link = Docs.EXPRESSIONS,
                         fixes = listOf(Fix("Write $written", s.contentStart, s.contentEnd, written)),
                     )
                 continue
@@ -1412,29 +1427,45 @@ public class Analyzer(
             val r = s.toSource(i.start, i.end)
             val fixes =
                 i.fixes.map { f ->
+                    val at = s.toSource(f.start, f.start + 1).first
+                    // The markup a fix writes, as the literal it lands in writes it.
+                    val text = inLiteral(s, at, f.text)
                     if (f.start == f.end) {
-                        val at = s.toSource(f.start, f.start + 1).first
-                        f.copy(start = at, end = at)
+                        f.copy(start = at, end = at, text = text)
                     } else {
                         val fr = s.toSource(f.start, f.end)
-                        f.copy(start = fr.first, end = fr.last + 1, text = keepDollarEscape(s, src, f))
+                        f.copy(start = fr.first, end = fr.last + 1, text = keepDollarEscape(s, src, f.start, text))
                     }
                 }
             i.copy(start = r.first, end = r.last + 1, fixes = fixes)
         }
 
     /**
-     * A fix that starts on a dollar the source wrote as an escape (`\$`, `${'$'}`) must write the
-     * escape back: a bare `$` before a name would turn the signal into a Kotlin template.
+     * [text], markup a fix writes at [at] of the source, as the literal there must write it: an ordinary literal escapes a
+     * quote and a backslash, which a raw one writes as they are.
+     */
+    private fun inLiteral(
+        s: KotlinString,
+        at: Int,
+        text: String,
+    ): String {
+        val raw = s.literals.firstOrNull { at in it.contentStart..it.contentEnd }?.raw ?: s.raw
+        return if (raw) text else text.replace("\\", "\\\\").replace("\"", "\\\"")
+    }
+
+    /**
+     * [text] of a fix that starts on [start] of the markup: where the source wrote the dollar there as an escape (`\$`,
+     * `${'$'}`), the fix must write the escape back, as a bare `$` before a name would turn the signal into a Kotlin template.
      */
     private fun keepDollarEscape(
         s: KotlinString,
         src: String,
-        fix: Fix,
+        start: Int,
+        text: String,
     ): String {
-        if (s.text.getOrNull(fix.start) != '$' || !fix.text.startsWith("$")) return fix.text
-        val escape = src.substring(s.map[fix.start], s.map[fix.start + 1])
-        return if (escape.length > 1) escape + fix.text.substring(1) else fix.text
+        if (s.text.getOrNull(start) != '$' || !text.startsWith("$")) return text
+        val escape = src.substring(s.map[start], s.map[start + 1])
+        return if (escape.length > 1) escape + text.substring(1) else text
     }
 
     /** The expression a DSL call is handed: a literal, or a `+` chain that starts with one, `"@get('/x/" + id + "')"`. */
@@ -1469,7 +1500,6 @@ public class Analyzer(
                         "${site.name} throws as the page renders: Streamlord refuses an empty expression.",
                         Severity.ERROR,
                         IssueCode.EMPTY_EXPRESSION,
-                        Docs.attribute(attribute),
                     ),
                 )
             } else {
@@ -1498,7 +1528,6 @@ public class Analyzer(
                 if (backend) " The options go in the lambda after the call." else "",
             Severity.WARNING,
             IssueCode.ONE_VALUE,
-            Docs.EXPRESSIONS,
         )
     }
 
@@ -1617,7 +1646,6 @@ public class Analyzer(
                     message = needsSelector,
                     severity = Severity.ERROR,
                     code = IssueCode.MODE_NEEDS_SELECTOR,
-                    link = Docs.SSE,
                     fixes = if (modeArg.named != null) listOf(Fix("Add selector = \"\"", at, at, "selector = \"\", ")) else emptyList(),
                 )
         }
@@ -1724,7 +1752,6 @@ public class Analyzer(
                     message = "${site.name}(\"$name\") listens for $name, which no browser fires: the event is $mixed.",
                     severity = Severity.WARNING,
                     code = IssueCode.KEY_CASE_WIRE,
-                    link = Docs.attribute(spec),
                     fixes = listOf(Fix("Change to $mixed", key.contentStart, key.contentEnd, mixed)),
                 ),
             )
@@ -1739,7 +1766,6 @@ public class Analyzer(
                     message = "${site.name}(\"$name\") listens for $name, which no browser fires: the DOM event is $dom.",
                     severity = Severity.WARNING,
                     code = IssueCode.KEY_CASE_WIRE,
-                    link = Docs.attribute(spec),
                     fixes = listOf(Fix("Change to $dom", key.contentStart, key.contentEnd, dom)),
                 ),
             )
@@ -1757,7 +1783,6 @@ public class Analyzer(
                             "Write it in one case.",
                     severity = Severity.HINT,
                     code = IssueCode.KEY_CASE_WIRE,
-                    link = Docs.attribute(spec),
                 ),
             )
         }
@@ -1773,7 +1798,6 @@ public class Analyzer(
                         rawKeyNote(spec, prefix, name),
                 severity = Severity.HINT,
                 code = IssueCode.KEY_CASE_WIRE,
-                link = Docs.attribute(spec),
             ),
         )
     }
@@ -1889,7 +1913,6 @@ public class Analyzer(
             message = "Streamlord refuses \"$name\" at runtime: it $reason.",
             severity = Severity.ERROR,
             code = IssueCode.KEY_REFUSED,
-            link = Docs.attribute(spec),
         )
 
     /**

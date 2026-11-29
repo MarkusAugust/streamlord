@@ -13,8 +13,18 @@ import java.io.File
 private const val DOMAIN = "io.github.markusaugust.streamlord.core.domain"
 private const val PACKAGE = "io.github.markusaugust.streamlord.probes"
 
-/** The issues whose fixes keep what the string writes; a fix for the dollar trap changes it on purpose. */
-private val JUDGED = setOf(IssueCode.UNESCAPED_INTERPOLATION, IssueCode.UNSAFE_INTERPOLATION, IssueCode.INTERPOLATE_TEMPLATE)
+/**
+ * The issues whose fixes are compiled and run: those that keep what the string writes, the one that drops Trusted around a
+ * value so that it is escaped, and the one that adds an id; a fix for the dollar trap changes the string on purpose.
+ */
+private val JUDGED =
+    setOf(
+        IssueCode.UNESCAPED_INTERPOLATION,
+        IssueCode.UNSAFE_INTERPOLATION,
+        IssueCode.INTERPOLATE_TEMPLATE,
+        IssueCode.TRUSTED_OUTSIDE_TEXT,
+        IssueCode.MISSING_ID,
+    )
 
 /** One function to probe: `fun f(params) = body`, with what the file imports and declares beside it. */
 private class Case(
@@ -53,7 +63,7 @@ private fun probes(file: File): List<Case> =
     JsonParser.parseObject(file.readText()).array("cases")!!.objects().map { c ->
         Case(
             c.string("name")!!,
-            listOf("$DOMAIN.Html", "$DOMAIN.Trusted", "$DOMAIN.interpolate"),
+            listOf("$DOMAIN.Html", "$DOMAIN.Trusted", "$DOMAIN.interpolate") + c.array("imports")?.strings().orEmpty(),
             c.string("declares").orEmpty(),
             c.string("params").orEmpty(),
             c.string("body")!!,
@@ -142,18 +152,12 @@ private fun render(
     val made = ArrayList<String>()
     variants.forEachIndexed { k, (title, fix, context) ->
         val fixed = fix.apply(source)
-        // A probe has its imports, so a fix that edits above the function wrote something it should not.
-        val body =
-            if (fixed.startsWith(
-                    header,
-                )
-            ) {
-                fixed.substring(header.length)
-            } else {
-                "fun f(${case.params}): String = error(\"the fix changes the imports\")"
-            }
+        // A probe has its imports, so a fix that edits above the function wrote something it should not: but the import of
+        // Trusted, which a fix that drops the last Trusted takes out.
+        val head = listOf(header, header.replace("import $DOMAIN.Trusted\n", "")).firstOrNull { fixed.startsWith(it) }
+        val body = head?.let { fixed.substring(it.length) } ?: "fun f(${case.params}): String = error(\"the fix changes the imports\")"
         out.append("    object V$k {\n${body.prependIndent("        ")}\n    }\n")
-        made += "Variant(${literal(title)}, ${fix.preferred}, $context, ${literal(fixed.substring(header.length))}) { a -> V$k.f($call) }"
+        made += "Variant(${literal(title)}, ${fix.preferred}, $context, ${literal(body)}) { a -> V$k.f($call) }"
     }
     out.append("    val probe = Probe(\n        ${literal(case.name)},\n        ${literal(source.substring(header.length))},\n")
     out.append("        listOf(${types.joinToString(", ") { literal(it) }}),\n")

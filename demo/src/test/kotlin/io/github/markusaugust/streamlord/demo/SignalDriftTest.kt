@@ -20,7 +20,10 @@ import kotlin.test.assertTrue
  */
 class SignalDriftTest {
     private val kotlinSources = listOf("src/main/kotlin")
-    private val markupSources = listOf("../docs/src/pages", "../docs/src/content/docs", "../docs/src/components")
+
+    // The generated folder holds the Run panels, which :docs-samples writes and the pages include.
+    private val markupSources =
+        listOf("../docs/src/pages", "../docs/src/content/docs", "../docs/src/components", "../docs/src/generated")
 
     private fun corpus(): Map<String, SignalFacts> {
         val facts = LinkedHashMap<String, SignalFacts>()

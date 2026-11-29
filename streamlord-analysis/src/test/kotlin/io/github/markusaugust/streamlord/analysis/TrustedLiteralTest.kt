@@ -71,12 +71,34 @@ class TrustedLiteralTest {
     }
 
     @Test
-    fun `a value in a val of interpolate's block is told that a mark is right only where the string goes into the markup`() {
-        // Whether the string goes to the markup or to a log only its uses tell, which the text cannot follow: the value is
-        // warned of as before, the advice says where a mark belongs, and the fix is not preferred.
+    fun `a val of interpolate's block whose value goes only to a log is no markup`() {
+        // What the block gives is its markup: a string no use of which writes into it is not read as HTML, nor judged.
         val log =
             imports +
                 "fun page(x: String) = interpolate {\n    val err = \"warn: <b>\$x</b>\"\n    log.warn(err)\n    \"<p>\${+x}</p>\"\n}\n"
+        assertTrue(!html(log, "\"warn: "), log)
+        assertEquals(emptyList(), issues(log).filter { log.substring(it.start, it.end) == "\$x" })
+        val comparison =
+            imports + "fun page(x: String) = interpolate {\n    val c = \"\\\$a<b\"\n    log.warn(c)\n    \"<p>\${+x}</p>\"\n}\n"
+        assertTrue(!html(comparison, "\"\\\$a<b"), comparison)
+        // An annotation on the val, whatever brackets its arguments hold, leaves it a val as any other.
+        for (annotation in listOf("@Suppress(\"x\")", "@Suppress(names = arrayOf(\"x\"))")) {
+            val annotated =
+                imports +
+                    "fun page(x: String) = interpolate {\n    $annotation val part = \"Hi <b>\$x</b>\"\n    log.warn(part)\n" +
+                    "    \"<p>\${+x}</p>\"\n}\n"
+            assertTrue(!html(annotated, "\"Hi "), annotated)
+            assertEquals(emptyList(), issues(annotated).filter { annotated.substring(it.start, it.end) == "\$x" }, annotated)
+        }
+    }
+
+    @Test
+    fun `a value in a val of interpolate's block is told that a mark is right only where the string goes into the markup`() {
+        // A string that goes to a log and to the markup: the value is warned of, the advice says where a mark belongs, and
+        // the fix is not preferred.
+        val log =
+            imports +
+                "fun page(x: String) = interpolate {\n    val err = \"warn: <b>\$x</b>\"\n    log.warn(err)\n    \"<p>\$err</p>\"\n}\n"
         val told = issues(log).single { log.substring(it.start, it.end) == "\$x" }
         assertEquals(IssueCode.INTERPOLATE_TEMPLATE, told.code)
         assertTrue(told.message.contains("where it goes elsewhere, a log, it is no markup, and a + would be written there"), told.message)
@@ -110,8 +132,107 @@ class TrustedLiteralTest {
                     "            val r = \"Hi <li>\$x</li>\"\n            return r\n        }\n        \"<ul>\${row(x)}</ul>\"\n    }",
                 // A val passed to a call that is no statement of its own, but a value.
                 "    return interpolate {\n        val part = \"Hi <b>\$x</b>\"\n        \"<p>\${wrap(part)}</p>\"\n    }",
+                // A val written into what the block gives by a call that changes it, or through another val.
+                "    return interpolate {\n        val sb = StringBuilder()\n        val part = \"Hi <b>\$x</b>\"\n" +
+                    "        sb.append(part)\n        \"<p>\$sb</p>\"\n    }",
+                "    return interpolate {\n        val part = \"Hi <b>\$x</b>\"\n        val all = xs + part\n        all.joinToString()\n    }",
+                // A val that is another name for one in the markup, or hands it to what writes into it.
+                "    return interpolate {\n        val sb = StringBuilder()\n        val out = sb\n        val part = \"Hi <b>\$x</b>\"\n" +
+                    "        out.append(part)\n        \"<p>\$sb</p>\"\n    }",
+                "    return interpolate {\n        val sw = java.io.StringWriter()\n        val w = java.io.PrintWriter(sw)\n" +
+                    "        val part = \"Hi <b>\$x</b>\"\n        w.print(part)\n        \"<p>\$sw</p>\"\n    }",
+                "    fun put2(sb: StringBuilder, s: String): Int {\n        sb.append(s)\n        return 1\n    }\n" +
+                    "    return interpolate {\n        val sb = StringBuilder()\n        val part = \"Hi <b>\$x</b>\"\n" +
+                    "        val n = put2(sb, part)\n        \"<p>\$sb</p>\"\n    }",
             )
         for (body in shapes) assertTrue(warnsOnX(body), body)
+    }
+
+    @Test
+    fun `a val of the block is no markup only where the block gives text and marks alone`() {
+        // Where the block gives anything else, a use may write the val into it by ways the text does not show: an alias or a
+        // writer declared outside the block, or a call in a template.
+        fun warnsOnX(
+            before: String,
+            vararg block: String,
+        ): Boolean {
+            val lines = block.joinToString("") { "        $it\n" }
+            val src =
+                imports + "object Buf { val sb = StringBuilder() }\nfun addBuf(s: String) { Buf.sb.append(s) }\n" +
+                    "fun put2(sb: StringBuilder, s: String): Int {\n    sb.append(s)\n    return 1\n}\n" +
+                    "fun page(x: String): Html {\n$before    return interpolate {\n$lines    }\n}\n"
+            return issues(src).any { src.substring(it.start, it.end) == "\$x" }
+        }
+        val part = "val part = \"Hi <b>\$x</b>\""
+        val sb = "    val sb = StringBuilder()\n"
+        assertTrue(warnsOnX(sb + "    val out = sb\n", part, "out.append(part)", "\"<p>\$sb</p>\""))
+        assertTrue(warnsOnX(sb + "    fun add(s: String) {\n        sb.append(s)\n    }\n", part, "add(part)", "\"<p>\$sb</p>\""))
+        assertTrue(warnsOnX("", part, "addBuf(part)", "\"<p>\${Buf.sb}</p>\""))
+        assertTrue(warnsOnX("", "val sb = StringBuilder()", part, "val n = \"\${put2(sb, part)}\"", "\"<p>\$sb</p>\""))
+        assertTrue(warnsOnX("", "val sb = StringBuilder()", part, "val n = \"\${part.let(sb::append)}\"", "\"<p>\$sb</p>\""))
+        assertTrue(warnsOnX("", "val sb = StringBuilder()", part, "val n = \"\"\"\${put2(sb, part)}\"\"\"", "\"<p>\$sb</p>\""))
+        // A name the block marks and writes elsewhere too may hold the val: `val h = Trusted(part)` marked as `${+h}`.
+        assertTrue(warnsOnX("", part, "val h = Trusted(part)", "\"<p>\${+h}</p>\""))
+        assertTrue(warnsOnX("", part, "\"<p>\${+part}</p>\""))
+        // Text and marks alone: the val goes elsewhere, a log, however it is handed there.
+        assertTrue(!warnsOnX("", part, "println(\"e: \$part\")", "\"<p>\${+x}</p>\""))
+    }
+
+    @Test
+    fun `a val of the block is markup where a name the block marks is no parameter or its result goes on from the line before`() {
+        // A name that is no parameter can be set out of sight, to a Trusted built from the val: a setter, a label, a lazy.
+        fun warnsOnX(
+            before: String,
+            vararg block: String,
+        ): Boolean {
+            val lines = block.joinToString("") { "            $it\n" }
+            val src =
+                imports + "var hv: Trusted = Trusted(\"\")\nfun setHv(s: String) {\n    hv = Trusted(s)\n}\n" +
+                    "infix fun String.then(o: String) = this + o\n\nclass Pg {\n    var h: Trusted = Trusted(\"\")\n\n" +
+                    "    fun setH(s: String) {\n        h = Trusted(s)\n    }\n\n    fun page(x: String): Html {\n$before" +
+                    "        return interpolate {\n$lines        }\n    }\n}\n"
+            return issues(src).any { src.substring(it.start, it.end) == "\$x" }
+        }
+        val part = "val part = \"Hi <b>\$x</b>\""
+        assertTrue(warnsOnX("", part, "setHv(part)", "\"<p>\${+hv}</p>\""))
+        assertTrue(warnsOnX("", part, "this@Pg.h = Trusted(part)", "\"<p>\${+h}</p>\""))
+        assertTrue(warnsOnX("", part, "setH(part)", "\"<p>\${+h}</p>\""))
+        val lazy = "        val sb = StringBuilder()\n        val lz by lazy { Trusted(sb.toString()) }\n"
+        assertTrue(warnsOnX(lazy, part, "sb.append(part)", "\"<p>\${+lz}</p>\""))
+        // An infix call over a line break gives the val and the literal as one.
+        assertTrue(warnsOnX("", part, "part then", "    \"<p>\${+x}</p>\""))
+        assertTrue(warnsOnX("", part, "part `then`", "    \"<p>\${+x}</p>\""))
+        // A val of the block that shadows the parameter is no parameter.
+        assertTrue(warnsOnX("", part, "val x = Trusted(part)", "\"<p>\${+x}</p>\""))
+    }
+
+    @Test
+    fun `a val of the block is markup where the block marks a parameter a later call may hand a Trusted built from it`() {
+        val part = "val part = \"Hi <b>\$x</b>\""
+
+        fun warnsOnX(src: String) = (imports + src).let { s -> issues(s).any { s.substring(it.start, it.end) == "\$x" } }
+        val shapes =
+            listOf(
+                "fun page(x: String): Html {\n    var saved = Trusted(\"\")\n    fun f(t: Trusted): Html = interpolate {\n" +
+                    "        $part\n        saved = Trusted(part)\n        \"<p>\${+t}</p>\"\n    }\n    f(saved)\n    return f(saved)\n}\n",
+                "fun page(x: String, t: Trusted = Trusted(\"\")): Html = interpolate {\n    $part\n" +
+                    "    if (t.html.isEmpty()) return page(x, Trusted(part))\n    \"<p>\${+t}</p>\"\n}\n",
+                "class Pg {\n    var saved = Trusted(\"\")\n\n    fun f(x: String, t: Trusted): Html = interpolate {\n        $part\n" +
+                    "        saved = Trusted(part)\n        \"<p>\${+t}</p>\"\n    }\n}\n",
+                "fun page(x: String, h: Trusted): Html {\n    var saved = Trusted(\"\")\n    fun g(h: Trusted): Html = interpolate {\n" +
+                    "        $part\n        saved = Trusted(part)\n        \"<p>\${+h}</p>\"\n    }\n    g(h)\n    return g(saved)\n}\n",
+            )
+        for (src in shapes) assertTrue(warnsOnX(src), src)
+        // A plain type's name the file gives to another holds what that one does.
+        for ((alias, type) in listOf("String" to "String?", "Int" to "Int")) {
+            val recursion =
+                "typealias $alias = Trusted\nfun page(x: kotlin.String, t: $type = Trusted(\"\")): Html = interpolate {\n    $part\n" +
+                    "    if (t.html.isEmpty()) return page(x, Trusted(part))\n    \"<p>\${+t}</p>\"\n}\n"
+            assertTrue(warnsOnX(recursion), recursion)
+        }
+        // A parameter typed a number or a String can be handed no Trusted.
+        val plain = "fun page(x: String, n: Int?) = interpolate {\n    $part\n    println(part)\n    \"<p>\${+x}\${+n}</p>\"\n}\n"
+        assertTrue(!warnsOnX(plain))
     }
 
     @Test

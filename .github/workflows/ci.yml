@@ -232,9 +232,9 @@ jobs:
           # BUN_VERSION in netlify.toml is the same pin for the build that deploys.
           bun-version: 1.4.3
 
-      # bun install, build, the internal links, lint and typecheck. The site reads the TextMate
-      # grammars and the token colours out of editors/vscode, so a change there can break this
-      # build. That is the coupling working, not a mistake.
+      # bun install, build, the internal links, the length of each guide, lint and typecheck. The
+      # site reads the TextMate grammars and the token colours out of editors/vscode, so a change
+      # there can break this build. That is the coupling working, not a mistake.
       - run: ../check docs
 
   demo-image:
@@ -494,6 +494,47 @@ jobs:
           echo "$judge" | grep -q 'judge__fix' \
             || { echo "::error::/judge offered no fix"; exit 1; }
           echo "  the judge read a paste and offered a fix"
+
+          # The Run buttons on the reference pages. A POST from the docs' origin is preflighted,
+          # the reader's values arrive nested under run.<id> through a serializer the image must
+          # carry, and the answer is a report of real Streamlord code: a name escaped, and the
+          # same name refused in onclick. An id that is not an example is a 404.
+          preflight=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 \
+            -X OPTIONS \
+            -H "Origin: $ORIGIN" \
+            -H 'Access-Control-Request-Method: POST' \
+            -H 'Access-Control-Request-Headers: content-type,datastar-request' \
+            http://localhost:8080/run/escape)
+          if [ "$preflight" != "200" ]; then
+            echo "::error::CORS preflight for POST /run/escape returned $preflight, not 200"
+            exit 1
+          fi
+
+          escaped=$(curl -s --max-time 5 -X POST \
+            -H 'Content-Type: application/json' \
+            -H "Origin: $ORIGIN" \
+            -d '{"run":{"escape":{"name":"<b>Merigall</b>"}}}' \
+            http://localhost:8080/run/escape)
+
+          echo "$escaped" | grep -q '^data: selector #run-escape' \
+            || { echo "::error::/run/escape patched nothing into #run-escape"; echo "$escaped" | head -8; exit 1; }
+          echo "$escaped" | grep -q 'Welcome, &lt;b&gt;Merigall&lt;/b&gt;' \
+            || { echo "::error::/run/escape did not escape the name"; echo "$escaped" | head -8; exit 1; }
+
+          refused=$(curl -s --max-time 5 -X POST \
+            -H 'Content-Type: application/json' \
+            -H "Origin: $ORIGIN" \
+            -d '{"run":{"onclick":{"name":"Merigall"}}}' \
+            http://localhost:8080/run/onclick)
+
+          echo "$refused" | grep -q 'would land inside onclick' \
+            || { echo "::error::/run/onclick was not refused by interpolate"; echo "$refused" | head -8; exit 1; }
+
+          missing=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -X POST \
+            -H 'Content-Type: application/json' -d '{}' http://localhost:8080/run/nothing)
+          [ "$missing" = "404" ] \
+            || { echo "::error::/run/nothing returned $missing, not 404"; exit 1; }
+          echo "  a Run button escaped a name, refused it in onclick, and knew no other example"
 
       # Known vulnerabilities in the image. On master this is the last point at which one can
       # still be kept out of production; on a release branch it is the warning before

@@ -1,4 +1,4 @@
-description = "Streamlord Spring adapter: the Shield. Spring and the servlet API are compileOnly; bring your own. Compiled and tested against Spring Framework 7.0 (Boot 4)."
+description = "Streamlord Spring adapter: the Shield. Spring and the servlet API are compileOnly; bring your own. Compiled and tested against Spring Framework 7.1 (Boot 4)."
 
 dependencies {
     api(project(":streamlord-core"))

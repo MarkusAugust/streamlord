@@ -428,19 +428,58 @@ private fun qualifiedConstant(
     return name in constants || fileFacts(src).names[name].orEmpty().any { it.constant }
 }
 
+/** A property read of a value or of an entry: `c.css`, `Color.RED.css`. */
+private val PROPERTY_READ = regex("""([\p{L}_][\p{L}\p{Nd}_]*)(?:\.([\p{L}_][\p{L}\p{Nd}_]*))?\.([\p{L}_][\p{L}\p{Nd}_]*)""")
+
+/** An argument given by name, `css = "#f00"`. */
+private val NAMED_ARGUMENT = regex("""^([\p{L}_][\p{L}\p{Nd}_]*)\s*=(?!=)""")
+
+/**
+ * Whether [t] reads a property of an entry of an enum the file declares, `c.css` of `c: Color` or `Color.RED.css`, that is
+ * a `val` of its primary constructor, which every entry calls with a literal without a template there: the text the author
+ * wrote, whichever entry it is. An enum whose name two of the file's share, or an entry that calls another constructor, is
+ * read as nothing.
+ */
+private fun enumPropertyShown(
+    src: String,
+    t: String,
+    at: Int,
+): Boolean {
+    val m = PROPERTY_READ.matchEntire(t) ?: return false
+    val facts = fileFacts(src)
+    if (facts.enums.isEmpty()) return false
+    val (first, second, property) = m.destructured
+    val type =
+        if (second.isEmpty()) {
+            declarationOf(src, first, at)?.type?.trim()?.takeIf { KOTLIN_NAME.matchEntire(it) != null } ?: return false
+        } else {
+            first.takeIf { declarationOf(src, it, at) == null } ?: return false
+        }
+    // The type is named where the value is declared; an entry, where it is read.
+    val shape = facts.enumAt(type, if (second.isEmpty()) declarationOf(src, first, at)?.at ?: at else at) ?: return false
+    val index = shape.properties.indexOf(property).takeIf { it >= 0 } ?: return false
+    if (second.isNotEmpty() && shape.entries.none { it.name == second }) return false
+    return shape.entries.isNotEmpty() && shape.entries.all { entry -> entry.argument(index, property, shape)?.let(::plainString) == true }
+}
+
+/** What [entry] gives the primary constructor's parameter at [index], named [name], of [shape]: null where it calls another. */
+private fun EnumEntry.argument(
+    index: Int,
+    name: String,
+    shape: EnumShape,
+): String? {
+    val given = arguments ?: return null
+    if (given.size != shape.properties.size || given.size in shape.secondary) return null
+    given.firstOrNull { NAMED_ARGUMENT.find(it)?.groupValues?.get(1) == name }?.let { return it.substringAfter('=').trim() }
+    return given.getOrNull(index)?.takeIf { given.take(index + 1).none { a -> NAMED_ARGUMENT.containsMatchIn(a) } }
+}
+
 /** Whether the code of the file declares `enum class [type]` with the entry [entry]. */
 private fun enumEntryShown(
     src: String,
     type: String,
     entry: String,
-): Boolean {
-    val code = fileFacts(src).code
-    val m = regex("""\benum\s+class\s+${Regex.escape(type)}\b""").findAll(src).firstOrNull { code[it.range.first] } ?: return false
-    val open = src.indexOf('{', m.range.last)
-    if (open < 0) return false
-    val entries = src.substring(open + 1).substringBefore(';').substringBefore('}')
-    return regex("""(?:^|[\s,])${Regex.escape(entry)}\b""").containsMatchIn(entries)
-}
+): Boolean = fileFacts(src).enums[type]?.any { e -> e?.entries?.any { it.name == entry } == true } == true
 
 /**
  * What the text shows of one value, a branch of an `if` or a `when` or a whole placeholder: a literal or
@@ -493,7 +532,7 @@ internal fun valueKind(
         return ValueFact.CONSTANT
     }
     callKind(src, t, at, constants, sdk, editor)?.let { return it }
-    if (qualifiedConstant(src, t, at, constants)) return ValueFact.CONSTANT
+    if (qualifiedConstant(src, t, at, constants) || enumPropertyShown(src, t, at)) return ValueFact.CONSTANT
     shapeKind(src, t, at, constants, sdk, editor)?.let { return it }
     if (KOTLIN_NAME.matchEntire(t) == null) return null
     if (constantAt(src, t, at, constants)) return ValueFact.CONSTANT
@@ -800,6 +839,10 @@ internal fun markupValue(
         val judged = sum.firstOrNull { QUOTE_OPENING.containsMatchIn(it.trimStart()) }?.let { htmlLiteral(it.trim()) } == true
         return markup.any { it } && (judged || sum.indices.all { markup[it] || plainString(sum[it].trim()) })
     }
+    // `"${ rows.joinToString("") }"`: a literal is markup where each of its templates is, as a sum of them is.
+    stringLiteral(t)?.interpolations?.takeIf { it.isNotEmpty() }?.let { ips ->
+        return ips.map { markupValue(src, it.text, at, depth, sdk, editor) }.all { it }
+    }
     // A literal is what it says, and an editor is asked nothing of it.
     val asked = editor.takeUnless { QUOTE_OPENING.containsMatchIn(t.trimStart()) }
     val told = asked?.fact(t)
@@ -830,7 +873,7 @@ internal fun markupValue(
         if ((told == null && declaredKind(src, t, at, core = sdk.core).isMarkup()) || declarationOf(src, t, at)?.html == true) return true
         // `val e = elements { }`: the name stands for what it is set to.
         val d = declarationOf(src, t, at) ?: return false
-        val init = valueOf(src, d) ?: return false
+        val init = d.setTo?.let { valueText(src, it) } ?: return false
         return depth < VALUE_DEPTH && markupValue(src, init.text, d.at, depth + 1, sdk, editor?.elsewhere(init.start, init.end))
     }
     if (CREATE_HTML.containsMatchIn(t)) return true
@@ -862,12 +905,6 @@ internal fun markupValue(
     if (transform != null) return !hidesAlias(src, transform) && markupValue(src, lambdaResult(transform), at, depth, sdk, editor)
     return call.receiver != null && markupElements(src, call.receiver, at, depth, sdk, editor)
 }
-
-/** What the `val` [d] is set to, where that is what the name gives: not one another may stand in for, nor one with a getter of its own. */
-private fun valueOf(
-    src: String,
-    d: Declaration,
-): ValueText? = d.value?.takeUnless { d.overridable || it.getter }?.let { valueText(src, it) }
 
 /** How many calls deep a function is followed to what it returns. */
 private const val CALL_DEPTH = 3
@@ -933,7 +970,7 @@ private fun markupElements(
                     !markupTypeShadowed(src, it) && isMarkupCollection("${type.removeSuffix("?")}<${coreType(src, it)}>")
                 } == true
         }
-        val init = valueOf(src, d) ?: return false
+        val init = d.setTo?.let { valueText(src, it) } ?: return false
         return depth < VALUE_DEPTH && markupElements(src, init.text, d.at, depth + 1, sdk, editor?.elsewhere(init.start, init.end))
     }
     val r = lastCall(t) ?: return false
@@ -1016,7 +1053,7 @@ private fun namedMarkup(
     }
     val d = declarationOf(text, name, at) ?: return false
     if (d.html) return true
-    val init = valueOf(text, d) ?: return false
+    val init = d.setTo?.let { valueText(text, it) } ?: return false
     return markupValue(text, init.text, d.at, depth + 1, sdk, editor?.elsewhere(init.start, init.end))
 }
 
@@ -1308,7 +1345,7 @@ private fun blockText(
 ): Pair<String, Int> {
     val text = unparen(value)
     if (KOTLIN_NAME.matchEntire(text) == null) return text to at
-    val set = declarationOf(src, text, at)?.let { valueOf(src, it) } ?: return text to at
+    val set = declarationOf(src, text, at)?.setTo?.let { valueText(src, it) } ?: return text to at
     return unparen(set.text) to set.start
 }
 
