@@ -8,8 +8,8 @@ other way too: the page sends its signals, and your server reads them.
 
 ## Where they come from
 
-Every request Datastar sends carries the page's signals as JSON. For a `GET` they go in the URL,
-and for a `POST` they go in the body. You do not have to care which: one call reads them either
+Every request Datastar sends carries the page's signals as JSON. For a `GET` or a `DELETE` they
+go in the URL, and for the other methods they go in the body. You do not have to care which: one call reads them either
 way.
 
 To fill a signal from the page, bind it to an input with `data-bind`:
@@ -73,9 +73,10 @@ What happens:
 - An empty title puts a message in `#quest-error`.
 - Any other title is added to the list, and the message is cleared.
 
-There are readers for the other types too: `int`, `long`, `double` and `boolean`. For a value
-inside an object, use `obj("address")?.string("city")`. [SDK calls](/sdk-calls/#readsignals)
-lists them all.
+There are readers for the other types too: `int`, `long`, `double`, `decimal` (a `BigDecimal`)
+and `boolean`, and `obj` and `array` for an object or a list. For a value inside an object, use
+`obj("address")?.string("city")`, or `path("address", "city")` for the raw JSON value. `has("title")`
+tells you whether the page sent the signal at all, even as `null`.
 
 ## Patching signals back
 
@@ -163,9 +164,13 @@ alone. The kotlinx.html DSL picks the right form for you.
 ## The size limit
 
 Signals larger than 1 MiB are refused with `SignalsTooLargeException`, which you answer with a
-`413`, as [Security](/security/#bounded-input) shows. Change the limit with `maxSignalsSize`: bytes for a body, characters for the query string of a
-`GET`:
+`413`, as [Security](/security/#bounded-input) shows. Change the limit with `maxSignalsSize`, in
+bytes for a body:
 
 ```kotlin sample=statements
 val streamlord = Streamlord(maxSignalsSize = 4096)
 ```
+
+Signals in the URL of a `GET` or a `DELETE` hit the server's own limit on the request line long
+before that: about 4 KiB on Netty, 8 KiB on CIO, Tomcat and Jetty. The server answers `400`, `414`
+or `431`, which Datastar does not retry by default. Send large signals with `@post`.

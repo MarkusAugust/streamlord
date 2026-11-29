@@ -38,6 +38,9 @@ In the kotlinx.html DSL you need none of this. `p { +name }` escapes the text to
 your engine escapes it, as long as you never put the value inside a Datastar expression, as
 [Write markup](/markup/#a-template) shows.
 
+One thing nothing escapes: `signal()` and `set()` write a signal name into the expression as it
+stands, so a name taken from a request becomes code. Name your signals in your own code.
+
 ## Where escaping is not enough
 
 In some places the browser does not show a value, it runs it. Escaping cannot help there, so
@@ -45,10 +48,10 @@ In some places the browser does not show a value, it runs it. Escaping cannot he
 
 | Where the value lands | What `interpolate` does |
 |---|---|
-| Element text, a quoted ordinary attribute such as `title`, a `<textarea>` | Escapes it |
+| Element text, a quoted ordinary attribute such as `title`, a `<textarea>`, and the Datastar attributes Datastar reads as they stand: `data-nonce`, `data-preserve-attr`, `data-ignore`, `data-ignore-morph` | Escapes it |
 | A link such as `href` or `src` | Escapes it, and throws unless the link is relative or starts with `http`, `https`, `mailto` or `tel` |
 | A link that loads code, such as `<script src>` | Throws, unless the markup before it fixes the site, such as `https://cdn.example/` |
-| `style`, or a Datastar attribute such as `data-text` | Throws, unless it is a number (or a boolean, in a Datastar attribute) |
+| `style`, or a Datastar attribute that runs an expression or names a signal, such as `data-text` or `data-bind` | Throws, unless it is a number (or a boolean, in a Datastar attribute) |
 | `onclick` and other event handlers, `<script>`, `<style>`, a tag or attribute name, a value in an attribute without quotes | Throws |
 
 A Kotlin number, such as an `Int`, is written as it is everywhere: `+` on a number is Kotlin's own

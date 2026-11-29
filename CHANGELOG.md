@@ -89,6 +89,9 @@ refuses a repeated attribute, and the analysis API changed. Read Breaking change
   It replaces the helper [Testing](https://streamlord.sobernetics.no/testing/#test-a-route) gave to
   copy.
 - Docs: the documentation is rewritten in teaching order, 21 pages where there were 30.
+- Docs: Signals, Ktor, Values from outside and Editors and CI are corrected where the rewrite made
+  them wrong, and Security, Spring, Production, SDK calls and Write markup get back the security
+  rules it dropped.
 
 ### The analysis
 
