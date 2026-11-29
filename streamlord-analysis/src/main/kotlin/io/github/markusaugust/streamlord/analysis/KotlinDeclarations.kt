@@ -539,7 +539,7 @@ private const val NAME = """[\p{L}_][\p{L}\p{Nd}_]*"""
 private const val TYPE = """(?:[\p{L}_][\p{L}\p{Nd}_.]*|`[^`\n]+`)(?:\.(?:[\p{L}_][\p{L}\p{Nd}_]*|`[^`\n]+`))*\??"""
 private val VAL_AFTER =
     regex(
-        """\s*((?:$NAME\s*\.\s*)*)($NAME)(?:\s*:\s*($TYPE))?""" +
+        """\s*((?:$NAME\s*\.\s*)*)($NAME|`[^`\n]+`)(?:\s*:\s*($TYPE))?""" +
             """(?:\s*=\s*(-?\d[\d_]*(?:\.\d+)?(?:[uU][lL]?|[LlFfDd])?|true|false)$VALUE_END)?""",
     )
 private val DESTRUCTURED = regex("""\s*\(([^()]*)\)""")
@@ -2104,7 +2104,7 @@ private fun declarations(
                 initialised?.html = html
                 val d =
                     add(
-                        m.groupValues[2],
+                        m.groupValues[2].removeSurrounding("`"),
                         Declaration(
                             at,
                             scopeStart(at),

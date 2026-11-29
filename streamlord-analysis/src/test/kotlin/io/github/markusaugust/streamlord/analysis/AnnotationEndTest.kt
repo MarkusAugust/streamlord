@@ -2,6 +2,7 @@ package io.github.markusaugust.streamlord.analysis
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** An annotation is read to its end once for the file, as Kotlin reads it, by every reader of it. */
 class AnnotationEndTest {
@@ -81,6 +82,16 @@ class AnnotationEndTest {
                     .flatMap { it.edits }
                     .filter { "import" in it.text }
             assertEquals(listOf(header.length), imports.map { it.start }.distinct(), header)
+        }
+    }
+
+    @Test
+    fun `an @file target being typed above a comment and a modifier leaves the modifier's declaration whole`() {
+        for (header in listOf("@file:\n// c\nprivate", "@file:/* c */\nprivate")) {
+            val src = "$header fun f(s: String) = \"<p>\$s</p>\"\n"
+            val fix = Analyzer().analyzeKotlin(src).flatMap { it.fixes }.first { it.title.startsWith("Mark the values") }
+            val applied = fix.apply(src)
+            assertTrue("private fun f(" in applied && applied.indexOf("import") < applied.indexOf("private"), applied)
         }
     }
 
