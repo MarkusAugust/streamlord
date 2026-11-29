@@ -457,15 +457,6 @@ All notable changes to Streamlord are recorded here. The format follows
   after `do { } // once more.` or `try { } // tried.` is now read as the loop's end or the handler
   it is, and `interpolate { }` under `// have fun` is read as the call it is, where it was taken
   for a function declared by the name.
-- A call of one of the DSL's short helpers, such as `set`, `toggle` or `signal`, that Kotlin
-  resolves to a function of the file is read as that function's in VS Code: it defines and reads no
-  signal. That
-  is a function of the class the call is in or a local one before it, or one of the file's top
-  level where the helper comes only from the star import, each where it takes the call's arguments.
-  An explicit import of the helper beats a function of the file's top level, and an extension or
-  a local function elsewhere is no match, as in Kotlin. A helper written into markup is judged by
-  the same rule, so `${signal(q)}` with the helper imported by name is warned of as the String it
-  is, where it was hinted as the file's function (#333).
 
 ### Editors
 

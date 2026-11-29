@@ -11206,22 +11206,6 @@ expression-syntax 197-198 error: Datastar expression: Unexpected end of input
 == corpus/kotlin-expression-helpers.json: without the DSL the helpers and the options are somebody else's
 == corpus/kotlin-helper-values.json: a helper call with a String argument is that String: signal(q) in data-text
 unsafe-interpolation 94-106 warning: Kotlin writes ${signal(q)} into data-text, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in.
-== corpus/kotlin-helper-values.json: a helper imported by name is the DSL's, whatever function of that name the file declares: signal(q) is that String
-unescaped-interpolation 158-170 warning: Kotlin writes ${signal(q)} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). Marking the values is not offered here: it would escape this value, which may be markup you built.
-  fix "Mark ${signal(q)} as markup" 158-170 "${Trusted(signal(q))}" (not preferred)
-    edit 100-100 "\nimport io.github.markusaugust.streamlord.core.domain.Trusted"
-== corpus/kotlin-helper-values.json: a helper the file declares only as an extension is the DSL's where the call has no receiver: signal(q) is that String
-unescaped-interpolation 119-131 warning: Kotlin writes ${signal(q)} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). Marking the values is not offered here: it would escape this value, which may be markup you built.
-  fix "Mark ${signal(q)} as markup" 119-131 "${Trusted(signal(q))}" (not preferred)
-    edit 47-47 "\nimport io.github.markusaugust.streamlord.core.domain.Trusted"
-== corpus/kotlin-helper-values.json: a helper the file declares only inside another function is the DSL's outside it: signal(q) is that String
-unescaped-interpolation 121-133 warning: Kotlin writes ${signal(q)} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). Marking the values is not offered here: it would escape this value, which may be markup you built.
-  fix "Mark ${signal(q)} as markup" 121-133 "${Trusted(signal(q))}" (not preferred)
-    edit 47-47 "\nimport io.github.markusaugust.streamlord.core.domain.Trusted"
-== corpus/kotlin-helper-values.json: a helper the file declares for other arguments is the DSL's: signal(q) is that String
-unescaped-interpolation 113-125 warning: Kotlin writes ${signal(q)} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...). Marking the values is not offered here: it would escape this value, which may be markup you built.
-  fix "Mark ${signal(q)} as markup" 113-125 "${Trusted(signal(q))}" (not preferred)
-    edit 47-47 "\nimport io.github.markusaugust.streamlord.core.domain.Trusted"
 == corpus/kotlin-helper-values.json: a helper call with a literal argument is the author's own
 == corpus/kotlin-helper-values.json: statements(q) in an expression is a String
 unsafe-interpolation 97-113 warning: Kotlin writes ${statements(q)} into data-on, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in.

@@ -558,7 +558,7 @@ private class Asked(
         return collectSignalDefinitions(
             text,
             source.language,
-            foreign,
+            { name, _ -> name in foreign },
             if (kotlin) analyzer.lex(text) else null,
             source.prefix,
         )

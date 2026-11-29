@@ -357,7 +357,7 @@ internal fun markupTypeShadowed(
 }
 
 /** What each import of [src] names, without its keyword, its backticks or a closing `;`. */
-internal fun importTargets(
+private fun importTargets(
     src: String,
     code: BooleanArray,
 ): List<String> =

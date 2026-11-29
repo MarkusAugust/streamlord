@@ -364,8 +364,7 @@ private fun helperArguments(
     // What the editor found the call to mean is taken over what the file declares by that name.
     val found = editor?.answer(t)
     val foreign =
-        found?.declaration?.let { !HTML_DSL_PACKAGE.containsMatchIn(it) }
-            ?: (found?.declaredAt != null || callsOwnFunction(src, name, at, t, 0))
+        found?.declaration?.let { !HTML_DSL_PACKAGE.containsMatchIn(it) } ?: (found?.declaredAt != null || callsFileFunction(src, name, at))
     if (foreign) return null
     // `post("/save") { openWhenHidden = true }`: each option the lambda sets is given as an argument is.
     val options = lastCall(t)?.takeIf { it.receiver == null && it.name == name }?.lambda

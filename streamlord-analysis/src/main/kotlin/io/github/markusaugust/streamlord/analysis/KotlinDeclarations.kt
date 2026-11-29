@@ -415,9 +415,7 @@ internal class FileFacts(
  * whether it is marked `@Language("HTML")`, the type it is declared to return, and where each value it can give is
  * written: its expression, or what each `return` of its block gives. One that has no body the text shows, returns to a
  * label, or that another may stand in for ([overridable]), shows none of the three, and one that takes markup by a
- * marked parameter no values: what is handed to it is written as it is, and nothing judges it there. Of a local one, [seen]
- * is where a call can mean it, from its parameters to the end of its block; [plain] says its head shows no receiver, and
- * [parameters] holds each parameter as written.
+ * marked parameter no values: what is handed to it is written as it is, and nothing judges it there.
  */
 internal class FunctionDeclaration(
     val owner: IntRange?,
@@ -427,9 +425,6 @@ internal class FunctionDeclaration(
     val marked: Boolean,
     val type: String?,
     val values: List<Span>,
-    val seen: IntRange? = null,
-    val plain: Boolean = false,
-    val parameters: List<String> = emptyList(),
 )
 
 @Volatile
@@ -1052,10 +1047,8 @@ private class ScopeFrame(
     /** Whether what this frame declares is out of other files' sight: a private class's body, or a local one's. */
     var hidden = false
 
-    /** For a function's parameters: the class body it is declared in, or the block a local one is, and whether its head shows no receiver. */
+    /** For a function's parameters: the class body it is declared in. */
     var owner: ScopeFrame? = null
-    var block: ScopeFrame? = null
-    var plain = false
 
     /** Just past the bracket that closes the frame, once it has. */
     var closeAt = -1
@@ -1720,10 +1713,8 @@ private fun functionAt(
     val type = body?.takeIf { it.start - close < 1_000 }?.let { returnType(src, types, close + 1, it.start - 1) }
     val results = if (body != null && src[body.start - 1] == '{') g.returns else listOfNotNull(body)
     val values = if (type == null || html.isNotEmpty()) emptyList() else results
-    val seen = g.block?.let { g.open until (if (it.closeAt < 0) src.length else it.closeAt) }
-    val parameters = (listOf(g.open) + g.commas + close).zipWithNext { a, b -> src.substring(a + 1, b).trim() }.filter { it.isNotEmpty() }
-    val marked = type != null && g.funModifiers and HTML != 0
-    return name to FunctionDeclaration(owner, html, g.open, g.local, marked, type?.ifEmpty { null }, values, seen, g.plain, parameters)
+    return name to
+        FunctionDeclaration(owner, html, g.open, g.local, type != null && g.funModifiers and HTML != 0, type?.ifEmpty { null }, values)
 }
 
 /**
@@ -2333,8 +2324,6 @@ private fun declarations(
                 g.own = head != null && head.groupValues[1] !in STATEMENT_WORDS
                 g.owner = f.takeIf { it.kind == "class" }
                 g.local = f.kind != "class" && f.kind != "top"
-                g.block = f.takeIf { g.local }
-                g.plain = g.own && '.' !in head!!.value
                 g.funModifiers = f.funModifiers
                 g.name = f.word
                 f.fn = false
@@ -2605,49 +2594,12 @@ internal fun functionsNamed(
     return members.filter { it.owner!!.last - it.owner.first == innermost }
 }
 
-/**
- * Whether the call of [name] at [at], written at [from] of [text], means a function of the file and not the DSL's helper
- * of that name, by Kotlin's rules as far as the text shows: a local one in sight or a member of a class the call is in
- * before any import, one of the top level before the helper's star import but not before its import by name. Each only
- * where its head shows no receiver and it takes the call's arguments.
- */
-internal fun callsOwnFunction(
+/** Whether a call of [name] without a receiver at [at] may mean a function of the file: one of the top level, of a class the call is in, or declared inside another. */
+internal fun callsFileFunction(
     src: String,
     name: String,
     at: Int,
-    text: String = src,
-    from: Int = at,
-): Boolean {
-    // The file's declarations are read only where a `fun` may name it: reading them costs more than reading the call.
-    val funs = generateSequence(src.indexOf("fun ").takeIf { it >= 0 }) { src.indexOf("fun ", it + 4).takeIf { k -> k >= 0 } }
-    if (funs.none { src.substring(it, minOf(src.length, it + FUN_HEAD_LENGTH)).substringBefore('(').endsWith(name) }) return false
-    val all = fileFacts(src).functions[name] ?: return false
-    val open = (from + name.length until text.length).firstOrNull { !text[it].isWhitespace() } ?: return false
-    val call = (if (text[open] == '(') parseArgs(text, open) else null) ?: return false
-    val imported = "$HTML_PACKAGE.$name" in importTargets(src, fileFacts(src).code)
-    return all.any { f ->
-        val inSight = f.seen?.let { at in it } ?: f.owner?.let { at in it } ?: (!f.local && !imported)
-        inSight && f.plain && takes(f.parameters, call)
-    }
-}
-
-private val NOT_STRINGS = setOf("Int", "Long", "Short", "Byte", "Double", "Float", "Boolean", "Char")
-
-/** Whether [parameters] take the arguments of [call]: as many as it gives, by the names it gives, a string literal where its type may hold one. */
-private fun takes(
-    parameters: List<String>,
-    call: ParsedArgs,
-): Boolean {
-    val read = parameters.map { p -> PARAMETER.find(p)?.let { p to it } ?: return false }
-    val vararg = read.any { "vararg" in it.second.groupValues[1] }
-    val required = read.count { (p, m) -> "vararg" !in m.groupValues[1] && '=' !in p.substring(m.range.last + 1) }
-    val given = call.args.size + if (call.trailingLambda) 1 else 0
-    if (given < required || (!vararg && given > read.size)) return false
-    return call.args.withIndex().all { (k, a) ->
-        val m = (if (a.named == null) read.getOrNull(k) else read.find { it.second.groupValues[2] == a.named })?.second
-        if (m == null) vararg && a.named == null else a.string == null || m.groupValues[3].removeSuffix("?") !in NOT_STRINGS
-    }
-}
+): Boolean = fileFacts(src).functions[name].orEmpty().any { f -> f.local || f.owner?.let { at in it } != false }
 
 /** The value [src] writes in [at], each comment in it left out, or null where that is nothing. */
 internal fun valueText(

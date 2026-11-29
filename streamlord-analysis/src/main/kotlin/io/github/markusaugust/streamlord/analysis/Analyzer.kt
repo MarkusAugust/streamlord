@@ -393,8 +393,7 @@ public class Analyzer(
     private fun foreignCalls(opts: Reading): (name: String, nameStart: Int) -> Boolean {
         val modules = opts.modules
         // Every call the analysis looks for is core's or the DSL's, so without core none is Streamlord's.
-        val own = ownHelpers(opts.source.text)
-        return { name, at -> !modules.core || modules.foreign(name, at) || (modules.htmlDsl == false && name in dslNames) || own(name, at) }
+        return { name, at -> !modules.core || modules.foreign(name, at) || (modules.htmlDsl == false && name in dslNames) }
     }
 
     /** `payloadExpr = ` and the other options that take an expression, set: what [expressionOptions] looks for. */
