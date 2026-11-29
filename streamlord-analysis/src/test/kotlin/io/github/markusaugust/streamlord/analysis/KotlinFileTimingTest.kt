@@ -155,7 +155,7 @@ class KotlinFileTimingTest {
 
     // Functions of one line each, the line written by [line] for the function's number, each with literals of its own
     // after it, [padding] of them, which every lookup over the whole file would go through.
-    // The sizes below fail on the JVM without an index of the file, but the last grows only about six times without that of
+    // The sizes below fail on the JVM without an index of the file, but the last grows only about five times without that of
     // markedTrustedLiteral; on JS, where each call costs more, they guard against growth only.
     private fun functions(
         padding: Int,
@@ -166,7 +166,7 @@ class KotlinFileTimingTest {
     fun `each literal is told whether it stands in a Trusted without going through every Trusted and block of the file`() {
         grows(
             "functions with a block and Trusted calls each",
-            64,
+            96,
             functions(0) {
                 "fun f$it(x: String) = interpolate { \"<p>\${+x}</p>\" } + Trusted(\"<p>\$x</p>\").text + listOf(" +
                     "Trusted(\"a\"), ".repeat(16) + ")"
@@ -187,7 +187,7 @@ class KotlinFileTimingTest {
     fun `each Trusted handed to a placeholder call in a block finds its literal without going through the file`() {
         grows(
             "functions with a marked Trusted handed to a placeholder call in a block each",
-            64,
+            96,
             functions(64) { "fun f$it(x: String) = interpolate { \"<p>\${interpolate(\"<i>%s</i>\", Trusted(\"<b>\${+x}</b>\"))}</p>\" }" },
         )
     }
