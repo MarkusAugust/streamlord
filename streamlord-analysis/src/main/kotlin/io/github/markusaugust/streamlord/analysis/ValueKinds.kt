@@ -800,6 +800,10 @@ internal fun markupValue(
         val judged = sum.firstOrNull { QUOTE_OPENING.containsMatchIn(it.trimStart()) }?.let { htmlLiteral(it.trim()) } == true
         return markup.any { it } && (judged || sum.indices.all { markup[it] || plainString(sum[it].trim()) })
     }
+    // `"${ rows.joinToString("") }"`: a literal is markup where each of its templates is, as a sum of them is.
+    stringLiteral(t)?.interpolations?.takeIf { it.isNotEmpty() }?.let { ips ->
+        return ips.map { markupValue(src, it.text, at, depth, sdk, editor) }.all { it }
+    }
     // A literal is what it says, and an editor is asked nothing of it.
     val asked = editor.takeUnless { QUOTE_OPENING.containsMatchIn(t.trimStart()) }
     val told = asked?.fact(t)
