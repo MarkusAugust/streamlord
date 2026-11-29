@@ -1240,7 +1240,7 @@ private fun Analyzer.lostMarks(
     if (whole != null) {
         marks += arg.start until arg.end to whole
     } else {
-        val literal = arg.string ?: nested(src).firstOrNull { it.start == arg.start && it.end == arg.end }
+        val literal = arg.string ?: literalAt(src, arg.start)?.takeIf { it.end == arg.end }
         for (ip in literal?.interpolations.orEmpty()) {
             if (markedValue(ip) == null) continue
             val code = codeSpan(src, ip, ip.text.trim()) ?: continue

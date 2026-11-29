@@ -123,9 +123,10 @@ class KotlinFileTimingTest {
     fun `each literal of a block is told whether it stands in a marked value without going through every literal of the file`() {
         grows(
             "functions with a block of literals each",
-            250,
+            125,
             withInterpolate { n ->
-                (0 until n).joinToString("\n") { "fun f$it(x: String) = interpolate { val a = \"a\"; val b = \"b\"; \"<p>\${+x}</p>\" }" }
+                val vals = "val a = \"a\"; val b = \"b\"; val c = \"c\"; val d = \"d\""
+                (0 until n).joinToString("\n") { "fun f$it(x: String) = interpolate { $vals; \"<p>\${+x}</p>\" }" }
             },
         )
     }
