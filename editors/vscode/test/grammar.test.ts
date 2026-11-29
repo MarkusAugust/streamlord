@@ -500,7 +500,7 @@ describe("html injection grammar", () => {
     const long = await tokenLines("source.kotlin", ['val h = """<ul>', "  <li>a</li>", '</ul>"""', "val after = 1"]);
     assert.ok(html(long[1]!) && html(long[2]!), "the lines of a raw literal");
     assert.ok(!html(long[3]!), "and the line after it");
-    // A template is passed whole with what it holds: a raw string, a char that is a quote, strings in braces three deep.
+    // A template is passed whole with what it holds: a raw string, a char of any kind, a comment, a string's own templates, braces four deep.
     for (const whole of [
       `val a = """<ul>\${items.joinToString("") { """<li class="a">\$it</li>""" }}</ul>""" + tail`,
       `val b = "<p>\${a.map { b -> b.map { c -> c.let { "x" } } }}</p>" + tail`,
@@ -509,6 +509,13 @@ describe("html injection grammar", () => {
       `val e = "<p>\${a /* it's "quoted" */}</p>" + tail`,
       `val f = "<p>\${g('\\u0041', "x")}</p>" + tail`,
       `val g = "<p>\${h('\\"', "", """""", "x")}</p>" + tail`,
+      `val i = "<p>\${s.split('{').joinToString("")}</p>" + tail`,
+      `val j = "<p>\${a /* " */}</p>" + tail`,
+      `val k = "<p>\${a.map { b -> b.map { c -> c.let { d -> d.let { "x" } } } }}</p>" + tail`,
+      `val l = "<p>\${items.joinToString("") { "<li>\${t("don't")}</li>" }}</p>" + tail`,
+      `val m = "<p>\${f("\${h("*/*")}")}</p>" + tail`,
+      `val n = "<p>\${f("\${g('"')}")}</p>" + tail`,
+      `val o = "<p>\${a /* /* " */ " */}</p>" + tail`,
     ]) {
       const t = await tokenLines("source.kotlin", [whole, "val after = 1"]);
       assert.match(t[0]!.filter((x) => x.text.includes("</")).map((x) => x.scopes.join(" ")).pop() ?? "", /html/, `${whole}: the closing tag is HTML`);
@@ -956,6 +963,8 @@ describe("what is not Datastar's", () => {
     assertGrowsLinearly("templates after a quote that never closes", 20, (n) => `// writes "<p>${"\${a} ".repeat(n)}`, kotlin);
     assertGrowsLinearly("raw strings in a template that never closes", 10, (n) => `val h = """<ul>\${f(${'"""x""", '.repeat(n)}`, kotlin);
     assertGrowsLinearly("empty raw strings in a template that never closes", 10, (n) => `val h = "<ul>\${f(${'"""""", '.repeat(n)}1)</ul>"`, kotlin);
+    assertGrowsLinearly("chars that are quotes in a template that never closes", 20, (n) => `val h = "<p>\${${"'\"'".repeat(n)}`, kotlin);
+    assertGrowsLinearly("templates in a string in a template that never closes", 20, (n) => `val h = "<p>\${f("${"\${x}".repeat(n)}`, kotlin);
   });
 
   it("reads a long line of DSL calls in time that grows with it", async () => {

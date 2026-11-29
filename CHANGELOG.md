@@ -538,6 +538,11 @@ All notable changes to Streamlord are recorded here. The format follows
   after were coloured as attributes, a comment or JavaScript until something closed them. A literal
   that ends on its line now ends its HTML or JavaScript with it, and is coloured inside its quotes
   as before. A raw literal that goes on past its line is read as it was.
+- VS Code reads a template in a Kotlin literal past a char, a comment and braces four deep:
+  `"<p>${s.split('{').joinToString("")}</p>"`, `"<p>${a /* " */}</p>"` and a string in four
+  nested lambdas ended the literal at a quote inside the template, and the line after was coloured
+  as a string. A template that never closes and holds many `'"'` no longer slows the editor with
+  each one (#326).
 - IntelliJ's Stream Inspector looks the same at every zoom of the IDE. The text of an event, the
   signal store, the variables and the fields grew by the zoom twice, three times their size at
   175 %, and an event's name and a comment line kept the size they had when they came; all now
