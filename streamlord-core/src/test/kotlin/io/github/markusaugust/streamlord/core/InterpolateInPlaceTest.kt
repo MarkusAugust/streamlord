@@ -562,6 +562,28 @@ class InterpolateInPlaceTest {
     }
 
     @Test
+    fun `a refusal names the value by the markup written before its mark, which the reader wrote, and not by a count`() {
+        val name = "Gorvek"
+        val onclick = assertFailsWith<UnsafeInterpolationException> { interpolate { """<a onclick="greet('${+name}')">x</a>""" } }
+        assertEquals(
+            "The value marked after `<a onclick=\"greet('` would land inside onclick, which the browser runs, so escaping it",
+            onclick.message?.substringBefore(" would not"),
+        )
+        // Long markup is cut to its end, and the lines it runs over are read as one.
+        val script =
+            assertFailsWith<UnsafeInterpolationException> { interpolate { "<p>a long first line</p>\n<script>\n    ${+name}</script>" } }
+        assertEquals("The value marked after `...first line</p> <script>` would land", script.message?.substringBefore(" inside"))
+        // A mark with no markup before it, first or straight after another, is named by its place among the marks.
+        val bare = assertFailsWith<UnsafeInterpolationException> { interpolate { "${+"a"}${+Trusted("<i x=")}${+name}>" } }
+        assertEquals("The value marked by + number 3 in the markup would land", bare.message?.substringBefore(" in the markup's"))
+        val url = assertFailsWith<UnsafeInterpolationException> { interpolate { """<script src="${+name}"></script>""" } }
+        assertEquals("The value marked after `<script src=\"` would land in src", url.message?.substringBefore(", a URL"))
+        // The placeholder form names it by its argument.
+        val placed = assertFailsWith<UnsafeInterpolationException> { interpolate("""<a onclick="greet('%s')">x</a>""", name) }
+        assertEquals("Value 0 would land inside onclick", placed.message?.substringBefore(", which"))
+    }
+
+    @Test
     fun `an aliased bundle's attributes are refused with its prefixes`() {
         assertFailsWith<UnsafeInterpolationException> { interpolate(listOf("data-x-")) { """<p data-x-text="${+"name"}"></p>""" } }
         assertEquals("""<p data-x-text="name"></p>""", interpolate { """<p data-x-text="${+"name"}"></p>""" }.text)
