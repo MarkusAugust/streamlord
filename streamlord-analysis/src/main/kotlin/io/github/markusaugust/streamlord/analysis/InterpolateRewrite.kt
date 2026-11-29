@@ -391,9 +391,9 @@ private fun shadowedInFile(
     val declaration = regex("""\b(?:fun|class|object|interface|typealias)\s+(?:<[^>]*>\s*)?(`?)${Regex.escape(name)}\1(?![\p{L}\p{Nd}_])""")
     for (m in declaration.findAll(src)) {
         if (!code[m.range.first]) continue
-        // An extension's receiver, `fun String.then()` or `fun List<T>?.x()`, declares no type of its name.
-        val past = typeArgumentsAt(src, types, m.range.last + 1)?.let { it.last + 1 } ?: (m.range.last + 1)
-        if (RECEIVER_DOT.matchAt(src, past) != null) continue
+        // An extension's receiver, `fun String.then()` or `fun Html?.x()`, declares no type of its name. One with type
+        // arguments, `fun <T> Html<T>.x()`, is of another type than core's, which takes none.
+        if (typeArgumentsAt(src, types, m.range.last + 1) == null && RECEIVER_DOT.matchAt(src, m.range.last + 1) != null) continue
         var depth = 0
         for (i in 0 until m.range.first) {
             if (!code[i]) continue
