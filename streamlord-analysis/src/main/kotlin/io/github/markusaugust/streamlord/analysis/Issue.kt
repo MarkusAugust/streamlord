@@ -103,6 +103,7 @@ public enum class IssueCode(
     UNSAFE_INTERPOLATION("unsafe-interpolation"),
     INTERPOLATE_TEMPLATE("interpolate-template"),
     INTERPOLATE_PLACEHOLDERS("interpolate-placeholders"),
+    TRUSTED_OUTSIDE_TEXT("trusted-outside-text"),
     EXPRESSION_SYNTAX("expression-syntax"),
     EMPTY_EXPRESSION("empty-expression"),
     ONE_VALUE("one-value"),

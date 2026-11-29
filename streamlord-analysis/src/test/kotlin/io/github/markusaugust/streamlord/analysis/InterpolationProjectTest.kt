@@ -21,6 +21,7 @@ class InterpolationProjectTest {
             IssueCode.UNSAFE_INTERPOLATION,
             IssueCode.INTERPOLATE_TEMPLATE,
             IssueCode.INTERPOLATE_PLACEHOLDERS,
+            IssueCode.TRUSTED_OUTSIDE_TEXT,
         )
 
     private fun line(

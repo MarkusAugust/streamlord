@@ -248,6 +248,7 @@ internal fun topicOf(code: IssueCode): Topic =
         IssueCode.UNSAFE_INTERPOLATION,
         IssueCode.INTERPOLATE_TEMPLATE,
         IssueCode.INTERPOLATE_PLACEHOLDERS,
+        IssueCode.TRUSTED_OUTSIDE_TEXT,
         -> Topic.INTERPOLATION
 
         IssueCode.EXPRESSION_SYNTAX,

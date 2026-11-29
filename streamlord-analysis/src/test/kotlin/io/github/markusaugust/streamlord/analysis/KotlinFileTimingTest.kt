@@ -23,6 +23,24 @@ class KotlinFileTimingTest {
     ) = assertGrowsLinearly(what, size, src) { analyzer.analyzeKotlin(it) }
 
     @Test
+    fun `each Trusted of what a lambda or a loop is given finds the lambda or the loop without reading the file before it again`() {
+        grows(
+            "Trusted of a lambda's value",
+            250,
+            file {
+                "fun f$it(names: List<String>) = names.map { interpolate(\"<li>%s</li>\", Trusted(it)) }"
+            },
+        )
+        grows(
+            "Trusted of a loop's value",
+            250,
+            file {
+                "fun f$it(ns: List<String>) { for (x in ns) println(interpolate(\"<li>%s</li>\", Trusted(x))) }"
+            },
+        )
+    }
+
+    @Test
     fun `each dataSignals call is read with the declarations before it, which are read once`() {
         grows("dataSignals calls", 20, file { "fun f$it() = div { val s$it = Form(); dataSignals(codec.toJsonValue(s$it)) }" })
     }

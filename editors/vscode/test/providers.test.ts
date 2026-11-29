@@ -489,19 +489,20 @@ describe("code action provider", () => {
   const REWRITE = "Mark the values with + in interpolate { }";
   const ESCAPES = `${REWRITE}, which escapes the values`;
 
-  it("offers the rewrite from each value and leaves one call with the style's value as Trusted", () => {
+  it("offers the rewrite from each value and leaves the style's value as it was", () => {
     const css = "${pageStyle.orEmpty()}";
     const values = ["${k.pageId}", css, "${k.sectionId}", "$mainHtml", "${k.streamId}"] as const;
     const text = `${head}${widget(...values)}\n`;
-    const marked = widget("${+k.pageId}", "${+Trusted(pageStyle.orEmpty())}", "${+k.sectionId}", "${+mainHtml}", "${+k.streamId}");
+    const marked = widget("${+k.pageId}", css, "${+k.sectionId}", "${+mainHtml}", "${+k.streamId}");
     const rewritten = `${head}interpolate { ${marked} }.text\n`;
-    // One edit, one title, from whichever value it is offered.
-    const title = `Mark the values with + in interpolate { }, with ${css} as Trusted(...)`;
+    // One edit, one title, from whichever value it is offered: the value in the style keeps its warning, which offers no
+    // fix, so there the rewrite is the refactoring.
     for (const value of values) {
       const { actions, applied } = actionsAt(text, text.indexOf(value) + 1);
       // The diagnostic's quick fix is the rewrite there, so no refactoring stands beside it.
       const rewrites = actions.filter((a) => a.title.startsWith(REWRITE));
-      assert.deepEqual(rewrites.map((a) => [a.title, a.kind?.value]), [[title, "quickfix"]], value);
+      const kind = value === css ? "refactor.rewrite" : "quickfix";
+      assert.deepEqual(rewrites.map((a) => [a.title, a.kind?.value]), [[ESCAPES, kind]], value);
       assert.equal(applied(rewrites[0] as CodeAction), rewritten, value);
     }
   });
@@ -509,7 +510,8 @@ describe("code action provider", () => {
   it("offers marking the values with + first on each value of the widget, and the mark first on a value left unmarked in a block", () => {
     const values = ["${k.pageId}", "${pageStyle.orEmpty()}", "${k.sectionId}", "$mainHtml", "${k.streamId}"] as const;
     const text = `${head}${widget(...values)}\n`;
-    for (const value of values) {
+    // The value in the style keeps its warning, which offers no fix of its own.
+    for (const value of values.filter((v) => v !== "${pageStyle.orEmpty()}")) {
       const { actions } = actionsAt(text, text.indexOf(value) + 1);
       assert.ok(actions[0]?.title.startsWith(REWRITE), `${value}: ${actions.map((a) => a.title).join(" | ")}`);
     }

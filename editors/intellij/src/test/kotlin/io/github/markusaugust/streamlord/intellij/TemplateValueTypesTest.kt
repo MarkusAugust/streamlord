@@ -101,7 +101,68 @@ class TemplateValueTypesTest : StreamlordTestCase() {
         assertEquals(emptyList<String>(), seen)
     }
 
-    fun `test no Trusted is offered for a collection, which a template writes in brackets`() {
+    fun `test a property every entry of an enum gives a literal is the author's own in a style, from another file too`() {
+        myFixture.addFileToProject("Colors.kt", "package colors\nenum class Color(val css: String) { RED(\"#f00\"), BLUE(\"#00f\") }")
+        myFixture.addFileToProject(
+            "Shades.kt",
+            "package colors\nenum class Shade(val css: String) { DARK(\"#000\"), OWN(System.getenv(\"SHADE\")) }",
+        )
+        // An entry that calls a secondary constructor gives the primary one what that constructor works out.
+        myFixture.addFileToProject(
+            "Tones.kt",
+            "package colors\nenum class Tone(val css: String) {\n    LIGHT(\"#fff\"), OWN(\"TONE\", 1);\n" +
+                "    constructor(key: String, n: Int) : this(System.getProperty(key) ?: \"\")\n}",
+        )
+        myFixture.configureByText(
+            "Page.kt",
+            "import colors.Color\nimport colors.Shade\nimport colors.Tone\n\n" +
+                "fun page(c: Color, s: Shade, t: Tone) = \"<style>p { color: \${c.css} } b { color: \${s.css} } i { color: \${t.css} }</style>\"\n",
+        )
+        val seen =
+            myFixture
+                .doHighlighting()
+                .filter { it.inspectionToolId == "KotlinInterpolationInspection" }
+                .map { "${it.text} ${severity(it.severity)}" }
+        // An entry that gives anything but a literal leaves the property a String like any other.
+        assertEquals(listOf("\${s.css} warning", "\${t.css} warning"), seen)
+    }
+
+    fun `test a nullable number marked in a tag name is an error unless Kotlin knows it is not null`() {
+        myFixture.configureByText(
+            "Heading.kt",
+            "import io.github.markusaugust.streamlord.core.domain.interpolate\n\n" +
+                "fun open(n: Int?) = interpolate { \"<h\${+n}>x</h1>\" }\n" +
+                "fun checked(n: Int?) = if (n != null) interpolate { \"<h\${+n}>x</h1>\" }.text else \"\"\n",
+        )
+        val seen =
+            myFixture
+                .doHighlighting()
+                .filter { it.inspectionToolId == "KotlinInterpolationInspection" }
+                .map { "${it.startOffset} ${it.text} ${severity(it.severity)}" }
+        // The type the IDE resolves after the check is an Int, whose + is Kotlin's own; before it, an Int? is always a mark.
+        assertEquals(1, seen.size)
+        assertTrue(seen.toString(), seen.single().endsWith("\${+n} error"))
+    }
+
+    fun `test a nullable number checked where Kotlin does not know it is not null is an error`() {
+        myFixture.configureByText(
+            "Closed.kt",
+            "import io.github.markusaugust.streamlord.core.domain.interpolate\n\n" +
+                "fun closed(n: Int?): String {\n    if (n != null) {\n        println(n)\n    }\n" +
+                "    return interpolate { \"<h\${+n}>x</h1>\" }.text\n}\n" +
+                "fun lambda(n: Int?): String {\n    val ok = listOf(1).any { if (n != null) true else false }\n" +
+                "    return interpolate { \"<h\${+n}>x</h1>\" }.text\n}\n",
+        )
+        val seen =
+            myFixture
+                .doHighlighting()
+                .filter { it.inspectionToolId == "KotlinInterpolationInspection" }
+                .map { "${it.text} ${severity(it.severity)}" }
+        // The IDE resolves an Int? at both, which the check before does not change: no reading of the text says otherwise.
+        assertEquals(listOf("\${+n} error", "\${+n} error"), seen)
+    }
+
+    fun `test a collection in a style, which a template writes in brackets, gets no fix`() {
         myFixture.configureByText(
             "Page.kt",
             "fun f(m: Map<String, Int>, a: IntArray, s: Set<String>) = \"<style>\$m \$a \$s</style>\"",
@@ -190,18 +251,16 @@ class TemplateValueTypesTest : StreamlordTestCase() {
         }
     }
 
-    fun `test a String in element text offers the rewrite first and Trusted after it, lifted above nothing`() {
+    fun `test a String in element text offers the rewrite alone, lifted first, and never Trusted`() {
         myFixture.configureByText("Choice.kt", "fun card(name: String): String = \"<p>\$name</p>\"")
         myFixture.doHighlighting()
         val fixes =
             myFixture
                 .getAllQuickFixes()
                 .mapNotNull { QuickFixWrapper.unwrap(it) as? ReplaceTextFix }
-        assertEquals(2, fixes.size)
+        assertEquals(fixes.joinToString { it.familyName }, 1, fixes.size)
         assertTrue(fixes.joinToString { it.familyName }, fixes[0].familyName.startsWith("Mark the values with + in interpolate { }"))
         assertTrue(fixes[0] is HighPriorityAction)
-        assertTrue(fixes.joinToString { it.familyName }, fixes[1].familyName.endsWith(" as markup"))
-        assertFalse(fixes[1] is HighPriorityAction)
     }
 
     fun `test a Trusted the file does not declare gets no rewrite into an attribute, where interpolate would not escape it`() {

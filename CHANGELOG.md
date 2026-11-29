@@ -458,9 +458,53 @@ All notable changes to Streamlord are recorded here. The format follows
   after `do { } // once more.` or `try { } // tried.` is now read as the loop's end or the handler
   it is, and `interpolate { }` under `// have fun` is read as the call it is, where it was taken
   for a function declared by the name.
+- A new code, `trusted-outside-text`: `Trusted(x)` where `x` is a `String` the source names, a
+  parameter, a property, a lambda's or a loop's over Strings, or a change of one such as
+  `name.uppercase()` or `name!!`, is a warning, and where `x` is what a call gives whose body cannot
+  be seen, `markdownToHtml(md)`, a hint. `Trusted` writes `x` unescaped and unchecked wherever it
+  lands. Where interpolate would escape `x` itself, the advice is to mark it with `+`, or to pass it
+  to the placeholder form, with the fix "Drop Trusted around x", which drops its import too where
+  nothing else names it; anywhere else the advice is what that place needs, for a `val` set to
+  `Trusted(x)` and a function that gives one too, and after a scheme that runs, `javascript:`, to
+  start the URL with `/`, `#` or `https://`. A literal, a constant, markup you built,
+  `interpolate(...).text`, an `Html`'s text, a number's text, a length's and code whose values are
+  marked in the block say nothing.
+  `checkProject(strict = true)` fails on the warning; a plain `checkProject` does not, so a project
+  that vouches for markup it rendered or sanitised itself still builds (#391).
+- No fix wraps a value in `Trusted(...)` any more: "Mark … as markup" for a `String` in element
+  text, which hid the warning and wrote the text unchecked, and the rewrite of a string with a
+  value in a `<style>`, which marked that value as `Trusted(...)` and let `red;}</style><script>`
+  through. The rewrite now leaves a value in a `<style>` as it was, its warning with it, and the
+  message says that `interpolate` refuses every value marked there but a `Trusted`, which it writes
+  unchecked. A `String` in element text is told to be declared `Html` if it is markup you built. A
+  property of an enum entry that every entry gives the primary constructor as a literal,
+  `${color.css}`, is the author's own (#391).
+- In `interpolate { }`, a `Trusted` written without `+` gets no advice to mark it, since
+  `interpolate` writes it as markup marked or not. A number that may be null, marked where only
+  `Trusted` is let in, says nothing where Kotlin knows it is not null, where its `+` is Kotlin's own:
+  in the block an `if (n != null)` guards, with `&&` too, and after `if (n == null) return`,
+  `n ?: return`, `requireNotNull(n)` or `n!!` in the same block, for a `val` or a parameter. A check
+  in the other branch, in a lambda, in a block that has closed, with `||` or of another `n` does
+  not count. Unchecked it is a warning, and an error where IntelliJ resolves it and no check
+  makes it a number, or it is handed to the placeholder form. A `Boolean?` has no `+` of Kotlin's
+  own: it is an error where only `Trusted` is let in. In `style` and a `data-*` expression a value
+  that may be null throws when it is null. The end tag of `<h${+n}>…</h${+n}>` is not judged a
+  second time. A value that starts a URL is said to be escaped and refused where its scheme runs.
+  A value after a `Trusted` whose text the source does not show, in a tag or an attribute name, is
+  warned that it may land where only `Trusted` is let in. No message tells a `String`, a number or
+  a `Trusted` to be wrapped in `Trusted(...)`, and a tag or an attribute name is not told to quote
+  the attribute value. A function of the file that gives a `Trusted`, `fun badge(n) = Trusted(n)`,
+  is read as one where it is passed, where it was said to be escaped and printed as text (#391).
+- The `missing-id` fix, and every fix of the markup in an ordinary Kotlin literal, escapes the
+  quotes it writes, `patchElements("<div id=\"div\">…")`, where it wrote bare quotes that broke the
+  build; a raw literal, in a `+` chain too, takes them as they are (#391).
 
 ### Editors
 
+- Both editors show `trusted-outside-text` among the warnings of Kotlin values in HTML, offer
+  "Drop Trusted around x" where it applies, and no longer offer "Mark … as markup". IntelliJ reads
+  the type it resolves after a null check, so `${+n}` of an `Int?` checked for null says nothing,
+  and reads a property of an enum the way the text does, from another file too (#391).
 - VS Code no longer lets the colours of a Kotlin literal run on into the code after it. A literal
   whose HTML left something open, `"<lt-suggestion"`, `"<svg "`, `"<!-- note"`,
   `"<a href=\"" + url`, or whose script did, `"<script>console.log(\"x\")</script>"` and

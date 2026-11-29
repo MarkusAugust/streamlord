@@ -325,6 +325,7 @@ private val KOTLIN_OWN =
         IssueCode.UNSAFE_INTERPOLATION,
         IssueCode.INTERPOLATE_TEMPLATE,
         IssueCode.INTERPOLATE_PLACEHOLDERS,
+        IssueCode.TRUSTED_OUTSIDE_TEXT,
     )
 
 /** The words every message of a refusal of the DSL's as the page renders has. */
@@ -652,10 +653,36 @@ public class Analyzer(
             val judged = checkFreeHtmlString(whole, opts, src, hyphenated, s.start !in topLevel)
             if (judged.issues.isNotEmpty() || judged.rewrite != null) out += SiteIssues(null, whole, judged.issues, judged.rewrite)
         }
+        resiteTrusted(src, opts, facts, blocks, foreign, out)
         val ignored = dslIgnored(src, lex, foreign, opts.prefix)
         return out.mapNotNull { s ->
             val kept = s.issues.filter { !ignored(it.start) || ownIssue(it) }
             if (kept.size == s.issues.size) s else s.copy(issues = kept).takeIf { kept.isNotEmpty() || it.rewrite != null }
+        }
+    }
+
+    /**
+     * A `Trusted` of text from outside is said by the string it is a value of, where it lands, or else on its own: each issue
+     * under the call as its site, so a host that resolves calls can say the `Trusted` is not core's.
+     */
+    private fun resiteTrusted(
+        src: String,
+        opts: Reading,
+        facts: FileFacts,
+        blocks: List<InterpolateBlock>,
+        foreign: (name: String, nameStart: Int) -> Boolean,
+        out: ArrayList<SiteIssues>,
+    ) {
+        if (facts.trustedCalls.isEmpty()) return
+        val sites = facts.trustedCalls.associate { it.first.nameStart to it.first }
+        val said = out.flatMap { s -> s.issues.filter { it.code == IssueCode.TRUSTED_OUTSIDE_TEXT } }
+        val all = said + trustedOutsideText(src, opts, blocks, said.mapTo(HashSet()) { it.start })
+        if (all.isEmpty()) return
+        for (k in out.indices) out[k] = out[k].copy(issues = out[k].issues.filter { it.code != IssueCode.TRUSTED_OUTSIDE_TEXT })
+        out.removeAll { it.issues.isEmpty() && it.rewrite == null }
+        for (issue in all.distinctBy { it.start }) {
+            val site = sites[issue.start] ?: continue
+            if (!foreign(site.name, site.nameStart)) out += SiteIssues(site, null, listOf(issue))
         }
     }
 
@@ -1155,7 +1182,7 @@ public class Analyzer(
                         val inValue = f.copy(start = f.start - valueStart, end = f.end - valueStart)
                         val at = value!!.toSource(inValue.start, maxOf(inValue.end, inValue.start + 1))
                         val fixEnd = if (f.start == f.end) at.first else at.last + 1
-                        f.copy(start = at.first, end = fixEnd, text = keepDollarEscape(value, src, inValue))
+                        f.copy(start = at.first, end = fixEnd, text = keepDollarEscape(value, src, inValue.start, inValue.text))
                     }
                 }
             issues += i.copy(start = r.first, end = r.last + 1, fixes = fixes)
@@ -1400,29 +1427,45 @@ public class Analyzer(
             val r = s.toSource(i.start, i.end)
             val fixes =
                 i.fixes.map { f ->
+                    val at = s.toSource(f.start, f.start + 1).first
+                    // The markup a fix writes, as the literal it lands in writes it.
+                    val text = inLiteral(s, at, f.text)
                     if (f.start == f.end) {
-                        val at = s.toSource(f.start, f.start + 1).first
-                        f.copy(start = at, end = at)
+                        f.copy(start = at, end = at, text = text)
                     } else {
                         val fr = s.toSource(f.start, f.end)
-                        f.copy(start = fr.first, end = fr.last + 1, text = keepDollarEscape(s, src, f))
+                        f.copy(start = fr.first, end = fr.last + 1, text = keepDollarEscape(s, src, f.start, text))
                     }
                 }
             i.copy(start = r.first, end = r.last + 1, fixes = fixes)
         }
 
     /**
-     * A fix that starts on a dollar the source wrote as an escape (`\$`, `${'$'}`) must write the
-     * escape back: a bare `$` before a name would turn the signal into a Kotlin template.
+     * [text], markup a fix writes at [at] of the source, as the literal there must write it: an ordinary literal escapes a
+     * quote and a backslash, which a raw one writes as they are.
+     */
+    private fun inLiteral(
+        s: KotlinString,
+        at: Int,
+        text: String,
+    ): String {
+        val raw = s.literals.firstOrNull { at in it.contentStart..it.contentEnd }?.raw ?: s.raw
+        return if (raw) text else text.replace("\\", "\\\\").replace("\"", "\\\"")
+    }
+
+    /**
+     * [text] of a fix that starts on [start] of the markup: where the source wrote the dollar there as an escape (`\$`,
+     * `${'$'}`), the fix must write the escape back, as a bare `$` before a name would turn the signal into a Kotlin template.
      */
     private fun keepDollarEscape(
         s: KotlinString,
         src: String,
-        fix: Fix,
+        start: Int,
+        text: String,
     ): String {
-        if (s.text.getOrNull(fix.start) != '$' || !fix.text.startsWith("$")) return fix.text
-        val escape = src.substring(s.map[fix.start], s.map[fix.start + 1])
-        return if (escape.length > 1) escape + fix.text.substring(1) else fix.text
+        if (s.text.getOrNull(start) != '$' || !text.startsWith("$")) return text
+        val escape = src.substring(s.map[start], s.map[start + 1])
+        return if (escape.length > 1) escape + text.substring(1) else text
     }
 
     /** The expression a DSL call is handed: a literal, or a `+` chain that starts with one, `"@get('/x/" + id + "')"`. */
