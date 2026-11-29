@@ -250,10 +250,9 @@ All notable changes to Streamlord are recorded here. The format follows
   the stack too, in IntelliJ and in VS Code (#395).
 
 - A file of thousands of `interpolate { }` blocks, and a block that marks thousands of values, are
-  read in a time that grows with the file, and so are thousands of `Trusted` calls and of
-  placeholder calls in blocks. Each literal of a block, each marked value and each placeholder call
-  looked through every literal, `Trusted` or call of the file, and each marked value read the whole
-  block again: 16,000 small functions took 13 seconds, 6,400 values in one literal 3 (#396, #400).
+  read in a time that grows with the file, and so are thousands of `Trusted` calls and placeholder
+  calls in blocks. Each literal, marked value and placeholder call looked through the whole file,
+  and each marked value read the whole block again: 16,000 small functions took 13 seconds, 6,400 values in one literal 3 (#396, #400).
 
 - A block left open while it is typed, with a lambda in it that a block of `interpolate { }`
   stands in, and a character literal cut short at the end of the file, `"${'`, no longer make the

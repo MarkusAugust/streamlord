@@ -308,7 +308,7 @@ internal class FileFacts(
 
     // The arguments of Trusted and the blocks of interpolate, each read for the innermost around an offset.
     private val trustedAround by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        Innermost(trustedArguments.distinct().sortedBy { it.first }) { it }
+        Innermost(trustedArguments) { it }
     }
     private val interpolateAround by lazy(LazyThreadSafetyMode.PUBLICATION) { Innermost(blocks) { it.braces } }
 

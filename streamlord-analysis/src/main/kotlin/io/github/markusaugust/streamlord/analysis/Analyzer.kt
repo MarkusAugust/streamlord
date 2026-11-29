@@ -578,7 +578,7 @@ public class Analyzer(
             if (issues.isNotEmpty()) out += SiteIssues(null, o.value, issues)
         }
 
-        // The innermost block an offset is in, and the literals each block gives, read once a literal asks.
+        // The literals each block gives, read once a literal asks.
         fun innermostAt(at: Int) = innermost.around(at)
         val reached = HashMap<InterpolateBlock, Set<Int>>()
         // A literal joined to values with `+` is read as one string with a placeholder for each value.
@@ -1079,12 +1079,12 @@ public class Analyzer(
             before: Int,
         ): List<CallSite> {
             fun from(at: Int) = byOpen.binarySearch { if (it.openParen <= at) -1 else 1 }.let { -it - 1 }
-            return byOpen.subList(from(after), maxOf(from(after), from(before - 1)))
+            return byOpen.subList(from(after), from(before - 1))
         }
         val literalAround = Innermost(strings) { it.start until it.end }
         return calls.mapNotNull { site ->
             val block = blocks.around(site.nameStart) ?: return@mapNotNull null
-            val handedOn = openingIn(block.braces.first, site.nameStart).any { it !== site && site.closeParen < it.closeParen }
+            val handedOn = openingIn(block.braces.first, site.nameStart).any { site.closeParen < it.closeParen }
             val call = src.substring(site.nameStart, site.closeParen + 1)
             val format = interpolateFormat(site, src, code)?.second
             val trusted = site.positional.filter { coreCall(src, it.text, "Trusted") }.map { it.start until it.end }
@@ -1094,9 +1094,7 @@ public class Analyzer(
                 literalsIn(strings, site.openParen + 1, site.closeParen).filter { l ->
                     format?.let { l.start >= it.start && l.end <= it.end } == true ||
                         trusted.any { l.start > it.first && l.end <= it.last + 1 } ||
-                        inside.any {
-                            it !== site && it.closeParen < site.closeParen && l.start > it.openParen && l.end <= it.closeParen
-                        }
+                        inside.any { l.start > it.openParen && l.end <= it.closeParen }
                 }
             PlaceholderHtml(
                 site,
