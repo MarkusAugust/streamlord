@@ -459,7 +459,7 @@ internal val COLLECTION_TYPE =
     )
 
 /** A cast at the end of a value, `v as List<*>`, and the type it names. */
-private val CAST = regex("""\sas\??\s+([\p{L}_][\p{L}\p{Nd}_.]*)\s*(?:<.*>)?\??$""")
+internal val CAST = regex("""\sas\??\s+([\p{L}_][\p{L}\p{Nd}_.]*)\s*(?:<.*>)?\??$""")
 
 /** Whether every value a placeholder can give is the result of a call, which may be markup the author built: `${badge(user)}`. */
 internal fun callResult(value: String): Boolean = templateValues(value).all { lastCall(it.text) != null }

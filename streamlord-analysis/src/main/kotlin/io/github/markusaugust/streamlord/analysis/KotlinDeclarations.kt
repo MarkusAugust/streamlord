@@ -102,17 +102,19 @@ internal class FileFacts(
     val languageMarks: Set<Int> = emptySet(),
     /** Where the constructor's brackets and the body of each class the file declares open, by the class's name. */
     val classes: Map<String, ClassOpens> = emptyMap(),
+    /** What `this` is in each class body, function on a receiver and lambda, by where it is in sight: the class, or null. */
+    val receivers: List<Declaration> = emptyList(),
 ) {
     /**
-     * The type the class named [cls] declares its property [name] with, a `val` or `var` of its constructor or one of its
-     * body; null where none is written, or two classes of the file have that name.
+     * The property [name] the class named [cls] declares, a `val` or `var` of its constructor or one of its body; null where
+     * it declares none, or two classes of the file have that name.
      */
-    fun propertyType(
+    fun property(
         cls: String,
         name: String,
-    ): String? {
+    ): Declaration? {
         val c = classes[cls]?.takeIf { it.declared == 1 } ?: return null
-        return names[name]?.firstOrNull { it.start == c.body || (it.start == c.ctor && it.property) }?.type
+        return names[name]?.firstOrNull { it.start == c.body || (it.start == c.ctor && it.property) }
     }
 
     /**
@@ -512,8 +514,10 @@ internal fun fileFacts(
     val functions = HashMap<String, MutableList<FunctionDeclaration>>()
     val marks = HashSet<Int>()
     val classes = HashMap<String, ClassOpens>()
-    val names = declarations(src, code, comments, types, functions, marks, classes)
-    return FileFacts(src, code, comments, types, names, functions, marks, classes).also { lastFacts = it }
+    val receivers = ArrayList<Declaration>()
+    val names = declarations(src, code, comments, types, functions, marks, classes, receivers)
+    receivers.sortBy { it.start }
+    return FileFacts(src, code, comments, types, names, functions, marks, classes, receivers).also { lastFacts = it }
 }
 
 @Volatile
@@ -812,6 +816,18 @@ private fun elementName(
     all: Int,
     k: Int,
 ): String? = of?.takeIf { (_, indexed) -> if (indexed) all == 2 && k == 1 else all == 1 }?.first
+
+/** The names a lambda's parameters [parts] declare, those of a destructuring among them, in order, each with its type where written whole. */
+private fun lambdaNames(parts: List<String>): List<Pair<String, String?>> =
+    parts.flatMap { part ->
+        val p = part.trim()
+        if (p.startsWith("(")) {
+            NAMES.findAll(p.substring(1, p.length - 1)).map { it.groupValues[1] to null }.toList()
+        } else {
+            val type = LAMBDA_TYPE.find(p)?.let { it.groupValues[1].trim() }
+            listOf((LAMBDA_NAME.find(p)?.value ?: p) to type?.takeIf { WHOLE_TYPE.matchEntire(it) != null })
+        }
+    }
 
 /** How far before a lambda's brace [EACH_BEFORE] looks. */
 private const val EACH_REACH = 200
@@ -1189,6 +1205,9 @@ private class ScopeFrame(
 
     /** For a function's parameters: whether the function is declared inside another. */
     var local = false
+
+    /** For a function's parameters: whether it is declared on a receiver, `fun Other.g()`, which `this` is in it. */
+    var receiver = false
 
     /** For a class's body: whether the class can be extended, and whether it is an interface. */
     var extended = false
@@ -1865,6 +1884,7 @@ private fun declarations(
     functions: MutableMap<String, MutableList<FunctionDeclaration>>? = null,
     marks: MutableSet<Int> = HashSet(),
     classes: MutableMap<String, ClassOpens>? = null,
+    receivers: MutableList<Declaration>? = null,
 ): Map<String, List<Declaration>> {
     // Each function's brackets, where they close and its marked parameters, by place and by name, read once the classes have closed.
     val declared = ArrayList<Triple<ScopeFrame, Int, Set<Any>>>()
@@ -2470,6 +2490,7 @@ private fun declarations(
                 val named = typeArgumentsAt(src, types, f.funAt, " \t")?.let { pastWhiteSpace(src, it.last + 1) } ?: f.funAt
                 val head = if (i - f.funAt < FUN_HEAD_LENGTH && named <= i) FUN_HEAD.matchEntire(src.substring(named, i)) else null
                 g.own = head != null && head.groupValues[1] !in STATEMENT_WORDS
+                g.receiver = head != null && '.' in src.substring(named, i)
                 g.owner = f.takeIf { it.kind == "class" }
                 g.local = f.kind != "class" && f.kind != "top"
                 g.funModifiers = f.funModifiers
@@ -2493,7 +2514,7 @@ private fun declarations(
                         } else {
                             listOf(first to m.groups[2]?.value)
                         }
-                    // A loop through a name gives its one variable each element of it.
+                    // A loop through a name gives its one variable each element of it, or the second of two through its `withIndex()`.
                     val of = loopThrough(src, m.range.last + 1)
                     g.pending =
                         PendingScope(
@@ -2532,11 +2553,14 @@ private fun declarations(
                     g.hidden = classHidden(f)
                     f.ctor?.let { g.ends += it }
                     f.ctor = null
+                    // `this` is the class in its body, and in a lambda, which may have a receiver, what the text does not show.
+                    g.ends += Declaration(i + 1, i, f.className.takeUnless { f.anonymous }).also { receivers?.add(it) }
                 } else if (f.whenBlock) {
                     g.kind = "when"
                     f.whenBlock = false
                 } else {
                     g.lambda = !branch(src, code, f.open, i)
+                    if (g.lambda) g.ends += Declaration(i + 1, i, null).also { receivers?.add(it) }
                     // A lambda a call on a name hands each element of it, `names.map {`: its one parameter, or `it`.
                     val each = if (g.lambda) elementsHandedAt(src, i) else null
                     // Read in the code alone, as a function's parameters are: a comment among them is blank.
@@ -2545,25 +2569,9 @@ private fun declarations(
                     if (m != null && (i + 1 until m.end).all { code[it] || comments[it] }) {
                         g.kind = "lambda"
                         g.lambda = true
-                        val all =
-                            splitTopLevel(m.text, types, pastWhiteSpace(blank, i + 1)).flatMap { part ->
-                                val p0 = part.trim()
-                                if (p0.startsWith("(")) {
-                                    listed(p0.substring(1, p0.length - 1)).map { it.first to null }
-                                } else {
-                                    listOf(
-                                        (LAMBDA_NAME.find(p0)?.value ?: p0) to
-                                            LAMBDA_TYPE
-                                                .find(p0)
-                                                ?.groupValues
-                                                ?.get(1)
-                                                ?.trim(),
-                                    )
-                                }
-                            }
+                        val all = lambdaNames(splitTopLevel(m.text, types, pastWhiteSpace(blank, i + 1)))
                         for ((k, named) in all.withIndex()) {
-                            val type = named.second?.takeIf { WHOLE_TYPE.matchEntire(it) != null }
-                            g.ends += add(named.first, Declaration(i + 1, i, type, elementOf = elementName(each, all.size, k)))
+                            g.ends += add(named.first, Declaration(i + 1, i, named.second, elementOf = elementName(each, all.size, k)))
                         }
                     }
                 }
@@ -2605,7 +2613,8 @@ private fun declarations(
             val marked = HashSet<Any>()
             if (g.kind == "params") {
                 val around = outer.pending?.takeIf { it.unended }?.decls ?: emptyList()
-                handOver(PendingScope(parameters(g, i, marked = marked) + around, g))
+                val receiver = if (g.receiver) listOf(Declaration(g.open, g.open, null).also { receivers?.add(it) }) else emptyList()
+                handOver(PendingScope(parameters(g, i, marked = marked) + around + receiver, g))
                 if (functions != null) declared.add(Triple(g, i, marked))
             } else if (g.kind == "ctor") {
                 outer.ctor = parameters(g, i, !classHidden(outer), outer, marked)
@@ -2787,6 +2796,12 @@ internal fun declarationOf(
     val list = fileFacts(src).names[name] ?: return null
     return nearestDeclaration(list, at)
 }
+
+/** What `this` is at [at], as far as the file shows: the declaration of a class body's, a receiver's or a lambda's. */
+internal fun thisAt(
+    src: String,
+    at: Int,
+): Declaration? = nearestDeclaration(fileFacts(src).receivers, at)
 
 /** The declaration in [list], sorted by where each is in sight, that is in sight at [at] and seen last before it: the nearest. */
 private fun nearestDeclaration(
