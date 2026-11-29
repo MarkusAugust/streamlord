@@ -224,8 +224,9 @@ internal fun closing(
 /** A call that makes a list, a set or an array of the values it is given. */
 private val COLLECTION_CALL =
     regex(
-        """(?<![\p{L}\p{Nd}_.])(?:listOf|mutableListOf|arrayListOf|setOf|mutableSetOf|arrayOf|""" +
-            """(?:int|long|short|byte|double|float|boolean|char)ArrayOf)\s*(?:<[^()]*>)?\s*\(""",
+        """(?<![\p{L}\p{Nd}_.])""" +
+            """(?:listOf|mutableListOf|arrayListOf|setOf|mutableSetOf|arrayOf|(?:int|long|short|byte|double|float|boolean|char)ArrayOf)""" +
+            """\s*(?:<[^()]*>)?\s*\(""",
     )
 
 /** The elements of [text] when it is one call that makes a list, a set or an array of them, `listOf(a, b)`; null otherwise. */
