@@ -11845,19 +11845,6 @@ interpolate-template 334-355 warning: Kotlin fills in ${l.joinToString("")} befo
 == corpus/kotlin-interpolate-block.json: a mutable list a val holds, its mark taken out, is not read joined
 == corpus/kotlin-interpolate-block.json: an array a val holds, its mark written over, is not read joined
 == corpus/kotlin-interpolate-block.json: a mutable list a val holds, joined and handed to the placeholder form, is not read
-== corpus/kotlin-interpolate-block.json: a set a val holds keeps one of two literals written alike, so its joined text is not read
-== corpus/kotlin-interpolate-block.json: a set a val holds keeps one of two names written alike, so its joined text is not read
-== corpus/kotlin-interpolate-block.json: a set keeps one of two literals written alike, so its joined text is not read
-== corpus/kotlin-interpolate-block.json: a set keeps one of two names written alike, so its joined text is not read
-== corpus/kotlin-interpolate-block.json: a set keeps the first of two literals written alike, and a mark joined after it into a script is refused
-unsafe-interpolation 283-288 error: interpolate always throws here: name lands in a script, which the browser runs, and only Trusted(...) is let in there. Put the value in a data-* attribute and read it from there; wrap markup you built yourself in Trusted(...).
-== corpus/kotlin-interpolate-block.json: a set a val holds keeps the first of two literals written alike, and a mark joined after it into a script is refused
-unsafe-interpolation 291-296 error: interpolate always throws here: name lands in a script, which the browser runs, and only Trusted(...) is let in there. Put the value in a data-* attribute and read it from there; wrap markup you built yourself in Trusted(...).
-== corpus/kotlin-interpolate-block.json: a set keeps two marks of one value, each + a mark of its own, and the second joined into a script is refused
-unsafe-interpolation 266-271 error: interpolate always throws here: name lands in a script, which the browser runs, and only Trusted(...) is let in there. Put the value in a data-* attribute and read it from there; wrap markup you built yourself in Trusted(...).
-== corpus/kotlin-interpolate-block.json: a set keeps two literals that each mark a value, each + a mark of its own, and the second joined into a script is refused
-unsafe-interpolation 272-280 error: interpolate always throws here: name lands in a script, which the browser runs, and only Trusted(...) is let in there. Put the value in a data-* attribute and read it from there; wrap markup you built yourself in Trusted(...).
-== corpus/kotlin-interpolate-block.json: a set keeps one of two literals that write the same text, however each is quoted
 == corpus/kotlin-interpolate.json: a template in the format is filled before interpolate sees it
 interpolate-template 16-22 warning: Kotlin fills in $query before interpolate sees the markup, so interpolate neither escapes nor refuses it. Make it a %s placeholder and pass the value to interpolate.
   fix "Make $query a %s placeholder, which interpolate escapes" 16-22 "%s"

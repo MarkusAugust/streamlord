@@ -462,30 +462,20 @@ internal fun joinedString(
     mask: BooleanArray,
 ): KotlinString? {
     val read = Operands(src, mask)
-    // A list a `val` holds is read where the val is set to it, `val l = listOf(+name); l.joinToString()`, if nothing can change it.
+    // A list a `val` holds is read where the val is set to it, `val l = listOf(+name); l.joinToString()`: a list nothing can change.
     val holder = KOTLIN_NAME.matchAt(src, from)?.takeIf { COLLECTION_CALL.matchAt(src, from) == null }
     val held =
         holder?.let { h ->
-            declarationOf(src, h.value, from)?.takeUnless { it.mutable }?.setTo?.takeIf { read.word(it.start) in READ_ONLY } ?: return null
+            declarationOf(src, h.value, from)?.takeUnless { it.mutable }?.setTo?.takeIf { read.word(it.start) == "listOf" } ?: return null
         }
     val open = COLLECTION_CALL.matchAt(src, held?.start ?: from)?.range?.last ?: return null
     val list = parseArgs(src, open) ?: return null
     if (held != null && src.substring(list.closeParen + 1, held.end).isNotBlank()) return null
+    val values = list.args.map { uncommented(src, it) }
+    if (list.trailingLambda || values.isEmpty()) return null
 
     // A trim or a comment after a literal leaves it no value of its own.
     fun literalOf(a: Arg) = a.string?.takeIf { it.end == a.end && !it.unterminated }
-
-    // A set keeps the first of equal values, in the order they are given: a literal with no template by the text it
-    // writes, a name by itself. Each + makes a mark of its own, in a template too.
-    fun setKey(v: Arg): Any =
-        literalOf(v)?.takeIf { it.interpolations.isEmpty() }?.let { "\"" + it.text }
-            ?: v.text.takeIf { KOTLIN_NAME.matchEntire(it) != null }
-            ?: v
-
-    val set = read.word(held?.start ?: from).removePrefix("mutable") == "setOf"
-    val written = list.args.map { uncommented(src, it) }
-    val values = if (set) written.distinctBy(::setKey) else written
-    if (list.trailingLambda || values.isEmpty()) return null
     if (values.any { marked(it.text) == null && KOTLIN_NAME.matchEntire(it.text) == null && literalOf(it) == null }) return null
     val dot = read.skip(holder?.range?.last?.plus(1) ?: (list.closeParen + 1), true)
     val name = read.skip(dot + 1, true)
@@ -549,9 +539,6 @@ internal fun joinedString(
         literals = literals,
     )
 }
-
-/** The lists that cannot be changed after they are made. */
-private val READ_ONLY = setOf("listOf", "setOf")
 
 /** A name `joinToString` is called on, `l.joinToString(`, where it starts. */
 private val JOINED_NAME = regex("""(?<![\p{L}\p{Nd}_.])[\p{L}_][\p{L}\p{Nd}_]*(?=\s*\.\s*joinToString\s*\()""")
