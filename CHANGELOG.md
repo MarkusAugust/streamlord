@@ -37,6 +37,10 @@ All notable changes to Streamlord are recorded here. The format follows
   built, with an `IllegalArgumentException`: a mark of an outer block written in a block inside it,
   `interpolate { val m = +name; interpolate { "<p>$m</p>" } }`, where the value was lost and the
   outer block's id written into the page. Mark the value in the block it is written in (#360).
+- A refusal from `interpolate { }` names the value by the markup written just before its mark,
+  `` The value marked after `<a onclick="greet('` would land inside onclick ``, where it said "Value 0",
+  a number the block form never wrote. A mark with no markup before it is named by its place among
+  the `+` marks. The placeholder form still says "Value 0", the index of the argument (#388).
 - streamlord-spring: two test helpers in `io.github.markusaugust.streamlord.spring.test` read a
   whole stream through MockMvc, a `suspend` controller's too. `MockMvcTester.datastar(method, uri,
   signals)` sends the request as Datastar's client does, and `mockMvc.datastarRequestFactory()`
