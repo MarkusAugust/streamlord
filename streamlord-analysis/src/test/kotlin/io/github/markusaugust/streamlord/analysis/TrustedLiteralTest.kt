@@ -179,6 +179,35 @@ class TrustedLiteralTest {
     }
 
     @Test
+    fun `a val of the block is markup where a name the block marks is no parameter or its result goes on from the line before`() {
+        // A name that is no parameter can be set out of sight, to a Trusted built from the val: a setter, a label, a lazy.
+        fun warnsOnX(
+            before: String,
+            vararg block: String,
+        ): Boolean {
+            val lines = block.joinToString("") { "            $it\n" }
+            val src =
+                imports + "var hv: Trusted = Trusted(\"\")\nfun setHv(s: String) {\n    hv = Trusted(s)\n}\n" +
+                    "infix fun String.then(o: String) = this + o\n\nclass Pg {\n    var h: Trusted = Trusted(\"\")\n\n" +
+                    "    fun setH(s: String) {\n        h = Trusted(s)\n    }\n\n    fun page(x: String): Html {\n$before" +
+                    "        return interpolate {\n$lines        }\n    }\n}\n"
+            return issues(src).any { src.substring(it.start, it.end) == "\$x" }
+        }
+        val part = "val part = \"Hi <b>\$x</b>\""
+        assertTrue(warnsOnX("", part, "setHv(part)", "\"<p>\${+hv}</p>\""))
+        assertTrue(warnsOnX("", part, "this@Pg.h = Trusted(part)", "\"<p>\${+h}</p>\""))
+        assertTrue(warnsOnX("", part, "setH(part)", "\"<p>\${+h}</p>\""))
+        val lazy = "        val sb = StringBuilder()\n        val lz by lazy { Trusted(sb.toString()) }\n"
+        assertTrue(warnsOnX(lazy, part, "sb.append(part)", "\"<p>\${+lz}</p>\""))
+        // An infix call over a line break gives the val and the literal as one.
+        assertTrue(warnsOnX("", part, "part then", "    \"<p>\${+x}</p>\""))
+        // A val of the block that shadows the parameter is no parameter.
+        assertTrue(warnsOnX("", part, "val x = Trusted(part)", "\"<p>\${+x}</p>\""))
+        // A parameter marked alone, the val going to a log: no markup.
+        assertTrue(!warnsOnX("", part, "println(part)", "\"<p>\${+x}</p>\""))
+    }
+
+    @Test
     fun `the code a fix writes for Trusted is silent, and a mark in Trusted's text is the block's, Trusted marked or not`() {
         fun valuesTold(body: String): List<String> {
             val src = imports + "fun page(name: String, url: String) = $body\n"
