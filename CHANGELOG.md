@@ -484,11 +484,7 @@ All notable changes to Streamlord are recorded here. The format follows
   `${color.css}`, is the author's own (#391).
 - In `interpolate { }`, a `Trusted` written without `+` gets no advice to mark it, since
   `interpolate` writes it as markup marked or not. A number that may be null, marked where only
-  `Trusted` is let in, says nothing where Kotlin knows it is not null, where its `+` is Kotlin's own:
-  in the block an `if (n != null)` guards, with `&&` too, and after `if (n == null) return`,
-  `n ?: return`, `requireNotNull(n)` or `n!!` in the same block, for a `val` or a parameter. A check
-  in the other branch, in a lambda, in a block that has closed, with `||` or of another `n` does
-  not count. A `String?` checked so is written as the String it is, not as null. Unchecked it is a warning, and an error where IntelliJ resolves it and no check
+  `Trusted` is let in, is a warning, and an error where IntelliJ resolves it and no null check
   makes it a number, or it is handed to the placeholder form. A `Boolean?` has no `+` of Kotlin's
   own: it is an error where only `Trusted` is let in. In `style` and a `data-*` expression a value
   that may be null throws when it is null. The end tag of `<h${+n}>…</h${+n}>` is not judged a
