@@ -497,6 +497,12 @@ All notable changes to Streamlord are recorded here. The format follows
 - The `missing-id` fix, and every fix of the markup in an ordinary Kotlin literal, escapes the
   quotes it writes, `patchElements("<div id=\"div\">…")`, where it wrote bare quotes that broke the
   build; a raw literal, in a `+` chain too, takes them as they are (#391).
+- `trusted-outside-text` reads more of a `String` handed to `Trusted(...)` without types, as
+  IntelliJ reads it: `this.title`, a chain of the file's classes, `r.user.name`, an element of a
+  declared list or map of Strings, `names[0]` and `m["q"]!!`, the element `withIndex()` hands a
+  loop or a lambda, `name as String`, and a `val` set to a String or a change of one. The index of
+  `forEachIndexed { i, n -> }` is no longer read as an element: `Trusted("$i")` says nothing
+  (#398).
 
 ### Editors
 

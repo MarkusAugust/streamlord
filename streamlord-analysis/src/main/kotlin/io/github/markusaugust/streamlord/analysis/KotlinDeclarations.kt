@@ -791,30 +791,48 @@ internal class ClassOpens {
 /** The name after `class`, `interface` or `object`. */
 private val CLASS_NAME = regex("""\s+([\p{L}_][\p{L}\p{Nd}_]*)""")
 
-/** The name a loop goes through, after its `in`, to its closing bracket. */
-private val LOOP_THROUGH = regex("""\s*([\p{L}_][\p{L}\p{Nd}_]*)\s*\)""")
+/** The name a loop goes through, after its `in`, to its closing bracket, or its `withIndex()`. */
+private val LOOP_THROUGH = regex("""\s*([\p{L}_][\p{L}\p{Nd}_]*)($WITH_INDEX)?\s*\)""")
 
-/** A call on a name that hands its lambda each element of it, right before the lambda's brace: `names.map `. */
+/** A call on a name, or on its `withIndex()`, that hands its lambda each element of it, right before the lambda's brace: `names.map `. */
 private val EACH_BEFORE =
     regex(
-        """(?<![\p{L}\p{Nd}_.])([\p{L}_][\p{L}\p{Nd}_]*)\s*\.\s*""" +
-            """(?:map|mapNotNull|forEach|forEachIndexed|onEach|filter|flatMap|joinToString\s*\([^()]*\))\s*$""",
+        """(?<![\p{L}\p{Nd}_.])([\p{L}_][\p{L}\p{Nd}_]*)($WITH_INDEX)?\s*\.\s*""" +
+            """(?:map|mapNotNull|forEach|(forEachIndexed)|onEach|filter|flatMap|joinToString\s*\([^()]*\))\s*$""",
     )
+
+private const val WITH_INDEX = """\s*\.\s*withIndex\s*\(\s*\)"""
+
+/**
+ * Where the name of [all] at [k], the names a lambda or a loop declares, is given each element of [of]: the one name, or
+ * the second of two where an index comes with each, `(i, n)` of `withIndex()` or `i, n` of `forEachIndexed`.
+ */
+private fun elementName(
+    of: Pair<String, Boolean>?,
+    all: Int,
+    k: Int,
+): String? = of?.takeIf { (_, indexed) -> if (indexed) all == 2 && k == 1 else all == 1 }?.first
 
 /** How far before a lambda's brace [EACH_BEFORE] looks. */
 private const val EACH_REACH = 200
 
-/** The name a call hands each element of to the lambda whose brace is at [brace], `names.map {`: null for another lambda. */
+/**
+ * The name a call hands each element of to the lambda whose brace is at [brace], `names.map {`, and whether an index comes
+ * with each: null for another lambda.
+ */
 private fun elementsHandedAt(
     src: String,
     brace: Int,
-): String? = EACH_BEFORE.find(src.substring(maxOf(0, brace - EACH_REACH), brace))?.groupValues?.get(1)
+): Pair<String, Boolean>? =
+    EACH_BEFORE.find(src.substring(maxOf(0, brace - EACH_REACH), brace))?.let {
+        it.groupValues[1] to (it.groups[2] != null || it.groups[3] != null)
+    }
 
-/** The name a loop goes through, from just past its `in` at [at]. */
+/** The name a loop goes through, from just past its `in` at [at], and whether an index comes with each. */
 private fun loopThrough(
     src: String,
     at: Int,
-): String? = LOOP_THROUGH.matchAt(src, at)?.groupValues?.get(1)
+): Pair<String, Boolean>? = LOOP_THROUGH.matchAt(src, at)?.let { it.groupValues[1] to (it.groups[2] != null) }
 
 /** The name after `class`, `interface` or `object`, from [at]. */
 private fun nameAfter(
@@ -2476,8 +2494,13 @@ private fun declarations(
                             listOf(first to m.groups[2]?.value)
                         }
                     // A loop through a name gives its one variable each element of it.
-                    val of = if (list.size == 1) loopThrough(src, m.range.last + 1) else null
-                    g.pending = PendingScope(list.map { (name, type) -> add(name, Declaration(i + 1, i, type, elementOf = of)) })
+                    val of = loopThrough(src, m.range.last + 1)
+                    g.pending =
+                        PendingScope(
+                            list.mapIndexed { k, (name, type) ->
+                                add(name, Declaration(i + 1, i, type, elementOf = elementName(of, list.size, k)))
+                            },
+                        )
                 }
             } else if (c == '{') {
                 f.fn = false
@@ -2518,13 +2541,13 @@ private fun declarations(
                     val each = if (g.lambda) elementsHandedAt(src, i) else null
                     // Read in the code alone, as a function's parameters are: a comment among them is blank.
                     val m = lambdaParameters(blank, types, i + 1)
-                    if (m == null && each != null) g.ends += add("it", Declaration(i + 1, i, null, elementOf = each))
+                    if (m == null && each != null) g.ends += add("it", Declaration(i + 1, i, null, elementOf = elementName(each, 1, 0)))
                     if (m != null && (i + 1 until m.end).all { code[it] || comments[it] }) {
                         g.kind = "lambda"
                         g.lambda = true
-                        for (part in splitTopLevel(m.text, types, pastWhiteSpace(blank, i + 1))) {
-                            val p0 = part.trim()
-                            val list =
+                        val all =
+                            splitTopLevel(m.text, types, pastWhiteSpace(blank, i + 1)).flatMap { part ->
+                                val p0 = part.trim()
                                 if (p0.startsWith("(")) {
                                     listed(p0.substring(1, p0.length - 1)).map { it.first to null }
                                 } else {
@@ -2537,11 +2560,10 @@ private fun declarations(
                                                 ?.trim(),
                                     )
                                 }
-                            for ((name, type) in list) {
-                                val of = each?.takeIf { list.size == 1 }
-                                g.ends +=
-                                    add(name, Declaration(i + 1, i, type?.takeIf { WHOLE_TYPE.matchEntire(it) != null }, elementOf = of))
                             }
+                        for ((k, named) in all.withIndex()) {
+                            val type = named.second?.takeIf { WHOLE_TYPE.matchEntire(it) != null }
+                            g.ends += add(named.first, Declaration(i + 1, i, type, elementOf = elementName(each, all.size, k)))
                         }
                     }
                 }

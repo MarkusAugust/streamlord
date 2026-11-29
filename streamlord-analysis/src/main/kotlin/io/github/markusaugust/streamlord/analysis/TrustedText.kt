@@ -33,8 +33,9 @@ private val COLLECTION = regex("""^(?:kotlin\.collections\.)?(?:Mutable)?(?:List
 
 /**
  * What the source shows [arg], the argument of a `Trusted(...)` in [src], to be: [factOf]'s reading of a value, with what the
- * source adds of a value Kotlin keeps a String: `name!!`, a format of a
- * literal, a property a class of the file declares, and an element of a collection of Strings a lambda or a loop is given.
+ * source adds of a value Kotlin keeps a String: `name!!`, a format of a literal, `name as String`, a property a class of the
+ * file declares, `this.title` and `r.user.name` among them, an element of a collection of Strings, indexed or given to a
+ * lambda or a loop, and what a `val` is set to.
  * A literal, with templates or not, is Trusted's own text, whose templates are judged as the markup it vouches for.
  */
 internal fun Analyzer.trustedText(
@@ -44,7 +45,7 @@ internal fun Analyzer.trustedText(
 ): TrustedText {
     val a = uncommented(src, arg)
     val text = a.text.trim()
-    return trustedText(src, opts, text, a.start + a.text.indexOf(text))
+    return trustedText(src, opts, text, a.start + a.text.indexOf(text), 0)
 }
 
 private fun Analyzer.trustedText(
@@ -52,11 +53,12 @@ private fun Analyzer.trustedText(
     opts: Reading,
     text: String,
     start: Int,
+    links: Int,
 ): TrustedText {
-    if (text.endsWith("!!")) return trustedText(src, opts, text.dropLast(2).trimEnd(), start)
+    if (text.endsWith("!!")) return trustedText(src, opts, text.dropLast(2).trimEnd(), start, links)
     FORMAT.matchEntire(text)?.let { m ->
         val given = splitTop(m.groupValues[2], ",").map { it.trim() }
-        val read = given.map { trustedText(src, opts, it, src.indexOf(it, start).coerceAtLeast(start)) }
+        val read = given.map { trustedText(src, opts, it, src.indexOf(it, start).coerceAtLeast(start), links) }
         return read.firstOrNull { it != TrustedText.OWN } ?: TrustedText.OWN
     }
     // Values marked in it are the block's, each judged where it lands.
@@ -66,7 +68,7 @@ private fun Analyzer.trustedText(
     val operands = splitTop(text, "+").map { it.trim() }
     if (operands.size > 1) {
         if (operands.any { stringLiteral(it)?.text?.contains('<') == true }) return TrustedText.OWN
-        val read = operands.map { trustedText(src, opts, it, src.indexOf(it, start).coerceAtLeast(start)) }
+        val read = operands.map { trustedText(src, opts, it, src.indexOf(it, start).coerceAtLeast(start), links) }
         return read.firstOrNull { it != TrustedText.OWN } ?: TrustedText.OWN
     }
     // A literal that is one template is that value; any other, or one a call changes, `"<b>$x</b>".trim()`, is Trusted's own
@@ -74,7 +76,7 @@ private fun Analyzer.trustedText(
     stringLiteral(text)?.interpolations?.singleOrNull()?.let { ip ->
         val inner = if (ip.kind == InterpolationKind.SIMPLE) ip.text else ip.text.trim()
         if (text.substring(0, ip.start).trimStart('$').all { it == '"' } && text.substring(ip.end).all { it == '"' }) {
-            return trustedText(src, opts, inner, src.indexOf(inner, start).coerceAtLeast(start))
+            return trustedText(src, opts, inner, src.indexOf(inner, start).coerceAtLeast(start), links)
         }
     }
     if (QUOTE_OPENING.containsMatchIn(text)) return TrustedText.OWN
@@ -89,8 +91,36 @@ private fun Analyzer.trustedText(
     if (fact.isConstant() || fact.isMarkup() || fact.digitsOrBoolean()) return TrustedText.OWN
     if (unseenCall(src, opts, text, start)) return TrustedText.UNSEEN
     if (fact.plain().isString()) return TrustedText.OUTSIDE
-    return propertyShown(src, text, start) ?: elementShown(src, text, start) ?: TrustedText.UNKNOWN
+    return propertyShown(src, text, start) ?: elementShown(src, text, start) ?: indexShown(src, text, start)
+        ?: standsFor(src, opts, text, start, links)?.takeIf { it == TrustedText.OUTSIDE }
+        ?: TrustedText.UNKNOWN
 }
+
+/**
+ * What the value [text], written at [at], stands for: the String `name as String` casts, the property of its class
+ * `this.title` names, or what a `val` it names is set to, read where it is set; [links] vals followed so far. Null for anything else.
+ */
+private fun Analyzer.standsFor(
+    src: String,
+    opts: Reading,
+    text: String,
+    at: Int,
+    links: Int,
+): TrustedText? {
+    CAST.matchEntire(text)?.let { return trustedText(src, opts, it.groupValues[1].trim(), at, links) }
+    if (text.startsWith("this.")) {
+        val own = text.removePrefix("this.").trim()
+        val d = declarationOf(src, own.substringBefore('.').trim(), at) ?: return null
+        if (fileFacts(src).classes.values.none { d.start == it.body || (d.start == it.ctor && d.property) }) return null
+        return trustedText(src, opts, own, src.indexOf(own, at).coerceAtLeast(at), links)
+    }
+    if (KOTLIN_NAME.matchEntire(text) == null || links >= VALUE_DEPTH) return null
+    val set = declarationOf(src, text, at)?.takeUnless { it.mutable }?.setTo?.let { valueText(src, it) } ?: return null
+    return trustedText(src, opts, set.text, src.indexOf(set.text, set.start).coerceAtLeast(set.start), links + 1)
+}
+
+/** A cast to String, `name as String`. */
+private val CAST = regex("""^(.+?)\s+as\s+String$""")
 
 /**
  * Whether every value [text] may give, read at [at], is what a call gives whose body the source does not show it: no change
@@ -103,20 +133,55 @@ internal fun unseenCall(
     at: Int,
 ): Boolean = callResult(text) && templateValues(text).all { callKind(src, it.text, at, opts.constants, opts.modules) == null }
 
-/** [TrustedText.OUTSIDE] for `p.bio` where `p` is declared a class of the file whose `val` or `var` `bio` is a String. */
+/**
+ * [TrustedText.OUTSIDE] for `p.bio` or `r.user.name` where the name is declared a class of the file, each property after it
+ * one its class before it declares, and the last a String.
+ */
 private fun propertyShown(
     src: String,
     text: String,
     at: Int,
 ): TrustedText? {
-    val m = PROPERTY_OF_NAME.matchEntire(text) ?: return null
-    val type = declarationOf(src, m.groupValues[1], at)?.type?.trim()?.removeSuffix("?") ?: return null
-    if (KOTLIN_NAME.matchEntire(type) == null) return null
-    val declared = fileFacts(src).propertyType(type, m.groupValues[2]) ?: return null
-    return TrustedText.OUTSIDE.takeIf { ValueFact.ofTypeName(declared).plain().isString() }
+    val names = text.split('.').map { it.trim() }
+    if (names.size < 2 || names.any { KOTLIN_NAME.matchEntire(it) == null }) return null
+    var type = declarationOf(src, names[0], at)?.type ?: return null
+    for (name in names.drop(1)) {
+        val cls = type.trim().removeSuffix("?").takeIf { KOTLIN_NAME.matchEntire(it) != null } ?: return null
+        type = fileFacts(src).propertyType(cls, name) ?: return null
+    }
+    return TrustedText.OUTSIDE.takeIf { ValueFact.ofTypeName(type).plain().isString() }
 }
 
-private val PROPERTY_OF_NAME = regex("""([\p{L}_][\p{L}\p{Nd}_]*)\.([\p{L}_][\p{L}\p{Nd}_]*)""")
+/** [TrustedText.OUTSIDE] for `names[0]` or `m["q"]` where the name is declared a collection of Strings or a map to them. */
+private fun indexShown(
+    src: String,
+    text: String,
+    at: Int,
+): TrustedText? {
+    val m = INDEXED.matchEntire(text) ?: return null
+    return TrustedText.OUTSIDE.takeIf { holdsStrings(declarationOf(src, m.groupValues[1], at), map = true) }
+}
+
+/** A name indexed once, `m["q"]`. */
+private val INDEXED = regex("""([\p{L}_][\p{L}\p{Nd}_]*)\s*\[[^\[\]]*]""")
+
+/** A map as a declaration writes its type, the brackets after it apart. */
+private val MAP = regex("""^(?:kotlin\.collections\.)?(?:Mutable|Hash|LinkedHash|Sorted)?Map\??$""")
+
+/** Whether [d] is declared a collection of Strings or, where [map], a map whose values are Strings. */
+private fun holdsStrings(
+    d: Declaration?,
+    map: Boolean = false,
+): Boolean {
+    val type = d?.type?.trim() ?: return false
+    val element =
+        when {
+            COLLECTION.matchEntire(type) != null -> d.typeArguments
+            map && MAP.matchEntire(type) != null -> d.typeArguments?.let { splitTop(it, ",").last() }
+            else -> null
+        }
+    return element?.trim()?.removeSuffix("?") == "String"
+}
 
 /**
  * What a name a lambda or a loop is given is, read from what it is given: an element of a collection of Strings the source
@@ -129,9 +194,7 @@ private fun elementShown(
 ): TrustedText? {
     if (KOTLIN_NAME.matchEntire(text) == null) return null
     val iterable = declarationOf(src, text, at)?.elementOf ?: return null
-    val d = declarationOf(src, iterable, at)
-    val strings = d?.type?.trim()?.let { COLLECTION.matchEntire(it) } != null && d?.typeArguments?.trim()?.removeSuffix("?") == "String"
-    return if (strings) TrustedText.OUTSIDE else TrustedText.UNSEEN
+    return if (holdsStrings(declarationOf(src, iterable, at))) TrustedText.OUTSIDE else TrustedText.UNSEEN
 }
 
 /**

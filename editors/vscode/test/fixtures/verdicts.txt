@@ -13128,6 +13128,44 @@ unsafe-interpolation 179-187 warning: Kotlin writes ${c.css} into style, where i
 trusted-outside-text 175-188 warning: Trusted(name) writes name unescaped and unchecked wherever it lands. If name can hold text from outside, pass name itself to interpolate instead; Trusted is for markup you built.
   fix "Drop Trusted around name" 175-188 "name" (not preferred)
     edit 65-126 ""
+== corpus/kotlin-trusted.json: Trusted of this.title, a String property of the class it is in, is a String from outside (#398)
+trusted-outside-text 126-145 warning: Trusted(this.title) writes this.title unescaped and unchecked wherever it lands. If this.title can hold text from outside, pass this.title itself to interpolate instead; Trusted is for markup you built.
+  fix "Drop Trusted around this.title" 126-145 "this.title" (not preferred)
+== corpus/kotlin-trusted.json: Trusted of a String at the end of a chain of the file's classes is a String from outside (#398)
+trusted-outside-text 141-161 warning: Trusted(r.user.name) writes r.user.name unescaped and unchecked wherever it lands. If r.user.name can hold text from outside, pass r.user.name itself to interpolate instead; Trusted is for markup you built.
+  fix "Drop Trusted around r.user.name" 141-161 "r.user.name" (not preferred)
+== corpus/kotlin-trusted.json: Trusted of a value of a map of Strings is a String from outside (#398)
+trusted-outside-text 112-129 warning: Trusted(m["q"]!!) writes m["q"]!! unescaped and unchecked wherever it lands. If m["q"]!! can hold text from outside, pass m["q"]!! itself to interpolate instead; Trusted is for markup you built.
+  fix "Drop Trusted around m[\"q\"]!!" 112-129 "m[\"q\"]!!" (not preferred)
+== corpus/kotlin-trusted.json: Trusted of an element of a list of Strings is a String from outside (#398)
+trusted-outside-text 109-126 warning: Trusted(names[0]) writes names[0] unescaped and unchecked wherever it lands. If names[0] can hold text from outside, pass names[0] itself to interpolate instead; Trusted is for markup you built.
+  fix "Drop Trusted around names[0]" 109-126 "names[0]" (not preferred)
+== corpus/kotlin-trusted.json: Trusted of the element withIndex() hands a destructuring lambda is a String from outside (#398)
+trusted-outside-text 143-153 warning: Trusted(n) writes n unescaped and unchecked wherever it lands. If n can hold text from outside, pass n itself to interpolate instead; Trusted is for markup you built.
+  fix "Drop Trusted around n" 143-153 "n" (not preferred)
+== corpus/kotlin-trusted.json: Trusted of the element withIndex() hands a destructuring loop is a String from outside (#398)
+trusted-outside-text 155-165 warning: Trusted(n) writes n unescaped and unchecked wherever it lands. If n can hold text from outside, pass n itself to interpolate instead; Trusted is for markup you built.
+  fix "Drop Trusted around n" 155-165 "n" (not preferred)
+== corpus/kotlin-trusted.json: Trusted of a String cast to String is a String from outside (#398)
+trusted-outside-text 102-125 warning: Trusted(name as String) writes name as String unescaped and unchecked wherever it lands. If name as String can hold text from outside, pass name as String itself to interpolate instead; Trusted is for markup you built.
+  fix "Drop Trusted around name as String" 102-125 "name as String" (not preferred)
+== corpus/kotlin-trusted.json: Trusted of a val set to a String is a String from outside (#398)
+trusted-outside-text 135-145 warning: Trusted(x) writes x unescaped and unchecked wherever it lands. If x can hold text from outside, pass x itself to interpolate instead; Trusted is for markup you built.
+  fix "Drop Trusted around x" 135-145 "x" (not preferred)
+== corpus/kotlin-trusted.json: Trusted of a val set to a change of a String is a String from outside (#398)
+trusted-outside-text 136-146 warning: Trusted(x) writes x unescaped and unchecked wherever it lands. If x can hold text from outside, pass x itself to interpolate instead; Trusted is for markup you built.
+  fix "Drop Trusted around x" 136-146 "x" (not preferred)
+== corpus/kotlin-trusted.json: Trusted of this.title, a property of the class set to a literal, says nothing (#398)
+== corpus/kotlin-trusted.json: Trusted of the text of an Html at the end of a chain of the file's classes says nothing (#398)
+== corpus/kotlin-trusted.json: Trusted of the text of an Int at the end of a chain of the file's classes says nothing (#398)
+== corpus/kotlin-trusted.json: Trusted of the text of an element of a list of Html says nothing (#398)
+== corpus/kotlin-trusted.json: Trusted of an element of a list of literals that stands before a parameter of its name says nothing (#398)
+== corpus/kotlin-trusted.json: Trusted of the index withIndex() hands a destructuring lambda says nothing (#398)
+== corpus/kotlin-trusted.json: Trusted of the index withIndex() hands a destructuring loop says nothing (#398)
+== corpus/kotlin-trusted.json: Trusted of the index forEachIndexed hands its lambda says nothing (#398)
+== corpus/kotlin-trusted.json: Trusted of a val set to a literal cast to String says nothing (#398)
+== corpus/kotlin-trusted.json: Trusted of a val set to a literal says nothing (#398)
+== corpus/kotlin-trusted.json: Trusted of a val set to the text of an Int says nothing (#398)
 == corpus/kotlin-values.json: a nested template that holds a String is a String in text
 unescaped-interpolation 23-30 warning: Kotlin writes ${"$q"} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html.
   fix "Mark the values with + in interpolate { }, which escapes the values" 19-35 "interpolate { \"<p>${+(\"$q\")}</p>\" }.text" (not preferred)
