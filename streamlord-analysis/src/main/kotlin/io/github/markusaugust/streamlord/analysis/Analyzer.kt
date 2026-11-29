@@ -637,7 +637,7 @@ public class Analyzer(
                         hyphenated,
                         facts.inBlockValue(s.start, block.braces),
                         // A Trusted's literal of marks alone the call judges where it lands, its marks among its own values.
-                        html?.let { MarksInHtml(it.givenAt != null, judgedHere = s.start !in it.inPlace) },
+                        html?.let { MarksInHtml(it.givenAt != null, judgedHere = whole.start !in it.inPlace) },
                         held = held,
                         htmlAt = htmlAt,
                         own = { at -> innermostAt(at) === block },

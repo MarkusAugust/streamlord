@@ -11777,7 +11777,7 @@ unsafe-interpolation 260-265 error: interpolate always throws here: name lands i
 == corpus/kotlin-interpolate-block.json: a joinToString of two literals at the head of a sum is read once
 unsafe-interpolation 260-265 error: interpolate always throws here: name lands in a script, which the browser runs, and only Trusted(...) is let in there. Put the value in a data-* attribute and read it from there; wrap markup you built yourself in Trusted(...).
 == corpus/kotlin-interpolate-block.json: a joinToString in a sum in a template of the block is warned once, as the value Kotlin fills in
-interpolate-template 259-314 warning: Kotlin fills in the value `listOf(+name).joinToString(""…` before interpolate sees the markup, so interpolate neither escapes nor refuses it. Mark it with +, and interpolate escapes it.
+interpolate-template 259-314 warning: Kotlin fills in the value `listOf(+name).joinToString(""…` before interpolate sees the markup, so interpolate neither escapes nor refuses it. It holds a mark of this block as text, so marked with + it would be escaped and the marked value lost. Mark each value where it is written in the markup.
 == corpus/kotlin-interpolate-block.json: a separator a joinToString writes twice is said of once
 missing-value 298-307 error: data-text needs a value; without one Datastar raises ValueRequired.
 == corpus/kotlin-interpolate-block.json: a joinToString in a lambda the block does not give is not read
@@ -11842,6 +11842,19 @@ unsafe-interpolation 292-293 error: interpolate always throws here: m lands in o
 unsafe-interpolation 260-265 error: interpolate always throws here: name lands in a script, which the browser runs, and only Trusted(...) is let in there. Put the value in a data-* attribute and read it from there; wrap markup you built yourself in Trusted(...).
 == corpus/kotlin-interpolate-block.json: a joinToString in a template of a trimmed string of the block is written out where it stands
 unsafe-interpolation 271-276 error: interpolate always throws here: name lands in a script, which the browser runs, and only Trusted(...) is let in there. Put the value in a data-* attribute and read it from there; wrap markup you built yourself in Trusted(...).
+== corpus/kotlin-interpolate-block.json: a joined list of a mark handed to the placeholder form in a block holds a mark of the block, which is refused
+interpolate-placeholders 286-341 error: interpolate throws here: listOf(+name).joinToString(""… holds a mark of the block, +name, which interpolate escapes as text, so the value it stands for would be lost. Hand name itself to interpolate, without +, or mark it where it stands in the block's markup.
+== corpus/kotlin-interpolate-block.json: a list a val holds, joined into a script, puts its mark there, and it is refused
+unsafe-interpolation 268-273 error: interpolate always throws here: name lands in a script, which the browser runs, and only Trusted(...) is let in there. Put the value in a data-* attribute and read it from there; wrap markup you built yourself in Trusted(...).
+== corpus/kotlin-interpolate-block.json: a list a val holds, joined in a template of a script, puts its mark there, and it is refused
+unsafe-interpolation 268-273 error: interpolate always throws here: name lands in a script, which the browser runs, and only Trusted(...) is let in there. Put the value in a data-* attribute and read it from there; wrap markup you built yourself in Trusted(...).
+== corpus/kotlin-interpolate-block.json: a list a val holds, joined in element text, keeps its mark
+== corpus/kotlin-interpolate-block.json: a list a var holds is not read, since it may be given another
+== corpus/kotlin-interpolate-block.json: a Trusted of a joined list handed to the placeholder form is read in place, its mark refused in an attribute
+unsafe-interpolation 311-316 error: interpolate throws here: name is marked in an Html the placeholder form builds, and lands in title, outside element text. The block cannot know the data-* prefixes that Html is built with, so a value marked in it may stand in element text alone. Hand the value to that placeholder form as one of its own values, at a %s placeholder, which judges it where it lands.
+== corpus/kotlin-interpolate-block.json: a val set to a Trusted of a joined list is read where it is handed to the placeholder form
+unsafe-interpolation 276-281 error: interpolate throws here: name is marked in an Html the placeholder form builds, and lands in title, outside element text. The block cannot know the data-* prefixes that Html is built with, so a value marked in it may stand in element text alone. Hand the value to that placeholder form as one of its own values, at a %s placeholder, which judges it where it lands.
+== corpus/kotlin-interpolate-block.json: a Trusted of a joined list handed to the placeholder form in element text keeps its mark
 == corpus/kotlin-interpolate.json: a template in the format is filled before interpolate sees it
 interpolate-template 16-22 warning: Kotlin fills in $query before interpolate sees the markup, so interpolate neither escapes nor refuses it. Make it a %s placeholder and pass the value to interpolate.
   fix "Make $query a %s placeholder, which interpolate escapes" 16-22 "%s"

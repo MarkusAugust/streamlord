@@ -465,10 +465,16 @@ internal fun Analyzer.markedTrustedLiteral(
 ): KotlinString? {
     if (KOTLIN_NAME.matchEntire(arg.text.trim()) != null) return trustedSetTo(src, arg)?.let { markedTrustedLiteral(src, it) }
     if (!coreCall(src, arg.text.trim(), "Trusted")) return null
-    val first = nested(src).firstOrNull { it.start > arg.start && it.end <= arg.end } ?: return null
     // Trusted's argument runs to its ")", a trailing comma a formatter writes aside, and a trim of its edges after it
     // moves no mark within the markup.
     val close = arg.start + arg.text.trimEnd().length - 1
+    // A list joined with literals is read as the string it gives.
+    val code = fileFacts(src).code
+    val opened = Operands(src, code).skip(arg.start + arg.text.indexOf('(') + 1, true)
+    joinedString(src, opened, code)?.takeIf { src.substring(it.end, close).isBlank() }?.let { j ->
+        return j.takeIf { l -> l.interpolations.isNotEmpty() && l.interpolations.all { markedValue(it) != null } }
+    }
+    val first = nested(src).firstOrNull { it.start > arg.start && it.end <= arg.end } ?: return null
     val written =
         src
             .substring(first.start, close)
@@ -478,7 +484,7 @@ internal fun Analyzer.markedTrustedLiteral(
     val end = first.start + written.replace(EDGE_TRIMS, "").length
     // A call on a literal inside the chain may change its text, which is then not what the source shows.
     val literal =
-        wholeString(src, first, end, fileFacts(src).code)?.takeIf { it.start == first.start && !it.called && !it.unread }
+        wholeString(src, first, end, code)?.takeIf { it.start == first.start && !it.called && !it.unread }
             ?: return null
     return literal.takeIf { l -> l.interpolations.isNotEmpty() && l.interpolations.all { markedValue(it) != null } }
 }
@@ -1109,6 +1115,12 @@ internal fun Analyzer.heldMark(
     collectionElements(t)?.let { elements -> return spansIn(t, elements, 0).firstNotNullOfOrNull { held(it) }?.asText() }
     val call = lastCall(t)
     if (call?.receiver != null && call.name == "toString" && call.lambda == null && call.args.isBlank()) {
+        return held(0 until call.receiver.length)?.asText()
+    }
+    // A list joined with no transform and no limit writes each of its values as text.
+    if (call?.receiver != null && call.name == "joinToString" && call.lambda == null) {
+        val args = parseArgs(src, a + t.trimEnd().length - call.args.length - 2)?.args ?: return null
+        if (args.size > JOIN_PARAMETERS.size || args.any { it.named != null && it.named !in JOIN_PARAMETERS }) return null
         return held(0 until call.receiver.length)?.asText()
     }
     // `also` and `apply` give what they are called on, `let`, `run` and `with` what their lambda ends with: what they are
