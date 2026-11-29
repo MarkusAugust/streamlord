@@ -1684,8 +1684,9 @@ public class Analyzer(
                 }
             elementsIssue(site, eventCalls, s, modeKnown, selectorArg, namespace)?.let { issues += it }
         }
-        // A mode that cannot be read here (a variable) may be one that needs no ids.
-        val requireIds = selector == null && (modeArg == null || mode == "outer")
+        // Without a selector, the modes that need none match top-level elements by id; a mode that cannot be read
+        // here (a variable) may be one that needs no ids.
+        val requireIds = selector == null && modeKnown?.requiresSelector == false
         if (s != null) {
             issues +=
                 mapIssues(

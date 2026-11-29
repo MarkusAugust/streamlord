@@ -13849,6 +13849,9 @@ missing-id 19-24 warning: <div> has no id. Without a selector, Datastar matches 
   fix "Add id=\"div\"" 23-23 " id=\"div\""
 missing-id 38-41 warning: <p> has no id. Without a selector, Datastar matches top-level elements by id and silently ignores the rest.
   fix "Add id=\"p\"" 40-40 " id=\\\"p\\\""
+== corpus/kotlin.json: replace without a selector matches top-level elements by id, as outer does
+missing-id 126-129 warning: <p> has no id. Without a selector, Datastar matches top-level elements by id and silently ignores the rest.
+  fix "Add id=\"p\"" 128-128 " id=\\\"p\\\""
 == corpus/markup.json: text inside a body is inside an element
 == corpus/markup.json: a complete element with an id
 == corpus/markup.json: a top-level element without an id
