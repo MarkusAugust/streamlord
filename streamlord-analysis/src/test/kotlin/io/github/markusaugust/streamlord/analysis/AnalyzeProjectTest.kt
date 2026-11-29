@@ -111,6 +111,7 @@ class AnalyzeProjectTest {
                 IssueCode.UNSAFE_INTERPOLATION,
                 IssueCode.INTERPOLATE_TEMPLATE,
                 IssueCode.INTERPOLATE_PLACEHOLDERS,
+                IssueCode.TRUSTED_OUTSIDE_TEXT,
             )
         val files = JsonParser.parseObject(dir.resolve("expected.json").readText()).obj("files")!!
         val seen = analyzer.analyzeProject(dir).filter { it.issue.code in codes }.groupBy({ it.name }, { it.issue })

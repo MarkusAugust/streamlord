@@ -129,7 +129,8 @@ fail it.
 
 ### A stricter check
 
-To also fail on every value written into HTML without its `+`, ask for the strict check:
+To also fail on every value written into HTML without its `+`, and on a `String` from outside
+handed to `Trusted`, ask for the strict check:
 
 ```kotlin sample=test
 @Test

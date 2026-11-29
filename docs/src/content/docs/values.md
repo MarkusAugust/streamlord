@@ -90,7 +90,9 @@ interpolate { "<p>${+Trusted(badge)}</p>" }   // <p><b>Gorvek</b></p>
 ```
 
 `Trusted` does not check or clean its text. Never wrap text that came from a user, or the
-injection above is back.
+injection above is back. The editors warn when a `String` from outside goes into `Trusted`, and
+offer to drop `Trusted` where `interpolate` would escape the value itself. See
+[`trusted-outside-text`](/messages/#trusted-outside-text).
 
 ## The dollar trap
 

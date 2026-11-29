@@ -38,7 +38,7 @@
   ],
   "cells": {
     "element text": {
-      "a String": {"code":"unescaped-interpolation","severity":"warning","fixes":[{"title":"Mark the values with + in interpolate { }, which escapes the values","preferred":false},{"title":"Mark {shown} as markup","preferred":false}]},
+      "a String": {"code":"unescaped-interpolation","severity":"warning","fixes":[{"title":"Mark the values with + in interpolate { }, which escapes the values","preferred":false}]},
       "a String?": {"code":"unescaped-interpolation","severity":"warning","fixes":[{"title":"Mark the values with + in interpolate { }, which escapes the values"}]},
       "a number": null,
       "a boolean": null,
@@ -116,7 +116,7 @@
       "a value of unknown type": {"code":"unsafe-interpolation","severity":"warning","fixes":[]}
     },
     "the body of a style": {
-      "a String": {"code":"unsafe-interpolation","severity":"warning","fixes":[{"title":"Mark the values with + in interpolate { }, with {shown} as Trusted(...)","preferred":false}]},
+      "a String": {"code":"unsafe-interpolation","severity":"warning","fixes":[]},
       "a String?": {"code":"unsafe-interpolation","severity":"warning","fixes":[]},
       "a number": null,
       "a boolean": null,
@@ -126,7 +126,7 @@
       "a Trusted only the editor sees": {"code":"unsafe-interpolation","severity":"warning","fixes":[]},
       "a constant": null,
       "an Html of another package": {"code":"unsafe-interpolation","severity":"warning","fixes":[]},
-      "a value of unknown type": {"code":"unsafe-interpolation","severity":"warning","fixes":[{"title":"Mark the values with + in interpolate { }, with {shown} as Trusted(...)","preferred":false}]}
+      "a value of unknown type": {"code":"unsafe-interpolation","severity":"warning","fixes":[]}
     },
     "the body of a script": {
       "a String": {"code":"unsafe-interpolation","severity":"warning","fixes":[]},

@@ -358,7 +358,8 @@ class ValueJudgementTest {
     @Test
     fun `a Trusted the editor resolves to another package is not let into a script`() {
         val src = "import com.acme.*\n\nfun f(x: String) = interpolate(\"<script>%s</script>\", Trusted(x))"
-        assertEquals(emptyList(), told(src, "", ValueFact.STRING))
+        // A star import leaves the name core's to the text: a String in it is said as text from outside, where it lands.
+        assertEquals(listOf(IssueCode.TRUSTED_OUTSIDE_TEXT to "Trusted(x)"), told(src, "", ValueFact.STRING))
         assertEquals(listOf(IssueCode.UNSAFE_INTERPOLATION to "%s"), told(src, "Trusted(x)", ValueFact.OTHER))
     }
 

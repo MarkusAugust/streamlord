@@ -424,6 +424,129 @@ internal fun Analyzer.checkInterpolateBlock(
     }
 }
 
+/**
+ * Each `Trusted(x)` of the file that no string it is a value of has judged where it lands, `val t = Trusted(name)` among them,
+ * whose x may hold text from outside ([trustedText]): marked, or handed to the placeholder form, x is what interpolate judges.
+ * [judged] holds where each issue already said of a call starts.
+ */
+internal fun Analyzer.trustedOutsideText(
+    src: String,
+    opts: Reading,
+    blocks: List<InterpolateBlock>,
+    judged: Set<Int>,
+): List<Issue> =
+    fileFacts(src).trustedCalls.mapNotNull { (site, arg) ->
+        if (site.nameStart in judged) return@mapNotNull null
+        val text = trustedText(src, opts, arg).takeIf { it.said() } ?: return@mapNotNull null
+        if (opts.fact(callStart(src, site), site.closeParen + 1).isOther()) return@mapNotNull null
+        val inBlock = blocks.any { site.nameStart in it.braces }
+        trustedOutsideIssue(src, site, arg, text, if (inBlock) MARK_IT else MARK_IT_IN_INTERPOLATE)
+    }
+
+/** Where the call at [site] starts as written: its package before its name, where it is written out. */
+internal fun callStart(
+    src: String,
+    site: CallSite,
+): Int {
+    var k = site.nameStart
+    while (k > 0 && src[k - 1] == '.') {
+        k--
+        while (k > 0 && (src[k - 1].isLetterOrDigit() || src[k - 1] == '_' || src[k - 1] == '`')) k--
+    }
+    return k
+}
+
+/** How a Trusted of text from outside is written: marked in a block, a value of the placeholder form, a template of its format, or in a string of its own. */
+internal enum class TrustedForm { BLOCK, PLACEHOLDER, FORMAT, STRING }
+
+/**
+ * The issue of a Trusted of text from outside that the value written at [from] to [to] gives, the value at [j] of [reading]
+ * landing at [d] of [view]: the call, a `val` set to one, or a call of a function of the file that gives one. Where
+ * interpolate would escape the value itself ([escapedAt]), the advice is to drop Trusted, as [form] hands the value over,
+ * with the fix where the call is the value; anywhere else what that place needs ([refusedAdvice]).
+ */
+private fun Analyzer.trustedSaid(
+    src: String,
+    opts: Reading,
+    view: String,
+    reading: ValueReading,
+    starts: List<Int>,
+    j: Int,
+    d: Int,
+    from: Int,
+    to: Int,
+    form: TrustedForm,
+    template: Interpolation?,
+): Issue? {
+    val (given, direct) = trustedGiven(src, opts, from, to) ?: return null
+    val (site, arg) = given
+    val text = trustedText(src, opts, arg).takeIf { it.said() } ?: return null
+    val x = uncommented(src, arg).text.trim()
+    val escaped = escapedAt(reading, starts, j)
+    val advice =
+        when {
+            !escaped -> refusedAdvice(view, reading, starts, j, d)
+            form == TrustedForm.BLOCK -> MARK_IT
+            form == TrustedForm.STRING -> MARK_IT_IN_INTERPOLATE
+            else -> PASS_IT
+        }
+    val fix =
+        when {
+            !escaped || !direct || form == TrustedForm.FORMAT -> {
+                null
+            }
+
+            template != null -> {
+                dropTrusted(
+                    src,
+                    shortened(x),
+                    template.start,
+                    template.end,
+                    "$".repeat(template.dollars) + "{+" + markOperand(x) + "}",
+                )
+            }
+
+            form == TrustedForm.BLOCK -> {
+                dropTrusted(src, shortened(x), from, to, markOperand(x))
+            }
+
+            else -> {
+                dropTrusted(src, shortened(x), from, to, x)
+            }
+        }
+    return trustedOutsideIssue(src, site, arg, text, advice, fix)
+}
+
+/**
+ * Whether interpolate escapes the value at [j] of [reading] where it lands: it is not refused, nor in a URL that loads code
+ * from a host the markup does not fix, nor after a scheme the markup writes that does more than navigate.
+ */
+private fun Analyzer.escapedAt(
+    reading: ValueReading,
+    starts: List<Int>,
+    j: Int,
+): Boolean =
+    reading.landings[j].position in ESCAPED_POSITIONS && !hostUnfixed(reading, starts, j) { true } &&
+        runningScheme(reading, starts, j) == null
+
+/** What the place where interpolate refuses the value at [j] of [reading], at [d] of [view], needs, as words after "If x can hold text from outside,". */
+private fun Analyzer.refusedAdvice(
+    view: String,
+    reading: ValueReading,
+    starts: List<Int>,
+    j: Int,
+    d: Int,
+): String {
+    val landing = reading.landings[j]
+    val sentence =
+        when {
+            runningScheme(reading, starts, j) != null -> "Start the URL with /, # or https://."
+            landing.loadsCode -> "$CODE_URL_ADVICE."
+            else -> landingWords(landing, endTagAt(view, d), rawElement(view, landing, d), quotable = unquotedValueBefore(view, d)).second
+        }
+    return adviceAfter(sentence)
+}
+
 /** What interpolate throws for. */
 private val THROWS = setOf(IssueCode.UNSAFE_INTERPOLATION, IssueCode.INTERPOLATE_PLACEHOLDERS)
 
@@ -435,13 +558,77 @@ private fun whereInMarkup(message: String): String =
     "Where this string goes into the block's markup: ${message.replaceFirst("interpolate always throws", "interpolate throws")}"
 
 /** What the value a template or an argument from [from] on marks with `+`, [value], is as far as is known: null where it may be anything. */
-internal fun markKind(
+internal fun Analyzer.markKind(
     src: String,
     opts: Reading,
     from: Int,
     value: String,
     at: Int,
-): ArgKind? = valueKind(src, opts, src.indexOf(value, src.indexOf('+', from) + 1), value, at)
+): ArgKind? {
+    val start = src.indexOf(value, src.indexOf('+', from) + 1)
+    val kind = valueKind(src, opts, start, value, at)
+    // A number that may be null, checked for null before: Kotlin knows it is not, and its + is Kotlin's own. An editor that
+    // resolves the value says so itself, a smart cast's Int where there is one: only the text's reading needs the check.
+    if (kind == null && opts.fact(
+            start,
+            start + value.length,
+        ) == null && nullableValue(src, opts, start, start + value.length, value, at) &&
+        !declaredBoolean(src, value, start) && nullChecked(src, value, start)
+    ) {
+        return ArgKind.NUMBER
+    }
+    return kind
+}
+
+/**
+ * Whether [value], written at [start] to [end], is a number or a boolean that may be null: what the editor says of the value
+ * whole, else what the text shows. Not [factOf], which asks the editor of each part of a value too: of every marked value
+ * that is one question more.
+ */
+private fun nullableValue(
+    src: String,
+    opts: Reading,
+    start: Int,
+    end: Int,
+    value: String,
+    at: Int,
+    argument: Boolean = false,
+): Boolean = (opts.fact(start, end, argument) ?: valueKind(src, value.trim(), at, opts.constants, sdk = opts.modules)).isNullable()
+
+/** Whether [name] at [at] is declared a `Boolean?`, which has no + of Kotlin's own, so a + on it is always a mark. */
+private fun declaredBoolean(
+    src: String,
+    name: String,
+    at: Int,
+): Boolean = declarationOf(src, name.trim(), at)?.type?.trim()?.removePrefix("kotlin.") == "Boolean?"
+
+/**
+ * Whether Kotlin knows [name] is not null where [at] reads it, as [FileFacts.nullChecks] reads the checks: one of the same
+ * declaration, before [at], whose region holds it. A `var` may be given null again, so none holds of one.
+ */
+private fun nullChecked(
+    src: String,
+    name: String,
+    at: Int,
+): Boolean {
+    val n = name.trim()
+    if (KOTLIN_NAME.matchEntire(n) == null) return false
+    val checks = fileFacts(src).nullChecks[n] ?: return false
+    val d = declarationOf(src, n, at)?.takeIf { !it.mutable } ?: return false
+    // The first check after the declaration, then each up to [at].
+    var lo = 0
+    var hi = checks.size
+    while (lo < hi) {
+        val mid = (lo + hi) ushr 1
+        if (checks[mid].at < d.at) lo = mid + 1 else hi = mid
+    }
+    for (k in lo until checks.size) {
+        val c = checks[k]
+        if (c.at >= at) return false
+        if (at in c.region && declarationOf(src, n, c.at) === d) return true
+    }
+    return false
+}
 
 /** What [value], written from [start], is as far as is known: null where it may be anything. */
 private fun valueKind(
@@ -489,19 +676,32 @@ internal fun Analyzer.markedTrustedLiteral(
     return literal.takeIf { l -> l.interpolations.isNotEmpty() && l.interpolations.all { markedValue(it) != null } }
 }
 
+/** A template of a literal that marks its value: `${+name}`, with the dollars of any literal. */
+private val MARK_IN_TEXT = regex("""\$\{\s*\+(?!\+)""")
+
+/** The code of a Trusted [value] at [at]: the call as written, or what the `val` or `var` it names is set to. */
+private fun Analyzer.trustedSource(
+    src: String,
+    value: String,
+    at: Int,
+): String {
+    if (KOTLIN_NAME.matchEntire(value) == null) return value
+    val d = declarationOf(src, value, at)?.takeIf { it.markupAt >= 0 } ?: return value
+    return src.substring(d.markupAt, fileFacts(src).callEnd(d.markupAt) ?: return value)
+}
+
 /** A `trim()`, `trimStart()` or `trimEnd()` at the end of a string: it takes white space off its edges alone. */
 internal val EDGE_TRIMS = regex("""(?:\s*\.\s*trim(?:Start|End)?\s*\(\s*\))+\s*$""")
 
-/** The call to `Trusted` that the `val` [arg] names is set to, and nothing more. */
-private fun Analyzer.trustedSetTo(
+/** The call to `Trusted` that the `val` [arg] names is set to, and nothing more, as [trustedSpan] reads it. */
+private fun trustedSetTo(
     src: String,
     arg: Arg,
 ): Arg? {
-    val d =
-        declarationOf(src, arg.text.trim(), arg.start)?.takeIf { it.trusted && it.markupAt >= 0 && !it.overridable && !it.mutable }
-            ?: return null
-    val end = fileFacts(src).callEnd(d.markupAt) ?: return null
-    return Arg(d.markupAt, end, null, src.substring(d.markupAt, end), null)
+    val name = arg.text.trim()
+    if (KOTLIN_NAME.matchEntire(name) == null) return null
+    val span = trustedSpan(src, name, arg.start) ?: return null
+    return Arg(span.first, span.last + 1, null, src.substring(span.first, span.last + 1), null)
 }
 
 /**
@@ -562,6 +762,9 @@ private fun Analyzer.judgeInterpolated(
     val unknown = ArrayList<Int>()
     // In a block, a Trusted's literal whose templates all mark a value is read in place too, each mark where it lands there.
     val marked = HashMap<Int, KotlinString>()
+    // The Trusted values whose text the source does not show, a call's it cannot see among them: their text may move what
+    // follows. One of a String from outside has its own issue.
+    val unread = ArrayList<Int>()
     if (mapped) {
         for ((k, a) in values.withIndex()) {
             if (kinds[k] != ArgKind.TRUSTED) continue
@@ -570,6 +773,9 @@ private fun Analyzer.judgeInterpolated(
             if (literal != null) marked[format.interpolations.size + k] = literal
             if (text == null && literal == null) {
                 unknown += at[k]
+                val shows =
+                    trustedGiven(src, opts, a.start, a.end)?.let { trustedText(src, opts, it.first.second) } ?: TrustedText.UNKNOWN
+                if (shows == TrustedText.UNKNOWN || shows == TrustedText.UNSEEN) unread += k
             } else {
                 written[format.interpolations.size + k] = text ?: markupView(src, literal!!)
             }
@@ -592,6 +798,26 @@ private fun Analyzer.judgeInterpolated(
     // A fix that writes the literal anew writes every template of it, the marked ones too.
     val trapOf = traps(if (block) s else format, src)
     val attributeValues = ExpressionValues(view)
+
+    // A Trusted of text from outside written at [from] to [to], the value or template at [j] landing at [d], [template] the
+    // template it is written as unmarked.
+    fun trustedIssue(
+        from: Int,
+        to: Int,
+        j: Int,
+        d: Int,
+        template: Interpolation?,
+    ) {
+        val form =
+            if (block) {
+                TrustedForm.BLOCK
+            } else if (template != null) {
+                TrustedForm.FORMAT
+            } else {
+                TrustedForm.PLACEHOLDER
+            }
+        trustedSaid(src, opts, view, reading, starts, j, d, from, to, form, template)?.let { issues += it }
+    }
 
     // What interpolate throws for a value marked in an Html the placeholder form builds, landing outside element text at [d].
     fun textOnlyRefusal(
@@ -641,8 +867,14 @@ private fun Analyzer.judgeInterpolated(
         if (fact.isNullable() && landing.position in ESCAPED_POSITIONS) continue
         // Markup in element text is safe as markup, but interpolate reads it as format: a %s in it is a placeholder.
         val markupText = fact.isMarkup() && landing.markupInPlace
+        // A Trusted is markup wherever it lands, written by Kotlin or marked: a + on it changes nothing.
+        val trusted = told == ValueFact.TRUSTED || (!told.isOther() && trustedValue(src, ip.text, s.start))
+        // Unless its text, or what the name of one is set to, marks values of the block, which are judged where that text
+        // puts them.
+        val marksIn = block && trusted && MARK_IN_TEXT.containsMatchIn(trustedSource(src, ip.text.trim(), ip.start))
+        if (trusted) codeSpan(src, ip, ip.text.trim())?.let { trustedIssue(it.first, it.last + 1, k, ip.decodedStart, ip) }
         // In a block the markup is read with the marks alone taken out, so markup written into it is markup as written.
-        if (block && markupText) continue
+        if (block && (markupText || (trusted && !marksIn))) continue
         val shown = valueShown(ip)
         // A `%` right before the template would make `%%s` of the placeholder: a per cent sign and an s.
         val percents = if (block) 0 else runBefore(format.text, ip.decodedStart, '%')
@@ -665,21 +897,33 @@ private fun Analyzer.judgeInterpolated(
                 percents % 2 == 0 && keeps && runningScheme(reading, starts, k) == null
         // Under trimIndent the trim now runs before the value goes in, so a line break in it is no longer trimmed.
         val indentTrimmed = trimAfter(src, format)?.let { it.margin == null } == true
-        val asIs = markupText || told == ValueFact.TRUSTED || (!told.isOther() && trustedValue(src, ip.text, s.start))
+        val asIs = markupText || trusted
+        // A value that starts a URL: interpolate escapes it and refuses one whose scheme runs.
+        val opensUrl = schemeOpen(reading, starts, k)
         val fixes =
             when {
-                !fixable -> {
+                !fixable || marksIn -> {
                     emptyList()
                 }
 
                 formatArg == null -> {
                     // After a + written without a space, a mark's own + would make ++ of the two.
                     val tight = ip.start > 0 && src[ip.start - 1] == '+'
-                    listOf(markFix(format, ip, shown, asIs, !nullable && !indentTrimmed && !valueOfVal, first = ip.start == s.start, tight))
+                    listOf(
+                        markFix(
+                            format,
+                            ip,
+                            shown,
+                            opensUrl,
+                            !nullable && !indentTrimmed && !valueOfVal,
+                            first = ip.start == s.start,
+                            tight,
+                        ),
+                    )
                 }
 
                 else -> {
-                    listOf(placeholderFix(ip, shown, at, values, formatArg, asIs, !nullable && !indentTrimmed))
+                    listOf(placeholderFix(ip, shown, at, values, formatArg, asIs, opensUrl, !nullable && !indentTrimmed))
                 }
             }
         val base = "Kotlin fills in $shown before interpolate sees the markup, so interpolate neither escapes nor refuses it."
@@ -687,6 +931,11 @@ private fun Analyzer.judgeInterpolated(
         val handOver = if (block) "mark it with +" else "make it a %s placeholder"
         val message =
             when {
+                marksIn -> {
+                    "$base A + on it changes nothing: interpolate writes a Trusted as markup, marked or not, and judges the " +
+                        "values marked in its text where they land."
+                }
+
                 loadsAnywhere -> {
                     "$base It lands in ${landing.attribute ?: "the URL"}, which loads code from wherever the value points, and the " +
                         "markup before it does not fix the host. $CODE_URL_ADVICE, and $handOver."
@@ -710,11 +959,12 @@ private fun Analyzer.judgeInterpolated(
                 }
 
                 landing.position in ESCAPED_POSITIONS -> {
+                    val escapes = if (opensUrl) "interpolate $ESCAPES_URL (javascript:)" else "interpolate escapes it"
                     if (block && valueOfVal) {
-                        "$base Where this string goes into the block's markup, mark it with +, and interpolate escapes it; where " +
+                        "$base Where this string goes into the block's markup, mark it with +, and $escapes; where " +
                             "it goes elsewhere, a log, it is no markup, and a + would be written there."
                     } else if (block) {
-                        "$base Mark it with +, and interpolate escapes it."
+                        "$base Mark it with +, and $escapes."
                     } else {
                         "$base Make it a %s placeholder and pass the value to interpolate."
                     }
@@ -726,6 +976,8 @@ private fun Analyzer.judgeInterpolated(
                             landing,
                             endTagAt(view, ip.decodedStart),
                             rawElement(view, landing, ip.decodedStart),
+                            built = fact == null && !trusted,
+                            quotable = unquotedValueBefore(view, ip.decodedStart),
                         )
                     "$base It lands in $where. $instead"
                 }
@@ -766,6 +1018,7 @@ private fun Analyzer.judgeInterpolated(
             val severity = if (certain) Severity.ERROR else Severity.WARNING
             return Issue(r.first, r.last + 1, message, severity, IssueCode.UNSAFE_INTERPOLATION, fixes)
         }
+        if (kind == ArgKind.TRUSTED && arg != null) trustedIssue(arg.start, arg.end, base + k, d, null)
         // Marked in an Html the placeholder form builds, a value may stand in element text alone: anywhere else interpolate
         // refuses it, whatever it is, since the block cannot know the prefixes that Html is built with. A number's + is
         // Kotlin's own and marks nothing, so where the value may be one, or the Html may not reach the markup, it may not.
@@ -876,6 +1129,20 @@ private fun Analyzer.judgeInterpolated(
             }
             if (lost.isNotEmpty() || html != null || further != null) continue
         }
+        // After a Trusted of text the source does not show in the markup's structure, a tag name or an attribute name, the
+        // value may land where interpolate refuses it.
+        if (uncertain && landing.position in ESCAPED_POSITIONS &&
+            unread.any { j -> at[j] < d && landings[base + j].position == Position.STRUCTURE }
+        ) {
+            issues +=
+                refused(
+                    "interpolate throws here if the Trusted text before $shown puts it where only Trusted is let in: a <script> " +
+                        "or <style>, an event handler, a URL whose scheme runs. Write that part of the markup from literals, " +
+                        "choosing between them in code.",
+                    false,
+                )
+            continue
+        }
         if (landing.position in ESCAPED_POSITIONS) {
             // Markup held as a String is text to interpolate: in element text it escapes the tags, which are then printed.
             if (landing.position == Position.TEXT && arg != null && kind != ArgKind.MARKUP && kind != ArgKind.TRUSTED &&
@@ -883,8 +1150,8 @@ private fun Analyzer.judgeInterpolated(
             ) {
                 val message =
                     "interpolate escapes ${shortened(arg.text)} here, so the tags it holds are printed as text: it is markup held " +
-                        "as a String. Pass the Html itself, join a list of Html with joinToHtml(), or wrap markup you built " +
-                        "yourself in Trusted(...)."
+                        "as a String. Pass the Html itself, join a list of Html with joinToHtml(), or declare markup you built " +
+                        "as one Html."
                 issues += Issue(r.first, r.last + 1, message, Severity.WARNING, IssueCode.INTERPOLATE_TEMPLATE)
             }
             continue
@@ -896,9 +1163,37 @@ private fun Analyzer.judgeInterpolated(
                 else -> emptySet<ArgKind>()
             }
         if (kind == ArgKind.TRUSTED || kind in allowed) continue
+        // In a block `</h${+n}>` names the element `<h${+n}>` opened, as the same value: the opening one is judged, as in a
+        // string of its own.
+        if (block && landing.position == Position.STRUCTURE && arg != null &&
+            closesOpenedTag(view, d, arg.text.trim(), k) { at[it] to values[it].text.trim() }
+        ) {
+            continue
+        }
+        // A number or a boolean that may be null: null is refused anywhere escaping does not help, and where only Trusted is
+        // let in, a value is refused whatever it holds. Only a number Kotlin knows is not null, checked before, has a + of
+        // Kotlin's own, which writes the number: where the editor resolves the value and still says it may be null, or the
+        // placeholder form is handed it, or it is a Boolean?, there is none, and interpolate always throws.
+        val nullable = kind == null && arg != null && nullableValue(src, opts, arg.start, arg.end, arg.text, s.start, argument = !block)
+        val boolean = nullable && declaredBoolean(src, arg!!.text, arg.start)
+        if (nullable && allowed.isNotEmpty() && boolean && Position.DATASTAR == landing.position &&
+            opts.fact(arg!!.start, arg.end) == null && nullChecked(src, arg.text, arg.start)
+        ) {
+            continue
+        }
+        val never =
+            nullable && (boolean || !block || opts.fact(arg!!.start, arg.end) != null) &&
+                (allowed.isEmpty() || (boolean && landing.position == Position.STYLE))
         val unsigned =
             kind == ArgKind.UNSIGNED && arg != null && (landing.position == Position.DATASTAR || landing.position == Position.STYLE)
-        val (where, instead) = landingWords(landing, endTagAt(view, d), rawElement(view, landing, d))
+        val (where, instead) =
+            landingWords(
+                landing,
+                endTagAt(view, d),
+                rawElement(view, landing, d),
+                built = kind == null && !nullable,
+                quotable = unquotedValueBefore(view, d),
+            )
         val letIn = letIn(landing.position)
         val message =
             when {
@@ -912,15 +1207,26 @@ private fun Analyzer.judgeInterpolated(
                         "$where, where only $letIn is let in. Convert it with toLong() first."
                 }
 
-                kind != null -> {
-                    "interpolate always throws here: $shown lands in $where, and only $letIn is let in there. $instead"
+                kind != null || never -> {
+                    "interpolate always throws here: $shown lands in $where, and only $letIn is let in there. " +
+                        if (never && !boolean && block) NOT_NULL_ADVICE else instead
+                }
+
+                nullable && allowed.isEmpty() -> {
+                    "interpolate throws here unless Kotlin knows $shown is not null: marked, a value that may be null is never " +
+                        "$letIn, and it lands in $where, where only $letIn is let in. $NOT_NULL_ADVICE"
+                }
+
+                nullable -> {
+                    "interpolate throws here when $shown is null: it lands in $where, where only $letIn is let in. " +
+                        if (block && !boolean) NOT_NULL_ADVICE else "Give it a value with ?: or check it for null first."
                 }
 
                 else -> {
                     "interpolate throws here unless $shown is $letIn: it lands in $where. $instead"
                 }
             }
-        issues += refused(message, kind != null && !uncertain, if (unsigned) listOf(toLongFix(arg!!)) else emptyList())
+        issues += refused(message, (kind != null || never) && !uncertain, if (unsigned) listOf(toLongFix(arg!!)) else emptyList())
     }
     // The marks of a Trusted's literal read in place, each where it lands there; a number's + is Kotlin's own.
     for ((j, literal) in marked) {
@@ -1490,6 +1796,8 @@ private fun argKind(
     if (CHAR_LITERAL.matchEntire(t) != null) return ArgKind.CHAR
     if (IF_START.containsMatchIn(t) && literalOnly(t)) return if ('"' in t) ArgKind.STRING else null
     if (coreCall(src, t, "Trusted") || (KOTLIN_NAME.matchEntire(t) != null && trustedName(src, t, at))) return ArgKind.TRUSTED
+    // A call of the file's function whose one result is a Trusted.
+    if (KOTLIN_NAME.matchEntire(t) == null && trustedSpan(src, t, at) != null) return ArgKind.TRUSTED
     if (coreCall(src, t, "interpolate")) return ArgKind.MARKUP
     // The String of the Html: interpolate(...).text.
     val html = TEXT_OF_VALUE.find(t)?.groupValues?.get(1)
@@ -1528,22 +1836,34 @@ private fun Analyzer.endTagAt(
     return lt >= 0 && END_TAG_ATTRIBUTES.matchEntire(view.substring(lt, at)) != null
 }
 
+/** What interpolate does with a value marked in the body of a `<style>`. */
+private const val STYLE_REFUSES = ", and interpolate refuses every value marked there but a Trusted, which it writes unchecked"
+
+/** What makes the + on a value that may be null Kotlin's own, which writes the value. */
+private const val NOT_NULL_ADVICE =
+    "Give it a value with ?: or check it for null first: then its + is Kotlin's own, which writes the value."
+
+/** What interpolate does with a value that starts a URL, said in a message and in a fix's title. */
+private const val ESCAPES_URL = "escapes it and refuses a URL whose scheme runs"
+private const val ESCAPES_URL_TITLE = "escapes, refusing a URL whose scheme runs"
+
 /**
  * The fix that marks the value of [ip] in a block: `$name` and `${name}` become `${+name}`, with
  * the dollars the literal opens a template with, and a value joined with `+` becomes `+name`.
+ * [url] where the value starts a URL.
  */
 private fun Analyzer.markFix(
     format: KotlinString,
     ip: Interpolation,
     shown: String,
-    asIs: Boolean,
+    url: Boolean,
     preferred: Boolean,
     first: Boolean,
     tight: Boolean,
 ): Fix {
     val expr = if (ip.kind == InterpolationKind.SIMPLE) ip.text else ip.text.trim()
     val operand = markOperand(expr)
-    val title = "Mark $shown with +, " + if (asIs) "where interpolate writes it as it is" else "which interpolate escapes"
+    val title = "Mark $shown with +, which interpolate " + if (url) ESCAPES_URL_TITLE else "escapes"
     return Fix(title, ip.start, ip.end, markedAt(format, ip, operand, first, tight), preferred = preferred, leads = true)
 }
 
@@ -1571,8 +1891,8 @@ private fun markedAt(
 
 /**
  * The template made a `%s` placeholder in place, and its expression passed as the value at the same
- * place among the others; [asIs] where interpolate writes the value as it is, [preferred] where
- * the page is left as it was.
+ * place among the others; [asIs] where interpolate writes the value as it is, [url] where it starts a
+ * URL, [preferred] where the page is left as it was.
  */
 private fun Analyzer.placeholderFix(
     ip: Interpolation,
@@ -1581,6 +1901,7 @@ private fun Analyzer.placeholderFix(
     values: List<Arg>,
     format: Arg,
     asIs: Boolean,
+    url: Boolean,
     preferred: Boolean,
 ): Fix {
     val index = countBelow(placeholders, ip.decodedStart)
@@ -1588,7 +1909,13 @@ private fun Analyzer.placeholderFix(
     val before = values.getOrNull(index)
     val after = values.lastOrNull() ?: format
     val edit = if (before != null) Edit(before.start, before.start, "$expr, ") else Edit(after.end, after.end, ", $expr")
-    val title = "Make $shown a %s placeholder, " + if (asIs) "where interpolate writes it as it is" else "which interpolate escapes"
+    val title =
+        "Make $shown a %s placeholder, " +
+            when {
+                asIs -> "where interpolate writes it as it is"
+                url -> "which interpolate $ESCAPES_URL_TITLE"
+                else -> "which interpolate escapes"
+            }
     return Fix(title, ip.start, ip.end, "%s", listOf(edit), preferred)
 }
 
@@ -1608,11 +1935,16 @@ private fun Analyzer.datastarAdvice(
         "Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label$end"
     }
 
-/** Where a placeholder that is not escaped lands, said for a message, and what to write instead. */
+/**
+ * Where a placeholder that is not escaped lands, said for a message, and what to write instead. [built] where the value may
+ * be markup the author built, its type not known, which Trusted may then vouch for: never a String, a number or a Trusted.
+ */
 private fun Analyzer.landingWords(
     landing: ValueLanding,
     endTag: Boolean,
     element: String? = null,
+    built: Boolean = false,
+    quotable: Boolean = true,
 ): Pair<String, String> =
     when (landing.position) {
         Position.DATASTAR -> {
@@ -1627,12 +1959,13 @@ private fun Analyzer.landingWords(
 
         Position.CODE if landing.attribute == null && element == "style" -> {
             "a <style>, where it is read as CSS" to
-                "Choose between classes, or write a number; wrap CSS you wrote yourself in Trusted(...)."
+                "Choose between classes, or write a Kotlin Int, Long or Double, which Kotlin writes itself."
         }
 
         Position.CODE -> {
             "${landing.attribute ?: "a script"}, which the browser runs" to
-                "Put the value in a data-* attribute and read it from there; wrap markup you built yourself in Trusted(...)."
+                "Put the value in a data-* attribute and read it from there" +
+                (if (built) "; wrap markup you built yourself in Trusted(...)." else ".")
         }
 
         else -> {
@@ -1640,7 +1973,8 @@ private fun Analyzer.landingWords(
                 "an end tag, which takes no attributes" to "Write the end tag from literals alone."
             } else {
                 "the markup's own structure, a tag name, an attribute name or an unquoted value" to
-                    "Build that part of the markup from literals, or quote the attribute value; wrap markup you built yourself in Trusted(...)."
+                    "Build that part of the markup from literals" + (if (quotable) ", or quote the attribute value" else "") +
+                    (if (built) "; wrap markup you built yourself in Trusted(...)." else ".")
             }
         }
     }
@@ -1735,9 +2069,34 @@ private fun Analyzer.runningScheme(
     val landing = reading.landings[k]
     val attribute = landing.attribute ?: return null
     if (landing.position != Position.URL) return null
+    return refusedUrlScheme(attribute, reading.prefix(k, firstInUrl(reading, starts, k)))
+}
+
+/**
+ * Whether the value at [k] starts a URL, the first of its values, whose scheme the markup before it does not settle: there
+ * interpolate escapes it and refuses a URL whose scheme runs, `javascript:`.
+ */
+private fun Analyzer.schemeOpen(
+    reading: ValueReading,
+    starts: List<Int>,
+    k: Int,
+): Boolean {
+    val landing = reading.landings[k]
+    val attribute = landing.attribute ?: return false
+    if (landing.position != Position.URL || firstInUrl(reading, starts, k) != k) return false
+    return !urlSchemeFixedBy(attribute, reading.prefix(k, k))
+}
+
+/** The first value, by where it stands, of the URL the value at [k] stands in. */
+private fun firstInUrl(
+    reading: ValueReading,
+    starts: List<Int>,
+    k: Int,
+): Int {
+    val landing = reading.landings[k]
     var first = k
     for ((j, l) in reading.landings.withIndex()) if (l.valueStart == landing.valueStart && starts[j] < starts[first]) first = j
-    return refusedUrlScheme(attribute, reading.prefix(k, first))
+    return first
 }
 
 /**
@@ -1846,9 +2205,8 @@ internal fun Analyzer.judgeValues(
     // Without core there is no interpolate to build the string with, and Trusted is not Streamlord's.
     val sdk = opts.modules
     val core = sdk.core
-    // A fix writes interpolate or Trusted only where the name is core's: not somebody else's call or import.
+    // A fix writes interpolate only where the name is core's: not somebody else's call or import.
     val canInterpolate = coreNameUsable(src, "interpolate", sdk)
-    val canTrust = coreNameUsable(src, "Trusted", sdk)
     // A literal Trusted itself holds is markup its author vouches for whole, a value of it too: wrapping that value in
     // Trusted once more says nothing. The rewrite, interpolate's `.text`, is still a String for Trusted to take.
     val vouches = core && fileFacts(src).inTrusted(s.start)
@@ -1889,28 +2247,17 @@ internal fun Analyzer.judgeValues(
             trusted[k] || (!loose[k] && interpolateKeeps(src, s, s.interpolations[k], told[k], landings[k].position, opts))
         }
     }
-    // CSS in the body of a <style> is the author's to vouch for: the rewrite passes it as Trusted(...), which takes
-    // a String, and any other value as the text a template writes of it, which a class of the author's may make CSS:
-    // by whether it is shown to be a String. A collection it does not vouch for, which a template writes in brackets.
-    val vouched by lazy(LazyThreadSafetyMode.NONE) {
-        placeholders
-            .filter { k ->
-                val text = s.interpolations[k].text
-                canTrust && !keeps[k] && (told[k].isString() || told[k] == null) &&
-                    rawElement(view, landings[k], starts[k]) == "style" && !mayBeNull(src, text, s.start) &&
-                    !collectionShown(src, text, s.start)
-            }.associateWithTo(LinkedHashMap()) { k ->
-                told[k].isString() || shownType(src, s.interpolations[k].text, s.start)?.let { ValueFact.ofTypeName(it) }.isString()
-            }
-    }
     // A value interpolate would not take as it is, though it is safe where it lands, stays unmarked, and Kotlin fills
     // it in as before: one of the author's own, a constant or `${"$"}`, and digits, true, false or null in a script or a style.
+    // So does any value in the body of a <style>, which the rewrite leaves as it was.
     val kept by lazy(LazyThreadSafetyMode.NONE) {
         placeholders.filterTo(HashSet()) { k ->
             val ip = s.interpolations[k]
             val own = told[k].isConstant()
             val scalar = told[k].scalar() && verdict(told[k], landings[k].position) == Verdict.SAFE
-            !keeps[k] && ip.kind != InterpolationKind.OPERAND && (own || scalar)
+            // In the body of a <style> interpolate refuses every marked value: it stays a template, and its warning with it.
+            val style = rawElement(view, landings[k], starts[k]) == "style"
+            !keeps[k] && ip.kind != InterpolationKind.OPERAND && (own || scalar || style)
         }
     }
     val trim = trimAfter(src, s)
@@ -1947,22 +2294,22 @@ internal fun Analyzer.judgeValues(
     }
     // interpolate(...) can take the string only when every value is one it accepts where it lands.
     val fixable by lazy(LazyThreadSafetyMode.NONE) {
-        canInterpolate && unfit == null && placeholders.all { keeps[it] || it in vouched.keys || it in kept }
+        canInterpolate && unfit == null && placeholders.all { keeps[it] || it in kept }
     }
     // The first values it does not take as they are: what the message of another value names.
     val inTheWay by lazy(LazyThreadSafetyMode.NONE) { placeholders.filterNot { keeps[it] || it in kept }.take(2) }
-    // Whether the rewrite leaves the page as it was, so that an editor may prefer it: not where it vouches for a
-    // value, where one may be null, which a template writes as `null` and interpolate as nothing, nor under
-    // trimIndent, where a value with a line break changed what was trimmed.
+    // Whether the rewrite leaves the page as it was, so that an editor may prefer it: not where a value may be null,
+    // which a template writes as `null` and interpolate as nothing, nor under trimIndent, where a value with a line
+    // break changed what was trimmed.
     val nullable by lazy(LazyThreadSafetyMode.NONE) {
         placeholders.firstOrNull {
             told[it].isNullable() || told[it].isNullableString() ||
                 mayBeNull(src, s.interpolations[it].text, s.start)
         }
     }
-    val same by lazy(LazyThreadSafetyMode.NONE) { vouched.isEmpty() && (trim == null || trim.margin != null) && nullable == null }
+    val same by lazy(LazyThreadSafetyMode.NONE) { (trim == null || trim.margin != null) && nullable == null }
     // The rewrite is made once for the string, and only where an issue offers it.
-    val rewrite by lazy(LazyThreadSafetyMode.NONE) { interpolateFix(src, s, trim?.text.orEmpty(), vouched, kept) }
+    val rewrite by lazy(LazyThreadSafetyMode.NONE) { interpolateFix(src, s, trim?.text.orEmpty(), kept) }
     var offered = false
     // Whether a value that starts a URL asks for it, which the title then names: interpolate refuses one that runs.
     var urlAsked = false
@@ -1980,6 +2327,16 @@ internal fun Analyzer.judgeValues(
         val fact = told[k].plain()
         val shown = valueShown(ip)
         val factSays = verdict(told[k], landing.position)
+        // A Trusted of text from outside: where escaping would do, the value itself is for the rewrite to mark, and anywhere
+        // else what that place needs.
+        if (ip.kind != InterpolationKind.SIMPLE) {
+            codeSpan(src, ip, ip.text.trim())?.let { span ->
+                trustedSaid(src, opts, view, reading, starts, k, starts[k], span.first, span.last + 1, TrustedForm.STRING, null)?.let {
+                    issues +=
+                        it
+                }
+            }
+        }
         // In a Datastar expression `$name` may be meant as a signal, whatever the value is.
         if (factSays == Verdict.SAFE && landing.position != Position.DATASTAR) continue
         val severity = if (fact.knownCharacters()) Severity.WARNING else Severity.HINT
@@ -2003,11 +2360,10 @@ internal fun Analyzer.judgeValues(
             val other = inTheWay.firstOrNull { it != k } ?: return (if (own) OWN_MARKUP_NOTE else "") + nothing
             val named = valueShown(s.interpolations[other])
             val place = refusedPlace(view, landings[other], starts[other])
-            val refused = loose[other] || landings[other].position !in ESCAPED_POSITIONS
-            return when {
-                fixable -> " The fix marks $named, in $place, as Trusted(...).$nothing"
-                refused -> " interpolate cannot take this string while $named stands in $place."
-                else -> " Marking the values is not offered here: it would escape $named, which may be markup you built."
+            return if (loose[other] || landings[other].position !in ESCAPED_POSITIONS) {
+                " interpolate cannot take this string while $named stands in $place."
+            } else {
+                " Marking the values is not offered here: it would escape $named, which may be markup you built."
             }
         }
 
@@ -2019,20 +2375,15 @@ internal fun Analyzer.judgeValues(
         ): Issue = Issue(ip.start, ip.end, message, severity, code, fixes)
 
         fun unescaped(): Issue {
-            // A String in element text may be markup the author built, which only the author knows: then
-            // both the rewrite, which escapes it, and Trusted, which keeps it, are offered, and neither first.
+            // A String in element text may be markup the author built, which only the author knows: then the rewrite,
+            // which escapes it, is not put first. Trusted, which would write text from outside unchecked, is never
+            // offered: markup built as a String is declared Html.
             val text = landing.position == Position.TEXT
-            val trust =
-                text && !told[k].isNullableString() &&
-                    (
-                        fact.isString() ||
-                            (
-                                fact == null &&
-                                    (callResult(ip.text) || markupTextValue(src, ip.text, s.start)) &&
-                                    mayHoldMarkup(src, ip.text, s.start, opts.constants)
-                            )
-                    ) &&
-                    !mayBeNull(src, ip.text, s.start) && !collectionShown(src, ip.text, s.start)
+            val plain = text && !told[k].isNullableString() && !mayBeNull(src, ip.text, s.start) && !collectionShown(src, ip.text, s.start)
+            val built =
+                plain && fact == null && (unseenCall(src, opts, ip.text, s.start) || markupTextValue(src, ip.text, s.start)) &&
+                    mayHoldMarkup(src, ip.text, s.start, opts.constants)
+            val trust = built || (plain && fact.isString())
             // In Trusted's own text the rewrite is offered as anywhere, first where the value is no markup the author may
             // have built; wrapping the value in Trusted once more says nothing.
             // A `+` in Trusted's text marks a value of the block Trusted stands in, which reads its text as markup.
@@ -2044,17 +2395,11 @@ internal fun Analyzer.judgeValues(
                 // In element text the author vouched for the text as markup, which the rewrite would escape: not preferred.
                 return issue(message + rewriteNote(), severity, IssueCode.UNESCAPED_INTERPOLATION, rewritten(!trust && !text))
             }
-            // A Trusted or an Html that opens a `+` chain would be joined to nothing, since Kotlin has no plus for
-            // either: no such fix there, nor such advice.
-            val opens = ip.start == s.start
-            val fixes =
-                rewritten(!trust) +
-                    if (trust && canTrust && !opens && !ip.unread) listOf(trustedFix(src, ip, shown)) else emptyList()
-            // Without core, plain Kotlin and kotlinx.html stand in for interpolate and Trusted, and a call or a
-            // value of unknown type may be markup the author composed; a known String stays a warning.
-            val message = unescapedMessage(shown, fact.isMarkup(), text, canInterpolate, canTrust && !opens, opts.modules.coreHtml)
-            val level = if (!core && trust && fact == null) Severity.HINT else severity
-            return issue(message + rewriteNote(), level, IssueCode.UNESCAPED_INTERPOLATION, fixes)
+            // Without core, plain Kotlin and kotlinx.html stand in for interpolate, and a call or a value of unknown type
+            // may be markup the author composed; a known String stays a warning.
+            val message = unescapedMessage(shown, fact.isMarkup(), text, canInterpolate, core && opts.modules.coreHtml)
+            val level = if (!core && built) Severity.HINT else severity
+            return issue(message + rewriteNote(), level, IssueCode.UNESCAPED_INTERPOLATION, rewritten(!trust))
         }
 
         fun schemeIssue(attribute: String): Issue {
@@ -2149,28 +2494,27 @@ internal fun Analyzer.judgeValues(
                 }
 
                 Position.CODE -> {
-                    val vouch = fixable && k in vouched.keys
+                    // The rewrite leaves a value in a <style> as it was, so it says nothing of what the rewrite does.
+                    val style = rawElement(view, landing, starts[k]) == "style"
                     val message =
-                        if (rawElement(view, landing, starts[k]) == "style") {
-                            "Kotlin writes $shown into a <style>, where it is read as CSS, so escaping does not help. " +
-                                "Choose between classes, or write a number." +
-                                if (vouch) " CSS you wrote yourself can be marked as Trusted(...) in interpolate { }." else ""
+                        if (style) {
+                            "Kotlin writes $shown into a <style>, where it is read as CSS, so escaping does not help" +
+                                (if (canInterpolate) STYLE_REFUSES else "") +
+                                ". Choose between classes, or write a Kotlin Int, Long or Double, which Kotlin writes itself."
                         } else {
                             "Kotlin writes $shown into ${landing.attribute ?: "a script"}, which the browser runs, " +
                                 "so escaping does not help. Put the value in a data-* attribute and read it from there."
                         }
-                    issue(message + rewriteNote().takeIf { !vouch }.orEmpty(), fixes = if (vouch) listOf(rewriteAs()) else emptyList())
+                    issue(if (style) message else message + rewriteNote())
                 }
 
                 Position.STRUCTURE -> {
                     // `</h$n>` names the element `<h$n` opened; the opening one is judged.
-                    val closing = closingTagBefore(view, ip.decodedStart)
                     val closes =
-                        closing != null &&
-                            s.interpolations.take(k).any {
-                                it.text == ip.text && it.decodedStart > closing.length &&
-                                    view.startsWith("<$closing", it.decodedStart - closing.length - 1)
-                            }
+                        closesOpenedTag(view, ip.decodedStart, ip.text, k) {
+                            s.interpolations[it].decodedStart to
+                                s.interpolations[it].text
+                        }
                     when {
                         closes -> {
                             null
@@ -2216,7 +2560,7 @@ internal fun Analyzer.judgeValues(
     // One title for the one edit, wherever it is offered; a string inside a template of another is named, as the
     // other's rewrite is offered at the same caret.
     val title =
-        (if (vouched.isEmpty() && urlAsked) REFUSES_URL_TITLE else rewrite.title) +
+        (if (urlAsked) REFUSES_URL_TITLE else rewrite.title) +
             if (inner) ": ${shortened(src.substring(s.start, s.end))}" else ""
     val titled =
         issues.map { i ->
@@ -2312,6 +2656,25 @@ private fun Analyzer.unquotedValueBefore(
     return k > 0 && view[k - 1] == '='
 }
 
+/**
+ * Whether the value at [at] of [view] is in the name of an end tag, `</h$n>`, that names the element one of the [count]
+ * values before it, each by where it stands and what it is written as ([earlier]), opened with the same value: the opening
+ * one is judged.
+ */
+private fun Analyzer.closesOpenedTag(
+    view: String,
+    at: Int,
+    value: String,
+    count: Int,
+    earlier: (Int) -> Pair<Int, String>,
+): Boolean {
+    val closing = closingTagBefore(view, at) ?: return false
+    return (0 until count).any { j ->
+        val (start, text) = earlier(j)
+        text == value && start > closing.length && view.startsWith("<$closing", start - closing.length - 1)
+    }
+}
+
 /** The name an end tag has so far right before [at], `h` of `</h$n>`, or null when [at] does not follow one. */
 private fun Analyzer.closingTagBefore(
     view: String,
@@ -2361,35 +2724,44 @@ internal fun Analyzer.factOf(
     src: String,
     opts: Reading,
     ip: Interpolation,
+): ValueFact? = factOf(src, opts, ip.start, ip.end, ip.text, ip.kind == InterpolationKind.SIMPLE, s.start)
+
+/**
+ * [factOf] of the value [text] written at [start] to [end], read at [at]: a template's, or the argument of a call. A
+ * [simple] template, `$name`, is one name.
+ */
+internal fun Analyzer.factOf(
+    src: String,
+    opts: Reading,
+    start: Int,
+    end: Int,
+    text: String,
+    simple: Boolean,
+    at: Int,
 ): ValueFact? {
-    val told = opts.fact(ip.start, ip.end)
+    val told = opts.fact(start, end)
     // A String's type says nothing of whose text it is: that the text shows.
     if (told != null && told != ValueFact.STRING && told != ValueFact.NULLABLE_STRING) return told
     val sdk = opts.modules
-    val editor = opts.parts(ip.start, ip.end)
-    val values = if (ip.kind == InterpolationKind.SIMPLE) listOf(TemplateValue(ip.text, false)) else templateValues(ip.text)
-    val kinds = values.map { valueKind(src, it.text, s.start, opts.constants, it.nonNull, sdk, editor) }
+    val editor = opts.parts(start, end)
+    val values = if (simple) listOf(TemplateValue(text, false)) else templateValues(text)
+    val kinds = values.map { valueKind(src, it.text, at, opts.constants, it.nonNull, sdk, editor) }
     if (kinds.all { it.isConstant() }) return ValueFact.CONSTANT
-    if (markupValue(src, ip.text, s.start, sdk = sdk, editor = editor) ||
-        markupCollection(src, ip.text, s.start, sdk)
-    ) {
-        return ValueFact.MARKUP
-    }
+    if (markupValue(src, text, at, sdk = sdk, editor = editor) || markupCollection(src, text, at, sdk)) return ValueFact.MARKUP
     return told ?: weakest(kinds)
 }
 
 /**
- * What a value written into the HTML as it is can do, and what to write instead: [interpolate]
- * and [trusted] say whether a fix may name `interpolate` and `Trusted` in this file, which
- * plain Kotlin and kotlinx.html stand in for where it may not, and [html] whether the project's
- * core has `Html` to declare.
+ * What a value written into the HTML as it is can do, and what to write instead: [interpolate] says whether a fix may name
+ * `interpolate` in this file, which plain Kotlin and kotlinx.html stand in for where it may not, and [html] whether the
+ * project's core has `Html` to declare, which markup built as a String is. Trusted is never the advice: it would write text
+ * from outside unchecked.
  */
 private fun Analyzer.unescapedMessage(
     shown: String,
     markup: Boolean,
     text: Boolean,
     interpolate: Boolean,
-    trusted: Boolean,
     html: Boolean,
 ): String {
     // Markup an attribute holds is only characters, whose quotes end the value: that it is markup is the problem.
@@ -2406,8 +2778,7 @@ private fun Analyzer.unescapedMessage(
                     if (text) "text" else "attribute values"
             }
     if (!text) return "$base."
-    val built = if (!trusted) "this is fine" else (if (html) "declare it Html or " else "") + "wrap it in Trusted(...)"
-    return "$base; if it is markup you built, $built."
+    return "$base; if it is markup you built, ${if (html) "declare it Html" else "this is fine"}."
 }
 
 /** A Kotlin value written into [attribute], which Datastar runs: an attribute of the markup, or the one a DSL call writes. */

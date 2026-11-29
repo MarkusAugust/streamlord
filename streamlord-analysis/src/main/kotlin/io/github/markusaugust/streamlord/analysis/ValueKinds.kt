@@ -428,19 +428,58 @@ private fun qualifiedConstant(
     return name in constants || fileFacts(src).names[name].orEmpty().any { it.constant }
 }
 
+/** A property read of a value or of an entry: `c.css`, `Color.RED.css`. */
+private val PROPERTY_READ = regex("""([\p{L}_][\p{L}\p{Nd}_]*)(?:\.([\p{L}_][\p{L}\p{Nd}_]*))?\.([\p{L}_][\p{L}\p{Nd}_]*)""")
+
+/** An argument given by name, `css = "#f00"`. */
+private val NAMED_ARGUMENT = regex("""^([\p{L}_][\p{L}\p{Nd}_]*)\s*=(?!=)""")
+
+/**
+ * Whether [t] reads a property of an entry of an enum the file declares, `c.css` of `c: Color` or `Color.RED.css`, that is
+ * a `val` of its primary constructor, which every entry calls with a literal without a template there: the text the author
+ * wrote, whichever entry it is. An enum whose name two of the file's share, or an entry that calls another constructor, is
+ * read as nothing.
+ */
+private fun enumPropertyShown(
+    src: String,
+    t: String,
+    at: Int,
+): Boolean {
+    val m = PROPERTY_READ.matchEntire(t) ?: return false
+    val facts = fileFacts(src)
+    if (facts.enums.isEmpty()) return false
+    val (first, second, property) = m.destructured
+    val type =
+        if (second.isEmpty()) {
+            declarationOf(src, first, at)?.type?.trim()?.takeIf { KOTLIN_NAME.matchEntire(it) != null } ?: return false
+        } else {
+            first.takeIf { declarationOf(src, it, at) == null } ?: return false
+        }
+    // The type is named where the value is declared; an entry, where it is read.
+    val shape = facts.enumAt(type, if (second.isEmpty()) declarationOf(src, first, at)?.at ?: at else at) ?: return false
+    val index = shape.properties.indexOf(property).takeIf { it >= 0 } ?: return false
+    if (second.isNotEmpty() && shape.entries.none { it.name == second }) return false
+    return shape.entries.isNotEmpty() && shape.entries.all { entry -> entry.argument(index, property, shape)?.let(::plainString) == true }
+}
+
+/** What [entry] gives the primary constructor's parameter at [index], named [name], of [shape]: null where it calls another. */
+private fun EnumEntry.argument(
+    index: Int,
+    name: String,
+    shape: EnumShape,
+): String? {
+    val given = arguments ?: return null
+    if (given.size != shape.properties.size || given.size in shape.secondary) return null
+    given.firstOrNull { NAMED_ARGUMENT.find(it)?.groupValues?.get(1) == name }?.let { return it.substringAfter('=').trim() }
+    return given.getOrNull(index)?.takeIf { given.take(index + 1).none { a -> NAMED_ARGUMENT.containsMatchIn(a) } }
+}
+
 /** Whether the code of the file declares `enum class [type]` with the entry [entry]. */
 private fun enumEntryShown(
     src: String,
     type: String,
     entry: String,
-): Boolean {
-    val code = fileFacts(src).code
-    val m = regex("""\benum\s+class\s+${Regex.escape(type)}\b""").findAll(src).firstOrNull { code[it.range.first] } ?: return false
-    val open = src.indexOf('{', m.range.last)
-    if (open < 0) return false
-    val entries = src.substring(open + 1).substringBefore(';').substringBefore('}')
-    return regex("""(?:^|[\s,])${Regex.escape(entry)}\b""").containsMatchIn(entries)
-}
+): Boolean = fileFacts(src).enums[type]?.any { e -> e?.entries?.any { it.name == entry } == true } == true
 
 /**
  * What the text shows of one value, a branch of an `if` or a `when` or a whole placeholder: a literal or
@@ -493,7 +532,7 @@ internal fun valueKind(
         return ValueFact.CONSTANT
     }
     callKind(src, t, at, constants, sdk, editor)?.let { return it }
-    if (qualifiedConstant(src, t, at, constants)) return ValueFact.CONSTANT
+    if (qualifiedConstant(src, t, at, constants) || enumPropertyShown(src, t, at)) return ValueFact.CONSTANT
     shapeKind(src, t, at, constants, sdk, editor)?.let { return it }
     if (KOTLIN_NAME.matchEntire(t) == null) return null
     if (constantAt(src, t, at, constants)) return ValueFact.CONSTANT

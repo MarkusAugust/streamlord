@@ -179,11 +179,11 @@ internal class FileFacts(
     }
 
     /**
-     * Where the argument of each call of core's `Trusted` stands, under its name, an alias or its package, in code or in a
-     * template's code: markup the author vouches for, whatever it is built of.
+     * Each call of core's `Trusted`, under its name, an alias or its package, in code or in a template's code, with its
+     * argument: markup the author vouches for, whatever it is built of.
      */
-    val trustedArguments: List<IntRange> by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        val out = ArrayList<IntRange>()
+    val trustedCalls: List<Pair<CallSite, Arg>> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val out = ArrayList<Pair<CallSite, Arg>>()
         val names = coreNames(src, "Trusted")
         if (names.none { it in src }) return@lazy out
         val lex = lexKotlin(src)
@@ -194,9 +194,227 @@ internal class FileFacts(
             if (!qualified && src.getOrNull(dot) == '.') continue
             if (!coreCallAt(src, "Trusted", site.name, site.nameStart, qualified)) continue
             val arg = site.named("html") ?: site.positional.firstOrNull() ?: continue
-            out += arg.start until arg.end
+            out += site to arg
         }
         out
+    }
+
+    /** Each `import` line of the file, read once: each fix that may take out an import asks for them. */
+    val importLines: List<KeywordLine> by lazy(LazyThreadSafetyMode.PUBLICATION) { keywordLines(src, code, "import") }
+
+    /** Each of [trustedCalls] by where it ends, past its closing bracket. */
+    val trustedCallsByEnd: Map<Int, List<Pair<CallSite, Arg>>> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        trustedCalls.groupBy { it.first.closeParen + 1 }
+    }
+
+    /**
+     * Each enum class of the file by its name, read once: the `val`s of its primary constructor in order (a parameter that is
+     * none is an empty name, as is an open or overriding one), each entry with the arguments it calls a constructor with, and
+     * how many parameters each secondary constructor takes, and the body of the class or object it is declared in, null at
+     * the top level.
+     */
+    val enums: Map<String, List<EnumShape?>> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val out = HashMap<String, ArrayList<EnumShape?>>()
+        if ("enum" !in src) return@lazy out
+        for (m in ENUM_HEAD.findAll(src)) {
+            if (!code[m.range.first]) continue
+            out.getOrPut(m.groupValues[1]) { ArrayList() } += enumShape(src, m.range.last + 1, blockAround(m.range.first))
+        }
+        out
+    }
+
+    /**
+     * The enum named [name] where [at] names it: the one declared in the innermost class or object around [at] that declares
+     * one so named, else the one of the top level; null where that cannot be told, or the enum is read as none.
+     */
+    fun enumAt(
+        name: String,
+        at: Int,
+    ): EnumShape? {
+        val all = enums[name] ?: return null
+        if (all.any { it == null }) return null
+        val around = all.filter { it!!.container?.let { c -> at in c } == true }
+        if (around.isNotEmpty()) {
+            return around.maxByOrNull { it!!.container!!.first }.takeIf { a ->
+                around.count {
+                    it!!.container ==
+                        a!!.container
+                } ==
+                    1
+            }
+        }
+        return all.singleOrNull { it!!.container == null }
+    }
+
+    /**
+     * Each lambda a call on a name hands the elements of what it is called on, `names.map { ... }`, and each `for` loop,
+     * read once: the name each gives an element, the name of what it goes through, and where the given name means it.
+     * Sorted by where each starts, each with the one around it.
+     */
+    val elementBinders: List<ElementBinder> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val found = ArrayList<ElementBinder>()
+        if ("{" !in src && "for" !in src) return@lazy found
+        for (m in EACH_CALL.findAll(src)) {
+            val brace = m.range.first + m.value.indexOf('{')
+            if (!code[brace]) continue
+            val end = matching(src, code, brace).takeIf { it > brace } ?: continue
+            found += ElementBinder(m.groupValues[2].ifEmpty { "it" }, m.groupValues[1], brace, end)
+        }
+        for (m in FOR_LOOP.findAll(src)) {
+            if (!code[m.range.first]) continue
+            var k = m.range.last + 1
+            while (k < src.length && src[k].isWhitespace()) k++
+            val end =
+                if (src.getOrNull(k) == '{' && code[k]) {
+                    matching(src, code, k).takeIf { it > k } ?: continue
+                } else {
+                    src.indexOf('\n', k).let { if (it < 0) src.length else it }
+                }
+            found += ElementBinder(m.groupValues[1], m.groupValues[2], m.range.first, end)
+        }
+        found.sortBy { it.start }
+        // Each one's parent, the nearest that holds it.
+        val open = ArrayList<ElementBinder>()
+        for (b in found) {
+            while (open.isNotEmpty() && open.last().end < b.start) open.removeAt(open.size - 1)
+            b.parent = open.lastOrNull()
+            open += b
+        }
+        found
+    }
+
+    /**
+     * The `val`s and `var`s each class of the file declares in its constructor, by the class's name and theirs, with the type
+     * each is written with, read once. A name two classes of the file share is read as neither's.
+     */
+    val classProperties: Map<String, Map<String, String>?> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val out = HashMap<String, Map<String, String>?>()
+        if ("class" !in src) return@lazy out
+        for (m in CLASS_HEAD.findAll(src)) {
+            if (!code[m.range.first]) continue
+            val name = m.groupValues[1]
+            val open = m.range.last
+            val close = matching(src, code, open).takeIf { it > open } ?: continue
+            val properties =
+                splitTop(src.substring(open + 1, close), ",")
+                    .mapNotNull { p ->
+                        CONSTRUCTOR_PROPERTY.find(p.trim())?.let { it.groupValues[1] to it.groupValues[2] }
+                    }.toMap()
+            out[name] = if (name in out) null else properties
+        }
+        out
+    }
+
+    /**
+     * Each check of a name for null that makes Kotlin know it is not, by the name, read once: where the check stands, and
+     * where the name is then not null. The block an `if (n != null)` guards, an `&&` of more conditions too; and after an
+     * early exit, `if (n == null) return`, `n ?: return`, `n ?: throw`, `requireNotNull(n)`, `checkNotNull(n)` or `n!!`, the
+     * rest of the block the exit stands in. Each name's are sorted by where they stand.
+     */
+    val nullChecks: Map<String, List<NullCheck>> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val out = HashMap<String, ArrayList<NullCheck>>()
+        if ("null" !in src && "!!" !in src && "?:" !in src && "NotNull" !in src) return@lazy out
+
+        fun add(
+            name: String,
+            at: Int,
+            from: Int,
+            to: Int,
+        ) {
+            if (to > from) out.getOrPut(name) { ArrayList() } += NullCheck(at, from until to)
+        }
+
+        // The rest of the block the check at [at] stands in.
+        fun rest(at: Int): Int = blockAround(at)?.last ?: src.length
+        for (m in NULL_CONDITION.findAll(src)) {
+            val at = m.range.first
+            if (!code[at]) continue
+            val open = src.indexOf('(', at)
+            val close = matching(src, code, open).takeIf { it > open } ?: continue
+            val condition = src.substring(open + 1, close)
+            val name = m.groupValues[1]
+            val parts = { op: String -> splitTop(condition, op).map { it.trim() } }
+            var k = close + 1
+            while (k < src.length && src[k].isWhitespace()) k++
+            if (m.groupValues[2] == "!=") {
+                // Only a lone condition or one of an `&&` tells Kotlin the name is not null in the branch.
+                if (parts("||").size != 1 || parts("&&").none { NOT_NULL.matchEntire(it)?.groupValues?.get(1) == name }) continue
+                val end =
+                    if (src.getOrNull(k) == '{') {
+                        matching(src, code, k).takeIf { it > k } ?: continue
+                    } else {
+                        statementEnd(k)
+                    }
+                add(name, at, k, end)
+            } else {
+                // Only a lone condition or one of an `||` makes the branch run whenever the name is null.
+                if (parts("&&").size != 1 || parts("||").none { IS_NULL.matchEntire(it)?.groupValues?.get(1) == name }) continue
+                val body = if (src.getOrNull(k) == '{') k + 1 else k
+                var b = body
+                while (b < src.length && src[b].isWhitespace()) b++
+                if (!src.startsWith("return", b) && !src.startsWith("throw", b)) continue
+                add(name, at, close + 1, rest(at))
+            }
+        }
+        for (m in NULL_EXIT.findAll(src) + NOT_NULL_CALL.findAll(src)) {
+            val at = m.range.first
+            if (code[at]) add(m.groupValues[1], at, m.range.last + 1, rest(at))
+        }
+        // By where each stands, for [nullChecked] to find those before a value without going through the rest.
+        for (checks in out.values) checks.sortBy { it.at }
+        out
+    }
+
+    // Where the statement from [at], a branch without braces, ends: at the line's end, an `else`, a `;` or the block's end.
+    private fun statementEnd(at: Int): Int {
+        var k = at
+        var depth = 0
+        while (k < src.length) {
+            val c = src[k]
+            if (code[k]) {
+                if (c == '(' || c == '[' || c == '{') depth++
+                if (c == ')' || c == ']' || c == '}') {
+                    if (depth-- == 0) {
+                        return k
+                    }
+                }
+                if (depth == 0 && (c == '\n' || c == ';' || src.startsWith("else", k))) return k
+            }
+            k++
+        }
+        return k
+    }
+
+    /** The innermost of [elementBinders] that gives the name [name] where [at] reads it, or null. */
+    fun elementBinderAt(
+        name: String,
+        at: Int,
+    ): ElementBinder? {
+        val all = elementBinders
+        var lo = 0
+        var hi = all.size - 1
+        var last = -1
+        while (lo <= hi) {
+            val mid = (lo + hi) ushr 1
+            if (all[mid].start <= at) {
+                last = mid
+                lo = mid + 1
+            } else {
+                hi = mid - 1
+            }
+        }
+        // Any that holds [at] and starts before the last that starts before it holds that one too: one of its parents.
+        var b = all.getOrNull(last)
+        while (b != null) {
+            if (b.end > at && b.name == name) return b
+            b = b.parent
+        }
+        return null
+    }
+
+    /** Where the argument of each of [trustedCalls] stands. */
+    val trustedArguments: List<IntRange> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        trustedCalls.map { (_, arg) -> arg.start until arg.end }
     }
 
     // The blocks of core's interpolate in the file.
@@ -2681,3 +2899,127 @@ internal fun declaredKind(
     if (markupTypeShadowed(src, declared)) return null
     return declaredFact(coreType(src, declared), nonNull, core)
 }
+
+/** The head of an enum class, `enum class Color`. */
+private val ENUM_HEAD = regex("""\benum\s+class\s+([\p{L}_][\p{L}\p{Nd}_]*)""")
+
+/** A `val` of a primary constructor, neither open nor overriding, and its name. */
+private val CONSTRUCTOR_VAL = regex("""^(?:(?:private|internal|public|protected)\s+)?val\s+([\p{L}_][\p{L}\p{Nd}_]*)\s*:""")
+
+/** A secondary constructor's parameters. */
+private val SECONDARY = regex("""\bconstructor\s*\(""")
+
+/** An enum class as [FileFacts.enums] reads it. */
+internal class EnumShape(
+    val properties: List<String>,
+    val entries: List<EnumEntry>,
+    val secondary: Set<Int>,
+    val container: IntRange?,
+)
+
+/** An entry of an enum class, and the arguments it is called with: null where it is written without brackets. */
+internal class EnumEntry(
+    val name: String,
+    val arguments: List<String>?,
+)
+
+/** The enum class whose head ends just before [at] in [src], read as [FileFacts.enums] reads it; null where it reads as none. */
+private fun enumShape(
+    src: String,
+    at: Int,
+    container: IntRange?,
+): EnumShape? {
+    val rest = src.substring(at)
+    val depth = depths(rest)
+    var k = 0
+    while (k < rest.length && rest[k].isWhitespace()) k++
+    val properties =
+        if (rest.getOrNull(k) == '(') {
+            val close = closing(rest, depth, k).takeIf { it > 0 } ?: return null
+            val written = rest.substring(k + 1, close - 1)
+            k = close
+            if (written.isBlank()) {
+                emptyList()
+            } else {
+                splitTop(written, ",").map { p ->
+                    CONSTRUCTOR_VAL
+                        .find(p.trim())
+                        ?.groupValues
+                        ?.get(1)
+                        .orEmpty()
+                }
+            }
+        } else {
+            emptyList()
+        }
+    val body =
+        rest.indexOf('{', k).takeIf { it >= 0 && rest.substring(k, it).trim().let { s -> s.isEmpty() || s.startsWith(":") } } ?: return null
+    val bodyEnd = closing(rest, depth, body).takeIf { it > 0 } ?: return null
+    val inside = rest.substring(body + 1, bodyEnd - 1)
+    val d = depths(inside)
+    val end = inside.indices.firstOrNull { inside[it] == ';' && d[it] == 0 } ?: inside.length
+    val entries =
+        splitTop(inside.substring(0, end), ",").map { it.trim() }.filter { it.isNotEmpty() }.map { entry ->
+            val name = entry.takeWhile { it.isLetterOrDigit() || it == '_' }
+            val open = entry.indexOf('(').takeIf { it >= 0 && entry.substring(name.length, it).isBlank() }
+            val args = open?.let { a -> closing(entry, depths(entry), a).takeIf { it > 0 }?.let { entry.substring(a + 1, it - 1) } }
+            EnumEntry(name, args?.let { if (it.isBlank()) emptyList() else splitTop(it, ",").map { a -> a.trim() } })
+        }
+    val after = inside.substring(end)
+    val secondary =
+        SECONDARY.findAll(after).mapNotNullTo(HashSet()) { m ->
+            val open = m.range.last
+            val close = closing(after, depths(after), open).takeIf { it > 0 } ?: return@mapNotNullTo null
+            val written = after.substring(open + 1, close - 1)
+            if (written.isBlank()) 0 else splitTop(written, ",").size
+        }
+    return EnumShape(properties, entries, secondary, container)
+}
+
+/** The calls whose lambda is given each element of the name they are called on, and the name the lambda gives it. */
+private val EACH_CALL =
+    regex(
+        """(?<![\p{L}\p{Nd}_.])([\p{L}_][\p{L}\p{Nd}_]*)\s*\.\s*""" +
+            """(?:map|mapNotNull|forEach|forEachIndexed|onEach|filter|flatMap|joinToString\s*\([^()]*\))""" +
+            """\s*\{\s*(?:([\p{L}_][\p{L}\p{Nd}_]*)\s*->)?""",
+    )
+
+/** A `for` loop through a name. */
+private val FOR_LOOP = regex("""\bfor\s*\(\s*([\p{L}_][\p{L}\p{Nd}_]*)\s+in\s+([\p{L}_][\p{L}\p{Nd}_]*)\s*\)""")
+
+/** A lambda or a loop as [FileFacts.elementBinders] reads it: [name] is given each element of [of] from [start] to [end]. */
+internal class ElementBinder(
+    val name: String,
+    val of: String,
+    val start: Int,
+    val end: Int,
+) {
+    var parent: ElementBinder? = null
+}
+
+/** The head of a class with a primary constructor, to its opening bracket. */
+private val CLASS_HEAD =
+    regex("""\bclass\s+([\p{L}_][\p{L}\p{Nd}_]*)\s*(?:<[^>]*>)?\s*(?:(?:private|internal|public|protected)?\s*constructor\s*)?\(""")
+
+/** A `val` or `var` of a primary constructor, its name and its type. */
+private val CONSTRUCTOR_PROPERTY =
+    regex(
+        """^(?:@\S+\s+)*(?:(?:private|internal|public|protected|override|open)\s+)*(?:val|var)\s+([\p{L}_][\p{L}\p{Nd}_]*)\s*:\s*([\p{L}_][\p{L}\p{Nd}_.]*\??)""",
+    )
+
+/** An `if` whose condition compares a name with null. */
+private val NULL_CONDITION = regex("""\bif\s*\([^)]*?(?<![\p{L}\p{Nd}_.])([\p{L}_][\p{L}\p{Nd}_]*)\s*(!=|==)\s*null\b""")
+
+/** One condition that the name is not null, and one that it is. */
+private val NOT_NULL = regex("""\(*\s*([\p{L}_][\p{L}\p{Nd}_]*)\s*!=\s*null\s*\)*""")
+private val IS_NULL = regex("""\(*\s*([\p{L}_][\p{L}\p{Nd}_]*)\s*==\s*null\s*\)*""")
+
+/** An exit unless a name is not null: `n ?: return`, `n ?: throw`, `n!!`, `requireNotNull(n)`, `checkNotNull(n)`. */
+private val NULL_EXIT = regex("""(?<![\p{L}\p{Nd}_.])([\p{L}_][\p{L}\p{Nd}_]*)\s*(?:\?:\s*(?:return|throw)\b|!!)""")
+private val NOT_NULL_CALL = regex("""\b(?:requireNotNull|checkNotNull)\s*\(\s*([\p{L}_][\p{L}\p{Nd}_]*)\s*[),]""")
+
+/** A check of a name for null, at [at], after which Kotlin knows in [region] that it is not. */
+internal class NullCheck(
+    val at: Int,
+    val region: IntRange,
+)

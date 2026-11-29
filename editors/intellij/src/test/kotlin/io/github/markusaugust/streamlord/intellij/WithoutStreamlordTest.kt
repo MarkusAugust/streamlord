@@ -164,11 +164,11 @@ class CoreWithoutHtmlTest : WithoutDslTestCase() {
         )
     }
 
-    fun `test a value in element text is offered interpolate and Trusted`() {
+    fun `test a String in element text is offered interpolate and never Trusted`() {
         myFixture.configureByText("Card.kt", "fun card(name: String): String = \"<p>\$name</p>\"")
         myFixture.doHighlighting()
         val fixes = myFixture.getAllQuickFixes().map { it.text }
-        assertTrue(fixes.toString(), fixes.any { "interpolate" in it } && fixes.any { it.endsWith(" as markup") })
+        assertTrue(fixes.toString(), fixes.any { "interpolate" in it } && fixes.none { it.endsWith(" as markup") })
     }
 
     fun `test the templates of core and ktor are offered and the dsl's are not`() {

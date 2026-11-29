@@ -4,7 +4,7 @@ import io.github.markusaugust.streamlord.core.client.regex
 
 /*
  * The rewrite of an HTML string to a call of `interpolate`, and the edits it brings: the core names
- * the file may use, Trusted for a value the author vouches for, the imports, and the per cent signs.
+ * the file may use, the imports, and the per cent signs.
  */
 
 internal const val DOMAIN = "io.github.markusaugust.streamlord.core.domain"
@@ -20,26 +20,19 @@ internal const val REFUSES_URL_TITLE = "$REWRITE_TITLE, which refuses a URL that
 
 /**
  * The rewrite of the literal or `+` chain to the block form of `interpolate`, over it and [trim], the trim
- * call after it, with the imports the file lacks: each value marked with `+` where it stands. Each value of
- * [trusted], by its place among the values, is marked as `Trusted(...)`, CSS in the body of a `<style>` that
- * the author vouches for, and the title names them; one not known to be a String, by its entry, as a template
- * of it, `"$v"`, the text a template writes of it. Each template of [kept] stays as it is written. The text
- * is made the first time it is read, and a copy of the fix under another title shares it.
+ * call after it, with the import the file lacks: each value marked with `+` where it stands. Each template of
+ * [kept] stays as it is written. The text is made the first time it is read, and a copy of the fix under another
+ * title shares it.
  */
 internal fun interpolateFix(
     src: String,
     s: KotlinString,
     trim: String,
-    trusted: Map<Int, Boolean>,
     kept: Set<Int> = emptySet(),
-): Fix {
-    val named = trusted.keys.joinToString(" and ") { valueShown(s.interpolations[it]) }
-    val title = if (trusted.isEmpty()) ESCAPES_TITLE else "$REWRITE_TITLE, with $named as Trusted(...)"
-    val imports = coreImports(src, listOfNotNull("Trusted".takeIf { trusted.isNotEmpty() }, "interpolate"))
-    return Fix.later(title, s.start, s.end + trim.length, imports, preferred = false, leads = true) {
-        interpolateText(src, s, trim, trusted, kept)
+): Fix =
+    Fix.later(ESCAPES_TITLE, s.start, s.end + trim.length, importEdits(src, DOMAIN, "interpolate"), preferred = false, leads = true) {
+        interpolateText(src, s, trim, kept)
     }
-}
 
 /**
  * The block that writes what the string did: the string as it is written, in `interpolate { }`, with each
@@ -52,7 +45,6 @@ private fun interpolateText(
     src: String,
     s: KotlinString,
     trim: String,
-    trusted: Map<Int, Boolean>,
     kept: Set<Int>,
 ): String {
     val literals = s.literals.ifEmpty { listOf(s) }
@@ -61,19 +53,7 @@ private fun interpolateText(
     fun marked(
         k: Int,
         literal: KotlinString,
-    ): String {
-        val text = s.interpolations[k].text.trim()
-        val value =
-            when (trusted[k]) {
-                null -> markOperand(text)
-
-                true -> "Trusted($text)"
-
-                // The text a template writes of it: a toString() of a value that is a String after all would be a warning.
-                false -> "Trusted(\"" + (if (KOTLIN_NAME.matchEntire(text) != null) "\$$text" else "\${$text}") + "\")"
-            }
-        return "$".repeat(literal.dollars) + "{+" + value + "}"
-    }
+    ): String = "$".repeat(literal.dollars) + "{+" + markOperand(s.interpolations[k].text.trim()) + "}"
     val bodies =
         literals.map { literal ->
             val out = StringBuilder()
@@ -442,34 +422,6 @@ private fun usedInCode(
     return false
 }
 
-/** The imports of [names] of core's domain the file lacks, as one edit, so that two new ones stand on lines next to each other. */
-private fun coreImports(
-    src: String,
-    names: List<String>,
-): List<Edit> {
-    val missing = names.map { it to importEdits(src, DOMAIN, it) }.filter { it.second.isNotEmpty() }
-    if (missing.size < 2) return missing.flatMap { it.second }
-    val (first, edits) = missing.first()
-    val lines = missing.joinToString(lineBreak(src)) { "import $DOMAIN.${it.first}" }
-    return edits.map { it.copy(text = it.text.replace("import $DOMAIN.$first", lines)) }
-}
-
-/**
- * The placeholder made a `Trusted` value, `${Trusted(body)}`: markup the author vouches for, which the
- * analysis then reads as the author's own. With the import, when the file has none. Never
- * preferred: whether the value is markup only the author knows.
- */
-internal fun trustedFix(
-    src: String,
-    ip: Interpolation,
-    shown: String,
-): Fix {
-    val expr = ip.text.trim()
-    // A value joined with `+` is wrapped where it stands; a template keeps the dollars its literal opens one with.
-    val text = if (ip.kind == InterpolationKind.OPERAND) "Trusted($expr)" else "$".repeat(ip.dollars) + "{Trusted($expr)}"
-    return Fix("Mark $shown as markup", ip.start, ip.end, text, importEdits(src, DOMAIN, "Trusted"), preferred = false)
-}
-
 /** The calls that make a collection, and those whose result is a List, whatever they are called on; not those a String has too. */
 private val COLLECTION_MAKERS =
     (
@@ -628,6 +580,34 @@ internal fun importEdits(
     }
 }
 
+/**
+ * The edit that takes out the import of [name] of [pkg], where nothing in the code of [src] names it once [dropped], a stretch a
+ * fix replaces, is gone; none where the file does not import it so, or still names it.
+ */
+internal fun importRemoval(
+    src: String,
+    pkg: String,
+    name: String,
+    dropped: IntRange,
+): List<Edit> {
+    val facts = fileFacts(src)
+    val code = facts.code
+    val line = facts.importLines.firstOrNull { src.substring(it.start, it.codeEnd).trim() == "$pkg.$name" } ?: return emptyList()
+    var k = src.indexOf(name)
+    while (k >= 0) {
+        val before = src.getOrNull(k - 1)
+        val after = src.getOrNull(k + name.length)
+        val word =
+            (before == null || !(before.isLetterOrDigit() || before == '_')) &&
+                (after == null || !(after.isLetterOrDigit() || after == '_'))
+        if (word && code[k] && k !in dropped && k !in line.start until line.end) return emptyList()
+        k = src.indexOf(name, k + 1)
+    }
+    val from = src.lastIndexOf('\n', line.start - 1) + 1
+    val to = src.indexOf('\n', line.end).let { if (it < 0) src.length else it + 1 }
+    return listOf(Edit(from, to, ""))
+}
+
 /** The line break [src] writes: `\r\n` when its first line ends so, else `\n`. */
 private fun lineBreak(src: String): String {
     val at = src.indexOf('\n')
@@ -635,7 +615,7 @@ private fun lineBreak(src: String): String {
 }
 
 /** Where a keyword's line goes on: just past the keyword, where its code ends before a comment, and where the line ends before its break. */
-private class KeywordLine(
+internal class KeywordLine(
     val start: Int,
     val codeEnd: Int,
     val end: Int,
@@ -646,7 +626,7 @@ private class KeywordLine(
  * as a word, wherever on its line: after a block comment or a file annotation too. A line ends at `\n` alone,
  * as Kotlin reads it, and before the `\r` of a `\r\n`.
  */
-private fun keywordLines(
+internal fun keywordLines(
     src: String,
     code: BooleanArray,
     keyword: String,

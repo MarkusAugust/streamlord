@@ -487,6 +487,7 @@ public final class io/github/markusaugust/streamlord/analysis/IssueCode : java/l
 	public static final field STATEMENT_SPLIT Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field STRAY_CLOSE Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field TOP_LEVEL_TEXT Lio/github/markusaugust/streamlord/analysis/IssueCode;
+	public static final field TRUSTED_OUTSIDE_TEXT Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field UNCLOSED Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field UNESCAPED_INTERPOLATION Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field UNEXPECTED_KEY Lio/github/markusaugust/streamlord/analysis/IssueCode;

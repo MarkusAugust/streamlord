@@ -28,8 +28,8 @@ it becomes real markup.
 Severity: Warning. A hint where the editor cannot tell what the value holds. Safe to ignore only
 for a value you wrote yourself.
 
-Quick fix: write the string as `interpolate { }` with a `+` mark, or wrap HTML you built in
-`Trusted(...)`.
+Quick fix: write the string as `interpolate { }` with a `+` mark. HTML you built yourself is
+declared `Html`.
 
 ```kotlin sample=none
 // wrong
@@ -67,7 +67,7 @@ You called `interpolate`, but a plain `$name` in its string is filled in by Kotl
 markup, so a `%s` in it counts as a placeholder and `%%` as a per cent sign, and `interpolate`
 throws or changes the markup. A `String` of markup handed to it as a value is the other way round:
 `interpolate` escapes it and prints its tags as text. Pass the `Html`, `joinToHtml()` of a list,
-or `Trusted(...)`.
+or declare markup you built as one `Html`.
 
 Severity: Warning.
 
@@ -125,6 +125,30 @@ elements out.
 interpolate("<p>%s %s</p>", name)
 // right
 interpolate("<p>%s %s</p>", name, name)
+```
+
+More: [Values from outside](/values/#markup-you-built-yourself).
+
+### `trusted-outside-text`
+
+`Trusted(x)` writes `x` as it is, not escaped and not checked, wherever it lands. Here `x` is a
+`String` that can come from outside: a parameter, a property, an element of a list, or a change of
+one such as `name.trim()`. A literal, a constant, `interpolate(...).text` and a number's text say
+nothing.
+
+Severity: Warning. A hint where `x` is what a call gives and the editor cannot see its body, such
+as `markdownToHtml(md)`. Only `checkProject(strict = true)` fails on it, so markup you rendered or
+cleaned yourself and vouch for still builds.
+
+Quick fix: `Drop Trusted around x` where `interpolate` would escape `x` itself, in element text, a
+quoted attribute or a URL. Anywhere else the message says what that place needs, such as a
+`data-*` attribute for a script.
+
+```kotlin sample=none
+// wrong
+interpolate { "<p>${+Trusted(name)}</p>" }
+// right
+interpolate { "<p>${+name}</p>" }
 ```
 
 More: [Values from outside](/values/#markup-you-built-yourself).
