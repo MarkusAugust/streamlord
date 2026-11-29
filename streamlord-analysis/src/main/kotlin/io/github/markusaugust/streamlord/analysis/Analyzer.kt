@@ -527,9 +527,6 @@ public class Analyzer(
         // The Html of the call whose opening bracket is at an offset, where it holds a mark of a block: an Html handed on is
         // escaped outside element text, marks, quotes and all.
         val byBracket = htmls.associateBy { it.site.openParen }
-        // Each block's Html, and the one a template of the markup gives whole, in their order, found by offset.
-        val ofBlock = htmls.groupBy { it.block.braces.first }
-        val givenAt = htmls.groupBy { it.givenAt }
         val heldHtml = HashMap<Int, HeldMark?>()
         val htmlAt = { at: Int ->
             // Not getOrPut, which takes a stored null for none.
@@ -626,7 +623,7 @@ public class Analyzer(
             // The innermost block a literal stands in reads it, where it is markup or marks a value: its call is the
             // issues' site, so a host that resolves calls can say it is somebody else's.
             val trusted = facts.trustedAt(s.start)
-            val html = innermost?.let { b -> ofBlock[b.braces.first]?.firstOrNull { it.holds(trusted) } }
+            val html = innermost?.let { b -> htmls.firstOrNull { it.block === b && it.holds(trusted) } }
             val block = innermost?.takeUnless { html == null && inMarkedValue(src, outerOf, s, it.braces, trusted) }
             // A `val` that cannot reach the block's markup is a string as anywhere else, its marks aside.
             val markup = block != null && (isHtmlString(src, s) || '<' in whole.text) && !facts.offMarkup(s.start, block.braces)
@@ -635,7 +632,7 @@ public class Analyzer(
                 fun literalOf(at: Int) = whole.literals.firstOrNull { at in it.start until it.end && joinedAround(it) == null } ?: first
                 // A quote of the Html's own markup may end the attribute it lands in and put its mark in element text.
                 val held = { at: Int ->
-                    val h = givenAt[at]?.first()
+                    val h = htmls.firstOrNull { it.givenAt == at }
                     h?.let { marksHeld(src, opts, it) }?.let { it && !h.quotes }
                 }
                 // A separator a joined list writes between each two values stands once in the source, said of once.
