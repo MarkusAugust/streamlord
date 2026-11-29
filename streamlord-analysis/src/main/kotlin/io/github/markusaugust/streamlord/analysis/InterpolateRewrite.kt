@@ -564,7 +564,7 @@ internal fun importEdits(
     val fq = "$pkg.$name"
     return facts.importEdits.getOrPut(fq) {
         if (imports(src, pkg, name)) return@getOrPut emptyList()
-        val imports = keywordLines(src, facts.code, "import")
+        val imports = facts.importLines
         val pkgLine = keywordLines(src, facts.code, "package").firstOrNull()
         val nl = lineBreak(src)
         val last = imports.lastOrNull()

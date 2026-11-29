@@ -566,18 +566,7 @@ internal fun Analyzer.markKind(
     at: Int,
 ): ArgKind? {
     val start = src.indexOf(value, src.indexOf('+', from) + 1)
-    val kind = valueKind(src, opts, start, value, at)
-    // A number that may be null, checked for null before: Kotlin knows it is not, and its + is Kotlin's own. An editor that
-    // resolves the value says so itself, a smart cast's Int where there is one: only the text's reading needs the check.
-    if (kind == null && opts.fact(
-            start,
-            start + value.length,
-        ) == null && nullableValue(src, opts, start, start + value.length, value, at) &&
-        !declaredBoolean(src, value, start) && nullChecked(src, value, start)
-    ) {
-        return ArgKind.NUMBER
-    }
-    return kind
+    return valueKind(src, opts, start, value, at)
 }
 
 /**
@@ -602,34 +591,6 @@ private fun declaredBoolean(
     at: Int,
 ): Boolean = declarationOf(src, name.trim(), at)?.type?.trim()?.removePrefix("kotlin.") == "Boolean?"
 
-/**
- * Whether Kotlin knows [name] is not null where [at] reads it, as [FileFacts.nullChecks] reads the checks: one of the same
- * declaration, before [at], whose region holds it. A `var` may be given null again, so none holds of one.
- */
-private fun nullChecked(
-    src: String,
-    name: String,
-    at: Int,
-): Boolean {
-    val n = name.trim()
-    if (KOTLIN_NAME.matchEntire(n) == null) return false
-    val checks = fileFacts(src).nullChecks[n] ?: return false
-    val d = declarationOf(src, n, at)?.takeIf { !it.mutable } ?: return false
-    // The first check after the declaration, then each up to [at].
-    var lo = 0
-    var hi = checks.size
-    while (lo < hi) {
-        val mid = (lo + hi) ushr 1
-        if (checks[mid].at < d.at) lo = mid + 1 else hi = mid
-    }
-    for (k in lo until checks.size) {
-        val c = checks[k]
-        if (c.at >= at) return false
-        if (at in c.region && declarationOf(src, n, c.at) === d) return true
-    }
-    return false
-}
-
 /** What [value], written from [start], is as far as is known: null where it may be anything. */
 private fun valueKind(
     src: String,
@@ -639,7 +600,8 @@ private fun valueKind(
     at: Int,
 ): ArgKind? {
     val fact = opts.fact(start, start + value.length)
-    return if (fact.isOther()) null else fact.argKind() ?: argKind(src, value, value.startsWith("\""), at)
+    // An editor that resolves the value says whether it may be null, a smart cast's Int where there is one.
+    return if (fact.isOther() || fact.isNullable()) null else fact.argKind() ?: argKind(src, value, value.startsWith("\""), at)
 }
 
 /**
@@ -676,18 +638,24 @@ internal fun Analyzer.markedTrustedLiteral(
     return literal.takeIf { l -> l.interpolations.isNotEmpty() && l.interpolations.all { markedValue(it) != null } }
 }
 
-/** A template of a literal that marks its value: `${+name}`, with the dollars of any literal. */
-private val MARK_IN_TEXT = regex("""\$\{\s*\+(?!\+)""")
-
-/** The code of a Trusted [value] at [at]: the call as written, or what the `val` or `var` it names is set to. */
-private fun Analyzer.trustedSource(
+/**
+ * Whether the Trusted the template [ip] writes, or the one a name it writes is set to ([trustedSpan]), holds a literal that
+ * marks a value of the block.
+ */
+private fun Analyzer.marksInTrusted(
     src: String,
-    value: String,
-    at: Int,
-): String {
-    if (KOTLIN_NAME.matchEntire(value) == null) return value
-    val d = declarationOf(src, value, at)?.takeIf { it.markupAt >= 0 } ?: return value
-    return src.substring(d.markupAt, fileFacts(src).callEnd(d.markupAt) ?: return value)
+    ip: Interpolation,
+): Boolean {
+    val code = unmarkedCode(ip)
+    // Marks made where a `var` is first set are the block's, whatever it is given after.
+    val span = trustedSpan(src, code, ip.start, first = true) ?: codeSpan(src, ip, code) ?: return false
+    val literals = nested(src)
+    var k = literals.binarySearchBy(span.first) { it.start }.let { if (it < 0) -it - 1 else it }
+    while (k < literals.size && literals[k].start <= span.last) {
+        if (literals[k].interpolations.any { markedValue(it) != null }) return true
+        k++
+    }
+    return false
 }
 
 /** A `trim()`, `trimStart()` or `trimEnd()` at the end of a string: it takes white space off its edges alone. */
@@ -871,7 +839,7 @@ private fun Analyzer.judgeInterpolated(
         val trusted = told == ValueFact.TRUSTED || (!told.isOther() && trustedValue(src, ip.text, s.start))
         // Unless its text, or what the name of one is set to, marks values of the block, which are judged where that text
         // puts them.
-        val marksIn = block && trusted && MARK_IN_TEXT.containsMatchIn(trustedSource(src, ip.text.trim(), ip.start))
+        val marksIn = block && trusted && marksInTrusted(src, ip)
         if (trusted) codeSpan(src, ip, ip.text.trim())?.let { trustedIssue(it.first, it.last + 1, k, ip.decodedStart, ip) }
         // In a block the markup is read with the marks alone taken out, so markup written into it is markup as written.
         if (block && (markupText || (trusted && !marksIn))) continue
@@ -1176,11 +1144,6 @@ private fun Analyzer.judgeInterpolated(
         // placeholder form is handed it, or it is a Boolean?, there is none, and interpolate always throws.
         val nullable = kind == null && arg != null && nullableValue(src, opts, arg.start, arg.end, arg.text, s.start, argument = !block)
         val boolean = nullable && declaredBoolean(src, arg!!.text, arg.start)
-        if (nullable && allowed.isNotEmpty() && boolean && Position.DATASTAR == landing.position &&
-            opts.fact(arg!!.start, arg.end) == null && nullChecked(src, arg.text, arg.start)
-        ) {
-            continue
-        }
         val never =
             nullable && (boolean || !block || opts.fact(arg!!.start, arg.end) != null) &&
                 (allowed.isEmpty() || (boolean && landing.position == Position.STYLE))

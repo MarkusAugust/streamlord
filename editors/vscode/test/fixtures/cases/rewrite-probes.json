@@ -169,6 +169,8 @@
     {"name":"Drop Trusted in a string of its own writes the value as it is, for that string's fix to mark (#391)","params":"name: String","body":"\"<p>${Trusted(name)}</p>\"","rewrite":"none","marks":["Trusted(name)"]},
     {"name":"the missing id of a patch in an ordinary literal is written with its quotes escaped (#391)","imports":["io.github.markusaugust.streamlord.core.domain.PatchElements"],"params":"","body":"PatchElements(\"<div>x</div>\")","rewrite":"none","marks":["<div>"]},
     {"name":"the missing id of a patch in a raw literal is written with its quotes as they are (#391)","imports":["io.github.markusaugust.streamlord.core.domain.PatchElements"],"params":"","body":"PatchElements(\"\"\"<div>x</div>\"\"\")","rewrite":"none","marks":["<div>"]},
-    {"name":"the missing ids of a patch of a raw and an ordinary literal joined with + are written as each literal writes quotes (#391)","imports":["io.github.markusaugust.streamlord.core.domain.PatchElements"],"params":"","body":"PatchElements(\"\"\"<div>a</div>\"\"\" + \"<p>b</p>\")","rewrite":"none","marks":["<div>","<p>"]}
+    {"name":"the missing ids of a patch of a raw and an ordinary literal joined with + are written as each literal writes quotes (#391)","imports":["io.github.markusaugust.streamlord.core.domain.PatchElements"],"params":"","body":"PatchElements(\"\"\"<div>a</div>\"\"\" + \"<p>b</p>\")","rewrite":"none","marks":["<div>","<p>"]},
+    {"name":"Drop Trusted around a literal that is one template of a String marks it, which is then escaped (#391)","params":"name: String","body":"interpolate { \"<p>${+Trusted(\"$name\")}</p>\" }","rewrite":"none","marks":["Trusted(\"$name\")"]},
+    {"name":"Drop Trusted around a String joined with a literal marks the whole, which is then escaped (#391)","params":"name: String","body":"interpolate { \"<p>${+Trusted(name + \"!\")}</p>\" }","rewrite":"none","marks":["Trusted(name + \"!\")"]}
   ]
 }

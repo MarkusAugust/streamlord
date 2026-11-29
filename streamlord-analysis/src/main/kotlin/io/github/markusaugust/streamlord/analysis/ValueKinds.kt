@@ -123,10 +123,17 @@ private fun mayBeNull(
             v.nonNull -> false
             t == "null" -> true
             t in bound -> bound.getValue(t)
-            KOTLIN_NAME.matchEntire(t) != null -> declarationOf(src, t, at)?.type?.let { typeMayBeNull(src, it) } == true
+            KOTLIN_NAME.matchEntire(t) != null -> nullableName(src, t, at)
             else -> (links == 0 && "?:" !in t && safeCallGivesOn(t)) || chainShowsNull(src, t, at, bound, links)
         }
     }
+
+/** Whether the name [t] is declared with a type that may be null, and no check before [at] makes it not null there. */
+private fun nullableName(
+    src: String,
+    t: String,
+    at: Int,
+): Boolean = declarationOf(src, t, at)?.type?.let { typeMayBeNull(src, it) } == true && !nullChecked(src, t, at)
 
 /**
  * Whether a `?.` stands in the code of [t], where it may make the value null; one in a literal says nothing of it. Where in

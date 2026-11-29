@@ -11357,6 +11357,9 @@ unsafe-interpolation 245-247 error: interpolate always throws here: name lands i
 == corpus/kotlin-interpolate-block.json: a value marked in a Trusted handed to the placeholder form in the block is refused where the Trusted lands outside element text
 unsafe-interpolation 277-285 error: interpolate throws here: name is marked in an Html the placeholder form builds, and lands in title, outside element text. The block cannot know the data-* prefixes that Html is built with, so a value marked in it may stand in element text alone. Hand the value to that placeholder form as one of its own values, at a %s placeholder, which judges it where it lands.
 == corpus/kotlin-interpolate-block.json: a value Kotlin fills into a Trusted handed to the placeholder form in the block outside element text is offered no mark
+trusted-outside-text 268-284 warning: Trusted("$name") writes "$name" unescaped and unchecked wherever it lands. If "$name" can hold text from outside, pass "$name" itself to interpolate instead; Trusted is for markup you built.
+  fix "Drop Trusted around \"$name\"" 268-284 "\"$name\"" (not preferred)
+    edit 58-119 ""
 == corpus/kotlin-interpolate-block.json: an Html written unmarked into an attribute of the block, holding a value marked in it, is refused
 unsafe-interpolation 236-269 error: interpolate throws here: ${interpolate("<b>${+name}</b>")} is an Html that holds a value marked in it, which may stand in element text alone, and it lands in title. Mark it with +, and interpolate writes the Html as any Html, its marked values in its own element text.
   fix "Mark ${interpolate(\"<b>${+name}</b>\")} with +, which interpolate escapes" 236-269 "${+interpolate(\"<b>${+name}</b>\")}"
@@ -13073,6 +13076,26 @@ trusted-outside-text 113-123 warning: Trusted(x) writes x unescaped and unchecke
 == corpus/kotlin-trusted.json: Trusted of a length's text says nothing (#391)
 == corpus/kotlin-trusted.json: Trusted of a property of a top-level enum of literals says nothing though a nested enum shares its name (#391)
 == corpus/kotlin-trusted.json: Trusted of code whose values are marked in the block says nothing of them (#391)
+== corpus/kotlin-trusted.json: Trusted of the text of an enum's ordinal says nothing: toString() of what is no String is not text from outside (#391)
+== corpus/kotlin-trusted.json: Trusted of the text of an entry's ordinal says nothing: toString() of what is no String is not text from outside (#391)
+== corpus/kotlin-trusted.json: Trusted of the text of an Int property of a class of the file says nothing: toString() of what is no String is not text from outside (#391)
+== corpus/kotlin-trusted.json: Trusted of the text of a hash code says nothing: toString() of what is no String is not text from outside (#391)
+== corpus/kotlin-trusted.json: Trusted of the text of a sum says nothing: toString() of what is no String is not text from outside (#391)
+== corpus/kotlin-trusted.json: Trusted of a literal that is one template of a String is a String from outside (#391)
+trusted-outside-text 98-114 warning: Trusted("$name") writes "$name" unescaped and unchecked wherever it lands. If "$name" can hold text from outside, mark "$name" itself with + instead; Trusted is for markup you built.
+  fix "Drop Trusted around \"$name\"" 98-114 "(\"$name\")" (not preferred)
+== corpus/kotlin-trusted.json: Trusted of a literal that is one braced template of a String is a String from outside (#391)
+trusted-outside-text 95-110 warning: Trusted("${n}") writes "${n}" unescaped and unchecked wherever it lands. If "${n}" can hold text from outside, mark "${n}" itself with + instead; Trusted is for markup you built.
+  fix "Drop Trusted around \"${n}\"" 95-110 "(\"${n}\")" (not preferred)
+== corpus/kotlin-trusted.json: Trusted of a String joined with a literal after it is a String from outside (#391)
+trusted-outside-text 98-117 warning: Trusted(name + "!") writes name + "!" unescaped and unchecked wherever it lands. If name + "!" can hold text from outside, mark name + "!" itself with + instead; Trusted is for markup you built.
+  fix "Drop Trusted around name + \"!\"" 98-117 "(name + \"!\")" (not preferred)
+== corpus/kotlin-trusted.json: Trusted of a String joined with an empty literal is a String from outside (#391)
+trusted-outside-text 95-110 warning: Trusted(n + "") writes n + "" unescaped and unchecked wherever it lands. If n + "" can hold text from outside, mark n + "" itself with + instead; Trusted is for markup you built.
+  fix "Drop Trusted around n + \"\"" 95-110 "(n + \"\")" (not preferred)
+== corpus/kotlin-trusted.json: a String? checked for null is written as a String, not as null (#391)
+unescaped-interpolation 106-108 warning: Kotlin writes $s into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html.
+  fix "Mark the values with + in interpolate { }, which escapes the values" 102-113 "interpolate { \"<p>${+s}</p>\" }.text" (not preferred)
 == corpus/kotlin-values.json: a nested template that holds a String is a String in text
 unescaped-interpolation 23-30 warning: Kotlin writes ${"$q"} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html.
   fix "Mark the values with + in interpolate { }, which escapes the values" 19-35 "interpolate { \"<p>${+(\"$q\")}</p>\" }.text" (not preferred)
