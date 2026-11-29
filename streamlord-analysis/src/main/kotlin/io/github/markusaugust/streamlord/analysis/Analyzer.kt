@@ -616,7 +616,7 @@ public class Analyzer(
             val trusted = facts.trustedAt(s.start)
             val html = innermost?.let { b -> htmls.firstOrNull { it.block === b && it.holds(trusted) } }
             val block = innermost?.takeUnless { html == null && inMarkedValue(src, lex.strings, s, it.braces, trusted) }
-            // A `val` no use takes into the block's markup is a string as anywhere else, its marks aside.
+            // A `val` that cannot reach the block's markup is a string as anywhere else, its marks aside.
             val markup = block != null && (isHtmlString(src, s) || '<' in whole.text) && !facts.offMarkup(s.start, block.braces)
             if (block != null && (markup || whole.interpolations.any { markedValue(it) != null })) {
                 // The literal of the chain an offset is written in; a list joined with literals is one string, read whole.
