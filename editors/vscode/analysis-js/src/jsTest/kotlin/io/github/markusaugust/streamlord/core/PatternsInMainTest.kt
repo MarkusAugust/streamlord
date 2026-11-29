@@ -69,7 +69,8 @@ class PatternsInMainTest {
             for (call in Regex("""\b([A-Z][A-Z0-9_]*)\.findAll\(""").findAll(src)) {
                 val name = call.groupValues[1]
                 val declared = Regex("""\bval $name\s*=\s*regex\(""").find(src) ?: continue
-                val literal = patternCalls(src.substring(declared.range.first)).firstOrNull()?.ifEmpty { null }?.joinToString("") ?: continue
+                val pieces = patternCalls(src.substring(declared.range.first)).firstOrNull()?.ifEmpty { null } ?: continue
+                val literal = pieces.joinToString("")
                 seen++
                 val pattern = regex(literal)
                 if (PROBES.any { probe -> pattern.findAll(probe).any { it.range.isEmpty() } }) iterated += "$file: $name"
