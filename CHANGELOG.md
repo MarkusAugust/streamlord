@@ -8,12 +8,12 @@ All notable changes to Streamlord are recorded here. The format follows
 
 This release makes the block of `interpolate` hard to misuse: a mark survives any change to the
 text around it, a value marked inside a `Trusted` or an `Html` is escaped where it lands, and a mark
-that would be lost is refused. A build check is one line, `Analyzer().checkProject()`, and every
-message links to its entry on the new Editor messages page. Two new warnings, `trusted-outside-text`
-and `repeated-attribute`, Jackson classes in the signal checks, and Kotlin read as its parser reads
-it in many more shapes. Spring gets MockMvc test helpers, and the Stream Inspector fits any panel and
-zoom. It breaks: `interpolate` refuses more, failures are `StreamlordException`s, the DSL refuses a
-repeated attribute, and the analysis API changed. Read Breaking changes first.
+that would be lost is refused. `Analyzer().checkProject()` is the build check in one line, and
+every message links to the new Editor messages page. There are two new warnings,
+`trusted-outside-text` and `repeated-attribute`, and the signal checks read Jackson classes. Spring
+gets MockMvc test helpers, the Stream Inspector fits any panel and zoom, and the documentation is
+rewritten. It breaks: `interpolate` refuses more, failures are `StreamlordException`s, the DSL
+refuses a repeated attribute, and the analysis API changed. Read Breaking changes first.
 
 ### Breaking changes
 
@@ -24,33 +24,37 @@ repeated attribute, and the analysis API changed. Read Breaking changes first.
 - streamlord-core: `interpolate` throws `InterpolationMismatchException` for a value that holds a
   mark of a block being built, where it lost the value: `interpolate("<b>%s</b>", +name)`,
   `"Hi ${+name}"`, or an `Html` holding a mark that it escapes into an attribute. Pass the value
-  itself, `interpolate("<b>%s</b>", name)`, or mark it where it stands in the block's markup (#358).
+  itself, `interpolate("<b>%s</b>", name)`, or mark it where it stands in the block's markup. Text
+  from outside never stops the page: a mark is refused only while the block that made it is being
+  built (#358).
 - streamlord-core: `interpolate { }` throws `InterpolationMismatchException` for a mark of an outer
   block written in a block inside it, `interpolate { val m = +name; interpolate { "<p>$m</p>" } }`.
   Mark the value in the block it is written in (#360).
 - streamlord-core: every failure from a value or from what a client sent is a `StreamlordException`
   where it was an `IllegalArgumentException`, so catch `StreamlordException`. `redirect` and
-  `ExecuteScript.redirect` throw `DatastarEventValidationException` for a `javascript:` URL,
-  `interpolate` throws the new `InterpolationMismatchException` for a wrong count of values,
-  `JsonNumber` throws `SignalsCodecException`, and `SignalPatchException` is a `StreamlordException`.
-  A wrong argument to a constructor or a setting, such as `maxSignalsSize`, still throws
+  `ExecuteScript.redirect` throw `DatastarEventValidationException` for a `javascript:` URL, and
+  `interpolate` the new `InterpolationMismatchException` for a wrong count of values. `JsonNumber`
+  throws `SignalsCodecException`, and `SignalPatchException` is one too. Bad settings still throw
   `IllegalArgumentException` (#387).
-- streamlord-html and streamlord-html-pro: a second value for an attribute the element already has
-  throws `IllegalStateException` as the page renders, where it replaced the first: `dataSignals("a"
-  to true)` and then `dataSignals("b" to true)` left `$a` undeclared. Write both in one call,
-  `dataSignals("a" to true, "b" to true)`, or one signal a call with `dataSignals("a", "true")`.
-  This holds for every helper; the same value given again still passes. A function of yours that
-  wrote a default for its caller to replace should take the value as a parameter. A helper of your
-  own writes through the check with `DatastarAttributes.write(tag, "tooltip", value)` (#310).
+- streamlord-html and streamlord-html-pro: every helper throws `IllegalStateException` for a second
+  value of an attribute the element has, where it replaced the first. Write both in one call,
+  `dataSignals("a" to true, "b" to true)`. The same value again, and calls that write different
+  names, such as `dataSignals(...)` beside `dataSignals(..., ifMissing = true)`, are written as
+  before. A helper of your own uses the check with `DatastarAttributes.write(tag, "tooltip", value)`
+  (#310).
 - streamlord-analysis: `Issue` has no `link` parameter: `Issue(start, end, message, severity, code,
   link, fixes)` is `Issue(start, end, message, severity, code, fixes)`, `copy(link = ...)` is gone
   and `component6()` is the fixes. `link` is a `String`, decided by the code, and is no longer part
   of `equals`, `hashCode` or `toString`. Source and binary compatibility both break.
 - streamlord-analysis: `Issue.code` is an `IssueCode` where it was a `String?`. Compare with
-  `IssueCode.KOTLIN_INTERPOLATION` and read the name as `code.id`; code that makes an `Issue` passes
-  one.
+  `IssueCode.KOTLIN_INTERPOLATION` and read the name as `code.id`; `"$code"` and `format()` write the
+  name as before. Code that makes an `Issue` passes one.
 - streamlord-analysis: `ProjectIssue.file`, a `File`, is `ProjectIssue.path`, a `String`: write
   `File(it.path)`. Java and compiled callers find `failures()` in `ProjectKt`, not `PlatformJvmKt`.
+- streamlord-analysis: `analyzeProject` reads HTML and template files too, as the editors do, so a
+  test over a folder with HTML in it can now fail on that HTML. Fix the HTML, or hand it
+  `src/main/kotlin` alone. It gives `unknown-signal` and `signal-never-declared` too, warnings that
+  `failures()` does not keep. Hand it `src/main` to have the templates read.
 - streamlord-analysis: `SourceLanguage` has `SETTINGS`, for Spring's `application.yml`, `.yaml` and
   `.properties`. A `when` over `SourceLanguage` needs the branch.
 - streamlord-analysis: an editor answers through `Source.valueAnswer` with a `ValueAnswer`: the type
@@ -68,39 +72,37 @@ repeated attribute, and the analysis API changed. Read Breaking changes first.
 - streamlord-core: a mark of `interpolate { }` is made of characters no text holds, so changing the
   text around it never breaks it. Before, `uppercase` or a `replace` could break a mark, and the value
   was lost without a word (#402).
-- streamlord-core: in `interpolate { }`, a value marked with `+` in the text of a `Trusted`, or in
-  an `Html` the placeholder form built, is escaped where it lands, marked or not:
-  `${+Trusted("Hi <i>${+name}</i>")}`. Before, the value was lost, or could be moved into a
-  `<script>`, an `onclick` or a `javascript:` URL. A refusal's `index` counts the marked `Trusted`
-  or `Html` too (#338, #352, #354).
+- streamlord-core: in `interpolate { }`, a value marked with `+` in the text of a `Trusted` is
+  escaped where it lands, the `Trusted` marked or not: `${+Trusted("Hi <i>${+name}</i>")}`. One
+  marked in an `Html` the placeholder form built is escaped in element text, marked or not. Before,
+  the value was lost or could land in a `<script>`, an `onclick` or a `javascript:` URL. A refusal's
+  `index` counts the marked `Trusted` or `Html` too (#338, #352, #354).
 - streamlord-core: a refusal from `interpolate { }` counts the marked values from one, "The 1st
   marked value in the markup would land inside onclick", where it said "Value 0". It quotes no value
   and no markup. The placeholder form still says "Value 0" (#388).
-- streamlord-spring: two test helpers in `io.github.markusaugust.streamlord.spring.test` read a
-  whole stream through MockMvc, a `suspend` controller's too. `MockMvcTester.datastar(method, uri,
-  signals)` sends the request as Datastar's client does, and `mockMvc.datastarRequestFactory()` gives
-  `RestTestClient.bindToServer(...)` the same. An answer still open after `asyncTimeout`, ten
-  seconds by default, fails. `datastar` replaces the helper the testing page gave to copy. See
-  [Testing](https://streamlord.sobernetics.no/testing/#test-a-route).
+- streamlord-spring: `MockMvcTester.datastar(method, uri, signals)` in
+  `io.github.markusaugust.streamlord.spring.test` sends a request as Datastar's client does and reads
+  the whole stream, a `suspend` controller's too; `mockMvc.datastarRequestFactory()` does the same
+  for `RestTestClient.bindToServer(...)`. An answer open after `asyncTimeout`, ten seconds, fails.
+  It replaces the helper [Testing](https://streamlord.sobernetics.no/testing/#test-a-route) gave to
+  copy.
+- Docs: the documentation is rewritten in teaching order, 21 pages where there were 30.
 
 ### The analysis
 
 **Checks and messages**
-- `fun markup() = Analyzer().checkProject()` reads the project under `src/main` and fails with every
-  finding that fails a build, written as a compiler writes it. `checkProject(strict = true)` fails
-  on what `failures(strict = true)` keeps. See
+- ``fun `markup holds`() = Analyzer().checkProject()`` reads the project under `src/main` and fails
+  with every finding that fails a build, written as a compiler writes it.
+  `checkProject(strict = true)` fails on what `failures(strict = true)` keeps. See
   [Check the same in CI](https://streamlord.sobernetics.no/editors/#check-the-same-in-ci).
-- `analyzeProject` reads HTML and template files too, as the editors do, and gives `unknown-signal`
-  and `signal-never-declared`. Hand it `src/main` in place of `src/main/kotlin`; a test over a folder
-  with HTML in it can now fail on that HTML. It also takes a `ProjectTree` in place of a folder.
 - Every issue links to its own entry on the new Editor messages page, such as
   `https://streamlord.sobernetics.no/messages/#unsafe-interpolation`, with what the code means, a
   wrong and a right example and the fix. The Datastar reference is linked from the entry.
-- `trusted-outside-text`, a new code: `Trusted(x)` where `x` is a `String` the source names, such as
-  a parameter or `name.uppercase()`, is a warning, and a hint where `x` is a call whose body cannot be
-  seen, `markdownToHtml(md)`. The advice is to mark `x` with `+` or pass it to the placeholder form,
-  with the fix "Drop Trusted around x". Literals, constants, `interpolate(...).text` and marked code
-  say nothing. `checkProject(strict = true)` fails on it; a plain `checkProject` does not (#391).
+- `trusted-outside-text`, a new code: `Trusted(x)` is a warning where `x` is a `String` the source
+  names, such as `name.uppercase()`, a hint where it is a call whose body cannot be seen, and nothing
+  for a literal, a constant or `interpolate(...).text`. Mark `x` with `+` or pass it to the
+  placeholder form, with the fix "Drop Trusted around x". `checkProject(strict = true)` fails on it,
+  a plain `checkProject` does not (#391).
 - `trusted-outside-text` reads more of a `String` without types: `this.title`, `r.user.name`,
   `names[0]`, `m["q"]!!`, the element of `withIndex()`, `name as String`, and a `val` set to a
   String. The index of `forEachIndexed { i, n -> }` is not an element (#398).
@@ -108,33 +110,32 @@ repeated attribute, and the analysis API changed. Read Breaking changes first.
   leaves a value in a `<style>` as it was, with its warning. A `String` in element text is told to be
   declared `Html` if it is markup you built. A property every entry of an enum sets as a literal,
   `${color.css}`, is the author's own (#391).
-- `repeated-attribute`, a new warning in HTML, templates and HTML in Kotlin strings: a Datastar
-  attribute the element already has, in any capitals, with another value, which the browser drops.
-  A tag a template writes into between its attributes, or with a directive for a name such as
-  `@auth`, is left alone. A JavaScript template literal in a value, `` @get(`/x/${$id}`) ``, no
-  longer turns the check off, nor the order of `data-indicator` (#313).
+- `repeated-attribute`, a new warning wherever HTML is read: a Datastar attribute the element has,
+  in any capitals, with another value, which the browser drops. A tag a template writes into, or
+  with a directive for a name such as `@auth`, is left alone. A template literal in a value,
+  `` @get(`/x/${$id}`) ``, no longer turns this check or the `data-indicator` order off (#313).
 - The `missing-id` fix, and every fix of markup in an ordinary Kotlin literal, escapes the quotes
   it writes, where bare quotes broke the build (#391).
 - `${+row(name)}` in `interpolate { }` is a warning where `row` is a function of the file that gives
   markup as a `String`, which `interpolate` escapes.
 
 **Kotlin values in HTML and `interpolate { }`**
-- A mark is followed wherever Kotlin keeps it, and judged where it lands as core judges it: through
+- A mark is followed wherever Kotlin keeps it and judged where it lands, as core judges it: through
   a `val` or `var`, `"Hi " + +name`, `?:`, `to`, `as Any`, `let`, `run`, `also`, `apply`, `with`,
-  `it` and `this`, a `Pair`, a list and `joinToString()`, `toString()`, `trim()`, and the branches of
-  an `if`. `val m = +name` then `<script>$m</script>` is an error, in every string the block gives
-  (#362, #364, #374).
+  `it`, `this`, a `Pair`, a list, `joinToString()`, `toString()` and `trim()`. In a branch of an
+  `if` it is a warning. `val m = +name` then `<script>$m</script>` is an error (#362, #364, #374).
 - A mark handed to the placeholder form, `interpolate("<b>%s</b>", +name)`, or held in a string,
-  `"Hi ${+name}"`, is an error, with the `+` taken away as its fix (#358). A mark of an outer block
-  in an inner one is an error, with the value marked in that block as its fix, and a warning where
-  the inner block is a lambda kept for later, an error where the outer block calls it by name
-  (#360, #364). A mark in a string that goes nowhere,
-  such as a `val` nothing reads or `println`, is a warning (#364).
+  `"Hi ${+name}"`, is an error, or a warning where the value may be a number, with the `+` taken
+  away as its fix (#358).
+- A mark of an outer block in an inner block is an error, with the value marked in the inner block
+  as its fix. In a lambda kept for later it is a warning; in one the outer block calls by name,
+  `val f = { interpolate { ... } }; f()`, an error (#360, #364).
+- A mark in a string that goes nowhere, such as a `val` nothing reads or `println`, is a warning
+  (#364).
 - A literal in a `Trusted(...)` marked in `interpolate { }`, or handed to the placeholder form, is
-  read as the block's markup: `${+name}` in it is no longer hinted, and a value Kotlin fills in is
-  warned (#338, #352). A value marked there is refused outside element text, as core refuses it
-  (#354). An `Html` holding a mark and a `Trusted` literal is read with the `Trusted`'s markup in
-  place (#364).
+  the block's markup: `${+name}` in it is not hinted, a value Kotlin fills in is warned (#338, #352),
+  and a value marked there is refused outside element text (#354). An `Html` holding a mark and a
+  `Trusted` literal is read with the `Trusted`'s markup in place (#364).
 - The placeholder form in a template's code, `"<p>${interpolate("<b>%s</b>", name)}</p>"`, is
   judged as the placeholder form, where a `%s` in a Datastar attribute was a syntax error (#356,
   #374).
@@ -150,19 +151,22 @@ repeated attribute, and the analysis API changed. Read Breaking changes first.
   and handed to the placeholder form it is warned as escaped twice (#339, #374).
 - A value may be null where the calls it ends in show it, as the compiler types it:
   `s.takeIf { c }`, `q?.plus(s ?: "")` and `xs.first()` of a `List<String?>` no longer prefer the
-  rewrite to `interpolate`, which writes nothing for `null`. A `?.` or `?:` in a literal or a comment
-  no longer counts (#349). `${s ?: q}` is judged as an `if` of the same values.
+  rewrite to `interpolate`, which writes nothing for `null`. A `?.` in a literal or a comment, or a
+  `?:` in a comment, no longer counts (#349). `${s ?: q}` is judged as an `if` of the same values.
+- An `Html` in brackets or on either side of `?:`, `interpolate("<p>%s</p>", k ?: g)`, is no longer
+  warned as markup held as a String, and `a == b ?: c` is no longer warned.
 - A value in `Trusted("Hi <i>$name</i>")` is told that `Trusted` vouches for all of its text, with
-  a fix to build it with `interpolate { }` and mark the value. The fix that wrapped the value in
-  `Trusted` once more is gone.
+  a fix to build it with `interpolate { }` and mark the value.
 - `Trusted` written with its package or under an alias, `import ...Trusted as T`, is read as core's.
   VS Code colours the qualified name too, not an alias.
 - A value in a string a `val` of the block is set to is told that a mark belongs in the block's
   markup, not in a string that goes to a log. Such a `val` is no markup where the block gives only a
   literal and marks of plain parameters (#304).
 - In `interpolate { }`, a `Trusted` without `+` gets no advice to mark it. A number or a `Boolean?`
-  that may be null, marked where only `Trusted` is let in, is a warning or an error. A function of
-  the file that gives a `Trusted` is read as one (#391).
+  that may be null, marked where only `Trusted` is let in, is a warning or an error. A value after a
+  `Trusted` whose text the source does not show, in a tag or an attribute name, is warned that it
+  may land where only `Trusted` is let in. A function of the file that gives a `Trusted` is read as
+  one (#391).
 - A comment in a value, `(/* all */ rows).joinToString("")`, no longer stops the analysis asking
   the editor about `rows`. A literal is markup where each of its templates is (#334).
 - A sum is markup where one part is, and the others are judged where they stand: `"<b>" + q` says
@@ -176,14 +180,16 @@ repeated attribute, and the analysis API changed. Read Breaking changes first.
 - A function or a `val` another may stand in for, `open`, `abstract`, an interface member or an
   `override`, is not followed to what it gives, nor a call another declaration of the same name may
   mean.
-- Where a name means something else now, a hint may become a warning: in a `catch` block `$e` is
+- Where a name means something else now, a hint may become a warning, which
+  `checkProject(strict = true)` may now fail on: in a `catch` block `$e` is
   the exception (#317), a lambda's parameters are found with a trailing comma or a comment, and a
   function gives only its own `return`s (#319). `g(m[k] ?: return 0, 1)` gives `0`.
 
 **Reading Kotlin**
 - `@Language("HTML")` and `// language=HTML` reach as far as the Kotlin plugin injects them, through
   `if`, `?:`, a sum, `trimIndent()` and a returned local. A mark on a property no longer reaches its
-  getter. What the plugin marks and the analysis does not yet read is listed in #347 (#311).
+  getter. Attribute names are completed in a later literal of a sum, `"<div" + " data-on:click__"`.
+  What the plugin marks and the analysis does not yet read is listed in #347 (#311).
 - A parameter marked `@Language("HTML")` is found after a comparison among the parameters before
   it, `keep: (Int) -> Boolean = { it > 0 }`, and a comma in a type's brackets, `Map<String, Int>`,
   no longer cuts a parameter in two. The mark in a default's text marks nothing (#301, #302).
@@ -220,8 +226,10 @@ repeated attribute, and the analysis API changed. Read Breaking changes first.
 **Signals**
 - A class that is not `@Serializable` is read as Jackson writes it, where it turned the signal checks
   off for the whole project: by its public constructor properties, `@JsonProperty` and `@JsonIgnore`.
-  A class with names set elsewhere, `@JsonNaming` or `access` among them, and a project with a naming
-  strategy in code or in `spring.jackson.property-naming-strategy`, stay the codec's alone.
+  A patch of such a class may set any signal, and a patch of a class the project does not declare
+  sets none. A class with names set elsewhere, `@JsonNaming`, `@JsonIgnoreProperties`, `@JsonAlias`
+  or `access`, and a project with a naming strategy in code or in
+  `spring.jackson.property-naming-strategy`, stay the codec's alone.
 - A `@Serializable` written `@kotlinx.serialization.Serializable` is read as one, and a naming
   strategy in `Json { namingStrategy = ... }` is read for `@Serializable` classes.
 - A Datastar expression with template syntax in it is read around that syntax:
@@ -239,6 +247,7 @@ repeated attribute, and the analysis API changed. Read Breaking changes first.
   read in a time that grows with the file: 16,000 small functions took 13 seconds (#396, #400).
 
 **API**
+- `analyzeProject` also takes a `ProjectTree` in place of a folder, for a project not on a disk.
 - `ProjectIndex` holds what a project's files give each other, for a tool that keeps a project in
   memory: `put(path, text, language)`, `remove(path)` and `signalsFor(path)`. Both editors and
   `analyzeProject` use it. `ProjectFiles.FILE_CAP` and `SIZE_CAP` name how much an editor lists.
@@ -280,8 +289,8 @@ repeated attribute, and the analysis API changed. Read Breaking changes first.
   an expression under the other bundle's prefix is spell checked as one.
 
 **Stream Inspector**
-- IntelliJ's Stream Inspector looks the same at every zoom, where text grew twice at 175 %. In a
-  narrow panel nothing is cut or drawn over.
+- IntelliJ's Stream Inspector looks the same at every zoom, where text was scaled by the zoom twice,
+  three times its size at 175 %. In a narrow panel nothing is cut or drawn over.
 - VS Code's Stream Inspector fits a narrow panel and keeps the signal store in sight: the events and
   the store each scroll, and the fields give way.
 - In VS Code, the code lens that first opens the Inspector fills in its own route. In IntelliJ, the
@@ -297,10 +306,6 @@ repeated attribute, and the analysis API changed. Read Breaking changes first.
 - VS Code leaves a file on disk over 1 MB out of the workspace, as IntelliJ does, and names a
   `.ftl` or `.jte` file's template engine by its name.
 - IntelliJ shows `one-value` under "Datastar expression", as VS Code does.
-
-### Documentation
-
-- The documentation was rewritten: 21 pages where there were 47.
 
 ## [0.23.0] - 2026-11-16
 

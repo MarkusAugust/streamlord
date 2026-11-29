@@ -61,8 +61,8 @@ tasks.register<JavaExec>("checkMarkup") {
   that fails a build, with the list of codes made from the analysis.
 
 After those, `explain <code>` will print a rule with a wrong and a right form, and `--fix` will
-apply a fix only where there is one right answer. A fix that is a choice of yours, such as wrapping
-a value in `Trusted`, is printed and never applied.
+apply a fix only where there is one right answer. A fix that is a choice of yours, such as dropping
+`Trusted` around a value, is printed and never applied.
 
 **Until then:** point the agent at [`llms.txt`](/llms.txt), put the
 [strict test](/editors/#a-stricter-check) in the project, tell the agent to run the tests before it
