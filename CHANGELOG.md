@@ -89,6 +89,9 @@ refuses a repeated attribute, and the analysis API changed. Read Breaking change
   It replaces the helper [Testing](https://streamlord.sobernetics.no/testing/#test-a-route) gave to
   copy.
 - Docs: the documentation is rewritten in teaching order, 21 pages where there were 30.
+- Docs: [Security](https://streamlord.sobernetics.no/security/#csp) says what CSP mode leaves
+  open: every expression still runs, default mode needs `'unsafe-eval'`, the `datastar` Trusted
+  Types policy, and `data-star-nonce` with the aliased bundle.
 
 ### The analysis
 

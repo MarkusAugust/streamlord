@@ -199,6 +199,20 @@ install(CspNoncePlugin) {
 
 A nonce is made per response, so a site served as static files cannot use this.
 
+Without a nonce, Datastar compiles each expression with `Function`, so the policy has to allow
+`'unsafe-eval'` in `script-src`. With one, it compiles each expression into a script element that
+carries the nonce. Either way every `data-*` expression on the page runs: CSP mode does not make an
+expression safe, and a value from outside that lands in one still runs. Keep such values out of
+expressions, as [Values from outside](/values/) shows.
+
+The default policy also requires Trusted Types, and allows one policy, `datastar`, which Datastar
+creates in CSP mode for the markup and the scripts it writes. Keep both directives,
+`require-trusted-types-for 'script'` and `trusted-types datastar`, in a policy of your own. A
+browser without Trusted Types ignores them.
+
+With the aliased bundle the attribute is `data-star-nonce`. `dataNonce` writes it under the prefix
+you set with `DatastarAttributes.prefix`.
+
 ## Raw user HTML
 
 HTML a user wrote must go through a sanitizer that keeps only the tags you allow, such as the OWASP
