@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
  * code that does not exist. An entry is a `###` heading whose text is the code's id in backticks, which
  * is also the anchor each issue's link points at.
  */
-class MessagesPageTest {
+class MessagesPageJvmTest {
     private val page = File("../docs/src/content/docs/messages.md").readLines()
 
     private val entries = page.mapNotNull { Regex("""^### `([^`]+)`\s*$""").matchEntire(it)?.groupValues?.get(1) }

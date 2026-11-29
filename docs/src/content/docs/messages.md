@@ -1,7 +1,7 @@
 ---
 title: "Editor messages"
 description: "Every message the editors and checkProject give, what it means and how to fix it."
-lengthException: "a catalog with one entry per code; each entry's length is held by MessagesPageTest"
+lengthException: "a catalog with one entry per code; each entry's length is held by MessagesPageJvmTest"
 ---
 
 Each warning, error and hint from the editors carries a code in brackets, such as
