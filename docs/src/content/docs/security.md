@@ -191,7 +191,8 @@ loads, and try it in report-only mode first, where the browser logs what it woul
 install(CspNoncePlugin) {
     policy = { nonce ->
         "default-src 'self'; script-src 'self' 'nonce-$nonce'; " +
-            "img-src https://cdn.example.com"
+            "img-src https://cdn.example.com; " +
+            "require-trusted-types-for 'script'; trusted-types datastar"
     }
     reportOnly = true
 }
@@ -201,17 +202,17 @@ A nonce is made per response, so a site served as static files cannot use this.
 
 Without a nonce, Datastar compiles each expression with `Function`, so the policy has to allow
 `'unsafe-eval'` in `script-src`. With one, it compiles each expression into a script element that
-carries the nonce. Either way every `data-*` expression on the page runs: CSP mode does not make an
-expression safe, and a value from outside that lands in one still runs. Keep such values out of
-expressions, as [Values from outside](/values/) shows.
+carries the nonce. Either way every `data-*` expression on the page runs: a nonce does not make an
+expression safe, and a value from outside that lands in one still runs. A `<script>` in a patch runs
+with the page's nonce too. Keep such values out of expressions and patches, as
+[Values from outside](/values/) shows.
 
-The default policy also requires Trusted Types, and allows one policy, `datastar`, which Datastar
-creates in CSP mode for the markup and the scripts it writes. Keep both directives,
-`require-trusted-types-for 'script'` and `trusted-types datastar`, in a policy of your own. A
-browser without Trusted Types ignores them.
+The default policy also requires Trusted Types and allows one Trusted Types policy, `datastar`,
+which Datastar creates when the page has a nonce, for the markup and the scripts it writes. Keep
+both directives in a policy of your own, as above. A browser without Trusted Types ignores them.
 
-With the aliased bundle the attribute is `data-star-nonce`. `dataNonce` writes it under the prefix
-you set with `DatastarAttributes.prefix`.
+With the aliased bundle the attribute is `data-star-nonce`, which `dataNonce` writes once you set
+[the aliased prefix](/syntax/#the-aliased-prefix).
 
 ## Raw user HTML
 
