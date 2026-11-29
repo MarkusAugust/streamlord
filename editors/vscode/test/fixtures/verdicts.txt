@@ -13166,6 +13166,18 @@ trusted-outside-text 136-146 warning: Trusted(x) writes x unescaped and unchecke
 == corpus/kotlin-trusted.json: Trusted of a val set to a literal cast to String says nothing (#398)
 == corpus/kotlin-trusted.json: Trusted of a val set to a literal says nothing (#398)
 == corpus/kotlin-trusted.json: Trusted of a val set to the text of an Int says nothing (#398)
+== corpus/kotlin-trusted.json: Trusted of this.label, a val of an enum's constructor every entry gives a literal, says nothing (#398)
+== corpus/kotlin-trusted.json: Trusted of a chain that ends in a val of an enum's constructor every entry gives a literal says nothing (#398)
+== corpus/kotlin-trusted.json: Trusted of this.title in an extension declared in a class says nothing: this is the receiver (#398)
+== corpus/kotlin-trusted.json: Trusted of this.title in a lambda with a receiver says nothing: this is the receiver (#398)
+== corpus/kotlin-trusted.json: Trusted of this.title in run's lambda says nothing: this is the receiver (#398)
+== corpus/kotlin-trusted.json: Trusted of a chain that ends in a typed val of a class's body set to a literal says nothing (#398)
+== corpus/kotlin-trusted.json: Trusted of a typed val of a class's body set to a literal says nothing (#398)
+== corpus/kotlin-trusted.json: Trusted of the element forEachIndexed hands its lambda is a String from outside (#398)
+trusted-outside-text 148-158 warning: Trusted(n) writes n unescaped and unchecked wherever it lands. If n can hold text from outside, pass n itself to interpolate instead; Trusted is for markup you built.
+  fix "Drop Trusted around n" 148-158 "n" (not preferred)
+== corpus/kotlin-trusted.json: Trusted of this.title where a parameter of its name stands before it reads the class's property: a literal says nothing (#398)
+== corpus/kotlin-trusted.json: Trusted of a val set to another that is set to it is read without end and says nothing (#398)
 == corpus/kotlin-values.json: a nested template that holds a String is a String in text
 unescaped-interpolation 23-30 warning: Kotlin writes ${"$q"} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html.
   fix "Mark the values with + in interpolate { }, which escapes the values" 19-35 "interpolate { \"<p>${+(\"$q\")}</p>\" }.text" (not preferred)

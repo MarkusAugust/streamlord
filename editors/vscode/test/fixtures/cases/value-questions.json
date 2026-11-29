@@ -1182,11 +1182,6 @@
           "fact": "string"
         },
         {
-          "text": "title",
-          "type": "kotlin.String",
-          "fact": "string"
-        },
-        {
           "text": "Trusted(r.user.name)",
           "type": "io.github.markusaugust.streamlord.core.domain.Trusted",
           "fact": "trusted"
