@@ -155,7 +155,8 @@ class KotlinFileTimingTest {
 
     // Functions of one line each, the line written by [line] for the function's number, each with literals of its own
     // after it, [padding] of them, which every lookup over the whole file would go through.
-    // The sizes below fail on the JVM without an index of the file; on JS, where each call costs more, they guard against growth only.
+    // The sizes below fail on the JVM without an index of the file, but the last grows only about six times without that of
+    // markedTrustedLiteral; on JS, where each call costs more, they guard against growth only.
     private fun functions(
         padding: Int,
         line: (Int) -> String,
