@@ -11839,6 +11839,12 @@ unsafe-interpolation 311-316 error: interpolate throws here: name is marked in a
 == corpus/kotlin-interpolate-block.json: a val set to a Trusted of a joined list is read where it is handed to the placeholder form
 unsafe-interpolation 276-281 error: interpolate throws here: name is marked in an Html the placeholder form builds, and lands in title, outside element text. The block cannot know the data-* prefixes that Html is built with, so a value marked in it may stand in element text alone. Hand the value to that placeholder form as one of its own values, at a %s placeholder, which judges it where it lands.
 == corpus/kotlin-interpolate-block.json: a Trusted of a joined list handed to the placeholder form in element text keeps its mark
+== corpus/kotlin-interpolate-block.json: a mutable list a val holds is not read joined, since a call may change it, and a template of it is the value Kotlin fills in
+interpolate-template 334-355 warning: Kotlin fills in ${l.joinToString("")} before interpolate sees the markup, so interpolate neither escapes nor refuses it. Mark it with +, and interpolate escapes it.
+  fix "Mark ${l.joinToString(\"\")} with +, which interpolate escapes" 334-355 "${+l.joinToString(\"\")}"
+== corpus/kotlin-interpolate-block.json: a mutable list a val holds, its mark taken out, is not read joined
+== corpus/kotlin-interpolate-block.json: an array a val holds, its mark written over, is not read joined
+== corpus/kotlin-interpolate-block.json: a mutable list a val holds, joined and handed to the placeholder form, is not read
 == corpus/kotlin-interpolate.json: a template in the format is filled before interpolate sees it
 interpolate-template 16-22 warning: Kotlin fills in $query before interpolate sees the markup, so interpolate neither escapes nor refuses it. Make it a %s placeholder and pass the value to interpolate.
   fix "Make $query a %s placeholder, which interpolate escapes" 16-22 "%s"

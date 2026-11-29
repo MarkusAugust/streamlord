@@ -453,7 +453,7 @@ internal fun chainFrom(
 }
 
 /** The parameters of `joinToString` that a literal is read for, in their order: what goes between, before and after. */
-internal val JOIN_PARAMETERS = listOf("separator", "prefix", "postfix")
+private val JOIN_PARAMETERS = listOf("separator", "prefix", "postfix")
 
 /**
  * `listOf(a, b).joinToString(separator, prefix, postfix)` from [from], read as one string: the prefix, each value with
@@ -468,12 +468,11 @@ internal fun joinedString(
     mask: BooleanArray,
 ): KotlinString? {
     val read = Operands(src, mask)
-    // A list a `val` holds is read where the val is set to it, `val l = listOf(+name); l.joinToString()`.
+    // A list a `val` holds is read where the val is set to it, `val l = listOf(+name); l.joinToString()`, if nothing can change it.
     val holder = KOTLIN_NAME.matchAt(src, from)?.takeIf { COLLECTION_CALL.matchAt(src, from) == null }
     val held =
         holder?.let { h ->
-            declarationOf(src, h.value, from)?.takeUnless { it.mutable || it.overridable }?.value?.takeUnless { it.getter || it.end < 0 }
-                ?: return null
+            declarationOf(src, h.value, from)?.takeUnless { it.mutable }?.setTo?.takeIf { read.word(it.start) in READ_ONLY } ?: return null
         }
     val open = COLLECTION_CALL.matchAt(src, held?.start ?: from)?.range?.last ?: return null
     val list = parseArgs(src, open) ?: return null
@@ -546,6 +545,9 @@ internal fun joinedString(
         literals = literals,
     )
 }
+
+/** The lists that cannot be changed after they are made. */
+private val READ_ONLY = setOf("listOf", "setOf")
 
 /** A name `joinToString` is called on, `l.joinToString(`, where it starts. */
 private val JOINED_NAME = regex("""(?<![\p{L}\p{Nd}_.])[\p{L}_][\p{L}\p{Nd}_]*(?=\s*\.\s*joinToString\s*\()""")
