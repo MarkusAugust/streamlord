@@ -102,17 +102,22 @@ function marked(quote, raw, content, inner, single = []) {
 /** A raw string on one line, ended by the last three quotes of a run. */
 const RAW_STRING = r`"""(?:[^"\n]|"(?!""(?!")))*"""`;
 /**
- * What a template holds between its braces: the strings in it whole, and braces [depth] deep. A plain string does not
- * begin with two quotes before a third, so a raw one is read one way only; the one char that matters is a quote.
+ * What a template holds between its braces: the chars, comments and strings in it whole, and braces [depth] deep. A
+ * quote, a brace or a slash reads one way only: a plain string does not begin with two quotes before a third, a `'`
+ * opens a char and nothing else, and a `/` opens a comment only before a `*`.
  */
 const inTemplate = (depth) =>
-  r`(?:'\\?"'|[^{}"\n]|` + RAW_STRING + r`|""(?!")|"(?!")(?:[^"\\\n]|\\.)*"` + (depth > 0 ? r`|\{` + inTemplate(depth - 1) + r`\}` : "") + ")*";
+  r`(?:'(?:\\u[0-9a-fA-F]{4}|\\.|[^'\\\n])'|/\*(?:[^*\n]|\*(?!/))*\*/|/(?!\*)|[^{}"'/\n]|` +
+  RAW_STRING +
+  r`|""(?!")|"(?!")(?:[^"\\\n]|\\.)*"` +
+  (depth > 0 ? r`|\{` + inTemplate(depth - 1) + r`\}` : "") +
+  ")*";
 /**
  * The text of a literal up to the quote that closes it on its line, where [dollars] open a template: a template is
  * passed whole, so a quote inside one ends nothing. Atomic, since what it passed is never read another way.
  */
 const bodyOf = (raw, dollars) =>
-  "(?>(?:" + (raw ? r`[^"\n$]|"(?!""(?!"))` : r`[^"\\\n$]|\\.`) + "|" + r`\$`.repeat(dollars) + r`\{` + inTemplate(3) + r`\}|\$)*)`;
+  "(?>(?:" + (raw ? r`[^"\n$]|"(?!""(?!"))` : r`[^"\\\n$]|\\.`) + "|" + r`\$`.repeat(dollars) + r`\{` + inTemplate(4) + r`\}|\$)*)`;
 
 /**
  * A string that holds HTML or JavaScript: raw or plain, its templates marked. One that ends on its line is a single
