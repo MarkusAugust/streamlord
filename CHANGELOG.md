@@ -277,6 +277,9 @@ All notable changes to Streamlord are recorded here. The format follows
   - A function gives what its own `return`s give. A `return` in a function declared inside it was
     counted as well, so a function that gives only markup was told of where one inside it returned
     text, and one that returns nothing was taken for markup where one inside it returned some.
+    A block after `fun name(...)` whose brackets hold no parameter, `fun require(xs.isNotEmpty())`,
+    or after a `constructor(...)` call on the line after `val v by`, is no function's, and its
+    `return` stays the function's around (#319).
 
   Where a name now means something else, a hint may become a warning or a warning a hint, and
   `failures(strict = true)` keeps warnings: a `String` parameter of a lambda with a comma after the

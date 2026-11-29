@@ -705,7 +705,10 @@ private fun goesOn(
 /** The keywords after which Kotlin reads on, which no name can be: `else`, `x as`, `x is`, `x in`. */
 private val WORD_THAT_GOES_ON = regex("""(?:^|[^\p{L}\p{Nd}_.`])(?:else|as|is|in|finally|try|when)$""")
 
-/** Words that stand before a name or a value and are no operand of an infix call. */
+/**
+ * Words that stand before a name or a value and are no operand of an infix call. `by` is counted as a name, so `val v by`
+ * at a line's end waits for its delegate on the next line, as `a to` waits for its operand.
+ */
 private val NO_OPERAND =
     setOf(
         "return",
@@ -731,7 +734,6 @@ private val NO_OPERAND =
         "try",
         "catch",
         "finally",
-        "by",
         "where",
         "get",
         "set",
@@ -940,7 +942,10 @@ private class ScopeFrame(
     var pending: PendingScope? = null
     var fn = false
 
-    /** Just past the `fun` last read in this frame, and for a function's parameters whether they are surely its own ([FUN_HEAD]). */
+    /**
+     * Just past the `fun` last read in this frame, and for a function's parameters whether they are surely its own: after a
+     * head ([FUN_HEAD]), and each a name and a type.
+     */
     var funAt = -1
     var own = false
     var cls = false
@@ -1895,6 +1900,8 @@ private fun declarations(
                 // A name the pattern does not read, `` `the body` ``, is not declared, but its mark still holds its place.
                 val colon = (0 until written.length).firstOrNull { written[it] == ':' && code[cuts[k] + 1 + it] } ?: written.length
                 if (HTML_ANNOTATION.findAll(text.substring(0, colon)).any { code[cuts[k] + 1 + it.range.first] }) marked?.add(k)
+                // A part with no type at all, `fun require(xs.isNotEmpty())`, is no parameter: the brackets are a call's.
+                if (colon == written.length && written.isNotBlank()) f.own = false
                 continue
             }
             val modifiers = m.groupValues[1].split(' ', '\t', '\n', '\r').fold(0) { all, word -> all or (MODIFIER_WORDS[word] ?: 0) }
