@@ -1117,11 +1117,10 @@ internal fun Analyzer.heldMark(
     if (call?.receiver != null && call.name == "toString" && call.lambda == null && call.args.isBlank()) {
         return held(0 until call.receiver.length)?.asText()
     }
-    // A list joined with no transform and no limit writes each of its values as text.
-    if (call?.receiver != null && call.name == "joinToString" && call.lambda == null) {
-        val args = parseArgs(src, a + t.trimEnd().length - call.args.length - 2)?.args ?: return null
-        if (args.size > JOIN_PARAMETERS.size || args.any { it.named != null && it.named !in JOIN_PARAMETERS }) return null
-        return held(0 until call.receiver.length)?.asText()
+    // A list joined with literals holds its values as text.
+    if (call?.name == "joinToString") {
+        val joined = joinedString(src, a, fileFacts(src).code)?.takeIf { it.end == b } ?: return null
+        return joined.interpolations.firstNotNullOfOrNull { heldMark(src, opts, it.start, it.end, site, htmlAt, depth + 1) }?.asText()
     }
     // `also` and `apply` give what they are called on, `let`, `run` and `with` what their lambda ends with: what they are
     // called on where that is it or a mark of it, `name.let { +it }`.
@@ -1161,7 +1160,7 @@ internal fun Analyzer.heldMark(
         }
         // Set to a call of interpolate and nothing more, the declaration keeps the call's start and no value to read.
         if (d.markup) return if (d.trusted || d.markupAt < 0) null else htmlAt(src.indexOf('(', d.markupAt))
-        val v = d.value?.takeUnless { it.getter || it.end < 0 } ?: return null
+        val v = d.setTo ?: return null
         return heldMark(src, opts, v.start, v.end, site, htmlAt, depth + 1)
     }
     return null

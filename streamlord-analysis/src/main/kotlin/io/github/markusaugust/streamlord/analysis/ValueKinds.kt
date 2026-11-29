@@ -834,7 +834,7 @@ internal fun markupValue(
         if ((told == null && declaredKind(src, t, at, core = sdk.core).isMarkup()) || declarationOf(src, t, at)?.html == true) return true
         // `val e = elements { }`: the name stands for what it is set to.
         val d = declarationOf(src, t, at) ?: return false
-        val init = valueOf(src, d) ?: return false
+        val init = d.setTo?.let { valueText(src, it) } ?: return false
         return depth < VALUE_DEPTH && markupValue(src, init.text, d.at, depth + 1, sdk, editor?.elsewhere(init.start, init.end))
     }
     if (CREATE_HTML.containsMatchIn(t)) return true
@@ -866,12 +866,6 @@ internal fun markupValue(
     if (transform != null) return !hidesAlias(src, transform) && markupValue(src, lambdaResult(transform), at, depth, sdk, editor)
     return call.receiver != null && markupElements(src, call.receiver, at, depth, sdk, editor)
 }
-
-/** What the `val` [d] is set to, where that is what the name gives: not one another may stand in for, nor one with a getter of its own. */
-private fun valueOf(
-    src: String,
-    d: Declaration,
-): ValueText? = d.value?.takeUnless { d.overridable || it.getter }?.let { valueText(src, it) }
 
 /** How many calls deep a function is followed to what it returns. */
 private const val CALL_DEPTH = 3
@@ -937,7 +931,7 @@ private fun markupElements(
                     !markupTypeShadowed(src, it) && isMarkupCollection("${type.removeSuffix("?")}<${coreType(src, it)}>")
                 } == true
         }
-        val init = valueOf(src, d) ?: return false
+        val init = d.setTo?.let { valueText(src, it) } ?: return false
         return depth < VALUE_DEPTH && markupElements(src, init.text, d.at, depth + 1, sdk, editor?.elsewhere(init.start, init.end))
     }
     val r = lastCall(t) ?: return false
@@ -1020,7 +1014,7 @@ private fun namedMarkup(
     }
     val d = declarationOf(text, name, at) ?: return false
     if (d.html) return true
-    val init = valueOf(text, d) ?: return false
+    val init = d.setTo?.let { valueText(text, it) } ?: return false
     return markupValue(text, init.text, d.at, depth + 1, sdk, editor?.elsewhere(init.start, init.end))
 }
 
@@ -1312,7 +1306,7 @@ private fun blockText(
 ): Pair<String, Int> {
     val text = unparen(value)
     if (KOTLIN_NAME.matchEntire(text) == null) return text to at
-    val set = declarationOf(src, text, at)?.let { valueOf(src, it) } ?: return text to at
+    val set = declarationOf(src, text, at)?.setTo?.let { valueText(src, it) } ?: return text to at
     return unparen(set.text) to set.start
 }
 

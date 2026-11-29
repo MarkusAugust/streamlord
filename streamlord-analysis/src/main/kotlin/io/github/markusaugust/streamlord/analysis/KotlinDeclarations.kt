@@ -50,6 +50,9 @@ internal class Declaration(
     /** Just past where it can last be seen. */
     var end: Int = Int.MAX_VALUE
 
+    /** What it is set to where that is what the name gives: not one another may stand in for, nor one with a getter of its own. */
+    val setTo: Span? get() = value?.takeUnless { overridable || it.getter || it.end < 0 }
+
     /** For a [mutable] one, each value it is given: where it is declared, and in each assignment to its bare name in its sight. */
     val assigned = ArrayList<Span>()
 }
