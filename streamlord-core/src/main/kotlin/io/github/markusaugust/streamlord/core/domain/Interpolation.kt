@@ -411,7 +411,7 @@ public class InterpolationScope
         private val marked = ArrayList<Any?>()
 
         // Told apart from every other block's, so a mark written into another block is none and none can be made up.
-        private val id = Random.nextLong().toULong().toString(MARK_RADIX)
+        private val id = markDigits(Random.nextLong().toULong().toString(16).padStart(16, '0'))
 
         /** Marks this value where it is written: [interpolate] escapes it or refuses it by where it lands. */
         public operator fun Any?.unaryPlus(): Placed {
@@ -419,7 +419,7 @@ public class InterpolationScope
             if (this is Placed) return this
             if (marked.isEmpty()) BUILDING += id
             marked += this
-            return Placed("$MARK_OPENS$id.${marked.size - 1}$MARK_CLOSES")
+            return Placed("$MARK_OPENS$id$MARK_SEPARATES${markDigits((marked.size - 1).toString(16))}$MARK_CLOSES")
         }
 
         /** [markup] with each mark's value where the mark stands, as the placeholder form writes it. */
@@ -462,18 +462,18 @@ public class InterpolationScope
                 }
                 val c = text[r.at++]
                 if (c == '%') b.format.append('%')
-                if (c != MARK_OPENS && c != MARK_IN_HTML && c != MARK_CLOSES) {
+                if (c !in MARK_CHARACTERS) {
                     b.format.append(c)
                     continue
                 }
-                val close = if (c == MARK_CLOSES) -1 else markEnd(r)
+                val close = if (c == MARK_OPENS || c == MARK_IN_HTML) markEnd(r) else -1
                 // No mark of this block: its character stands for nothing, and what follows it is read as markup.
                 if (close < 0) {
-                    if (!lost && c != MARK_CLOSES) lost = markOfBlockBeingBuilt(text, r.at) { it != id }
+                    if (!lost && (c == MARK_OPENS || c == MARK_IN_HTML)) lost = markOfBlockBeingBuilt(text, r.at) { it != id }
                     b.format.append(REPLACEMENT)
                     continue
                 }
-                val index = text.substring(r.at + id.length + 1, close).toInt()
+                val index = markNumber(text, r.at + id.length + 1, close)
                 r.at = close + 1
                 val value = marked[index]
                 val mark = marks++
@@ -530,10 +530,11 @@ private inline fun markEnd(
             close = i
             break
         }
-        if (text[i] == '.' && dot < 0) dot = i
+        if (text[i] == MARK_SEPARATES && dot < 0) dot = i
     }
     if (dot < 0 || close < 0) return -1
-    val index = text.substring(dot + 1, close).toIntOrNull() ?: return -1
+    val index = markNumber(text, dot + 1, close)
+    if (index < 0) return -1
     return if (ofBlock(dot, index)) close else -1
 }
 
@@ -602,17 +603,40 @@ private class MarkupToRead(
     var at = 0
 }
 
-// Characters Unicode sets aside for a program's own use and no text may hold, around the block's own id and the
-// value's number. A value never brings one into the markup: where one is escaped they are written as U+FFFD.
+// Characters Unicode sets aside for a program's own use and no text may hold: a mark is made of them alone, the block's
+// own id and the value's number written in sixteen of them, so nothing that changes text changes a mark. A value never
+// brings one into the markup: where one is escaped they are written as U+FFFD.
 private const val REPLACEMENT = '\uFFFD'
+private val MARK_CHARACTERS = '\uFDD0'..'\uFDEF'
 private const val MARK_OPENS = '\uFDD0'
 private const val MARK_CLOSES = '\uFDD1'
+private const val MARK_SEPARATES = '\uFDD3'
+private const val MARK_DIGITS = '\uFDE0'
 
 // What a mark opens with once the placeholder form has written it into an Html.
 private const val MARK_IN_HTML = '\uFDD2'
 private val MARK_STARTS = charArrayOf(MARK_OPENS, MARK_IN_HTML)
-private const val MARK_RADIX = 36
+// The id's sixteen digits, what separates them from the number, and the number's seven at most.
 private const val MARK_LENGTH = 24
+
+/** [hex] written in the digits of a mark. */
+private fun markDigits(hex: String) = String(CharArray(hex.length) { MARK_DIGITS + hex[it].digitToInt(16) })
+
+/** The number the digits of a mark write in [text] from [from] to [to], or -1 where it is none. */
+private fun markNumber(
+    text: String,
+    from: Int,
+    to: Int,
+): Int {
+    if (from >= to || to - from > 7) return -1
+    var n = 0
+    for (i in from until to) {
+        val d = text[i] - MARK_DIGITS
+        if (d !in 0..15) return -1
+        n = n * 16 + d
+    }
+    return n
+}
 
 private fun interpolated(
     format: String,
@@ -849,7 +873,7 @@ private fun StringBuilder.escaped(text: String) {
             '>' -> append("&gt;")
             '"' -> append("&quot;")
             '\'' -> append("&#39;")
-            MARK_OPENS, MARK_IN_HTML, MARK_CLOSES -> append(REPLACEMENT)
+            in MARK_CHARACTERS -> append(REPLACEMENT)
             else -> append(ch)
         }
     }
