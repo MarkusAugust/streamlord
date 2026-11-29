@@ -13,51 +13,15 @@ of the work, and nothing has a date.
 
 | Order | Planned | What you do today |
 |---|---|---|
-| 1 | [The check for your build, in one line](#the-check-for-your-build-in-one-line) | the test that calls `analyzeProject` |
-| 2 | [A command and the rules, for coding agents](#a-command-and-the-rules-for-coding-agents) | point the agent at `llms.txt`, and run the strict test |
-| 3 | [Values from outside, in the DSL](#values-from-outside-in-the-dsl) | keep request data out of expression attributes |
-| 4 | [A compiler plugin for unmarked values](#a-compiler-plugin-for-unmarked-values) | the strict test, IntelliJ, and `Html` for markup you built |
-| 5 | [New names for the kotlinx.html modules](#new-names-for-the-kotlinxhtml-modules) | nothing |
-| 6 | [The front page](#the-front-page) | read [Values from outside](/values/) and [Editors and CI](/editors/#check-the-same-in-ci) |
-| 7 | [Values from outside, in templates](#values-from-outside-in-templates) | keep the tag out of expression attributes |
-| 8 | [Replay in the Stream Inspector](#replay-in-the-stream-inspector) | watch the stream arrive live |
-| 9 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the three habits in that section |
-| 10 | [Starter templates](#starter-templates) | copy the `demo` module |
-
-## The check for your build, in one line
-
-Built, and shipping in the next release: `Analyzer().checkProject()`, one call that reads every
-Kotlin, HTML and template file under `src/main` and fails with each finding written as a compiler
-writes it. `checkProject(strict = true)` fails on what `failures(strict = true)` keeps.
-`analyzeProject` reads HTML and template files too from then on, so a folder with HTML in it can
-fail where it did not before. `failures()` stays as it is. No Gradle or Maven plugin is planned.
-
-**Until then**, on 0.23.0: write the test with `analyzeProject` on `src/main/kotlin` and assert
-that `failures()` is empty. For templates, walk the folder yourself and hand each file to
-`analyzeHtml`:
-
-```kotlin sample=none
-@Test
-fun `no template ships markup the analysis calls an error`() {
-    val analyzer = Analyzer()
-    val errors =
-        java.io.File("src/main/resources/templates")
-            .walkTopDown()
-            .filter { it.extension in setOf("html", "mustache", "peb") }
-            .flatMap { file ->
-                val source = file.readText()
-                analyzer
-                    .analyzeHtml(source)
-                    .filter { it.severity == Severity.ERROR }
-                    .map { it.format(file.path, source) }
-            }.toList()
-
-    assertTrue(errors.isEmpty(), errors.joinToString("\n"))
-}
-```
-
-For a JTE, FreeMarker, Velocity or Razor file, pass
-`Source(text, SourceLanguage.HTML, engine = TemplateEngine.JTE)` so the analysis knows the syntax.
+| 1 | [A command and the rules, for coding agents](#a-command-and-the-rules-for-coding-agents) | point the agent at `llms.txt`, and run the strict test |
+| 2 | [Values from outside, in the DSL](#values-from-outside-in-the-dsl) | keep request data out of expression attributes |
+| 3 | [A compiler plugin for unmarked values](#a-compiler-plugin-for-unmarked-values) | the strict test, IntelliJ, and `Html` for markup you built |
+| 4 | [New names for the kotlinx.html modules](#new-names-for-the-kotlinxhtml-modules) | nothing |
+| 5 | [The front page](#the-front-page) | read [Values from outside](/values/) and [Editors and CI](/editors/#check-the-same-in-ci) |
+| 6 | [Values from outside, in templates](#values-from-outside-in-templates) | keep the tag out of expression attributes |
+| 7 | [Replay in the Stream Inspector](#replay-in-the-stream-inspector) | watch the stream arrive live |
+| 8 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the three habits in that section |
+| 9 | [Starter templates](#starter-templates) | copy the `demo` module |
 
 ## A command and the rules, for coding agents
 

@@ -6,632 +6,301 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ## [Unreleased]
 
+This release makes the block of `interpolate` hard to misuse: a mark survives any change to the
+text around it, a value marked inside a `Trusted` or an `Html` is escaped where it lands, and a mark
+that would be lost is refused. A build check is one line, `Analyzer().checkProject()`, and every
+message links to its entry on the new Editor messages page. Two new warnings, `trusted-outside-text`
+and `repeated-attribute`, Jackson classes in the signal checks, and Kotlin read as its parser reads
+it in many more shapes. Spring gets MockMvc test helpers, and the Stream Inspector fits any panel and
+zoom. It breaks: `interpolate` refuses more, failures are `StreamlordException`s, the DSL refuses a
+repeated attribute, and the analysis API changed. Read Breaking changes first.
+
+### Breaking changes
+
+- streamlord-core: in `interpolate { }`, a value marked in an `Html` the placeholder form built is
+  refused anywhere but element text:
+  `interpolate { "<p>${interpolate("<b title=\"${+name}\">b</b>")}</p>" }` throws. Hand the value
+  to the placeholder form as its own, `interpolate("<b title=\"%s\">b</b>", name)` (#354).
+- streamlord-core: `interpolate` throws `InterpolationMismatchException` for a value that holds a
+  mark of a block being built, where it lost the value: `interpolate("<b>%s</b>", +name)`,
+  `"Hi ${+name}"`, or an `Html` holding a mark that it escapes into an attribute. Pass the value
+  itself, `interpolate("<b>%s</b>", name)`, or mark it where it stands in the block's markup (#358).
+- streamlord-core: `interpolate { }` throws `InterpolationMismatchException` for a mark of an outer
+  block written in a block inside it, `interpolate { val m = +name; interpolate { "<p>$m</p>" } }`.
+  Mark the value in the block it is written in (#360).
+- streamlord-core: every failure from a value or from what a client sent is a `StreamlordException`
+  where it was an `IllegalArgumentException`, so catch `StreamlordException`. `redirect` and
+  `ExecuteScript.redirect` throw `DatastarEventValidationException` for a `javascript:` URL,
+  `interpolate` throws the new `InterpolationMismatchException` for a wrong count of values,
+  `JsonNumber` throws `SignalsCodecException`, and `SignalPatchException` is a `StreamlordException`.
+  A wrong argument to a constructor or a setting, such as `maxSignalsSize`, still throws
+  `IllegalArgumentException` (#387).
+- streamlord-html and streamlord-html-pro: a second value for an attribute the element already has
+  throws `IllegalStateException` as the page renders, where it replaced the first: `dataSignals("a"
+  to true)` and then `dataSignals("b" to true)` left `$a` undeclared. Write both in one call,
+  `dataSignals("a" to true, "b" to true)`, or one signal a call with `dataSignals("a", "true")`.
+  This holds for every helper; the same value given again still passes. A function of yours that
+  wrote a default for its caller to replace should take the value as a parameter. A helper of your
+  own writes through the check with `DatastarAttributes.write(tag, "tooltip", value)` (#310).
+- streamlord-analysis: `Issue` has no `link` parameter: `Issue(start, end, message, severity, code,
+  link, fixes)` is `Issue(start, end, message, severity, code, fixes)`, `copy(link = ...)` is gone
+  and `component6()` is the fixes. `link` is a `String`, decided by the code, and is no longer part
+  of `equals`, `hashCode` or `toString`. Source and binary compatibility both break.
+- streamlord-analysis: `Issue.code` is an `IssueCode` where it was a `String?`. Compare with
+  `IssueCode.KOTLIN_INTERPOLATION` and read the name as `code.id`; code that makes an `Issue` passes
+  one.
+- streamlord-analysis: `ProjectIssue.file`, a `File`, is `ProjectIssue.path`, a `String`: write
+  `File(it.path)`. Java and compiled callers find `failures()` in `ProjectKt`, not `PlatformJvmKt`.
+- streamlord-analysis: `SourceLanguage` has `SETTINGS`, for Spring's `application.yml`, `.yaml` and
+  `.properties`. A `when` over `SourceLanguage` needs the branch.
+- streamlord-analysis: an editor answers through `Source.valueAnswer` with a `ValueAnswer`: the type
+  with every class by its qualified name (`kotlin.Int?`), whether it is a constant, and the
+  declaration it names. `Source.valueFact` is gone, and `ValueFact`, `opensWithTag`, `isMarkup` and
+  `writesItself` are no longer public.
+- streamlord-analysis: `attributesIndexes`, `expressionOptions`, `signalNameStrings`,
+  `htmlStringAt`, `tokenizeAttributeName`, `AttributesIndex`, `ExpressionOption` and
+  `SignalNameString` are no longer public. Use `datastarStrings` and `datastarName`.
+- streamlord-analysis: `CallSite` has `nameEnd`, just past the name as the call writes it. Code
+  compiled against its constructor or `copy` needs a rebuild (#364).
+
 ### SDK
 
-- In `interpolate { }`, a mark is made of characters no text holds, so changing the text around it
-  never changes the mark: `"<script>${+name}</script>".replace("a", "b")` is refused each time.
-  Before, a mark held letters and digits drawn at random: `uppercase` broke every one, and whether
-  a `replace` hit one was luck, about one block in three for the one above. The value was lost and
-  the mark's note written into the page, without a word (#402).
-- In `interpolate { }`, a value marked with `+` in the text of a `Trusted` is escaped where it
-  lands, whether the `Trusted` is marked or not: `${+Trusted("Hi <i>${+name}</i>")}`, and a `val`
-  set to one and marked later. A value marked in an `Html` the placeholder form built, in its
-  markup or in a `Trusted` handed to it, is escaped in element text, whether the `Html` is marked or
-  written unmarked: `${+interpolate("<b>%s</b>", Trusted("<i>${+name}</i>"))}`. A marked `Html` is
-  then judged as any `Html` is, and a `Trusted` marked in it is built as one. Before, the marked form
-  wrote the mark's note, block id and all, into the page and lost the value, and in the unmarked
-  form a `Trusted` marked there could move a value the placeholder form had escaped for element
-  text into a `<script>`, an `onclick` or a `javascript:` URL. A refusal's `index` counts the
-  marked `Trusted` or `Html` too, as the placeholder form counts a `Trusted` value (#338, #352,
-  #354).
-- **Breaking:** in `interpolate { }`, a value marked in an `Html` the placeholder form built is
-  refused anywhere but element text, written unmarked too:
-  `interpolate { "<p>${interpolate("<b title=\"${+name}\">b</b>")}</p>" }` throws, where it
-  escaped `name` into `title`. The block cannot know the `data-*` prefixes the `Html` was built
-  with, so it cannot tell such a place from a Datastar expression. Hand the value to that
-  placeholder form as one of its own, `interpolate("<b title=\"%s\">b</b>", name)` (#354).
-- **Breaking:** `interpolate` refuses a value that holds a mark of a block being built, where it
-  would escape the value, with an `InterpolationMismatchException`: `+name` handed to the placeholder
-  form, `interpolate("<b>%s</b>", +name)`, a string with a mark in it, `"Hi ${+name}"`, and an
-  `Html` holding one that it escapes into an attribute, where the value was lost without a word
-  and the block's id written into the page. Pass the value itself,
-  `interpolate("<b>%s</b>", name)`, or mark it where it stands in the block's markup. Text from
-  outside never stops the page: a mark is refused only while the block that made it is being
-  built (#358).
-- **Breaking:** `interpolate { }` refuses markup that holds a mark of another block still being
-  built, with an `InterpolationMismatchException`: a mark of an outer block written in a block inside it,
-  `interpolate { val m = +name; interpolate { "<p>$m</p>" } }`, where the value was lost and the
-  outer block's id written into the page. Mark the value in the block it is written in (#360).
-- A refusal from `interpolate { }` counts the value among the marked values in the markup, from
-  one: "The 1st marked value in the markup would land inside onclick", where it said "Value 0", a
-  number counted from zero that the block form never wrote. The message quotes no value and no
-  markup but the attribute's name. The placeholder form still says "Value 0", the index of the
-  argument (#388).
-- **Breaking:** every failure from a value or from what a client sent is a `StreamlordException`,
-  as its documentation says, so one `catch` holds them all: `redirect` and `ExecuteScript.redirect`
-  refuse a `javascript:` URL with a `DatastarEventValidationException`, `interpolate` refuses a
-  count of placeholders other than the values with the new `InterpolationMismatchException`,
-  `JsonNumber` refuses text that is no JSON number with a `SignalsCodecException`, and
-  `SignalPatchException` is a `StreamlordException`. Each was an `IllegalArgumentException`, which
-  a `catch` of it no longer sees; the editors' error on a miscounted `interpolate` names the new
-  type. A wrong argument to a constructor or a setting, a `maxSignalsSize` that is not positive
-  among them, still throws `IllegalArgumentException`, as the documentation now says (#387).
+- streamlord-core: a mark of `interpolate { }` is made of characters no text holds, so changing the
+  text around it never breaks it. Before, `uppercase` or a `replace` could break a mark, and the value
+  was lost without a word (#402).
+- streamlord-core: in `interpolate { }`, a value marked with `+` in the text of a `Trusted`, or in
+  an `Html` the placeholder form built, is escaped where it lands, marked or not:
+  `${+Trusted("Hi <i>${+name}</i>")}`. Before, the value was lost, or could be moved into a
+  `<script>`, an `onclick` or a `javascript:` URL. A refusal's `index` counts the marked `Trusted`
+  or `Html` too (#338, #352, #354).
+- streamlord-core: a refusal from `interpolate { }` counts the marked values from one, "The 1st
+  marked value in the markup would land inside onclick", where it said "Value 0". It quotes no value
+  and no markup. The placeholder form still says "Value 0" (#388).
 - streamlord-spring: two test helpers in `io.github.markusaugust.streamlord.spring.test` read a
   whole stream through MockMvc, a `suspend` controller's too. `MockMvcTester.datastar(method, uri,
-  signals)` sends the request as Datastar's client does, and `mockMvc.datastarRequestFactory()`
-  gives `RestTestClient.bindToServer(...)` the same reading. An answer still open after
-  `asyncTimeout`, ten seconds by default, is stopped and fails. `datastar` replaces the helper the
-  testing page gave to copy. See
-  [Testing](https://streamlord.sobernetics.no/testing/#through-the-controller-with-mockmvctester).
-- **Breaking:** streamlord-html and streamlord-html-pro refuse a second value for an attribute the
-  element already has, with an `IllegalStateException` as the page renders, where the second call
-  replaced the first without a word: `dataSignals("a" to true)` and then `dataSignals("b" to true)`
-  wrote `b` alone, and `$a` was never declared. An element holds one attribute of a name, so write
-  both in one call, `dataSignals("a" to true, "b" to true)`, or one signal a call with
-  `dataSignals("a", "true")`. The same holds for two `dataOnClick`, two `dataShow` and every other
-  helper. Calls that write different names, such as `dataSignals(...)` beside
-  `dataSignals(..., ifMissing = true)`, are written as before, and so is the same value given again.
-  A function that wrote a default for its caller to replace with a second call now takes the value
-  as a parameter. A helper of your own writes through the same check with
-  `DatastarAttributes.write(tag, "tooltip", value)`, which writes `data-tooltip`.
+  signals)` sends the request as Datastar's client does, and `mockMvc.datastarRequestFactory()` gives
+  `RestTestClient.bindToServer(...)` the same. An answer still open after `asyncTimeout`, ten
+  seconds by default, fails. `datastar` replaces the helper the testing page gave to copy. See
+  [Testing](https://streamlord.sobernetics.no/testing/#test-a-route).
 
 ### The analysis
 
-- Every issue links to its own entry on the new Editor messages page of the documentation,
-  `https://streamlord.sobernetics.no/messages/#unsafe-interpolation` for the code
-  `unsafe-interpolation`, where it linked to a Datastar reference page, to the strings page, or to
-  nothing. The page holds one entry for each code, with what it means, its severities, a wrong and
-  a right example and the quick fix, and a test fails when a code has no entry. The editors show
-  the link as before: VS Code on the code, IntelliJ at the end of the message. An issue's link is
-  the entry of its code, and the Datastar reference is linked from the entry.
-- **Breaking:** `Issue` has no `link` constructor parameter: `link` is a property the code decides,
-  the entry of the code on the messages page. `Issue(start, end, message, severity, code, link,
-  fixes)` is now `Issue(start, end, message, severity, code, fixes)`, `copy(link = ...)` is gone,
-  `component6()` is the fixes where it was the link, and `link` is a `String`, not a `String?`,
-  and no longer part of `equals`, `hashCode` or `toString`. It breaks both
-  source and binary compatibility.
-- A literal in a `Trusted(...)` marked in `interpolate { }`, alone, as a branch of a marked `if`,
-  or handed to the placeholder form whose `Html` is marked, is read as the block's markup, as one
-  in a `Trusted` written unmarked is: `${+name}` in it is no longer hinted, and a value Kotlin
-  fills into it is warned and offered the mark with `+` (#338, #352). A value marked in the
-  format of the placeholder form in the block, or in a `Trusted`'s own tags handed to it, is
-  refused outside element text as core refuses it, and no mark is offered there (#354).
-- The placeholder form written in a template's code, `"<p>${interpolate("<b>%s</b>", name)}</p>"`,
-  is judged as the placeholder form, where its format was read as free HTML and a `%s` in a
-  Datastar attribute was a syntax error. In `interpolate { }`, a value marked in a `Trusted` handed
-  to it is judged where the `Trusted` lands, its literal joined with `+` or trimmed too, or a list
-  joined with literals (#374), and a `+Trusted(...)` in its format where it stands.
-  An `Html` of it written unmarked into a quoted attribute, holding a value marked in it, is an
-  error with the mark as its fix. A value marked in it is no longer offered as a `%s` value, which
-  core would have written without it (#356).
-- In `interpolate { }`, a mark handed to the placeholder form, `interpolate("<b>%s</b>", +name)`,
-  or held in a string handed to it or marked, `"Hi ${+name}"`, is an error as core refuses it, or
-  a warning where the value may be a number, with the `+` taken away as its fix. So is an `Html`
-  of the placeholder form holding a value marked in it, handed to a second placeholder form that
-  writes it into an attribute (#358).
-- In `interpolate { }`, a mark is followed wherever Kotlin keeps it in the value, as core refuses
-  it: through a `val`, `val m = +name`, a second name, a string joined to it, `"Hi " + +name`,
-  `?:`, `to`, `as Any`, a list, `toString()`, `joinToString()` (#374), a branch of an `if` (a warning), and the `.text` of
-  an `Html` of the placeholder form holding one. Such an `Html` handed on by name or in brackets is
-  an error in an attribute, and in a `<textarea>`, a `<title>`, a comment, or where it leaves a tag
-  or an element open, since core escapes it there as it reads it. A literal in a template of its
-  format, `${"<i>"}`, counts as the markup it writes, and a list joined with literals,
-  `listOf(+name).joinToString("", "<script>", "</script>")`, as the string it gives, each mark
-  where it lands, literals among its elements too, `listOf("<script>", +name, "</script>")`, and
-  through a `trim()`, `trimStart()` or `trimEnd()` after it, or held by a `val` set to `listOf`,
-  `val l = listOf(+name); l.joinToString()` (#374). A mark of an outer block written in a block inside it is an error, with
-  the value marked in that block as its fix, and a warning where the inner block is a lambda kept
-  for later. Where the value is joined with `+` or is an element of a list, the fix marks it
-  `+name`, as the fix for a value of the block's own does, where it wrote `${+name}` into code, and
-  in a multi-dollar literal it writes the literal's dollars (#381). A list holding a mark is no longer offered written out, and a
-  template holding the block's own mark no longer the `+` that would be refused (#360).
-- A multi-dollar literal in a template's code, `"${interpolate { $$"<p>$m</p>" }}"`, opens its
-  templates with its own dollars: `$m` there is text, where it was read as a template.
-- In `interpolate { }`, a name set to a mark of the block, `val m = +name`, is judged as the mark
-  where it is written in what the block gives: `<script>$m</script>` and `onclick="$m"` are errors
-  as core refuses them, where they were said nothing of. So is a `var` given only marks. Anywhere
-  else, and where it may hold another value, it is warned as the template Kotlin fills in. A mark in
-  brackets, with a type, through a second name, in either branch of an `if` or before `?:` is no
-  longer warned as a template Kotlin fills in. A mark is also followed
-  through `let`, `run`, `also` and `apply`, a `Pair`, a branch inside a sum, `"a" + if (c) +name
-  else "b"`, and a `val` set to a `Trusted` of marks, and a `+` on a value typed `Any` or one that
-  may be null is a mark for certain, since Kotlin's own `+` takes only a number that cannot be
-  null. A `val` set to a number by name, `val m = n`, is a number. Only a mark of a block around
-  this one is another block's: one of a block beside it is a template here (#362).
-- In `interpolate { }`, a mark in a string that goes nowhere for certain is a warning that core
-  refuses it only where the string goes into the block's markup, where it was an error: the value
-  of a `val` nothing reads, a lambda or a `Trusted` among them, a string `isEmpty()` or `length`
-  makes a boolean or a number of, and one handed to `println` or `check`, where no block, lambda or
-  call such as `append` there may take it elsewhere. A name set to a mark is
-  judged as the mark in every string the block gives, followed through names, sums, branches,
-  `let`, `trim()`, `joinToString` and lists, where it was only in the block's last statement
-  (#364).
-- In `interpolate { }`, a name set to a mark is judged in what `run { }` and `with(x) { }` give,
-  and `it` of `let` and `also`, and `this` of `x.run`, `apply` and `with`, stand for what the
-  lambda is called on: `m.let { "<script>$it</script>" }` is an error as core refuses it, where it
-  was a warning (#364).
-- In `interpolate { }`, a `var` given a mark in a statement of its own that always runs holds the
-  mark from there on, where it was read as any value it had been given (#364), after a line that
-  ends in `!!` or under an annotation of its own too (#374).
-- In `interpolate { }`, a block inside a lambda the outer block calls by name,
-  `val f = { interpolate { ... } }; f()`, holding a mark of the outer block is an error, where it
-  was a warning (#364).
-- An `Html` holding a mark and a `Trusted` literal is read with the `Trusted`'s markup in place, so
-  a `Trusted` that leaves an element open is an error where the `Html` lands in element text
-  (#364).
-- `interpolate` imported under an alias, `import ...interpolate as page`, is read as `interpolate`,
-  its block and its placeholder form alike, unless the file declares a function of the alias's
-  name, or a value of it is in sight at the call (#364, #374). It is read so in a file that imports
-  another `interpolate` too, where it was not read at all (#374).
-- `"<p>${interpolate { "<b>${+x}</b>" }.text}</p>"`, the form the rewrite to `interpolate` writes,
-  is no longer hinted as unescaped: the `.text` of a block that gives a string literal is escaped
-  markup, as the `.text` of the placeholder form was. So is a `val` set to it, and the block under
-  an alias or written with core's package, and so is a block whose `if`, `when` or `run { }` gives
-  only literals, or that gives a literal with `trimIndent()` or `trimMargin()`, through a `val`
-  set to the block too, and through a `when` branch that is an `if` over several lines (#374).
-  Written bare, `interpolate` must be imported from core and declared nowhere else in the file. A
-  block that gives anything else, `interpolate { name }`, gives it as markup, and is hinted as
-  before. In IntelliJ, which knows `name` is a String, it is a warning, where it was silent (#376).
-  In an attribute value the `.text` is a warning where it was a hint, as the placeholder form's is.
-  Handed to the placeholder form, it is warned of as escaped twice (#339).
-- A value may be null where the calls it ends in show it, as the Kotlin compiler types it:
-  `s.takeIf { c }`, `q.let { v -> v }`, `q?.plus(s ?: "")` and `xs.first()` of a
-  `List<String?>` no longer have the rewrite to `interpolate` preferred, since `interpolate`
-  writes nothing where the template wrote `null`. Before, of the calls a value ends in, only a `?.`
-  with no `?:` anywhere in the value made it one that may be null. The same reading decides
-  whether `Trusted(...)` is offered for a value in element text or a `<style>` (#349). A `?.` in
-  a literal or a comment no longer makes a value one that may be null, `s.plus("?.")` and
-  `s ?: error("no ${x?.size}")` are Strings, and a `?:` in a comment no longer makes one never
-  null: `q /* ?: */` is the `String?` it is (#349).
-- A value made of `?:` or brackets is judged as an `if` of the same values is. `${s ?: q}`
-  with `q: String?` no longer has the rewrite to `interpolate` preferred, since `q` may be null
-  and `interpolate` writes nothing where the template wrote `null`. An `Html` in brackets or on
-  either side of `?:`, `interpolate("<p>%s</p>", k ?: g)`, is no longer warned as markup held as
-  a String, and `a == b ?: c` is no longer warned, as `a == b` is not.
-- `@Language("HTML")` and `// language=HTML` reach as far as the Kotlin plugin injects them. A
-  marked function's returns count through `if`, `?:`, a sum and `trimIndent()`, and so do the
-  literals a returned local is set to, alone or in a sum, `val s = "<b>" + x; return s`; a mark
-  on a property no longer reaches its getter or a `by lazy { }` block. Attribute names are
-  completed in a later literal of a sum, `"<div" + " data-on:click__"`. Before, a mark reached the
-  next literal within 240 characters, wherever it stood. What the plugin marks and the analysis
-  does not yet read, such as an assignment to a marked `var`, is listed in #347 (#311).
-- A parameter marked `@Language("HTML")` is found by its place after a comparison among the
-  parameters before it, spaced or not, `keep: (Int) -> Boolean = { it > 0 }` or `big: Boolean = 1<2`:
-  an argument handed to it is markup. Before, the comparison moved the mark onto the first parameter.
-  No comma in a type's brackets cuts a parameter in two either, `Map <String, Int>`,
-  `Map<String, (x: Int) -> Unit>` or `Map<T, T & Any>`. The mark is read among the annotations before a parameter's
-  name, so `@Language("HTML")` written in a default's text, `example: String = """@Language("HTML")"""`,
-  marks nothing (#301, #302).
-- A type's brackets are read once for the file, as Kotlin's grammar has a type's arguments, and every
-  reading of a type uses that: a parameter list's commas, where a line ends, an annotation's type
-  arguments, a declared type's arguments and the joined values of a string. A value whose type ends in
-  `List<(Int) -> Unit>` or `Map<String, () -> Unit>` now ends where Kotlin ends it, a lambda's parameter
-  typed `Map<String, Int>` is declared, an annotation in a type's brackets, `List<@A Html>`, is no part
-  of the type read, and `inline fun <reified T>` and `val <T : Any> T.x` hold a type's brackets.
-- The rest of the analysis reads annotations and type brackets the same way: one reading of an
-  annotation for the file, Spring's routes and the rewrite's file header included, and type
-  parameters and a handler's parameters cut by the type brackets. A lambda's parameter typed
-  `Map<String, () -> Unit>` is declared, and a function whose type parameters hold a function type,
-  `fun <T : (Int) -> Unit, R> f(r: R)`, has its parameters read. An annotation's arguments may follow
-  blanks or a line break, `@RequestMapping ("/api")`, and so may a use-site target's name, `@file: JvmName("X")`,
-  as Kotlin allows: `@Language ("HTML")` now marks. `@Composable () -> Unit` and `@Composable (() -> Unit)?`
-  stay function types, and a long literal in an annotation, a query, is read to its end (#342).
-- A function's return type is read past its type arguments, `List<Int>?`, `Map<String, () -> Unit>` and
-  `List<List<List<Int>>>`, so the values it returns are read as Kotlin's parser reads them. A Spring
-  handler parameter's annotation is read to its end, `@RequestParam(defaultValue = ")") q: String`
-  (#343). A `@JsonNaming` in a comment no longer hides a naming strategy in the code, a modifiers lambda is
-  read past a brace in a string or a comment, a constructor's annotations are read to their end, and a
-  backend action's options lambda still being typed, `post("/x") { payloadExpr = "1"` with no closing brace,
-  has its options read.
-- An annotation is read as Kotlin reads it past a comment after its use-site target,
-  `@file:/* c */JvmName("X")`, with blanks before the target's colon, `@field : Transient`, and around
-  a dot, `@file:data . Foo("x")`; `@a.b :` is no annotation, where `@a` was read. `@file:data("x")` and
-  `@file:private` on their line are annotations, so the import goes after them. A function's name may
-  stand on the line after its type parameters, `fun <T>` and then `inner(q: String)`, and a `const val`'s
-  value is a constant however many blanks stand before it. A `(` in a string no longer counts in
-  `readSignals(...)` before a signal read, nor a `)` in a comment in `dataSignals`'s second argument (#343).
-- A value in a literal handed to `Trusted`, `Trusted("Hi <i>$name</i>")`, is told what Trusted does
-  with it: it vouches for all of its text, the value too. The advice is to build that markup with
-  `interpolate { }` and mark the value, which the fix does, `Trusted(interpolate { ... }.text)`, and
-  in element text the fix is not preferred, since Trusted says its text is markup. The fix that
-  wrapped the value in `Trusted` once more is gone. The same holds where Trusted's argument is a sum
-  that opens with a value or has a literal in a template.
-- `Trusted` written with its package, `io.github.markusaugust.streamlord.core.domain.Trusted(...)`,
-  or under an alias, `import ...Trusted as T`, is read as core's: its argument is markup, coloured
-  and judged. VS Code colours the qualified name too; an alias it cannot see.
-- A value in a string a `val` of `interpolate`'s block is set to is told where a mark belongs: in the
-  block's markup, and not in a string that goes elsewhere, such as a log, where the `+` would be
-  written into the log text. The fix that marks it is no longer preferred. Where the block gives a
-  literal of text and marks of the function's String, number or boolean parameters alone, a `val` is
-  no markup at all, `val err = "warn: <b>$x</b>"; log.warn(err); "<p>${+x}</p>"`: its string is
-  not coloured as HTML nor warned of as the block's, and is read as a string outside the block is
-  (#304).
-
-- Long and unfinished text no longer stops the analysis of a file. A lambda with thousands of
-  parameters, a type's `<` that never closes and a string that never closes each threw a stack
-  overflow on the JVM, and the whole file got no answers. Thousands of unclosed annotations, and
-  thousands of blank or comment lines after an operator, took seconds; they now take a fraction of
-  one. A chain of thousands of `val`s in `interpolate { }`, each built on the one before, overflowed
-  the stack too, in IntelliJ and in VS Code (#395).
-
-- A file of thousands of `interpolate { }` blocks, and a block that marks thousands of values, are
-  read in a time that grows with the file, and so are thousands of `Trusted` calls and placeholder
-  calls in blocks. Each literal, marked value and placeholder call looked through the whole file,
-  and each marked value read the whole block again: 16,000 small functions took 13 seconds, 6,400 values in one literal 3 (#396, #400).
-
-- A block left open while it is typed, with a lambda in it that a block of `interpolate { }`
-  stands in, and a character literal cut short at the end of the file, `"${'`, no longer make the
-  analysis of the file throw: the file got no answers until the text was finished.
-
-- Declarations are read as Kotlin's parser reads them in more shapes, and the check of values written
-  into markup follows:
-  - an annotation in backticks or with type arguments, `` @`A` `` or `@A<B<C>>`, no longer hides
-    the `open`, `const` or `@Language("HTML")` beside it, nor the parameter after it;
-  - an annotation with brackets or quotes in its arguments, `@Deprecated("m", ReplaceWith("x"))`
-    or `@Named("a)b")`, no longer hides the parameter after it;
-  - an annotation still being typed in a constructor, `@Foo(` with no `)`, no longer hides the
-    properties after it;
-  - a receiver in brackets, `fun ((Int) -> Unit).call(n: Int)`, is no parameter list, and a
-    function without a name may have a receiver, `fun String.(): String = ...`;
-  - a modifier's word that is an operand, `b +` then `open` on the next line, or an infix call,
-    `b { } open value` or `b private const`, no longer marks the declaration after it;
-  - a local `val` has no getter, so a call of `get()` after it is a call.
-
-- What a comment writes defines and reads no signal: `// set("count", 1)`, a KDoc that mentions
-  `` `toggle("open")` `` or `` `dataBind("name")` ``, `// <div data-signals:total="1">` and
-  `// $count++` gave their names to completion, to navigation and to the checks of signals. A
-  helper's name in a string is no call either. A call in a template's code, `"${set("count", 1)}"`,
-  still is. A file with such a comment is no longer read twice in a module without the DSL.
-
-- A helper's read in a template's code, `"${signal("shown")}"`, is a reference: Find Usages and
-  rename find it, and a signal it names that nothing defines is unknown there too. The readings of
-  signals already took it.
-
-- A `}` or a quote in a comment in a template's code, `"${ a /* } */ }"`, or a `}` in a line comment
-  before a line break, no longer ends the template, so what follows the literal is read as code
-  again. Block comments nest there as Kotlin's do.
-
-- A comment in a value written into markup, `val v = (/* all */ rows).joinToString("")` or
-  `"${ (/* all */ rows).joinToString("") }"`, no longer keeps the editor from being asked about what
-  the value is built on, so IntelliJ's type of `rows` decides whether it is markup, as it does
-  without the comment.
-
-- The build check is one line: `fun markup() = Analyzer().checkProject()` reads the project under
-  `src/main` and fails with every finding that fails a build, each written as a compiler writes
-  it. `checkProject(strict = true)` fails on what `failures(strict = true)` keeps. See
-  [The analysis](https://streamlord.sobernetics.no/analysis/#a-test-over-your-own-sources).
-- `analyzeProject` reads HTML and template files too, each as the editors read that kind of file,
-  where it read `.kt` alone, and gives `unknown-signal` and `signal-never-declared` as the editors
-  do. Both are warnings, which `failures()` does not keep. Hand it `src/main` where you gave
-  `src/main/kotlin` to have the templates read; a test that already gives a folder with HTML in it
-  can now fail on that HTML. It reads the template extensions the editors read by default, not
-  ones added in an editor's settings. It also takes a `ProjectTree` in place of a folder, for a
-  project that is not on a disk.
-- **Breaking:** `ProjectIssue.file`, a `File`, is `ProjectIssue.path`, a `String`: `it.file` is
-  `File(it.path)`. `format()` is as it was. `failures()` is source compatible; Java and compiled
-  callers find it in `ProjectKt` where it was in `PlatformJvmKt`.
-- **Breaking:** `Issue.code` is an `IssueCode`, an enum of every code the analysis gives, where it
-  was a `String?`. Compare with `IssueCode.KOTLIN_INTERPOLATION`, and read the name as `code.id`;
-  a template that writes `"$code"` still writes the name. Every issue has a code, so code that
-  makes an `Issue` passes one. `format()` writes `[kotlin-interpolation]` as before.
-- A Kotlin value in an HTML string is judged by what its name means in three places where it was
-  judged by something else:
-  - In a `catch` block, `$e` is the exception the `catch` names. It was read as a parameter or a
-    value named `e` around the `try`: an `Int` of that name hid the hint, and a `String` made it a
-    warning. With no other `e` around, nothing changes. The variable is read where its name is in
-    backticks, where its type is annotated or written with blanks around its dots, and where its
-    block is still being typed (#317).
-  - A lambda's parameters are found where a comma follows the last or a comment stands among them.
-    They were not, so `$n` in such a lambda was judged as an unknown name, or as a value named `n`
-    outside it.
-
-  - A function gives what its own `return`s give. A `return` in a function declared inside it was
-    counted as well, so a function that gives only markup was told of where one inside it returned
-    text, and one that returns nothing was taken for markup where one inside it returned some.
-    A block after `fun name(...)` whose brackets hold no parameter, `fun require(xs.isNotEmpty())`,
-    or after a `constructor(...)` call on the line after `val v by`, is no function's, and its
-    `return` stays the function's around (#319). A `return` in a call's arguments gives its value up
-    to the next argument, `g(m[k] ?: return 0, 1)` gives `0`, where it was read on to the bracket.
-
-  Where a name now means something else, a hint may become a warning or a warning a hint, and
-  `failures(strict = true)` keeps warnings: a `String` parameter of a lambda with a comma after the
-  last is a warning where it was a hint.
-- `repeated-attribute`, a new warning in HTML, templates and HTML in Kotlin strings: a Datastar
-  attribute the element already has, in any capitals, with another value. The browser keeps the first
-  and drops the rest, so Datastar never reads them. A tag a template writes into between its
-  attributes is left alone, and so is one with a directive for a name, such as `@auth` or `#if(x)`.
-  What a value in quotes holds writes no attribute, so a JavaScript template literal in one,
-  `` @get(`/x/${$id}`) ``, no longer turns the check off, nor the order of `data-indicator`; a
-  construct that decides what is written, `{{#if a}}`, still does, since it may close in another
-  value (#313).
-- A class that is not `@Serializable` is read as Jackson writes it, where it turned the signal
-  checks off for the whole project: a page declared from it with `toJsonValue`, a patch of it and a
-  `readSignals<T>()` of it are judged by its public constructor properties, each by its name or its
-  `@JsonProperty`, without one under `@JsonIgnore`, and the class is the one the file's package and
-  imports name. A class with names elsewhere, in a body, a supertype, `@JsonNaming`,
-  `@JsonIgnoreProperties`, `@JsonAlias` or `access`, and every class in a project that sets a naming
-  strategy, in Kotlin code or in Spring's `spring.jackson.property-naming-strategy`, stays the codec's
-  alone, as before. A patch of such a class of the project may set any signal, in both checks, as a
-  page declared from one does; a patch of a class the project does not declare sets none. Where the
-  project writes signals whose names are known only at run time, a page whose `data-signals` a
-  template writes (`th:data-signals`, `data-signals="{{ signals | raw }}"`), `dataSignals(json)` or
-  `attributes["data-signals"] = json` with JSON text, or a patch of JSON text, a Jackson class a
-  handler reads is not judged, as it was not before; a `@Serializable` class and a lookup are.
-- A `@Serializable` class written `@kotlinx.serialization.Serializable`, or with an annotation whose
-  arguments hold parentheses beside it, is read as one, and so is a `@SerialName` or `@JsonProperty`
-  with an annotation or a comment after it. A naming strategy in kotlinx's `Json { namingStrategy = ... }`
-  now does the same for `@Serializable` classes, which were judged by names the codec did not write.
-- **Breaking:** `SourceLanguage` has `SETTINGS`, for Spring's `application.yml`, `.yaml` and
-  `.properties`, which `ProjectFiles.languageOf` names and `checkProject` and both editors read for a
-  naming strategy. A `when` over `SourceLanguage` needs the branch. `SignalFacts.renamesSignals` says
-  a file sets a strategy.
-- A Datastar expression with template syntax in it is read around that syntax, where it was left
-  out whole: `data-text="$cuont + {{ x }}"` in Pebble and `data-text="$cuont + ${x}"` in jte get
-  `unknown-signal`, and go to definition, find usages and rename reach those reads in both
-  editors. A read that the engine's output touches, such as `{{ p }}$a` or `$a{{ i }}`, is left to the
-  template, and a construct that writes nothing, such as `{% if %}`, stops no read.
-- `Fix.leads` says an editor that sorts fixes itself keeps the fix at the top though it is not
-  preferred, as the fixes that mark a value with `+` are.
-- `ProjectIndex` holds what a project's files give each other, for a tool that keeps a project in
-  memory as an editor does: `put(path, text, language)` when a file changes, `remove(path)` when it
-  is gone, and then the signals the project defines, its constants, ids and classes, and
-  `signalsFor(path)` for `projectSignalIssues`. `put` and `remove` answer whether the other files
-  are to be judged again. Both editors and `analyzeProject` keep their files in one, where each
-  kept its own. `ProjectFiles.FILE_CAP` and `SIZE_CAP` name how much of a project an editor lists.
-- `datastarStrings(source)` gives every string of a Kotlin file that is Datastar's, for a tool that
-  colours or spells: each is an expression, a signal's name, the key of `attributes["data-..."]` or
-  HTML, with its tokens and, for an expression, the prose in it, at the offsets of the source.
-  `datastarName(name, prefix)` reads an attribute's name under the prefix given or either bundle's,
-  and gives the tokens and the prose of a value written to it.
-- `valueQuestions(source)` lists the values of a Kotlin file the analysis asks an editor about,
-  each by the range it asks by, so an editor that resolves types answers for those and need not
-  find the values itself. The parts of a value are among them where their type decides: the
-  arguments of a helper, the branches of an `if`, what `joinToString` or `.text` is called on, and
-  what a `val` or a function of the file is set to. Asked again with the answers it has, it lists
-  what a declaration an answer placed in the file leads on to.
-- **Breaking:** an editor answers through `Source.valueAnswer` with a `ValueAnswer`: the type the
-  value resolves to, written with every class by its qualified name (`kotlin.Int?`,
-  `kotlin.collections.List<com.acme.Row>`), whether it is a constant, and the declaration it names:
-  where its name stands in the file, or its text when it is another file's. The analysis judges the
-  value by these and reads the rest from the text, for every editor alike. `Source.valueFact` is
-  gone, and `ValueFact`, `opensWithTag`, `isMarkup` and `writesItself` are no longer public.
-- The analysis reads more of how a value is built, so VS Code says nothing of these where it gave
-  a hint: a function of the file whose every result is markup, `fun badge() = "<b>new</b>"`, or
-  that is marked `@Language("HTML")`, with a `prefix`, a `value =` or a use site such as `@param:`
-  too; a `val` set to an HTML literal or to the `text` of an `Html`;
-  `trimMargin()` on a literal in parentheses; a collection made with `setOf`, `sequenceOf` or
-  `listOfNotNull`; and `"by " + author` where `author` is an `Html`. A helper with a lambda of
-  options, `post("/save") { contentType = ContentType.FORM }`, is the author's own when each
-  option is.
-- A function or a `val` another may stand in for is not followed to what it gives: one that is
-  `open` or `abstract`, a member of an interface, or an `override` in a class that is not final. A
-  call that a function declared inside another, a value of the same name, or a member of another
-  class of the file may mean is not followed either, nor is a function that takes markup by a
-  parameter marked `@Language("HTML")`, whose argument nothing judges.
-- A `@Language("HTML")` mark reaches the next literal after it past another annotation's
-  arguments and past comments, quotes in them too, a mark written inside a comment marks
-  nothing, a parameter's mark behind another annotation or a modifier (`private val`, `vararg`)
-  reaches no later default, and no literal of an annotation's arguments is HTML:
-  `@Language("HTML") @JvmName("x") fun f() = "Hey <b>…"` read `"x"` as the HTML string and not the
-  function's literal.
-- A value whose line ends in `!!`, `++`, `--`, a nullable type or type arguments closed on its
-  line ends there, `val a = q!!`, where it ran on into the next line and took a getter after it
-  for its own. A function's expression, or a loop's statement without braces, ends with its line
-  too, where it ran to the end of the block around it: `fun size(n: Int) = pad(n)` inside another
-  function kept its `n` in sight to the end of the outer one, so `$n` after it was read as the
-  Int. A value, an expression and a statement go on past `if (...)`, `when (...)`, `for (...)`,
-  `while (...)`, `try`, `else`, `as`, `as?`, `is`, `in` or an infix function's name (`a to`) at
-  the end of a line, and into a `try`'s `catch` and `finally` however they are laid out; a line
-  that opens with a literal, `"<p>$n</p>".also(::println)`, is a statement of its own. A loop's header is read whole, over several lines and with a lambda in
-  it, and an `else` on the line after a loop's statement is the statement's own only where the
-  statement has an `if` still without one.
-- Parameters are read with their comments left out. With `a: String, // the a` on one line and
-  `title: Int` on the next, `title` was no parameter: `$title` in the function was warned of, and a
-  constructor property written so was not one other files could see. The same after an annotation
-  followed by a comment. A `@Language("HTML")` inside a comment no longer marks the parameter after
-  it, and a comma in a comment or a string no longer moves which parameter a mark is on. A comment between a
-  function's parameters and its body no longer hides its declared type, so
-  `fun badge(): String /* the label */ = "<b>x</b>"` is read as the String it is.
-- What is written before a declaration is read once, as the file is: a mark, an `open`, a
-  `private` or a `const` is seen behind another annotation, one with brackets in its arguments, a
-  comment, a line break or any stretch of text, where each was looked for in the few characters
-  before the keyword, and a mark in a comment is none, where `// @Language("HTML")` above a `val`
-  marked it. `open` in `val isOpen = door.open` is a name, and no longer makes the `val` on the
-  next line one another may stand in for, and `@[A B]` is passed over whole. A constructor behind
-  an annotation with arguments, `class Row @Named("x") constructor(val id: String)`, declares its
-  parameters. A getter is seen however far behind its `val` it stands, and neither a call of a
-  function named `get` after a `val`, `get("/") { }` in a route, nor a function declared after it,
-  `fun get()` of a `Supplier` or `operator fun get(i: Int)`, is a getter of it. A value that ends
-  in a raw string closing with four quotes ends there, and a name in backticks declares nothing by
-  the words in it, as a test's name with `val` in it did. A function's parameters are in sight in
-  the `object` or the function without a name that its expression is, where `fun row(n: Int) =
-  object : Row { ... "$n" }` warned of `$n`.
-- A sum is markup where one part is and the others are judged where they stand, beside an HTML
-  literal, or are plain literals: `"<b>" + q` and `q + "<b>"` say nothing of the whole, and `q`
-  has its warning. `buildString { }` is markup only when every statement in it writes
-  kotlinx.html, where one `appendHTML()` among other statements was enough.
-- A literal is markup where each of its templates is, as a sum of them is, so
-  `"<p>${ "${ rows.joinToString("") }" }</p>"` asks the editor about `rows`, as the template
-  without the literal does, and says nothing where `rows` is a `List<Html>` (#334).
-- `${+row(name)}` in `interpolate { }` is a warning where `row` is a function of the file that
-  gives markup as a `String`, which `interpolate` escapes.
-- A declared `HashSet<Html>`, `MutableCollection<Trusted>`, `ArrayDeque<Html>` or another of
-  Kotlin's and Java's collections is a collection of markup, as `List<Html>` is, so
-  `rows.joinToString("")` over one says nothing.
-- **Breaking:** `attributesIndexes`, `expressionOptions`, `signalNameStrings`, `htmlStringAt` and
-  `tokenizeAttributeName` are no longer public, nor `AttributesIndex`, `ExpressionOption` and
-  `SignalNameString`: `datastarStrings` and `datastarName` answer what they were put together for.
-- **Breaking:** `CallSite` has `nameEnd`, just past the name as the call writes it, which a call by
-  an alias names otherwise than `name`. Code compiled against its constructor or `copy` needs a
-  rebuild; source stays as it is (#364).
-
-- A call under a comment that ends in a full stop is no longer taken for a call on a receiver:
-  `increment("click-count")` below `// Count the click.` gets its `signal-name-hyphen` error, and
-  the helpers that read signals, the options set to an expression, `Trusted(...)` and a function
-  with a `@Language("HTML")` parameter are read there as they are elsewhere. So are a stream's
-  calls, `patchSignals("{bad")` under `// Sends the update to the page.` gets its error, and a
-  short helper such as `set(...)` in a module without the DSL. `string("query")` under
-  `// Not one of the signals.` is no longer a read of the signal `query`. A `while` or a `catch`
-  after `do { } // once more.` or `try { } // tried.` is now read as the loop's end or the handler
-  it is, and `interpolate { }` under `// have fun` is read as the call it is, where it was taken
-  for a function declared by the name.
-- A new code, `trusted-outside-text`: `Trusted(x)` where `x` is a `String` the source names, a
-  parameter, a property, a lambda's or a loop's over Strings, or a change of one such as
-  `name.uppercase()` or `name!!`, is a warning, and where `x` is what a call gives whose body cannot
-  be seen, `markdownToHtml(md)`, a hint. `Trusted` writes `x` unescaped and unchecked wherever it
-  lands. Where interpolate would escape `x` itself, the advice is to mark it with `+`, or to pass it
-  to the placeholder form, with the fix "Drop Trusted around x", which drops its import too where
-  nothing else names it; anywhere else the advice is what that place needs, for a `val` set to
-  `Trusted(x)` and a function that gives one too, and after a scheme that runs, `javascript:`, to
-  start the URL with `/`, `#` or `https://`. A literal, a constant, markup you built,
-  `interpolate(...).text`, an `Html`'s text, the `toString()` of anything but a `String` and code
-  whose values are marked in the block say nothing; a literal that is one template, `"$name"`, and
-  a `+` chain, `name + "!"`, are read by their values.
-  `checkProject(strict = true)` fails on the warning; a plain `checkProject` does not, so a project
-  that vouches for markup it rendered or sanitised itself still builds (#391).
-- No fix wraps a value in `Trusted(...)` any more: "Mark … as markup" for a `String` in element
-  text, which hid the warning and wrote the text unchecked, and the rewrite of a string with a
-  value in a `<style>`, which marked that value as `Trusted(...)` and let `red;}</style><script>`
-  through. The rewrite now leaves a value in a `<style>` as it was, its warning with it, and the
-  message says that `interpolate` refuses every value marked there but a `Trusted`, which it writes
-  unchecked. A `String` in element text is told to be declared `Html` if it is markup you built. A
-  property of an enum entry that every entry gives the primary constructor as a literal,
+**Checks and messages**
+- `fun markup() = Analyzer().checkProject()` reads the project under `src/main` and fails with every
+  finding that fails a build, written as a compiler writes it. `checkProject(strict = true)` fails
+  on what `failures(strict = true)` keeps. See
+  [Check the same in CI](https://streamlord.sobernetics.no/editors/#check-the-same-in-ci).
+- `analyzeProject` reads HTML and template files too, as the editors do, and gives `unknown-signal`
+  and `signal-never-declared`. Hand it `src/main` in place of `src/main/kotlin`; a test over a folder
+  with HTML in it can now fail on that HTML. It also takes a `ProjectTree` in place of a folder.
+- Every issue links to its own entry on the new Editor messages page, such as
+  `https://streamlord.sobernetics.no/messages/#unsafe-interpolation`, with what the code means, a
+  wrong and a right example and the fix. The Datastar reference is linked from the entry.
+- `trusted-outside-text`, a new code: `Trusted(x)` where `x` is a `String` the source names, such as
+  a parameter or `name.uppercase()`, is a warning, and a hint where `x` is a call whose body cannot be
+  seen, `markdownToHtml(md)`. The advice is to mark `x` with `+` or pass it to the placeholder form,
+  with the fix "Drop Trusted around x". Literals, constants, `interpolate(...).text` and marked code
+  say nothing. `checkProject(strict = true)` fails on it; a plain `checkProject` does not (#391).
+- `trusted-outside-text` reads more of a `String` without types: `this.title`, `r.user.name`,
+  `names[0]`, `m["q"]!!`, the element of `withIndex()`, `name as String`, and a `val` set to a
+  String. The index of `forEachIndexed { i, n -> }` is not an element (#398).
+- No fix wraps a value in `Trusted(...)` any more: "Mark … as markup" is gone, and the rewrite
+  leaves a value in a `<style>` as it was, with its warning. A `String` in element text is told to be
+  declared `Html` if it is markup you built. A property every entry of an enum sets as a literal,
   `${color.css}`, is the author's own (#391).
-- In `interpolate { }`, a `Trusted` written without `+` gets no advice to mark it, since
-  `interpolate` writes it as markup marked or not. A number that may be null, marked where only
-  `Trusted` is let in, is a warning, and an error where IntelliJ resolves it and no null check
-  makes it a number, or it is handed to the placeholder form. A `Boolean?` has no `+` of Kotlin's
-  own: it is an error where only `Trusted` is let in. In `style` and a `data-*` expression a value
-  that may be null throws when it is null. The end tag of `<h${+n}>…</h${+n}>` is not judged a
-  second time. A value that starts a URL is said to be escaped and refused where its scheme runs.
-  A value after a `Trusted` whose text the source does not show, in a tag or an attribute name, is
-  warned that it may land where only `Trusted` is let in. No message tells a `String`, a number or
-  a `Trusted` to be wrapped in `Trusted(...)`, and a tag or an attribute name is not told to quote
-  the attribute value. A function of the file that gives a `Trusted`, `fun badge(n) = Trusted(n)`,
-  is read as one where it is passed, where it was said to be escaped and printed as text (#391).
-- The `missing-id` fix, and every fix of the markup in an ordinary Kotlin literal, escapes the
-  quotes it writes, `patchElements("<div id=\"div\">…")`, where it wrote bare quotes that broke the
-  build; a raw literal, in a `+` chain too, takes them as they are (#391).
+- `repeated-attribute`, a new warning in HTML, templates and HTML in Kotlin strings: a Datastar
+  attribute the element already has, in any capitals, with another value, which the browser drops.
+  A tag a template writes into between its attributes, or with a directive for a name such as
+  `@auth`, is left alone. A JavaScript template literal in a value, `` @get(`/x/${$id}`) ``, no
+  longer turns the check off, nor the order of `data-indicator` (#313).
+- The `missing-id` fix, and every fix of markup in an ordinary Kotlin literal, escapes the quotes
+  it writes, where bare quotes broke the build (#391).
+- `${+row(name)}` in `interpolate { }` is a warning where `row` is a function of the file that gives
+  markup as a `String`, which `interpolate` escapes.
 
-- An extension function no longer takes its receiver's name from core: with `fun Html.wrap()` or
-  `fun Trusted?.len()` in the file, an `Html` parameter and a `Trusted(...)` call are core's again,
-  where they were warned as unescaped, and with `infix fun String.then(o: String)` a block's
-  parameter typed `String` is read as plain (#397).
+**Kotlin values in HTML and `interpolate { }`**
+- A mark is followed wherever Kotlin keeps it, and judged where it lands as core judges it: through
+  a `val` or `var`, `"Hi " + +name`, `?:`, `to`, `as Any`, `let`, `run`, `also`, `apply`, `with`,
+  `it` and `this`, a `Pair`, a list and `joinToString()`, `toString()`, `trim()`, and the branches of
+  an `if`. `val m = +name` then `<script>$m</script>` is an error, in every string the block gives
+  (#362, #364, #374).
+- A mark handed to the placeholder form, `interpolate("<b>%s</b>", +name)`, or held in a string,
+  `"Hi ${+name}"`, is an error, with the `+` taken away as its fix (#358). A mark of an outer block
+  in an inner one is an error, with the value marked in that block as its fix, and a warning where
+  the inner block is a lambda kept for later, an error where the outer block calls it by name
+  (#360, #364). A mark in a string that goes nowhere,
+  such as a `val` nothing reads or `println`, is a warning (#364).
+- A literal in a `Trusted(...)` marked in `interpolate { }`, or handed to the placeholder form, is
+  read as the block's markup: `${+name}` in it is no longer hinted, and a value Kotlin fills in is
+  warned (#338, #352). A value marked there is refused outside element text, as core refuses it
+  (#354). An `Html` holding a mark and a `Trusted` literal is read with the `Trusted`'s markup in
+  place (#364).
+- The placeholder form in a template's code, `"<p>${interpolate("<b>%s</b>", name)}</p>"`, is
+  judged as the placeholder form, where a `%s` in a Datastar attribute was a syntax error (#356,
+  #374).
+- The fix that marks a value joined with `+` or in a list writes `+name`, where it wrote `${+name}`
+  into code, and in a multi-dollar literal it writes the literal's dollars (#381). A multi-dollar
+  literal in a template's code, `"${interpolate { $$"<p>$m</p>" }}"`, opens its templates with its
+  own dollars.
+- `interpolate` imported under an alias, `import ...interpolate as page`, is read as `interpolate`,
+  unless the file declares a function of that name or a value of it is in sight (#364, #374).
+- `"<p>${interpolate { "<b>${+x}</b>" }.text}</p>"`, the form the rewrite writes, is no longer
+  hinted: the `.text` of a block that gives literals is escaped markup. `interpolate { name }` is
+  hinted as before, and a warning in IntelliJ (#376). In an attribute value the `.text` is a warning,
+  and handed to the placeholder form it is warned as escaped twice (#339, #374).
+- A value may be null where the calls it ends in show it, as the compiler types it:
+  `s.takeIf { c }`, `q?.plus(s ?: "")` and `xs.first()` of a `List<String?>` no longer prefer the
+  rewrite to `interpolate`, which writes nothing for `null`. A `?.` or `?:` in a literal or a comment
+  no longer counts (#349). `${s ?: q}` is judged as an `if` of the same values.
+- A value in `Trusted("Hi <i>$name</i>")` is told that `Trusted` vouches for all of its text, with
+  a fix to build it with `interpolate { }` and mark the value. The fix that wrapped the value in
+  `Trusted` once more is gone.
+- `Trusted` written with its package or under an alias, `import ...Trusted as T`, is read as core's.
+  VS Code colours the qualified name too, not an alias.
+- A value in a string a `val` of the block is set to is told that a mark belongs in the block's
+  markup, not in a string that goes to a log. Such a `val` is no markup where the block gives only a
+  literal and marks of plain parameters (#304).
+- In `interpolate { }`, a `Trusted` without `+` gets no advice to mark it. A number or a `Boolean?`
+  that may be null, marked where only `Trusted` is let in, is a warning or an error. A function of
+  the file that gives a `Trusted` is read as one (#391).
+- A comment in a value, `(/* all */ rows).joinToString("")`, no longer stops the analysis asking
+  the editor about `rows`. A literal is markup where each of its templates is (#334).
+- A sum is markup where one part is, and the others are judged where they stand: `"<b>" + q` says
+  nothing of the whole, and `q` has its warning. `buildString { }` is markup only when every
+  statement writes kotlinx.html.
+- A `HashSet<Html>`, `ArrayDeque<Html>` or another of Kotlin's and Java's collections of markup is
+  read as `List<Html>` is, so `rows.joinToString("")` over one says nothing.
+- VS Code says nothing where it gave a hint for: a function of the file whose every result is markup
+  or that is marked `@Language("HTML")`, a `val` set to an HTML literal or an `Html`'s `text`,
+  `setOf`, `sequenceOf` and `listOfNotNull`, and `"by " + author` where `author` is an `Html`.
+- A function or a `val` another may stand in for, `open`, `abstract`, an interface member or an
+  `override`, is not followed to what it gives, nor a call another declaration of the same name may
+  mean.
+- Where a name means something else now, a hint may become a warning: in a `catch` block `$e` is
+  the exception (#317), a lambda's parameters are found with a trailing comma or a comment, and a
+  function gives only its own `return`s (#319). `g(m[k] ?: return 0, 1)` gives `0`.
 
-- `trusted-outside-text` reads more of a `String` handed to `Trusted(...)` without types, as
-  IntelliJ reads it: `this.title`, a chain of the file's classes, `r.user.name`, an element of a
-  declared list or map of Strings, `names[0]` and `m["q"]!!`, the element `withIndex()` hands a
-  loop or a lambda, `name as String`, and a `val` set to a String or a change of one. The index of
-  `forEachIndexed { i, n -> }` is no longer read as an element: `Trusted("$i")` says nothing
-  (#398).
+**Reading Kotlin**
+- `@Language("HTML")` and `// language=HTML` reach as far as the Kotlin plugin injects them, through
+  `if`, `?:`, a sum, `trimIndent()` and a returned local. A mark on a property no longer reaches its
+  getter. What the plugin marks and the analysis does not yet read is listed in #347 (#311).
+- A parameter marked `@Language("HTML")` is found after a comparison among the parameters before
+  it, `keep: (Int) -> Boolean = { it > 0 }`, and a comma in a type's brackets, `Map<String, Int>`,
+  no longer cuts a parameter in two. The mark in a default's text marks nothing (#301, #302).
+- A mark reaches the next literal past another annotation's arguments and past comments; a mark in
+  a comment marks nothing, and no literal of an annotation's arguments is HTML.
+- A type's brackets and annotations are read once for the file, as Kotlin's grammar has them:
+  `List<(Int) -> Unit>` ends where Kotlin ends it, `fun <T : (Int) -> Unit, R> f(r: R)` has its
+  parameters read, and `@Language ("HTML")` with a blank now marks (#342). A return type is read past
+  its type arguments, and a Spring handler parameter's annotation to its end (#343).
+- Annotations are read as Kotlin reads them past a comment, blanks or a dot,
+  `@file:/* c */JvmName("X")` and `@field : Transient`, and `@file:data("x")` on its line is one,
+  so the import goes after it. A `(` in a string no longer counts in `readSignals(...)` (#343).
+- Declarations are read as Kotlin's parser reads them in more shapes: an annotation in backticks,
+  with type arguments or with brackets or quotes in its arguments no longer hides what follows, nor
+  one still being typed. A receiver in brackets is no parameter list, a modifier's word that is an
+  operand marks nothing, and a local `val` has no getter.
+- What stands before a declaration is read once: a mark, `open`, `private` or `const` is seen behind
+  any annotation or comment, and `// @Language("HTML")` above a `val` no longer marks it. A
+  constructor behind an annotation declares its parameters, and a getter is found however far
+  behind its `val` it stands.
+- A value whose line ends in `!!`, `++`, `--` or a type ends there, `val a = q!!`, and a function's
+  expression ends with its line. A value goes on past `if (...)`, `else`, `as`, `is`, `in` or an
+  infix name at the end of a line. A loop's header is read whole.
+- Parameters are read with their comments left out, so `a: String, // the a` no longer hides the
+  parameter on the next line, and a comment before a body no longer hides the declared type.
+- A call under a comment that ends in a full stop, `// Count the click.`, is no longer taken for a
+  call on a receiver, so its errors and reads are found. The same for `while` after `do { } // once
+  more.` and for `interpolate { }` under `// have fun`.
+- A `}` or a quote in a comment in a template's code, `"${ a /* } */ }"`, no longer ends the
+  template. Block comments nest there as Kotlin's do.
+- An extension function, `fun Html.wrap()` or `infix fun String.then(o: String)`, no longer takes
+  its receiver's name from core (#397).
+
+**Signals**
+- A class that is not `@Serializable` is read as Jackson writes it, where it turned the signal checks
+  off for the whole project: by its public constructor properties, `@JsonProperty` and `@JsonIgnore`.
+  A class with names set elsewhere, `@JsonNaming` or `access` among them, and a project with a naming
+  strategy in code or in `spring.jackson.property-naming-strategy`, stay the codec's alone.
+- A `@Serializable` written `@kotlinx.serialization.Serializable` is read as one, and a naming
+  strategy in `Json { namingStrategy = ... }` is read for `@Serializable` classes.
+- A Datastar expression with template syntax in it is read around that syntax:
+  `data-text="$cuont + {{ x }}"` gets `unknown-signal`, and navigation and rename reach the read.
+- What a comment writes defines and reads no signal, such as `// set("count", 1)`, and a helper's
+  name in a string is no call. A read in a template's code, `"${signal("shown")}"`, is a reference
+  for Find Usages and rename.
+
+**Speed and robustness**
+- Long and unfinished text no longer stops the analysis of a file: thousands of lambda parameters,
+  an unclosed `<`, string or annotation, or thousands of chained `val`s in `interpolate { }`, threw
+  a stack overflow or took seconds (#395). An open block or a cut char literal, `"${'`, no longer
+  throws.
+- A file of thousands of `interpolate { }` blocks, marked values, `Trusted` or placeholder calls is
+  read in a time that grows with the file: 16,000 small functions took 13 seconds (#396, #400).
+
+**API**
+- `ProjectIndex` holds what a project's files give each other, for a tool that keeps a project in
+  memory: `put(path, text, language)`, `remove(path)` and `signalsFor(path)`. Both editors and
+  `analyzeProject` use it. `ProjectFiles.FILE_CAP` and `SIZE_CAP` name how much an editor lists.
+- `datastarStrings(source)` gives every Datastar string of a Kotlin file with its tokens and prose,
+  for a tool that colours or spells, and `datastarName(name, prefix)` reads one attribute name.
+- `valueQuestions(source)` lists the values of a Kotlin file the analysis asks an editor about, each
+  by its range, so an editor answers for those alone.
+- `SignalFacts.renamesSignals` says a file sets a naming strategy. `Fix.leads` says a fix stays at
+  the top though it is not preferred.
 
 ### Editors
 
-- Both editors show `trusted-outside-text` among the warnings of Kotlin values in HTML, offer
-  "Drop Trusted around x" where it applies, and no longer offer "Mark … as markup". IntelliJ reads
-  the type it resolves after a null check, so `${+n}` of an `Int?` checked for null says nothing,
-  and reads a property of an enum the way the text does, from another file too (#391).
-- VS Code no longer lets the colours of a Kotlin literal run on into the code after it. A literal
-  whose HTML left something open, `"<lt-suggestion"`, `"<svg "`, `"<!-- note"`,
-  `"<a href=\"" + url`, or whose script did, `"<script>console.log(\"x\")</script>"` and
-  `executeScript("var a = \"x")`, handed its closing quote to the grammar inside it, and the lines
-  after were coloured as attributes, a comment or JavaScript until something closed them. A literal
-  that ends on its line now ends its HTML or JavaScript with it, and is coloured inside its quotes
-  as before. A raw literal that goes on past its line is read as it was.
-- VS Code reads a template in a Kotlin literal past a char, a comment and braces four deep:
-  `"<p>${s.split('{').joinToString("")}</p>"`, `"<p>${a /* " */}</p>"` and a string in four
-  nested lambdas ended the literal at a quote inside the template, and the line after was coloured
-  as a string. A template that never closes and holds many `'"'` no longer slows the editor with
-  each one (#326).
-- IntelliJ's Stream Inspector looks the same at every zoom of the IDE. The text of an event, the
-  signal store, the variables and the fields grew by the zoom twice, three times their size at
-  175 %, and an event's name and a comment line kept the size they had when they came; all now
-  follow the zoom, after it too. The fields have room around their text, the signal store keeps
-  room for six lines, and the variables break between words. In a narrow panel nothing is cut or
-  drawn over: Save and Delete go under the request list, an event's time and the status to a line
-  of their own, and the store and the variables under the events.
-- VS Code's Stream Inspector fits a narrow panel and keeps the store in sight. Its fields went
-  past the right edge, the status out of view, and the signal store sat under every event, so a
-  long stream pushed it out of reach. Now the fields give way, Save and Delete go under the
-  request list together, an event's time and the status go to a line of their own, and a URL in
-  an error breaks rather than run past the edge. The events and the store each scroll, the store
-  under the events with a share of the height where the panel is narrow, and in a short panel the
-  page scrolls to them. A label stands on the line of its field's text.
-- In VS Code, the route of the code lens that first opens the Stream Inspector is the one filled
-  in. The page asked for the form once it was ready and was answered with the last request; a
-  page loaded again later still gets the last request.
-- The note on a response that is no stream, in IntelliJ, breaks between words, as VS Code shows it.
-- IntelliJ shows text it does not control as text where the platform reads HTML: a saved
-  request's name in the Delete dialog, a route's path in the tooltip of its gutter icon, and the
-  requests file's path in the Save button's tooltip and under the field in the settings. IntelliJ's
-  message alert, its default on every OS, and every tooltip read HTML, so a name in the shared
-  `inspector.json`, a path in a cloned project or in the shared `.idea/streamlord.xml`, such as
-  `<b>x</b>`, was set in bold.
-- The Stream Inspector shows the name of a data line as text. A server that sent
-  `data: <html><img src=...> v` had the name rendered as Swing HTML in IntelliJ, its image fetched.
-- HTML in a Kotlin string is coloured where the analysis reads HTML. A literal of the block of
-  `interpolate { }` that writes a tag or marks a value with `+` is HTML however it opens,
-  `interpolate { "Hello <b>${+name}</b>" }` too, and so is the argument of `Trusted(...)` that
-  writes a tag, by position or by its name `html`, a sum of literals too; both are read so for
-  completion, hover and warnings. A literal
-  of the block that writes neither, or stands in a call's arguments or a lambda handed to one, a
-  log message, a Datastar expression or a comparison, is a string as before. An
-  annotation's message, `@Deprecated("<b>not</b> markup")`, is no HTML.
-- IntelliJ asks the Kotlin plugin which strings it injects a language into itself, a sum joined
-  with `+` as a whole, by a mark on what they are or on the parameter they are handed to, and
-  colours the other HTML strings: a `@Language("HTML")` on another function's parameter no longer
-  turns colours off for the strings after it, and an argument of a call whose parameter has no
-  mark, `listOf("<li>a</li>")` or `call.respondText("<h1>x</h1>")`, is coloured. A string the
-  Kotlin plugin injects keeps its injection with the mark's `prefix` and `suffix`.
-- VS Code colours a literal that opens with a doctype, or with white space or `\n` before its
-  first tag, `Trusted(...)`'s argument that writes a tag, on its line or the next, and the
-  literal that opens the block of `interpolate` on its line, after prefixes and by the qualified
-  name too. It reads one line at a time, so a literal further into a block, after the first of a
-  sum handed to `Trusted`, or handed to a parameter of the file's own function marked
-  `@Language("HTML")`, is coloured only when it opens with a tag, and only an annotation's first
-  argument on its line is kept out of HTML.
-- IntelliJ reads a project that lies under a folder named `build`, `out`, `dist` or `target`,
-  which it took for build output and left unread, so every signal in it was unknown. It now counts
-  folders from the outermost content root that holds the file, and leaves out hidden folders, as
-  VS Code does.
-- IntelliJ judges by their type the values it judged by the text alone, where it looked for the
-  values itself and missed them: the sum that leads a chain, `first + last + "<p>...</p>"`, which
-  is a warning where it holds a string and was a hint; a value marked inside two pairs of
-  parentheses, `${+((count))}`; and a value in the expression of `attributes["data-text"] = "..."`
-  or of an option such as `payloadExpr`.
-- IntelliJ no longer takes a `List<Trusted?>` for markup, joined or as it is: a `Trusted?` writes
-  `null`, as the analysis already read it from the text.
-- IntelliJ takes a collection for one of markup by the list of collections the analysis holds:
-  Kotlin's and Java's own, an `ArrayDeque` among them. `rows.joinToString("")` over a class of
-  another library or of your own, `PersistentList<Html>`, is judged by the `String` it gives, and
-  is a warning where it said nothing.
-- IntelliJ reads how a value is built as the analysis reads it for VS Code, where it had rules of
-  its own, and answers what only resolving tells: the type of a value and of its parts, whether
-  each is a constant, and the declaration it names. A sum beside an HTML literal, `"<b>" + q`, and
-  a function that returns one are markup, with the warning on `q` where it is written. An entry of
-  an enum is the author's own whether or not the enum overrides `toString`. A `val` set to an
-  HTML literal is markup with a declared type too, `val row: String = "<li>a</li>"`. A `val` or a
-  function of another file is read with that file's imports, and what it calls in turn is not
-  followed: `fun outer() = badge()` in another file is the `String` its type says.
-- IntelliJ colours the value of `attributes["data-bind"] = "name"` as the signal's name it is, and
-  no longer spell checks a signal's name in a DSL call, `dataBind("usrnm")`, as it never did in an
-  attribute.
-- IntelliJ reads a filter, `data-persist="{include: /^a/}"`, as the object literal it is wherever
-  it is written: coloured in `attributes[...]` too, and only its strings spell checked.
-- IntelliJ spell checks an expression written under the other bundle's prefix as an expression,
-  only its strings, as it already coloured it: `data-star-text` in a project whose prefix is
-  `data-`, in HTML and in `attributes[...]`.
-- VS Code leaves a file on disk over 1 MB out of what it reads of the workspace, as IntelliJ does.
-  An open document is read whatever its size.
-- VS Code names a file's template engine by the file's name where its language names none, as
-  IntelliJ does: a `.ftl` or `.jte` file that VS Code calls HTML gets its engine's rules, where its
-  placeholders were judged as JavaScript.
-- IntelliJ shows `one-value`, as VS Code does: the comma that `postExpr`, `peek` and the other
-  helpers that write an expression as one value turn into the comma operator. It is under
-  "Datastar expression".
-- Both editors offer "Open in Stream Inspector" on a Ktor route under a comment that ends in a
-  full stop, `// Opens the stream.` above `get("/counter") { }`, where they took the full stop for
-  the dot of a call on a receiver, `client.get(...)`, and left the route out.
+**Kotlin values in HTML**
+- Both editors show `trusted-outside-text` and offer "Drop Trusted around x". IntelliJ reads the type
+  after a null check, so `${+n}` of a checked `Int?` says nothing (#391).
+- IntelliJ reads how a value is built as the analysis does for VS Code, and answers only what
+  resolving tells: types, constants and declarations. A `val` or function of another file is read
+  with that file's imports. A sum that leads a chain, a value in two pairs of parentheses and a value
+  in `attributes["data-text"] = "..."` are judged by type.
+- IntelliJ no longer takes a `List<Trusted?>` for markup. A collection of another library,
+  `PersistentList<Html>`, is judged by the `String` `joinToString` gives, and is a warning.
+
+**Highlighting**
+- HTML in a Kotlin string is coloured where the analysis reads HTML: a literal of `interpolate { }`
+  that writes a tag or marks a value, `interpolate { "Hello <b>${+name}</b>" }`, and the argument of
+  `Trusted(...)` that writes a tag. `@Deprecated("<b>not</b> markup")` is no HTML.
+- IntelliJ asks the Kotlin plugin which strings it injects into, and colours the others:
+  `listOf("<li>a</li>")` is coloured, and a mark on another function's parameter no longer turns
+  colours off after it.
+- VS Code colours a literal that opens with a doctype or white space, `Trusted(...)`'s argument and
+  the literal that opens `interpolate`'s block. It reads one line at a time, so a literal further
+  into a block is coloured only when it opens with a tag.
+- VS Code no longer lets the colours of a Kotlin literal run on into the code after it, such as
+  after `"<svg "` or `executeScript("var a = \"x")`.
+- VS Code reads a template in a Kotlin literal past a char, a comment and braces four deep, and a
+  template that never closes no longer slows the editor (#326).
+- IntelliJ colours `attributes["data-bind"] = "name"` as a signal's name and no longer spell checks
+  `dataBind("usrnm")`. A filter, `data-persist="{include: /^a/}"`, is read as an object literal, and
+  an expression under the other bundle's prefix is spell checked as one.
+
+**Stream Inspector**
+- IntelliJ's Stream Inspector looks the same at every zoom, where text grew twice at 175 %. In a
+  narrow panel nothing is cut or drawn over.
+- VS Code's Stream Inspector fits a narrow panel and keeps the signal store in sight: the events and
+  the store each scroll, and the fields give way.
+- In VS Code, the code lens that first opens the Inspector fills in its own route. In IntelliJ, the
+  note on a response that is no stream breaks between words.
+- The Inspector shows a data line's name as text, and IntelliJ shows a saved request's name and a
+  route's path as text, where `<b>x</b>` was set in bold or an image fetched.
+- Both editors offer "Open in Stream Inspector" on a Ktor route under a comment that ends in a full
+  stop, `// Opens the stream.`.
+
+**Files**
+- IntelliJ reads a project under a folder named `build`, `out`, `dist` or `target`, and leaves out
+  hidden folders, as VS Code does.
+- VS Code leaves a file on disk over 1 MB out of the workspace, as IntelliJ does, and names a
+  `.ftl` or `.jte` file's template engine by its name.
+- IntelliJ shows `one-value` under "Datastar expression", as VS Code does.
+
+### Documentation
+
+- The documentation was rewritten: 21 pages where there were 47.
 
 ## [0.23.0] - 2026-11-16
 
