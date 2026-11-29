@@ -600,8 +600,7 @@ private fun valueKind(
     at: Int,
 ): ArgKind? {
     val fact = opts.fact(start, start + value.length)
-    // An editor that resolves the value says whether it may be null, a smart cast's Int where there is one.
-    return if (fact.isOther() || fact.isNullable()) null else fact.argKind() ?: argKind(src, value, value.startsWith("\""), at)
+    return if (fact.isOther()) null else fact.argKind() ?: argKind(src, value, value.startsWith("\""), at)
 }
 
 /**

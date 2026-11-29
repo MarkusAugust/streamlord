@@ -48,6 +48,8 @@ internal class Declaration(
     val mutable: Boolean = false,
     /** For a loop's variable or a lambda's parameter, `it` among them, the name whose elements it is given: `names.map { n -> }`. */
     val elementOf: String? = null,
+    /** For a parameter of a constructor, whether it is a `val` or a `var`, a property of the class. */
+    val property: Boolean = false,
 ) {
     /** Just past where it can last be seen. */
     var end: Int = Int.MAX_VALUE
@@ -99,15 +101,18 @@ internal class FileFacts(
     /** Where each literal starts that `@Language("HTML")` or `// language=HTML` reaches, as the Kotlin plugin reads a mark. */
     val languageMarks: Set<Int> = emptySet(),
     /** Where the constructor's brackets and the body of each class the file declares open, by the class's name. */
-    val classes: Map<String, List<Int>> = emptyMap(),
+    val classes: Map<String, ClassOpens> = emptyMap(),
 ) {
-    /** The type the class named [cls] declares its property [name] with, in its constructor or its body; null where none is written. */
+    /**
+     * The type the class named [cls] declares its property [name] with, a `val` or `var` of its constructor or one of its
+     * body; null where none is written, or two classes of the file have that name.
+     */
     fun propertyType(
         cls: String,
         name: String,
     ): String? {
-        val opens = classes[cls] ?: return null
-        return names[name]?.firstOrNull { it.start in opens }?.type
+        val c = classes[cls]?.takeIf { it.declared == 1 } ?: return null
+        return names[name]?.firstOrNull { it.start == c.body || (it.start == c.ctor && it.property) }?.type
     }
 
     /**
@@ -257,86 +262,6 @@ internal class FileFacts(
             }
         }
         return all.singleOrNull { it!!.container == null }
-    }
-
-    /**
-     * Each check of a name for null that makes Kotlin know it is not, by the name, read once: where the check stands, and
-     * where the name is then not null. The block an `if (n != null)` guards, an `&&` of more conditions too; and after an
-     * early exit, `if (n == null) return`, `n ?: return`, `n ?: throw`, `requireNotNull(n)`, `checkNotNull(n)` or `n!!`, the
-     * rest of the block the exit stands in. Each name's are sorted by where they stand.
-     */
-    val nullChecks: Map<String, List<NullCheck>> by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        val out = HashMap<String, ArrayList<NullCheck>>()
-        if ("null" !in src && "!!" !in src && "?:" !in src && "NotNull" !in src) return@lazy out
-
-        fun add(
-            name: String,
-            at: Int,
-            from: Int,
-            to: Int,
-        ) {
-            if (to > from) out.getOrPut(name) { ArrayList() } += NullCheck(at, from until to)
-        }
-
-        // The rest of the block the check at [at] stands in.
-        fun rest(at: Int): Int = blockAround(at)?.last ?: src.length
-        for (m in NULL_CONDITION.findAll(src)) {
-            val at = m.range.first
-            if (!code[at]) continue
-            val open = src.indexOf('(', at)
-            val close = matching(src, code, open).takeIf { it > open } ?: continue
-            val condition = src.substring(open + 1, close)
-            val name = m.groupValues[1]
-            val parts = { op: String -> splitTop(condition, op).map { it.trim() } }
-            var k = close + 1
-            while (k < src.length && src[k].isWhitespace()) k++
-            if (m.groupValues[2] == "!=") {
-                // Only a lone condition or one of an `&&` tells Kotlin the name is not null in the branch.
-                if (parts("||").size != 1 || parts("&&").none { NOT_NULL.matchEntire(it)?.groupValues?.get(1) == name }) continue
-                val end =
-                    if (src.getOrNull(k) == '{') {
-                        matching(src, code, k).takeIf { it > k } ?: continue
-                    } else {
-                        statementEnd(k)
-                    }
-                add(name, at, k, end)
-            } else {
-                // Only a lone condition or one of an `||` makes the branch run whenever the name is null.
-                if (parts("&&").size != 1 || parts("||").none { IS_NULL.matchEntire(it)?.groupValues?.get(1) == name }) continue
-                val body = if (src.getOrNull(k) == '{') k + 1 else k
-                var b = body
-                while (b < src.length && src[b].isWhitespace()) b++
-                if (!src.startsWith("return", b) && !src.startsWith("throw", b)) continue
-                add(name, at, close + 1, rest(at))
-            }
-        }
-        for (m in NULL_EXIT.findAll(src) + NOT_NULL_CALL.findAll(src)) {
-            val at = m.range.first
-            if (code[at]) add(m.groupValues[1], at, m.range.last + 1, rest(at))
-        }
-        // By where each stands, for [nullChecked] to find those before a value without going through the rest.
-        for (checks in out.values) checks.sortBy { it.at }
-        out
-    }
-
-    // Where the statement from [at], a branch without braces, ends: at the line's end, an `else`, a `;` or the block's end.
-    private fun statementEnd(at: Int): Int {
-        var k = at
-        var depth = 0
-        while (k < src.length) {
-            val c = src[k]
-            if (code[k]) {
-                if (c == '(' || c == '[' || c == '{') depth++
-                if (c == ')' || c == ']' || c == '}') {
-                    if (depth-- == 0) {
-                        return k
-                    }
-                }
-                if (depth == 0 && (c == '\n' || c == ';' || src.startsWith("else", k))) return k
-            }
-            k++
-        }
-        return k
     }
 
     /** Where the argument of each of [trustedCalls] stands. */
@@ -575,7 +500,7 @@ internal fun fileFacts(
     val types = typeBrackets(src, code, comments)
     val functions = HashMap<String, MutableList<FunctionDeclaration>>()
     val marks = HashSet<Int>()
-    val classes = HashMap<String, MutableList<Int>>()
+    val classes = HashMap<String, ClassOpens>()
     val names = declarations(src, code, comments, types, functions, marks, classes)
     return FileFacts(src, code, comments, types, names, functions, marks, classes).also { lastFacts = it }
 }
@@ -844,6 +769,13 @@ private val SPACED_DOT = regex("""\s*\.\s*""")
 
 /** How far back from its closing bracket a `catch` is read for its variable and the type. */
 private const val CATCH_VARIABLE_LENGTH = 500
+
+/** Where a class's constructor brackets and its body open, and how many classes of the file have its name. */
+internal class ClassOpens {
+    var ctor = -1
+    var body = -1
+    var declared = 0
+}
 
 /** The name after `class`, `interface` or `object`. */
 private val CLASS_NAME = regex("""\s+([\p{L}_][\p{L}\p{Nd}_]*)""")
@@ -1902,7 +1834,7 @@ private fun declarations(
     types: IntArray,
     functions: MutableMap<String, MutableList<FunctionDeclaration>>? = null,
     marks: MutableSet<Int> = HashSet(),
-    classes: MutableMap<String, MutableList<Int>>? = null,
+    classes: MutableMap<String, ClassOpens>? = null,
 ): Map<String, List<Declaration>> {
     // Each function's brackets, where they close and its marked parameters, by place and by name, read once the classes have closed.
     val declared = ArrayList<Triple<ScopeFrame, Int, Set<Any>>>()
@@ -1912,12 +1844,14 @@ private fun declarations(
     // Parameters are read in the code alone: a comment among them, `a: String, // the a`, is blank.
     val blank by lazy { withoutComments(src, comments) }
 
-    // The constructor's brackets or the body of the class [f] is about to open, at [at].
+    // The constructor's brackets, [ctor], or the body of the class [f] is about to open, at [at].
     fun opened(
         f: ScopeFrame,
         at: Int,
+        ctor: Boolean,
     ) {
-        f.className?.let { classes?.getOrPut(it) { ArrayList() }?.add(at) }
+        val c = f.className?.let { classes?.get(it) } ?: return
+        if (ctor) c.ctor = at else c.body = at
     }
 
     fun add(
@@ -2212,6 +2146,7 @@ private fun declarations(
                         typeArguments = arguments,
                         shared =
                             visible && PROPERTY_MODIFIERS.containsMatchIn(m.groupValues[1]) && modifiers and PRIVATE == 0,
+                        property = PROPERTY_MODIFIERS.containsMatchIn(m.groupValues[1]),
                     ),
                 )
         }
@@ -2437,7 +2372,7 @@ private fun declarations(
 
                 word == "class" || word == "interface" || word == "object" -> {
                     f.cls = true
-                    f.className = nameAfter(src, end)
+                    f.className = nameAfter(src, end)?.also { classes?.getOrPut(it) { ClassOpens() }?.let { c -> c.declared++ } }
                     f.anonymous = word == "object" && f.modifiers and COMPANION == 0 && UNNAMED.getValue("object").matchAt(src, end) != null
                     f.privateClass = (if (f.word == "fun") f.funModifiers else f.modifiers) and PRIVATE != 0
                     val contract = word == "interface"
@@ -2511,7 +2446,7 @@ private fun declarations(
                 f.fn = false
             } else if (c == '(' && f.cls && f.ctor == null) {
                 g.kind = "ctor"
-                opened(f, i)
+                opened(f, i, true)
             } else if (c == '(' && f.word == "catch") {
                 // An infix function of that name is called with a lambda, or with brackets that name no variable.
                 g.kind = "catch"
@@ -2553,7 +2488,7 @@ private fun declarations(
                         true
                 } else if (f.cls) {
                     g.kind = "class"
-                    opened(f, i)
+                    opened(f, i, false)
                     g.member = !f.anonymous
                     f.cls = false
                     g.extended = f.declares.first
@@ -2853,7 +2788,7 @@ internal fun constantAt(
  * null (`count: Int`, `n: Number`, `val n = 3`), one that can (`count: Int?`), an unsigned number
  * (`u: UInt`, `val u = 3u`), a string (`name: String`), which is what may come from outside, or
  * core's `Html`, which is markup. Anything else is not known. [nonNull] reads the value as the
- * left side of `?:` gives it, as [nullChecked] does one a check before [at] makes not null.
+ * left side of `?:` gives it.
  */
 internal fun declaredKind(
     src: String,
@@ -2888,8 +2823,7 @@ internal fun declaredKind(
     val declared = d.type ?: return null
     // An Html or a Trusted the file takes from another package is no markup the analysis knows.
     if (markupTypeShadowed(src, declared)) return null
-    // Checked for null before [at], it is not null there, as Kotlin knows.
-    return declaredFact(coreType(src, declared), nonNull || nullChecked(src, name, at), core)
+    return declaredFact(coreType(src, declared), nonNull, core)
 }
 
 /** The head of an enum class, `enum class Color`. */
@@ -2967,48 +2901,3 @@ private fun enumShape(
         }
     return EnumShape(properties, entries, secondary, container)
 }
-
-/**
- * Whether Kotlin knows [name] is not null where [at] reads it, as [FileFacts.nullChecks] reads the checks: one of the same
- * declaration, before [at], whose region holds it. A `var` may be given null again, so none holds of one.
- */
-internal fun nullChecked(
-    src: String,
-    name: String,
-    at: Int,
-): Boolean {
-    val n = name.trim()
-    if (KOTLIN_NAME.matchEntire(n) == null) return false
-    val checks = fileFacts(src).nullChecks[n] ?: return false
-    val d = declarationOf(src, n, at)?.takeIf { !it.mutable } ?: return false
-    // The first check after the declaration, then each up to [at].
-    var lo = 0
-    var hi = checks.size
-    while (lo < hi) {
-        val mid = (lo + hi) ushr 1
-        if (checks[mid].at < d.at) lo = mid + 1 else hi = mid
-    }
-    for (k in lo until checks.size) {
-        val c = checks[k]
-        if (c.at >= at) return false
-        if (at in c.region && declarationOf(src, n, c.at) === d) return true
-    }
-    return false
-}
-
-/** An `if` whose condition compares a name with null. */
-private val NULL_CONDITION = regex("""\bif\s*\([^)]*?(?<![\p{L}\p{Nd}_.])([\p{L}_][\p{L}\p{Nd}_]*)\s*(!=|==)\s*null\b""")
-
-/** One condition that the name is not null, and one that it is. */
-private val NOT_NULL = regex("""\(*\s*([\p{L}_][\p{L}\p{Nd}_]*)\s*!=\s*null\s*\)*""")
-private val IS_NULL = regex("""\(*\s*([\p{L}_][\p{L}\p{Nd}_]*)\s*==\s*null\s*\)*""")
-
-/** An exit unless a name is not null: `n ?: return`, `n ?: throw`, `n!!`, `requireNotNull(n)`, `checkNotNull(n)`. */
-private val NULL_EXIT = regex("""(?<![\p{L}\p{Nd}_.])([\p{L}_][\p{L}\p{Nd}_]*)\s*(?:\?:\s*(?:return|throw)\b|!!)""")
-private val NOT_NULL_CALL = regex("""\b(?:requireNotNull|checkNotNull)\s*\(\s*([\p{L}_][\p{L}\p{Nd}_]*)\s*[),]""")
-
-/** A check of a name for null, at [at], after which Kotlin knows in [region] that it is not. */
-internal class NullCheck(
-    val at: Int,
-    val region: IntRange,
-)
