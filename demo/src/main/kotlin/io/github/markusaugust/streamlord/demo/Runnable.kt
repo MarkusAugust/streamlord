@@ -156,9 +156,8 @@ public class Runnable<V : Any> internal constructor(
         try {
             captured.code(VALUES.decodeFromJsonElement(serializer, values))
         } catch (refused: RuntimeException) {
-            // Streamlord refuses with a StreamlordException, except redirect's URL check, a `require`
-            // that throws IllegalArgumentException (#387). Anything else is a fault, and goes on.
-            if (refused !is StreamlordException && refused !is IllegalArgumentException) throw refused
+            // Streamlord refuses with a StreamlordException. Anything else is a fault, and goes on.
+            if (refused !is StreamlordException) throw refused
             return listOf(report { refused(refused.message ?: "Streamlord refused it.") })
         }
 
