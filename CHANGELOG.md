@@ -254,6 +254,10 @@ All notable changes to Streamlord are recorded here. The format follows
   the file, and each marked value read the whole block again: 16,000 small functions took 13
   seconds, 6,400 values in one literal 3 (#396).
 
+- A block left open while it is typed, with a lambda in it that a block of `interpolate { }`
+  stands in, no longer makes the analysis of the file throw: the file got no answers until the
+  block was closed.
+
 - Declarations are read as Kotlin's parser reads them in more shapes, and the check of values written
   into markup follows:
   - an annotation in backticks or with type arguments, `` @`A` `` or `@A<B<C>>`, no longer hides

@@ -124,14 +124,14 @@ public class KotlinLex internal constructor(
 
     /**
      * The blocks of code in [src], each from its `{` to its `}`, in the order they open: a block
-     * comes after every block it is in. One left open runs to the end of the file.
+     * comes after every block it is in. One left open runs to the file's last character.
      */
     internal fun blocks(src: String): List<IntRange> = codeBlocks(src, mask)
 }
 
 /**
  * The blocks of the [code] of [src], each from its `{` to its `}`, in the order they open: a block comes after every block
- * it is in, and one left open runs to the end of the file. A template's braces, where [code] holds a template's code, are none.
+ * it is in, and one left open runs to the file's last character. A template's braces, where [code] holds a template's code, are none.
  */
 internal fun codeBlocks(
     src: String,
@@ -147,7 +147,7 @@ internal fun codeBlocks(
                 open += -1
             } else {
                 open += out.size
-                out += i..src.length
+                out += i until src.length
             }
         } else if (src[i] == '}' && open.isNotEmpty()) {
             val at = open.removeAt(open.lastIndex)
