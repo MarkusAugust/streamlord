@@ -112,8 +112,9 @@ const inTemplate = (depth) =>
   r`(?:'(?:\\u[0-9a-fA-F]{4}|\\.|[^'\\\n])'|` + COMMENT + r`|/(?!\*)|[^{}"'/\n]|` +
   RAW_STRING +
   r`|""(?!")|"(?!")(?:[^"\\\n$]|\\.|` +
-  (depth > 0 ? r`\$\{` + inTemplate(depth - 1) + r`\}|` : "") +
-  r`\$)*"` +
+  // Atomic, so a template read whole is never read again as a dollar and a brace.
+  (depth > 0 ? r`(?>\$\{` + inTemplate(depth - 1) + r`\}|\$)` : r`\$`) +
+  r`)*"` +
   (depth > 0 ? r`|\{` + inTemplate(depth - 1) + r`\}` : "") +
   ")*";
 /**

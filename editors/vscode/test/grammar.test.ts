@@ -964,6 +964,7 @@ describe("what is not Datastar's", () => {
     assertGrowsLinearly("raw strings in a template that never closes", 10, (n) => `val h = """<ul>\${f(${'"""x""", '.repeat(n)}`, kotlin);
     assertGrowsLinearly("empty raw strings in a template that never closes", 10, (n) => `val h = "<ul>\${f(${'"""""", '.repeat(n)}1)</ul>"`, kotlin);
     assertGrowsLinearly("chars that are quotes in a template that never closes", 20, (n) => `val h = "<p>\${${"'\"'".repeat(n)}`, kotlin);
+    assertGrowsLinearly("templates in a string in a template that never closes", 20, (n) => `val h = "<p>\${f("${"\${x}".repeat(n)}`, kotlin);
   });
 
   it("reads a long line of DSL calls in time that grows with it", async () => {
