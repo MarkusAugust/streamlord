@@ -34,11 +34,13 @@ refuses a repeated attribute, and the analysis API changed. Read Breaking change
   where it was an `IllegalArgumentException`, so catch `StreamlordException`. `redirect` and
   `ExecuteScript.redirect` throw `DatastarEventValidationException` for a `javascript:` URL, and
   `interpolate` the new `InterpolationMismatchException` for a wrong count of values. `JsonNumber`
-  throws `SignalsCodecException`, and `SignalPatchException` is one too. Bad settings still throw
+  throws `SignalsCodecException`, and `SignalPatchException` is a `StreamlordException`. Bad settings still throw
   `IllegalArgumentException` (#387).
 - streamlord-html and streamlord-html-pro: every helper throws `IllegalStateException` for a second
   value of an attribute the element has, where it replaced the first. Write both in one call,
-  `dataSignals("a" to true, "b" to true)`. The same value again, and calls that write different
+  `dataSignals("a" to true, "b" to true)`, or one signal a call with `dataSignals("a", "true")`.
+  A function of yours that wrote a default for its caller to replace takes the value as a parameter.
+  The same value again, and calls that write different
   names, such as `dataSignals(...)` beside `dataSignals(..., ifMissing = true)`, are written as
   before. A helper of your own uses the check with `DatastarAttributes.write(tag, "tooltip", value)`
   (#310).
@@ -83,7 +85,7 @@ refuses a repeated attribute, and the analysis API changed. Read Breaking change
 - streamlord-spring: `MockMvcTester.datastar(method, uri, signals)` in
   `io.github.markusaugust.streamlord.spring.test` sends a request as Datastar's client does and reads
   the whole stream, a `suspend` controller's too; `mockMvc.datastarRequestFactory()` does the same
-  for `RestTestClient.bindToServer(...)`. An answer open after `asyncTimeout`, ten seconds, fails.
+  for `RestTestClient.bindToServer(...)`. An answer open after `asyncTimeout`, ten seconds by default, fails.
   It replaces the helper [Testing](https://streamlord.sobernetics.no/testing/#test-a-route) gave to
   copy.
 - Docs: the documentation is rewritten in teaching order, 21 pages where there were 30.
@@ -227,8 +229,8 @@ refuses a repeated attribute, and the analysis API changed. Read Breaking change
 - A class that is not `@Serializable` is read as Jackson writes it, where it turned the signal checks
   off for the whole project: by its public constructor properties, `@JsonProperty` and `@JsonIgnore`.
   A patch of such a class may set any signal, and a patch of a class the project does not declare
-  sets none. A class with names set elsewhere, `@JsonNaming`, `@JsonIgnoreProperties`, `@JsonAlias`
-  or `access`, and a project with a naming strategy in code or in
+  sets none. A class with names set elsewhere, `@JsonNaming`, `@JsonIgnoreProperties` with more than
+  `ignoreUnknown`, `@JsonAlias` or `access`, and a project with a naming strategy in code or in
   `spring.jackson.property-naming-strategy`, stay the codec's alone.
 - A `@Serializable` written `@kotlinx.serialization.Serializable` is read as one, and a naming
   strategy in `Json { namingStrategy = ... }` is read for `@Serializable` classes.

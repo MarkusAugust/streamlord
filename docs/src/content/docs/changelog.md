@@ -11,18 +11,20 @@ with a sentence about what to do.
 
 **`interpolate` refuses a mark it would lose.** It throws `InterpolationMismatchException` for
 `+name` handed to the placeholder form, `interpolate("<b>%s</b>", +name)`, for a mark held in a
-string, for a mark of an outer block written in an inner one, and for a value marked in an `Html`
-the placeholder form built that lands anywhere but element text. Pass the value itself,
-`interpolate("<b>%s</b>", name)`, or mark it in the block it is written in.
-[Markup you built yourself](/values/#markup-you-built-yourself) has the rules.
+string, and for a mark of an outer block written in an inner one. Pass the value itself,
+`interpolate("<b>%s</b>", name)`, or mark it in the block it is written in. A value marked in an
+`Html` the placeholder form built throws `UnsafeInterpolationException` anywhere but element text:
+hand it to that placeholder form as its own value, `interpolate("<b title=\"%s\">b</b>", name)`.
+[`interpolate-placeholders`](/messages/#interpolate-placeholders) has the rules.
 
 **Every failure from a value or a client is a `StreamlordException`.** `redirect`,
-`ExecuteScript.redirect`, `interpolate`, `JsonNumber` and `SignalPatchException` threw
-`IllegalArgumentException`. Catch `StreamlordException` instead.
+`ExecuteScript.redirect`, `interpolate` and `JsonNumber` threw `IllegalArgumentException`, and
+`SignalPatchException` was one. Catch `StreamlordException` instead.
 
-**The DSL refuses a second value for an attribute.** Two `dataSignals` calls on one element throw
-`IllegalStateException`, where the second replaced the first. Write both in one call,
-`dataSignals("a" to true, "b" to true)`. The editors warn of the same mistake in HTML as
+**The DSL refuses a second value for an attribute.** A second value for an attribute the element
+already has throws `IllegalStateException`, where it replaced the first: `dataSignals("a" to true)`
+then `dataSignals("b" to true)`. Write both in one call, `dataSignals("a" to true, "b" to true)`, or
+one signal a call with `dataSignals("a", "true")`. The editors warn of the same mistake in HTML as
 [`repeated-attribute`](/messages/#repeated-attribute).
 
 **`analyzeProject` reads HTML and templates too,** so a test over `src/main` can now fail on that
@@ -33,7 +35,9 @@ HTML. Fix it, or hand the test `src/main/kotlin` alone.
 constructor. `Issue.code` is an `IssueCode`: compare with `IssueCode.KOTLIN_INTERPOLATION`.
 `ProjectIssue.file` is `ProjectIssue.path`, a `String`: write `File(it.path)`. A `when` over
 `SourceLanguage` needs a `SETTINGS` branch. An editor answers through `Source.valueAnswer` where it
-used `Source.valueFact`. Rebuild code compiled against `CallSite`.
+used `Source.valueFact`. Rebuild code compiled against `CallSite`. Java callers find `failures()`
+in `ProjectKt`. `attributesIndexes`, `expressionOptions`, `signalNameStrings`, `htmlStringAt` and
+`tokenizeAttributeName` are internal: use `datastarStrings` and `datastarName`.
 
 ## 0.23.0
 
