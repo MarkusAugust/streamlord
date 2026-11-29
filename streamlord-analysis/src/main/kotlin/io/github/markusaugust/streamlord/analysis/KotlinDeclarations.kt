@@ -2671,7 +2671,11 @@ private fun declarations(
             continue
         }
         if (c == ',') {
-            if (i > typed) f.commas += i
+            // A comma outside a type's brackets ends what this frame's element holds: `g(m[k] ?: return 0, 1)` returns `0`.
+            if (i > typed) {
+                f.commas += i
+                f.endValues(i)
+            }
             f.element = null
             f.branchOperand = false
             i++

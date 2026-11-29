@@ -550,6 +550,14 @@ class ValueStructureTest {
     }
 
     @Test
+    fun `a return in a call's arguments gives its value up to the next argument`() {
+        val page = "fun page(n: String, m: Map<String, String>) = \"<p>\${badge(n, m)}</p>\"\nfun g(a: String, b: Any) = a\n"
+        val badge =
+            "fun badge(n: String, m: Map<String, String>): String {\n    g(m[n] ?: return \"<b>x</b>\", n)\n    return \"<b>y</b>\"\n}\n"
+        assertEquals(emptyList(), told(badge + page))
+    }
+
+    @Test
     fun `a lambda that returns to its label gives more than its last line`() {
         assertEquals(
             1,
