@@ -395,6 +395,9 @@ All notable changes to Streamlord are recorded here. The format follows
   literal, or are plain literals: `"<b>" + q` and `q + "<b>"` say nothing of the whole, and `q`
   has its warning. `buildString { }` is markup only when every statement in it writes
   kotlinx.html, where one `appendHTML()` among other statements was enough.
+- A literal is markup where each of its templates is, as a sum of them is, so
+  `"<p>${ "${ rows.joinToString("") }" }</p>"` asks the editor about `rows`, as the template
+  without the literal does, and says nothing where `rows` is a `List<Html>` (#334).
 - `${+row(name)}` in `interpolate { }` is a warning where `row` is a function of the file that
   gives markup as a `String`, which `interpolate` escapes.
 - A declared `HashSet<Html>`, `MutableCollection<Trusted>`, `ArrayDeque<Html>` or another of
