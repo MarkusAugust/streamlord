@@ -519,6 +519,10 @@ public class Analyzer(
         // The Html of the call whose opening bracket is at an offset, where it holds a mark of a block: an Html handed on is
         // escaped outside element text, marks, quotes and all.
         val byBracket = htmls.associateBy { it.site.openParen }
+        // Each call's Html, each block's, and the one a template of the markup gives whole, in their order, found by offset.
+        val ofCall = htmls.groupBy { it.site.openParen }
+        val ofBlock = htmls.groupBy { it.block.braces.first }
+        val givenAt = htmls.groupBy { it.givenAt }
         val heldHtml = HashMap<Int, HeldMark?>()
         val htmlAt = { at: Int ->
             // Not getOrPut, which takes a stored null for none.
@@ -539,7 +543,7 @@ public class Analyzer(
             val format = interpolateFormat(site, src, facts.code) ?: continue
             claimed += format.second.start
             for (x in format.second.literals) claimed += x.start
-            val inHtml = htmls.firstOrNull { it.site === site }?.let { MarksInHtml(it.givenAt != null) }
+            val inHtml = ofCall[site.openParen]?.firstOrNull { it.site === site }?.let { MarksInHtml(it.givenAt != null) }
             val issues = checkInterpolateSite(site, format.first, format.second, src, opts, hyphenated, inHtml, htmlAt)
             if (issues.isNotEmpty()) out += SiteIssues(site, null, issues)
         }
@@ -623,7 +627,7 @@ public class Analyzer(
             // The innermost block a literal stands in reads it, where it is markup or marks a value: its call is the
             // issues' site, so a host that resolves calls can say it is somebody else's.
             val trusted = facts.trustedAt(s.start)
-            val html = innermost?.let { b -> htmls.firstOrNull { it.block === b && it.holds(trusted) } }
+            val html = innermost?.let { b -> ofBlock[b.braces.first]?.firstOrNull { it.block === b && it.holds(trusted) } }
             val block = innermost?.takeUnless { html == null && inMarkedValue(src, outerOf, s, it.braces, trusted) }
             // A `val` that cannot reach the block's markup is a string as anywhere else, its marks aside.
             val markup = block != null && (isHtmlString(src, s) || '<' in whole.text) && !facts.offMarkup(s.start, block.braces)
@@ -632,7 +636,7 @@ public class Analyzer(
                 fun literalOf(at: Int) = whole.literals.firstOrNull { at in it.start until it.end && joinedAround(it) == null } ?: first
                 // A quote of the Html's own markup may end the attribute it lands in and put its mark in element text.
                 val held = { at: Int ->
-                    val h = htmls.firstOrNull { it.givenAt == at }
+                    val h = givenAt[at]?.first()
                     h?.let { marksHeld(src, opts, it) }?.let { it && !h.quotes }
                 }
                 // A separator a joined list writes between each two values stands once in the source, said of once.
@@ -1068,29 +1072,38 @@ public class Analyzer(
     ): List<PlaceholderHtml> {
         val calls = sites.filter { !it.trailingLambda }
         val strings = nested(src)
-        val templates = strings.flatMap { it.interpolations }
+        // The calls by where their brackets open, those that open between two offsets found by binary search; the innermost
+        // block and literal around an offset; and the literal each literal stands in a template of, by where it starts.
+        val byOpen = calls.sortedBy { it.openParen }
+
+        fun openingIn(
+            after: Int,
+            before: Int,
+        ): List<CallSite> {
+            fun from(at: Int) = byOpen.binarySearch { if (it.openParen <= at) -1 else 1 }.let { -it - 1 }
+            return byOpen.subList(from(after), maxOf(from(after), from(before - 1)))
+        }
+        val blockAround = Innermost(blocks) { it.braces }
+        val literalAround = Innermost(strings) { it.start until it.end }
+        val outerOf = HashMap<Int, KotlinString>()
+        for (o in strings) {
+            for (n in o.nested) outerOf[n.start] = o
+        }
         return calls.mapNotNull { site ->
-            val block = blocks.lastOrNull { site.nameStart in it.braces } ?: return@mapNotNull null
-            val handedOn =
-                calls.any {
-                    it !== site && it.openParen > block.braces.first && it.openParen < site.nameStart && site.closeParen < it.closeParen
-                }
+            val block = blockAround.around(site.nameStart) ?: return@mapNotNull null
+            val handedOn = openingIn(block.braces.first, site.nameStart).any { it !== site && site.closeParen < it.closeParen }
             val call = src.substring(site.nameStart, site.closeParen + 1)
             val format = interpolateFormat(site, src, code)?.second
             val trusted = site.positional.filter { coreCall(src, it.text, "Trusted") }.map { it.start until it.end }
             // Its markup's marks, and those of a call handed to it, whose Html its own then holds.
+            val inside = openingIn(site.openParen, site.closeParen)
             val markup =
-                strings.filter { l ->
-                    l.start > site.openParen && l.end <= site.closeParen &&
-                        (
-                            format?.let { l.start >= it.start && l.end <= it.end } == true ||
-                                trusted.any { l.start > it.first && l.end <= it.last + 1 } ||
-                                calls.any {
-                                    it !== site && it.openParen > site.openParen && it.closeParen < site.closeParen &&
-                                        l.start > it.openParen &&
-                                        l.end <= it.closeParen
-                                }
-                        )
+                literalsIn(strings, site.openParen + 1, site.closeParen).filter { l ->
+                    format?.let { l.start >= it.start && l.end <= it.end } == true ||
+                        trusted.any { l.start > it.first && l.end <= it.last + 1 } ||
+                        inside.any {
+                            it !== site && it.closeParen < site.closeParen && l.start > it.openParen && l.end <= it.closeParen
+                        }
                 }
             PlaceholderHtml(
                 site,
@@ -1099,7 +1112,14 @@ public class Analyzer(
                 trusted,
                 markup.flatMap { l -> l.interpolations.filter { markedValue(it) != null } },
                 // The whole of a template of the block's markup, marked or not, rather than kept, measured or handed elsewhere.
-                templates.firstOrNull { site.nameStart in it.start until it.end && (markedValue(it) ?: it.text.trim()) == call }?.start,
+                generateSequence(literalAround.around(site.nameStart)) { outerOf[it.start] }
+                    .toList()
+                    .asReversed()
+                    .firstNotNullOfOrNull { l ->
+                        l.interpolations.firstOrNull { ip ->
+                            site.nameStart in ip.start until ip.end && (markedValue(ip) ?: ip.text.trim()) == call
+                        }
+                    }?.start,
                 handedOn,
                 markup.any { l -> '"' in l.text || '\'' in l.text },
                 // Read only where the call is judged, which a format the text cannot read rules out.

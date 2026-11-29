@@ -292,7 +292,7 @@ internal class FileFacts(
         // The literals in a template's code too: `Trusted("<p>${"<b>$x</b>"}</p>")`, or Trusted called in a template.
         val all = withNested(lexKotlin(src).strings)
         trustedArguments.flatMapTo(HashSet()) { arg ->
-            outsideArguments(src, code, arg.first - 1, all.filter { it.start >= arg.first && it.end <= arg.last + 1 })
+            outsideArguments(src, code, arg.first - 1, literalsIn(all, arg.first, arg.last + 1))
         }
     }
 
@@ -301,10 +301,16 @@ internal class FileFacts(
      * argument, the one a fix writes, `Trusted(interpolate { ... }.text)`, is that block's own markup.
      */
     fun trustedAt(at: Int): IntRange? {
-        val arg = trustedArguments.filter { at in it }.maxByOrNull { it.first } ?: return null
-        val block = blocks.filter { at in it.braces }.maxByOrNull { it.braces.first }
+        val arg = trustedAround.around(at) ?: return null
+        val block = interpolateAround.around(at)
         return arg.takeIf { block == null || block.braces.first < arg.first }
     }
+
+    // The arguments of Trusted and the blocks of interpolate, each read for the innermost around an offset.
+    private val trustedAround by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        Innermost(trustedArguments.distinct().sortedBy { it.first }) { it }
+    }
+    private val interpolateAround by lazy(LazyThreadSafetyMode.PUBLICATION) { Innermost(blocks) { it.braces } }
 
     /** Whether [at] stands in the argument of core's `Trusted`, with no block of `interpolate` between: see [trustedAt]. */
     fun inTrusted(at: Int): Boolean = trustedAt(at) != null

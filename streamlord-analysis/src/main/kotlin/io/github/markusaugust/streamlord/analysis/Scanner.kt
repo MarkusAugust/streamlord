@@ -108,19 +108,11 @@ public class KotlinLex internal constructor(
         return strings.getOrNull(before)?.takeIf { offset <= it.end }
     }
 
-    /** The literals that lie wholly from [start] up to [end], found by where they start, since [strings] is in source order. */
+    /** The literals that lie wholly from [start] up to [end] ([literalsIn]). */
     internal fun stringsIn(
         start: Int,
         end: Int,
-    ): List<KotlinString> {
-        var i = strings.binarySearch { it.start.compareTo(start) }.let { if (it < 0) -it - 1 else it }
-        val out = ArrayList<KotlinString>()
-        while (i < strings.size && strings[i].start < end) {
-            if (strings[i].end <= end) out += strings[i]
-            i++
-        }
-        return out
-    }
+    ): List<KotlinString> = literalsIn(strings, start, end)
 
     /**
      * The blocks of code in [src], each from its `{` to its `}`, in the order they open: a block
@@ -153,6 +145,21 @@ internal fun codeBlocks(
             val at = open.removeAt(open.lastIndex)
             if (at >= 0) out[at] = out[at].first..i
         }
+    }
+    return out
+}
+
+/** Those of [literals], in source order as the lexer or [withNested] gives them, that lie wholly from [start] up to [end]. */
+internal fun literalsIn(
+    literals: List<KotlinString>,
+    start: Int,
+    end: Int,
+): List<KotlinString> {
+    var i = literals.binarySearch { it.start.compareTo(start) }.let { if (it < 0) -it - 1 else it }
+    val out = ArrayList<KotlinString>()
+    while (i < literals.size && literals[i].start < end) {
+        if (literals[i].end <= end) out += literals[i]
+        i++
     }
     return out
 }

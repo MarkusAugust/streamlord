@@ -620,7 +620,7 @@ internal fun Analyzer.markedTrustedLiteral(
     joinedString(src, opened, code)?.takeIf { src.substring(it.end, close).isBlank() }?.let { j ->
         return j.takeIf { l -> l.interpolations.isNotEmpty() && l.interpolations.all { markedValue(it) != null } }
     }
-    val first = nested(src).firstOrNull { it.start > arg.start && it.end <= arg.end } ?: return null
+    val first = literalsIn(nested(src), arg.start + 1, arg.end).firstOrNull() ?: return null
     val written =
         src
             .substring(first.start, close)
