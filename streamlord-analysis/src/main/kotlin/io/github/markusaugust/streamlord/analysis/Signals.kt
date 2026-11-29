@@ -453,7 +453,7 @@ public fun collectSignals(source: Source): Set<String> {
     val foreign = foreignHelpers(source)
     val src = source.text
     val language = source.language
-    val out = LinkedHashSet(collect(src, language, reads = true, { name, _ -> name in foreign }, source.prefix))
+    val out = LinkedHashSet(collect(src, language, reads = true, foreign, source.prefix))
     if (language == SourceLanguage.KOTLIN) {
         for (properties in serializableProperties(src).values) for (property in properties) out += property.name
     }
@@ -680,7 +680,7 @@ private val KEY_OPENERS = listOf("\${", "{{", "{%", "<%", "[[", "th:", PLACEHOLD
 public fun collectSignalDefinitions(source: Source): Set<String> {
     if (source.language == SourceLanguage.SETTINGS) return if (settingsRenameSignals(source.text)) setOf(RENAMED_CLASSES) else emptySet()
     val foreign = foreignHelpers(source)
-    return collectSignalDefinitions(source.text, source.language, { name, _ -> name in foreign }, prefix = source.prefix)
+    return collectSignalDefinitions(source.text, source.language, foreign, prefix = source.prefix)
 }
 
 /**
@@ -741,7 +741,7 @@ internal fun collectSignalDefinitions(
 public fun signalDeclarations(source: Source): List<SignalDeclaration> {
     if (source.language == SourceLanguage.SETTINGS) return emptyList()
     val foreign = foreignHelpers(source)
-    return definedAt(source.text, source.language, Spread(), { name, _ -> name in foreign }, prefix = source.prefix).sortedWith(
+    return definedAt(source.text, source.language, Spread(), foreign, prefix = source.prefix).sortedWith(
         compareBy({
             it.start
         }, { it.end }),
