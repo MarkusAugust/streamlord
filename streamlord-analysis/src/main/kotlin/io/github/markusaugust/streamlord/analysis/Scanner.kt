@@ -158,8 +158,8 @@ internal fun codeBlocks(
 }
 
 /**
- * [items], blocks as [KotlinLex.blocks] gives them or others in the order they open, read for the innermost whose [range]
- * holds an offset: the last that does, found by where it opens and not by going through them all.
+ * [items], blocks as [KotlinLex.blocks] gives them or others in the order they open, no two at one offset, read for the
+ * innermost whose [range] holds an offset: the last that does, found by where it opens and not by going through them all.
  */
 internal class Innermost<T>(
     private val items: List<T>,
@@ -181,7 +181,6 @@ internal class Innermost<T>(
 
     fun around(at: Int): T? {
         var i = starts.binarySearch(at).let { if (it < 0) -it - 2 else it }
-        while (i + 1 < starts.size && starts[i + 1] == at) i++
         while (i >= 0 && at !in range(items[i])) i = outer[i]
         return if (i >= 0) items[i] else null
     }

@@ -928,7 +928,7 @@ public class Analyzer(
             }
         }
         return generateSequence(outerOf[s.start]) { outerOf[it.start] }.any { outer ->
-            outer.start in braces && outer.start < s.start && s.end <= outer.end &&
+            outer.start in braces &&
                 outer.interpolations.any { ip ->
                     val marked = markedValue(ip)
                     ip.start <= s.start && s.end <= ip.end && marked != null && (argument == null || !givesTrusted(marked))

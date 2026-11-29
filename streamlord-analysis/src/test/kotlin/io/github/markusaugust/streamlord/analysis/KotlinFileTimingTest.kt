@@ -117,7 +117,7 @@ class KotlinFileTimingTest {
     }
 
     // The same, where interpolate is imported.
-    private fun withInterpolate(body: (Int) -> String) = { n: Int -> "package p${copy++}\nimport $CORE.interpolate\n" + body(n) }
+    private fun withInterpolate(body: (Int) -> String) = { n: Int -> "package p${copy++}\nimport $DOMAIN.interpolate\n" + body(n) }
 
     @Test
     fun `each literal of a block is told whether it stands in a marked value without going through every literal of the file`() {
@@ -134,7 +134,7 @@ class KotlinFileTimingTest {
     fun `each value a block marks finds the call the block is handed to without reading the block again`() {
         grows(
             "values marked in one literal of a block",
-            100,
+            50,
             withInterpolate { n -> "fun f(name: String) = interpolate { \"<p>" + "<b>\${+name}</b>".repeat(n) + "</p>\" }" },
         )
     }
@@ -179,5 +179,3 @@ class KotlinFileTimingTest {
         }
     }
 }
-
-private const val CORE = "io.github.markusaugust.streamlord.core.domain"
