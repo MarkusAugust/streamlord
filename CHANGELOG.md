@@ -510,6 +510,13 @@ All notable changes to Streamlord are recorded here. The format follows
   where they were warned as unescaped, and with `infix fun String.then(o: String)` a block's
   parameter typed `String` is read as plain (#397).
 
+- `trusted-outside-text` reads more of a `String` handed to `Trusted(...)` without types, as
+  IntelliJ reads it: `this.title`, a chain of the file's classes, `r.user.name`, an element of a
+  declared list or map of Strings, `names[0]` and `m["q"]!!`, the element `withIndex()` hands a
+  loop or a lambda, `name as String`, and a `val` set to a String or a change of one. The index of
+  `forEachIndexed { i, n -> }` is no longer read as an element: `Trusted("$i")` says nothing
+  (#398).
+
 ### Editors
 
 - Both editors show `trusted-outside-text` among the warnings of Kotlin values in HTML, offer
