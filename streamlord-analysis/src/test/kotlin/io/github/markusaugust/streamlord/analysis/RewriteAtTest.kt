@@ -87,8 +87,8 @@ class RewriteAtTest {
 
     @Test
     fun `a const val's value is a constant however far it stands from its equals sign`() {
-        for (blanks in listOf(" ", " ".repeat(450))) {
-            val src = "const val A =$blanks\"<p>\${x}</p>\""
+        for ((name, blanks) in listOf("A" to " ", "A" to " ".repeat(450), "`A`" to " ")) {
+            val src = "const val $name =$blanks\"<p>\${x}</p>\""
             val fixes = analyzer.analyzeKotlin(src).flatMap { it.fixes }.map { it.title }
             assertTrue(fixes.none { it.startsWith("Mark the values") }, "${blanks.length}: $fixes")
         }

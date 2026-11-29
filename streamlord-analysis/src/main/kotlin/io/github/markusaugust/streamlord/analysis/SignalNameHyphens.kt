@@ -159,15 +159,9 @@ internal fun secondArgument(
     // A call of an expression helper, alone or with more joined to it by `+`.
     val call = EXPRESSION_CALL.find(code.trimStart()) ?: return SecondArgument.UNKNOWN
     val open = code.length - code.trimStart().length + call.range.last
-    var depth = 0
-    for (i in open until code.length) {
-        if (code[i] == '(') depth++
-        if (code[i] == ')' && --depth == 0) {
-            val after = code.substring(i + 1).trim()
-            return if (after.isEmpty() || after.startsWith('+')) SecondArgument.EXPRESSION else SecondArgument.UNKNOWN
-        }
-    }
-    return SecondArgument.UNKNOWN
+    val close = matching(arg.text, lex.mask.copyOfRange(arg.start, arg.end), open, alone = true)
+    val after = if (close >= 0) code.substring(close + 1).trim() else return SecondArgument.UNKNOWN
+    return if (after.isEmpty() || after.startsWith('+')) SecondArgument.EXPRESSION else SecondArgument.UNKNOWN
 }
 
 private fun hyphenIssue(
