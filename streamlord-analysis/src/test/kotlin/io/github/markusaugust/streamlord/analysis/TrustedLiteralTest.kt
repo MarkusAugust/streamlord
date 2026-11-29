@@ -201,10 +201,33 @@ class TrustedLiteralTest {
         assertTrue(warnsOnX(lazy, part, "sb.append(part)", "\"<p>\${+lz}</p>\""))
         // An infix call over a line break gives the val and the literal as one.
         assertTrue(warnsOnX("", part, "part then", "    \"<p>\${+x}</p>\""))
+        assertTrue(warnsOnX("", part, "part `then`", "    \"<p>\${+x}</p>\""))
         // A val of the block that shadows the parameter is no parameter.
         assertTrue(warnsOnX("", part, "val x = Trusted(part)", "\"<p>\${+x}</p>\""))
         // A parameter marked alone, the val going to a log: no markup.
         assertTrue(!warnsOnX("", part, "println(part)", "\"<p>\${+x}</p>\""))
+    }
+
+    @Test
+    fun `a val of the block is markup where the block marks a parameter a later call may hand a Trusted built from it`() {
+        val part = "val part = \"Hi <b>\$x</b>\""
+
+        fun warnsOnX(src: String) = (imports + src).let { s -> issues(s).any { s.substring(it.start, it.end) == "\$x" } }
+        val shapes =
+            listOf(
+                "fun page(x: String): Html {\n    var saved = Trusted(\"\")\n    fun f(t: Trusted): Html = interpolate {\n" +
+                    "        $part\n        saved = Trusted(part)\n        \"<p>\${+t}</p>\"\n    }\n    f(saved)\n    return f(saved)\n}\n",
+                "fun page(x: String, t: Trusted = Trusted(\"\")): Html = interpolate {\n    $part\n" +
+                    "    if (t.html.isEmpty()) return page(x, Trusted(part))\n    \"<p>\${+t}</p>\"\n}\n",
+                "class Pg {\n    var saved = Trusted(\"\")\n\n    fun f(x: String, t: Trusted): Html = interpolate {\n        $part\n" +
+                    "        saved = Trusted(part)\n        \"<p>\${+t}</p>\"\n    }\n}\n",
+                "fun page(x: String, h: Trusted): Html {\n    var saved = Trusted(\"\")\n    fun g(h: Trusted): Html = interpolate {\n" +
+                    "        $part\n        saved = Trusted(part)\n        \"<p>\${+h}</p>\"\n    }\n    g(h)\n    return g(saved)\n}\n",
+            )
+        for (src in shapes) assertTrue(warnsOnX(src), src)
+        // A parameter typed a number or a String can be handed no Trusted.
+        val plain = "fun page(x: String, n: Int?) = interpolate {\n    $part\n    println(part)\n    \"<p>\${+x}\${+n}</p>\"\n}\n"
+        assertTrue(!warnsOnX(plain))
     }
 
     @Test
