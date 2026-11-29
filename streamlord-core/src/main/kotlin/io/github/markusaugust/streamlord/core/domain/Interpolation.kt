@@ -411,7 +411,7 @@ public class InterpolationScope
         private val marked = ArrayList<Any?>()
 
         // Told apart from every other block's, so a mark written into another block is none and none can be made up.
-        private val id = markDigits(Random.nextLong().toULong().toString(16).padStart(16, '0'))
+        private val id = markDigits(Random.nextLong(), 16)
 
         /** Marks this value where it is written: [interpolate] escapes it or refuses it by where it lands. */
         public operator fun Any?.unaryPlus(): Placed {
@@ -419,7 +419,7 @@ public class InterpolationScope
             if (this is Placed) return this
             if (marked.isEmpty()) BUILDING += id
             marked += this
-            return Placed("$MARK_OPENS$id$MARK_SEPARATES${markDigits((marked.size - 1).toString(16))}$MARK_CLOSES")
+            return Placed("$MARK_OPENS$id$MARK_SEPARATES${markDigits(marked.size - 1L, 1)}$MARK_CLOSES")
         }
 
         /** [markup] with each mark's value where the mark stands, as the placeholder form writes it. */
@@ -616,11 +616,18 @@ private const val MARK_DIGITS = '\uFDE0'
 // What a mark opens with once the placeholder form has written it into an Html.
 private const val MARK_IN_HTML = '\uFDD2'
 private val MARK_STARTS = charArrayOf(MARK_OPENS, MARK_IN_HTML)
+
 // The id's sixteen digits, what separates them from the number, and the number's seven at most.
 private const val MARK_LENGTH = 24
 
-/** [hex] written in the digits of a mark. */
-private fun markDigits(hex: String) = CharArray(hex.length) { MARK_DIGITS + hex[it].digitToInt(16) }.concatToString()
+/** [n] written in the digits of a mark, [width] of them at least. */
+private fun markDigits(
+    n: Long,
+    width: Int,
+): String {
+    val hex = n.toULong().toString(16).padStart(width, '0')
+    return CharArray(hex.length) { MARK_DIGITS + hex[it].digitToInt(16) }.concatToString()
+}
 
 /** The number the digits of a mark write in [text] from [from] to [to], or -1 where it is none. */
 private fun markNumber(
