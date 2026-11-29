@@ -81,6 +81,15 @@ class TrustedLiteralTest {
         val comparison =
             imports + "fun page(x: String) = interpolate {\n    val c = \"\\\$a<b\"\n    log.warn(c)\n    \"<p>\${+x}</p>\"\n}\n"
         assertTrue(!html(comparison, "\"\\\$a<b"), comparison)
+        // An annotation on the val, whatever brackets its arguments hold, leaves it a val as any other.
+        for (annotation in listOf("@Suppress(\"x\")", "@Suppress(names = arrayOf(\"x\"))")) {
+            val annotated =
+                imports +
+                    "fun page(x: String) = interpolate {\n    $annotation val part = \"Hi <b>\$x</b>\"\n    log.warn(part)\n" +
+                    "    \"<p>\${+x}</p>\"\n}\n"
+            assertTrue(!html(annotated, "\"Hi "), annotated)
+            assertEquals(emptyList(), issues(annotated).filter { annotated.substring(it.start, it.end) == "\$x" }, annotated)
+        }
     }
 
     @Test
@@ -127,6 +136,14 @@ class TrustedLiteralTest {
                 "    return interpolate {\n        val sb = StringBuilder()\n        val part = \"Hi <b>\$x</b>\"\n" +
                     "        sb.append(part)\n        \"<p>\$sb</p>\"\n    }",
                 "    return interpolate {\n        val part = \"Hi <b>\$x</b>\"\n        val all = xs + part\n        all.joinToString()\n    }",
+                // A val that is another name for one in the markup, or hands it to what writes into it.
+                "    return interpolate {\n        val sb = StringBuilder()\n        val out = sb\n        val part = \"Hi <b>\$x</b>\"\n" +
+                    "        out.append(part)\n        \"<p>\$sb</p>\"\n    }",
+                "    return interpolate {\n        val sw = java.io.StringWriter()\n        val w = java.io.PrintWriter(sw)\n" +
+                    "        val part = \"Hi <b>\$x</b>\"\n        w.print(part)\n        \"<p>\$sw</p>\"\n    }",
+                "    fun put2(sb: StringBuilder, s: String): Int {\n        sb.append(s)\n        return 1\n    }\n" +
+                    "    return interpolate {\n        val sb = StringBuilder()\n        val part = \"Hi <b>\$x</b>\"\n" +
+                    "        val n = put2(sb, part)\n        \"<p>\$sb</p>\"\n    }",
             )
         for (body in shapes) assertTrue(warnsOnX(body), body)
     }

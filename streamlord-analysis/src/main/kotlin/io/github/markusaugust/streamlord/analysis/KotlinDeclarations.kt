@@ -273,17 +273,23 @@ internal class FileFacts(
             body[s.start - block.first - 1] = '"'
             body[s.end - block.first - 2] = '"'
         }
-        val statements = statements(body.concatToString()).ifEmpty { return null }
-        // The statements each name is read in. A `val` set to a value that changes nothing takes its names in only where
-        // it is itself in the markup; any other statement may write each of its names into the others.
+        val text = body.concatToString()
+        val statements = statements(text).ifEmpty { return null }
+        // The statements each name is read in. A `val` set to a value that changes nothing copies the names in its strings'
+        // templates only where it is itself in the markup; any other name of a statement may write it into the others.
         val readIn = HashMap<String, MutableList<Int>>()
+        var from = 0
         val names =
             statements.mapIndexed { k, s ->
-                val declared = DECLARED.find(s)?.groupValues?.get(1)
-                val quiet = declared != null && !CHANGES.containsMatchIn(s) && s.indices.none { s[it] == '{' && s.getOrNull(it - 1) != '$' }
-                val all = USED_NAME.findAll(s).mapTo(HashSet()) { it.value }.apply { removeAll(HARD_KEYWORDS) }
-                for (n in if (quiet) listOfNotNull(declared) else all) readIn.getOrPut(n) { ArrayList() } += k
-                all
+                val at = block.first + 1 + text.indexOf(s, from).also { from = it + s.length }
+                val range = at until at + s.length
+                val declared = valued.declarations.getOrNull(valued.owner[range.last])
+                val inside = if (declared?.second?.at in range && quiet(range)) lex.stringsIn(at, range.last + 1) else emptyList()
+                val all = USED_NAME.findAll(s).filter { it.value !in HARD_KEYWORDS }
+                for (m in all) {
+                    if (inside.none { at + m.range.first in it.start until it.end }) readIn.getOrPut(m.value) { ArrayList() } += k
+                }
+                all.mapTo(HashSet()) { it.value }
             }
         val reached = HashSet<String>()
         val taken = BooleanArray(statements.size)
@@ -965,9 +971,6 @@ internal fun codeBefore(
 
 /** A name a statement reads, not a member after a dot. */
 private val USED_NAME = regex("""(?<![\p{L}\p{Nd}_.])[\p{L}_][\p{L}\p{Nd}_]*""")
-
-/** A statement that declares one `val` or `var` with a value, annotated or not: the name. */
-private val DECLARED = regex("""^(?:@[^\s(]+(?:\([^)]*\))?\s*)*(?:val|var)\s+([\p{L}_][\p{L}\p{Nd}_]*)\s*(?::[^=]*)?=(?!=)""")
 
 /** A call that changes what it is called on, or what it is said of. */
 private val CHANGES = regex("""\.\s*(?:add|addAll|append|appendLine|put|putAll|set|remove|clear|insert)\s*\(|\+=|-=""")
