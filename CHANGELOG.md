@@ -93,8 +93,8 @@ refuses a repeated attribute, and the analysis API changed. Read Breaking change
 ### The analysis
 
 **Checks and messages**
-- `missing-id` holds for `mode = ElementPatchMode.REPLACE` without a selector too, which Datastar
-  matches by id as it does the default mode.
+- `missing-id` warns on `mode = ElementPatchMode.REPLACE` without a selector too, since Datastar
+  matches those elements by id as in the default mode. Before, it said nothing.
 - ``fun `markup holds`() = Analyzer().checkProject()`` reads the project under `src/main` and fails
   with every finding that fails a build, written as a compiler writes it.
   `checkProject(strict = true)` fails on what `failures(strict = true)` keeps. See
