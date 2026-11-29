@@ -229,24 +229,40 @@ class InterpolateInPlaceTest {
     }
 
     @Test
+    fun `a mark is not changed by what changes the text around it, so the block reads it the same each time`() {
+        val name = "Gorvek"
+        repeat(200) {
+            assertEquals(
+                "<P>Gorvek</P>",
+                interpolate { "<p>${+name}</p>".replace("a", "b").replace("0", "9").replace(".", ",").uppercase() }.text,
+            )
+            assertFailsWith<UnsafeInterpolationException> {
+                interpolate {
+                    val s = "<script>${+name}</script>"
+                    s.replace("a", "b")
+                }
+            }
+        }
+    }
+
+    @Test
     fun `what is not a mark of the block is never read as one, and the page carries no character of a mark`() {
         // A string cut or changed after its values were marked, and a mark the markup makes up.
         val shapes =
             listOf(
                 interpolate { "<p>${+"value"}</p>".take(5) }.text,
                 interpolate { "<p>${+"value"}</p>".reversed() }.text,
-                interpolate { "<p>${+"value"}</p>".uppercase() }.text,
                 interpolate { "<p>${MARK_OPENS}0$MARK_CLOSES</p>${+"value"}" }.text,
                 interpolate { "<p>$MARK_CLOSES</p>" }.text,
                 interpolate { "<p>${MARK_IN_HTML}0$MARK_CLOSES</p>${+"a${MARK_IN_HTML}b"}" }.text,
                 interpolate("<p>%s</p>", "a${MARK_IN_HTML}b").text,
             )
         for (out in shapes) {
-            assertEquals(false, MARK_OPENS in out || MARK_IN_HTML in out || MARK_CLOSES in out, out)
+            assertEquals(false, out.any { it in '\uFDD0'..'\uFDEF' }, out)
             assertEquals(true, REPLACED in out, out)
         }
-        assertEquals("<p>${REPLACED}0$REPLACED</p>value", shapes[3])
-        assertEquals("<p>$REPLACED</p>", shapes[4])
+        assertEquals("<p>${REPLACED}0$REPLACED</p>value", shapes[2])
+        assertEquals("<p>$REPLACED</p>", shapes[3])
     }
 
     @Test
@@ -363,14 +379,14 @@ class InterpolateInPlaceTest {
         val own =
             interpolate {
                 val mark = (+"a").toString()
-                "<p>${+Trusted("x" + mark.substringBeforeLast('.') + ".1" + MARK_CLOSES)}</p>"
+                "<p>${+Trusted("x" + mark.dropLast(2) + '\uFDE1' + MARK_CLOSES)}</p>"
             }.text
         assertEquals(true, own.startsWith("<p>x$REPLACED") && MARK_OPENS !in own && MARK_CLOSES !in own, own)
         // Nor one of a value marked after it.
         val later =
             interpolate {
                 val mark = (+"a").toString()
-                val t = Trusted("y" + mark.substringBeforeLast('.') + ".2" + MARK_CLOSES)
+                val t = Trusted("y" + mark.dropLast(2) + '\uFDE2' + MARK_CLOSES)
                 "<p>${+t}${+"b"}</p>"
             }.text
         assertEquals(true, later.startsWith("<p>y$REPLACED") && later.endsWith("b</p>") && MARK_OPENS !in later, later)
@@ -538,6 +554,7 @@ class InterpolateInPlaceTest {
     @Test
     fun `a marked Trusted writes the characters of a mark it holds no mark of as U+FFFD, and its per cent signs as they are`() {
         assertEquals("<p>a${REPLACED}b$REPLACED</p>", interpolate { "<p>${+Trusted("a${MARK_OPENS}b$MARK_CLOSES")}</p>" }.text)
+        assertEquals("<p><b>$REPLACED</b></p>", interpolate { "<p>${+interpolate("<b>\uFDE5</b>")}</p>" }.text)
         assertEquals("<p>100% %s</p>", interpolate { "<p>${+Trusted("100% %s")}</p>" }.text)
     }
 

@@ -8,6 +8,11 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### SDK
 
+- In `interpolate { }`, a mark is made of characters no text holds, so changing the text around it
+  never changes the mark: `"<script>${+name}</script>".replace("a", "b")` is refused each time.
+  Before, a mark held letters and digits drawn at random: `uppercase` broke every one, and whether
+  a `replace` hit one was luck, about one block in three for the one above. The value was lost and
+  the mark's note written into the page, without a word (#402).
 - In `interpolate { }`, a value marked with `+` in the text of a `Trusted` is escaped where it
   lands, whether the `Trusted` is marked or not: `${+Trusted("Hi <i>${+name}</i>")}`, and a `val`
   set to one and marked later. A value marked in an `Html` the placeholder form built, in its
