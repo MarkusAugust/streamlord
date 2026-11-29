@@ -1131,7 +1131,10 @@ private class PendingScope(
     /** For a function: its parameters. */
     val fn: ScopeFrame? = null,
 ) {
-    /** `after`: the parameters closed; `expr`: an expression body; `stmt`: a loop body without braces. */
+    /**
+     * `after`: the parameters closed; `expr`: an expression body; `stmt`: a loop body without braces; `property`: an extension
+     * property's getter and setter, to the next declaration.
+     */
     var state: String = "after"
 
     /** Whether an expression body has begun: `=` then a line break goes on with the next line. */
@@ -2249,6 +2252,10 @@ private fun declarations(
             }
         } else {
             val m = VAL_AFTER.matchAt(src, typeArgumentsAt(src, types, end)?.let { it.last + 1 } ?: end)
+            // In the getter and the setter of an extension, to the next declaration, `this` is the receiver the text does not show.
+            if (m != null && m.groupValues[1].isNotEmpty()) {
+                f.pending = PendingScope(listOf(Declaration(end, end, null).also { receivers?.add(it) })).also { it.state = "property" }
+            }
             // `val String.shout`: an extension, read on a receiver and never by its name alone.
             if (m != null && m.groupValues[1].isEmpty()) {
                 val at = VAL_AFTER.groupRange(src, m, 2)!!.first
@@ -2613,8 +2620,7 @@ private fun declarations(
             val marked = HashSet<Any>()
             if (g.kind == "params") {
                 val around = outer.pending?.takeIf { it.unended }?.decls ?: emptyList()
-                val receiver = if (g.receiver) listOf(Declaration(g.open, g.open, null).also { receivers?.add(it) }) else emptyList()
-                handOver(PendingScope(parameters(g, i, marked = marked) + around + receiver, g))
+                handOver(PendingScope(parameters(g, i, marked = marked) + around + receiverOf(g, receivers), g))
                 if (functions != null) declared.add(Triple(g, i, marked))
             } else if (g.kind == "ctor") {
                 outer.ctor = parameters(g, i, !classHidden(outer), outer, marked)
@@ -2672,6 +2678,8 @@ private fun declarations(
                 "stmt" -> {
                     if (c == ';' || (c == '\n' && breaks.ends(i, elseGoesOn = p.ifs > 0))) endPending(f, i)
                 }
+
+                "property" -> {}
 
                 else -> {
                     if (c == ';' || (c == '\n' && p.started && breaks.ends(i))) {
@@ -2796,6 +2804,12 @@ internal fun declarationOf(
     val list = fileFacts(src).names[name] ?: return null
     return nearestDeclaration(list, at)
 }
+
+/** For the parameters [g] of a function on a receiver, what `this` is in it, which the text does not show, noted in [receivers]. */
+private fun receiverOf(
+    g: ScopeFrame,
+    receivers: MutableList<Declaration>?,
+): List<Declaration> = if (g.receiver) listOf(Declaration(g.open, g.open, null).also { receivers?.add(it) }) else emptyList()
 
 /** What `this` is at [at], as far as the file shows: the declaration of a class body's, a receiver's or a lambda's. */
 internal fun thisAt(
