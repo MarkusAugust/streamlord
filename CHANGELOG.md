@@ -498,6 +498,11 @@ All notable changes to Streamlord are recorded here. The format follows
   quotes it writes, `patchElements("<div id=\"div\">…")`, where it wrote bare quotes that broke the
   build; a raw literal, in a `+` chain too, takes them as they are (#391).
 
+- An extension function no longer takes its receiver's name from core: with `fun Html.wrap()` or
+  `fun Trusted?.len()` in the file, an `Html` parameter and a `Trusted(...)` call are core's again,
+  where they were warned as unescaped, and with `infix fun String.then(o: String)` a block's
+  parameter typed `String` is read as plain (#397).
+
 ### Editors
 
 - Both editors show `trusted-outside-text` among the warnings of Kotlin values in HTML, offer

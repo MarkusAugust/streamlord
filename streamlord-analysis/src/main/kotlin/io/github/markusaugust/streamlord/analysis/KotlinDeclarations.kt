@@ -633,7 +633,7 @@ private class Read(
 )
 
 /** The brackets of the type arguments after [at], [blanks] before them, as [typeBrackets] reads them, from `<` to `>`. */
-private fun typeArgumentsAt(
+internal fun typeArgumentsAt(
     src: String,
     types: IntArray,
     at: Int,
@@ -1466,7 +1466,7 @@ private val UNNAMED =
         "object" to regex("""\s*[:{]"""),
         "fun" to regex("""\s*(?:[\p{L}_][\p{L}\p{Nd}_.]*(?:<(?:[^<>\n]|<[^<>\n]*>)*>)?\??\s*\.\s*)?\("""),
     )
-private val RECEIVER_DOT = regex("""\s*\??\s*\.""")
+internal val RECEIVER_DOT = regex("""\s*\??\s*\.""")
 
 /** The words that may stand before a declaration, each with what it says of it. */
 internal val MODIFIER_WORDS: Map<String, Int> =
