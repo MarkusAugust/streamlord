@@ -231,6 +231,9 @@ class TrustedLiteralTest {
                 "fun Trusted(s: String) = s",
                 "import a.b.Html",
                 "import a.b.T as Trusted",
+                // Core's types take no type arguments: a generic receiver is another type of the name.
+                "fun <T> Html<T>.x() = 1",
+                "fun <T> Trusted<T>.y() = 1",
             )
         for (name in taken) {
             assertTrue(unescaped(name + "\n") > 0, name)
