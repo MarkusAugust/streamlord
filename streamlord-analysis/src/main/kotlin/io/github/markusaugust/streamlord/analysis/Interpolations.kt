@@ -478,6 +478,8 @@ internal fun joinedString(
     val list = parseArgs(src, open) ?: return null
     if (held != null && src.substring(list.closeParen + 1, held.end).isNotBlank()) return null
     val values = list.args.map { uncommented(src, it) }
+    // A set keeps one of two values written alike, which the list as written would not show.
+    if (read.word(held?.start ?: from).removePrefix("mutable") == "setOf" && values.distinctBy { it.text }.size < values.size) return null
     if (list.trailingLambda || values.isEmpty()) return null
 
     // A trim or a comment after a literal leaves it no value of its own.

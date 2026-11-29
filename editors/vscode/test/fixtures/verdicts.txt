@@ -11845,6 +11845,10 @@ interpolate-template 334-355 warning: Kotlin fills in ${l.joinToString("")} befo
 == corpus/kotlin-interpolate-block.json: a mutable list a val holds, its mark taken out, is not read joined
 == corpus/kotlin-interpolate-block.json: an array a val holds, its mark written over, is not read joined
 == corpus/kotlin-interpolate-block.json: a mutable list a val holds, joined and handed to the placeholder form, is not read
+== corpus/kotlin-interpolate-block.json: a set a val holds keeps one of two literals written alike, so its joined text is not read
+== corpus/kotlin-interpolate-block.json: a set a val holds keeps one of two names written alike, so its joined text is not read
+== corpus/kotlin-interpolate-block.json: a set keeps one of two literals written alike, so its joined text is not read
+== corpus/kotlin-interpolate-block.json: a set keeps one of two names written alike, so its joined text is not read
 == corpus/kotlin-interpolate.json: a template in the format is filled before interpolate sees it
 interpolate-template 16-22 warning: Kotlin fills in $query before interpolate sees the markup, so interpolate neither escapes nor refuses it. Make it a %s placeholder and pass the value to interpolate.
   fix "Make $query a %s placeholder, which interpolate escapes" 16-22 "%s"
