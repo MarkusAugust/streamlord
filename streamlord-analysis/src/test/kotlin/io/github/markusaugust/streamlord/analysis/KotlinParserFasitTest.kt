@@ -32,6 +32,7 @@ import org.jetbrains.kotlin.psi.KtPrimaryConstructor
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtReturnExpression
+import org.jetbrains.kotlin.psi.KtSecondaryConstructor
 import org.jetbrains.kotlin.psi.KtTreeVisitorVoid
 import org.jetbrains.kotlin.psi.KtWhenExpression
 import java.io.File
@@ -338,6 +339,8 @@ class KotlinParserFasitTest {
                         body.accept(
                             object : KtTreeVisitorVoid() {
                                 override fun visitNamedFunction(inner: KtNamedFunction) = Unit
+
+                                override fun visitSecondaryConstructor(inner: KtSecondaryConstructor) = Unit
 
                                 override fun visitReturnExpression(r: KtReturnExpression) {
                                     returns += r

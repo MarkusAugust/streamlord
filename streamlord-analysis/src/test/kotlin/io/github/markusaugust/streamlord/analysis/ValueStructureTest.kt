@@ -538,6 +538,10 @@ class ValueStructureTest {
             // A call of a value named as a constructor is declared.
             "val constructor = { 1 }\n    val x = constructor()\n    if (xs.isEmpty()) { return n }",
             "constructor(1) { return n }",
+            // Brackets that hold no parameter are a call's, and a constructor where the line before carries on a call of a value.
+            "fun require(xs.isNotEmpty()) { return n }",
+            "class L {\n        val constructor = { a: Int, f: () -> Unit -> 1 }\n        val v = xs.firstOrNull() ?:\n            constructor(1) { return n }\n    }",
+            "class L {\n        val constructor = { a: Int, f: () -> Unit -> 1 }\n        val v by\n            constructor(1) { return n }\n    }",
             // A type the analysis does not read leaves the block in doubt, as before.
             "fun <T> label(): String where T : Any { return n }",
         )) {
