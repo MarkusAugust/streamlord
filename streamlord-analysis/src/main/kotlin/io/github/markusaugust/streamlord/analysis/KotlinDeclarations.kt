@@ -115,14 +115,21 @@ internal class FileFacts(
         out
     }
 
+    /** Where the value of each `const val` starts, which a constant alone may be. */
+    val constantValues: Set<Int> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        names.values
+            .flatten()
+            .filter { it.constant }
+            .mapNotNullTo(HashSet()) { it.value?.start }
+    }
+
     /** Each annotation, `@Deprecated("<b>x</b>")`, to its end: its arguments say something of the code and hold no markup. */
     private val annotations: List<IntRange> by lazy(LazyThreadSafetyMode.PUBLICATION) {
         val out = ArrayList<IntRange>()
         var at = src.indexOf('@')
         while (at >= 0) {
-            // `this@Page` and `return@forEach` name a label; an annotation in another's arguments lies in it.
-            val label = src.getOrNull(at - 1)?.let { isWordPart(it) || it in ">.`" } == true
-            val end = if (code[at] && !label) annotationEnd(src, code, types, at) else at
+            // An annotation in another's arguments lies in it.
+            val end = if (code[at] && !labelAt(src, at)) annotationEnd(src, code, types, at) else at
             if (end > at) out += at until end
             at = src.indexOf('@', maxOf(end, at + 1))
         }
@@ -1125,6 +1132,12 @@ private class LineBreaks(
 
 internal fun isWordPart(c: Char?): Boolean = c != null && (c.isLetterOrDigit() || c == '_')
 
+/** Whether the `@` at [at] names a label, `this@Page`, `` `a b`@ ``, `return@forEach` or `super<A>@B`, and no annotation. */
+private fun labelAt(
+    src: String,
+    at: Int,
+): Boolean = src.getOrNull(at - 1)?.let { isWordPart(it) || it in ">.`" } == true
+
 /**
  * The last offset before [at] past white space and comments, -1 when there is none. A literal
  * stops it, as it is the end of a value: the offset is then the literal's last character, even
@@ -1284,13 +1297,25 @@ private val HARD_KEYWORDS =
     "as break class continue do else false for fun if in interface is null object package return super this throw true try typealias typeof val var when while"
         .split(' ')
 
-// A use-site target's colon may have blanks and line breaks after it, but never a hard keyword, and a name is never
-// followed by a colon: `@field:` before `val` is no annotation.
-private val ANNOTATION =
-    regex(
-        """@(?:[a-z]+:\s*)?(?!(?:${HARD_KEYWORDS.joinToString("|")})(?![\p{L}\p{Nd}_]))""" +
-            """(?:\[|$ANNOTATION_PART(?:\.$ANNOTATION_PART)*\.?(?![\p{L}\p{Nd}_]|\s*:))""",
-    )
+// A use-site target, `@field :`, may have blanks and comments after it, but never a hard keyword. A name, with blanks
+// around its dots, is never followed by a colon: `@field:` before `val` is no annotation, nor `@a.b :`.
+private val ANNOTATION_TARGET = regex("""@[a-z]+\s*:""")
+private val NOT_HARD = """(?!(?:${HARD_KEYWORDS.joinToString("|")})(?![\p{L}\p{Nd}_]))"""
+private val ANNOTATION_NAME =
+    regex("""(?:\[|$NOT_HARD$ANNOTATION_PART(?:\s*\.\s*$NOT_HARD$ANNOTATION_PART)*\.?(?![\p{L}\p{Nd}_.]|\s*:))""")
+
+/** Just past the name of the annotation at [at] and its use-site target, null where none is written there. */
+private fun annotationNameEnd(
+    src: String,
+    code: BooleanArray,
+    at: Int,
+): Int? {
+    if (src.getOrNull(at) != '@') return null
+    var k = ANNOTATION_TARGET.matchAt(src, at)?.let { it.range.last + 1 } ?: -1
+    while (k in src.indices && (src[k].isWhitespace() || !code[k])) k++
+    val name = (if (k > 0) ANNOTATION_NAME.matchAt(src, k) else null) ?: ANNOTATION_NAME.matchAt(src, at + 1)
+    return name?.let { it.range.last + 1 }
+}
 
 /**
  * Just past the annotation written at [at], its type arguments and its arguments too where they close, or [at] where none
@@ -1302,7 +1327,7 @@ internal fun annotationEnd(
     types: IntArray,
     at: Int,
 ): Int {
-    val named = (ANNOTATION.matchAt(src, at) ?: return at).range.last + 1
+    val named = annotationNameEnd(src, code, at) ?: return at
     val name = typeArgumentsAt(src, types, named, blanks = " \t")?.let { it.last + 1 } ?: named
     // `@[A B]` holds its annotations in the bracket; Kotlin allows blanks, a line break too, before the arguments, `@A ("x")`.
     val args = (name until src.length).firstOrNull { !src[it].isWhitespace() }?.takeIf { src[it] == '(' } ?: name
@@ -1540,7 +1565,7 @@ internal fun typeBrackets(
             if (!comments[i]) drop(parens)
         } else if (c == '@') {
             // An annotation's name, `@a.B` or `@field:A`, is one token, its arguments brackets of their own.
-            i = ANNOTATION.matchAt(src, i)?.let { it.range.last + 1 } ?: (i + 1)
+            i = annotationNameEnd(src, code, i) ?: (i + 1)
             last = 'm'
             continue
         } else if (isWordPart(c) || c == '`') {
@@ -2195,9 +2220,9 @@ private fun declarations(
             i = end
             continue
         }
-        // A name in backticks is a name whatever it holds, and `@` after a word or `super<A>` names a label.
+        // A name in backticks is a name whatever it holds.
         val quoted = if (c == '`') QUOTED.matchAt(src, i)?.also { f.reset() } else null
-        val label = c != '@' || src.getOrNull(i - 1)?.let { isWordPart(it) || it == '>' } == true
+        val label = c != '@' || labelAt(src, i)
         val annotated = if (label) i + (quoted?.value?.length ?: 0) else annotationEnd(src, code, types, i)
         if (annotated > i) {
             // What an annotation stands first in has begun: a loop's statement, a function's expression.
@@ -2216,7 +2241,8 @@ private fun declarations(
             if (c == '(' && f.fn && i > typed && !receiverIn(i)) {
                 g.kind = "params"
                 // A function still being typed has no brackets, and the next ones are a statement's.
-                val named = typeArgumentsAt(src, types, f.funAt, " \t")?.let { it.last + 1 } ?: f.funAt
+                // Past type parameters on its line the name may stand on the next, `fun <T>\n    f()`.
+                val named = typeArgumentsAt(src, types, f.funAt, " \t")?.let { pastWhiteSpace(src, it.last + 1) } ?: f.funAt
                 val head = if (i - f.funAt < FUN_HEAD_LENGTH && named <= i) FUN_HEAD.matchEntire(src.substring(named, i)) else null
                 g.own = head != null && head.groupValues[1] !in STATEMENT_WORDS
                 g.owner = f.takeIf { it.kind == "class" }

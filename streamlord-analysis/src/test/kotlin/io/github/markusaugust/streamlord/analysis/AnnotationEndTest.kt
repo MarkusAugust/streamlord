@@ -69,4 +69,28 @@ class AnnotationEndTest {
             assertEquals(src.indexOf(" val"), annotationEnd(src, facts.code, facts.types, 0), name)
         }
     }
+
+    @Test
+    fun `a file annotation is read past a comment after its target, blanks around a dot, and a modifier's name on its line`() {
+        for (header in listOf("@file:/* c */JvmName(\"X\")", "@file:data . Foo(\"x\")", "@file:data(\"x\")", "@file:private")) {
+            val src = "$header\n\nfun f(s: String) = \"<p>\$s</p>\"\n"
+            val imports =
+                Analyzer()
+                    .analyzeKotlin(src)
+                    .flatMap { it.fixes }
+                    .flatMap { it.edits }
+                    .filter { "import" in it.text }
+            assertEquals(listOf(header.length), imports.map { it.start }.distinct(), header)
+        }
+    }
+
+    @Test
+    fun `a use-site target may have blanks before its colon, and a qualified name before a colon is no annotation`() {
+        val core = "import io.github.markusaugust.streamlord.core.domain.*\n"
+        val src = core + "class C(@field : Transient val h: Html) {\n    fun f() = \"<p>\$h</p>\"\n}\n"
+        assertEquals(emptyList(), Analyzer().analyzeKotlin(src))
+        val qualified = "fun f(@a.b : Int) = 1\n"
+        val at = qualified.indexOf('@')
+        assertEquals(at, fileFacts(qualified).let { annotationEnd(qualified, it.code, it.types, at) })
+    }
 }

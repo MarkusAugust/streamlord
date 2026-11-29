@@ -192,6 +192,13 @@ All notable changes to Streamlord are recorded here. The format follows
   read past a brace in a string or a comment, a constructor's annotations are read to their end, and a
   backend action's options lambda still being typed, `post("/x") { payloadExpr = "1"` with no closing brace,
   has its options read.
+- An annotation is read as Kotlin reads it past a comment after its use-site target,
+  `@file:/* c */JvmName("X")`, with blanks before the target's colon, `@field : Transient`, and around
+  a dot, `@file:data . Foo("x")`; `@a.b :` is no annotation, where `@a` was read. `@file:data("x")` and
+  `@file:private` on their line are annotations, so the import goes after them. A function's name may
+  stand on the line after its type parameters, `fun <T>` and then `inner(q: String)`, and a `const val`'s
+  value is a constant however many blanks stand before it. A `(` in a string no longer counts in
+  `readSignals(...)` before a signal read, nor a `)` in a comment in `dataSignals`'s second argument (#343).
 - A value in a literal handed to `Trusted`, `Trusted("Hi <i>$name</i>")`, is told what Trusted does
   with it: it vouches for all of its text, the value too. The advice is to build that markup with
   `interpolate { }` and mark the value, which the fix does, `Trusted(interpolate { ... }.text)`, and

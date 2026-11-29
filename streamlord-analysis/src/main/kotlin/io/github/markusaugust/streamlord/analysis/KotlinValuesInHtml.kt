@@ -103,12 +103,12 @@ private class ValueReading(
 )
 
 /** A list of plain string literals, as `interpolate` takes its prefixes: `listOf("data-x-")`. */
-private val PREFIX_LIST = regex("""(?:listOf|mutableListOf|arrayListOf)\s*\(\s*((?:"[^"\\$]*"\s*,\s*)*(?:"[^"\\$]*"\s*,?\s*)?)\)""")
+private val PREFIX_LIST =
+    regex("""(?:prefixes\s*=\s*)?(?:listOf|mutableListOf|arrayListOf)\s*\(\s*((?:"[^"\\$]*"\s*,\s*)*(?:"[^"\\$]*"\s*,?\s*)?)\)""")
 private val PLAIN_LITERAL = regex(""""([^"\\$]*)"""")
 
 /** What stands before the URL in the content of a refresh: a delay, a separator and `url=`, with a quote where one is written. */
 private val REFRESH_BEFORE_URL = regex("""\s*\d+(?:\.\d*)?\s*[;,]\s*(?:[Uu][Rr][Ll]\s*=\s*)?['"]?""")
-private val CONST_VAL_BEFORE = regex("""\bconst\s+val\s+[^=\n]*=\s*\z""")
 
 private val FORMAT_SPECIFIER = regex("""%[-#+0,(]*\d*(?:\.\d+)?[dfxXoeEgGcb](?![A-Za-z])""")
 
@@ -152,9 +152,12 @@ private fun Analyzer.literalPrefixes(
     formatArg: Arg,
 ): List<String>? {
     val arg = site.named("prefixes") ?: site.positional.firstOrNull()?.takeIf { it.start < formatArg.start } ?: return null
-    val list = PREFIX_LIST.matchEntire(arg.text.trim()) ?: return null
-    return PLAIN_LITERAL.findAll(list.groupValues[1]).map { it.groupValues[1] }.toList()
+    return plainPrefixes(arg.text)
 }
+
+/** The prefixes a list of plain literals gives, `listOf("data-")` or `prefixes = listOf(...)`; null where it is anything else. */
+internal fun plainPrefixes(text: String): List<String>? =
+    PREFIX_LIST.matchEntire(text.trim())?.let { l -> PLAIN_LITERAL.findAll(l.groupValues[1]).map { it.groupValues[1] }.toList() }
 
 /** The format handed to `interpolate`: its first argument or `format =`, a literal or a `+` chain that starts with one. */
 internal fun Analyzer.interpolateFormat(
@@ -2277,7 +2280,7 @@ private fun Analyzer.refreshUrlStart(
 private fun constantOnly(
     src: String,
     start: Int,
-): Boolean = fileFacts(src).inAnnotation(start) || CONST_VAL_BEFORE.containsMatchIn(src.substring(maxOf(0, start - 400), start))
+): Boolean = fileFacts(src).let { it.inAnnotation(start) || start in it.constantValues }
 
 /** Where a value interpolate refuses stands, as the issue of another value names it. */
 private fun Analyzer.refusedPlace(

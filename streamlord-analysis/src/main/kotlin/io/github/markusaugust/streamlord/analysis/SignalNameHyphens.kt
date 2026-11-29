@@ -141,14 +141,8 @@ internal fun secondArgument(
     if (arg == null) return SecondArgument.UNKNOWN
     if (arg.string != null) return SecondArgument.EXPRESSION
     val strings = lex.stringsIn(arg.start, arg.end)
-    val code =
-        arg.text
-            .mapIndexed {
-                i,
-                c,
-                ->
-                if (strings.any { arg.start + i >= it.start && arg.start + i < it.end }) ' ' else c
-            }.joinToString("")
+    // Literals and comments blank: only the code's brackets and operators count.
+    val code = arg.text.mapIndexed { i, c -> if (lex.mask[arg.start + i]) c else ' ' }.joinToString("")
     val text = arg.text.trim()
     if (text == "true" || text == "false" || code.trim().startsWith('!') || BOOLEAN_OPERATOR.containsMatchIn(" $code ")) {
         return SecondArgument.IF_MISSING

@@ -89,4 +89,12 @@ class TypeBracketsTest {
         val names = fileFacts(src).names
         assertEquals(listOf(false, true), listOf("x", "y").map { names.containsKey(it) })
     }
+
+    @Test
+    fun `a function's name may stand on the line after its type parameters`() {
+        val src =
+            "fun outer(): String {\n    fun <T>\n    inner(q: String): String { return q }\n    return \"<b>a</b>\"\n}\n" +
+                "fun page() = \"<div>\${outer()}</div>\"\n"
+        assertEquals(emptyList(), Analyzer().analyzeKotlin(src))
+    }
 }
