@@ -471,14 +471,21 @@ internal fun joinedString(
     val open = COLLECTION_CALL.matchAt(src, held?.start ?: from)?.range?.last ?: return null
     val list = parseArgs(src, open) ?: return null
     if (held != null && src.substring(list.closeParen + 1, held.end).isNotBlank()) return null
-    // A set keeps the first of values written alike, in the order they are given: each + makes a mark of its own.
-    val set = read.word(held?.start ?: from).removePrefix("mutable") == "setOf"
-    val written = list.args.map { uncommented(src, it) }
-    val values = if (set) written.distinctBy { if (marked(it.text) == null) it.text else it } else written
-    if (list.trailingLambda || values.isEmpty()) return null
 
     // A trim or a comment after a literal leaves it no value of its own.
     fun literalOf(a: Arg) = a.string?.takeIf { it.end == a.end && !it.unterminated }
+
+    // A set keeps the first of equal values, in the order they are given: a literal with no template by the text it
+    // writes, a name by itself. Each + makes a mark of its own, in a template too.
+    fun setKey(v: Arg): Any =
+        literalOf(v)?.takeIf { it.interpolations.isEmpty() }?.let { "\"" + it.text }
+            ?: v.text.takeIf { KOTLIN_NAME.matchEntire(it) != null }
+            ?: v
+
+    val set = read.word(held?.start ?: from).removePrefix("mutable") == "setOf"
+    val written = list.args.map { uncommented(src, it) }
+    val values = if (set) written.distinctBy(::setKey) else written
+    if (list.trailingLambda || values.isEmpty()) return null
     if (values.any { marked(it.text) == null && KOTLIN_NAME.matchEntire(it.text) == null && literalOf(it) == null }) return null
     val dot = read.skip(holder?.range?.last?.plus(1) ?: (list.closeParen + 1), true)
     val name = read.skip(dot + 1, true)
