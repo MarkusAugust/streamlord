@@ -269,14 +269,15 @@ internal class FileFacts(
         out
     }
 
-    // Whether [name] means at [at] a parameter of a function whose brackets open before [block]: what it holds was handed
-    // to the function, and no code can set it, the block's or any other.
+    // Whether [name] means at [at] a parameter of a function whose brackets open before [block], typed a String, a number
+    // or a boolean: what it holds was handed to the function, no code can set it, and no call can hand it a Trusted.
     private fun parameterAround(
         name: String,
         at: Int,
         block: Int,
     ): Boolean {
         val d = nearestDeclaration(names[name] ?: return false, at) ?: return false
+        if (declaredKind(src, name, at) !in PLAIN) return false
         return functions.values.any { list -> list.any { f -> f.open < block && d.at in f.open until matching(src, code, f.open) } }
     }
 
@@ -947,8 +948,12 @@ internal fun codeBefore(
     return j
 }
 
+/** What a parameter may be declared that no call can hand a Trusted: a String, a number or a boolean, nullable or not. */
+private val PLAIN =
+    setOf(ValueFact.STRING, ValueFact.NULLABLE_STRING, ValueFact.NUMBER, ValueFact.BOOLEAN, ValueFact.NULLABLE, ValueFact.UNSIGNED)
+
 /** What a line may end in that goes on with the next. */
-private const val GOES_ON = "-+*/%=<>&|?:.,(!"
+private const val GOES_ON = "-+*/%=<>&|?:.,(!`"
 
 /** A call that changes what it is called on, or what it is said of. */
 private val CHANGES = regex("""\.\s*(?:add|addAll|append|appendLine|put|putAll|set|remove|clear|insert)\s*\(|\+=|-=""")
