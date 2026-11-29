@@ -492,7 +492,7 @@ public class InterpolationScope
                         building.addLast(MarkupToBuild(MarkupToRead(value.html, index), inHtml = true))
                     }
 
-                    value is Html && value.text.any { it == MARK_OPENS || it == MARK_IN_HTML || it == MARK_CLOSES } -> {
+                    value is Html && value.text.any { it in MARK_CHARACTERS } -> {
                         building.addLast(MarkupToBuild(MarkupToRead(value.text, index)))
                     }
 
@@ -511,7 +511,7 @@ public class InterpolationScope
 
         /** Where the mark that opens just before [r]'s place ends, if it is one of this block's made before [r]'s text: -1 where it is none. */
         private fun markEnd(r: MarkupToRead): Int =
-            markEnd(r.text, r.at) { dot, index -> dot - r.at == id.length && r.text.startsWith(id, r.at) && index in 0 until r.below }
+            markEnd(r.text, r.at) { idEnds, index -> idEnds - r.at == id.length && r.text.startsWith(id, r.at) && index in 0 until r.below }
     }
 
 /**
@@ -521,21 +521,21 @@ public class InterpolationScope
 private inline fun markEnd(
     text: String,
     at: Int,
-    ofBlock: (dot: Int, index: Int) -> Boolean,
+    ofBlock: (idEnds: Int, index: Int) -> Boolean,
 ): Int {
-    var dot = -1
+    var idEnds = -1
     var close = -1
     for (i in at until minOf(text.length, at + MARK_LENGTH + 1)) {
         if (text[i] == MARK_CLOSES) {
             close = i
             break
         }
-        if (text[i] == MARK_SEPARATES && dot < 0) dot = i
+        if (text[i] == MARK_SEPARATES && idEnds < 0) idEnds = i
     }
-    if (dot < 0 || close < 0) return -1
-    val index = markNumber(text, dot + 1, close)
+    if (idEnds < 0 || close < 0) return -1
+    val index = markNumber(text, idEnds + 1, close)
     if (index < 0) return -1
-    return if (ofBlock(dot, index)) close else -1
+    return if (ofBlock(idEnds, index)) close else -1
 }
 
 /**
@@ -561,7 +561,7 @@ private inline fun markOfBlockBeingBuilt(
     text: String,
     at: Int,
     also: (id: String) -> Boolean = { true },
-): Boolean = markEnd(text, at) { dot, _ -> text.substring(at, dot).let { also(it) && it in BUILDING } } >= 0
+): Boolean = markEnd(text, at) { idEnds, _ -> text.substring(at, idEnds).let { also(it) && it in BUILDING } } >= 0
 
 private const val LOST_IN_ANOTHER_BLOCK =
     "The markup holds a mark that + made in another interpolate { } still being built, around this one: a mark stands " +
@@ -620,7 +620,7 @@ private val MARK_STARTS = charArrayOf(MARK_OPENS, MARK_IN_HTML)
 private const val MARK_LENGTH = 24
 
 /** [hex] written in the digits of a mark. */
-private fun markDigits(hex: String) = String(CharArray(hex.length) { MARK_DIGITS + hex[it].digitToInt(16) })
+private fun markDigits(hex: String) = CharArray(hex.length) { MARK_DIGITS + hex[it].digitToInt(16) }.concatToString()
 
 /** The number the digits of a mark write in [text] from [from] to [to], or -1 where it is none. */
 private fun markNumber(

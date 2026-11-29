@@ -258,7 +258,7 @@ class InterpolateInPlaceTest {
                 interpolate("<p>%s</p>", "a${MARK_IN_HTML}b").text,
             )
         for (out in shapes) {
-            assertEquals(false, MARK_OPENS in out || MARK_IN_HTML in out || MARK_CLOSES in out, out)
+            assertEquals(false, out.any { it in '\uFDD0'..'\uFDEF' }, out)
             assertEquals(true, REPLACED in out, out)
         }
         assertEquals("<p>${REPLACED}0$REPLACED</p>value", shapes[2])
@@ -554,6 +554,7 @@ class InterpolateInPlaceTest {
     @Test
     fun `a marked Trusted writes the characters of a mark it holds no mark of as U+FFFD, and its per cent signs as they are`() {
         assertEquals("<p>a${REPLACED}b$REPLACED</p>", interpolate { "<p>${+Trusted("a${MARK_OPENS}b$MARK_CLOSES")}</p>" }.text)
+        assertEquals("<p><b>$REPLACED</b></p>", interpolate { "<p>${+interpolate("<b>\uFDE5</b>")}</p>" }.text)
         assertEquals("<p>100% %s</p>", interpolate { "<p>${+Trusted("100% %s")}</p>" }.text)
     }
 
