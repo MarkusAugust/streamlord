@@ -7,6 +7,38 @@ description: "What each release changed, and what it asks of your code."
 repository is authoritative and complete. This page carries only what changes how you write code,
 with a sentence about what to do.
 
+## 0.24.0
+
+**`interpolate` refuses a mark it would lose.** It throws `InterpolationMismatchException` for
+`+name` handed to the placeholder form, `interpolate("<b>%s</b>", +name)`, for a mark held in a
+string, and for a mark of an outer block written in an inner one. Pass the value itself,
+`interpolate("<b>%s</b>", name)`, or mark it in the block it is written in. A value marked in an
+`Html` the placeholder form built throws `UnsafeInterpolationException` anywhere but element text:
+hand it to that placeholder form as its own value, `interpolate("<b title=\"%s\">b</b>", name)`.
+[`interpolate-placeholders`](/messages/#interpolate-placeholders) has the rules.
+
+**Every failure from a value or a client is a `StreamlordException`.** `redirect`,
+`ExecuteScript.redirect`, `interpolate` and `JsonNumber` threw `IllegalArgumentException`, and
+`SignalPatchException` was one. Catch `StreamlordException` instead.
+
+**The DSL refuses a second value for an attribute.** A second value for an attribute the element
+already has throws `IllegalStateException`, where it replaced the first: `dataSignals("a" to true)`
+then `dataSignals("b" to true)`. Write both in one call, `dataSignals("a" to true, "b" to true)`, or
+one signal a call with `dataSignals("a", "true")`. The editors warn of the same mistake in HTML as
+[`repeated-attribute`](/messages/#repeated-attribute).
+
+**`analyzeProject` reads HTML and templates too,** so a test over `src/main` can now fail on that
+HTML. Fix it, or hand the test `src/main/kotlin` alone.
+[Check the same in CI](/editors/#check-the-same-in-ci) shows the test.
+
+**A few analysis signatures changed.** `Issue` has no `link` parameter: drop it from the
+constructor. `Issue.code` is an `IssueCode`: compare with `IssueCode.KOTLIN_INTERPOLATION`.
+`ProjectIssue.file` is `ProjectIssue.path`, a `String`: write `File(it.path)`. A `when` over
+`SourceLanguage` needs a `SETTINGS` branch. An editor answers through `Source.valueAnswer` where it
+used `Source.valueFact`. Rebuild code compiled against `CallSite`. Java callers find `failures()`
+in `ProjectKt`. `attributesIndexes`, `expressionOptions`, `signalNameStrings`, `htmlStringAt` and
+`tokenizeAttributeName` are internal: use `datastarStrings` and `datastarName`.
+
 ## 0.23.0
 
 **A value is written where it stands.** `interpolate { """<a href="${+url}">${+title}</a>""" }`
