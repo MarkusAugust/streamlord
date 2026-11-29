@@ -246,7 +246,8 @@ All notable changes to Streamlord are recorded here. The format follows
   parameters, a type's `<` that never closes and a string that never closes each threw a stack
   overflow on the JVM, and the whole file got no answers. Thousands of unclosed annotations, and
   thousands of blank or comment lines after an operator, took seconds; they now take a fraction of
-  one.
+  one. A chain of thousands of `val`s in `interpolate { }`, each built on the one before, overflowed
+  the stack too, in IntelliJ and in VS Code (#395).
 
 - Declarations are read as Kotlin's parser reads them in more shapes, and the check of values written
   into markup follows:

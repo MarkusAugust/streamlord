@@ -2824,8 +2824,17 @@ internal fun Analyzer.markupLiterals(
     val result = resultIn(src.substring(body, braces.last)) ?: return emptySet()
     val out = HashSet<Int>()
     val seen = HashSet<Pair<Int, Int>>()
+    // The spans still to read, a work list rather than recursion: a chain of thousands of vals would overflow the stack.
+    val waiting = ArrayList<Pair<Int, Int>>()
 
     fun reach(
+        from: Int,
+        to: Int,
+    ) {
+        waiting += from to to
+    }
+
+    fun read(
         from: Int,
         to: Int,
     ) {
@@ -2889,6 +2898,7 @@ internal fun Analyzer.markupLiterals(
         }
     }
     reach(body + result.first, body + result.last + 1)
+    while (waiting.isNotEmpty()) waiting.removeAt(waiting.lastIndex).let { (from, to) -> read(from, to) }
     return out
 }
 

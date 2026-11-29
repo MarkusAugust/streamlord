@@ -79,4 +79,18 @@ class LongInputTest {
             assertGrowsLinearly("a chain of $link", 100, chain) { Analyzer().analyzeKotlin(it) }
         }
     }
+
+    @Test
+    fun `a long chain of vals in interpolate's block is read without overflowing the stack, in time that grows with it`() {
+        val chain = { n: Int ->
+            "// ${made++}\nimport io.github.markusaugust.streamlord.core.domain.*\nfun f(x: String) = interpolate {\n    val v0 = \"\"\n" +
+                (1..n).joinToString("") { "    val v$it = v${it - 1} + \"<i>${'$'}{+x}</i>\"\n" } + "    v$n\n}\n"
+        }
+        Analyzer().analyzeKotlin(chain(2_500))
+        // What the block gives is read in time that grows with the chain; the file is read untimed.
+        val analyzer = Analyzer()
+        assertGrowsLinearly("the literals a chain of vals gives", 100, { n: Int ->
+            chain(n).let { it to interpolateBlocks(it, fileFacts(it).code).single().braces }
+        }) { (src, braces) -> analyzer.markupLiterals(src, braces) }
+    }
 }
