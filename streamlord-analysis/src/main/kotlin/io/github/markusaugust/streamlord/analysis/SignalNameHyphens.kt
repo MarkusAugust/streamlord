@@ -212,7 +212,6 @@ private fun hyphenIssue(
                 "in an expression or a patch, so Streamlord refuses \"$written\" at runtime. $advice.",
         severity = Severity.ERROR,
         code = IssueCode.SIGNAL_NAME_HYPHEN,
-        link = Docs.CASING,
         fixes = if (plain) listOf(Fix("Change to $text", s.contentStart, s.contentEnd, text)) else emptyList(),
     )
 }

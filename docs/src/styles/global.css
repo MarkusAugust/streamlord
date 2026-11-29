@@ -278,3 +278,147 @@ body {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
+
+/*
+ * A frame as the service encoded it, wherever a page shows one: the front page, the live page,
+ * the wire panel under every article and the Run panels. The server writes them, so the rule is
+ * here rather than in a component. Wrapped, because one frame is one long line, and a page with a
+ * horizontal scrollbar drags every section sideways with it.
+ */
+.wire__frame {
+  margin: 0;
+  padding: var(--lt-spacing-3);
+  overflow-x: auto;
+  background: var(--lt-color-neutral-surface);
+  border-radius: var(--lt-spacing-1);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--lt-font-size-xs);
+  line-height: var(--lt-line-height-compact);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * The Run panels after a `run=` fence. :docs-samples writes them, and the service patches the
+ * output, so they live in markdown and their rules are here. See src/plugins/remark-run.mjs.
+ */
+.runnable {
+  display: grid;
+  gap: var(--lt-spacing-2);
+  margin-block: calc(-1 * var(--lt-spacing-2)) var(--lt-spacing-5);
+  padding: var(--lt-spacing-3);
+  border: 1px solid var(--lt-color-neutral-border-subtle);
+  border-radius: var(--lt-spacing-1);
+}
+.runnable__inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lt-spacing-2) var(--lt-spacing-3);
+}
+.runnable__field {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+.runnable__field .lt-input,
+.runnable__field .lt-select {
+  inline-size: 100%;
+  box-sizing: border-box;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.runnable__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lt-spacing-2) var(--lt-spacing-3);
+}
+.runnable__status {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+  font-size: var(--lt-font-size-xs);
+  color: var(--lt-color-neutral-text-subtle);
+  overflow-wrap: anywhere;
+}
+.runnable__status p {
+  margin: 0;
+}
+.runnable__out {
+  display: grid;
+  gap: var(--lt-spacing-2);
+  min-inline-size: 0;
+}
+.runnable__label {
+  margin: 0;
+  font-size: var(--lt-font-size-xs);
+  font-weight: var(--lt-font-weight-semibold);
+  color: var(--lt-color-neutral-text-subtle);
+}
+.runnable__rendered {
+  margin: 0;
+  padding: var(--lt-spacing-2) var(--lt-spacing-3);
+  background: var(--lt-color-neutral-surface);
+  border-radius: var(--lt-spacing-1);
+  overflow-wrap: anywhere;
+}
+.runnable__rendered > * {
+  margin-block: 0;
+}
+ul.runnable__rendered {
+  padding-inline-start: var(--lt-spacing-7);
+}
+/* A colour the reader picked is shown as large bold text, where 3:1 is enough to read it. */
+.runnable__rendered > p[style] {
+  font-size: 1.25rem;
+  font-weight: var(--lt-font-weight-bold);
+}
+.runnable__wire {
+  min-inline-size: 0;
+}
+.runnable__wire > summary {
+  cursor: pointer;
+  font-size: var(--lt-font-size-xs);
+  font-weight: var(--lt-font-weight-semibold);
+  color: var(--lt-color-neutral-text-subtle);
+}
+.runnable__wire > summary:focus-visible {
+  outline: var(--lt-focus-ring);
+  outline-offset: 2px;
+}
+/* A details element lays out no gap, so each frame keeps its own distance from what is above it. */
+.runnable__wire .wire__frame {
+  margin-block-start: var(--lt-spacing-2);
+}
+.runnable__refused {
+  display: grid;
+  gap: var(--lt-spacing-1);
+  padding: var(--lt-spacing-2) var(--lt-spacing-3);
+  background: var(--lt-color-danger-surface);
+  border-inline-start: 3px solid var(--lt-color-danger-border-strong);
+  border-radius: var(--lt-spacing-1);
+  color: var(--lt-color-danger-text-strong);
+  overflow-wrap: anywhere;
+}
+.runnable__refused p {
+  margin: 0;
+}
+.runnable__refused .runnable__label {
+  color: var(--lt-color-danger-text);
+}
+/* The modes' wall: two courses and the stone, and whatever the patch set down, marked. */
+.runnable__wall {
+  display: grid;
+  gap: var(--lt-spacing-1);
+}
+.runnable__wall p {
+  margin: 0;
+  padding: var(--lt-spacing-1) var(--lt-spacing-3);
+  border: 1px solid var(--lt-color-neutral-border-subtle);
+  border-radius: var(--lt-spacing-1);
+}
+.runnable__wall .runnable__stone {
+  border-color: var(--lt-color-accent-border-strong);
+}
+.runnable__wall p:not([class]) {
+  border: 1px dashed var(--lt-color-success-border-strong);
+  background: var(--lt-color-success-surface);
+  color: var(--lt-color-success-text-strong);
+}

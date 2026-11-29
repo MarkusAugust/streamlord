@@ -2,6 +2,12 @@
 
 All notable changes to the Streamlord extension are recorded here.
 
+## Unreleased
+
+- Every message's link opens its entry on the Editor messages page of the documentation,
+  `https://streamlord.sobernetics.no/messages/#unsafe-interpolation` for `unsafe-interpolation`, where it opened
+  a page of Datastar's reference, Streamlord's strings page, or nothing. The code beside a message in the Problems panel is the link.
+
 ## 0.18.0
 
 - A Kotlin value is written into an HTML string where it stands and marked with `+` in the block of

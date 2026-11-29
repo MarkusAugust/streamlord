@@ -769,7 +769,6 @@ public class MarkupValidator(
                                     "and silently ignores the rest.",
                             severity = Severity.WARNING,
                             code = IssueCode.MISSING_ID,
-                            link = Docs.SSE,
                             fixes = listOf(Fix("Add id=\"${tag.name}\"", afterName, afterName, " id=\"${tag.name}\"")),
                         )
                 }
@@ -944,7 +943,6 @@ public class MarkupValidator(
                         message = "$message Did you mean $prefix${meant.name}?",
                         severity = if (sure) Severity.WARNING else Severity.HINT,
                         code = IssueCode.UNKNOWN_ATTRIBUTE,
-                        link = Docs.attribute(meant),
                         fixes = listOf(Fix("Change to $prefix${meant.name}", attr.nameStart, baseEnd, "$prefix${meant.name}")),
                     )
                 }
@@ -981,7 +979,6 @@ public class MarkupValidator(
                                     },
                             severity = Severity.WARNING,
                             code = IssueCode.UNKNOWN_ATTRIBUTE,
-                            link = Docs.attribute(if (init) "init" else keyedSpec.name),
                             fixes = listOf(Fix("Change to $fixed", attr.nameStart, baseEnd, fixed)),
                         )
                     continue
@@ -993,7 +990,6 @@ public class MarkupValidator(
                 }
                 continue
             }
-            val link = Docs.attribute(spec)
             if (parsed.key == "" && !templated) {
                 // data-indicator: the client splits the key off at a colon with something after it, so it
                 // looks up an attribute named indicator:, finds none and leaves the element alone.
@@ -1007,7 +1003,6 @@ public class MarkupValidator(
                                 "and does nothing with it. " + emptyKeyAdvice(spec, prefix, !attr.value.isNullOrEmpty(), cut),
                         severity = Severity.WARNING,
                         code = IssueCode.UNKNOWN_ATTRIBUTE,
-                        link = link,
                         // Only where the attribute runs without the colon: data-text with no value raises ValueRequired.
                         fixes =
                             if (spec.keyRequired || emptyKeyNeeds(spec, !attr.value.isNullOrEmpty(), cut) != null) {
@@ -1026,7 +1021,6 @@ public class MarkupValidator(
                         "$prefix${spec.name} is a Datastar Pro attribute; it needs the Pro bundle.",
                         Severity.HINT,
                         IssueCode.PRO_ATTRIBUTE,
-                        link,
                     )
             }
             if (spec.keyRequired && parsed.key.isNullOrEmpty() && !templated) {
@@ -1037,7 +1031,6 @@ public class MarkupValidator(
                         "$prefix${spec.name} needs a key, e.g. ${spec.forms.firstOrNull() ?: ""}.",
                         Severity.ERROR,
                         IssueCode.MISSING_KEY,
-                        link,
                     )
             }
             if (!spec.keyed && parsed.key != null && parsed.key !in spec.keys && !templated) {
@@ -1048,7 +1041,6 @@ public class MarkupValidator(
                         "$prefix${spec.name} does not take a key.",
                         Severity.ERROR,
                         IssueCode.UNEXPECTED_KEY,
-                        link,
                     )
             }
             if (parsed.key != null && !templated) issues += validateKeyCase(attr, parsed, spec, prefix, tag.name)
@@ -1065,7 +1057,6 @@ public class MarkupValidator(
                         "$prefix${spec.name} needs a value; without one Datastar raises ValueRequired.",
                         Severity.ERROR,
                         IssueCode.MISSING_VALUE,
-                        link,
                     )
             }
             if (spec.requires == Requires.EXCLUSIVE && hasKey == hasValue) {
@@ -1080,7 +1071,6 @@ public class MarkupValidator(
                         },
                         Severity.ERROR,
                         if (hasKey) IssueCode.KEY_AND_VALUE else IssueCode.MISSING_KEY_OR_VALUE,
-                        link,
                     )
             }
             if (spec.onlyOn != null && tag.name !in spec.onlyOn) {
@@ -1091,7 +1081,6 @@ public class MarkupValidator(
                         "$prefix${spec.name} only works on <${spec.onlyOn.joinToString(">, <")}>.",
                         Severity.WARNING,
                         IssueCode.WRONG_ELEMENT,
-                        link,
                     )
             }
             // The client reads the nonce off <html> as it loads and throws for an empty one (csp.ts:9-16);
@@ -1099,7 +1088,7 @@ public class MarkupValidator(
             if (spec.name == "nonce" && tag.name == "html" && !templated) {
                 val raw = attr.value.orEmpty()
                 if (raw.isEmpty()) {
-                    issues += Issue(attr.nameStart, nameEnd, CspNonce.problem("")!!, Severity.ERROR, IssueCode.MISSING_NONCE, link)
+                    issues += Issue(attr.nameStart, nameEnd, CspNonce.problem("")!!, Severity.ERROR, IssueCode.MISSING_NONCE)
                 } else if (!hasTemplateSyntax(raw) && decodeEntities(raw).text.none { it in "\$@{}[]<%#" }) {
                     // No base64 value holds one of these, so a value with one is a template's: `$nonce` in Velocity,
                     // `@nonce` in Razor or Twirl, `{nonce}` in Svelte.
@@ -1111,7 +1100,6 @@ public class MarkupValidator(
                                 "$problem. A browser ignores such a nonce in the policy and blocks what it would allow.",
                                 Severity.WARNING,
                                 IssueCode.INVALID_NONCE,
-                                link,
                             )
                     }
                 }
@@ -1144,7 +1132,6 @@ public class MarkupValidator(
                                         "A modifier's arguments follow a dot: __$dotted.",
                                 severity = Severity.WARNING,
                                 code = IssueCode.UNKNOWN_MODIFIER,
-                                link = link,
                                 fixes = listOf(Fix("Change to __$dotted", mstart, mstart + mod.name.length, dotted)),
                             )
                         continue
@@ -1159,7 +1146,6 @@ public class MarkupValidator(
                                     (near?.let { " Did you mean __$it?" } ?: ""),
                             severity = Severity.WARNING,
                             code = IssueCode.UNKNOWN_MODIFIER,
-                            link = link,
                             fixes =
                                 if (near !=
                                     null
@@ -1182,7 +1168,6 @@ public class MarkupValidator(
                                 "Datastar reads only the last __${mod.name}, __${last.text}, and ignores this one.",
                                 Severity.WARNING,
                                 IssueCode.MODIFIER_ARGS,
-                                link,
                             )
                     }
                     continue
@@ -1190,13 +1175,13 @@ public class MarkupValidator(
                 // What a Pro plugin reads of a modifier its reference does not list is not known here.
                 if (spec.pro && !mspec.listed) continue
                 val present = parsed.modifiers.filter { it !== mod }.map { it.name }
-                issues += validateModifierArgs(mspec, mod.args, mstart, mend, spec, present, listensFor).map { it.copy(link = link) }
+                issues += validateModifierArgs(mspec, mod.args, mstart, mend, spec, present, listensFor)
             }
             val value = attr.value
             // An empty value is no value to the client, which raises ValueRequired where one is
             // needed and otherwise runs nothing: an empty expression, as a blank one is.
             if (value == "" && spec.valueKind == ValueKind.EXPRESSION && spec.requires != Requires.VALUE) {
-                issues += Issue(attr.nameStart, nameEnd, "Empty Datastar expression.", Severity.WARNING, IssueCode.EMPTY_EXPRESSION, link)
+                issues += Issue(attr.nameStart, nameEnd, "Empty Datastar expression.", Severity.WARNING, IssueCode.EMPTY_EXPRESSION)
             }
             // The value as the checks judge it, the file's engine's own syntax masked; null where it waits for rendering.
             val masked = value?.let { judgedValue(it, engine) }
@@ -1333,7 +1318,6 @@ public class MarkupValidator(
                 "${prefix}on-signal-patch-filter does nothing without ${prefix}on-signal-patch on the same element, which reads it.",
                 Severity.WARNING,
                 IssueCode.WRONG_ELEMENT,
-                Docs.attribute("on-signal-patch-filter"),
             ),
         )
     }
@@ -1401,7 +1385,6 @@ public class MarkupValidator(
                     "before the indicator exists, so the signal stays false. Put ${prefix}indicator first.",
                 Severity.WARNING,
                 IssueCode.INDICATOR_ORDER,
-                Docs.attribute("indicator"),
                 listOfNotNull(fix),
             ),
         )
@@ -1451,7 +1434,6 @@ public class MarkupValidator(
                     "Put it on the element whose attribute calls " + backendActions.joinToString(", ") { "@$it" } + ".",
                 Severity.WARNING,
                 IssueCode.INDICATOR_WITHOUT_ACTION,
-                Docs.attribute("indicator"),
             ),
         )
     }
@@ -1483,7 +1465,6 @@ public class MarkupValidator(
                         "A modifier follows two underscores: $prefix${spec.name}:$fixed.",
                 severity = Severity.ERROR,
                 code = IssueCode.UNKNOWN_MODIFIER,
-                link = Docs.attribute(spec),
                 fixes = listOf(Fix("Change to $fixed", keyStart, keyStart + key.length, fixed)),
             ),
         )
@@ -1506,7 +1487,6 @@ public class MarkupValidator(
         if (keyKind(spec) != KeyKind.SIGNAL) return emptyList()
         val out = ArrayList<Issue>()
         val name = prefix + spec.name
-        val link = Docs.attribute(spec)
         val colon = attr.name.indexOf(':')
         // data-signals:__proto__ has no key to the client: the `__` starts the modifiers, and no plugin is named `signals:`.
         if (!parsed.key.isNullOrEmpty() && colon >= 0 && !cut) {
@@ -1526,7 +1506,6 @@ public class MarkupValidator(
                         "Datastar's client reads this key as the signal $held, which ${path ?: reach}.",
                         if (path != null) Severity.ERROR else Severity.WARNING,
                         IssueCode.SIGNAL_NAME,
-                        link,
                     )
             }
         }
@@ -1542,7 +1521,6 @@ public class MarkupValidator(
                     "$name declares a signal named by spaces alone, which no expression can read.",
                     Severity.ERROR,
                     IssueCode.SIGNAL_NAME,
-                    link,
                 )
         }
         if (value == null || value.isBlank() || hasTemplateSyntax(value)) return out
@@ -1572,7 +1550,6 @@ public class MarkupValidator(
                         "$name declares the signal $held, as written, which ${path ?: reach}.",
                         if (path != null) Severity.ERROR else Severity.WARNING,
                         IssueCode.SIGNAL_NAME,
-                        link,
                         fixes,
                     )
             }
@@ -1594,7 +1571,6 @@ public class MarkupValidator(
                                 "In an object literal __proto__ sets the object's prototype, so Datastar gets no signal from it.",
                                 Severity.WARNING,
                                 IssueCode.SIGNAL_NAME,
-                                link,
                             )
                     }
 
@@ -1607,7 +1583,6 @@ public class MarkupValidator(
                                     "the object under it into the built-in one and sends the page's signals without it.",
                                 Severity.ERROR,
                                 IssueCode.SIGNAL_NAME,
-                                link,
                             )
                     }
 
@@ -1621,7 +1596,6 @@ public class MarkupValidator(
                                     "This declares the signal ${parts.joinToString(".")}, as written, which $it.",
                                     Severity.WARNING,
                                     IssueCode.SIGNAL_NAME,
-                                    link,
                                 )
                         }
                     }
@@ -1646,7 +1620,6 @@ public class MarkupValidator(
         val text = decoded.text
         val open = text.indexOf('{')
         val name = "${prefix}computed"
-        val link = Docs.attribute("computed")
 
         fun source(
             from: Int,
@@ -1663,7 +1636,6 @@ public class MarkupValidator(
                         "from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: $name:total.",
                     Severity.WARNING,
                     IssueCode.COMPUTED_VALUE,
-                    link,
                 ),
             )
         }
@@ -1679,7 +1651,6 @@ public class MarkupValidator(
                     "Datastar raises ComputedExpectedFunction for ${it.key}.",
                 Severity.ERROR,
                 IssueCode.COMPUTED_VALUE,
-                link,
             )
         }
     }
@@ -1698,7 +1669,6 @@ public class MarkupValidator(
         val decoded = decodeEntities(value)
         val text = decoded.text
         val name = prefix + spec.name
-        val link = Docs.attribute(spec)
 
         fun source(
             from: Int,
@@ -1711,7 +1681,7 @@ public class MarkupValidator(
             val err = parsed.error
             if (err != null) {
                 val (start, end) = source(err.pos, err.raisedAt)
-                return listOf(Issue(start, end, "Datastar filter: ${err.message}", Severity.ERROR, IssueCode.EXPRESSION_SYNTAX, link))
+                return listOf(Issue(start, end, "Datastar filter: ${err.message}", Severity.ERROR, IssueCode.EXPRESSION_SYNTAX))
             }
             val regions = jsRegions(text)
             for (m in FILTER_SIGNAL.findAll(text)) {
@@ -1730,14 +1700,13 @@ public class MarkupValidator(
                         "Datastar evaluates the value of $name without signals, so ${m.value} is a JavaScript variable here, which does not exist.",
                         Severity.WARNING,
                         IssueCode.SIGNAL_NOT_READ,
-                        link,
                     )
             }
         }
         // The free plugins hand the value to filtered, as a backend action its filterSignals; Pro's are not read here.
         if (!spec.pro) {
             out +=
-                filterValueIssues(catalog, text, parsed, ::source, name, link)
+                filterValueIssues(catalog, text, parsed, ::source, name)
         }
         val filter =
             parsed.nodes
@@ -1745,7 +1714,7 @@ public class MarkupValidator(
                 ?.takeIf { it.type == JsKind.OBJECT }
                 ?.items
                 .orEmpty()
-        for (issue in filterPatternIssues(text, filter, { it }, json, link)) {
+        for (issue in filterPatternIssues(text, filter, { it }, json)) {
             val (start, end) = source(issue.start, issue.end)
             out +=
                 issue.copy(
@@ -1794,7 +1763,7 @@ public class MarkupValidator(
             message: String,
             fix: Fix?,
             severity: Severity = Severity.WARNING,
-        ) = listOf(Issue(keyStart, keyStart + key.length, message, severity, IssueCode.KEY_CASE, Docs.attribute(spec), listOfNotNull(fix)))
+        ) = listOf(Issue(keyStart, keyStart + key.length, message, severity, IssueCode.KEY_CASE, listOfNotNull(fix)))
 
         fun changeTo(written: String) = Fix("Change to $written", keyStart, keyStart + key.length, written)
 
@@ -1849,7 +1818,6 @@ public class MarkupValidator(
                             "$noKey Write it in one case.",
                     severity = Severity.WARNING,
                     code = IssueCode.KEY_CASE,
-                    link = Docs.attribute(spec),
                 ),
             )
         }
@@ -1884,7 +1852,6 @@ public class MarkupValidator(
                     )}",
                     severity = Severity.WARNING,
                     code = IssueCode.KEY_CASE,
-                    link = Docs.attribute(spec),
                     fixes = fixes,
                 ),
             )
@@ -1898,7 +1865,6 @@ public class MarkupValidator(
                         "Write $name:$fixed$keep: keys are kebab-case$camelNote.",
                 severity = Severity.WARNING,
                 code = IssueCode.KEY_CASE,
-                link = Docs.attribute(spec),
                 fixes = listOf(Fix("Change to $fixed", keyStart, keyStart + key.length, fixed)),
             ),
         )

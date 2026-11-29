@@ -1,5 +1,5 @@
 {"what":"file","language":"kotlin"}
-{"what":"diagnostic","code":"unknown-action","link":"https://data-star.dev/reference/actions","message":"Unknown action @GET. Did you mean @get?","range":"1:47-1:51","severity":"Warning","source":"streamlord"}
+{"what":"diagnostic","code":"unknown-action","link":"https://streamlord.sobernetics.no/messages/#unknown-action","message":"Unknown action @GET. Did you mean @get?","range":"1:47-1:51","severity":"Warning","source":"streamlord"}
 {"what":"action","at":"1:1-2:1","n":0,"after":"val x = \"\"\"<button class=\"btn\" data-on:click=\"@get('/x')\">go</button>\"\"\"\n","edits":[{"file":"drawn/kotlin/unknown-action-1.kt","range":"1:47-1:51","text":"@get"}],"kind":"quickfix","preferred":true,"title":"Change to @get"}
 {"what":"action","at":"1:47-1:51","n":0,"after":"val x = \"\"\"<button class=\"btn\" data-on:click=\"@get('/x')\">go</button>\"\"\"\n","edits":[{"file":"drawn/kotlin/unknown-action-1.kt","range":"1:47-1:51","text":"@get"}],"kind":"quickfix","preferred":true,"title":"Change to @get"}
 {"what":"hover","at":"1:32-1:45","answers":[{"contents":[{"value":"5204ed61fb46"}],"range":"1:32-1:45"}]}

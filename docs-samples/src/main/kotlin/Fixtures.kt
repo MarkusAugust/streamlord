@@ -24,6 +24,12 @@ object repository {
     fun search(query: String): List<Hit> = listOf(Hit("A head on the wall", "/heads/1")).filter { query.isNotEmpty() }
 }
 
+/** Stands for your own session store: asked again each time a stream checks access. */
+@Suppress("ktlint:standard:class-naming") // read as a value in the samples
+object sessions {
+    fun isValid(token: String?): Boolean = token != null
+}
+
 /** A stream of numbers, for the pages that show a long-lived response. */
 val ticks: kotlinx.coroutines.flow.Flow<Int> = kotlinx.coroutines.flow.flowOf(1, 2, 3)
 
@@ -80,17 +86,3 @@ fun orderTable(
     """<table id="orders"><caption>Page $page</caption>""" +
         rows.joinToString("") { "<tr><td>${it.id}</td><td>${it.who}</td><td>${it.what}</td></tr>" } +
         "</table>"
-
-/** The orders behind the loading-indicators page: a page at a time, in a sort and a size. */
-@Suppress("ktlint:standard:class-naming") // read as a value in the samples
-object orderBook {
-    private val all = listOf(Order(1001, "Gorvek", "three swords"), Order(1002, "Hask & sons", "a <shield>"), Order(1003, "Brann", "rope"))
-
-    fun page(
-        page: Int,
-        sort: String,
-        size: Int,
-    ): List<Order> = (if (sort == "who") all.sortedBy { it.who } else all).drop((page - 1) * size).take(size)
-
-    fun lastPage(size: Int): Int = maxOf(1, (all.size + size - 1) / size)
-}

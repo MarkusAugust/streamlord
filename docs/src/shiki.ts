@@ -5,8 +5,8 @@
  * same rules as every markdown fence. One definition, two callers.
  */
 import type { ShikiTransformer, ThemeRegistration } from "shiki"
-import lightPlus from "shiki/themes/light-plus.mjs"
-import tokyoNight from "shiki/themes/tokyo-night.mjs"
+import catppuccinLatte from "shiki/themes/catppuccin-latte.mjs"
+import catppuccinMocha from "shiki/themes/catppuccin-mocha.mjs"
 
 import {
   DARK_RULES,
@@ -66,12 +66,8 @@ const datastarLangs = [
 /**
  * A bundled theme with the Streamlord rules appended.
  *
- * Tokyo Night rather than Dark+ for the dark side. Measured on a real Kotlin block, every
- * bundled theme leaves 53 to 56% of the characters in its default foreground, because readable
- * code is mostly monochrome. A theme cannot make Kotlin colourful, since Shiki has the
- * TextMate grammar and not the language server's semantic tokens. What a theme does change
- * is the ground it sits on, and #1a1b26 carries the blue-black of the rest of this site
- * where #1E1E1E is the most neutral grey there is.
+ * Catppuccin Latte and Mocha: one pair, so code reads the same in both modes, and neither paints
+ * HTML red. Mocha's blue-black ground matches the rest of this site.
  *
  * Only the concepts Datastar adds get a rule. Everything that is ordinary
  * Kotlin or HTML keeps the theme's own colours, which is why a reader who uses
@@ -102,9 +98,22 @@ const withStreamlordRules = (
     : { ...base, settings: [...own, ...rules] }
 }
 
+// On the site an attribute name is one name, coloured as the theme colours `id`: the editor's
+// split of `data-bind:title` into prefix, plugin and key helps while typing and is noise to a
+// reader. The colours inside a value stay.
+const inValues = (rules: Rule[]): Rule[] =>
+  rules.filter(
+    (rule) =>
+      !rule.scope.some((scope) =>
+        /attribute-name\.datastar|modifier|separator\.(key|argument)\.datastar/.test(
+          scope,
+        ),
+      ),
+  )
+
 export const shikiThemes = {
-  light: withStreamlordRules(lightPlus, LIGHT_RULES),
-  dark: withStreamlordRules(tokyoNight, DARK_RULES),
+  light: withStreamlordRules(catppuccinLatte, inValues(LIGHT_RULES)),
+  dark: withStreamlordRules(catppuccinMocha, inValues(DARK_RULES)),
 }
 
 /**

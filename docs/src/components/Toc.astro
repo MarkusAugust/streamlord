@@ -3,16 +3,35 @@ import type { MarkdownHeading } from "astro"
 
 interface Props {
   headings: MarkdownHeading[]
+  /** The collapsed list for narrow screens, placed at the top of the content. */
+  compact?: boolean
 }
 
 // Only h2 and h3. An article that needs four levels needs an editor, not a
 // deeper table of contents.
-const { headings } = Astro.props
+const { headings, compact = false } = Astro.props
 const entries = headings.filter((h) => h.depth === 2 || h.depth === 3)
 ---
 
 {
-  entries.length > 0 && (
+  entries.length > 0 && compact && (
+    <details class="toc-compact">
+      <summary class="toc-compact__summary">On this page</summary>
+      <ul class="toc-compact__list">
+        {entries.map((heading) => (
+          <li data-depth={heading.depth}>
+            <a class="toc-compact__link" href={`#${heading.slug}`}>
+              {heading.text}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
+{
+  entries.length > 0 && !compact && (
     <nav class="toc" aria-labelledby="toc-title">
       <h2 class="toc__title" id="toc-title">
         On this page
@@ -82,6 +101,42 @@ const entries = headings.filter((h) => h.depth === 2 || h.depth === 3)
     .toc {
       display: none;
     }
+  }
+
+  /* Where the sticky list is gone, the same headings fold up at the top of the page. No script. */
+  .toc-compact {
+    display: none;
+    margin-block: var(--lt-spacing-4);
+    border: 1px solid var(--lt-color-neutral-border-subtle);
+    border-radius: var(--lt-radius-m, 0.5rem);
+    padding: var(--lt-spacing-2) var(--lt-spacing-4);
+  }
+  @media (max-width: 75rem) {
+    .toc-compact {
+      display: block;
+    }
+  }
+  .toc-compact__summary {
+    cursor: pointer;
+    font-size: var(--lt-font-size-s);
+    font-weight: var(--lt-font-weight-semibold);
+    color: var(--lt-color-neutral-text-strong);
+  }
+  .toc-compact__list {
+    margin: var(--lt-spacing-2) 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: var(--lt-spacing-1);
+  }
+  .toc-compact__list li[data-depth="3"] {
+    padding-inline-start: var(--lt-spacing-4);
+  }
+  .toc-compact__link {
+    display: block;
+    padding: var(--lt-spacing-1) 0;
+    font-size: var(--lt-font-size-s);
+    text-decoration: none;
   }
 </style>
 

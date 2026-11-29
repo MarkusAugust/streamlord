@@ -93,9 +93,8 @@ public val HttpServletRequest.cspNonce: String
  * }
  * ```
  *
- * Streamlord ships the three lines rather than the filter because a `WebFilter` returns a
- * `Mono`, and Reactor is the one thing this module would then have to compile against. The
- * filter is yours; both ends of the nonce are still written from one variable here.
+ * Streamlord ships the three lines rather than the filter. The filter is yours; both ends of the
+ * nonce are still written from one variable here.
  *
  * @param nonce Where a nonce comes from. Defaults to 16 random bytes from `SecureRandom`,
  *   base64 encoded.

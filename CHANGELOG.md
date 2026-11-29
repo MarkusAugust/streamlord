@@ -62,8 +62,19 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis
 
-- An issue on a Kotlin value in an HTML string links to Streamlord's page on strings at its own
-  domain, `https://streamlord.sobernetics.no/strings/`, where it linked to the host behind it.
+- Every issue links to its own entry on the new Editor messages page of the documentation,
+  `https://streamlord.sobernetics.no/messages/#unsafe-interpolation` for the code
+  `unsafe-interpolation`, where it linked to a Datastar reference page, to the strings page, or to
+  nothing. The page holds one entry for each code, with what it means, its severities, a wrong and
+  a right example and the quick fix, and a test fails when a code has no entry. The editors show
+  the link as before: VS Code on the code, IntelliJ at the end of the message. An issue's link is
+  the entry of its code, and the Datastar reference is linked from the entry.
+- **Breaking:** `Issue` has no `link` constructor parameter: `link` is a property the code decides,
+  the entry of the code on the messages page. `Issue(start, end, message, severity, code, link,
+  fixes)` is now `Issue(start, end, message, severity, code, fixes)`, `copy(link = ...)` is gone,
+  `component6()` is the fixes where it was the link, and `link` is a `String`, not a `String?`,
+  and no longer part of `equals`, `hashCode` or `toString`. It breaks both
+  source and binary compatibility.
 - A literal in a `Trusted(...)` marked in `interpolate { }`, alone, as a branch of a marked `if`,
   or handed to the placeholder form whose `Html` is marked, is read as the block's markup, as one
   in a `Trusted` written unmarked is: `${+name}` in it is no longer hinted, and a value Kotlin
@@ -554,7 +565,7 @@ Nothing breaks: the placeholder form of `interpolate` and `failures()` are as th
   without `+` in the block of `interpolate`, a template in its format, a `String` in an HTML string
   that is not `interpolate`'s, and a bare dollar in a `data-*` expression of one. `failures()` is as
   it was, and `ProjectIssue.failsStrict` says it of one issue.
-  See [The analysis](https://streamlord.sobernetics.no/analysis/#a-test-over-your-own-sources).
+  See [The analysis](https://streamlord.sobernetics.no/analysis/#fail-on-a-value-written-without-its-mark).
 
 ### Editors
 
@@ -643,7 +654,7 @@ now requires Trusted Types. Several signatures changed: read Breaking changes fi
   `CspNonce.TRUSTED_TYPES_POLICY`. Other code that writes into the DOM as markup or a script is
   refused, and so is a patch with an inline `on*` attribute or a `<script src>`. A page that needs
   either, or a library that creates a policy of its own, sets its own policy.
-  See [the policy is yours](https://streamlord.sobernetics.no/security/#the-policy-is-yours).
+  See [the policy is yours](https://streamlord.sobernetics.no/security-in-depth/#the-policy-without-trusted-types).
 - `ElementsResponse`, `respondElements` (Ktor), `datastarElements` (Spring), `elementsResponse`
   (streamlord-html), `PatchElements.remove` and `removeElements` take `viewTransitionSelector` after
   `useViewTransition`. Name the arguments that follow it (`eventId` and `retry` of a removal, the

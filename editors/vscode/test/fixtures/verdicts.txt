@@ -15702,7 +15702,7 @@ signal-kebab 11-29 warning: Datastar reads $form.first-name-x as one signal name
   fix "Write $form.first - name - x" 11-29 "$form.first - name - x"
 signal-kebab 42-50 warning: Datastar reads $count-1 as one signal named count-1, not as $count minus 1. For a subtraction write $count - 1, with spaces.
   fix "Write $count - 1" 42-50 "$count - 1"
-== fixes.json: diagnostics linked to the reference
+== fixes.json: diagnostics linked to their entries in the editor messages
 unknown-action 13-18 warning: Unknown action @Post. Did you mean @post?
   fix "Change to @post" 13-18 "@post"
 unknown-attribute 52-65 warning: Unknown Datastar attribute data-signal. Did you mean data-signals?
@@ -15742,7 +15742,7 @@ unescaped-interpolation 68-73 warning: Kotlin writes $${b} into the HTML as it i
     edit 0-0 "import io.github.markusaugust.streamlord.core.domain.interpolate\n\n"
   fix "Mark $${b} as markup" 68-73 "$${Trusted(b)}" (not preferred)
     edit 0-0 "import io.github.markusaugust.streamlord.core.domain.Trusted\n\n"
-== fixes.json: a plain value linked to Streamlord's page on HTML strings, a Datastar expression to Datastar's guide
+== fixes.json: a plain value and a Datastar expression, each linked to its entry in the editor messages
 kotlin-interpolation 75-81 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
   fix "Use signal(\"count\")" 74-82 "signal(\"count\")"
     edit 0-0 "import io.github.markusaugust.streamlord.html.signal\n\n"
