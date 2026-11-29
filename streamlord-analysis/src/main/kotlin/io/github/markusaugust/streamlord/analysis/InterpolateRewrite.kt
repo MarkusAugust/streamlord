@@ -694,8 +694,8 @@ private fun fileHeaderEnd(
             // Kotlin reads `@file:` before a modifier on a line below, `@file:\n\nprivate fun`, as an annotation of that name,
             // but it is one being typed: it ends past its colon, as one past which no annotation is read does.
             val past = annotationEnd(src, code, types, k)
-            // Read in the code alone: a comment between the colon and the name is no part of it.
-            val written = (k + 6 until past).map { if (code[it]) src[it] else ' ' }
+            // Read in the code alone, a comment's line breaks kept: a comment between the colon and the name is no part of it.
+            val written = (k + 6 until past).map { if (code[it] || src[it] == '\n') src[it] else ' ' }
             val name = written.joinToString("").substringBefore('(').trimEnd()
             k = if (past > k && (name.trim() !in MODIFIER_WORDS || '\n' !in name)) past else k + 6
             end = k

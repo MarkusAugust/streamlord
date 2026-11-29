@@ -87,11 +87,19 @@ class AnnotationEndTest {
 
     @Test
     fun `an @file target being typed above a comment and a modifier leaves the modifier's declaration whole`() {
-        for (header in listOf("@file:\n// c\nprivate", "@file:/* c */\nprivate")) {
+        for (header in listOf(
+            "@file:\n// c\nprivate",
+            "@file:/* c */\nprivate",
+            "@file:/* c\n */private",
+            "@file:/** c\n */ private",
+            "@file:/* a\n/* b */ c */private",
+            "@file:/* (\n */internal",
+        )) {
             val src = "$header fun f(s: String) = \"<p>\$s</p>\"\n"
             val fix = Analyzer().analyzeKotlin(src).flatMap { it.fixes }.first { it.title.startsWith("Mark the values") }
             val applied = fix.apply(src)
-            assertTrue("private fun f(" in applied && applied.indexOf("import") < applied.indexOf("private"), applied)
+            val word = header.substringAfterLast('/').trim()
+            assertTrue("$word fun f(" in applied && applied.indexOf("import") < applied.indexOf(word), applied)
         }
     }
 
