@@ -315,13 +315,19 @@ private fun branchGoesOn(
     code: String,
     from: Int,
     at: Int,
-): Boolean {
+): Boolean = goesOn(code.substring(from, at).trim(), past(code, at))
+
+/** The code past the line break at [at], from its first character that is not blank, as much as [goesOn] reads. */
+internal fun past(
+    code: String,
+    at: Int,
+): String {
     var next = at + 1
     while (next < code.length && code[next].isWhitespace()) next++
-    return goesOn(code.substring(from, at).trim(), code.substring(next, minOf(code.length, next + LOOK_PAST)))
+    return code.substring(next, minOf(code.length, next + LOOK_PAST))
 }
 
-/** How much of the code past a line break [branchGoesOn] reads: enough for an operator or `else ->`. */
+/** How much of the code past a line break [past] gives: enough for an operator or `else ->`. */
 private const val LOOK_PAST = 80
 
 /**

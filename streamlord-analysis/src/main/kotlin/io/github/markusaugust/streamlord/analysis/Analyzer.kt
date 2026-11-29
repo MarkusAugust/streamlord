@@ -627,7 +627,9 @@ public class Analyzer(
             val trusted = facts.trustedAt(s.start)
             val html = innermost?.let { b -> htmls.firstOrNull { it.block === b && it.holds(trusted) } }
             val block = innermost?.takeUnless { html == null && inMarkedValue(src, lex.strings, s, it.braces, trusted) }
-            if (block != null && (isHtmlString(src, s) || '<' in whole.text || whole.interpolations.any { markedValue(it) != null })) {
+            // A `val` no use takes into the block's markup is a string as anywhere else, its marks aside.
+            val markup = block != null && (isHtmlString(src, s) || '<' in whole.text) && !facts.offMarkup(s.start, block.braces)
+            if (block != null && (markup || whole.interpolations.any { markedValue(it) != null })) {
                 // The literal of the chain an offset is written in; a list joined with literals is one string, read whole.
                 fun literalOf(at: Int) = whole.literals.firstOrNull { at in it.start until it.end && joinedAround(it) == null } ?: first
                 // A quote of the Html's own markup may end the attribute it lands in and put its mark in element text.

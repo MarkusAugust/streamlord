@@ -71,12 +71,25 @@ class TrustedLiteralTest {
     }
 
     @Test
-    fun `a value in a val of interpolate's block is told that a mark is right only where the string goes into the markup`() {
-        // Whether the string goes to the markup or to a log only its uses tell, which the text cannot follow: the value is
-        // warned of as before, the advice says where a mark belongs, and the fix is not preferred.
+    fun `a val of interpolate's block whose value goes only to a log is no markup`() {
+        // What the block gives is its markup: a string no use of which writes into it is not read as HTML, nor judged.
         val log =
             imports +
                 "fun page(x: String) = interpolate {\n    val err = \"warn: <b>\$x</b>\"\n    log.warn(err)\n    \"<p>\${+x}</p>\"\n}\n"
+        assertTrue(!html(log, "\"warn: "), log)
+        assertEquals(emptyList(), issues(log).filter { log.substring(it.start, it.end) == "\$x" })
+        val comparison =
+            imports + "fun page(x: String) = interpolate {\n    val c = \"\\\$a<b\"\n    log.warn(c)\n    \"<p>\${+x}</p>\"\n}\n"
+        assertTrue(!html(comparison, "\"\\\$a<b"), comparison)
+    }
+
+    @Test
+    fun `a value in a val of interpolate's block is told that a mark is right only where the string goes into the markup`() {
+        // A string that goes to a log and to the markup: the value is warned of, the advice says where a mark belongs, and
+        // the fix is not preferred.
+        val log =
+            imports +
+                "fun page(x: String) = interpolate {\n    val err = \"warn: <b>\$x</b>\"\n    log.warn(err)\n    \"<p>\$err</p>\"\n}\n"
         val told = issues(log).single { log.substring(it.start, it.end) == "\$x" }
         assertEquals(IssueCode.INTERPOLATE_TEMPLATE, told.code)
         assertTrue(told.message.contains("where it goes elsewhere, a log, it is no markup, and a + would be written there"), told.message)
@@ -110,6 +123,10 @@ class TrustedLiteralTest {
                     "            val r = \"Hi <li>\$x</li>\"\n            return r\n        }\n        \"<ul>\${row(x)}</ul>\"\n    }",
                 // A val passed to a call that is no statement of its own, but a value.
                 "    return interpolate {\n        val part = \"Hi <b>\$x</b>\"\n        \"<p>\${wrap(part)}</p>\"\n    }",
+                // A val written into what the block gives by a call that changes it, or through another val.
+                "    return interpolate {\n        val sb = StringBuilder()\n        val part = \"Hi <b>\$x</b>\"\n" +
+                    "        sb.append(part)\n        \"<p>\$sb</p>\"\n    }",
+                "    return interpolate {\n        val part = \"Hi <b>\$x</b>\"\n        val all = xs + part\n        all.joinToString()\n    }",
             )
         for (body in shapes) assertTrue(warnsOnX(body), body)
     }

@@ -11557,11 +11557,11 @@ unsafe-interpolation 273-281 error: interpolate throws here: name is marked in a
 interpolate-template 320-322 warning: Kotlin fills in $m before interpolate sees the markup, so interpolate neither escapes nor refuses it. Mark it with +, and interpolate escapes it.
   fix "Mark $m with +, which interpolate escapes" 320-322 "${+m}"
 == corpus/kotlin-interpolate-block.json: a name set to a mark in a string the block does not give is a template there
-interpolate-template 285-287 warning: Kotlin fills in $m before interpolate sees the markup, so interpolate neither escapes nor refuses it. It lands in a script, which the browser runs. Put the value in a data-* attribute and read it from there; wrap markup you built yourself in Trusted(...).
+unsafe-interpolation 285-287 warning: Kotlin writes $m into a script, which the browser runs, so escaping does not help. Put the value in a data-* attribute and read it from there.
 == corpus/kotlin-interpolate-block.json: a name set to a mark in a string handed to a call is a template there
 interpolate-template 285-287 warning: Kotlin fills in $m before interpolate sees the markup, so interpolate neither escapes nor refuses it. It lands in a script, which the browser runs. Put the value in a data-* attribute and read it from there; wrap markup you built yourself in Trusted(...).
 == corpus/kotlin-interpolate-block.json: a name set to a mark in a lambda the block keeps is a template there
-interpolate-template 287-289 warning: Kotlin fills in $m before interpolate sees the markup, so interpolate neither escapes nor refuses it. It lands in a script, which the browser runs. Put the value in a data-* attribute and read it from there; wrap markup you built yourself in Trusted(...).
+unsafe-interpolation 287-289 warning: Kotlin writes $m into a script, which the browser runs, so escaping does not help. Put the value in a data-* attribute and read it from there.
 == corpus/kotlin-interpolate-block.json: a name set to a mark in a branch of what the block gives is judged there
 unsafe-interpolation 284-286 error: interpolate always throws here: m lands in a script, which the browser runs, and only Trusted(...) is let in there. Put the value in a data-* attribute and read it from there; wrap markup you built yourself in Trusted(...).
 == corpus/kotlin-interpolate-block.json: a var given a mark in an inner block is that block's mark where it lands there
