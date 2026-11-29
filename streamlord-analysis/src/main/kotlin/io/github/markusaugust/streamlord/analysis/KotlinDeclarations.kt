@@ -242,7 +242,7 @@ internal class FileFacts(
     /**
      * Whether the literal at [at] stands in the value of a `val` of the block in [block] ([inBlockValue]) that cannot reach
      * the block's markup unjudged: the block gives a literal of text and `${+name}` marks alone, none of them the `val`, and
-     * no name it marks is written in the block's code elsewhere. Whatever else the block does, its markup is that literal.
+     * each name it marks a parameter of the function around. Whatever else the block does, its markup is that literal.
      */
     fun offMarkup(
         at: Int,
@@ -258,21 +258,27 @@ internal class FileFacts(
             val result = resultIn(src.substring(b.braces.first + 1, b.braces.last)) ?: continue
             val (from, to) = b.braces.first + 1 + result.first to b.braces.first + 2 + result.last
             val given = lex.stringsIn(from, to).singleOrNull { it.start == from && it.end == to } ?: continue
+            // A line before that ends in a name or an operator may go on into the literal: `part then`, `part +`.
+            var j = from - 1
+            while (j > b.braces.first && (src[j].isWhitespace() || comments[j])) j--
+            if (isWordPart(src[j]) || src[j] in GOES_ON) continue
             val names = given.interpolations.map { markedValue(it)?.takeIf(KOTLIN_NAME::matches) }
-            val before = b.braces.first + 1 until from
-            if (names.all { it != null && !writtenIn(it, before) }) out[b.braces.first] = names.filterNotNullTo(HashSet())
+            val parameters = names.all { it != null && parameterAround(it, from, b.braces.first) }
+            if (parameters) out[b.braces.first] = names.filterNotNullTo(HashSet())
         }
         out
     }
 
-    // Whether code in [range] writes [name], not as a member after a dot nor as a template's `$name`, which only reads it.
-    private fun writtenIn(
+    // Whether [name] means at [at] a parameter of a function whose brackets open before [block]: what it holds was handed
+    // to the function, and no code can set it, the block's or any other.
+    private fun parameterAround(
         name: String,
-        range: IntRange,
-    ): Boolean =
-        regex("""(?<![\p{L}\p{Nd}_.])${Regex.escape(name)}(?![\p{L}\p{Nd}_])""")
-            .findAll(src.substring(range.first, range.last + 1))
-            .any { (range.first + it.range.first).let { k -> code[k] && src[k - 1] != '$' } }
+        at: Int,
+        block: Int,
+    ): Boolean {
+        val d = nearestDeclaration(names[name] ?: return false, at) ?: return false
+        return functions.values.any { list -> list.any { f -> f.open < block && d.at in f.open until matching(src, code, f.open) } }
+    }
 
     /**
      * Whether [at], in the block of `interpolate` whose braces are [block], stands in the value of a `val` that nothing in
@@ -940,6 +946,9 @@ internal fun codeBefore(
     while (j >= 0 && (src[j].isWhitespace() || !code[j])) j--
     return j
 }
+
+/** What a line may end in that goes on with the next. */
+private const val GOES_ON = "-+*/%=<>&|?:.,(!"
 
 /** A call that changes what it is called on, or what it is said of. */
 private val CHANGES = regex("""\.\s*(?:add|addAll|append|appendLine|put|putAll|set|remove|clear|insert)\s*\(|\+=|-=""")

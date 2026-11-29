@@ -237,7 +237,7 @@ All notable changes to Streamlord are recorded here. The format follows
 - A value in a string a `val` of `interpolate`'s block is set to is told where a mark belongs: in the
   block's markup, and not in a string that goes elsewhere, such as a log, where the `+` would be
   written into the log text. The fix that marks it is no longer preferred. Where the block gives a
-  literal of text and `${+name}` marks alone, a `val` it does not mark is no markup at all,
+  literal of text and marks of the function's parameters alone, a `val` is no markup at all,
   `val err = "warn: <b>$x</b>"; log.warn(err); "<p>${+x}</p>"`: its string is not coloured as HTML
   nor warned of as the block's, and is read as a string outside the block is (#304).
 
