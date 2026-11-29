@@ -81,6 +81,14 @@ public value class Html
 @OptIn(InternalStreamlordApi::class)
 public fun Iterable<Html>.joinToHtml(separator: Html = Html("")): Html = Html(joinToString(separator.text) { it.text })
 
+/**
+ * Raised when the values handed to [interpolate] do not match its markup: a number of values other
+ * than the placeholders, or a mark of the block form where the value it stands for would be lost.
+ */
+public class InterpolationMismatchException(
+    message: String,
+) : StreamlordException(message)
+
 /** Where a value landed, which is what decides whether it can be made safe. */
 public enum class Position {
     /** Element text. Escaping is enough. */
@@ -305,7 +313,7 @@ public class UnsafeInterpolationException private constructor(
  * Java, `values` is varargs, so a `String[]` passed alone is spread: it is the values.
  *
  * @throws UnsafeInterpolationException if a value landed where escaping cannot help.
- * @throws IllegalArgumentException if the number of values does not match the number of placeholders, or a value that
+ * @throws InterpolationMismatchException if the number of values does not match the number of placeholders, or a value that
  *   would be escaped holds a mark of the block form being built, which would lose the value it stands for.
  */
 public fun interpolate(
@@ -370,7 +378,7 @@ public fun interpolate(
  * @throws UnsafeInterpolationException if a marked value landed where escaping cannot help; its
  *   `index` counts the marks as they stand in the markup, a marked Trusted's or Html's and the marks
  *   in its text among them, and its message names the value by the markup written just before its mark.
- * @throws IllegalArgumentException if a value that would be escaped holds a mark of a block being built,
+ * @throws InterpolationMismatchException if a value that would be escaped holds a mark of a block being built,
  *   or the markup holds a mark of another block being built.
  */
 public inline fun interpolate(block: InterpolationScope.() -> String): Html = interpolate(ElementsGuard.defaultPrefixes, block)
@@ -434,7 +442,7 @@ public class InterpolationScope
                     val html = interpolated(b.format.toString(), b.values, prefixes, numbers, b.textOnly) { b.marks[it].name() }
                     building.removeLast()
                     if (building.isEmpty()) {
-                        require(!lost) { LOST_IN_ANOTHER_BLOCK }
+                        if (lost) throw InterpolationMismatchException(LOST_IN_ANOTHER_BLOCK)
                         return html
                     }
                     building.last().values += html
@@ -635,7 +643,7 @@ private fun interpolated(
     names: (Int) -> String = { "Value ${numbers[it]}" },
 ): Html {
     val placeholders = placeholders(format)
-    require(placeholders.size == values.size) {
+    if (placeholders.size != values.size) {
         // Until 0.22.0 a List handed over alone was the values; it is one value now, as any other.
         val spread =
             if (values.size == 1 && values[0].let { it is Iterable<*> || it is Array<*> }) {
@@ -643,8 +651,10 @@ private fun interpolated(
             } else {
                 ""
             }
-        "The markup has ${placeholders.size} %s ${if (placeholders.size == 1) "placeholder" else "placeholders"} and ${values.size} " +
-            "${if (values.size == 1) "value was" else "values were"} given$spread"
+        throw InterpolationMismatchException(
+            "The markup has ${placeholders.size} %s ${if (placeholders.size == 1) "placeholder" else "placeholders"} and ${values.size} " +
+                "${if (values.size == 1) "value was" else "values were"} given$spread",
+        )
     }
     if (placeholders.isEmpty()) return built(format.replace("%%", "%"))
 
@@ -687,7 +697,7 @@ private fun interpolated(
             UnsafeInterpolationException.named(Position.URL, numbers[value], names(value), attribute, loadsCode)
         }
     }
-    require(lost < 0) { lostMark(names(lost)) }
+    if (lost >= 0) throw InterpolationMismatchException(lostMark(names(lost)))
     return built(out.toString())
 }
 

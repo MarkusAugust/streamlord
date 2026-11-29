@@ -260,7 +260,7 @@ internal fun Analyzer.checkInterpolateSite(
             Issue(
                 site.nameStart,
                 site.nameEnd,
-                "interpolate throws IllegalArgumentException here: the markup has " +
+                "interpolate throws InterpolationMismatchException here: the markup has " +
                     "$h %s ${if (h == 1) "placeholder" else "placeholders"} and " +
                     "$v ${if (v == 1) "value is" else "values are"} given. " +
                     if (spread) {

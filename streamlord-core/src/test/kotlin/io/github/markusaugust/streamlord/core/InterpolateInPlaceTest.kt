@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.core
 
+import io.github.markusaugust.streamlord.core.domain.InterpolationMismatchException
 import io.github.markusaugust.streamlord.core.domain.Position
 import io.github.markusaugust.streamlord.core.domain.Trusted
 import io.github.markusaugust.streamlord.core.domain.UnsafeInterpolationException
@@ -203,7 +204,7 @@ class InterpolateInPlaceTest {
                 },
             )
         for (shape in refused) {
-            val e = assertFailsWith<IllegalArgumentException> { shape() }
+            val e = assertFailsWith<InterpolationMismatchException> { shape() }
             assertEquals(true, "another interpolate" in e.message.orEmpty() && "lost" in e.message.orEmpty(), e.message)
         }
         // Every other refusal has its say first.
@@ -281,7 +282,7 @@ class InterpolateInPlaceTest {
                 },
             )
         for (shape in refused) {
-            val e = assertFailsWith<IllegalArgumentException> { shape() }
+            val e = assertFailsWith<InterpolationMismatchException> { shape() }
             assertEquals(true, "+" in e.message.orEmpty() && "lost" in e.message.orEmpty(), e.message)
         }
         // Where it would not be escaped, it is refused as any value there.
@@ -299,7 +300,9 @@ class InterpolateInPlaceTest {
         )
         assertEquals(
             "Value 1 holds a mark",
-            assertFailsWith<IllegalArgumentException> { interpolate { interpolate("<b>%s %s</b>", "a", +name).text } }.message?.take(20),
+            assertFailsWith<InterpolationMismatchException> {
+                interpolate { interpolate("<b>%s %s</b>", "a", +name).text }
+            }.message?.take(20),
         )
     }
 

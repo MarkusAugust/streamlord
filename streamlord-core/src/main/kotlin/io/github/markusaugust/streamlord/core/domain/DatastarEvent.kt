@@ -212,11 +212,13 @@ public data class ExecuteScript(
          * events itself. The URL is quoted, and the navigation runs from a `setTimeout`, as the
          * official SDKs do, so the script element is applied and removed before the page unloads.
          *
-         * @throws IllegalArgumentException for a URL with a scheme that does more than navigate, such
+         * @throws DatastarEventValidationException for a URL with a scheme that does more than navigate, such
          *   as `javascript:`: only a relative URL or an `http`, `https`, `mailto` or `tel` one is followed.
          */
         public fun redirect(url: String): ExecuteScript {
-            require(safeUrl(url)) { "redirect follows a relative URL or an http, https, mailto or tel one, not '$url'" }
+            if (!safeUrl(url)) {
+                throw DatastarEventValidationException("redirect follows a relative URL or an http, https, mailto or tel one, not '$url'")
+            }
             return ExecuteScript("setTimeout(() => { window.location.href = ${JsonWriter.writeString(url)} })")
         }
 

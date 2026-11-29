@@ -26,7 +26,7 @@ All notable changes to Streamlord are recorded here. The format follows
   with, so it cannot tell such a place from a Datastar expression. Hand the value to that
   placeholder form as one of its own, `interpolate("<b title=\"%s\">b</b>", name)` (#354).
 - **Breaking:** `interpolate` refuses a value that holds a mark of a block being built, where it
-  would escape the value, with an `IllegalArgumentException`: `+name` handed to the placeholder
+  would escape the value, with an `InterpolationMismatchException`: `+name` handed to the placeholder
   form, `interpolate("<b>%s</b>", +name)`, a string with a mark in it, `"Hi ${+name}"`, and an
   `Html` holding one that it escapes into an attribute, where the value was lost without a word
   and the block's id written into the page. Pass the value itself,
@@ -34,13 +34,22 @@ All notable changes to Streamlord are recorded here. The format follows
   outside never stops the page: a mark is refused only while the block that made it is being
   built (#358).
 - **Breaking:** `interpolate { }` refuses markup that holds a mark of another block still being
-  built, with an `IllegalArgumentException`: a mark of an outer block written in a block inside it,
+  built, with an `InterpolationMismatchException`: a mark of an outer block written in a block inside it,
   `interpolate { val m = +name; interpolate { "<p>$m</p>" } }`, where the value was lost and the
   outer block's id written into the page. Mark the value in the block it is written in (#360).
 - A refusal from `interpolate { }` names the value by the markup written just before its mark,
   `` The value marked after `<a onclick="greet('` would land inside onclick ``, where it said "Value 0",
   a number the block form never wrote. A mark with no markup before it is named by its place among
   the `+` marks. The placeholder form still says "Value 0", the index of the argument (#388).
+- **Breaking:** every failure from a value or from what a client sent is a `StreamlordException`,
+  as its documentation says, so one `catch` holds them all: `redirect` and `ExecuteScript.redirect`
+  refuse a `javascript:` URL with a `DatastarEventValidationException`, `interpolate` refuses a
+  count of placeholders other than the values with the new `InterpolationMismatchException`,
+  `JsonNumber` refuses text that is no JSON number with a `SignalsCodecException`, and
+  `SignalPatchException` is a `StreamlordException`. Each was an `IllegalArgumentException`, which
+  a `catch` of it no longer sees; the editors' error on a miscounted `interpolate` names the new
+  type. A wrong argument to a constructor or a setting, a `maxSignalsSize` that is not positive
+  among them, still throws `IllegalArgumentException`, as the documentation now says (#387).
 - streamlord-spring: two test helpers in `io.github.markusaugust.streamlord.spring.test` read a
   whole stream through MockMvc, a `suspend` controller's too. `MockMvcTester.datastar(method, uri,
   signals)` sends the request as Datastar's client does, and `mockMvc.datastarRequestFactory()`

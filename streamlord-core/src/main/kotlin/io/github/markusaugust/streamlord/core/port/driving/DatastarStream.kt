@@ -261,8 +261,8 @@ public interface DatastarStream {
      * `setTimeout`, as the official SDKs do, so the script element is applied and removed before
      * the page unloads.
      *
-     * @throws IllegalArgumentException for a URL with a scheme that does more than navigate, such
-     *   as `javascript:`, which the browser would run on the page: only a relative URL or an
+     * @throws io.github.markusaugust.streamlord.core.DatastarEventValidationException for a URL with a scheme that does
+     *   more than navigate, such as `javascript:`, which the browser would run on the page: only a relative URL or an
      *   `http`, `https`, `mailto` or `tel` one is followed, as [interpolate] has it.
      */
     public suspend fun redirect(url: String) {

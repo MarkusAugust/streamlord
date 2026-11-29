@@ -2023,7 +2023,7 @@
     "end": 1993,
     "code": "interpolate-placeholders",
     "severity": "error",
-    "message": "interpolate throws IllegalArgumentException here: the markup has 2 %s placeholders and 1 value is given. Write %% for a per cent sign that is not a placeholder."
+    "message": "interpolate throws InterpolationMismatchException here: the markup has 2 %s placeholders and 1 value is given. Write %% for a per cent sign that is not a placeholder."
    },
    {
     "line": 41,
@@ -2032,7 +2032,7 @@
     "end": 2235,
     "code": "interpolate-placeholders",
     "severity": "error",
-    "message": "interpolate throws IllegalArgumentException here: the markup has 1 %s placeholder and 2 values are given. Write %% for a per cent sign that is not a placeholder."
+    "message": "interpolate throws InterpolationMismatchException here: the markup has 1 %s placeholder and 2 values are given. Write %% for a per cent sign that is not a placeholder."
    },
    {
     "line": 45,
@@ -2041,7 +2041,7 @@
     "end": 2500,
     "code": "interpolate-placeholders",
     "severity": "error",
-    "message": "interpolate throws IllegalArgumentException here: the markup has 0 %s placeholders and 1 value is given. Write %% for a per cent sign that is not a placeholder."
+    "message": "interpolate throws InterpolationMismatchException here: the markup has 0 %s placeholders and 1 value is given. Write %% for a per cent sign that is not a placeholder."
    },
    {
     "line": 49,

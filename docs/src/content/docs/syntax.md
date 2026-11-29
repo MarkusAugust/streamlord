@@ -152,7 +152,7 @@ fun rowByFormat(url: String): Html =
     interpolate("""<li><a href="%s">%s</a></li>""", url, "Gorvek")
 ```
 
-**If you get it wrong:** a miscounted `%s` throws `IllegalArgumentException`, and a Kotlin `$name`
+**If you get it wrong:** a miscounted `%s` throws `InterpolationMismatchException`, and a Kotlin `$name`
 inside the format is filled in by Kotlin before `interpolate` can escape it. `%%` writes one `%`.
 **More:** [Values from outside](/values/#where-escaping-is-not-enough).
 

@@ -11865,19 +11865,19 @@ kotlin-interpolation 28-34 warning: Kotlin interpolates $count here, as the whol
 == corpus/kotlin-interpolate.json: markup held as a String a Kotlin template writes into the format is read as format
 interpolate-template 17-79 warning: Kotlin fills in ${xs.joinToString("") { interpo…} before interpolate reads the markup, so interpolate reads what it holds as markup too: a %s in it is a placeholder and a %% a per cent sign, and interpolate throws or changes the markup. Make it a %s placeholder and pass the Html: interpolate writes an Html or a Trusted there as it is.
 == corpus/kotlin-interpolate.json: more placeholders than values
-interpolate-placeholders 0-11 error: interpolate throws IllegalArgumentException here: the markup has 2 %s placeholders and 1 value is given. Write %% for a per cent sign that is not a placeholder.
+interpolate-placeholders 0-11 error: interpolate throws InterpolationMismatchException here: the markup has 2 %s placeholders and 1 value is given. Write %% for a per cent sign that is not a placeholder.
 == corpus/kotlin-interpolate.json: more values than placeholders
-interpolate-placeholders 0-11 error: interpolate throws IllegalArgumentException here: the markup has 1 %s placeholder and 3 values are given. Write %% for a per cent sign that is not a placeholder.
+interpolate-placeholders 0-11 error: interpolate throws InterpolationMismatchException here: the markup has 1 %s placeholder and 3 values are given. Write %% for a per cent sign that is not a placeholder.
 == corpus/kotlin-interpolate.json: a placeholder and no value
-interpolate-placeholders 0-11 error: interpolate throws IllegalArgumentException here: the markup has 1 %s placeholder and 0 values are given. Write %% for a per cent sign that is not a placeholder.
+interpolate-placeholders 0-11 error: interpolate throws InterpolationMismatchException here: the markup has 1 %s placeholder and 0 values are given. Write %% for a per cent sign that is not a placeholder.
 == corpus/kotlin-interpolate.json: %%s is a per cent sign and an s, not a placeholder
-interpolate-placeholders 0-11 error: interpolate throws IllegalArgumentException here: the markup has 0 %s placeholders and 1 value is given. Write %% for a per cent sign that is not a placeholder.
+interpolate-placeholders 0-11 error: interpolate throws InterpolationMismatchException here: the markup has 0 %s placeholders and 1 value is given. Write %% for a per cent sign that is not a placeholder.
 == corpus/kotlin-interpolate.json: counted placeholders that match
 == corpus/kotlin-interpolate.json: a spread cannot be counted
 == corpus/kotlin-interpolate.json: one value is one value, whatever it holds
-interpolate-placeholders 0-11 error: interpolate throws IllegalArgumentException here: the markup has 2 %s placeholders and 1 value is given. Write %% for a per cent sign that is not a placeholder.
+interpolate-placeholders 0-11 error: interpolate throws InterpolationMismatchException here: the markup has 2 %s placeholders and 1 value is given. Write %% for a per cent sign that is not a placeholder.
 == corpus/kotlin-interpolate.json: a list is one value: its elements are spread to be the values
-interpolate-placeholders 0-11 error: interpolate throws IllegalArgumentException here: the markup has 2 %s placeholders and 1 value is given. listOf(a, b) is one value: write its elements out to pass them as the values.
+interpolate-placeholders 0-11 error: interpolate throws InterpolationMismatchException here: the markup has 2 %s placeholders and 1 value is given. listOf(a, b) is one value: write its elements out to pass them as the values.
   fix "Pass the elements as the values" 28-40 "a, b"
 == corpus/kotlin-interpolate.json: a String in a Datastar expression always throws
 unsafe-interpolation 28-30 error: interpolate always throws here: "x" lands in data-text, which Datastar runs as an expression or follows as a signal path, and only a number or a boolean is let in there. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label.
@@ -11897,7 +11897,7 @@ interpolate-placeholders 44-53 hint: interpolate takes listOf(a) as one value an
 interpolate-placeholders 44-54 hint: interpolate takes arrayOf(a) as one value and writes it whole, in brackets, escaped like any text. Write the elements out to pass them as the values.
   fix "Pass the elements as the values" 44-54 "a"
 == corpus/kotlin-interpolate.json: a list whose elements would fill the placeholders is one value to the count
-interpolate-placeholders 30-41 error: interpolate throws IllegalArgumentException here: the markup has 2 %s placeholders and 1 value is given. listOf(a, b) is one value: write its elements out to pass them as the values.
+interpolate-placeholders 30-41 error: interpolate throws InterpolationMismatchException here: the markup has 2 %s placeholders and 1 value is given. listOf(a, b) is one value: write its elements out to pass them as the values.
   fix "Pass the elements as the values" 59-71 "a, b"
 == corpus/kotlin-interpolate.json: an array spread is the values
 == corpus/kotlin-interpolate.json: a set and an array of numbers are one value each
@@ -12328,7 +12328,7 @@ kotlin-interpolation 39-44 hint: Kotlin writes $open here, a boolean from the se
   fix "Escape as \\$open" 39-39 "\\"
 == corpus/kotlin-review.json: a Char literal in a template is the author's
 == corpus/kotlin-review.json: a format specifier other than %s is not a placeholder
-interpolate-placeholders 16-27 error: interpolate throws IllegalArgumentException here: the markup has 0 %s placeholders and 1 value is given. Only %s is a placeholder, whatever the value: write %s in place of %d.
+interpolate-placeholders 16-27 error: interpolate throws InterpolationMismatchException here: the markup has 0 %s placeholders and 1 value is given. Only %s is a placeholder, whatever the value: write %s in place of %d.
 == corpus/kotlin-rewrite.json: a literal with trimIndent keeps the trim inside the call
 unescaped-interpolation 45-47 warning: Kotlin writes $a into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it.
   fix "Mark the values with + in interpolate { }, which escapes the values" 30-88 "interpolate { \"\"\"\n    <p id=\"${+a}\" title=\"${+b}\">x</p>\n    \"\"\".trimIndent() }.text" (not preferred)
@@ -17486,11 +17486,11 @@ expression-syntax 52-53 error: Datastar expression: Unexpected end of input
 == real/drawn/kotlin/expression-syntax-2.kt
 expression-syntax 65-67 error: Datastar expression: Unexpected end of input
 == real/drawn/kotlin/interpolate-placeholders-1.kt
-interpolate-placeholders 0-11 error: interpolate throws IllegalArgumentException here: the markup has 1 %s placeholder and 0 values are given. Write %% for a per cent sign that is not a placeholder.
+interpolate-placeholders 0-11 error: interpolate throws InterpolationMismatchException here: the markup has 1 %s placeholder and 0 values are given. Write %% for a per cent sign that is not a placeholder.
 == real/drawn/kotlin/interpolate-placeholders-2.kt
-interpolate-placeholders 16-27 error: interpolate throws IllegalArgumentException here: the markup has 0 %s placeholders and 1 value is given. Only %s is a placeholder, whatever the value: write %s in place of %d.
+interpolate-placeholders 16-27 error: interpolate throws InterpolationMismatchException here: the markup has 0 %s placeholders and 1 value is given. Only %s is a placeholder, whatever the value: write %s in place of %d.
 == real/drawn/kotlin/interpolate-placeholders-3.kt
-interpolate-placeholders 0-11 error: interpolate throws IllegalArgumentException here: the markup has 0 %s placeholders and 1 value is given. Write %% for a per cent sign that is not a placeholder.
+interpolate-placeholders 0-11 error: interpolate throws InterpolationMismatchException here: the markup has 0 %s placeholders and 1 value is given. Write %% for a per cent sign that is not a placeholder.
 == real/drawn/kotlin/interpolate-template-1.kt
 interpolate-template 16-22 warning: Kotlin fills in $query before interpolate sees the markup, so interpolate neither escapes nor refuses it. Make it a %s placeholder and pass the value to interpolate.
   fix "Make $query a %s placeholder, which interpolate escapes" 16-22 "%s"
@@ -17823,7 +17823,7 @@ unescaped-interpolation 2926-2928 hint: Kotlin writes $e into the HTML as it is.
 interpolate-template 1438-1444 warning: Kotlin fills in $query before interpolate sees the markup, so interpolate neither escapes nor refuses it. Make it a %s placeholder and pass the value to interpolate.
   fix "Make $query a %s placeholder, which interpolate escapes" 1438-1444 "%s"
     edit 1449-1449 ", query"
-interpolate-placeholders 1473-1484 error: interpolate throws IllegalArgumentException here: the markup has 2 %s placeholders and 1 value is given. Write %% for a per cent sign that is not a placeholder.
+interpolate-placeholders 1473-1484 error: interpolate throws InterpolationMismatchException here: the markup has 2 %s placeholders and 1 value is given. Write %% for a per cent sign that is not a placeholder.
 unsafe-interpolation 1564-1566 error: interpolate always throws here: code lands in a script, which the browser runs, and only Trusted(...) is let in there. Put the value in a data-* attribute and read it from there; wrap markup you built yourself in Trusted(...).
 unsafe-interpolation 1651-1653 error: interpolate always throws here: code lands in onclick, which the browser runs, and only Trusted(...) is let in there. Put the value in a data-* attribute and read it from there; wrap markup you built yourself in Trusted(...).
 unescaped-interpolation 182-188 warning: Kotlin writes $title into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html or wrap it in Trusted(...).
@@ -17886,7 +17886,7 @@ interpolate-template 1382-1389 warning: Kotlin fills in $$title before interpola
 unsafe-interpolation 229-231 error: interpolate always throws here: name lands in data-x-text, which Datastar runs as an expression or follows as a signal path, and only a number or a boolean is let in there. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label.
 interpolate-placeholders 445-454 hint: interpolate takes listOf(a) as one value and writes it whole, in brackets, escaped like any text. Write the elements out to pass them as the values.
   fix "Pass the elements as the values" 445-454 "a"
-interpolate-placeholders 493-504 error: interpolate throws IllegalArgumentException here: the markup has 2 %s placeholders and 1 value is given. listOf(a, b) is one value: write its elements out to pass them as the values.
+interpolate-placeholders 493-504 error: interpolate throws InterpolationMismatchException here: the markup has 2 %s placeholders and 1 value is given. listOf(a, b) is one value: write its elements out to pass them as the values.
   fix "Pass the elements as the values" 522-534 "a, b"
 interpolate-placeholders 608-618 hint: interpolate takes arrayOf(a) as one value and writes it whole, in brackets, escaped like any text. Write the elements out to pass them as the values.
   fix "Pass the elements as the values" 608-618 "a"

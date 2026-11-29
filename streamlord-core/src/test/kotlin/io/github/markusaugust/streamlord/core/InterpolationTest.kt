@@ -1,6 +1,7 @@
 package io.github.markusaugust.streamlord.core
 
 import io.github.markusaugust.streamlord.core.domain.ElementsGuard
+import io.github.markusaugust.streamlord.core.domain.InterpolationMismatchException
 import io.github.markusaugust.streamlord.core.domain.Position
 import io.github.markusaugust.streamlord.core.domain.Trusted
 import io.github.markusaugust.streamlord.core.domain.UnsafeInterpolationException
@@ -196,10 +197,10 @@ class InterpolationTest {
 
     @Test
     fun `a list handed over for several placeholders is said to be one value, to be spread`() {
-        val failure = assertFailsWith<IllegalArgumentException> { interpolate("<p>%s %s</p>", listOf("a", "b")) }
+        val failure = assertFailsWith<InterpolationMismatchException> { interpolate("<p>%s %s</p>", listOf("a", "b")) }
         assertTrue("2 %s placeholders and 1 value" in failure.message!!, failure.message!!)
         assertTrue("*values.toTypedArray()" in failure.message!!, failure.message!!)
-        val plain = assertFailsWith<IllegalArgumentException> { interpolate("<p>%s %s</p>", "a") }
+        val plain = assertFailsWith<InterpolationMismatchException> { interpolate("<p>%s %s</p>", "a") }
         assertTrue("toTypedArray" !in plain.message!!, plain.message!!)
     }
 
@@ -215,10 +216,10 @@ class InterpolationTest {
 
     @Test
     fun `a miscounted placeholder fails here rather than quietly`() {
-        assertFailsWith<IllegalArgumentException> { render("<li>%s</li>") }
-        assertFailsWith<IllegalArgumentException> { render("<li>%s</li>", "a", "b") }
+        assertFailsWith<InterpolationMismatchException> { render("<li>%s</li>") }
+        assertFailsWith<InterpolationMismatchException> { render("<li>%s</li>", "a", "b") }
         assertTrue(
-            assertFailsWith<IllegalArgumentException> { render("<li></li>", "a") }
+            assertFailsWith<InterpolationMismatchException> { render("<li></li>", "a") }
                 .message!!
                 .contains("0 %s placeholders and 1 value"),
         )
@@ -228,11 +229,11 @@ class InterpolationTest {
     fun `a miscounted call says how many placeholders and values there are, in the singular for one`() {
         assertEquals(
             "The markup has 0 %s placeholders and 1 value was given",
-            assertFailsWith<IllegalArgumentException> { interpolate("<li></li>", "a") }.message,
+            assertFailsWith<InterpolationMismatchException> { interpolate("<li></li>", "a") }.message,
         )
         assertEquals(
             "The markup has 1 %s placeholder and 2 values were given",
-            assertFailsWith<IllegalArgumentException> { interpolate("<li>%s</li>", "a", "b") }.message,
+            assertFailsWith<InterpolationMismatchException> { interpolate("<li>%s</li>", "a", "b") }.message,
         )
     }
 
