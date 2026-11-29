@@ -151,18 +151,27 @@ public class UnsafeInterpolationException private constructor(
         index: Int,
         attribute: String? = null,
         loadsCode: Boolean = false,
-    ) : this(position, index, attribute, loadsCode, message(position, "Value $index", attribute, loadsCode))
+    ) : this(position, index, attribute, loadsCode, message(position, nameOf(index, false), attribute, loadsCode))
+
+    /** A refusal of the value at [index], counted among the block's marks where it is [marked]. */
+    internal constructor(
+        position: Position,
+        index: Int,
+        marked: Boolean,
+        attribute: String?,
+        loadsCode: Boolean = false,
+    ) : this(position, index, attribute, loadsCode, message(position, nameOf(index, marked), attribute, loadsCode))
 
     internal companion object {
-        /** A refusal of the value at [index], which the message calls [name]: in the block form, by where its mark stands. */
-        fun named(
-            position: Position,
+        /** What a message calls the value at [index]: in the block form its mark's place, never a text that may hold a user's data. */
+        fun nameOf(
             index: Int,
-            name: String,
-            attribute: String?,
-            loadsCode: Boolean = false,
-        ): UnsafeInterpolationException =
-            UnsafeInterpolationException(position, index, attribute, loadsCode, message(position, name, attribute, loadsCode))
+            marked: Boolean,
+        ): String {
+            val n = index + 1
+            val suffix = if (n % 100 in 11..13 || n % 10 !in 1..3) "th" else listOf("st", "nd", "rd")[n % 10 - 1]
+            return if (marked) "The value at the $n$suffix + in the markup" else "Value $index"
+        }
 
         /**
          * A value marked in an [Html] the placeholder form built, landing anywhere but element text: the block cannot know
@@ -170,7 +179,6 @@ public class UnsafeInterpolationException private constructor(
          */
         fun outsideHtmlText(
             index: Int,
-            name: String,
             attribute: String?,
         ): UnsafeInterpolationException =
             UnsafeInterpolationException(
@@ -178,7 +186,7 @@ public class UnsafeInterpolationException private constructor(
                 index,
                 attribute,
                 false,
-                "$name is marked in an Html the placeholder form built, and would land " +
+                "${nameOf(index, true)} is marked in an Html the placeholder form built, and would land " +
                     "${attribute?.let { "in $it" } ?: "outside element text"}. The block cannot know the data-* prefixes that " +
                     "Html was built with, so a value marked in it may stand in element text alone. Hand the value to the " +
                     "placeholder form that builds the Html as one of its own values, interpolate(\"...%s...\", value), which " +
@@ -377,7 +385,7 @@ public fun interpolate(
  *
  * @throws UnsafeInterpolationException if a marked value landed where escaping cannot help; its
  *   `index` counts the marks as they stand in the markup, a marked Trusted's or Html's and the marks
- *   in its text among them, and its message names the value by the markup written just before its mark.
+ *   in its text among them, and its message names the value by its mark's place, counted from one.
  * @throws InterpolationMismatchException if a value that would be escaped holds a mark of a block being built,
  *   or the markup holds a mark of another block being built.
  */
@@ -438,8 +446,7 @@ public class InterpolationScope
                 val r = b.reading.lastOrNull()
                 if (r == null) {
                     // Read to its end, a piece is built, and is the value its mark stands for in the piece it was marked in.
-                    val numbers = b.marks.map { it.number }
-                    val html = interpolated(b.format.toString(), b.values, prefixes, numbers, b.textOnly) { b.marks[it].name() }
+                    val html = interpolated(b.format.toString(), b.values, prefixes, b.numbers, b.textOnly)
                     building.removeLast()
                     if (building.isEmpty()) {
                         if (lost) throw InterpolationMismatchException(LOST_IN_ANOTHER_BLOCK)
@@ -467,7 +474,6 @@ public class InterpolationScope
                     continue
                 }
                 val index = text.substring(r.at + id.length + 1, close).toInt()
-                val at = r.at - 1
                 r.at = close + 1
                 val value = marked[index]
                 val mark = marks++
@@ -477,7 +483,7 @@ public class InterpolationScope
                     continue
                 }
                 b.format.append("%s")
-                b.marks += MarkAt(text, at, mark)
+                b.numbers += mark
                 if (inHtml) b.textOnly += b.values.size
                 when {
                     // Markup a mark brings into an Html could move the values the placeholder form judged there: a Trusted
@@ -578,8 +584,8 @@ private class MarkupToBuild(
     val format = StringBuilder(first.text.length + 16)
     val values = ArrayList<Any?>()
 
-    /** For each value, where its mark stands: what a refusal calls it. */
-    val marks = ArrayList<MarkAt>()
+    /** For each value, how many marks stand before it in the block's markup: what a refusal calls it. */
+    val numbers = ArrayList<Int>()
 
     /** By their index in [values], those whose marks the placeholder form wrote into an Html: they may land in element text alone. */
     val textOnly = HashSet<Int>()
@@ -587,28 +593,6 @@ private class MarkupToBuild(
     /** Its markup and the texts of the Trusted values marked in it, the one read last first. */
     val reading = ArrayDeque(listOf(first))
 }
-
-/** A mark of the block form of [interpolate], at [at] in [text], with [number] marks before it in the block's markup. */
-private class MarkAt(
-    val text: String,
-    val at: Int,
-    val number: Int,
-) {
-    /** The value as the reader wrote it: by the markup just before its mark, or where none stands there, by its place among the marks. */
-    fun name(): String {
-        // Back to the mark before it, or the start, read no further than an excerpt needs.
-        fun more(from: Int) = from > 0 && text[from - 1] != MARK_CLOSES && text[from - 1] !in MARK_STARTS
-        var from = at
-        while (more(from) && at - from < 2 * EXCERPT) from--
-        val before = text.substring(from, at).replace(WHITESPACE, " ").trim()
-        if (before.isEmpty()) return "The value marked by + number ${number + 1} in the markup"
-        val cut = before.length > EXCERPT || more(from)
-        return "The value marked after `${if (cut) "..." + before.takeLast(EXCERPT).trimStart() else before}`"
-    }
-}
-
-private const val EXCERPT = 24
-private val WHITESPACE = Regex("\\s+")
 
 /** Markup the block form of [interpolate] reads from [at] on, where a mark resolves only below [below]. */
 private class MarkupToRead(
@@ -634,13 +618,12 @@ private fun interpolated(
     format: String,
     values: List<Any?>,
     prefixes: List<String>,
-    // Each value's index in a refusal: its place among the values, or among the marks of the block form.
-    numbers: List<Int> = values.indices.toList(),
+    // In the block form, each value's place among the block's marks, which a refusal counts it by; null, it is its
+    // place among the values.
+    numbers: List<Int>? = null,
     // The values that may land in element text alone: the marks the placeholder form wrote into an Html, whose prefixes
     // the block form cannot know.
     textOnly: Set<Int> = emptySet(),
-    // What a refusal's message calls each value: by its index, or in the block form by where its mark stands.
-    names: (Int) -> String = { "Value ${numbers[it]}" },
 ): Html {
     val placeholders = placeholders(format)
     if (placeholders.size != values.size) {
@@ -657,6 +640,15 @@ private fun interpolated(
         )
     }
     if (placeholders.isEmpty()) return built(format.replace("%%", "%"))
+
+    fun counted(value: Int) = numbers?.get(value) ?: value
+
+    fun refused(
+        value: Int,
+        position: Position,
+        attribute: String?,
+        loadsCode: Boolean = false,
+    ) = UnsafeInterpolationException(position, counted(value), numbers != null, attribute, loadsCode)
 
     // A Trusted value is markup: it is read in place, and the other values are judged where its text puts them.
     val known = HashMap<Int, String>()
@@ -681,10 +673,10 @@ private fun interpolated(
             out.append(value.text)
         } else {
             if (!landing.position.admits(value)) {
-                throw UnsafeInterpolationException.named(landing.position, numbers[index], names(index), landing.attribute)
+                throw refused(index, landing.position, landing.attribute)
             }
             if (index in textOnly && landing.position != Position.TEXT) {
-                throw UnsafeInterpolationException.outsideHtmlText(numbers[index], names(index), landing.attribute)
+                throw UnsafeInterpolationException.outsideHtmlText(counted(index), landing.attribute)
             }
             val written = textOf(value)
             if (lost < 0 && holdsMarkBeingBuilt(written)) lost = index
@@ -694,10 +686,10 @@ private fun interpolated(
     out.append(text, cut, text.length)
     for (landscape in landscapes) {
         landscape.checkUrls(text, written.starts.asList(), values) { value, attribute, loadsCode ->
-            UnsafeInterpolationException.named(Position.URL, numbers[value], names(value), attribute, loadsCode)
+            refused(value, Position.URL, attribute, loadsCode)
         }
     }
-    if (lost >= 0) throw InterpolationMismatchException(lostMark(names(lost)))
+    if (lost >= 0) throw InterpolationMismatchException(lostMark(UnsafeInterpolationException.nameOf(counted(lost), numbers != null)))
     return built(out.toString())
 }
 

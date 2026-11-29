@@ -37,10 +37,11 @@ All notable changes to Streamlord are recorded here. The format follows
   built, with an `InterpolationMismatchException`: a mark of an outer block written in a block inside it,
   `interpolate { val m = +name; interpolate { "<p>$m</p>" } }`, where the value was lost and the
   outer block's id written into the page. Mark the value in the block it is written in (#360).
-- A refusal from `interpolate { }` names the value by the markup written just before its mark,
-  `` The value marked after `<a onclick="greet('` would land inside onclick ``, where it said "Value 0",
-  a number the block form never wrote. A mark with no markup before it is named by its place among
-  the `+` marks. The placeholder form still says "Value 0", the index of the argument (#388).
+- A refusal from `interpolate { }` names the value by its mark's place, counted from one: "The
+  value at the 1st + in the markup would land inside onclick", where it said "Value 0", a number
+  counted from zero that the block form never wrote. The message quotes no markup and no value,
+  which may hold a user's data. The placeholder form still says "Value 0", the index of the
+  argument (#388).
 - **Breaking:** every failure from a value or from what a client sent is a `StreamlordException`,
   as its documentation says, so one `catch` holds them all: `redirect` and `ExecuteScript.redirect`
   refuse a `javascript:` URL with a `DatastarEventValidationException`, `interpolate` refuses a

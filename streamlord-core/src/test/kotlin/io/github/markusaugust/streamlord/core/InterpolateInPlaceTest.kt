@@ -565,25 +565,55 @@ class InterpolateInPlaceTest {
     }
 
     @Test
-    fun `a refusal names the value by the markup written before its mark, which the reader wrote, and not by a count`() {
+    fun `a refusal names the value by its place among the marks, counted from one, where the placeholder form gives its index`() {
         val name = "Gorvek"
         val onclick = assertFailsWith<UnsafeInterpolationException> { interpolate { """<a onclick="greet('${+name}')">x</a>""" } }
         assertEquals(
-            "The value marked after `<a onclick=\"greet('` would land inside onclick, which the browser runs, so escaping it",
+            "The value at the 1st + in the markup would land inside onclick, which the browser runs, so escaping it",
             onclick.message?.substringBefore(" would not"),
         )
-        // Long markup is cut to its end, and the lines it runs over are read as one.
-        val script =
-            assertFailsWith<UnsafeInterpolationException> { interpolate { "<p>a long first line</p>\n<script>\n    ${+name}</script>" } }
-        assertEquals("The value marked after `...first line</p> <script>` would land", script.message?.substringBefore(" inside"))
-        // A mark with no markup before it, first or straight after another, is named by its place among the marks.
+        for ((n, place) in listOf(
+            2 to "2nd",
+            3 to "3rd",
+            4 to "4th",
+            11 to "11th",
+            12 to "12th",
+            13 to "13th",
+            21 to "21st",
+            22 to "22nd",
+            112 to "112th",
+        )) {
+            val refused =
+                assertFailsWith<UnsafeInterpolationException> {
+                    interpolate { (1 until n).joinToString("") { "<p>${+"a"}</p>" } + """<a onclick="${+name}">x</a>""" }
+                }
+            assertEquals("The value at the $place + in the markup would land", refused.message?.substringBefore(" inside"))
+        }
+        // A marked Trusted is one of the marks, and so is each mark in its text.
         val bare = assertFailsWith<UnsafeInterpolationException> { interpolate { "${+"a"}${+Trusted("<i x=")}${+name}>" } }
-        assertEquals("The value marked by + number 3 in the markup would land", bare.message?.substringBefore(" in the markup's"))
+        assertEquals("The value at the 3rd + in the markup would land", bare.message?.substringBefore(" in the markup's"))
         val url = assertFailsWith<UnsafeInterpolationException> { interpolate { """<script src="${+name}"></script>""" } }
-        assertEquals("The value marked after `<script src=\"` would land in src", url.message?.substringBefore(", a URL"))
-        // The placeholder form names it by its argument.
+        assertEquals("The value at the 1st + in the markup would land in src", url.message?.substringBefore(", a URL"))
         val placed = assertFailsWith<UnsafeInterpolationException> { interpolate("""<a onclick="greet('%s')">x</a>""", name) }
         assertEquals("Value 0 would land inside onclick", placed.message?.substringBefore(", which"))
+    }
+
+    @Test
+    fun `a refusal's message holds no value, the refused one's, the other arguments' or a Kotlin template's`() {
+        val user = "Ada <i>"
+        val x = "Gorvek"
+        val refusals =
+            listOf(
+                assertFailsWith<UnsafeInterpolationException> {
+                    interpolate { "<p>${interpolate("<i>%s</i><b title=\"${+x}\">b</b>", user)}</p>" }
+                },
+                assertFailsWith<UnsafeInterpolationException> { interpolate { """<p>$user</p><a onclick="${+x}">x</a>""" } },
+                assertFailsWith<UnsafeInterpolationException> { interpolate { """<p>${+user}</p><script src="${+x}"></script>""" } },
+            )
+        for (refused in refusals) {
+            val message = refused.message.orEmpty()
+            assertEquals(false, listOf("Ada", x).any { it in message }, message)
+        }
     }
 
     @Test
