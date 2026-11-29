@@ -255,8 +255,8 @@ All notable changes to Streamlord are recorded here. The format follows
   seconds, 6,400 values in one literal 3 (#396).
 
 - A block left open while it is typed, with a lambda in it that a block of `interpolate { }`
-  stands in, no longer makes the analysis of the file throw: the file got no answers until the
-  block was closed.
+  stands in, and a character literal cut short at the end of the file, `"${'`, no longer make the
+  analysis of the file throw: the file got no answers until the text was finished.
 
 - Declarations are read as Kotlin's parser reads them in more shapes, and the check of values written
   into markup follows:

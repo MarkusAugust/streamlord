@@ -36,14 +36,14 @@ class CorpusTest {
         (message?.let { "\n  message: $it" } ?: "") + fixes.joinToString("") { "\n  fix: $it" }
 
     @Test
-    fun `no part of a block the corpus writes, as it stands while the block is typed, makes the analysis throw`() {
+    fun `no part of a case of the corpus with braces, as it stands while it is typed, makes the analysis throw`() {
         val thrown = ArrayList<String>()
         for (file in files) {
             val corpus = JsonParser.parseObject(fixtureText("editors/vscode/test/fixtures/corpus/$file"))
             if (corpus.string("kind") != "kotlin") continue
             for (case in corpus.array("cases")!!.objects()) {
-                val src = case.string("source")!!
-                if ("interpolate {" !in src) continue
+                // A block or a template left open is what typing leaves most often.
+                val src = case.string("source")!!.takeIf { '{' in it } ?: continue
                 for (end in 0..src.length) {
                     runCatching { analyzer.analyzeKotlin(src.substring(0, end)) }.exceptionOrNull()?.let {
                         thrown += "${case.string("name")}, its first $end characters: $it"
