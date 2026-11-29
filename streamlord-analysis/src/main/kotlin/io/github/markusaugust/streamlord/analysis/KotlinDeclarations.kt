@@ -127,7 +127,7 @@ internal class FileFacts(
             if (src.getOrNull(codeBefore(src, code, site.nameStart)) == '.') continue
             val candidates = functions[site.name].orEmpty()
             val meant =
-                candidates.filter { f -> f.memberAt(site.nameStart) }.minByOrNull { it.owner!!.last - it.owner.first }
+                candidates.filter { f -> f.owner?.let { site.nameStart in it } == true }.minByOrNull { it.owner!!.last - it.owner.first }
                     ?: candidates.firstOrNull { it.owner == null }
                     ?: continue
             site.positional.forEachIndexed { k, a -> if (k in meant.html) a.string?.let { out += it.start } }
@@ -494,12 +494,7 @@ internal class FunctionDeclaration(
     val marked: Boolean,
     val type: String?,
     val values: List<Span>,
-    /** The bodies of the classes and objects declared in [owner]'s class without `inner`, where its members are out of sight. */
-    val hidden: List<IntRange> = emptyList(),
-) {
-    /** Whether a call without a receiver at [at] may mean it as a member: in its class, and in no class there it cannot reach it from. */
-    fun memberAt(at: Int): Boolean = owner != null && at in owner && hidden.none { at in it }
-}
+)
 
 @Volatile
 private var lastFacts: FileFacts? = null
@@ -1169,28 +1164,6 @@ private class ScopeFrame(
     /** Whether the `object` just read has no name and is a value, `val o = object { }`. */
     var anonymous = false
 
-    /** Whether the class just read is an `object` or `inner`; for a class body, whether it is an object's, and the bodies in it of classes not `inner`. */
-    var declaresObject = false
-    var declaresInner = false
-    var obj = false
-    val nested = ArrayList<ScopeFrame>()
-
-    /** The class declared by [word] at [at] of [src], read for its body. */
-    fun declaresClass(
-        word: String,
-        src: String,
-        at: Int,
-    ) {
-        declaresObject = word == "object"
-        declaresInner = INNER_BEFORE.containsMatchIn(src.substring(src.lastIndexOf('\n', at) + 1, at))
-    }
-
-    /** The body [g] of the class just read opens: a class declared in a class without `inner` hides this one's members. */
-    fun opensClass(g: ScopeFrame) {
-        g.obj = declaresObject
-        if (kind == "class" && !anonymous && !declaresInner) nested += g
-    }
-
     /** Whether a declaration may begin after this frame's `}` on its line: a named class's body or an `init` block. */
     var member = false
     var whenBlock = false
@@ -1503,7 +1476,6 @@ private const val COMPANION = 32
  */
 private val FUN_HEAD = regex("""[ \t]*(?:[\p{L}_`][^\s()]*\.[ \t]*)?(?:($NAME)|`[^`\n]+`)?[ \t]*""")
 private const val FUN_HEAD_LENGTH = 300
-private val INNER_BEFORE = regex("""\binner\s+(?:\p{L}+\s+)*$""")
 private val STATEMENT_WORDS = "if for while when do try return throw else in is as super this typeof".split(" ").toSet()
 
 // A function without a name may have a receiver, `fun String.()`, which one in brackets has too, `fun (String).()`.
@@ -1869,24 +1841,15 @@ private fun functionAt(
     html: Set<Any>,
 ): Pair<String, FunctionDeclaration>? {
     val name = g.name ?: return null
-    val o = g.owner
-    val owner = o?.let { bodyOf(src, it) }
-    // An object's members are in sight in every class declared in it; a class's not in one that is not `inner`.
-    val hidden = if (o == null || o.obj) emptyList() else o.nested.map { bodyOf(src, it) }
+    val owner = g.owner?.let { it.open..(if (it.closeAt < 0) src.length else it.closeAt) }
     val body = g.body?.takeIf { it.end >= 0 && !overridable(g.funModifiers, g.owner?.extended, g.owner?.contract) }
     // Between the parameters and the body stands the type or nothing, or the function is not read.
     val type = body?.takeIf { it.start - close < 1_000 }?.let { returnType(src, types, close + 1, it.start - 1) }
     val results = if (body != null && src[body.start - 1] == '{') g.returns else listOfNotNull(body)
     val values = if (type == null || html.isNotEmpty()) emptyList() else results
-    val marked = type != null && g.funModifiers and HTML != 0
-    return name to FunctionDeclaration(owner, html, g.open, g.local, marked, type?.ifEmpty { null }, values, hidden)
+    return name to
+        FunctionDeclaration(owner, html, g.open, g.local, type != null && g.funModifiers and HTML != 0, type?.ifEmpty { null }, values)
 }
-
-/** The class body [f] holds, to just past its `}`, or to the end of [src] where it never closes. */
-private fun bodyOf(
-    src: String,
-    f: ScopeFrame,
-) = f.open..(if (f.closeAt < 0) src.length else f.closeAt)
 
 /**
  * Every name the file declares, read from the code alone: a `val` or `var` (destructured too), a
@@ -2443,7 +2406,6 @@ private fun declarations(
                     f.className = nameAfter(src, end)?.also { classes?.getOrPut(it) { ClassOpens() }?.let { c -> c.declared++ } }
                     f.anonymous = word == "object" && f.modifiers and COMPANION == 0 && UNNAMED.getValue("object").matchAt(src, end) != null
                     f.privateClass = (if (f.word == "fun") f.funModifiers else f.modifiers) and PRIVATE != 0
-                    f.declaresClass(word, src, i)
                     val contract = word == "interface"
                     f.declares = (contract || (word == "class" && f.modifiers and EXTENDED != 0)) to contract
                 }
@@ -2564,7 +2526,6 @@ private fun declarations(
                     g.kind = "class"
                     opened(f, i, false)
                     g.member = !f.anonymous
-                    f.opensClass(g)
                     f.cls = false
                     g.extended = f.declares.first
                     g.contract = f.declares.second
@@ -2793,7 +2754,7 @@ internal fun functionsNamed(
 ): List<FunctionDeclaration>? {
     val all = fileFacts(src).functions[name].orEmpty()
     if (all.any { it.local } || declarationOf(src, name, at) != null) return null
-    val members = all.filter { f -> f.memberAt(at) }
+    val members = all.filter { f -> f.owner?.let { at in it } == true }
     val innermost = members.minOfOrNull { it.owner!!.last - it.owner.first } ?: return all.takeIf { f -> f.all { it.owner == null } }
     return members.filter { it.owner!!.last - it.owner.first == innermost }
 }
@@ -2803,7 +2764,7 @@ internal fun callsFileFunction(
     src: String,
     name: String,
     at: Int,
-): Boolean = fileFacts(src).functions[name].orEmpty().any { f -> f.local || f.owner == null || f.memberAt(at) }
+): Boolean = fileFacts(src).functions[name].orEmpty().any { f -> f.local || f.owner?.let { at in it } != false }
 
 /** The value [src] writes in [at], each comment in it left out, or null where that is nothing. */
 internal fun valueText(
