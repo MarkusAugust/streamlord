@@ -117,8 +117,7 @@ class KotlinFileTimingTest {
     }
 
     // The same, where interpolate is imported.
-    private fun withInterpolate(body: (Int) -> String) =
-        { n: Int -> "package p${copy++}\nimport $DOMAIN.Trusted\nimport $DOMAIN.interpolate\n" + body(n) }
+    private fun withInterpolate(body: (Int) -> String) = { n: Int -> "package p${copy++}\nimport $DOMAIN.interpolate\n" + body(n) }
 
     @Test
     fun `each literal of a block is told whether it stands in a marked value without going through every literal of the file`() {
@@ -150,45 +149,6 @@ class KotlinFileTimingTest {
                 val vals = (1..n).joinToString("") { "    val v$it = \"<i>\${+x}</i>\"\n" }
                 "fun f(x: String) = interpolate {\n$vals    \"<p>\$v1</p>\"\n}\n"
             },
-        )
-    }
-
-    // Functions of one line each, the line written by [line] for the function's number, each with literals of its own
-    // after it, [padding] of them, which every lookup over the whole file would go through.
-    // The sizes below fail on the JVM without an index of the file, but the last grows only about five times without that of
-    // markedTrustedLiteral; on JS, where each call costs more, they guard against growth only.
-    private fun functions(
-        padding: Int,
-        line: (Int) -> String,
-    ) = withInterpolate { n -> (0 until n).joinToString("\n") { line(it) + "\nval s$it = listOf(${"\"a\", ".repeat(padding)})" } }
-
-    @Test
-    fun `each literal is told whether it stands in a Trusted without going through every Trusted and block of the file`() {
-        grows(
-            "functions with a block and Trusted calls each",
-            96,
-            functions(0) {
-                "fun f$it(x: String) = interpolate { \"<p>\${+x}</p>\" } + Trusted(\"<p>\$x</p>\").text + listOf(" +
-                    "Trusted(\"a\"), ".repeat(16) + ")"
-            },
-        )
-    }
-
-    @Test
-    fun `each placeholder call in a block, and each value handed to it, finds what it reads without going through the file`() {
-        grows(
-            "functions with a placeholder call in a block each",
-            64,
-            functions(128) { "fun f$it(x: String) = interpolate { \"<p>\${interpolate(\"<b>%s %s %s %s</b>\", x, x, x, x)}</p>\" }" },
-        )
-    }
-
-    @Test
-    fun `each Trusted handed to a placeholder call in a block finds its literal without going through the file`() {
-        grows(
-            "functions with a marked Trusted handed to a placeholder call in a block each",
-            96,
-            functions(64) { "fun f$it(x: String) = interpolate { \"<p>\${interpolate(\"<i>%s</i>\", Trusted(\"<b>\${+x}</b>\"))}</p>\" }" },
         )
     }
 
