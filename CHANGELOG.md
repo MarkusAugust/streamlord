@@ -541,8 +541,8 @@ All notable changes to Streamlord are recorded here. The format follows
 - VS Code reads a template in a Kotlin literal past a char, a comment and braces four deep:
   `"<p>${s.split('{').joinToString("")}</p>"`, `"<p>${a /* " */}</p>"` and a string in four
   nested lambdas ended the literal at a quote inside the template, and the line after was coloured
-  as a string. A template that never closes and holds many `'"'` is read in time that grows with
-  it: forty took 930 ms, now 60 (#326).
+  as a string. A template that never closes and holds many `'"'` no longer slows the editor with
+  each one (#326).
 - IntelliJ's Stream Inspector looks the same at every zoom of the IDE. The text of an event, the
   signal store, the variables and the fields grew by the zoom twice, three times their size at
   175 %, and an event's name and a comment line kept the size they had when they came; all now

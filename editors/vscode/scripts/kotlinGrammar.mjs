@@ -109,7 +109,7 @@ const RAW_STRING = r`"""(?:[^"\n]|"(?!""(?!")))*"""`;
  * before a third, a `'` opens a char and nothing else, and a `/` opens a comment only before a `*`.
  */
 const inTemplate = (depth) =>
-  r`(?:'(?:\\u[0-9a-fA-F]{4}|\\.|[^'\\\n])'|` + COMMENT + r`|/(?!\*)|[^{}"'/\n]|` +
+  r`(?:'(?:[^'\\\n]|\\.)*'|` + COMMENT + r`|/(?!\*)|[^{}"'/\n]|` +
   RAW_STRING +
   r`|""(?!")|"(?!")(?:[^"\\\n$]|\\.|` +
   // Atomic, so a template read whole is never read again as a dollar and a brace.

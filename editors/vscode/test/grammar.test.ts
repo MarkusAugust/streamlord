@@ -500,7 +500,7 @@ describe("html injection grammar", () => {
     const long = await tokenLines("source.kotlin", ['val h = """<ul>', "  <li>a</li>", '</ul>"""', "val after = 1"]);
     assert.ok(html(long[1]!) && html(long[2]!), "the lines of a raw literal");
     assert.ok(!html(long[3]!), "and the line after it");
-    // A template is passed whole with what it holds: a raw string, a char of any kind, a comment, a string's own templates, braces five deep.
+    // A template is passed whole with what it holds: a raw string, a char of any kind, a comment, a string's own templates, braces four deep.
     for (const whole of [
       `val a = """<ul>\${items.joinToString("") { """<li class="a">\$it</li>""" }}</ul>""" + tail`,
       `val b = "<p>\${a.map { b -> b.map { c -> c.let { "x" } } }}</p>" + tail`,
