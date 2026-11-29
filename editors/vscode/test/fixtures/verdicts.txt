@@ -13796,6 +13796,22 @@ missing-id 19-24 warning: <div> has no id. Without a selector, Datastar matches 
   fix "Add id=\"div\"" 23-23 " id=\"div\""
 missing-id 38-41 warning: <p> has no id. Without a selector, Datastar matches top-level elements by id and silently ignores the rest.
   fix "Add id=\"p\"" 40-40 " id=\\\"p\\\""
+== corpus/kotlin.json: a literal handed from a nested class goes to the top-level function, not to the outer class's marked member
+== corpus/kotlin.json: a literal handed from a companion object goes to the top-level function, not to the class's marked member
+== corpus/kotlin.json: a literal handed from an inner class goes to the outer class's marked member
+unescaped-interpolation 182-184 warning: Kotlin writes $q into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html.
+  fix "Mark the values with + in interpolate { }, which escapes the values" 178-185 "interpolate { \"hi ${+q}\" }.text" (not preferred)
+    edit 45-45 "\nimport io.github.markusaugust.streamlord.core.domain.interpolate"
+== corpus/kotlin.json: a literal handed from a class nested in an object goes to the object's marked member
+unescaped-interpolation 177-179 warning: Kotlin writes $q into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html.
+  fix "Mark the values with + in interpolate { }, which escapes the values" 173-180 "interpolate { \"hi ${+q}\" }.text" (not preferred)
+    edit 45-45 "\nimport io.github.markusaugust.streamlord.core.domain.interpolate"
+== corpus/kotlin.json: a call from a nested class means the top-level function, not the outer class's member
+unescaped-interpolation 120-130 hint: Kotlin writes ${badge()} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. Marking the values is not offered here: it would escape this value, which may be markup you built.
+== corpus/kotlin.json: a call from a companion object means the top-level function, not the class's member
+unescaped-interpolation 129-139 hint: Kotlin writes ${badge()} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. Marking the values is not offered here: it would escape this value, which may be markup you built.
+== corpus/kotlin.json: a call from an inner class means the outer class's member
+== corpus/kotlin.json: a call from a class nested in an object means the object's member
 == corpus/markup.json: text inside a body is inside an element
 == corpus/markup.json: a complete element with an id
 == corpus/markup.json: a top-level element without an id

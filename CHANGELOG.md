@@ -498,6 +498,12 @@ All notable changes to Streamlord are recorded here. The format follows
 - The `missing-id` fix, and every fix of the markup in an ordinary Kotlin literal, escapes the
   quotes it writes, `patchElements("<div id=\"div\">…")`, where it wrote bare quotes that broke the
   build; a raw literal, in a `+` chain too, takes them as they are (#391).
+- A call without a receiver in a nested class that is not `inner`, or in a `companion object` or
+  another object in a class, no longer means a member of the class around it, which Kotlin cannot
+  call there. `show("hi $q")` there goes to the top-level `show`: its literal is no longer read as
+  markup because the outer member's parameter is marked `@Language("HTML")`, and `${badge()}` is no
+  longer taken for the markup the outer member returns. In an `inner` class, and in a class
+  declared in an object, the member is still the one called (#394).
 
 - An extension function no longer takes its receiver's name from core: with `fun Html.wrap()` or
   `fun Trusted?.len()` in the file, an `Html` parameter and a `Trusted(...)` call are core's again,
