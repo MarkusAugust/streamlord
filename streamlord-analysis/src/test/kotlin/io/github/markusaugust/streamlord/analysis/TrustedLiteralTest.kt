@@ -149,6 +149,36 @@ class TrustedLiteralTest {
     }
 
     @Test
+    fun `a val of the block is no markup only where the block gives text and marks alone`() {
+        // Where the block gives anything else, a use may write the val into it by ways the text does not show: an alias or a
+        // writer declared outside the block, or a call in a template.
+        fun warnsOnX(
+            before: String,
+            vararg block: String,
+        ): Boolean {
+            val lines = block.joinToString("") { "        $it\n" }
+            val src =
+                imports + "object Buf { val sb = StringBuilder() }\nfun addBuf(s: String) { Buf.sb.append(s) }\n" +
+                    "fun put2(sb: StringBuilder, s: String): Int {\n    sb.append(s)\n    return 1\n}\n" +
+                    "fun page(x: String): Html {\n$before    return interpolate {\n$lines    }\n}\n"
+            return issues(src).any { src.substring(it.start, it.end) == "\$x" }
+        }
+        val part = "val part = \"Hi <b>\$x</b>\""
+        val sb = "    val sb = StringBuilder()\n"
+        assertTrue(warnsOnX(sb + "    val out = sb\n", part, "out.append(part)", "\"<p>\$sb</p>\""))
+        assertTrue(warnsOnX(sb + "    fun add(s: String) {\n        sb.append(s)\n    }\n", part, "add(part)", "\"<p>\$sb</p>\""))
+        assertTrue(warnsOnX("", part, "addBuf(part)", "\"<p>\${Buf.sb}</p>\""))
+        assertTrue(warnsOnX("", "val sb = StringBuilder()", part, "val n = \"\${put2(sb, part)}\"", "\"<p>\$sb</p>\""))
+        assertTrue(warnsOnX("", "val sb = StringBuilder()", part, "val n = \"\${part.let(sb::append)}\"", "\"<p>\$sb</p>\""))
+        assertTrue(warnsOnX("", "val sb = StringBuilder()", part, "val n = \"\"\"\${put2(sb, part)}\"\"\"", "\"<p>\$sb</p>\""))
+        // A name the block marks and writes elsewhere too may hold the val: `val h = Trusted(part)` marked as `${+h}`.
+        assertTrue(warnsOnX("", part, "val h = Trusted(part)", "\"<p>\${+h}</p>\""))
+        assertTrue(warnsOnX("", part, "\"<p>\${+part}</p>\""))
+        // Text and marks alone: the val goes elsewhere, a log, however it is handed there.
+        assertTrue(!warnsOnX("", part, "println(\"e: \$part\")", "\"<p>\${+x}</p>\""))
+    }
+
+    @Test
     fun `the code a fix writes for Trusted is silent, and a mark in Trusted's text is the block's, Trusted marked or not`() {
         fun valuesTold(body: String): List<String> {
             val src = imports + "fun page(name: String, url: String) = $body\n"

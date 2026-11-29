@@ -236,10 +236,10 @@ All notable changes to Streamlord are recorded here. The format follows
   and judged. VS Code colours the qualified name too; an alias it cannot see.
 - A value in a string a `val` of `interpolate`'s block is set to is told where a mark belongs: in the
   block's markup, and not in a string that goes elsewhere, such as a log, where the `+` would be
-  written into the log text. The fix that marks it is no longer preferred. A `val` no use of which
-  reaches what the block gives, `val err = "warn: <b>$x</b>"; log.warn(err)`, is no markup at all:
-  its string is not coloured as HTML nor warned of as the block's, and is read as a string outside
-  the block is (#304).
+  written into the log text. The fix that marks it is no longer preferred. Where the block gives a
+  literal of text and `${+name}` marks alone, a `val` it does not mark is no markup at all,
+  `val err = "warn: <b>$x</b>"; log.warn(err); "<p>${+x}</p>"`: its string is not coloured as HTML
+  nor warned of as the block's, and is read as a string outside the block is (#304).
 
 - Long and unfinished text no longer stops the analysis of a file. A lambda with thousands of
   parameters, a type's `<` that never closes and a string that never closes each threw a stack
