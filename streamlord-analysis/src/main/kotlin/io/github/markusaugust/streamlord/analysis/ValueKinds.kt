@@ -695,7 +695,7 @@ private fun uncommented(
 }
 
 /** The statements of a lambda's body, without its parameters: a line that ends in an operator, or starts with one, goes on with the next. */
-private fun statements(body: String): List<String> {
+internal fun statements(body: String): List<String> {
     val b = uncommented(body).replaceFirst(LAMBDA_HEAD, "")
     val d = depths(b)
     // A lambda that returns to its label gives more than its last statement: it is not read.
@@ -705,7 +705,7 @@ private fun statements(body: String): List<String> {
     for (k in b.indices) {
         if (d[k] != 0 || (b[k] != '\n' && b[k] != ';')) continue
         val before = b.substring(from, k).trim()
-        if (b[k] == '\n' && goesOn(before, b.substring(k + 1).trimStart())) continue
+        if (b[k] == '\n' && goesOn(before, past(b, k))) continue
         if (before.isNotEmpty()) out += before
         from = k + 1
     }

@@ -146,8 +146,8 @@ internal class FileFacts(
 
     /**
      * Where each literal starts that is markup by where it stands: one of the block of core's `interpolate` that writes a
-     * tag or marks a value and stands in no call's arguments, where a Datastar expression or a log message would, or one
-     * of [trustedLiterals] that writes a tag.
+     * tag or marks a value and stands in no call's arguments, where a Datastar expression or a log message would, nor in
+     * the value of a `val` that goes into no markup ([offMarkup]), or one of [trustedLiterals] that writes a tag.
      */
     val markupLiterals: Set<Int> by lazy(LazyThreadSafetyMode.PUBLICATION) {
         val out = HashSet<Int>()
@@ -155,7 +155,11 @@ internal class FileFacts(
         if ("interpolate" in src) {
             for (b in interpolateBlocks(src, code)) {
                 val literals = lex.stringsIn(b.braces.first, b.braces.last)
-                val written = literals.filter { TAG.containsMatchIn(it.text) || it.interpolations.any { ip -> markedValue(ip) != null } }
+                val written =
+                    literals.filter {
+                        (TAG.containsMatchIn(it.text) && !offMarkup(it.start, b.braces)) ||
+                            it.interpolations.any { ip -> markedValue(ip) != null }
+                    }
                 out += outsideArguments(src, code, b.braces.first, written)
             }
         }
@@ -223,6 +227,66 @@ internal class FileFacts(
     ): Boolean {
         val (_, d) = valued.owner.getOrNull(at)?.let { valued.declarations.getOrNull(it) } ?: return false
         return d.at in block && d.end >= block.last && d.end <= block.last + 1
+    }
+
+    /**
+     * Whether the literal at [at] stands in the value of a `val` of the block in [block] ([inBlockValue]) that no use
+     * takes into what the block gives, its markup: the `val` is not named there, nor in a statement of the block beside a
+     * name that is, which may write one into the other (`sb.append(part)`), nor in the value of a `val` that is.
+     */
+    fun offMarkup(
+        at: Int,
+        block: IntRange,
+    ): Boolean {
+        if (!inBlockValue(at, block)) return false
+        val reached = namesInMarkup[block.first] ?: return false
+        return valued.declarations[valued.owner[at]].first !in reached
+    }
+
+    // The names each block of `interpolate` may take into what it gives, by where its braces open (see [offMarkup]); a
+    // block that returns to its label gives more than its last statement and is left out.
+    private val namesInMarkup: Map<Int, Set<String>> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val lex = lexKotlin(src)
+        blocks.mapNotNull { b -> namesInMarkup(b.braces, lex)?.let { b.braces.first to it } }.toMap()
+    }
+
+    private fun namesInMarkup(
+        block: IntRange,
+        lex: KotlinLex,
+    ): Set<String>? {
+        // The block's code with each template's `$` and name and each string's quotes, all other text of a string blanked.
+        val body = CharArray(block.last - block.first - 1)
+        var templated = false
+        for (k in block.first + 1 until block.last) {
+            val c = src[k]
+            templated = c == '$' || (templated && isWordPart(c))
+            body[k - block.first - 1] = if (code[k] || templated) c else ' '
+        }
+        for (s in lex.stringsIn(block.first, block.last).filter { it.end <= block.last }) {
+            body[s.start - block.first - 1] = '"'
+            body[s.end - block.first - 2] = '"'
+        }
+        val statements = statements(body.concatToString()).ifEmpty { return null }
+        // The statements each name is read in. A `val` set to a value that changes nothing takes its names in only where
+        // it is itself in the markup; any other statement may write each of its names into the others.
+        val readIn = HashMap<String, MutableList<Int>>()
+        val names =
+            statements.mapIndexed { k, s ->
+                val declared = DECLARED.find(s)?.groupValues?.get(1)
+                val quiet = declared != null && !CHANGES.containsMatchIn(s) && s.indices.none { s[it] == '{' && s.getOrNull(it - 1) != '$' }
+                val all = USED_NAME.findAll(s).mapTo(HashSet()) { it.value }.apply { removeAll(HARD_KEYWORDS) }
+                for (n in if (quiet) listOfNotNull(declared) else all) readIn.getOrPut(n) { ArrayList() } += k
+                all
+            }
+        val reached = HashSet<String>()
+        val taken = BooleanArray(statements.size)
+        val next = ArrayDeque(names.last())
+        while (next.isNotEmpty()) {
+            val n = next.removeFirst()
+            if (!reached.add(n)) continue
+            for (k in readIn[n].orEmpty()) if (!taken[k]) taken[k] = true.also { next += names[k] }
+        }
+        return reached
     }
 
     /**
@@ -891,6 +955,12 @@ internal fun codeBefore(
     while (j >= 0 && (src[j].isWhitespace() || !code[j])) j--
     return j
 }
+
+/** A name a statement reads, not a member after a dot. */
+private val USED_NAME = regex("""(?<![\p{L}\p{Nd}_.])[\p{L}_][\p{L}\p{Nd}_]*""")
+
+/** A statement that declares one `val` or `var` with a value, annotated or not: the name. */
+private val DECLARED = regex("""^(?:@[^\s(]+(?:\([^)]*\))?\s*)*(?:val|var)\s+([\p{L}_][\p{L}\p{Nd}_]*)\s*(?::[^=]*)?=(?!=)""")
 
 /** A call that changes what it is called on, or what it is said of. */
 private val CHANGES = regex("""\.\s*(?:add|addAll|append|appendLine|put|putAll|set|remove|clear|insert)\s*\(|\+=|-=""")
