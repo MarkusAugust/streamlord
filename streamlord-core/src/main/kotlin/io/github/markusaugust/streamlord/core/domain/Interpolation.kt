@@ -163,14 +163,14 @@ public class UnsafeInterpolationException private constructor(
     ) : this(position, index, attribute, loadsCode, message(position, nameOf(index, marked), attribute, loadsCode))
 
     internal companion object {
-        /** What a message calls the value at [index]: in the block form its mark's place, never a text that may hold a user's data. */
+        /** What a message calls the value at [index]: in the block form its place among the marked values, never a value's text. */
         fun nameOf(
             index: Int,
             marked: Boolean,
         ): String {
             val n = index + 1
             val suffix = if (n % 100 in 11..13 || n % 10 !in 1..3) "th" else listOf("st", "nd", "rd")[n % 10 - 1]
-            return if (marked) "The value at the $n$suffix + in the markup" else "Value $index"
+            return if (marked) "The $n$suffix marked value in the markup" else "Value $index"
         }
 
         /**
@@ -385,7 +385,7 @@ public fun interpolate(
  *
  * @throws UnsafeInterpolationException if a marked value landed where escaping cannot help; its
  *   `index` counts the marks as they stand in the markup, a marked Trusted's or Html's and the marks
- *   in its text among them, and its message names the value by its mark's place, counted from one.
+ *   in its text among them, and its message counts it the same way, from one.
  * @throws InterpolationMismatchException if a value that would be escaped holds a mark of a block being built,
  *   or the markup holds a mark of another block being built.
  */
