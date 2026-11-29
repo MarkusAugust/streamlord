@@ -116,6 +116,41 @@ class KotlinFileTimingTest {
         grows("unquoted values", 250) { n -> "package p${copy++}\nfun f(a: String) = \"<p>" + "<b title=\$a>x</b>".repeat(n) + "</p>\"" }
     }
 
+    // The same, where interpolate is imported.
+    private fun withInterpolate(body: (Int) -> String) = { n: Int -> "package p${copy++}\nimport $CORE.interpolate\n" + body(n) }
+
+    @Test
+    fun `each literal of a block is told whether it stands in a marked value without going through every literal of the file`() {
+        grows(
+            "functions with a block of literals each",
+            250,
+            withInterpolate { n ->
+                (0 until n).joinToString("\n") { "fun f$it(x: String) = interpolate { val a = \"a\"; val b = \"b\"; \"<p>\${+x}</p>\" }" }
+            },
+        )
+    }
+
+    @Test
+    fun `each value a block marks finds the call the block is handed to without reading the block again`() {
+        grows(
+            "values marked in one literal of a block",
+            100,
+            withInterpolate { n -> "fun f(name: String) = interpolate { \"<p>" + "<b>\${+name}</b>".repeat(n) + "</p>\" }" },
+        )
+    }
+
+    @Test
+    fun `each val of a block finds the call the block is handed to without reading the block again`() {
+        grows(
+            "vals of a block that mark a value each",
+            50,
+            withInterpolate { n ->
+                val vals = (1..n).joinToString("") { "    val v$it = \"<i>\${+x}</i>\"\n" }
+                "fun f(x: String) = interpolate {\n$vals    \"<p>\$v1</p>\"\n}\n"
+            },
+        )
+    }
+
     // A function of the DSL with the calls a page has: actions, one with options, a template, an assignment and an HTML string.
     private fun page(i: Int) =
         """
@@ -144,3 +179,5 @@ class KotlinFileTimingTest {
         }
     }
 }
+
+private const val CORE = "io.github.markusaugust.streamlord.core.domain"

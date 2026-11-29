@@ -249,6 +249,11 @@ All notable changes to Streamlord are recorded here. The format follows
   one. A chain of thousands of `val`s in `interpolate { }`, each built on the one before, overflowed
   the stack too, in IntelliJ and in VS Code (#395).
 
+- A file of thousands of `interpolate { }` blocks, and a block that marks thousands of values, are
+  read in a time that grows with the file. Each literal of a block looked through every literal of
+  the file, and each marked value read the whole block again: 16,000 small functions took 13
+  seconds, 6,400 values in one literal 3 (#396).
+
 - Declarations are read as Kotlin's parser reads them in more shapes, and the check of values written
   into markup follows:
   - an annotation in backticks or with type arguments, `` @`A` `` or `@A<B<C>>`, no longer hides
