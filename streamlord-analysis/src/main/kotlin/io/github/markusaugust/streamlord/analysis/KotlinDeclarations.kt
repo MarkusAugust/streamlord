@@ -236,10 +236,21 @@ internal class FileFacts(
         if ("enum" !in src) return@lazy out
         for (m in ENUM_HEAD.findAll(src)) {
             if (!code[m.range.first]) continue
-            out.getOrPut(m.groupValues[1]) { ArrayList() } += enumShape(src, m.range.last + 1, blockAround(m.range.first))
+            val shape = enumShape(src, m.range.last + 1, blockAround(m.range.first), ::constructorVals)
+            out.getOrPut(m.groupValues[1]) { ArrayList() } += shape
         }
         out
     }
+
+    /**
+     * The parameters of the constructor whose brackets open at [open], in order, each as the name of the `val` it is, or empty
+     * where it is a plain parameter, a `var` or an open one: what an enum entry's arguments give, by place.
+     */
+    private fun constructorVals(open: Int): List<String> =
+        names
+            .flatMap { (name, list) -> list.filter { it.start == open }.map { it to name } }
+            .sortedBy { it.first.at }
+            .map { (d, name) -> if (d.property && !d.mutable && !d.overridable) name else "" }
 
     /**
      * The enum named [name] where [at] names it: the one declared in the innermost class or object around [at] that declares
@@ -815,6 +826,7 @@ private val FOR_VARIABLE = regex("""\s*(\([^()]*\)|$NAME)(?:\s*:\s*($TYPE))?\s+i
 private val NAMES = regex("""($NAME)(?:\s*:\s*($TYPE))?""")
 private val WHOLE_TYPE = regex(TYPE)
 private val PROPERTY_MODIFIERS = regex("""\b(?:val|var)\b""")
+private val VAR_MODIFIER = regex("""\bvar\b""")
 internal val HTML_ANNOTATION = regex(HTML_LANGUAGE, RegexOption.IGNORE_CASE)
 private val VARARG = regex("""\bvararg\b""")
 private val LAMBDA_NAME = regex("""^\S+?(?=\s*(?::|$))""")
@@ -2147,6 +2159,7 @@ private fun declarations(
                         shared =
                             visible && PROPERTY_MODIFIERS.containsMatchIn(m.groupValues[1]) && modifiers and PRIVATE == 0,
                         property = PROPERTY_MODIFIERS.containsMatchIn(m.groupValues[1]),
+                        mutable = VAR_MODIFIER.containsMatchIn(m.groupValues[1]),
                     ),
                 )
         }
@@ -2829,9 +2842,6 @@ internal fun declaredKind(
 /** The head of an enum class, `enum class Color`. */
 private val ENUM_HEAD = regex("""\benum\s+class\s+([\p{L}_][\p{L}\p{Nd}_]*)""")
 
-/** A `val` of a primary constructor, neither open nor overriding, and its name. */
-private val CONSTRUCTOR_VAL = regex("""^(?:(?:private|internal|public|protected)\s+)?val\s+([\p{L}_][\p{L}\p{Nd}_]*)\s*:""")
-
 /** A secondary constructor's parameters. */
 private val SECONDARY = regex("""\bconstructor\s*\(""")
 
@@ -2854,6 +2864,7 @@ private fun enumShape(
     src: String,
     at: Int,
     container: IntRange?,
+    constructorVals: (Int) -> List<String>,
 ): EnumShape? {
     val rest = src.substring(at)
     val depth = depths(rest)
@@ -2861,20 +2872,9 @@ private fun enumShape(
     while (k < rest.length && rest[k].isWhitespace()) k++
     val properties =
         if (rest.getOrNull(k) == '(') {
-            val close = closing(rest, depth, k).takeIf { it > 0 } ?: return null
-            val written = rest.substring(k + 1, close - 1)
-            k = close
-            if (written.isBlank()) {
-                emptyList()
-            } else {
-                splitTop(written, ",").map { p ->
-                    CONSTRUCTOR_VAL
-                        .find(p.trim())
-                        ?.groupValues
-                        ?.get(1)
-                        .orEmpty()
-                }
-            }
+            val open = at + k
+            k = closing(rest, depth, k).takeIf { it > 0 } ?: return null
+            constructorVals(open)
         } else {
             emptyList()
         }

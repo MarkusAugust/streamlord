@@ -336,19 +336,26 @@ internal fun markupTypeShadowed(
     return (name == "Html" || name == "Trusted") && shadowsCore(src, name)
 }
 
-/** What each import of [src] names, without its keyword, its backticks or a closing `;`. */
+/**
+ * What each import of [src] names, without its keyword, its backticks or a closing `;`. Read from [code] itself, not the
+ * file's facts: the facts' own reading of the declarations asks for the aliases among them.
+ */
 private fun importTargets(
     src: String,
     code: BooleanArray,
-): List<String> =
-    keywordLines(src, code, "import").map {
-        src
-            .substring(it.start, it.codeEnd)
-            .trim()
-            .removeSuffix(";")
-            .trim()
-            .let(::unticked)
-    }
+): List<String> = keywordLines(src, code, "import").map { importTarget(src, it) }
+
+/** What the import on [line] names, as [importTargets] reads it. */
+private fun importTarget(
+    src: String,
+    line: KeywordLine,
+): String =
+    src
+        .substring(line.start, line.codeEnd)
+        .trim()
+        .removeSuffix(";")
+        .trim()
+        .let(::unticked)
 
 /**
  * Whether something other than core's domain takes [name] in [src]: an import of it from elsewhere,
@@ -406,6 +413,7 @@ private fun usedInCode(
     src: String,
     code: BooleanArray,
     name: String,
+    except: IntRange = IntRange.EMPTY,
 ): Boolean {
     val call = name == "interpolate"
     var k = src.indexOf(name)
@@ -416,7 +424,7 @@ private fun usedInCode(
             code[k] &&
                 (before == null || !(before.isLetterOrDigit() || before == '_' || before == '.')) &&
                 src.getOrNull(after)?.let { it.isLetterOrDigit() || it == '_' } != true
-        if (word && (!call || src.substring(after).trimStart().startsWith("("))) return true
+        if (word && k !in except && (!call || src.substring(after).trimStart().startsWith("("))) return true
         k = src.indexOf(name, k + 1)
     }
     return false
@@ -581,8 +589,8 @@ internal fun importEdits(
 }
 
 /**
- * The edit that takes out the import of [name] of [pkg], where nothing in the code of [src] names it once [dropped], a stretch a
- * fix replaces, is gone; none where the file does not import it so, or still names it.
+ * The edit that takes out the import of [name] of [pkg], where nothing in the code of [src] names it bare ([usedInCode]) once
+ * [dropped], a stretch a fix replaces, is gone; none where the file does not import it so, or still names it.
  */
 internal fun importRemoval(
     src: String,
@@ -591,18 +599,8 @@ internal fun importRemoval(
     dropped: IntRange,
 ): List<Edit> {
     val facts = fileFacts(src)
-    val code = facts.code
-    val line = facts.importLines.firstOrNull { src.substring(it.start, it.codeEnd).trim() == "$pkg.$name" } ?: return emptyList()
-    var k = src.indexOf(name)
-    while (k >= 0) {
-        val before = src.getOrNull(k - 1)
-        val after = src.getOrNull(k + name.length)
-        val word =
-            (before == null || !(before.isLetterOrDigit() || before == '_')) &&
-                (after == null || !(after.isLetterOrDigit() || after == '_'))
-        if (word && code[k] && k !in dropped && k !in line.start until line.end) return emptyList()
-        k = src.indexOf(name, k + 1)
-    }
+    val line = facts.importLines.firstOrNull { importTarget(src, it) == "$pkg.$name" } ?: return emptyList()
+    if (usedInCode(src, facts.code, name, dropped)) return emptyList()
     val from = src.lastIndexOf('\n', line.start - 1) + 1
     val to = src.indexOf('\n', line.end).let { if (it < 0) src.length else it + 1 }
     return listOf(Edit(from, to, ""))

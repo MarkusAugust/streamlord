@@ -676,7 +676,7 @@ public class Analyzer(
         if (facts.trustedCalls.isEmpty()) return
         val sites = facts.trustedCalls.associate { it.first.nameStart to it.first }
         val said = out.flatMap { s -> s.issues.filter { it.code == IssueCode.TRUSTED_OUTSIDE_TEXT } }
-        val all = said + trustedOutsideText(src, opts, blocks, said.mapTo(HashSet()) { it.start })
+        val all = said + trustedOutsideText(src, opts, blocks)
         if (all.isEmpty()) return
         for (k in out.indices) out[k] = out[k].copy(issues = out[k].issues.filter { it.code != IssueCode.TRUSTED_OUTSIDE_TEXT })
         out.removeAll { it.issues.isEmpty() && it.rewrite == null }

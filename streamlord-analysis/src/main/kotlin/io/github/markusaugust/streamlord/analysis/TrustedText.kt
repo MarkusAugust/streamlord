@@ -32,8 +32,8 @@ private val FORMAT = regex("""^("(?:[^"\\$]|\\.)*")\.format\((.*)\)$""")
 private val COLLECTION = regex("""^(?:kotlin\.collections\.)?(?:Mutable)?(?:List|Set|Collection|Iterable|Sequence|Array)\??$""")
 
 /**
- * What the source shows [arg], the argument of a `Trusted(...)` in [src], to be: [factOf]'s reading of a value, markup held
- * as a String the author's own too, with what the source adds of a value Kotlin keeps a String: `name!!`, a format of a
+ * What the source shows [arg], the argument of a `Trusted(...)` in [src], to be: [factOf]'s reading of a value, with what the
+ * source adds of a value Kotlin keeps a String: `name!!`, a format of a
  * literal, a property a class of the file declares, and an element of a collection of Strings a lambda or a loop is given.
  * A literal, with templates or not, is Trusted's own text, whose templates are judged as the markup it vouches for.
  */
@@ -61,9 +61,11 @@ private fun Analyzer.trustedText(
     }
     // Values marked in it are the block's, each judged where it lands.
     if (MARK_IN_CODE.containsMatchIn(text)) return TrustedText.OWN
-    // A `+` chain is what its operands are: the first that is not the author's own.
+    // A `+` chain is what its operands are: the first that is not the author's own. One of markup, `"<b>" + name + "</b>"`,
+    // is Trusted's own text as its literal twin is, its values judged as the markup it vouches for.
     val operands = splitTop(text, "+").map { it.trim() }
     if (operands.size > 1) {
+        if (operands.any { stringLiteral(it)?.text?.contains('<') == true }) return TrustedText.OWN
         val read = operands.map { trustedText(src, opts, it, src.indexOf(it, start).coerceAtLeast(start)) }
         return read.firstOrNull { it != TrustedText.OWN } ?: TrustedText.OWN
     }
@@ -84,7 +86,7 @@ private fun Analyzer.trustedText(
         return if (fact.plain().isString()) TrustedText.OUTSIDE else TrustedText.UNKNOWN
     }
     val fact = factOf(src, opts, start, start + text.length, text, false, start)
-    if (fact.isConstant() || fact.isMarkup() || fact.digitsOrBoolean() || markupHeldAsString(src, text, start)) return TrustedText.OWN
+    if (fact.isConstant() || fact.isMarkup() || fact.digitsOrBoolean()) return TrustedText.OWN
     if (unseenCall(src, opts, text, start)) return TrustedText.UNSEEN
     if (fact.plain().isString()) return TrustedText.OUTSIDE
     return propertyShown(src, text, start) ?: elementShown(src, text, start) ?: TrustedText.UNKNOWN

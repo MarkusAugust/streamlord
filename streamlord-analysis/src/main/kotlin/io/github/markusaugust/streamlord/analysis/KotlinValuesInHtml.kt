@@ -427,16 +427,14 @@ internal fun Analyzer.checkInterpolateBlock(
 /**
  * Each `Trusted(x)` of the file that no string it is a value of has judged where it lands, `val t = Trusted(name)` among them,
  * whose x may hold text from outside ([trustedText]): marked, or handed to the placeholder form, x is what interpolate judges.
- * [judged] holds where each issue already said of a call starts.
+ * The issue a string said of a call comes first, and stands.
  */
 internal fun Analyzer.trustedOutsideText(
     src: String,
     opts: Reading,
     blocks: List<InterpolateBlock>,
-    judged: Set<Int>,
 ): List<Issue> =
     fileFacts(src).trustedCalls.mapNotNull { (site, arg) ->
-        if (site.nameStart in judged) return@mapNotNull null
         val text = trustedText(src, opts, arg).takeIf { it.said() } ?: return@mapNotNull null
         if (opts.fact(callStart(src, site), site.closeParen + 1).isOther()) return@mapNotNull null
         val inBlock = blocks.any { site.nameStart in it.braces }
@@ -540,7 +538,7 @@ private fun Analyzer.refusedAdvice(
     val landing = reading.landings[j]
     val sentence =
         when {
-            runningScheme(reading, starts, j) != null -> "Start the URL with /, # or https://."
+            runningScheme(reading, starts, j) != null -> NAVIGATING_START
             landing.loadsCode -> "$CODE_URL_ADVICE."
             else -> landingWords(landing, endTagAt(view, d), rawElement(view, landing, d), quotable = unquotedValueBefore(view, d)).second
         }
@@ -1044,7 +1042,7 @@ private fun Analyzer.judgeInterpolated(
             val message =
                 "interpolate throws here ${if (certain) "for every value" else "unless the text before it moves it"}: " +
                     "the markup starts $attribute with $scheme:, which is not a scheme that only navigates. " +
-                    "Start the URL with /, # or https://."
+                    NAVIGATING_START
             issues += refused(message, certain)
             continue
         }
@@ -1907,8 +1905,9 @@ private fun Analyzer.landingWords(
     element: String? = null,
     built: Boolean = false,
     quotable: Boolean = true,
-): Pair<String, String> =
-    when (landing.position) {
+): Pair<String, String> {
+    val end = if (built) "; wrap markup you built yourself in Trusted(...)." else "."
+    return when (landing.position) {
         Position.DATASTAR -> {
             "${landing.attribute ?: "a Datastar attribute"}, which Datastar runs as an expression or follows as a signal path" to
                 datastarAdvice(landing.attribute, ".")
@@ -1926,8 +1925,7 @@ private fun Analyzer.landingWords(
 
         Position.CODE -> {
             "${landing.attribute ?: "a script"}, which the browser runs" to
-                "Put the value in a data-* attribute and read it from there" +
-                (if (built) "; wrap markup you built yourself in Trusted(...)." else ".")
+                "Put the value in a data-* attribute and read it from there$end"
         }
 
         else -> {
@@ -1935,11 +1933,14 @@ private fun Analyzer.landingWords(
                 "an end tag, which takes no attributes" to "Write the end tag from literals alone."
             } else {
                 "the markup's own structure, a tag name, an attribute name or an unquoted value" to
-                    "Build that part of the markup from literals" + (if (quotable) ", or quote the attribute value" else "") +
-                    (if (built) "; wrap markup you built yourself in Trusted(...)." else ".")
+                    "Build that part of the markup from literals" + (if (quotable) ", or quote the attribute value" else "") + end
             }
         }
     }
+}
+
+/** The advice for a URL whose scheme runs: a start that only navigates. */
+private const val NAVIGATING_START = "Start the URL with /, # or https://."
 
 /** What interpolate lets in where escaping is not enough. */
 private fun Analyzer.letIn(position: Position): String =
@@ -2407,7 +2408,7 @@ internal fun Analyzer.judgeValues(
                             issue(
                                 "The markup starts $attribute with $scheme:, which is not a scheme that only navigates: the URL can " +
                                     "run whatever $shown holds, and escaping does not help, nor would interpolate, which refuses " +
-                                    "every value there. Start the URL with /, # or https://." + rewriteNote(),
+                                    "every value there. $NAVIGATING_START" + rewriteNote(),
                             )
                         }
 

@@ -13112,6 +13112,16 @@ unsafe-interpolation 166-171 warning: interpolate throws here unless Kotlin know
 unsafe-interpolation 165-170 warning: interpolate throws here unless Kotlin knows n is not null: marked, a value that may be null is never Trusted(...), and it lands in the markup's own structure, a tag name, an attribute name or an unquoted value, where only Trusted(...) is let in. Give it a value with ?: or check it for null first: then its + is Kotlin's own, which writes the value.
 == corpus/kotlin-trusted.json: a number that may be null after requireNotNull in a branch without braces is read as the text reads it, as it may be null: a warning in a tag name (#391)
 unsafe-interpolation 158-163 warning: interpolate throws here unless Kotlin knows n is not null: marked, a value that may be null is never Trusted(...), and it lands in the markup's own structure, a tag name, an attribute name or an unquoted value, where only Trusted(...) is let in. Give it a value with ?: or check it for null first: then its + is Kotlin's own, which writes the value.
+== corpus/kotlin-trusted.json: Drop Trusted takes out an import of Trusted written with a ; too (#391)
+trusted-outside-text 175-188 warning: Trusted(name) writes name unescaped and unchecked wherever it lands. If name can hold text from outside, pass name itself to interpolate instead; Trusted is for markup you built.
+  fix "Drop Trusted around name" 175-188 "name" (not preferred)
+    edit 0-62 ""
+== corpus/kotlin-trusted.json: Trusted of a + chain of markup is Trusted's own text, as its literal twin is: only its value is judged (#391)
+interpolate-template 116-120 warning: Kotlin fills in the value `name` before interpolate sees the markup, so interpolate neither escapes nor refuses it. Mark it with +, and interpolate escapes it.
+  fix "Mark the value `name` with +, which interpolate escapes" 116-120 "+name"
+== corpus/kotlin-trusted.json: Trusted of a literal a call changes is Trusted's own text: only its value is judged (#391)
+interpolate-template 112-117 warning: Kotlin fills in $name before interpolate sees the markup, so interpolate neither escapes nor refuses it. Mark it with +, and interpolate escapes it.
+  fix "Mark $name with +, which interpolate escapes" 112-117 "${+name}"
 == corpus/kotlin-values.json: a nested template that holds a String is a String in text
 unescaped-interpolation 23-30 warning: Kotlin writes ${"$q"} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html.
   fix "Mark the values with + in interpolate { }, which escapes the values" 19-35 "interpolate { \"<p>${+(\"$q\")}</p>\" }.text" (not preferred)
