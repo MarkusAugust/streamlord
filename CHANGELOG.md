@@ -113,7 +113,7 @@ All notable changes to Streamlord are recorded here. The format follows
   format, `${"<i>"}`, counts as the markup it writes, and a list joined with literals,
   `listOf(+name).joinToString("", "<script>", "</script>")`, as the string it gives, each mark
   where it lands, literals among its elements too, `listOf("<script>", +name, "</script>")`, and
-  through a `trim()`, `trimStart()` or `trimEnd()` after it, or held by a `val` set to `listOf` or `setOf`,
+  through a `trim()`, `trimStart()` or `trimEnd()` after it, or held by a `val` set to `listOf`,
   `val l = listOf(+name); l.joinToString()` (#374). A mark of an outer block written in a block inside it is an error, with
   the value marked in that block as its fix, and a warning where the inner block is a lambda kept
   for later. Where the value is joined with `+` or is an element of a list, the fix marks it
