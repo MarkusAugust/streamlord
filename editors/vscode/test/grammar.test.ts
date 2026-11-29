@@ -500,7 +500,7 @@ describe("html injection grammar", () => {
     const long = await tokenLines("source.kotlin", ['val h = """<ul>', "  <li>a</li>", '</ul>"""', "val after = 1"]);
     assert.ok(html(long[1]!) && html(long[2]!), "the lines of a raw literal");
     assert.ok(!html(long[3]!), "and the line after it");
-    // A template is passed whole with what it holds: a raw string, a char of any kind, a comment, strings in braces five deep.
+    // A template is passed whole with what it holds: a raw string, a char of any kind, a comment, a string's own templates, braces five deep.
     for (const whole of [
       `val a = """<ul>\${items.joinToString("") { """<li class="a">\$it</li>""" }}</ul>""" + tail`,
       `val b = "<p>\${a.map { b -> b.map { c -> c.let { "x" } } }}</p>" + tail`,
@@ -512,6 +512,10 @@ describe("html injection grammar", () => {
       `val i = "<p>\${s.split('{').joinToString("")}</p>" + tail`,
       `val j = "<p>\${a /* " */}</p>" + tail`,
       `val k = "<p>\${a.map { b -> b.map { c -> c.let { d -> d.let { "x" } } } }}</p>" + tail`,
+      `val l = "<p>\${items.joinToString("") { "<li>\${t("don't")}</li>" }}</p>" + tail`,
+      `val m = "<p>\${f("\${h("*/*")}")}</p>" + tail`,
+      `val n = "<p>\${f("\${g('"')}")}</p>" + tail`,
+      `val o = "<p>\${a /* /* " */ " */}</p>" + tail`,
     ]) {
       const t = await tokenLines("source.kotlin", [whole, "val after = 1"]);
       assert.match(t[0]!.filter((x) => x.text.includes("</")).map((x) => x.scopes.join(" ")).pop() ?? "", /html/, `${whole}: the closing tag is HTML`);

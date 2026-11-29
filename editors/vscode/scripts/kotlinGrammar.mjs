@@ -99,17 +99,21 @@ function marked(quote, raw, content, inner, single = []) {
   }));
 }
 
+/** A block comment on one line, one inside it too, as Kotlin nests them. */
+const COMMENT = r`/\*(?:[^*/\n]|\*(?!/)|/(?!\*)|/\*(?:[^*\n]|\*(?!/))*\*/)*\*/`;
 /** A raw string on one line, ended by the last three quotes of a run. */
 const RAW_STRING = r`"""(?:[^"\n]|"(?!""(?!")))*"""`;
 /**
- * What a template holds between its braces: the chars, comments and strings in it whole, and braces [depth] deep. A
- * quote, a brace or a slash reads one way only: a plain string does not begin with two quotes before a third, a `'`
- * opens a char and nothing else, and a `/` opens a comment only before a `*`.
+ * What a template holds between its braces: the chars, comments and strings in it whole, with a string's own templates
+ * and braces [depth] deep. A quote, a brace or a slash reads one way only: a plain string does not begin with two quotes
+ * before a third, a `'` opens a char and nothing else, and a `/` opens a comment only before a `*`.
  */
 const inTemplate = (depth) =>
-  r`(?:'(?:\\u[0-9a-fA-F]{4}|\\.|[^'\\\n])'|/\*(?:[^*\n]|\*(?!/))*\*/|/(?!\*)|[^{}"'/\n]|` +
+  r`(?:'(?:\\u[0-9a-fA-F]{4}|\\.|[^'\\\n])'|` + COMMENT + r`|/(?!\*)|[^{}"'/\n]|` +
   RAW_STRING +
-  r`|""(?!")|"(?!")(?:[^"\\\n]|\\.)*"` +
+  r`|""(?!")|"(?!")(?:[^"\\\n$]|\\.|` +
+  (depth > 0 ? r`\$\{` + inTemplate(depth - 1) + r`\}|` : "") +
+  r`\$)*"` +
   (depth > 0 ? r`|\{` + inTemplate(depth - 1) + r`\}` : "") +
   ")*";
 /**
