@@ -167,26 +167,15 @@ private fun finished(
     return after > end && !branch && carriesOn(value.getOrNull(after))
 }
 
-/**
- * Does the project define the signal [path] reads? It does when it defines the path itself, a
- * signal the path reaches into (`$user.name.length` with `user` defined), or a signal inside the
- * path (`$form` with `form.email` defined). A spread of a variable into the object form,
- * `{...init}`, may declare any signal, written `*`, and so may a page declared from a class only
- * its codec can name.
- */
-internal fun isKnownSignal(
-    path: String,
-    defined: Set<String>,
-): Boolean {
-    if (anyKnown(defined)) return true
-    return isKnownPath(path, defined)
-}
-
 /** Whether [defined] may hold any signal: a spread of a variable, or a page declared from a class the analysis cannot read. */
 private fun anyKnown(defined: Set<String>): Boolean =
     ANY_SIGNAL in defined || defined.any { it.startsWith(ENCODED_CLASS) && READABLE_CLASS + it.removePrefix(ENCODED_CLASS) !in defined }
 
-/** [isKnownSignal] for a path, where [defined] is known not to hold any signal. */
+/**
+ * Does the project define the signal [path] reads, [defined] being known not to hold any signal? It
+ * does when it defines the path itself, a signal the path reaches into (`$user.name.length` with
+ * `user` defined), or a signal inside the path (`$form` with `form.email` defined).
+ */
 private fun isKnownPath(
     path: String,
     defined: Set<String>,

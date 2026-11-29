@@ -26,13 +26,10 @@ private val ACTION_PREFIX = regex("""@([A-Za-z_][A-Za-z0-9_]*)?$""")
 /** A `${` with a brace inside before it closes: what keeps the client's pattern from taking a template literal whole. */
 private val BRACED_INTERPOLATION = regex("""\$\{[^{}]*\{""")
 
-/** The quote of the single-, double- or backtick-quoted JavaScript string literal the offset is inside, or null. */
-internal fun quoteAt(
-    text: String,
-    offset: Int,
-): Char? = QuoteScan(text).at(offset)
-
-/** [quoteAt] for offsets asked in order, each read on from where the one before left off. */
+/**
+ * The quote of the single-, double- or backtick-quoted JavaScript string literal an offset is
+ * inside, or null, for offsets asked in order, each read on from where the one before left off.
+ */
 internal class QuoteScan(
     private val text: String,
 ) {

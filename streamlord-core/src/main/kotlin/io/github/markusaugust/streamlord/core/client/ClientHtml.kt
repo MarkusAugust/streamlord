@@ -26,10 +26,7 @@ internal val SCRIPTING_RAW_TEXT: List<String> = RAW_TEXT + "noscript"
 /** Of those, the ones whose body is a program. */
 internal val CODE_TEXT: List<String> = listOf("script", "style")
 
-/** HTML's own white space, which alone ends a tag or an attribute name: narrower than Kotlin's `isWhitespace`. */
-internal const val HTML_SPACE: String = "\t\n\u000C\r "
-
-/** Whether this is [HTML_SPACE]. */
+/** Whether this is one of HTML's own white space characters (tab, line feed, form feed, carriage return, space): narrower than Kotlin's `isWhitespace`. */
 @InternalStreamlordApi
 public fun Char.isHtmlSpace(): Boolean = this == ' ' || this == '\n' || this == '\t' || this == '\r' || this == '\u000C'
 
