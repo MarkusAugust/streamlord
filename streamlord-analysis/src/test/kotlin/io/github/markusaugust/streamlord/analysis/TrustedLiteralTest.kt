@@ -204,6 +204,37 @@ class TrustedLiteralTest {
         assertTrue(warnsOnX("", part, "part `then`", "    \"<p>\${+x}</p>\""))
         // A val of the block that shadows the parameter is no parameter.
         assertTrue(warnsOnX("", part, "val x = Trusted(part)", "\"<p>\${+x}</p>\""))
+        // A parameter marked alone, the val going to a log: no markup. `String.then` declares no String.
+        assertTrue(!warnsOnX("", part, "println(part)", "\"<p>\${+x}</p>\""))
+    }
+
+    @Test
+    fun `an extension's receiver declares no type of its name, and a declaration, an alias or an import of the name does`() {
+        val uses = "fun f(h: Html) = \"<p>\$h</p>\"\nfun g(s: String) = \"<p>\${Trusted(s)}</p>\"\n"
+        val unescaped = { before: String ->
+            issues(imports + before + uses).filter { it.code == IssueCode.UNESCAPED_INTERPOLATION }.size
+        }
+        val receivers =
+            listOf(
+                "fun Html.wrap(): Html = this",
+                "fun Trusted?.len() = 1",
+                "fun <T> Html.x(t: T) = 1",
+                "fun `Trusted` . y() = 1",
+            )
+        for (receiver in receivers) {
+            assertEquals(0, unescaped(receiver + "\n"), receiver)
+        }
+        val taken =
+            listOf(
+                "class Html",
+                "typealias Trusted = String",
+                "fun Trusted(s: String) = s",
+                "import a.b.Html",
+                "import a.b.T as Trusted",
+            )
+        for (name in taken) {
+            assertTrue(unescaped(name + "\n") > 0, name)
+        }
     }
 
     @Test
