@@ -477,9 +477,10 @@ internal fun joinedString(
     val open = COLLECTION_CALL.matchAt(src, held?.start ?: from)?.range?.last ?: return null
     val list = parseArgs(src, open) ?: return null
     if (held != null && src.substring(list.closeParen + 1, held.end).isNotBlank()) return null
-    val values = list.args.map { uncommented(src, it) }
-    // A set keeps one of two values written alike, which the list as written would not show.
-    if (read.word(held?.start ?: from).removePrefix("mutable") == "setOf" && values.distinctBy { it.text }.size < values.size) return null
+    // A set keeps the first of values written alike, in the order they are given: each + makes a mark of its own.
+    val set = read.word(held?.start ?: from).removePrefix("mutable") == "setOf"
+    val written = list.args.map { uncommented(src, it) }
+    val values = if (set) written.distinctBy { if (marked(it.text) == null) it.text else it } else written
     if (list.trailingLambda || values.isEmpty()) return null
 
     // A trim or a comment after a literal leaves it no value of its own.
