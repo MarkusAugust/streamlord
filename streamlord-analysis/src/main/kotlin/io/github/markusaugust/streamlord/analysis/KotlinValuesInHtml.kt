@@ -620,7 +620,7 @@ internal fun Analyzer.markedTrustedLiteral(
     joinedString(src, opened, code)?.takeIf { src.substring(it.end, close).isBlank() }?.let { j ->
         return j.takeIf { l -> l.interpolations.isNotEmpty() && l.interpolations.all { markedValue(it) != null } }
     }
-    val first = nested(src).firstOrNull { it.start > arg.start && it.end <= arg.end } ?: return null
+    val first = literalsIn(nested(src), arg.start + 1, arg.end).firstOrNull() ?: return null
     val written =
         src
             .substring(first.start, close)
@@ -1240,7 +1240,7 @@ private fun Analyzer.lostMarks(
     if (whole != null) {
         marks += arg.start until arg.end to whole
     } else {
-        val literal = arg.string ?: nested(src).firstOrNull { it.start == arg.start && it.end == arg.end }
+        val literal = arg.string ?: literalAt(src, arg.start)?.takeIf { it.end == arg.end }
         for (ip in literal?.interpolations.orEmpty()) {
             if (markedValue(ip) == null) continue
             val code = codeSpan(src, ip, ip.text.trim()) ?: continue
