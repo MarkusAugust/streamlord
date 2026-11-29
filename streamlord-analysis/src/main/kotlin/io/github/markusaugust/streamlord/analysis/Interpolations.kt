@@ -24,7 +24,7 @@ internal fun shortened(text: String): String {
     return if (e.length <= 30) e else e.substring(0, 29) + "…"
 }
 
-private val SPACES = regex("""\s+""")
+internal val SPACES = regex("""\s+""")
 
 /**
  * How many dollars open the template, as its own literal has it: literals joined with `+` each

@@ -691,11 +691,11 @@ private fun fileHeaderEnd(
         while (k < src.length && isSpace(src[k])) k++
         if (k >= src.length) return end
         if (code[k] && src.startsWith("@file:", k)) {
-            // Kotlin reads `@file:` before a modifier, `@file:\n\nprivate fun`, as an annotation of that name, but it is one
-            // being typed: it ends past its colon, as one past which no annotation is read does.
+            // Kotlin reads `@file:` before a modifier on a line below, `@file:\n\nprivate fun`, as an annotation of that name,
+            // but it is one being typed: it ends past its colon, as one past which no annotation is read does.
             val past = annotationEnd(src, code, types, k)
-            val name = src.substring(k + 6, maxOf(past, k + 6)).substringBefore('(').trim()
-            k = if (past > k && name !in MODIFIER_WORDS) past else k + 6
+            val name = src.substring(k + 6, maxOf(past, k + 6)).substringBefore('(').trimEnd()
+            k = if (past > k && (name.trim() !in MODIFIER_WORDS || '\n' !in name)) past else k + 6
             end = k
             continue
         }

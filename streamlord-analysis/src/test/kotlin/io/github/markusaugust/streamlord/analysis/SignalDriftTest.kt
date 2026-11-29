@@ -258,10 +258,11 @@ class SignalDriftTest {
                 val c = mine.has("c")
                 val d = signals?.boolean("d")
                 val e = mine.obj("e")?.string("inner")
+                val f = call.readSignals(json(")")).string("f")
             }
             """.trimIndent()
 
-        assertEquals(listOf("a", "b", "c", "d", "e"), kotlin(mixed).lookups.map { it.name })
+        assertEquals(listOf("a", "b", "c", "d", "e", "f"), kotlin(mixed).lookups.map { it.name })
     }
 
     // A handler that patches a signals class sets every property of it, so the page need not declare them.

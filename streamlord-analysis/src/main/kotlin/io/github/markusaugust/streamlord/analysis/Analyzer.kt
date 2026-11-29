@@ -271,10 +271,6 @@ private fun interpolateBlock(names: String): Regex =
             """(?:\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*)?\{""",
     )
 
-private val PREFIXES_GIVEN =
-    regex("""(?:prefixes\s*=\s*)?(?:listOf|mutableListOf|arrayListOf)\s*\(\s*((?:"[^"\\$]*"\s*,\s*)*(?:"[^"\\$]*"\s*,?\s*)?)\)""")
-private val PLAIN_STRING = regex(""""([^"\\$]*)"""")
-
 internal class InterpolateBlock(
     val site: CallSite,
     val braces: IntRange,
@@ -303,14 +299,7 @@ internal fun interpolateBlocks(
             return@mapNotNullTo null
         }
         // The braces of code, a template's code among it: a block may stand in a template of another's markup.
-        var depth = 0
-        val close =
-            (m.range.last until src.length).firstOrNull {
-                code[it] &&
-                    ((src[it] == '{' && ++depth < 0) || (src[it] == '}' && --depth == 0))
-            }
-                ?: return@mapNotNullTo null
-        val list = (m.groups[2] ?: m.groups[3])?.let { PREFIXES_GIVEN.matchEntire(it.value.trim()) }
+        val close = matching(src, code, m.range.last, alone = true).takeIf { it >= 0 } ?: return@mapNotNullTo null
         InterpolateBlock(
             CallSite(
                 "interpolate",
@@ -322,9 +311,7 @@ internal fun interpolateBlocks(
                 nameEnd = name + m.groupValues[1].length,
             ),
             m.range.last..close,
-            list?.let { l ->
-                PLAIN_STRING.findAll(l.groupValues[1]).map { it.groupValues[1] }.toList()
-            },
+            (m.groups[2] ?: m.groups[3])?.let { plainPrefixes(it.value) },
         )
     }
 

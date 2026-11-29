@@ -197,13 +197,8 @@ private fun onSignals(
     if (i < 0) return false
 
     if (src[i] == ')') {
-        var depth = 0
-        while (i >= 0) {
-            if (src[i] == ')') depth++
-            if (src[i] == '(' && --depth == 0) break
-            i--
-        }
-        return i >= 0 && READ_SIGNALS_BEFORE.containsMatchIn(src.substring(maxOf(0, i - 40), i))
+        val open = matching(src, code, i, alone = true)
+        return open >= 0 && READ_SIGNALS_BEFORE.containsMatchIn(src.substring(maxOf(0, open - 40), open))
     }
 
     val end = i + 1
