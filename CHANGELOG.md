@@ -98,11 +98,13 @@ All notable changes to Streamlord are recorded here. The format follows
   or an element open, since core escapes it there as it reads it. A literal in a template of its
   format, `${"<i>"}`, counts as the markup it writes, and a list joined with literals,
   `listOf(+name).joinToString("", "<script>", "</script>")`, as the string it gives, each mark
-  where it lands (#374). A mark of an outer block written in a block inside it is an error, with
+  where it lands, literals among its elements too, `listOf("<script>", +name, "</script>")`
+  (#374). A mark of an outer block written in a block inside it is an error, with
   the value marked in that block as its fix, and a warning where the inner block is a lambda kept
-  for later. A list holding a mark is no longer offered
-  written out, and a template holding the block's own mark no longer the `+` that would be refused
-  (#360).
+  for later. Where the value is joined with `+` or is an element of a list, the fix marks it
+  `+name`, as the fix for a value of the block's own does, where it wrote `${+name}` into code, and
+  in a multi-dollar literal it writes the literal's dollars (#381). A list holding a mark is no longer offered written out, and a
+  template holding the block's own mark no longer the `+` that would be refused (#360).
 - A multi-dollar literal in a template's code, `"${interpolate { $$"<p>$m</p>" }}"`, opens its
   templates with its own dollars: `$m` there is text, where it was read as a template.
 - In `interpolate { }`, a name set to a mark of the block, `val m = +name`, is judged as the mark
@@ -157,7 +159,10 @@ All notable changes to Streamlord are recorded here. The format follows
   `List<String?>` no longer have the rewrite to `interpolate` preferred, since `interpolate`
   writes nothing where the template wrote `null`. Before, of the calls a value ends in, only a `?.`
   with no `?:` anywhere in the value made it one that may be null. The same reading decides
-  whether `Trusted(...)` is offered for a value in element text or a `<style>` (#349).
+  whether `Trusted(...)` is offered for a value in element text or a `<style>` (#349). A `?.` in
+  a literal or a comment no longer makes a value one that may be null, `s.plus("?.")` and
+  `s ?: error("no ${x?.size}")` are Strings, and a `?:` in a comment no longer makes one never
+  null: `q /* ?: */` is the `String?` it is (#349).
 - A value made of `?:` or brackets is judged as an `if` of the same values is. `${s ?: q}`
   with `q: String?` no longer has the rewrite to `interpolate` preferred, since `q` may be null
   and `interpolate` writes nothing where the template wrote `null`. An `Html` in brackets or on
@@ -273,7 +278,9 @@ All notable changes to Streamlord are recorded here. The format follows
   judged by something else:
   - In a `catch` block, `$e` is the exception the `catch` names. It was read as a parameter or a
     value named `e` around the `try`: an `Int` of that name hid the hint, and a `String` made it a
-    warning. With no other `e` around, nothing changes.
+    warning. With no other `e` around, nothing changes. The variable is read where its name is in
+    backticks, where its type is annotated or written with blanks around its dots, and where its
+    block is still being typed (#317).
   - A lambda's parameters are found where a comma follows the last or a comment stands among them.
     They were not, so `$n` in such a lambda was judged as an unknown name, or as a value named `n`
     outside it.
@@ -287,8 +294,12 @@ All notable changes to Streamlord are recorded here. The format follows
   last is a warning where it was a hint.
 - `repeated-attribute`, a new warning in HTML, templates and HTML in Kotlin strings: a Datastar
   attribute the element already has, in any capitals, with another value. The browser keeps the first
-  and drops the rest, so Datastar never reads them. A tag a template writes into is left alone, and
-  so is one with a directive for a name, such as `@auth` or `#if(x)`.
+  and drops the rest, so Datastar never reads them. A tag a template writes into between its
+  attributes is left alone, and so is one with a directive for a name, such as `@auth` or `#if(x)`.
+  What a value in quotes holds writes no attribute, so a JavaScript template literal in one,
+  `` @get(`/x/${$id}`) ``, no longer turns the check off, nor the order of `data-indicator`; a
+  construct that decides what is written, `{{#if a}}`, still does, since it may close in another
+  value (#313).
 - A class that is not `@Serializable` is read as Jackson writes it, where it turned the signal
   checks off for the whole project: a page declared from it with `toJsonValue`, a patch of it and a
   `readSignals<T>()` of it are judged by its public constructor properties, each by its name or its
