@@ -228,8 +228,8 @@ private val MAY_GIVE_NULL = setOf("takeIf", "takeUnless", "find", "findLast")
 private val ELEMENT_CALLS = setOf("first", "last", "single", "random", "elementAt", "get")
 
 /** A name indexed once, `m[key]`, with nothing after it. */
-private val MAP_LOOKUP = regex("""([\p{L}_][\p{L}\p{Nd}_]*)\[[^\[\]]*]""")
-private val MAP_TYPE = regex("""^(?:Mutable|Hash|LinkedHash|Sorted)?Map\b""")
+internal val MAP_LOOKUP = regex("""([\p{L}_][\p{L}\p{Nd}_]*)\s*\[[^\[\]]*]""")
+internal val MAP_TYPE = regex("""^(?:kotlin\.collections\.)?(?:Mutable|Hash|LinkedHash|Sorted)?Map\b""")
 
 private val TYPE_PARAMETERS = regex("""(?:\bfun\s*|\b(?:class|interface)\s+[\p{L}_][\p{L}\p{Nd}_]*\s*)<""")
 private val TYPE_PARAMETER =
@@ -456,10 +456,24 @@ private fun enumPropertyShown(
             first.takeIf { declarationOf(src, it, at) == null } ?: return false
         }
     // The type is named where the value is declared; an entry, where it is read.
-    val shape = facts.enumAt(type, if (second.isEmpty()) declarationOf(src, first, at)?.at ?: at else at) ?: return false
+    return enumLiteral(src, type, if (second.isEmpty()) declarationOf(src, first, at)?.at ?: at else at, property, second.ifEmpty { null })
+}
+
+/**
+ * Whether [property] of the enum [type], named at [at], is a `val` of its primary constructor that every entry, and [entry]
+ * among them where one is named, calls with a literal without a template there.
+ */
+internal fun enumLiteral(
+    src: String,
+    type: String,
+    at: Int,
+    property: String,
+    entry: String? = null,
+): Boolean {
+    val shape = fileFacts(src).enumAt(type, at) ?: return false
     val index = shape.properties.indexOf(property).takeIf { it >= 0 } ?: return false
-    if (second.isNotEmpty() && shape.entries.none { it.name == second }) return false
-    return shape.entries.isNotEmpty() && shape.entries.all { entry -> entry.argument(index, property, shape)?.let(::plainString) == true }
+    if (entry != null && shape.entries.none { it.name == entry }) return false
+    return shape.entries.isNotEmpty() && shape.entries.all { e -> e.argument(index, property, shape)?.let(::plainString) == true }
 }
 
 /** What [entry] gives the primary constructor's parameter at [index], named [name], of [shape]: null where it calls another. */

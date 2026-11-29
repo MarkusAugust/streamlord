@@ -571,7 +571,9 @@ public class Analyzer(
         }
 
         // The innermost block an offset is in, and the literals each block gives, read once a literal asks.
-        fun innermostAt(at: Int) = blocks.lastOrNull { at in it.braces }
+        val innermost = Innermost(blocks) { it.braces }
+
+        fun innermostAt(at: Int) = innermost.around(at)
         val reached = HashMap<InterpolateBlock, Set<Int>>()
         // A literal joined to values with `+` is read as one string with a placeholder for each value.
         val chained = HashSet<Int>()
@@ -588,7 +590,13 @@ public class Analyzer(
         }
 
         fun joinedAround(s: KotlinString) = joinedBy[s.start]
-        for (s in withNested(lex.strings)) {
+        val strings = withNested(lex.strings)
+        // The literal each one stands in a template of, by where it starts: those around a literal are its chain of these.
+        val outerOf = HashMap<Int, KotlinString>()
+        for (o in strings) {
+            for (n in o.nested) outerOf[n.start] = o
+        }
+        for (s in strings) {
             if (s.start in claimed || s.start in chained || s.unterminated) continue
             val innermost = innermostAt(s.start)
             val mask = if (s.start in topLevel) lex.mask else facts.code
@@ -616,7 +624,7 @@ public class Analyzer(
             // issues' site, so a host that resolves calls can say it is somebody else's.
             val trusted = facts.trustedAt(s.start)
             val html = innermost?.let { b -> htmls.firstOrNull { it.block === b && it.holds(trusted) } }
-            val block = innermost?.takeUnless { html == null && inMarkedValue(src, lex.strings, s, it.braces, trusted) }
+            val block = innermost?.takeUnless { html == null && inMarkedValue(src, outerOf, s, it.braces, trusted) }
             // A `val` that cannot reach the block's markup is a string as anywhere else, its marks aside.
             val markup = block != null && (isHtmlString(src, s) || '<' in whole.text) && !facts.offMarkup(s.start, block.braces)
             if (block != null && (markup || whole.interpolations.any { markedValue(it) != null })) {
@@ -742,7 +750,7 @@ public class Analyzer(
         val sites = findCallSites(src, INDICATOR_ORDER_CALLS, lex).filter { !foreign(it.name, it.nameStart) }
         if (sites.none { it.name == "dataInit" } || sites.none { it.name == "dataIndicator" }) return emptyList()
 
-        val blocks = lex.blocks(src)
+        val blocks = Innermost(lex.blocks(src)) { it }
 
         fun blockOf(at: Int) = blocks.around(at)
 
@@ -890,11 +898,12 @@ public class Analyzer(
      * Whether [s] stands in a template of a literal of the block at [braces] that marks its value with `+`: it is that value's
      * then. Not where it stands in [trusted], the argument of a `Trusted(...)` the marked value gives as its markup: the
      * Trusted itself or a value it may result in, or one handed to the placeholder form, `interpolate("%s", Trusted(...))`,
-     * whose Html holds its text. The block reads such markup as its own, marks and all.
+     * whose Html holds its text. The block reads such markup as its own, marks and all. [outerOf] gives the literal each one
+     * stands in a template of, by where it starts.
      */
     private fun inMarkedValue(
         src: String,
-        strings: List<KotlinString>,
+        outerOf: Map<Int, KotlinString>,
         s: KotlinString,
         braces: IntRange,
         trusted: IntRange?,
@@ -918,8 +927,8 @@ public class Analyzer(
                 }
             }
         }
-        return withNested(strings).any { outer ->
-            outer.start in braces && outer.start < s.start && s.end <= outer.end &&
+        return generateSequence(outerOf[s.start]) { outerOf[it.start] }.any { outer ->
+            outer.start in braces &&
                 outer.interpolations.any { ip ->
                     val marked = markedValue(ip)
                     ip.start <= s.start && s.end <= ip.end && marked != null && (argument == null || !givesTrusted(marked))

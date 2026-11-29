@@ -177,7 +177,7 @@ internal class Operands(
             val literal = readKotlinStringAt(src, from)?.takeIf { !it.unterminated } ?: return -1
             return postfixEnd(literal.end, false)
         }
-        if (c == '\'') return postfixEnd(minOf(src.length, charLiteralEnd(src, from)), false)
+        if (c == '\'') return postfixEnd(charLiteralEnd(src, from), false)
         if (c == '(' || c == '[' || c == '{') return closed(from).let { if (it < 0) -1 else postfixEnd(it, c == '(') }
         if (c.isDigit()) {
             var k = wordEnd(from)

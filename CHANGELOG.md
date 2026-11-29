@@ -246,7 +246,17 @@ All notable changes to Streamlord are recorded here. The format follows
   parameters, a type's `<` that never closes and a string that never closes each threw a stack
   overflow on the JVM, and the whole file got no answers. Thousands of unclosed annotations, and
   thousands of blank or comment lines after an operator, took seconds; they now take a fraction of
-  one.
+  one. A chain of thousands of `val`s in `interpolate { }`, each built on the one before, overflowed
+  the stack too, in IntelliJ and in VS Code (#395).
+
+- A file of thousands of `interpolate { }` blocks, and a block that marks thousands of values, are
+  read in a time that grows with the file. Each literal of a block looked through every literal of
+  the file, and each marked value read the whole block again: 16,000 small functions took 13
+  seconds, 6,400 values in one literal 3 (#396).
+
+- A block left open while it is typed, with a lambda in it that a block of `interpolate { }`
+  stands in, and a character literal cut short at the end of the file, `"${'`, no longer make the
+  analysis of the file throw: the file got no answers until the text was finished.
 
 - Declarations are read as Kotlin's parser reads them in more shapes, and the check of values written
   into markup follows:
@@ -497,6 +507,18 @@ All notable changes to Streamlord are recorded here. The format follows
 - The `missing-id` fix, and every fix of the markup in an ordinary Kotlin literal, escapes the
   quotes it writes, `patchElements("<div id=\"div\">…")`, where it wrote bare quotes that broke the
   build; a raw literal, in a `+` chain too, takes them as they are (#391).
+
+- An extension function no longer takes its receiver's name from core: with `fun Html.wrap()` or
+  `fun Trusted?.len()` in the file, an `Html` parameter and a `Trusted(...)` call are core's again,
+  where they were warned as unescaped, and with `infix fun String.then(o: String)` a block's
+  parameter typed `String` is read as plain (#397).
+
+- `trusted-outside-text` reads more of a `String` handed to `Trusted(...)` without types, as
+  IntelliJ reads it: `this.title`, a chain of the file's classes, `r.user.name`, an element of a
+  declared list or map of Strings, `names[0]` and `m["q"]!!`, the element `withIndex()` hands a
+  loop or a lambda, `name as String`, and a `val` set to a String or a change of one. The index of
+  `forEachIndexed { i, n -> }` is no longer read as an element: `Trusted("$i")` says nothing
+  (#398).
 
 ### Editors
 

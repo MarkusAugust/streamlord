@@ -151,7 +151,7 @@ internal fun coreNameUsable(
     ) {
         return false
     }
-    return !facts.shadowed.getOrPut(name) { shadowedInFile(src, facts.code, name) }
+    return !facts.shadowed.getOrPut(name) { shadowedInFile(src, facts.code, facts.types, name) }
 }
 
 /**
@@ -164,7 +164,7 @@ internal fun shadowsCore(
     name: String,
 ): Boolean {
     val facts = fileFacts(src)
-    return facts.taken.getOrPut(name) { shadowedInFile(src, facts.code, name, stars = false) }
+    return facts.taken.getOrPut(name) { shadowedInFile(src, facts.code, facts.types, name, stars = false) }
 }
 
 /**
@@ -369,6 +369,7 @@ private fun importTarget(
 private fun shadowedInFile(
     src: String,
     code: BooleanArray,
+    types: IntArray,
     name: String,
     stars: Boolean = true,
 ): Boolean {
@@ -390,6 +391,9 @@ private fun shadowedInFile(
     val declaration = regex("""\b(?:fun|class|object|interface|typealias)\s+(?:<[^>]*>\s*)?(`?)${Regex.escape(name)}\1(?![\p{L}\p{Nd}_])""")
     for (m in declaration.findAll(src)) {
         if (!code[m.range.first]) continue
+        // An extension's receiver, `fun String.then()` or `fun Html?.x()`, declares no type of its name. One with type
+        // arguments, `fun <T> Html<T>.x()`, is of another type than core's, which takes none.
+        if (typeArgumentsAt(src, types, m.range.last + 1) == null && RECEIVER_DOT.matchAt(src, m.range.last + 1) != null) continue
         var depth = 0
         for (i in 0 until m.range.first) {
             if (!code[i]) continue
@@ -455,7 +459,7 @@ internal val COLLECTION_TYPE =
     )
 
 /** A cast at the end of a value, `v as List<*>`, and the type it names. */
-private val CAST = regex("""\sas\??\s+([\p{L}_][\p{L}\p{Nd}_.]*)\s*(?:<.*>)?\??$""")
+internal val CAST = regex("""\sas\??\s+([\p{L}_][\p{L}\p{Nd}_.]*)\s*(?:<.*>)?\??$""")
 
 /** Whether every value a placeholder can give is the result of a call, which may be markup the author built: `${badge(user)}`. */
 internal fun callResult(value: String): Boolean = templateValues(value).all { lastCall(it.text) != null }

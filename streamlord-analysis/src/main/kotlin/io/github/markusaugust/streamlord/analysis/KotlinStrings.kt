@@ -86,7 +86,7 @@ private fun Char.isKotlinIdentStart(): Boolean = this == '_' || isLetter()
 
 private fun Char.isKotlinIdentPart(): Boolean = isKotlinIdentStart() || isDigit()
 
-/** The offset just past the character literal that opens at [at]: `'a'`, `'\n'`, `'\u0041'`. */
+/** The offset just past the character literal that opens at [at]: `'a'`, `'\n'`, `'\u0041'`; the end of [src] for one cut short there. */
 internal fun charLiteralEnd(
     src: String,
     at: Int,
@@ -94,7 +94,7 @@ internal fun charLiteralEnd(
     var j = at + 1
     if (src.getOrNull(j) == '\\') j += if (src.getOrNull(j + 1) == 'u') 6 else 2 else j += 1
     if (src.getOrNull(j) == '\'') j++
-    return j
+    return minOf(j, src.length)
 }
 
 /** The offset just past the comment that opens at [at]: a line comment up to its line break, a block comment past its end, the ones nested in it too. */
