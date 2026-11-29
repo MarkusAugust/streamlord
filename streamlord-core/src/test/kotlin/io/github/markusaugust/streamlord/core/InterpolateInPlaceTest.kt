@@ -569,7 +569,7 @@ class InterpolateInPlaceTest {
         val name = "Gorvek"
         val onclick = assertFailsWith<UnsafeInterpolationException> { interpolate { """<a onclick="greet('${+name}')">x</a>""" } }
         assertEquals(
-            "The value at the 1st + in the markup would land inside onclick, which the browser runs, so escaping it",
+            "The 1st marked value in the markup would land inside onclick, which the browser runs, so escaping it",
             onclick.message?.substringBefore(" would not"),
         )
         for ((n, place) in listOf(
@@ -587,19 +587,28 @@ class InterpolateInPlaceTest {
                 assertFailsWith<UnsafeInterpolationException> {
                     interpolate { (1 until n).joinToString("") { "<p>${+"a"}</p>" } + """<a onclick="${+name}">x</a>""" }
                 }
-            assertEquals("The value at the $place + in the markup would land", refused.message?.substringBefore(" inside"))
+            assertEquals("The $place marked value in the markup would land", refused.message?.substringBefore(" inside"))
         }
-        // A marked Trusted is one of the marks, and so is each mark in its text.
+        // The marks are counted in the markup as it is put together: a marked Trusted and each mark in its text, and a mark
+        // written twice, each time.
         val bare = assertFailsWith<UnsafeInterpolationException> { interpolate { "${+"a"}${+Trusted("<i x=")}${+name}>" } }
-        assertEquals("The value at the 3rd + in the markup would land", bare.message?.substringBefore(" in the markup's"))
+        assertEquals("The 3rd marked value in the markup would land", bare.message?.substringBefore(" in the markup's"))
+        val twice =
+            assertFailsWith<UnsafeInterpolationException> {
+                interpolate {
+                    val m = +name
+                    """<p>$m</p><a onclick="$m">x</a>"""
+                }
+            }
+        assertEquals("The 2nd marked value in the markup would land", twice.message?.substringBefore(" inside"))
         val url = assertFailsWith<UnsafeInterpolationException> { interpolate { """<script src="${+name}"></script>""" } }
-        assertEquals("The value at the 1st + in the markup would land in src", url.message?.substringBefore(", a URL"))
+        assertEquals("The 1st marked value in the markup would land in src", url.message?.substringBefore(", a URL"))
         val placed = assertFailsWith<UnsafeInterpolationException> { interpolate("""<a onclick="greet('%s')">x</a>""", name) }
         assertEquals("Value 0 would land inside onclick", placed.message?.substringBefore(", which"))
     }
 
     @Test
-    fun `a refusal's message holds no value, the refused one's, the other arguments' or a Kotlin template's`() {
+    fun `a refusal's message holds no value, the refused one's or the other arguments', and no markup but the attribute's name`() {
         val user = "Ada <i>"
         val x = "Gorvek"
         val refusals =
