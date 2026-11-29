@@ -106,10 +106,10 @@ const RAW_STRING = r`"""(?:[^"\n]|"(?!""(?!")))*"""`;
 /**
  * What a template holds between its braces: the chars, comments and strings in it whole, with a string's own templates
  * and braces [depth] deep. A quote, a brace or a slash reads one way only: a plain string does not begin with two quotes
- * before a third, a `'` opens a char and nothing else, and a `/` opens a comment only before a `*`.
+ * before a third, a `'` is a char where one closes, read once, and a `/` opens a comment only before a `*`.
  */
 const inTemplate = (depth) =>
-  r`(?:'(?:[^'\\\n]|\\.)*'|` + COMMENT + r`|/(?!\*)|[^{}"'/\n]|` +
+  r`(?:(?>'(?:[^'\\\n]|\\.)*'|')|` + COMMENT + r`|/(?!\*)|[^{}"'/\n]|` +
   RAW_STRING +
   r`|""(?!")|"(?!")(?:[^"\\\n$]|\\.|` +
   // Atomic, so a template read whole is never read again as a dollar and a brace.
