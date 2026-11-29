@@ -1565,14 +1565,25 @@ private fun boundValue(
     val facts = fileFacts(src)
     val lambda = facts.blockAround(at) ?: return null
     if (declared != null && declared.at > lambda.first) return null
-    val start = Operands(src, facts.code).startBefore(lambda.first).takeIf { it >= 0 } ?: return null
+    val (on, names) = facts.scopeCalls.getOrPut(lambda.first) { scopeCallOf(src, facts, lambda) }
+    return on?.takeIf { name in names }
+}
+
+/** Where what the scope function [lambda] is given to is called on is written, and the names the lambda binds; none for another call's. */
+private fun scopeCallOf(
+    src: String,
+    facts: FileFacts,
+    lambda: IntRange,
+): Pair<IntRange?, Set<String>> {
+    val none = null to emptySet<String>()
+    val start = Operands(src, facts.code).startBefore(lambda.first).takeIf { it >= 0 } ?: return none
     val text = src.substring(start, lambda.last + 1)
-    val call = lastCall(text)?.takeIf { it.lambda != null && lambda.last - it.lambda.length - 1 == lambda.first } ?: return null
-    if (!scopeCall(src, call)) return null
+    val call = lastCall(text)?.takeIf { it.lambda != null && lambda.last - it.lambda.length - 1 == lambda.first } ?: return none
+    if (!scopeCall(src, call)) return none
     val trimmed = text.trimStart()
-    val on = calledOn(trimmed, call) ?: return null
+    val on = calledOn(trimmed, call) ?: return none
     val from = start + text.length - trimmed.length
-    return (from + on.first..from + on.last).takeIf { name in scope(src, call.lambda!!, call.name, false).keys }
+    return (from + on.first..from + on.last) to scope(src, call.lambda!!, call.name, false).keys
 }
 
 /**

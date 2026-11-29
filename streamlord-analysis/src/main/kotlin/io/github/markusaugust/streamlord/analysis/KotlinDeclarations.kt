@@ -402,7 +402,7 @@ internal class FileFacts(
     fun blockAround(at: Int): IntRange? = codeBlocks.around(at)
 
     // The blocks and lambdas of the code, a template's code among it.
-    private val codeBlocks: List<IntRange> by lazy(LazyThreadSafetyMode.PUBLICATION) { codeBlocks(src, code) }
+    private val codeBlocks: Innermost<IntRange> by lazy(LazyThreadSafetyMode.PUBLICATION) { Innermost(codeBlocks(src, code)) { it } }
 
     /**
      * Whether no lambda opens in the code of [range], a template's braces aside, and no call there changes what it is called
@@ -456,6 +456,9 @@ internal class FileFacts(
     /** The helpers a placeholder may call that no import from elsewhere shadows, whether or not the file uses the DSL. */
     @Volatile
     var helpers: Set<String>? = null
+
+    /** What the scope function each lambda is given to is called on, by where its brace opens, and the names it binds. */
+    val scopeCalls: MutableMap<Int, Pair<IntRange?, Set<String>>> = sharedMap()
 
     /** Where each call of a name of core's domain starts, by the name. */
     val coreCalls: MutableMap<String, List<Int>> = sharedMap()

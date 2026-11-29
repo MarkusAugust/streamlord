@@ -157,8 +157,35 @@ internal fun codeBlocks(
     return out
 }
 
-/** The innermost of [this], blocks as [KotlinLex.blocks] gives them, that holds [at]. */
-internal fun List<IntRange>.around(at: Int): IntRange? = lastOrNull { at in it }
+/**
+ * [items], blocks as [KotlinLex.blocks] gives them or others in the order they open, read for the innermost whose [range]
+ * holds an offset: the last that does, found by where it opens and not by going through them all.
+ */
+internal class Innermost<T>(
+    private val items: List<T>,
+    private val range: (T) -> IntRange,
+) {
+    private val starts = items.map { range(it).first }
+
+    // The last one before each that ends after it, its parent where they nest: none between the two ends as late.
+    private val outer = IntArray(items.size)
+
+    init {
+        val open = ArrayList<Int>()
+        for (i in items.indices) {
+            while (open.isNotEmpty() && range(items[open.last()]).last <= range(items[i]).last) open.removeAt(open.lastIndex)
+            outer[i] = open.lastOrNull() ?: -1
+            open += i
+        }
+    }
+
+    fun around(at: Int): T? {
+        var i = starts.binarySearch(at).let { if (it < 0) -it - 2 else it }
+        while (i + 1 < starts.size && starts[i + 1] == at) i++
+        while (i >= 0 && at !in range(items[i])) i = outer[i]
+        return if (i >= 0) items[i] else null
+    }
+}
 
 private val FUN_BEFORE = regex("""\bfun\s+(?:[A-Za-z_][A-Za-z0-9_<>.,?* ]*\.)?$""")
 private val NAMED_ARG = regex("""^([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)""")

@@ -470,7 +470,7 @@ internal fun dslIgnored(
     prefix: String,
 ): (Int) -> Boolean {
     if (!src.contains("ignore", ignoreCase = true)) return { false }
-    val blocks = lex.blocks(src)
+    val blocks = Innermost(lex.blocks(src)) { it }
     val whole = ArrayList<IntRange>()
     val own = HashSet<IntRange>()
 
