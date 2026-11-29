@@ -515,12 +515,19 @@ public class Analyzer(
         val blocks = interpolateBlocks(src, facts.code).filter { !foreign(it.site.name, it.site.nameStart) }
         // The placeholder form's calls, in a template's code too: `"<p>${interpolate("<b>%s</b>", name)}</p>"`.
         val placeholderSites = placeholderCallSites(src, KotlinLex(lex.strings, facts.code, lex.comments))
-        val htmls = if (blocks.isEmpty()) emptyList() else placeholderHtmls(src, facts.code, placeholderSites, blocks)
+        // The innermost block an offset is in, and the literal each literal stands in a template of, by where it starts: those
+        // around a literal are its chain of these.
+        val innermost = Innermost(blocks) { it.braces }
+        val strings = nested(src)
+        val outerOf = HashMap<Int, KotlinString>()
+        for (o in strings) {
+            for (n in o.nested) outerOf[n.start] = o
+        }
+        val htmls = if (blocks.isEmpty()) emptyList() else placeholderHtmls(src, facts.code, placeholderSites, innermost, outerOf)
         // The Html of the call whose opening bracket is at an offset, where it holds a mark of a block: an Html handed on is
         // escaped outside element text, marks, quotes and all.
         val byBracket = htmls.associateBy { it.site.openParen }
-        // Each call's Html, each block's, and the one a template of the markup gives whole, in their order, found by offset.
-        val ofCall = htmls.groupBy { it.site.openParen }
+        // Each block's Html, and the one a template of the markup gives whole, in their order, found by offset.
         val ofBlock = htmls.groupBy { it.block.braces.first }
         val givenAt = htmls.groupBy { it.givenAt }
         val heldHtml = HashMap<Int, HeldMark?>()
@@ -543,7 +550,7 @@ public class Analyzer(
             val format = interpolateFormat(site, src, facts.code) ?: continue
             claimed += format.second.start
             for (x in format.second.literals) claimed += x.start
-            val inHtml = ofCall[site.openParen]?.firstOrNull { it.site === site }?.let { MarksInHtml(it.givenAt != null) }
+            val inHtml = byBracket[site.openParen]?.let { MarksInHtml(it.givenAt != null) }
             val issues = checkInterpolateSite(site, format.first, format.second, src, opts, hyphenated, inHtml, htmlAt)
             if (issues.isNotEmpty()) out += SiteIssues(site, null, issues)
         }
@@ -575,8 +582,6 @@ public class Analyzer(
         }
 
         // The innermost block an offset is in, and the literals each block gives, read once a literal asks.
-        val innermost = Innermost(blocks) { it.braces }
-
         fun innermostAt(at: Int) = innermost.around(at)
         val reached = HashMap<InterpolateBlock, Set<Int>>()
         // A literal joined to values with `+` is read as one string with a placeholder for each value.
@@ -594,12 +599,6 @@ public class Analyzer(
         }
 
         fun joinedAround(s: KotlinString) = joinedBy[s.start]
-        val strings = withNested(lex.strings)
-        // The literal each one stands in a template of, by where it starts: those around a literal are its chain of these.
-        val outerOf = HashMap<Int, KotlinString>()
-        for (o in strings) {
-            for (n in o.nested) outerOf[n.start] = o
-        }
         for (s in strings) {
             if (s.start in claimed || s.start in chained || s.unterminated) continue
             val innermost = innermostAt(s.start)
@@ -627,7 +626,7 @@ public class Analyzer(
             // The innermost block a literal stands in reads it, where it is markup or marks a value: its call is the
             // issues' site, so a host that resolves calls can say it is somebody else's.
             val trusted = facts.trustedAt(s.start)
-            val html = innermost?.let { b -> ofBlock[b.braces.first]?.firstOrNull { it.block === b && it.holds(trusted) } }
+            val html = innermost?.let { b -> ofBlock[b.braces.first]?.firstOrNull { it.holds(trusted) } }
             val block = innermost?.takeUnless { html == null && inMarkedValue(src, outerOf, s, it.braces, trusted) }
             // A `val` that cannot reach the block's markup is a string as anywhere else, its marks aside.
             val markup = block != null && (isHtmlString(src, s) || '<' in whole.text) && !facts.offMarkup(s.start, block.braces)
@@ -1068,12 +1067,14 @@ public class Analyzer(
         src: String,
         code: BooleanArray,
         sites: List<CallSite>,
-        blocks: List<InterpolateBlock>,
+        blocks: Innermost<InterpolateBlock>,
+        outerOf: Map<Int, KotlinString>,
     ): List<PlaceholderHtml> {
         val calls = sites.filter { !it.trailingLambda }
         val strings = nested(src)
-        // The calls by where their brackets open, those that open between two offsets found by binary search; the innermost
-        // block and literal around an offset; and the literal each literal stands in a template of, by where it starts.
+        // The calls by where their brackets open, those that open between two offsets found by binary search, and the innermost
+        // literal around an offset; [blocks] and [outerOf] are the block around one and the literal each one stands in a
+        // template of.
         val byOpen = calls.sortedBy { it.openParen }
 
         fun openingIn(
@@ -1083,14 +1084,9 @@ public class Analyzer(
             fun from(at: Int) = byOpen.binarySearch { if (it.openParen <= at) -1 else 1 }.let { -it - 1 }
             return byOpen.subList(from(after), maxOf(from(after), from(before - 1)))
         }
-        val blockAround = Innermost(blocks) { it.braces }
         val literalAround = Innermost(strings) { it.start until it.end }
-        val outerOf = HashMap<Int, KotlinString>()
-        for (o in strings) {
-            for (n in o.nested) outerOf[n.start] = o
-        }
         return calls.mapNotNull { site ->
-            val block = blockAround.around(site.nameStart) ?: return@mapNotNull null
+            val block = blocks.around(site.nameStart) ?: return@mapNotNull null
             val handedOn = openingIn(block.braces.first, site.nameStart).any { it !== site && site.closeParen < it.closeParen }
             val call = src.substring(site.nameStart, site.closeParen + 1)
             val format = interpolateFormat(site, src, code)?.second
