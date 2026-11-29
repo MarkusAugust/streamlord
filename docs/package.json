@@ -15,11 +15,11 @@
   },
   "dependencies": {
     "@astrojs/markdown-remark": "7.3.10",
-    "@lo-tek/interfaces": "0.47.0",
+    "@lo-tek/interfaces": "0.48.0",
     "astro": "7.4.13"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
+    "@biomejs/biome": "2.6.9",
     "@types/bun": "^1.4.5",
     "typescript": "^5.9.3"
   }

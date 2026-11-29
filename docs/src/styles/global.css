@@ -373,6 +373,7 @@ ul.runnable__rendered {
 .runnable__wire {
   min-inline-size: 0;
 }
+/* biome-ignore lint/style/noDescendingSpecificity: under another parent than .hex__box, never the same summary */
 .runnable__wire > summary {
   cursor: pointer;
   font-size: var(--lt-font-size-xs);
