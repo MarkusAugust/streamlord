@@ -146,9 +146,9 @@ quoted attribute or a URL. Anywhere else the message says what that place needs,
 
 ```kotlin sample=none
 // wrong
-interpolate { "<p>${+Trusted(name)}</p>" }
+fun page(name: String) = interpolate { "<p>${+Trusted(name)}</p>" }
 // right
-interpolate { "<p>${+name}</p>" }
+fun page(name: String) = interpolate { "<p>${+name}</p>" }
 ```
 
 More: [Values from outside](/values/#markup-you-built-yourself).

@@ -46,6 +46,8 @@ internal class Declaration(
     val markupAt: Int = -1,
     /** Whether it is a `var`, which may be given another value after the one it is declared with. */
     val mutable: Boolean = false,
+    /** For a loop's variable or a lambda's parameter, `it` among them, the name whose elements it is given: `names.map { n -> }`. */
+    val elementOf: String? = null,
 ) {
     /** Just past where it can last be seen. */
     var end: Int = Int.MAX_VALUE
@@ -96,7 +98,18 @@ internal class FileFacts(
     val functions: Map<String, List<FunctionDeclaration>> = emptyMap(),
     /** Where each literal starts that `@Language("HTML")` or `// language=HTML` reaches, as the Kotlin plugin reads a mark. */
     val languageMarks: Set<Int> = emptySet(),
+    /** Where the constructor's brackets and the body of each class the file declares open, by the class's name. */
+    val classes: Map<String, List<Int>> = emptyMap(),
 ) {
+    /** The type the class named [cls] declares its property [name] with, in its constructor or its body; null where none is written. */
+    fun propertyType(
+        cls: String,
+        name: String,
+    ): String? {
+        val opens = classes[cls] ?: return null
+        return names[name]?.firstOrNull { it.start in opens }?.type
+    }
+
     /**
      * Where each literal starts that the file hands straight to a parameter marked `@Language("HTML")`
      * of the function the call means, as far as the text tells: one called without a receiver, a
@@ -247,65 +260,6 @@ internal class FileFacts(
     }
 
     /**
-     * Each lambda a call on a name hands the elements of what it is called on, `names.map { ... }`, and each `for` loop,
-     * read once: the name each gives an element, the name of what it goes through, and where the given name means it.
-     * Sorted by where each starts, each with the one around it.
-     */
-    val elementBinders: List<ElementBinder> by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        val found = ArrayList<ElementBinder>()
-        if ("{" !in src && "for" !in src) return@lazy found
-        for (m in EACH_CALL.findAll(src)) {
-            val brace = m.range.first + m.value.indexOf('{')
-            if (!code[brace]) continue
-            val end = matching(src, code, brace).takeIf { it > brace } ?: continue
-            found += ElementBinder(m.groupValues[2].ifEmpty { "it" }, m.groupValues[1], brace, end)
-        }
-        for (m in FOR_LOOP.findAll(src)) {
-            if (!code[m.range.first]) continue
-            var k = m.range.last + 1
-            while (k < src.length && src[k].isWhitespace()) k++
-            val end =
-                if (src.getOrNull(k) == '{' && code[k]) {
-                    matching(src, code, k).takeIf { it > k } ?: continue
-                } else {
-                    src.indexOf('\n', k).let { if (it < 0) src.length else it }
-                }
-            found += ElementBinder(m.groupValues[1], m.groupValues[2], m.range.first, end)
-        }
-        found.sortBy { it.start }
-        // Each one's parent, the nearest that holds it.
-        val open = ArrayList<ElementBinder>()
-        for (b in found) {
-            while (open.isNotEmpty() && open.last().end < b.start) open.removeAt(open.size - 1)
-            b.parent = open.lastOrNull()
-            open += b
-        }
-        found
-    }
-
-    /**
-     * The `val`s and `var`s each class of the file declares in its constructor, by the class's name and theirs, with the type
-     * each is written with, read once. A name two classes of the file share is read as neither's.
-     */
-    val classProperties: Map<String, Map<String, String>?> by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        val out = HashMap<String, Map<String, String>?>()
-        if ("class" !in src) return@lazy out
-        for (m in CLASS_HEAD.findAll(src)) {
-            if (!code[m.range.first]) continue
-            val name = m.groupValues[1]
-            val open = m.range.last
-            val close = matching(src, code, open).takeIf { it > open } ?: continue
-            val properties =
-                splitTop(src.substring(open + 1, close), ",")
-                    .mapNotNull { p ->
-                        CONSTRUCTOR_PROPERTY.find(p.trim())?.let { it.groupValues[1] to it.groupValues[2] }
-                    }.toMap()
-            out[name] = if (name in out) null else properties
-        }
-        out
-    }
-
-    /**
      * Each check of a name for null that makes Kotlin know it is not, by the name, read once: where the check stands, and
      * where the name is then not null. The block an `if (n != null)` guards, an `&&` of more conditions too; and after an
      * early exit, `if (n == null) return`, `n ?: return`, `n ?: throw`, `requireNotNull(n)`, `checkNotNull(n)` or `n!!`, the
@@ -383,33 +337,6 @@ internal class FileFacts(
             k++
         }
         return k
-    }
-
-    /** The innermost of [elementBinders] that gives the name [name] where [at] reads it, or null. */
-    fun elementBinderAt(
-        name: String,
-        at: Int,
-    ): ElementBinder? {
-        val all = elementBinders
-        var lo = 0
-        var hi = all.size - 1
-        var last = -1
-        while (lo <= hi) {
-            val mid = (lo + hi) ushr 1
-            if (all[mid].start <= at) {
-                last = mid
-                lo = mid + 1
-            } else {
-                hi = mid - 1
-            }
-        }
-        // Any that holds [at] and starts before the last that starts before it holds that one too: one of its parents.
-        var b = all.getOrNull(last)
-        while (b != null) {
-            if (b.end > at && b.name == name) return b
-            b = b.parent
-        }
-        return null
     }
 
     /** Where the argument of each of [trustedCalls] stands. */
@@ -648,8 +575,9 @@ internal fun fileFacts(
     val types = typeBrackets(src, code, comments)
     val functions = HashMap<String, MutableList<FunctionDeclaration>>()
     val marks = HashSet<Int>()
-    val names = declarations(src, code, comments, types, functions, marks)
-    return FileFacts(src, code, comments, types, names, functions, marks).also { lastFacts = it }
+    val classes = HashMap<String, MutableList<Int>>()
+    val names = declarations(src, code, comments, types, functions, marks, classes)
+    return FileFacts(src, code, comments, types, names, functions, marks, classes).also { lastFacts = it }
 }
 
 @Volatile
@@ -916,6 +844,40 @@ private val SPACED_DOT = regex("""\s*\.\s*""")
 
 /** How far back from its closing bracket a `catch` is read for its variable and the type. */
 private const val CATCH_VARIABLE_LENGTH = 500
+
+/** The name after `class`, `interface` or `object`. */
+private val CLASS_NAME = regex("""\s+([\p{L}_][\p{L}\p{Nd}_]*)""")
+
+/** The name a loop goes through, after its `in`, to its closing bracket. */
+private val LOOP_THROUGH = regex("""\s*([\p{L}_][\p{L}\p{Nd}_]*)\s*\)""")
+
+/** A call on a name that hands its lambda each element of it, right before the lambda's brace: `names.map `. */
+private val EACH_BEFORE =
+    regex(
+        """(?<![\p{L}\p{Nd}_.])([\p{L}_][\p{L}\p{Nd}_]*)\s*\.\s*""" +
+            """(?:map|mapNotNull|forEach|forEachIndexed|onEach|filter|flatMap|joinToString\s*\([^()]*\))\s*$""",
+    )
+
+/** How far before a lambda's brace [EACH_BEFORE] looks. */
+private const val EACH_REACH = 200
+
+/** The name a call hands each element of to the lambda whose brace is at [brace], `names.map {`: null for another lambda. */
+private fun elementsHandedAt(
+    src: String,
+    brace: Int,
+): String? = EACH_BEFORE.find(src.substring(maxOf(0, brace - EACH_REACH), brace))?.groupValues?.get(1)
+
+/** The name a loop goes through, from just past its `in` at [at]. */
+private fun loopThrough(
+    src: String,
+    at: Int,
+): String? = LOOP_THROUGH.matchAt(src, at)?.groupValues?.get(1)
+
+/** The name after `class`, `interface` or `object`, from [at]. */
+private fun nameAfter(
+    src: String,
+    at: Int,
+): String? = CLASS_NAME.matchAt(src, at)?.groupValues?.get(1)
 
 private val FOR_VARIABLE = regex("""\s*(\([^()]*\)|$NAME)(?:\s*:\s*($TYPE))?\s+in\b""")
 private val NAMES = regex("""($NAME)(?:\s*:\s*($TYPE))?""")
@@ -1233,6 +1195,9 @@ private class ScopeFrame(
     var funAt = -1
     var own = false
     var cls = false
+
+    /** The name of the class [cls] is about to open, where it has one. */
+    var className: String? = null
 
     /** Whether the `object` just read has no name and is a value, `val o = object { }`. */
     var anonymous = false
@@ -1937,6 +1902,7 @@ private fun declarations(
     types: IntArray,
     functions: MutableMap<String, MutableList<FunctionDeclaration>>? = null,
     marks: MutableSet<Int> = HashSet(),
+    classes: MutableMap<String, MutableList<Int>>? = null,
 ): Map<String, List<Declaration>> {
     // Each function's brackets, where they close and its marked parameters, by place and by name, read once the classes have closed.
     val declared = ArrayList<Triple<ScopeFrame, Int, Set<Any>>>()
@@ -1945,6 +1911,14 @@ private fun declarations(
 
     // Parameters are read in the code alone: a comment among them, `a: String, // the a`, is blank.
     val blank by lazy { withoutComments(src, comments) }
+
+    // The constructor's brackets or the body of the class [f] is about to open, at [at].
+    fun opened(
+        f: ScopeFrame,
+        at: Int,
+    ) {
+        f.className?.let { classes?.getOrPut(it) { ArrayList() }?.add(at) }
+    }
 
     fun add(
         name: String,
@@ -2463,6 +2437,7 @@ private fun declarations(
 
                 word == "class" || word == "interface" || word == "object" -> {
                     f.cls = true
+                    f.className = nameAfter(src, end)
                     f.anonymous = word == "object" && f.modifiers and COMPANION == 0 && UNNAMED.getValue("object").matchAt(src, end) != null
                     f.privateClass = (if (f.word == "fun") f.funModifiers else f.modifiers) and PRIVATE != 0
                     val contract = word == "interface"
@@ -2536,6 +2511,7 @@ private fun declarations(
                 f.fn = false
             } else if (c == '(' && f.cls && f.ctor == null) {
                 g.kind = "ctor"
+                opened(f, i)
             } else if (c == '(' && f.word == "catch") {
                 // An infix function of that name is called with a lambda, or with brackets that name no variable.
                 g.kind = "catch"
@@ -2551,7 +2527,9 @@ private fun declarations(
                         } else {
                             listOf(first to m.groups[2]?.value)
                         }
-                    g.pending = PendingScope(list.map { (name, type) -> add(name, Declaration(i + 1, i, type)) })
+                    // A loop through a name gives its one variable each element of it.
+                    val of = if (list.size == 1) loopThrough(src, m.range.last + 1) else null
+                    g.pending = PendingScope(list.map { (name, type) -> add(name, Declaration(i + 1, i, type, elementOf = of)) })
                 }
             } else if (c == '{') {
                 f.fn = false
@@ -2575,6 +2553,7 @@ private fun declarations(
                         true
                 } else if (f.cls) {
                     g.kind = "class"
+                    opened(f, i)
                     g.member = !f.anonymous
                     f.cls = false
                     g.extended = f.declares.first
@@ -2587,8 +2566,11 @@ private fun declarations(
                     f.whenBlock = false
                 } else {
                     g.lambda = !branch(src, code, f.open, i)
+                    // A lambda a call on a name hands each element of it, `names.map {`: its one parameter, or `it`.
+                    val each = if (g.lambda) elementsHandedAt(src, i) else null
                     // Read in the code alone, as a function's parameters are: a comment among them is blank.
                     val m = lambdaParameters(blank, types, i + 1)
+                    if (m == null && each != null) g.ends += add("it", Declaration(i + 1, i, null, elementOf = each))
                     if (m != null && (i + 1 until m.end).all { code[it] || comments[it] }) {
                         g.kind = "lambda"
                         g.lambda = true
@@ -2608,7 +2590,9 @@ private fun declarations(
                                     )
                                 }
                             for ((name, type) in list) {
-                                g.ends += add(name, Declaration(i + 1, i, type?.takeIf { WHOLE_TYPE.matchEntire(it) != null }))
+                                val of = each?.takeIf { list.size == 1 }
+                                g.ends +=
+                                    add(name, Declaration(i + 1, i, type?.takeIf { WHOLE_TYPE.matchEntire(it) != null }, elementOf = of))
                             }
                         }
                     }
@@ -2869,7 +2853,7 @@ internal fun constantAt(
  * null (`count: Int`, `n: Number`, `val n = 3`), one that can (`count: Int?`), an unsigned number
  * (`u: UInt`, `val u = 3u`), a string (`name: String`), which is what may come from outside, or
  * core's `Html`, which is markup. Anything else is not known. [nonNull] reads the value as the
- * left side of `?:` gives it.
+ * left side of `?:` gives it, as [nullChecked] does one a check before [at] makes not null.
  */
 internal fun declaredKind(
     src: String,
@@ -2904,7 +2888,8 @@ internal fun declaredKind(
     val declared = d.type ?: return null
     // An Html or a Trusted the file takes from another package is no markup the analysis knows.
     if (markupTypeShadowed(src, declared)) return null
-    return declaredFact(coreType(src, declared), nonNull, core)
+    // Checked for null before [at], it is not null there, as Kotlin knows.
+    return declaredFact(coreType(src, declared), nonNull || nullChecked(src, name, at), core)
 }
 
 /** The head of an enum class, `enum class Color`. */
@@ -2983,36 +2968,33 @@ private fun enumShape(
     return EnumShape(properties, entries, secondary, container)
 }
 
-/** The calls whose lambda is given each element of the name they are called on, and the name the lambda gives it. */
-private val EACH_CALL =
-    regex(
-        """(?<![\p{L}\p{Nd}_.])([\p{L}_][\p{L}\p{Nd}_]*)\s*\.\s*""" +
-            """(?:map|mapNotNull|forEach|forEachIndexed|onEach|filter|flatMap|joinToString\s*\([^()]*\))""" +
-            """\s*\{\s*(?:([\p{L}_][\p{L}\p{Nd}_]*)\s*->)?""",
-    )
-
-/** A `for` loop through a name. */
-private val FOR_LOOP = regex("""\bfor\s*\(\s*([\p{L}_][\p{L}\p{Nd}_]*)\s+in\s+([\p{L}_][\p{L}\p{Nd}_]*)\s*\)""")
-
-/** A lambda or a loop as [FileFacts.elementBinders] reads it: [name] is given each element of [of] from [start] to [end]. */
-internal class ElementBinder(
-    val name: String,
-    val of: String,
-    val start: Int,
-    val end: Int,
-) {
-    var parent: ElementBinder? = null
+/**
+ * Whether Kotlin knows [name] is not null where [at] reads it, as [FileFacts.nullChecks] reads the checks: one of the same
+ * declaration, before [at], whose region holds it. A `var` may be given null again, so none holds of one.
+ */
+internal fun nullChecked(
+    src: String,
+    name: String,
+    at: Int,
+): Boolean {
+    val n = name.trim()
+    if (KOTLIN_NAME.matchEntire(n) == null) return false
+    val checks = fileFacts(src).nullChecks[n] ?: return false
+    val d = declarationOf(src, n, at)?.takeIf { !it.mutable } ?: return false
+    // The first check after the declaration, then each up to [at].
+    var lo = 0
+    var hi = checks.size
+    while (lo < hi) {
+        val mid = (lo + hi) ushr 1
+        if (checks[mid].at < d.at) lo = mid + 1 else hi = mid
+    }
+    for (k in lo until checks.size) {
+        val c = checks[k]
+        if (c.at >= at) return false
+        if (at in c.region && declarationOf(src, n, c.at) === d) return true
+    }
+    return false
 }
-
-/** The head of a class with a primary constructor, to its opening bracket. */
-private val CLASS_HEAD =
-    regex("""\bclass\s+([\p{L}_][\p{L}\p{Nd}_]*)\s*(?:<[^>]*>)?\s*(?:(?:private|internal|public|protected)?\s*constructor\s*)?\(""")
-
-/** A `val` or `var` of a primary constructor, its name and its type. */
-private val CONSTRUCTOR_PROPERTY =
-    regex(
-        """^(?:@\S+\s+)*(?:(?:private|internal|public|protected|override|open)\s+)*(?:val|var)\s+([\p{L}_][\p{L}\p{Nd}_]*)\s*:\s*([\p{L}_][\p{L}\p{Nd}_.]*\??)""",
-    )
 
 /** An `if` whose condition compares a name with null. */
 private val NULL_CONDITION = regex("""\bif\s*\([^)]*?(?<![\p{L}\p{Nd}_.])([\p{L}_][\p{L}\p{Nd}_]*)\s*(!=|==)\s*null\b""")

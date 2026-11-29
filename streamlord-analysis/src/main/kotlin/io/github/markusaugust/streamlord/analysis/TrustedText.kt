@@ -22,9 +22,6 @@ internal enum class TrustedText {
     UNKNOWN,
 }
 
-/** A length or a size, which is a number: `name.length`, `items.size`. */
-private val SIZE = regex("""\.\s*(?:length|size|lastIndex|count\(\s*\))$""")
-
 /** A mark of the block in code, `listOf(+name)`: a unary plus before a name, a call or a bracket. */
 private val MARK_IN_CODE = regex("""(?:^|[(\[{,=])\s*\+(?!\+)\s*[\p{L}_("]""")
 
@@ -62,17 +59,30 @@ private fun Analyzer.trustedText(
         val read = given.map { trustedText(src, opts, it, src.indexOf(it, start).coerceAtLeast(start)) }
         return read.firstOrNull { it != TrustedText.OWN } ?: TrustedText.OWN
     }
-    // A literal, or one a call changes, `"<b>$x</b>".trim()`, is Trusted's own text.
-    if (QUOTE_OPENING.containsMatchIn(text)) return TrustedText.OWN
-    val call = lastCall(text)
-    // A number's or a boolean's text is digits, true or false: a length or a size among them.
-    if (call?.name == "toString" && call.receiver != null && call.args.isBlank() &&
-        (SIZE.containsMatchIn(call.receiver) || valueKind(src, call.receiver, start, opts.constants, sdk = opts.modules).digitsOrBoolean())
-    ) {
-        return TrustedText.OWN
-    }
     // Values marked in it are the block's, each judged where it lands.
     if (MARK_IN_CODE.containsMatchIn(text)) return TrustedText.OWN
+    // A `+` chain is what its operands are: the first that is not the author's own.
+    val operands = splitTop(text, "+").map { it.trim() }
+    if (operands.size > 1) {
+        val read = operands.map { trustedText(src, opts, it, src.indexOf(it, start).coerceAtLeast(start)) }
+        return read.firstOrNull { it != TrustedText.OWN } ?: TrustedText.OWN
+    }
+    // A literal that is one template is that value; any other, or one a call changes, `"<b>$x</b>".trim()`, is Trusted's own
+    // text, whose templates are judged as the markup it vouches for.
+    stringLiteral(text)?.interpolations?.singleOrNull()?.let { ip ->
+        val inner = if (ip.kind == InterpolationKind.SIMPLE) ip.text else ip.text.trim()
+        if (text.substring(0, ip.start).trimStart('$').all { it == '"' } && text.substring(ip.end).all { it == '"' }) {
+            return trustedText(src, opts, inner, src.indexOf(inner, start).coerceAtLeast(start))
+        }
+    }
+    if (QUOTE_OPENING.containsMatchIn(text)) return TrustedText.OWN
+    // The text of anything but a String is not text from outside: a number's, an enum's, what a call gives.
+    val call = lastCall(text)
+    if (call?.name == "toString" && call.receiver != null && call.args.isBlank() && call.lambda == null) {
+        val r = call.receiver.trim()
+        val fact = factOf(src, opts, start, start + r.length, r, false, start)
+        return if (fact.plain().isString()) TrustedText.OUTSIDE else TrustedText.UNKNOWN
+    }
     val fact = factOf(src, opts, start, start + text.length, text, false, start)
     if (fact.isConstant() || fact.isMarkup() || fact.digitsOrBoolean() || markupHeldAsString(src, text, start)) return TrustedText.OWN
     if (unseenCall(src, opts, text, start)) return TrustedText.UNSEEN
@@ -100,7 +110,7 @@ private fun propertyShown(
     val m = PROPERTY_OF_NAME.matchEntire(text) ?: return null
     val type = declarationOf(src, m.groupValues[1], at)?.type?.trim()?.removeSuffix("?") ?: return null
     if (KOTLIN_NAME.matchEntire(type) == null) return null
-    val declared = fileFacts(src).classProperties[type]?.get(m.groupValues[2]) ?: return null
+    val declared = fileFacts(src).propertyType(type, m.groupValues[2]) ?: return null
     return TrustedText.OUTSIDE.takeIf { ValueFact.ofTypeName(declared).plain().isString() }
 }
 
@@ -116,7 +126,7 @@ private fun elementShown(
     at: Int,
 ): TrustedText? {
     if (KOTLIN_NAME.matchEntire(text) == null) return null
-    val iterable = fileFacts(src).elementBinderAt(text, at)?.of ?: return null
+    val iterable = declarationOf(src, text, at)?.elementOf ?: return null
     val d = declarationOf(src, iterable, at)
     val strings = d?.type?.trim()?.let { COLLECTION.matchEntire(it) } != null && d?.typeArguments?.trim()?.removeSuffix("?") == "String"
     return if (strings) TrustedText.OUTSIDE else TrustedText.UNSEEN
@@ -195,15 +205,19 @@ internal fun Analyzer.trustedGiven(
 
 /**
  * Where the code [text], written at [at], is set to or gives a call of `Trusted`: what a `val` it names is set to, and nothing
- * more, or the one result of the file's one function it calls without a receiver; null for anything else.
+ * more, or the one result of the file's one function it calls without a receiver; null for anything else. [first] takes
+ * what a `var` or a property another may override is first set to, which may not be what it holds.
  */
 internal fun trustedSpan(
     src: String,
     text: String,
     at: Int,
+    first: Boolean = false,
 ): IntRange? {
     if (KOTLIN_NAME.matchEntire(text) != null) {
-        val d = declarationOf(src, text, at)?.takeIf { it.trusted && it.markupAt >= 0 && !it.overridable && !it.mutable } ?: return null
+        val d =
+            declarationOf(src, text, at)?.takeIf { it.trusted && it.markupAt >= 0 && (first || (!it.overridable && !it.mutable)) }
+                ?: return null
         val end = fileFacts(src).callEnd(d.markupAt) ?: return null
         return d.markupAt until end
     }

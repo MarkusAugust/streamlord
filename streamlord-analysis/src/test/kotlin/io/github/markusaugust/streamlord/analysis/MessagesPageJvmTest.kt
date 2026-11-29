@@ -26,6 +26,35 @@ class MessagesPageJvmTest {
         assertEquals(emptyList(), extra, "entries for codes the analysis does not report")
     }
 
+    /** The example of [code]'s entry: its wrong and its right line, each a whole Kotlin file with the core imported. */
+    private fun example(code: String): Pair<String, String> {
+        val from = page.indexOf("### `$code`")
+        val block =
+            page
+                .drop(from)
+                .dropWhile { !it.startsWith("```kotlin") }
+                .drop(1)
+                .takeWhile { it != "```" }
+        val wrong = block.dropWhile { it != "// wrong" }.drop(1).takeWhile { it != "// right" }
+        val right = block.dropWhile { it != "// right" }.drop(1)
+        val imports = "import io.github.markusaugust.streamlord.core.domain.*\n"
+        return imports + wrong.joinToString("\n") to imports + right.joinToString("\n")
+    }
+
+    private fun strictFailures(source: String) =
+        Analyzer()
+            .analyzeKotlin(source)
+            .map { ProjectIssue("Page.kt", 1, 1, it) }
+            .filter { it.failsStrict }
+            .map { it.issue.code.id }
+
+    @Test
+    fun `the trusted-outside-text example fails a strict build as wrong, and passes as right`() {
+        val (wrong, right) = example("trusted-outside-text")
+        assertEquals(listOf("trusted-outside-text"), strictFailures(wrong), wrong)
+        assertEquals(emptyList(), strictFailures(right), right)
+    }
+
     @Test
     fun `no code has two entries`() {
         assertEquals(

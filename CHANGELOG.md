@@ -469,8 +469,9 @@ All notable changes to Streamlord are recorded here. The format follows
   nothing else names it; anywhere else the advice is what that place needs, for a `val` set to
   `Trusted(x)` and a function that gives one too, and after a scheme that runs, `javascript:`, to
   start the URL with `/`, `#` or `https://`. A literal, a constant, markup you built,
-  `interpolate(...).text`, an `Html`'s text, a number's text, a length's and code whose values are
-  marked in the block say nothing.
+  `interpolate(...).text`, an `Html`'s text, the `toString()` of anything but a `String` and code
+  whose values are marked in the block say nothing; a literal that is one template, `"$name"`, and
+  a `+` chain, `name + "!"`, are read by their values.
   `checkProject(strict = true)` fails on the warning; a plain `checkProject` does not, so a project
   that vouches for markup it rendered or sanitised itself still builds (#391).
 - No fix wraps a value in `Trusted(...)` any more: "Mark … as markup" for a `String` in element
@@ -487,7 +488,7 @@ All notable changes to Streamlord are recorded here. The format follows
   in the block an `if (n != null)` guards, with `&&` too, and after `if (n == null) return`,
   `n ?: return`, `requireNotNull(n)` or `n!!` in the same block, for a `val` or a parameter. A check
   in the other branch, in a lambda, in a block that has closed, with `||` or of another `n` does
-  not count. Unchecked it is a warning, and an error where IntelliJ resolves it and no check
+  not count. A `String?` checked so is written as the String it is, not as null. Unchecked it is a warning, and an error where IntelliJ resolves it and no check
   makes it a number, or it is handed to the placeholder form. A `Boolean?` has no `+` of Kotlin's
   own: it is an error where only `Trusted` is let in. In `style` and a `data-*` expression a value
   that may be null throws when it is null. The end tag of `<h${+n}>…</h${+n}>` is not judged a
