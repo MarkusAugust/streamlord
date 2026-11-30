@@ -5,6 +5,7 @@ import io.github.markusaugust.streamlord.core.client.ClientCasing
 import io.github.markusaugust.streamlord.core.client.asciiLowercase
 import io.github.markusaugust.streamlord.core.client.clientRewrite
 import io.github.markusaugust.streamlord.core.client.decodeEntities
+import io.github.markusaugust.streamlord.core.client.isHtmlSpace
 import io.github.markusaugust.streamlord.core.client.radixDouble
 import io.github.markusaugust.streamlord.core.client.regex
 import io.github.markusaugust.streamlord.core.domain.CspNonce
@@ -196,6 +197,65 @@ internal fun hasTemplateSyntax(value: String): Boolean {
  * with one is, `$nonce` in Velocity, `@nonce` in Razor or Twirl, `{nonce}` in Svelte.
  */
 private fun templatedNonce(raw: String): Boolean = hasTemplateSyntax(raw) || decodeEntities(raw).text.any { it in "\$@{}[]<%#" }
+
+/** The nonce [raw] as the browser compares it: decoded, without the white space around it. */
+private fun nonceValue(raw: String): String = decodeEntities(raw).text.trim { it.isHtmlSpace() }
+
+/** The first attribute of the tag named [name], which the browser keeps. */
+private fun Tag.attribute(name: String): Attribute? = attributes.firstOrNull { it.name.asciiLowercase() == name }
+
+/** The elements that may stand in the head: any other element, and `</body>`, `</html>` or `</br>`, starts the body. */
+private val HEAD_ELEMENTS =
+    setOf("html", "head", "base", "basefont", "bgsound", "link", "meta", "noframes", "script", "style", "template", "title", "noscript")
+
+/** A comment, a doctype or a processing instruction, which is no text of the document's. */
+private val NO_TEXT = regex("""<!--[\s\S]*?(?:-->|$)|<[!?][^>]*>?""")
+
+/**
+ * What the HTML parser reads of the head of [src], the markup of [tags]: the `<meta>` tags before the first text or
+ * element of the body, and every `<html>` tag, whose attributes the parser adds to the first where it lacks them.
+ * What a `<template>` holds is inert, and a `<noscript>` holds text with scripting on: neither counts. The text of a
+ * script, a style or a title is no body's, nor is a template's construct.
+ */
+private class HeadReading(
+    src: String,
+    tags: List<Tag>,
+) {
+    val metas = ArrayList<Tag>()
+    val htmls = ArrayList<Tag>()
+
+    init {
+        var inert = 0
+        var head = true
+        var text = 0
+        for (tag in tags) {
+            val inertTag = tag.name == "template" || tag.name == "noscript"
+            if (inert > 0) {
+                if (inertTag && tag.closing) {
+                    inert--
+                } else if (inertTag && !tag.selfClosing) {
+                    inert++
+                }
+            } else {
+                if (head && text >= 0 && startsBody(src.substring(text, tag.start))) head = false
+                when {
+                    tag.closing -> if (tag.name == "body" || tag.name == "html" || tag.name == "br") head = false
+                    tag.name == "html" -> htmls += tag
+                    tag.name !in HEAD_ELEMENTS -> head = false
+                    tag.name == "meta" -> if (head) metas += tag
+                    inertTag -> if (!tag.selfClosing) inert++
+                }
+            }
+            text = if (!tag.closing && (tag.name == "script" || tag.name == "style" || tag.name == "title")) -1 else tag.end
+        }
+    }
+
+    private fun startsBody(text: String): Boolean {
+        val chars = text.replace(NO_TEXT, "").toCharArray()
+        for (r in templatePlaceholders(chars.concatToString())) chars.fill(' ', r.first, r.last + 1)
+        return chars.any { !it.isHtmlSpace() }
+    }
+}
 
 /**
  * Whether [source], the markup of [tag] from its `<`, holds template syntax between its attributes, where an engine may
@@ -407,32 +467,35 @@ internal fun appliedTags(
 ): List<Tag> {
     val ignore = prefix + "ignore"
     val self = ignore + "__self"
-    val out = ArrayList<Tag>()
-    // The open elements, each with whether it or one around it has data-ignore.
-    val open = ArrayList<Pair<String, Boolean>>()
-    for (tag in tags) {
-        if (tag.closing) {
-            val idx = open.indexOfLast { it.first == tag.name }
-            if (idx >= 0) while (open.size > idx) open.removeAt(open.size - 1)
-            continue
-        }
-        closeImplied(open, tag.name) { it.first }
+
+    val parents = parents(tags)
+    // Whether each element, by where it starts, has data-ignore or stands in one that has.
+    val ignored = HashMap<Int, Boolean>()
+    return tags.mapNotNull { tag ->
+        if (tag.closing) return@mapNotNull null
         val names = tag.attributes.map { it.name.asciiLowercase() }
-        val ignored = open.lastOrNull()?.second == true || ignore in names
-        if (!ignored && self !in names) {
-            out += tag
-        } else if (ignore in names || self in names) {
-            out += tag.copy(attributes = tag.attributes.filter { it.name.asciiLowercase().let { n -> n == ignore || n == self } })
+        val inIgnored = ignore in names || parents.getValue(tag.start)?.let { ignored.getValue(it.start) } == true
+        ignored[tag.start] = inIgnored
+        when {
+            !inIgnored && self !in names -> {
+                tag
+            }
+
+            ignore in names || self in names -> {
+                tag.copy(attributes = tag.attributes.filter { it.name.asciiLowercase().let { n -> n == ignore || n == self } })
+            }
+
+            else -> {
+                null
+            }
         }
-        if (!tag.selfClosing) open += tag.name to ignored
     }
-    return out
 }
 
-/** The elements open around each opening tag of [tags], by where it starts: outermost first, and the tag itself last. */
-private fun openAround(tags: List<Tag>): Map<Int, List<Tag>> {
+/** The element each opening tag of [tags] stands in, by where the tag starts, or null for one at the top. */
+private fun parents(tags: List<Tag>): Map<Int, Tag?> {
     val open = ArrayList<Tag>()
-    val out = HashMap<Int, List<Tag>>()
+    val out = HashMap<Int, Tag?>()
     for (tag in tags) {
         if (tag.closing) {
             val idx = open.indexOfLast { it.name == tag.name }
@@ -440,38 +503,20 @@ private fun openAround(tags: List<Tag>): Map<Int, List<Tag>> {
             continue
         }
         closeImplied(open, tag.name) { it.name }
-        out[tag.start] = open + tag
+        out[tag.start] = open.lastOrNull()
         if (!tag.selfClosing) open += tag
     }
     return out
 }
 
 /**
- * The name of an element or an attribute by which an engine or a library writes what it holds only on a
- * condition: `th:if`, `v-else`, `*ngIf`, `<c:when>`.
+ * A template's mark besides the constructs of [TEMPLATE_SYNTAX]: an `@` or a `#` that starts a word, as Razor's
+ * `@switch`, Angular's `@for` and Velocity's `#foreach` do, and a block of Svelte's or Smarty's, `{#if}`, `{:else}`, `{/if}`.
  */
-private val CONDITIONAL =
-    regex("""(?:^|[:*@.-])(?:if|unless|else|elseif|else-if|elif|when|otherwise|case|switch|choose|ngif|ngswitchcase|ngswitchdefault)$""")
+private val TEMPLATE_TEXT = regex("""(?<![^\s>])[@#]\p{L}|\{[#:/@]""")
 
-/**
- * [src] with the attribute values of [tags] and the bodies of their `<script>` and `<style>` blanked: what
- * an engine's directive there decides is that value or that code, and their own words, CSS's `@import`, a
- * JSDoc `@param` or a link to `#end`, read as one.
- */
-private fun outsideValuesAndCode(
-    src: String,
-    tags: List<Tag>,
-): String {
-    val out = src.toCharArray()
-    var code = -1
-    for (tag in tags) {
-        if (code >= 0) out.fill(' ', code, tag.start)
-        code = if (!tag.closing && (tag.name == "script" || tag.name == "style")) tag.end else -1
-        for (a in tag.attributes) if (a.value != null) out.fill(' ', a.valueStart, a.valueEnd)
-    }
-    if (code >= 0) out.fill(' ', code, out.size)
-    return out.concatToString()
-}
+/** The name of an engine's or a framework's attribute, which may write its element on a condition: `th:if`, `data-th-if`, `v-if`, `*ngIf`, `:key`, `@click`. */
+private val ENGINE_ATTRIBUTE = regex("""(?:data-)?(?:th|v|x|ng)-.*|.*[:@#{}()%$\[\]*].*""")
 
 /** A policy's hash source, `'sha256-...'`, which turns `'unsafe-inline'` off beside it as a nonce source does. */
 private val HASH_SOURCE = regex("""'sha(?:256|384|512)-.+'""", RegexOption.IGNORE_CASE)
@@ -1148,7 +1193,7 @@ public class MarkupValidator(
                 if (raw.isEmpty()) {
                     issues += Issue(attr.nameStart, nameEnd, CspNonce.problem("")!!, Severity.ERROR, IssueCode.MISSING_NONCE)
                 } else if (!templatedNonce(raw)) {
-                    CspNonce.problem(decodeEntities(raw).text)?.let { problem ->
+                    CspNonce.problem(nonceValue(raw).ifEmpty { raw })?.let { problem ->
                         issues +=
                             Issue(
                                 attr.valueStart,
@@ -1337,49 +1382,63 @@ public class MarkupValidator(
         prefix: String,
         movable: Boolean,
     ): List<Issue> {
-        val open by lazy(LazyThreadSafetyMode.NONE) { openAround(tags) }
-        val around = { tag: Tag -> open.getValue(tag.start) }
-        return sharedIndicators(src, tags, applied, prefix, around) + indicatorsWithInvalidForm(src, tags, applied, prefix, around) +
-            metaPolicy(tags, applied, prefix, movable, around)
+        val parents by lazy(LazyThreadSafetyMode.NONE) { parents(tags) }
+        val around = { tag: Tag -> generateSequence(tag) { parents.getValue(it.start) } }
+        return sharedIndicators(src, tags, applied, prefix) + indicatorsWithInvalidForm(src, tags, applied, prefix, around) +
+            metaPolicy(src, tags, applied, prefix, movable)
+    }
+
+    /**
+     * Whether [src], the markup of [tags], is plain HTML, which no template engine writes: none of it is a template's
+     * construct ([TEMPLATE_SYNTAX], [TEMPLATE_TEXT]) outside the values of Datastar's attributes, which hold `@get` and
+     * braces of their own, and none in those values as [hasTemplateSyntax] reads them; no element is named with a colon,
+     * `<c:if>`, or is a `<template>`; and no attribute but Datastar's is an engine's ([ENGINE_ATTRIBUTE]). Plain markup
+     * that only looks templated, `<p>Use @if</p>` or a CSS `@import`, is taken for a template.
+     */
+    private fun plainHtml(
+        src: String,
+        tags: List<Tag>,
+        prefix: String,
+    ): Boolean {
+        val outside = src.toCharArray()
+        for (tag in tags) {
+            if (':' in tag.name || tag.name == "template") return false
+            for (a in tag.attributes) {
+                val name = a.name.asciiLowercase()
+                if (catalog.parseAttributeName(name, prefix)?.spec == null) {
+                    if (ENGINE_ATTRIBUTE.matchEntire(name) != null) return false
+                } else if (a.value != null) {
+                    if (hasTemplateSyntax(a.value)) return false
+                    outside.fill(' ', a.valueStart, a.valueEnd)
+                }
+            }
+        }
+        val text = outside.concatToString()
+        return !TEMPLATE_SYNTAX.containsMatchIn(text) && !TEMPLATE_TEXT.containsMatchIn(text)
     }
 
     /**
      * A second `data-indicator` that writes the signal another element's writes: each counts only its
      * own element's requests and sets the signal from its own count (indicator.ts), so the first
-     * request to end sets the signal false while the other still runs. Two that a template may write
-     * in different branches are left alone: in a document with an engine's directive outside the values
-     * and the code of [tags], under an element written on a condition, and in a `<template>`. [around]
-     * gives the elements open around a tag.
+     * request to end sets the signal false while the other still runs. It is told only in [plainHtml],
+     * where every element is written: a template may write the two in branches of which only one is
+     * written, which the analysis cannot tell, so in a template none is told.
      */
     private fun sharedIndicators(
         src: String,
         tags: List<Tag>,
         applied: List<Tag>,
         prefix: String,
-        around: (Tag) -> List<Tag>,
     ): List<Issue> {
-        val directed by lazy(LazyThreadSafetyMode.NONE) { holdsControl(outsideValuesAndCode(src, tags)) }
-        val branches = { tag: Tag ->
-            // An element's name in an <svg> is SVG's, its <switch> among them; an attribute of Datastar's is never an engine's.
-            var svg = false
-            around(tag).any { t ->
-                svg = svg || t.name == "svg"
-                (!svg && (t.name == "template" || CONDITIONAL.containsMatchIn(t.name))) ||
-                    t.attributes.any { a ->
-                        val name = a.name.asciiLowercase()
-                        CONDITIONAL.containsMatchIn(name) && catalog.parseAttributeName(name, prefix)?.spec == null
-                    }
-            }
-        }
-        val first = HashMap<String, Tag>()
+        val plain by lazy(LazyThreadSafetyMode.NONE) { plainHtml(src, tags, prefix) }
+        val seen = HashSet<String>()
         return applied.mapNotNull { tag ->
             val indicator = indicatorOf(tag, prefix) ?: return@mapNotNull null
             val parsed = catalog.parseAttributeName(indicator.name.asciiLowercase(), prefix) ?: return@mapNotNull null
             val signal = if (parsed.key.isNullOrEmpty()) indicator.value?.trim() else clientCase(parsed.key, parsed.modifiers, "camel")
             // A name Kotlin fills in is not known until the page renders.
             if (signal == null || PLACEHOLDER in signal || SIGNAL_NAME.matchEntire(signal) == null) return@mapNotNull null
-            val other = first[signal] ?: return@mapNotNull null.also { first[signal] = tag }
-            if (directed || branches(other) || branches(tag)) return@mapNotNull null
+            if (seen.add(signal) || !plain) return@mapNotNull null
             Issue(
                 indicator.nameStart,
                 indicator.nameEnd,
@@ -1397,53 +1456,45 @@ public class MarkupValidator(
      * `script-src` (or `default-src`) without `'unsafe-eval'` blocks; with one it compiles through
      * nonce scripts and never evaluates (csp.ts), which a policy blocks unless its `script-src-elem`
      * (or `script-src`, or `default-src`) allows the nonce. A browser enforces every policy, so one that
-     * blocks is enough, and `'unsafe-eval'` counts only where no policy blocks. A policy in the body or
-     * in a `<noscript>` the browser ignores, and only a document with an `<html>` tag and an attribute of
-     * Datastar's is judged. [around] gives the elements open around a tag.
+     * blocks is enough, and `'unsafe-eval'` counts only where no policy blocks. The policies and the
+     * nonce are read as the parser reads them ([HeadReading]), and only a document with an `<html>` tag
+     * and an attribute of Datastar's is judged.
      */
     private fun metaPolicy(
+        src: String,
         tags: List<Tag>,
         applied: List<Tag>,
         prefix: String,
         movable: Boolean,
-        around: (Tag) -> List<Tag>,
     ): List<Issue> {
-        val html = tags.firstOrNull { !it.closing && it.name == "html" } ?: return emptyList()
+        val read = HeadReading(src, tags)
+        val html = read.htmls.firstOrNull() ?: return emptyList()
         if (applied.none { tag -> tag.attributes.any { catalog.parseAttributeName(it.name.asciiLowercase(), prefix)?.spec != null } }) {
             return emptyList()
         }
-
-        fun Tag.attribute(name: String) = attributes.firstOrNull { it.name.asciiLowercase() == name }
         val policies =
-            tags
-                .takeWhile { it.closing || it.name != "body" }
-                .filter {
-                    !it.closing && it.name == "meta" &&
-                        it
-                            .attribute("http-equiv")
-                            ?.value
-                            ?.trim()
-                            ?.equals("content-security-policy", ignoreCase = true) == true &&
-                        // With scripting on, the browser reads a <noscript> in the head as text.
-                        around(it).none { open -> open.name == "noscript" }
-                }.mapNotNull { meta ->
-                    val content = meta.attribute("content")?.takeIf { it.value != null } ?: return@mapNotNull null
-                    // The first directive of a name is the one a browser keeps.
-                    val directives =
-                        decodeEntities(content.value!!)
-                            .text
-                            .split(';')
-                            .map { directive -> directive.split(' ', '\t', '\n', '\r', '\u000C').filter { it.isNotEmpty() } }
-                            .filter { it.isNotEmpty() }
-                            .reversed()
-                            .associate { it[0].asciiLowercase() to it.drop(1) }
-                    content to directives
-                }
+            read.metas.mapNotNull { meta ->
+                // Compared as the parser compares it: ASCII case aside, exactly.
+                val equiv = meta.attribute("http-equiv")?.value ?: return@mapNotNull null
+                if (decodeEntities(equiv).text.asciiLowercase() != "content-security-policy") return@mapNotNull null
+                val content = meta.attribute("content")?.takeIf { it.value != null } ?: return@mapNotNull null
+                // The first directive of a name is the one a browser keeps.
+                val directives =
+                    decodeEntities(content.value!!)
+                        .text
+                        .split(';')
+                        .map { directive -> directive.split(' ', '\t', '\n', '\r', '\u000C').filter { it.isNotEmpty() } }
+                        .filter { it.isNotEmpty() }
+                        .reversed()
+                        .associate { it[0].asciiLowercase() to it.drop(1) }
+                content to directives
+            }
         // What `Function` is checked against, and what a script element is.
         val scripts = { directives: Map<String, List<String>> -> directives["script-src"] ?: directives["default-src"] }
         val elements = { directives: Map<String, List<String>> -> directives["script-src-elem"] ?: scripts(directives) }
         val evaluates = { sources: List<String> -> sources.any { it.equals("'unsafe-eval'", ignoreCase = true) } }
-        val nonce = html.attribute(prefix + "nonce")
+        // A later <html> tag adds the attributes the first lacks.
+        val nonce = read.htmls.firstNotNullOfOrNull { it.attribute(prefix + "nonce") }
         if (nonce == null) {
             val source =
                 policies.firstNotNullOfOrNull { (_, directives) ->
@@ -1467,7 +1518,7 @@ public class MarkupValidator(
             )
         }
         if (nonce.value.isNullOrEmpty()) return emptyList()
-        val value = decodeEntities(nonce.value).text
+        val value = nonceValue(nonce.value)
         val templated = templatedNonce(nonce.value)
         // The script Datastar adds and removes again: a source of its nonce lets it run, as 'strict-dynamic' does
         // for one a trusted script adds, and so does 'unsafe-inline' where no nonce, hash or 'strict-dynamic' stands
@@ -1512,15 +1563,16 @@ public class MarkupValidator(
      * `data-on:submit`: while the form is invalid the client returns before the request ends and never
      * dispatches its end (fetch.ts), so the indicator stays on. The browser fires submit only for a
      * valid form. The form is the one the `selector` option names, or else the closest around the
-     * element ([around]); one with `novalidate` the client does not check, and with none it throws and
-     * the request ends. A selector that is no id of an element of the document is not followed.
+     * element ([around], from it out); one with `novalidate` the client does not check, and with none
+     * it throws and the request ends. A selector that is no id of an element of the document is not
+     * followed.
      */
     private fun indicatorsWithInvalidForm(
         src: String,
         tags: List<Tag>,
         applied: List<Tag>,
         prefix: String,
-        around: (Tag) -> List<Tag>,
+        around: (Tag) -> Sequence<Tag>,
     ): List<Issue> {
         fun judged(tag: Tag) = !tagHasTemplateSyntax(tag, src.substring(tag.start, tag.end))
 
@@ -1534,7 +1586,7 @@ public class MarkupValidator(
             val found =
                 when {
                     selector == null || selector.written in setOf(Written.NULL, Written.UNDEFINED) || selector.text == "" -> {
-                        around(tag).lastOrNull { it.name == "form" }
+                        around(tag).firstOrNull { it.name == "form" }
                     }
 
                     id != null -> {

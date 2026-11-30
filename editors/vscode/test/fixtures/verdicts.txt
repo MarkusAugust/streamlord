@@ -11088,10 +11088,8 @@ unneeded-unsafe-eval 102-115 warning: With data-nonce on <html>, Datastar compil
 == corpus/html.json: a nonce a template writes is not compared
 unneeded-unsafe-eval 118-131 warning: With data-nonce on <html>, Datastar compiles expressions through nonce scripts and never needs 'unsafe-eval', which lets any script on the page run eval. Drop it unless something else needs it.
 == corpus/html.json: a meta policy inside noscript, which the browser does not enforce with scripting on, is left alone
-== corpus/html.json: a CSS @import in a style element does not stop the shared indicator check
-indicator-shared 108-127 warning: Another data-indicator writes the signal busy too. Each counts only its own element's requests, so the first to end sets busy false while the other still runs. Give each its own signal.
-== corpus/html.json: a JSDoc @param in a script does not stop the shared indicator check
-indicator-shared 113-132 warning: Another data-indicator writes the signal busy too. Each counts only its own element's requests, so the first to end sets busy false while the other still runs. Give each its own signal.
+== corpus/html.json: a CSS @import in a style element reads as a template's directive, so the shared indicator check is silent
+== corpus/html.json: a JSDoc @param in a script reads as a template's directive, so the shared indicator check is silent
 == corpus/html.json: a link to #end does not stop the shared indicator check
 indicator-shared 96-115 warning: Another data-indicator writes the signal busy too. Each counts only its own element's requests, so the first to end sets busy false while the other still runs. Give each its own signal.
 == corpus/html.json: a mail address with @template in the text does not stop the shared indicator check
@@ -11104,6 +11102,28 @@ indicator-shared 101-120 warning: Another data-indicator writes the signal busy 
 indicator-shared 102-121 warning: Another data-indicator writes the signal busy too. Each counts only its own element's requests, so the first to end sets busy false while the other still runs. Give each its own signal.
 == corpus/html.json: two indicators under data-th-if and data-th-unless are left alone
 == corpus/html.json: two indicators in the branches of a Thymeleaf switch are left alone
+== corpus/html.json: two indicators in the branches of a Handlebars if that trims white space are left alone
+== corpus/html.json: two indicators in the branches of a Go template if that trims white space are left alone
+== corpus/html.json: two indicators in two Go template ifs on opposite conditions are left alone
+== corpus/html.json: two indicators in the branches of a Velocity #{if} are left alone
+== corpus/html.json: two indicators in the branches of a Razor code block are left alone
+== corpus/html.json: two indicators in the cases of a Razor switch are left alone
+== corpus/html.json: two indicators in the branches of a Svelte if are left alone
+== corpus/html.json: three indicators beside a Vue v-if are left alone, as the file is a template
+== corpus/html.json: two indicators beside an Angular *ngIf are left alone
+== corpus/html.json: a word that starts with @ in the text reads as a template's, so the shared indicator check is silent
+== corpus/html.json: three indicators in plain HTML that write one signal: the second and the third are told
+indicator-shared 73-92 warning: Another data-indicator writes the signal busy too. Each counts only its own element's requests, so the first to end sets busy false while the other still runs. Give each its own signal.
+indicator-shared 138-157 warning: Another data-indicator writes the signal busy too. Each counts only its own element's requests, so the first to end sets busy false while the other still runs. Give each its own signal.
+== corpus/html.json: a meta whose http-equiv starts with a space is no policy
+== corpus/html.json: a meta after text, which starts the body, is no policy
+== corpus/html.json: a meta after an element of the body is no policy
+== corpus/html.json: a meta in a template in the head is no policy
+== corpus/html.json: a data-nonce on a second html tag is the document's where the first has none
+== corpus/html.json: a data-nonce is compared without the white space around it, as the browser compares it
+== corpus/html.json: a meta after the head's end tag and before the body is still the head's
+missing-nonce 1-5 error: The <meta> policy allows scripts by nonce, and <html> has no data-nonce, so Datastar compiles expressions with Function, which the policy blocks: every expression fails. Put the nonce on <html> as data-nonce.
+  fix "Add data-nonce" 5-5 " data-nonce=\"abc123\""
 == corpus/kotlin-actions.json: a Kotlin template in an option's value or key is an expression, not judged
 unsafe-interpolation 163-170 warning: Kotlin writes ${mode} into data-on, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in.
 unsafe-interpolation 234-239 warning: Kotlin writes ${ct} into data-on, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in.

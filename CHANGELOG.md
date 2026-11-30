@@ -139,13 +139,13 @@ changed. Read Breaking changes first.
 - `${+row(name)}` in `interpolate { }` is a warning where `row` is a function of the file that gives
   markup as a `String`, which `interpolate` escapes.
 - New warnings, each checked against Datastar 1.0.5: `indicator-shared`, a second `data-indicator`
-  that writes another element's signal; `indicator-invalid-form`, an indicator beside a form sent
-  from an event other than `submit`, which stays on while the form is invalid; `show-with-hidden`,
-  `data-show` beside `hidden`; `unneeded-unsafe-eval`, a `<meta>` policy with `'unsafe-eval'` beside
-  `data-nonce`; and `selector-without-transition`, a `viewTransitionSelector` without
-  `useViewTransition = true` (#406). `missing-nonce` also flags a `<meta>` policy that blocks every
-  expression: one that allows scripts by nonce but not `'unsafe-eval'` with no `data-nonce` on
-  `<html>`, or one that does not allow the `data-nonce` (#407).
+  in plain HTML that writes another element's signal; `indicator-invalid-form`, an indicator beside
+  a form sent from an event other than `submit`, which stays on while the form is invalid;
+  `show-with-hidden`, `data-show` beside `hidden`; `unneeded-unsafe-eval`, a `<meta>` policy with
+  `'unsafe-eval'` beside `data-nonce`; and `selector-without-transition`, a `viewTransitionSelector`
+  without `useViewTransition = true` (#406). `missing-nonce` also flags a `<meta>` policy that
+  blocks every expression: one that allows scripts by nonce but not `'unsafe-eval'` with no
+  `data-nonce` on `<html>`, or one that does not allow the `data-nonce` (#407).
 - `unknown-signal` and `signal-never-declared` say a signal may come from pages outside the project,
   and name the editor's switch for the check (`ProjectIndex(switch = ...)`, `ProjectSignals.switch`).
 
