@@ -11,7 +11,8 @@ other way too: the page sends its signals, and your server reads them.
 Every request Datastar sends carries the page's signals as JSON. For a `GET` or a `DELETE` they
 go in the URL, and for the other methods they go in the body. You do not have to care which: one
 call reads them either way. A `@post`, `@put`, `@patch` or `@query` with `contentType: 'form'`
-sends a form, not JSON, so reading signals from it throws `SignalsMediaTypeException`, a `415`.
+sends a form, not JSON, so reading signals from it throws `SignalsMediaTypeException`, which you
+answer with a `415`, as [Security](/security/#bounded-input) shows.
 
 To fill a signal from the page, bind it to an input with `data-bind`:
 
@@ -174,5 +175,5 @@ val streamlord = Streamlord(maxSignalsSize = 4096)
 ```
 
 Signals in the URL of a `GET` or a `DELETE` hit the server's own limit on the request line long
-before that: about 4 KiB on Netty, 8 KiB on CIO, Tomcat and Jetty. The server answers `400`, `414`
+before 1 MiB: about 4 KiB on Netty, 8 KiB on CIO, Tomcat and Jetty. The server answers `400`, `414`
 or `431`, which Datastar does not retry by default. Send large signals with `@post`.

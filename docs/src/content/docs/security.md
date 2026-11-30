@@ -141,9 +141,10 @@ another origin too.
 
 ## CSP
 
-A strict Content Security Policy blocks how Datastar normally runs expressions. Put a nonce on the
-`<html>` element with `data-nonce`, and the same nonce in the policy header, and Datastar switches to
-a way the policy allows. Streamlord creates both from one value, so they always match:
+A strict Content Security Policy forbids `'unsafe-eval'`, which Datastar normally needs to compile
+each expression with `Function`. Put a nonce on the `<html>` element with `data-nonce`, and the
+same nonce in the policy header, and Datastar compiles each expression into a script element that
+carries the nonce. Streamlord creates both from one value, so they always match:
 
 ```kotlin tab="Ktor" group=csp label="Framework" sample=ktor-application
 install(CspNoncePlugin)
@@ -204,26 +205,28 @@ install(CspNoncePlugin) {
 }
 ```
 
+The default policy requires Trusted Types and allows one Trusted Types policy, `datastar`, which
+Datastar creates when the page has a nonce, for the markup and the scripts it writes. Keep both
+directives in a policy of your own, as above. With them the browser refuses a patch that brings an
+inline `on*` attribute or a `<script src>`, since Datastar copies those with `setAttribute`, and
+any other script on the page that writes markup or a script. Leave both out if the page needs
+that. A browser without Trusted Types ignores them.
+
 A nonce is made per response, so a site served as static files cannot use this.
 
-When a proxy or a header writer of your own writes the policy, set `policy = null`. Streamlord then
-makes the nonce and writes no header, and you put the nonce into your policy: read it with
-`call.cspNonce`, `request.cspNonce` or `exchange.cspNonce`, or from the attribute
-`CspNonceFilter.ATTRIBUTE`. Spring Security's own CSP writer takes one fixed string, so it cannot
-carry a nonce. Let Streamlord write the header instead.
+When a proxy or a header writer of your own writes the policy, set `policy = null`. Spring
+Security's CSP writer cannot be that writer: it takes one fixed string, so it cannot carry a nonce.
+With `policy = null` Streamlord makes the nonce and writes no header, and you put the nonce into
+your policy: read it with `call.cspNonce`, `request.cspNonce` or `exchange.cspNonce`, or from the
+attribute `CspNonceFilter.ATTRIBUTE`.
 
 Datastar reads the nonce from `<html>` once, as the page loads. If `data-nonce` is missing or
 differs from the header, the policy blocks every expression, and only the browser console says
-why. Without a nonce, Datastar compiles each expression with `Function`, so the policy has to allow
-`'unsafe-eval'` in `script-src`. With one, it compiles each expression into a script element that
-carries the nonce. Either way every `data-*` expression on the page runs: a nonce does not make an
-expression safe, and a value from outside that lands in one still runs. A `<script>` in a patch runs
-with the page's nonce too, so never give it a nonce of its own. Keep such values out of expressions
-and patches, as [Values from outside](/values/) shows.
+why. Never give a `<script>` you patch in a nonce of its own: Datastar sets the page's nonce on it.
 
-The default policy also requires Trusted Types and allows one Trusted Types policy, `datastar`,
-which Datastar creates when the page has a nonce, for the markup and the scripts it writes. Keep
-both directives in a policy of your own, as above. A browser without Trusted Types ignores them.
+A nonce does not make an expression safe. Every `data-*` expression on the page runs, and so does
+every `<script>` in a patch, so a value from outside that lands in one still runs. Keep such values
+out of expressions and patches, as [Values from outside](/values/) shows.
 
 With the aliased bundle the attribute is `data-star-nonce`, which `dataNonce` writes once you set
 [the aliased prefix](/syntax/#the-aliased-prefix).

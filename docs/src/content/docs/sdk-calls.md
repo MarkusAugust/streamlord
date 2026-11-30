@@ -87,11 +87,11 @@ patchSignals("hero" to hero, "gorvekHealth" to 80)
 ```
 
 **Watch out:** `null` removes a signal, and the pairs form refuses a name with a hyphen; JSON text
-takes one. A dotted name in the pairs nests: `"form.email" to ""` sets `$form.email`. A pair whose
-name has `constructor`, `toString` or another name every object has as any part throws even with a
-plain value. All three calls throw `DatastarEventValidationException`, before anything is sent,
-for a key the browser cannot hold: `__proto__`, a name such as `constructor` or `toString` with an
-object under it, or a key with a dot in JSON text or in a map you pass as a value.
+takes one. A dotted name in the pairs nests: `"form.email" to ""` sets `$form.email`. Every form of
+`patchSignals` throws `DatastarEventValidationException`, before anything is sent, for a name the
+browser cannot hold: `__proto__` anywhere; `constructor`, `toString` or another name every object
+has, as any part of a pair's name, or as a key with an object under it; and a key with a dot in
+JSON text or in a map you pass as a value.
 **More:** [Patching signals back](/signals/#patching-signals-back).
 
 ### removeElements
