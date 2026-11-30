@@ -21,7 +21,7 @@ hand it to that placeholder form as its own value, `interpolate("<b title=\"%s\"
 `ExecuteScript.redirect`, `interpolate` and `JsonNumber` threw `IllegalArgumentException`, and
 `SignalPatchException` was one. Catch `StreamlordException` instead.
 
-**Signals refuse a number past 2^53,** which the browser may round. Send it as a `String`.
+**Signals refuse a number past 2^53 unless a `Double` or `Float`.** Send it as a `String`.
 
 **The DSL refuses a second value for an attribute.** A second value for an attribute the element
 already has throws `IllegalStateException`, where it replaced the first: `dataSignals("a" to true)`

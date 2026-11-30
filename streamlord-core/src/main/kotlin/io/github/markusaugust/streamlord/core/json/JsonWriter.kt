@@ -71,8 +71,8 @@ public object JsonWriter {
     }
 
     /**
-     * Encode [value] as JSON text. A number past 2^53 from a Kotlin type other than a Double throws
-     * [SignalsCodecException], as the browser may read it as another; a [JsonNumber] is written as it is.
+     * Encode [value] as JSON text. A number past 2^53 throws [SignalsCodecException], as the browser may
+     * read it as another, but a `Double`, a `Float` or a `DoubleAdder` passes; a [JsonNumber] is written as it is.
      */
     public fun write(
         value: Any?,
@@ -232,8 +232,8 @@ public object JsonWriter {
                 // Its own shortest form: widened to a Double, 0.1f is written as 0.10000000149011612.
                 is Float -> finite(n.toDouble()).let { n.toString() }.also { whole = false }
 
-                // An AtomicLong by its Long, which its Double rounds past 2^53.
-                else -> n.toLong().takeIf { it.toDouble() == n.toDouble() }?.toString() ?: finite(n.toDouble()).also { whole = false }
+                // Whole when its own text says so: an AtomicLong by its Long, which its Double rounds past 2^53.
+                else -> n.toLong().toString().takeIf { it == n.toString() } ?: finite(n.toDouble()).also { whole = false }
             }
         if (whole) refusePastSafeInteger(text, wholeTyped = true)
         sb.append(text)

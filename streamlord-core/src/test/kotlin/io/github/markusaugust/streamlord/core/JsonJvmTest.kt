@@ -23,6 +23,9 @@ class JsonJvmTest {
         val below = listOf(BigDecimal("0.1000000000000000055"), BigDecimal("1234567890.1234567890"))
         assertEquals("[0.1000000000000000055,1234567890.1234567890]", JsonWriter.write(below))
         assertEquals("[5,2.5]", JsonWriter.write(listOf(AtomicInteger(5), DoubleAdder().apply { add(2.5) })))
+        // A DoubleAdder is a Double: past 2^53 it passes as the Double does.
+        val adder = DoubleAdder().apply { add(9007199254740994.0) }
+        assertEquals(JsonWriter.write(9007199254740994.0), JsonWriter.write(adder))
         val refused =
             mapOf<Number, String>(
                 BigInteger("12345678901234567890") to "12345678901234567890 is past 2^53; the browser reads it as 12345678901234567168.",
