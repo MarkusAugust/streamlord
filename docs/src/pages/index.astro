@@ -61,7 +61,7 @@ const MISTAKES = [
     lang: "html",
     what: "Datastar waits for an event named `submit.prevent`, which never comes. The form posts the old way and the page reloads.",
     caught: "Your editor, and CI",
-    href: "/editors/",
+    href: href("editors"),
   },
   {
     title: "A patch with nowhere to go",
@@ -253,7 +253,7 @@ const TOOLS = [
           <div class="hero__actions">
             <!-- Linked only now that the service it talks to exists outside this machine. -->
             <a class="lt-button" href="/live/">See it run</a>
-            <a class="lt-button" data-variant="secondary" href="/editors/">The editors</a>
+            <a class="lt-button" data-variant="secondary" href={href("editors")}>The editors</a>
             <a class="lt-button" data-variant="ghost" href="/first-stream/">Your first stream</a>
           </div>
         </div>
@@ -641,7 +641,7 @@ const TOOLS = [
             <ul class="lt-list" data-variant="plain">
               {section.pages.map((page) => (
                 <li>
-                  <a class="lt-link" href={`/${page.slug}/`}>
+                  <a class="lt-link" href={href(page.slug)}>
                     {page.title}
                   </a>
                 </li>
