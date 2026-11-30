@@ -1477,7 +1477,7 @@ public class MarkupValidator(
             val nonces = sources.orEmpty().filter { it.startsWith("'nonce-", ignoreCase = true) }
             sources == null || keyword("'strict-dynamic'") ||
                 nonces.any { templated || templatedNonce(it) || it.substring(7) == "$value'" } ||
-                (keyword("'unsafe-inline'") && nonces.isEmpty() && sources.none { HASH_SOURCE.matches(it) })
+                (keyword("'unsafe-inline'") && nonces.isEmpty() && sources.none { HASH_SOURCE.matchEntire(it) != null })
         }
         policies.firstOrNull { !runs(elements(it.second)) }?.let { (content, _) ->
             return listOf(
