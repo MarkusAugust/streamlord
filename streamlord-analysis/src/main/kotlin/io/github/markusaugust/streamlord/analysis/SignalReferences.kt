@@ -172,9 +172,11 @@ private fun anyKnown(defined: Set<String>): Boolean =
     ANY_SIGNAL in defined || defined.any { it.startsWith(ENCODED_CLASS) && READABLE_CLASS + it.removePrefix(ENCODED_CLASS) !in defined }
 
 /**
- * Does the project define the signal [path] reads, [defined] being known not to hold any signal? It
- * does when it defines the path itself, a signal the path reaches into (`$user.name.length` with
- * `user` defined), or a signal inside the path (`$form` with `form.email` defined).
+ * Does the project define the signal [path] reads, where [anyKnown] is false for [defined] (no spread
+ * of a variable, no class the analysis cannot read)? It does when it defines the path itself, a
+ * signal the path reaches into (`$user.name.length` with `user` defined), or a signal inside the
+ * path (`$form` with `form.email` defined). A name Streamlord refuses (a `refused:` entry) counts
+ * as defined, so that it is not also reported as unknown.
  */
 private fun isKnownPath(
     path: String,

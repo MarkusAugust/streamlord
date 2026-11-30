@@ -1133,15 +1133,15 @@ internal class Spread {
 }
 
 /**
- * The signal paths the object form of `data-signals` or `data-computed` declares, [body] being the
- * text between its outer braces: each key as written, and the keys of an object under a key with
- * that key before them, as the client's `mergePatch` stores them. `{user: {name: 'x'}}` declares
- * `user` and `user.name`. A key may be bare or quoted, and inside a Kotlin string its quotes may be
- * escaped; an object that is not the value of a key, inside a function or a list, declares nothing.
- * An object literal spread into another declares its keys there; what a spread of anything else
- * brings is not known. Each key comes with where it is written in [body]. [spread] is set when the
- * object itself spreads something other than an object literal, `{...init}`, which may be any
- * signal, written `*`; under a key, `{user: {...init}}`, it is under `user`, which is declared.
+ * The keys of the object form of `data-signals` or `data-computed`, with where each is written in
+ * [body], the text between its outer braces: each key as written, and the keys of an object under a
+ * key with that key before them, as the client's `mergePatch` stores them. `{user: {name: 'x'}}`
+ * declares `user` and `user.name`. A key may be bare or quoted, and inside a Kotlin string its
+ * quotes may be escaped; an object that is not the value of a key, inside a function or a list,
+ * declares nothing. An object literal spread into another declares its keys there; what a spread of
+ * anything else brings is not known. [spread] is set when the object itself spreads something other
+ * than an object literal, `{...init}`, and a caller then adds [ANY_SIGNAL]. Under a key,
+ * `{user: {...init}}`, the spread is under `user`, which is declared.
  */
 internal fun objectKeys(
     body: String,
