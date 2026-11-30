@@ -4,8 +4,8 @@ description: "What each release changed, and what it asks of your code."
 ---
 
 [CHANGELOG.md](https://github.com/MarkusAugust/streamlord/blob/master/CHANGELOG.md) in the
-repository is authoritative and complete. This page carries only what changes how you write code,
-with a sentence about what to do.
+repository is authoritative and complete. This page carries what changes how you write code, and
+what to do.
 
 ## 0.24.0
 
@@ -21,11 +21,12 @@ hand it to that placeholder form as its own value, `interpolate("<b title=\"%s\"
 `ExecuteScript.redirect`, `interpolate` and `JsonNumber` threw `IllegalArgumentException`, and
 `SignalPatchException` was one. Catch `StreamlordException` instead.
 
+**Signals refuse a whole number past 2^53,** which the browser rounds. Send it as a `String`.
+
 **The DSL refuses a second value for an attribute.** A second value for an attribute the element
 already has throws `IllegalStateException`, where it replaced the first: `dataSignals("a" to true)`
-then `dataSignals("b" to true)`. Write both in one call, `dataSignals("a" to true, "b" to true)`, or
-one signal a call with `dataSignals("a", "true")`. The editors warn of the same mistake in HTML as
-[`repeated-attribute`](/messages/#repeated-attribute).
+then `dataSignals("b" to true)`. Write both in one call, `dataSignals("a" to true, "b" to true)`. The
+editors warn of the same mistake in HTML as [`repeated-attribute`](/messages/#repeated-attribute).
 
 **`analyzeProject` reads HTML and templates too,** so a test over `src/main` can now fail on that
 HTML. Fix it, or hand the test `src/main/kotlin` alone.
@@ -66,7 +67,7 @@ in a `<foreignObject>`, or send shapes with `namespace = ElementNamespace.SVG`, 
 
 **The starter CSP requires Trusted Types.** `CspNonce.starterPolicy`, the default of
 `CspNoncePlugin` and `CspNonceFilter`, allows only Datastar's policy, so other code that writes
-into the DOM as markup or a script, or a library that creates a policy of its own, is refused, and
+markup or a script into the DOM, or creates a policy of its own, is refused, and
 so is a patch with an inline `on*` attribute or a `<script src>`. [The policy is yours](/security/) shows how to set one without.
 
 **`viewTransitionSelector` comes after `useViewTransition`** in `ElementsResponse`,

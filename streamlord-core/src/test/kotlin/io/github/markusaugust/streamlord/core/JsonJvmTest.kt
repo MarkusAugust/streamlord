@@ -3,6 +3,9 @@ package io.github.markusaugust.streamlord.core
 import io.github.markusaugust.streamlord.core.json.JsonWriter
 import java.math.BigDecimal
 import java.math.BigInteger
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.DoubleAdder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -16,14 +19,23 @@ class JsonJvmTest {
     @Test
     fun `refuses a big integer past 2^53 as it refuses a Long`() {
         assertEquals("9007199254740992", JsonWriter.write(BigInteger("9007199254740992")))
+        assertEquals("[5,2.5]", JsonWriter.write(listOf(AtomicInteger(5), DoubleAdder().apply { add(2.5) })))
         val refused =
-            mapOf(
+            mapOf<Number, String>(
                 BigInteger("12345678901234567890") to "12345678901234567890 is past 2^53; the browser reads it as 12345678901234567168.",
                 BigDecimal("9007199254740993") to "9007199254740993 is past 2^53; the browser reads it as 9007199254740992.",
                 BigInteger("1" + "0".repeat(400)) to "1${"0".repeat(400)} is past 2^53; the browser reads it as Infinity.",
+                BigDecimal("9007199254740993.0") to "9007199254740993.0 is past 2^53; the browser reads it as 9007199254740992.",
+                BigDecimal("9007199254740994.0") to "9007199254740994.0 is past 2^53, where the browser holds only some integers exactly.",
+                BigDecimal("1E+200") to "1E+200 is past 2^53; the browser reads it as ${BigDecimal(1e200).toPlainString()}.",
+                BigDecimal("1.5E+150") to "1.5E+150 is past 2^53; the browser reads it as ${BigDecimal(1.5e150).toPlainString()}.",
+                AtomicLong(9007199254740993) to "9007199254740993 is past 2^53; the browser reads it as 9007199254740992.",
             )
         for ((value, message) in refused) {
-            assertEquals("$message Send it as a String.", assertFailsWith<SignalsCodecException> { JsonWriter.write(value) }.message)
+            assertEquals(
+                "$message Send it as a String.",
+                assertFailsWith<SignalsCodecException>("$value") { JsonWriter.write(value) }.message,
+            )
         }
     }
 }

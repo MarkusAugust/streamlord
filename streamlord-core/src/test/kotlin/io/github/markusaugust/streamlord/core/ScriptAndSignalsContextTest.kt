@@ -57,13 +57,27 @@ class ScriptAndSignalsContextTest {
     // What a codec's text holds, which Jackson and kotlinx write a Long into as digits.
     @Test
     fun `signals holding an integer past 2^53 are refused`() {
-        val text = """{"a": {"id": -9007199254740993}, "b": "9007199254740993", "c": 9007199254740992, "d": 9.007199254740993e15}"""
+        // A Double a codec writes, 1.0E23 or 9.223372036854776E18, is shown back as written.
+        val text =
+            """{"a": {"id": -9007199254740993}, "b": "9007199254740993", "c": 9007199254740992, """ +
+                """"d": 9.007199254740994e15, "e": 1.0E23, "f": 9.223372036854776E18}"""
         assertEquals(
             "-9007199254740993 is past 2^53; the browser reads it as -9007199254740992. Send it as a String.",
             assertFailsWith<DatastarEventValidationException> { PatchSignals(text) }.message,
         )
         assertFailsWith<DatastarEventValidationException> { SignalsResponse(text) }
         assertEquals(text.replace("-9007199254740993", "1"), PatchSignals(text.replace("-9007199254740993", "1")).signals)
+        // Spelled with a fraction or an exponent, refused where the browser shows another number back.
+        for ((number, read) in listOf(
+            "9007199254740993.0" to "9007199254740992",
+            "9.007199254740993e15" to "9007199254740992",
+            "1e400" to "Infinity",
+        )) {
+            assertEquals(
+                "$number is past 2^53; the browser reads it as $read. Send it as a String.",
+                assertFailsWith<DatastarEventValidationException>(number) { PatchSignals("""{"a":$number}""") }.message,
+            )
+        }
     }
 
     // Measured against the 1.0.5 store: __proto__ throws midway through a batch it never closes,
