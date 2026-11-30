@@ -288,8 +288,9 @@ public class UnsafeInterpolationException private constructor(
  *
  * Three kinds of attribute are held to more than escaping, because the browser acts on what
  * they contain. An event handler (`on*`) and `srcdoc` are refused like a script body. `style`
- * takes a number only. A URL attribute (`href`, `src`, `action` and the like, and `values`,
- * `to` and `from` on SVG's animation elements) must come out, values and all, as a relative URL
+ * takes a number only. A URL attribute (`href`, `src`, `action`, `formaction`, `xlink:href`,
+ * `poster`, `data`, `cite`, `background`, `ping` and `manifest`, and `values`, `to` and `from` on
+ * SVG's animation elements) must come out, values and all, as a relative URL
  * or an `http`, `https`, `mailto` or `tel` one: `href="/heads/%s"` takes anything, and
  * `href="%s%s"` cannot be made into `javascript:` across its two placeholders. A URL the browser loads
  * and runs, a script's `src`, a `<link>`'s `href` and the like, must have its host fixed by the
@@ -318,7 +319,9 @@ public class UnsafeInterpolationException private constructor(
  * written in brackets as Kotlin writes a list, `[a, b]`, escaped like any text. An array is
  * written that way too, where a Kotlin template writes its class and hash. To pass the elements of
  * a collection as the values, spread them: `interpolate(format, *values.toTypedArray())`. From
- * Java, `values` is varargs, so a `String[]` passed alone is spread: it is the values.
+ * Java, `values` is varargs, so a `String[]` passed alone is spread: it is the values. Java sees
+ * the [Html] this returns as a `String`, which the next call escapes, so build nested markup in one
+ * format there.
  *
  * @throws UnsafeInterpolationException if a value landed where escaping cannot help.
  * @throws InterpolationMismatchException if the number of values does not match the number of placeholders, or a value that
