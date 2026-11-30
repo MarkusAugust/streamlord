@@ -54,7 +54,8 @@ import kotlin.time.Duration.Companion.seconds
  * cleanly. Every event is flushed the moment it is sent.
  *
  * Ktor does not cancel the handler when the client disconnects. A block that keeps writing ends
- * when a write fails with an `IOException`, usually a few writes after the client left; a block
+ * when a write fails with an `IOException`, usually a few writes after the client left: with only
+ * the heartbeat writing, about four intervals on CIO and two on Netty over a local socket. A block
  * that waits without writing waits on. Install
  * Ktor's `HttpRequestLifecycle` (Ktor 3.4 and newer) with `cancelCallOnClose = true` on the
  * route, and the handler is cancelled as the connection closes, on the CIO and Netty engines.
