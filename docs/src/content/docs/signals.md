@@ -9,8 +9,9 @@ other way too: the page sends its signals, and your server reads them.
 ## Where they come from
 
 Every request Datastar sends carries the page's signals as JSON. For a `GET` or a `DELETE` they
-go in the URL, and for the other methods they go in the body. You do not have to care which: one call reads them either
-way.
+go in the URL, and for the other methods they go in the body. You do not have to care which: one
+call reads them either way. A `@post`, `@put`, `@patch` or `@query` with `contentType: 'form'`
+sends a form, not JSON, so reading signals from it throws `SignalsMediaTypeException`, a `415`.
 
 To fill a signal from the page, bind it to an input with `data-bind`:
 
@@ -73,10 +74,11 @@ What happens:
 - An empty title puts a message in `#quest-error`.
 - Any other title is added to the list, and the message is cleared.
 
-There are readers for the other types too: `int`, `long`, `double`, `decimal` (a `BigDecimal`)
-and `boolean`, and `obj` and `array` for an object or a list. For a value inside an object, use
-`obj("address")?.string("city")`, or `path("address", "city")` for the raw JSON value. `has("title")`
-tells you whether the page sent the signal at all, even as `null`.
+There are readers for the other types too: `int`, `long`, `double`, `decimal` (a `BigDecimal`,
+imported from `io.github.markusaugust.streamlord.core.json`) and `boolean`. `obj` and `array` read
+an object or a list. For a value inside an object, use `obj("address")?.string("city")`, or
+`path("address", "city")` for the raw JSON value. `has("title")` tells you whether the page sent
+the signal at all, also when its value is `null`.
 
 ## Patching signals back
 

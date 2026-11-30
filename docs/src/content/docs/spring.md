@@ -181,8 +181,9 @@ It answers a request whose signals are too large with `413`, signals that cannot
 stream that has already started cannot change the status any more, so the handler lets it end the
 stream.
 
-The handler has the lowest precedence. An advice of your own that handles `StreamlordException` or
-`Exception` is asked first when it has an `@Order` of its own; without one, Spring's registration
-order picks. Such an advice must throw the exception on when `response.isCommitted`. An answer
-then ends the stream as if it had finished, and Datastar does not reconnect. Over HTTP/2 straight
-to Tomcat, even that does not cut the stream.
+If you write an advice of your own for `StreamlordException` or `Exception`, throw the exception
+again when `response.isCommitted`. If the advice answers instead, the stream ends as if it had
+finished, and Datastar does not reconnect. Streamlord's handler has the lowest precedence, so your
+advice is asked first when it has an `@Order` of its own; without one, Spring's registration order
+picks. Over HTTP/2 straight to Tomcat under Spring Boot, even the throw does not cut the stream,
+because Boot's error page runs into the started response.

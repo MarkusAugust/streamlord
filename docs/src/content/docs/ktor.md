@@ -72,10 +72,11 @@ Where the failure happens decides what the reader gets:
   [Security checklist](/security/#bounded-input) has the `StatusPages` block.
 - **Inside the block**, the events already sent stay sent, and the connection is cut. Datastar's
   client then asks again, at most ten times in the life of the action, and each time your handler
-  runs again. So catch what you can inside the block, and send the page a message instead.
-  Streamlord cannot cut it everywhere: on Tomcat with `discardFacades = false`, on an engine it
-  does not know, and on Tomcat or Jetty in a native image without reflection metadata for them,
-  the stream ends as if it had finished, and the client does not ask again.
+  runs again. On Tomcat with `discardFacades = false`, and on Tomcat or Jetty in a native image
+  without reflection metadata for them, Streamlord cannot cut it: the stream ends as if it had
+  finished, and the client does not ask again. On an engine it does not know, Streamlord does
+  nothing, and the stream ends as that engine ends it. So catch what you can inside the block, and
+  send the page a message instead.
 
 ## Keep a stream open
 

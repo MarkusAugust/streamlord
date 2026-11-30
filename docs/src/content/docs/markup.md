@@ -187,11 +187,12 @@ it as code. Put the value in an attribute of its own and read it from there:
 <span data-value="{{ name }}" data-text="el.dataset.value"></span>
 ```
 
-This is safe only while the engine escapes the value in a quoted attribute; an output that does
-not escape, such as Pebble's `|raw`, `th:utext` or `[(...)]`, breaks it. And the value stays text
-only where the expression uses it as text. Never use it as a URL, as in `@get(el.dataset.value)`,
-which sends every signal wherever the value points, and never write it with `data-attr` into
-`href`, `src`, an `on*` attribute, `srcdoc` or `style`.
+This is safe only while the engine escapes the value inside a quoted attribute. An output that
+does not escape breaks it, such as Pebble's `|raw`, or Thymeleaf's `th:utext` and `[(...)]`. And
+the value stays text only where the expression uses it as text. Never use it as a URL:
+`@get(el.dataset.value)` sends the page's signals, all but those starting with `_`, wherever the
+value points. Never write it with `data-attr` into `href`, `src`, an `on*` attribute, `srcdoc` or
+`style` either.
 
 ## Your own JavaScript and custom elements
 
