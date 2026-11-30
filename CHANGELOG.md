@@ -268,6 +268,9 @@ changed. Read Breaking changes first.
 - What a comment writes defines and reads no signal, such as `// set("count", 1)`, and a helper's
   name in a string is no call. A read in a template's code, `"${signal("shown")}"`, is a reference
   for Find Usages and rename.
+- A `<form>` inside a form is read as the browser builds the page: the parser drops it with its
+  attributes, and a `</form>` ends only the form it belongs to, so `data-ignore` and the signals
+  around it count where the browser applies them.
 
 **Speed and robustness**
 - Long and unfinished text no longer stops the analysis of a file: thousands of lambda parameters,

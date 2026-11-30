@@ -13,6 +13,7 @@ import io.github.markusaugust.streamlord.core.domain.ElementsGuard
 import io.github.markusaugust.streamlord.core.domain.MarkupVisitor
 import io.github.markusaugust.streamlord.core.domain.SignalNames
 import io.github.markusaugust.streamlord.core.domain.TextPlace
+import io.github.markusaugust.streamlord.core.domain.inScope
 import io.github.markusaugust.streamlord.core.domain.templateConstructEnd
 import io.github.markusaugust.streamlord.core.domain.walkMarkup
 import io.github.markusaugust.streamlord.core.json.JsonParser
@@ -474,8 +475,8 @@ private fun <T> closeImplied(
 
 /**
  * The start tags of [tags] whose attributes the client applies: not an element with
- * `data-ignore`, nor one inside it, nor one with `data-ignore__self` (shouldIgnore in engine.ts).
- * An element that carries the ignore attribute itself keeps that attribute alone, so that what is
+ * `data-ignore`, nor one inside it, nor one with `data-ignore__self` (shouldIgnore in engine.ts), nor a `<form>` the
+ * parser drops. An element that carries the ignore attribute itself keeps that attribute alone, so that what is
  * wrong with it is still said. [parents] gives each tag's element, as `parents` reads it.
  */
 internal fun appliedTags(
@@ -489,7 +490,7 @@ internal fun appliedTags(
     // Whether each element, by where it starts, has data-ignore or stands in one that has.
     val ignored = HashMap<Int, Boolean>()
     return tags.mapNotNull { tag ->
-        if (tag.closing) return@mapNotNull null
+        if (tag.closing || tag.start !in parents) return@mapNotNull null
         val names = tag.attributes.map { it.name.asciiLowercase() }
         val inIgnored = ignore in names || parents.getValue(tag.start)?.let { ignored.getValue(it.start) } == true
         ignored[tag.start] = inIgnored
@@ -510,31 +511,51 @@ internal fun appliedTags(
 }
 
 /**
- * The element each opening tag of [tags] stands in, by where the tag starts, or null for one at the top. A `<form>` inside
- * an open form and outside a `<template>` is no element: the parser drops its start tag.
+ * The element each opening tag of [tags] stands in, by where the tag starts, or null for one at the top; a `<form>` the
+ * parser drops has none. The parser's form pointer holds the last `<form>` started outside a `<template>` until a
+ * `</form>` outside one, though its parent may have closed it: while it is set, a `<form>` outside a template is
+ * dropped, and a `</form>` takes out the pointer's form alone, after the elements whose end it implies, where that form
+ * is in scope ([inScope]), and nothing otherwise.
  */
 internal fun parents(tags: List<Tag>): Map<Int, Tag?> {
     val open = ArrayList<Tag>()
     val out = HashMap<Int, Tag?>()
+    var form: Tag? = null
     for (tag in tags) {
+        val inTemplate = open.any { it.name == "template" }
+        if (tag.closing && tag.name == "form" && !inTemplate) {
+            val at = form?.let { open.lastIndexOf(it) } ?: -1
+            form = null
+            if (at >= 0 && inScope(open.subList(at + 1, open.size).map { it.name })) {
+                while (open.last().name in IMPLIED_END) open.removeAt(open.size - 1)
+                open.removeAt(at)
+            }
+            continue
+        }
         if (tag.closing) {
             val idx = open.indexOfLast { it.name == tag.name }
             if (idx >= 0) while (open.size > idx) open.removeAt(open.size - 1)
             continue
         }
+        if (tag.name == "form" && !inTemplate) {
+            if (form != null) continue
+            form = tag
+        }
         closeImplied(open, tag.name) { it.name }
         out[tag.start] = open.lastOrNull()
-        val dropped = tag.name == "form" && open.any { it.name == "form" } && open.none { it.name == "template" }
-        if (!tag.selfClosing && !dropped) open += tag
+        if (!tag.selfClosing) open += tag
     }
     return out
 }
 
+/** The elements whose end tag the parser implies before an end tag such as `</form>` closes what is open around them. */
+private val IMPLIED_END = setOf("dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc")
+
 /**
- * A template's mark in the text of a page besides the constructs of [TEMPLATE_SYNTAX]: an `@` that starts a word the
- * catalog does not list, as Razor's `@Model` and `@foreach` and Angular's `@switch` do, and a block of Svelte's or
- * Smarty's, `{#if}`, `{:else}`, `{/if}`. A `#` that starts a word is a link's text or a tag, `#top`: the directives
- * of Velocity that write on a condition, `#if` and `#foreach`, are the catalog's.
+ * A template's mark in the text of a page besides the constructs of [TEMPLATE_SYNTAX]: an `@` that starts any word,
+ * as Razor's `@Model` and `@foreach` and Angular's `@switch` do, and a block of Svelte's or Smarty's, `{#if}`,
+ * `{:else}`, `{/if}`. A `#` that starts a word is a link's text or a tag, `#top`: the directives of Velocity that write
+ * on a condition, `#if` and `#foreach`, are in catalog/template-syntax.json.
  */
 private val TEMPLATE_TEXT = regex("""(?<![^\s>])@\p{L}|\{[#:/@]""")
 
@@ -548,7 +569,7 @@ private val ENGINE_PREFIX = regex("""(?:data-)?(?:th|v|x|ng)-""")
 private fun engineAttribute(name: String): Boolean =
     ENGINE_PREFIX.matchesAt(name, 0) ||
         name.any { it in DIRECTIVE_CHARACTERS } ||
-        (':' in name && !name.startsWith("xml:") && !name.startsWith("xlink:") && !name.startsWith("xmlns"))
+        (':' in name && !name.startsWith("xml:") && !name.startsWith("xlink:") && !name.startsWith("xmlns:"))
 
 /** A policy's hash source, `'sha256-...'`, which turns `'unsafe-inline'` off beside it as a nonce source does. */
 private val HASH_SOURCE = regex("""'sha(?:256|384|512)-.+'""", RegexOption.IGNORE_CASE)
@@ -1227,11 +1248,18 @@ public class MarkupValidator(
                     issues += Issue(attr.nameStart, nameEnd, CspNonce.problem("")!!, Severity.ERROR, IssueCode.MISSING_NONCE)
                 } else if (!templatedNonce(raw)) {
                     CspNonce.problem(decodeEntities(raw).text)?.let { problem ->
+                        // The policy match compares the nonce trimmed, so one with white space around it alone still runs.
+                        val effect =
+                            if (CspNonce.problem(nonceValue(raw)) == null) {
+                                "Drop the white space around it."
+                            } else {
+                                "A browser ignores such a nonce in the policy and blocks what it would allow."
+                            }
                         issues +=
                             Issue(
                                 attr.valueStart,
                                 attr.valueEnd,
-                                "$problem. A browser ignores such a nonce in the policy and blocks what it would allow.",
+                                "$problem. $effect",
                                 Severity.WARNING,
                                 IssueCode.INVALID_NONCE,
                             )

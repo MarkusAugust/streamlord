@@ -980,7 +980,7 @@ CSP](https://data-star.dev/reference/security#content-security-policy).
 ### `invalid-nonce`
 
 The nonce is not a base64 value, so a browser ignores it in the policy and blocks what it would
-allow.
+allow, unless only white space around it is wrong.
 
 Severity: Warning in HTML. Error in Kotlin, where `dataNonce` throws as the page renders.
 

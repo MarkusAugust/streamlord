@@ -11052,6 +11052,23 @@ missing-nonce 1-5 error: The <meta> policy allows scripts by nonce, and <html> h
 == corpus/html.json: novalidate on the button that sends a form does not stop the check
 indicator-invalid-form 71-84 warning: Datastar never ends this request while the form is invalid, so the indicator stays on. Send it from data-on:submit on the form, which the browser fires only for a valid form.
 == corpus/html.json: a form inside a form is dropped by the parser, so the button is the outer novalidate form's
+== corpus/html.json: the end tag of a form inside a form ends no element, so what follows stays under data-ignore
+== corpus/html.json: the end tag of a form inside a form in a table cell leaves the cell and its data-ignore open
+== corpus/html.json: a form inside a form adds no element, and the input after it stays under data-ignore
+== corpus/html.json: the end tag of a form cut off by a table cell clears the form pointer and leaves the form open around what follows
+== corpus/html.json: the end tag of a form takes the form out and leaves the elements inside it open
+== corpus/html.json: a form whose parent closed it still holds the form pointer, so the next form is dropped and the button is in none
+== corpus/html.json: the attributes of a dropped form count for nothing, so its indicator shares no signal
+== corpus/html.json: the end tag of a form first closes a paragraph left open in it
+expression-syntax 74-75 error: Datastar expression: Unexpected end of input
+signal-not-read 68-69 warning: Datastar rewrites $bad and leaves the $ before it, so the browser reads $$ as a JavaScript variable and throws a ReferenceError.
+  fix "Remove the extra $" 68-69 ""
+== corpus/html.json: an svg foreignObject keeps the end tag of a form from the form around it
+== corpus/html.json: a MathML mi keeps the end tag of a form from the form around it
+== corpus/html.json: an HTML desc does not keep the end tag of a form from the form around it
+expression-syntax 65-66 error: Datastar expression: Unexpected end of input
+signal-not-read 59-60 warning: Datastar rewrites $bad and leaves the $ before it, so the browser reads $$ as a JavaScript variable and throws a ReferenceError.
+  fix "Remove the extra $" 59-60 ""
 == corpus/html.json: an indicator inside a novalidate form is left alone
 == corpus/html.json: an indicator that sends a form with no form around it is left alone, as the request ends at once
 == corpus/html.json: an indicator that sends the form a selector names
@@ -11134,7 +11151,7 @@ indicator-shared 138-157 warning: Another data-indicator writes the signal busy 
 == corpus/html.json: a meta in a template in the head is no policy
 == corpus/html.json: a data-nonce on a second html tag is the document's where the first has none
 == corpus/html.json: a data-nonce with white space around it is no base64 value, though the policy match compares it trimmed, as the browser does
-invalid-nonce 18-26 warning: ' abc123 ' is not a valid CSP nonce; it must be a base64 value, as CSP Level 3 section 2.3.1 defines one. A browser ignores such a nonce in the policy and blocks what it would allow.
+invalid-nonce 18-26 warning: ' abc123 ' is not a valid CSP nonce; it must be a base64 value, as CSP Level 3 section 2.3.1 defines one. Drop the white space around it.
 == corpus/html.json: a meta after the head's end tag and before the body is still the head's
 missing-nonce 1-5 error: The <meta> policy allows scripts by nonce, and <html> has no data-nonce, so Datastar compiles expressions with Function, which the policy blocks: every expression fails. Put the nonce on <html> as data-nonce.
   fix "Add data-nonce" 5-5 " data-nonce=\"abc123\""
