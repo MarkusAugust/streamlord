@@ -11051,6 +11051,7 @@ missing-nonce 1-5 error: The <meta> policy allows scripts by nonce, and <html> h
 == corpus/html.json: unsafe-eval in one meta policy of two, the other blocking it, is left alone
 == corpus/html.json: novalidate on the button that sends a form does not stop the check
 indicator-invalid-form 71-84 warning: Datastar never ends this request while the form is invalid, so the indicator stays on. Send it from data-on:submit on the form, which the browser fires only for a valid form.
+== corpus/html.json: a form inside a form is dropped by the parser, so the button is the outer novalidate form's
 == corpus/html.json: an indicator inside a novalidate form is left alone
 == corpus/html.json: an indicator that sends a form with no form around it is left alone, as the request ends at once
 == corpus/html.json: an indicator that sends the form a selector names
@@ -11092,6 +11093,18 @@ unneeded-unsafe-eval 118-131 warning: With data-nonce on <html>, Datastar compil
 == corpus/html.json: a JSDoc @param in a script reads as a template's directive, so the shared indicator check is silent
 == corpus/html.json: a link to #end does not stop the shared indicator check
 indicator-shared 96-115 warning: Another data-indicator writes the signal busy too. Each counts only its own element's requests, so the first to end sets busy false while the other still runs. Give each its own signal.
+== corpus/html.json: a CSS colour in a style attribute does not stop the shared indicator check
+indicator-shared 102-121 warning: Another data-indicator writes the signal busy too. Each counts only its own element's requests, so the first to end sets busy false while the other still runs. Give each its own signal.
+== corpus/html.json: CSS in a style element does not stop the shared indicator check
+indicator-shared 136-155 warning: Another data-indicator writes the signal busy too. Each counts only its own element's requests, so the first to end sets busy false while the other still runs. Give each its own signal.
+== corpus/html.json: xml:lang on html does not stop the shared indicator check
+indicator-shared 100-119 warning: Another data-indicator writes the signal busy too. Each counts only its own element's requests, so the first to end sets busy false while the other still runs. Give each its own signal.
+== corpus/html.json: xlink:href in SVG does not stop the shared indicator check
+indicator-shared 150-169 warning: Another data-indicator writes the signal busy too. Each counts only its own element's requests, so the first to end sets busy false while the other still runs. Give each its own signal.
+== corpus/html.json: an anchor whose text is #top does not stop the shared indicator check
+indicator-shared 97-116 warning: Another data-indicator writes the signal busy too. Each counts only its own element's requests, so the first to end sets busy false while the other still runs. Give each its own signal.
+== corpus/html.json: a JavaScript template literal in a script does not stop the shared indicator check
+indicator-shared 107-126 warning: Another data-indicator writes the signal busy too. Each counts only its own element's requests, so the first to end sets busy false while the other still runs. Give each its own signal.
 == corpus/html.json: a mail address with @template in the text does not stop the shared indicator check
 indicator-shared 103-122 warning: Another data-indicator writes the signal busy too. Each counts only its own element's requests, so the first to end sets busy false while the other still runs. Give each its own signal.
 == corpus/html.json: data-class:switch is Datastar's, not an engine's condition
@@ -11120,10 +11133,16 @@ indicator-shared 138-157 warning: Another data-indicator writes the signal busy 
 == corpus/html.json: a meta after an element of the body is no policy
 == corpus/html.json: a meta in a template in the head is no policy
 == corpus/html.json: a data-nonce on a second html tag is the document's where the first has none
-== corpus/html.json: a data-nonce is compared without the white space around it, as the browser compares it
+== corpus/html.json: a data-nonce with white space around it is no base64 value, though the policy match compares it trimmed, as the browser does
+invalid-nonce 18-26 warning: ' abc123 ' is not a valid CSP nonce; it must be a base64 value, as CSP Level 3 section 2.3.1 defines one. A browser ignores such a nonce in the policy and blocks what it would allow.
 == corpus/html.json: a meta after the head's end tag and before the body is still the head's
 missing-nonce 1-5 error: The <meta> policy allows scripts by nonce, and <html> has no data-nonce, so Datastar compiles expressions with Function, which the policy blocks: every expression fails. Put the nonce on <html> as data-nonce.
   fix "Add data-nonce" 5-5 " data-nonce=\"abc123\""
+== corpus/html.json: a noscript after the head's end tag starts the body, so a meta after it is no policy
+== corpus/html.json: a template in a noscript in the head is text, so the meta after it is the head's
+missing-nonce 1-5 error: The <meta> policy allows scripts by nonce, and <html> has no data-nonce, so Datastar compiles expressions with Function, which the policy blocks: every expression fails. Put the nonce on <html> as data-nonce.
+  fix "Add data-nonce" 5-5 " data-nonce=\"abc123\""
+== corpus/html.json: a template in a noscript in the body is text, so a later html tag's data-nonce is read
 == corpus/kotlin-actions.json: a Kotlin template in an option's value or key is an expression, not judged
 unsafe-interpolation 163-170 warning: Kotlin writes ${mode} into data-on, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in.
 unsafe-interpolation 234-239 warning: Kotlin writes ${ct} into data-on, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in.

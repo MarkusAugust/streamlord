@@ -1341,7 +1341,8 @@ public class Analyzer(
     ): List<Issue> {
         val issues = ArrayList<Issue>()
         val tags = tokenize(src, templates).tags
-        val applied = appliedTags(tags, opts.prefix)
+        val parents = parents(tags)
+        val applied = appliedTags(tags, opts.prefix, parents)
         for (tag in applied) {
             issues +=
                 markup.validateAttributes(
@@ -1354,7 +1355,7 @@ public class Analyzer(
                     engine = opts.source.engine,
                 )
         }
-        issues += markup.documentIssues(src, tags, applied, opts.prefix, movable = templates)
+        issues += markup.documentIssues(src, tags, applied, parents, opts.prefix, movable = templates)
         return issues
     }
 
