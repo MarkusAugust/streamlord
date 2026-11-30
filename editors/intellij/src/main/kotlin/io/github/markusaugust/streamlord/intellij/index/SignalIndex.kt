@@ -38,6 +38,9 @@ import org.jetbrains.kotlin.idea.KotlinFileType
 import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicInteger
 
+/** The inspection that turns the signal checks off, as Settings | Editor | Inspections shows it and a message names it. */
+private const val SIGNALS_SWITCH = "the inspection Streamlord | Unknown signals"
+
 /**
  * Project-wide index of signal names and of element ids and classes, for completion. Heuristic
  * and generous, like the VS Code extension's: every Kotlin and HTML file in the project is read
@@ -179,6 +182,8 @@ class SignalIndex(
                 readWaiting()
                 return locked { signalsFor(key).drift() }
             }
+
+            override val switch get() = SIGNALS_SWITCH
         }
     }
 
@@ -295,7 +300,7 @@ class SignalIndex(
         synchronized(lock) {
             val prefix = StreamlordSettings.getInstance(project).attributePrefix
             val index =
-                held?.takeIf { it.first == prefix }?.second ?: ProjectIndex(prefix, ::hasDsl).also {
+                held?.takeIf { it.first == prefix }?.second ?: ProjectIndex(prefix, ::hasDsl, SIGNALS_SWITCH).also {
                     files.clear()
                     refreshedAt = emptyList()
                     held = prefix to it

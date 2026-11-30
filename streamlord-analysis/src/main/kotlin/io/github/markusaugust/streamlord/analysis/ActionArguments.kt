@@ -2,6 +2,7 @@ package io.github.markusaugust.streamlord.analysis
 
 import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.client.ClientRewrite
+import io.github.markusaugust.streamlord.core.client.clientRewrite
 import io.github.markusaugust.streamlord.core.client.regex
 import io.github.markusaugust.streamlord.core.domain.ElementsGuard
 
@@ -129,6 +130,19 @@ private class Judge(
         }
         if (operand.type != JsKind.NUMBER) return Written.EXPRESSION
         return if (plus && js[at(operand.end) - 1] == 'n') Written.THROWS else Written.NUMBER
+    }
+
+    /**
+     * Where the key of [property] stands in [js], and the name it is; null for a spread, a computed key, a number, a key
+     * written with an escape and a key the code writes.
+     */
+    fun keyOf(property: JsNode): Pair<IntRange, String>? {
+        val named = property.key
+        if (named?.name == null) return null
+        val keyRange = at(named.start) until at(named.end)
+        val keyText = js.substring(keyRange.first, keyRange.last + 1)
+        val key = if (named.isIdent) keyText else keyText.substring(1, keyText.length - 1)
+        return (keyRange to key).takeIf { '\\' !in keyText && PLACEHOLDER !in key }
     }
 
     val out = ArrayList<Issue>()
@@ -268,16 +282,10 @@ private class Judge(
     ) {
         val byName = fields.associateBy { it.name }
         for (property in node.items) {
-            val named = property?.key
-            // A spread, a computed key, a number, a method and an accessor are not judged.
-            if (named?.name == null || (!property.plain && property.inner?.type != JsKind.IDENT)) continue
-            val keyRange = at(named.start) until at(named.end)
+            // A method and an accessor are not judged.
+            if (property == null || (!property.plain && property.inner?.type != JsKind.IDENT)) continue
+            val (keyRange, key) = keyOf(property) ?: continue
             if (keyRange.last - keyRange.first >= SHORT) continue
-            val keyText = js.substring(keyRange.first, keyRange.last + 1)
-            val quoted = !named.isIdent
-            val key = if (quoted) keyText.substring(1, keyText.length - 1) else keyText
-            // A key written with an escape and a key the code writes are not judged.
-            if ('\\' in keyText || PLACEHOLDER in key) continue
             val field = byName[key]
             if (field == null) {
                 val near =
@@ -285,7 +293,7 @@ private class Judge(
                         ElementsGuard.oneEditAway(key, it, swaps = true) ||
                             it.equals(key, ignoreCase = true)
                     }
-                val inner = if (quoted) keyRange.first + 1 else keyRange.first
+                val inner = if (property.key!!.isIdent) keyRange.first else keyRange.first + 1
                 issue(
                     keyRange.first,
                     keyRange.last + 1,
@@ -324,6 +332,68 @@ private class Judge(
     }
 }
 
+/** A call of the action [name] the client makes, the [node] of it, and the arguments the author wrote in it. */
+internal data class WrittenCall(
+    val name: String,
+    val node: JsNode,
+    val pieces: List<JsNode>,
+)
+
+/**
+ * The calls in [parsed], the tree of [rewritten]'s script, of each action [takes] says yes to, as the text has them.
+ * A call in a comment, a string or a regular expression is no node, and a call of what the action gives,
+ * `@get('/x').then(f)`, starts where the action does and calls no name.
+ */
+@OptIn(InternalStreamlordApi::class)
+internal fun actionCalls(
+    rewritten: ClientRewrite,
+    parsed: Parsed,
+    takes: (String) -> Boolean,
+): List<WrittenCall> {
+    val written = HashMap<Int, String>()
+    val at = rewritten.writtenAt()
+    for ((n, r) in rewritten.rewrites.withIndex()) {
+        if (!r.signal && takes(r.name)) written[at[n]] = r.name
+    }
+    if (written.isEmpty()) return emptyList()
+    // The client hands the dispatcher the action's name and the event before what the author wrote.
+    return parsed.nodes
+        .filter { it.type == JsKind.CALL && it.inner?.type == JsKind.IDENT && it.start in written }
+        .sortedBy { it.start }
+        .map { WrittenCall(written.getValue(it.start), it, it.items.drop(2).filterNotNull()) }
+}
+
+/**
+ * The options each call of an action [takes] says yes to gives in [js], an attribute's value, by name: what the
+ * object literal after the address writes, a key after a spread or a computed key alone, as either may write any
+ * before it. None where it gives none, and null for a call whose options are no object literal.
+ */
+@OptIn(InternalStreamlordApi::class)
+internal fun actionOptions(
+    catalog: Catalog,
+    js: String,
+    takes: (String) -> Boolean,
+): List<Map<String, Value>?> {
+    val rewritten = clientRewrite(js)
+    val parsed = scriptOrLiteral(rewritten.js)
+    if (parsed.error != null) return emptyList()
+    val judge = Judge(catalog, js, rewritten::toExpression) { a, b -> a to b }
+    return actionCalls(rewritten, parsed, takes).map { call ->
+        val options = call.pieces.getOrNull(1) ?: return@map emptyMap()
+        if (options.type != JsKind.OBJECT) return@map null
+        val out = LinkedHashMap<String, Value>()
+        for (property in options.items) {
+            val key = property?.let(judge::keyOf)
+            if (key == null || !property.plain) {
+                out.clear()
+                continue
+            }
+            out[key.second] = judge.value(property.inner!!)
+        }
+        out
+    }
+}
+
 /**
  * The warnings for the arguments of every action called in [js], which the client rewrites to [rewritten] and
  * [parsed] is the tree of; [span] maps a stretch of [js] back to the text.
@@ -336,26 +406,15 @@ internal fun actionArgumentIssues(
     parsed: Parsed,
     span: (Int, Int) -> Pair<Int, Int>,
 ): List<Issue> {
-    // Where the client wrote each call of an action it knows the parameters of, in the text that was parsed.
-    val written = HashMap<Int, String>()
-    val at = rewritten.writtenAt()
-    for ((n, r) in rewritten.rewrites.withIndex()) {
-        if (!r.signal && catalog.actionKinds[r.name]?.isNotEmpty() == true) written[at[n]] = r.name
-    }
-    if (written.isEmpty()) return emptyList()
+    val calls = actionCalls(rewritten, parsed) { catalog.actionKinds[it]?.isNotEmpty() == true }
+    if (calls.isEmpty()) return emptyList()
     val judge = Judge(catalog, js, rewritten::toExpression, span)
     with(judge) {
-        // A call in a comment, a string or a regular expression is no node, and a call of what the action gives,
-        // @get('/x').then(f), starts where the action does and calls no name; the calls come as the text has them.
-        val calls = parsed.nodes.filter { it.type == JsKind.CALL && it.inner?.type == JsKind.IDENT && it.start in written }
-        for (call in calls.sortedBy { it.start }) {
-            val name = written.getValue(call.start)
+        for ((name, call, pieces) in calls) {
             val spec = catalog.actionsByName.getValue(name)
             val kinds = catalog.actionKinds.getValue(name)
             val values = catalog.actionValues[name].orEmpty()
             val parameters = spec.parameters
-            // The client hands the dispatcher the action's name and the event before what the author wrote.
-            val pieces = call.items.drop(2).filterNotNull()
             if (pieces.any { it.type == JsKind.SPREAD }) continue
             val required = parameters.count { !it.endsWith("?") }
             if (pieces.size < required) {

@@ -423,6 +423,33 @@ internal fun appliedTags(
     return out
 }
 
+/** The elements open around each opening tag of [tags], by where it starts: outermost first, and the tag itself last. */
+private fun openAround(tags: List<Tag>): Map<Int, List<Tag>> {
+    val open = ArrayList<Tag>()
+    val out = HashMap<Int, List<Tag>>()
+    for (tag in tags) {
+        if (tag.closing) {
+            val idx = open.indexOfLast { it.name == tag.name }
+            if (idx >= 0) while (open.size > idx) open.removeAt(open.size - 1)
+            continue
+        }
+        closeImplied(open, tag.name) { it.name }
+        out[tag.start] = open + tag
+        if (!tag.selfClosing) open += tag
+    }
+    return out
+}
+
+/**
+ * The name of an element or an attribute by which an engine or a library writes what it holds only on a
+ * condition: `th:if`, `v-else`, `*ngIf`, `<c:when>`.
+ */
+private val CONDITIONAL =
+    regex("""(?:^|[:*@.-])(?:if|unless|else|elseif|else-if|elif|when|otherwise|case|switch|choose|ngif|ngswitchcase|ngswitchdefault)$""")
+
+/** A selector the analysis follows: one id, as `querySelector` reads `#name`. */
+private val ID_SELECTOR = regex("""#[A-Za-z_][\w-]*""")
+
 /** What a template engine's directive has where an attribute's name stands, `@auth`, `#if(x)`, `{{name}}` or `*ngIf`, and a name does not. */
 private const val DIRECTIVE_CHARACTERS = "@#{}()%$[]*"
 
@@ -741,7 +768,7 @@ public class MarkupValidator(
                     )
             }
         }
-        if (opts.checkAttributes) issues += documentIssues(tags, appliedTags, opts.prefix, opts.templates)
+        if (opts.checkAttributes) issues += documentIssues(html, tags, appliedTags, opts.prefix, opts.templates)
         for (unclosed in stack) {
             if (unclosed.name in OPTIONAL_END) continue
             issues += Issue(unclosed.start, unclosed.end, "<${unclosed.name}> is never closed.", Severity.ERROR, IssueCode.UNCLOSED)
@@ -1265,42 +1292,59 @@ public class MarkupValidator(
         if (!kotlin) issues += filterWithoutListener(tag, prefix)
         issues += indicatorWithoutAction(tag, prefix, tagSource)
         issues += indicatorAfterInit(tag, prefix, tagSource, movable)
-        issues += indicatorWithInvalidForm(tag, prefix, tagSource)
         issues += showWithHidden(tag, prefix, tagSource)
         issues += repeatedAttributes(tag, prefix, tagSource)
         return issues
     }
 
     /**
-     * The checks that read a whole document of [tags], of which the client applies [applied]: a
-     * signal two indicators write, and a `<meta>` policy Datastar cannot run under. The fix that adds
-     * the nonce is offered where the text is [movable], as in [validateAttributes].
+     * The checks that read the whole document [src] of [tags], of which the client applies [applied]: a
+     * signal two indicators write, an indicator beside a form that may never end its request, and a
+     * `<meta>` policy Datastar cannot run under. The fix that adds the nonce is offered where the text
+     * is [movable], as in [validateAttributes].
      */
     internal fun documentIssues(
+        src: String,
         tags: List<Tag>,
         applied: List<Tag>,
         prefix: String,
         movable: Boolean,
-    ): List<Issue> = sharedIndicators(applied, prefix) + metaPolicy(tags, applied, prefix, movable)
+    ): List<Issue> {
+        val open by lazy(LazyThreadSafetyMode.NONE) { openAround(tags) }
+        val around = { tag: Tag -> open.getValue(tag.start) }
+        return sharedIndicators(src, applied, prefix, around) + indicatorsWithInvalidForm(src, tags, applied, prefix, around) +
+            metaPolicy(tags, applied, prefix, movable)
+    }
 
     /**
      * A second `data-indicator` that writes the signal another element's writes: each counts only its
      * own element's requests and sets the signal from its own count (indicator.ts), so the first
-     * request to end sets the signal false while the other still runs.
+     * request to end sets the signal false while the other still runs. Two that a template may write
+     * in different branches are left alone: in a document with an engine's directive, under an element
+     * written on a condition, and in a `<template>`. [around] gives the elements open around a tag.
      */
     private fun sharedIndicators(
+        src: String,
         applied: List<Tag>,
         prefix: String,
+        around: (Tag) -> List<Tag>,
     ): List<Issue> {
-        val seen = HashSet<String>()
+        val directed by lazy(LazyThreadSafetyMode.NONE) { holdsControl(src) }
+        val branches = { tag: Tag ->
+            around(tag).any { t ->
+                t.name == "template" || CONDITIONAL.containsMatchIn(t.name) ||
+                    t.attributes.any { CONDITIONAL.containsMatchIn(it.name.asciiLowercase()) }
+            }
+        }
+        val first = HashMap<String, Tag>()
         return applied.mapNotNull { tag ->
             val indicator = indicatorOf(tag, prefix) ?: return@mapNotNull null
             val parsed = catalog.parseAttributeName(indicator.name.asciiLowercase(), prefix) ?: return@mapNotNull null
             val signal = if (parsed.key.isNullOrEmpty()) indicator.value?.trim() else clientCase(parsed.key, parsed.modifiers, "camel")
             // A name Kotlin fills in is not known until the page renders.
-            if (signal == null || PLACEHOLDER in signal || SIGNAL_NAME.matchEntire(signal) == null || seen.add(signal)) {
-                return@mapNotNull null
-            }
+            if (signal == null || PLACEHOLDER in signal || SIGNAL_NAME.matchEntire(signal) == null) return@mapNotNull null
+            val other = first[signal] ?: return@mapNotNull null.also { first[signal] = tag }
+            if (directed || branches(other) || branches(tag)) return@mapNotNull null
             Issue(
                 indicator.nameStart,
                 indicator.nameEnd,
@@ -1316,8 +1360,9 @@ public class MarkupValidator(
      * A `<meta>` policy in the head that Datastar cannot run under, or needs less of. Without
      * `data-nonce` on `<html>` the client compiles each expression with `Function`, which a
      * `script-src` (or `default-src`) without `'unsafe-eval'` blocks; with one it compiles through
-     * nonce scripts and never evaluates (csp.ts). A policy in the body the browser ignores, and only a
-     * document with an `<html>` tag and an attribute of Datastar's is judged.
+     * nonce scripts and never evaluates (csp.ts). A browser enforces every policy, so one that blocks
+     * is enough, and `'unsafe-eval'` counts only where no policy blocks. A policy in the body the
+     * browser ignores, and only a document with an `<html>` tag and an attribute of Datastar's is judged.
      */
     private fun metaPolicy(
         tags: List<Tag>,
@@ -1326,35 +1371,44 @@ public class MarkupValidator(
         movable: Boolean,
     ): List<Issue> {
         val html = tags.firstOrNull { !it.closing && it.name == "html" } ?: return emptyList()
-        if (applied.none { tag -> tag.attributes.any { it.name.asciiLowercase().startsWith(prefix) } }) return emptyList()
+        if (applied.none { tag -> tag.attributes.any { catalog.parseAttributeName(it.name.asciiLowercase(), prefix)?.spec != null } }) {
+            return emptyList()
+        }
 
         fun Tag.attribute(name: String) = attributes.firstOrNull { it.name.asciiLowercase() == name }
-        val head = tags.takeWhile { it.closing || it.name != "body" }
-        val meta =
-            head.firstOrNull {
-                !it.closing && it.name == "meta" &&
-                    it
-                        .attribute("http-equiv")
-                        ?.value
-                        ?.trim()
-                        ?.equals("content-security-policy", ignoreCase = true) == true
-            } ?: return emptyList()
-        val content = meta.attribute("content")?.takeIf { it.value != null } ?: return emptyList()
-        // The first directive of a name is the one a browser keeps.
-        val directives =
-            decodeEntities(content.value!!)
-                .text
-                .split(';')
-                .map { directive -> directive.split(' ', '\t', '\n', '\r', '\u000C').filter { it.isNotEmpty() } }
-                .filter { it.isNotEmpty() }
-                .reversed()
-                .associate { it[0].asciiLowercase() to it.drop(1) }
-        val sources = directives["script-src"] ?: directives["default-src"] ?: return emptyList()
-        val evaluates = sources.any { it.equals("'unsafe-eval'", ignoreCase = true) }
+        val policies =
+            tags
+                .takeWhile { it.closing || it.name != "body" }
+                .filter {
+                    !it.closing && it.name == "meta" &&
+                        it
+                            .attribute("http-equiv")
+                            ?.value
+                            ?.trim()
+                            ?.equals("content-security-policy", ignoreCase = true) == true
+                }.mapNotNull { meta ->
+                    val content = meta.attribute("content")?.takeIf { it.value != null } ?: return@mapNotNull null
+                    // The first directive of a name is the one a browser keeps.
+                    val directives =
+                        decodeEntities(content.value!!)
+                            .text
+                            .split(';')
+                            .map { directive -> directive.split(' ', '\t', '\n', '\r', '\u000C').filter { it.isNotEmpty() } }
+                            .filter { it.isNotEmpty() }
+                            .reversed()
+                            .associate { it[0].asciiLowercase() to it.drop(1) }
+                    val sources = directives["script-src"] ?: directives["default-src"] ?: return@mapNotNull null
+                    content to sources
+                }
+        val evaluates = { sources: List<String> -> sources.any { it.equals("'unsafe-eval'", ignoreCase = true) } }
         val nonce = html.attribute(prefix + "nonce")
         if (nonce == null) {
-            val source = sources.firstOrNull { it.length > 8 && it.startsWith("'nonce-", ignoreCase = true) && it.endsWith("'") }
-            if (source == null || evaluates) return emptyList()
+            val source =
+                policies.firstNotNullOfOrNull { (_, sources) ->
+                    sources
+                        .firstOrNull { it.length > 8 && it.startsWith("'nonce-", ignoreCase = true) && it.endsWith("'") }
+                        ?.takeIf { !evaluates(sources) }
+                } ?: return emptyList()
             val at = html.start + 1 + html.name.length
             val written = " ${prefix}nonce=\"${source.substring(7, source.length - 1)}\""
             return listOf(
@@ -1369,7 +1423,8 @@ public class MarkupValidator(
                 ),
             )
         }
-        if (!evaluates || nonce.value.isNullOrEmpty()) return emptyList()
+        if (policies.isEmpty() || !policies.all { evaluates(it.second) } || nonce.value.isNullOrEmpty()) return emptyList()
+        val content = policies.first().first
         val raw = content.value!!.indexOf("'unsafe-eval'", ignoreCase = true)
         return listOf(
             Issue(
@@ -1387,36 +1442,72 @@ public class MarkupValidator(
      * `data-indicator` beside an action that sends a form, `contentType: 'form'`, from anything but
      * `data-on:submit`: while the form is invalid the client returns before the request ends and never
      * dispatches its end (fetch.ts), so the indicator stays on. The browser fires submit only for a
-     * valid form, and a `novalidate` form the client does not check.
+     * valid form. The form is the one the `selector` option names, or else the closest around the
+     * element ([around]); one with `novalidate` the client does not check, and with none it throws and
+     * the request ends. A selector that is no id of an element of the document is not followed.
      */
-    private fun indicatorWithInvalidForm(
-        tag: Tag,
+    private fun indicatorsWithInvalidForm(
+        src: String,
+        tags: List<Tag>,
+        applied: List<Tag>,
         prefix: String,
-        tagSource: String?,
+        around: (Tag) -> List<Tag>,
     ): List<Issue> {
-        if (indicatorOf(tag, prefix) == null || tag.attributes.any { it.name.asciiLowercase() == "novalidate" }) return emptyList()
-        if (tagSource != null && tagHasTemplateSyntax(tag, tagSource)) return emptyList()
-        return tag.attributes.mapNotNull { attr ->
-            val value = attr.value ?: return@mapNotNull null
-            val parsed = catalog.parseAttributeName(attr.name.asciiLowercase(), prefix) ?: return@mapNotNull null
-            val spec = parsed.spec?.takeIf { it.valueKind == ValueKind.EXPRESSION } ?: return@mapNotNull null
-            val submits = spec.name == "on" && parsed.key != null && clientCase(parsed.key, parsed.modifiers, "kebab") == "submit"
-            if (submits || !sendsForm(clientRewrite(decodeEntities(value).text), backendActions)) return@mapNotNull null
-            Issue(
-                attr.nameStart,
-                attr.nameEnd,
-                "Datastar never ends this request while the form is invalid, so the indicator stays on. " +
-                    "Send it from ${prefix}on:submit on the form, which the browser fires only for a valid form.",
-                Severity.WARNING,
-                IssueCode.INDICATOR_INVALID_FORM,
-            )
+        fun judged(tag: Tag) = !tagHasTemplateSyntax(tag, src.substring(tag.start, tag.end))
+
+        // The form the client validates for a call of [options], where it is known.
+        fun form(
+            tag: Tag,
+            options: Map<String, Value>,
+        ): Tag? {
+            val selector = options["selector"]
+            val id = selector?.text?.takeIf { ID_SELECTOR.matchEntire(it) != null }?.substring(1)
+            val found =
+                when {
+                    selector == null || selector.written in setOf(Written.NULL, Written.UNDEFINED) || selector.text == "" -> {
+                        around(tag).lastOrNull { it.name == "form" }
+                    }
+
+                    id != null -> {
+                        tags.firstOrNull { t ->
+                            !t.closing &&
+                                t.attributes.any { it.name.asciiLowercase() == "id" && decodeEntities(it.value.orEmpty()).text == id }
+                        }
+                    }
+
+                    else -> {
+                        null
+                    }
+                }
+            return found?.takeIf { f -> f.name == "form" && f.attributes.none { it.name.asciiLowercase() == "novalidate" } && judged(f) }
+        }
+
+        return applied.flatMap { tag ->
+            if (indicatorOf(tag, prefix) == null || !judged(tag)) return@flatMap emptyList()
+            tag.attributes.mapNotNull { attr ->
+                val value = attr.value ?: return@mapNotNull null
+                val parsed = catalog.parseAttributeName(attr.name.asciiLowercase(), prefix) ?: return@mapNotNull null
+                val spec = parsed.spec?.takeIf { it.valueKind == ValueKind.EXPRESSION } ?: return@mapNotNull null
+                val submits = spec.name == "on" && parsed.key != null && clientCase(parsed.key, parsed.modifiers, "kebab") == "submit"
+                if (submits) return@mapNotNull null
+                val calls = actionOptions(catalog, decodeEntities(value).text) { it in backendActions }
+                if (calls.none { it?.get("contentType")?.text == "form" && form(tag, it) != null }) return@mapNotNull null
+                Issue(
+                    attr.nameStart,
+                    attr.nameEnd,
+                    "Datastar never ends this request while the form is invalid, so the indicator stays on. " +
+                        "Send it from ${prefix}on:submit on the form, which the browser fires only for a valid form.",
+                    Severity.WARNING,
+                    IssueCode.INDICATOR_INVALID_FORM,
+                )
+            }
         }
     }
 
     /**
      * `data-show` on an element with the `hidden` attribute: the client sets and removes only
      * `style.display` (show.ts), and the browser's own `[hidden] { display: none }` keeps the element
-     * hidden when it is shown. A `data-attr` beside it may remove the attribute, and is left alone.
+     * hidden when it is shown. A `data-attr` that may write `hidden` beside it is left alone.
      */
     private fun showWithHidden(
         tag: Tag,
@@ -1424,8 +1515,10 @@ public class MarkupValidator(
         tagSource: String?,
     ): List<Issue> {
         val hidden = tag.attributes.firstOrNull { it.name.asciiLowercase() == "hidden" } ?: return emptyList()
-        val names = tag.attributes.mapNotNull { catalog.parseAttributeName(it.name.asciiLowercase(), prefix)?.spec?.name }
-        if ("show" !in names || "attr" in names) return emptyList()
+        val parsed = tag.attributes.mapNotNull { catalog.parseAttributeName(it.name.asciiLowercase(), prefix) }
+        // data-attr:hidden, or the object form, which may write any attribute, may remove it.
+        val removes = parsed.any { it.spec?.name == "attr" && (it.key.isNullOrEmpty() || it.key == "hidden") }
+        if (parsed.none { it.spec?.name == "show" } || removes) return emptyList()
         if (tagSource != null && tagHasTemplateSyntax(tag, tagSource)) return emptyList()
         return listOf(
             Issue(

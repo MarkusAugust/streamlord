@@ -768,8 +768,8 @@ public final class io/github/markusaugust/streamlord/analysis/ProjectFiles {
 
 public final class io/github/markusaugust/streamlord/analysis/ProjectIndex {
 	public fun <init> ()V
-	public fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
-	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun clear ()V
 	public final fun constants ()Ljava/util/Set;
 	public final fun declarations (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)Ljava/util/List;
@@ -818,12 +818,14 @@ public final class io/github/markusaugust/streamlord/analysis/ProjectKt {
 public abstract interface class io/github/markusaugust/streamlord/analysis/ProjectSignals {
 	public abstract fun defined ()Ljava/util/Set;
 	public fun drift ()Ljava/util/List;
+	public fun getSwitch ()Ljava/lang/String;
 	public abstract fun others ()Ljava/lang/Iterable;
 	public abstract fun own ()Lio/github/markusaugust/streamlord/analysis/SignalFacts;
 }
 
 public final class io/github/markusaugust/streamlord/analysis/ProjectSignals$DefaultImpls {
 	public static fun drift (Lio/github/markusaugust/streamlord/analysis/ProjectSignals;)Ljava/util/List;
+	public static fun getSwitch (Lio/github/markusaugust/streamlord/analysis/ProjectSignals;)Ljava/lang/String;
 }
 
 public abstract interface class io/github/markusaugust/streamlord/analysis/ProjectTree {

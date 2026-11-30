@@ -308,12 +308,16 @@ internal fun packageOf(
         ?.get(1)
         .orEmpty()
 
+/** What a message calls the switch that turns the signal checks off, where the host names none of its own. */
+internal const val CHECK_SWITCH: String = "the check"
+
 /**
  * Where a signal may come from that the project does not show, ending the message of a signal no
- * file declares; each editor adds the switch that turns the check off.
+ * file declares, with the [switch] that turns the check off as the host names it.
  */
-internal const val OUTSIDE_PROJECT: String =
-    " Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off."
+internal fun outsideProject(switch: String): String =
+    " Declared by pages outside this project, or patched from JSON text built elsewhere? " +
+        "Open the folder that holds both, or turn $switch off."
 
 /**
  * What the drift check saw, and what it found.
@@ -351,13 +355,14 @@ public data class SignalDriftReport(
 internal fun signalDriftIn(
     own: SignalFacts,
     others: () -> Iterable<SignalFacts>,
+    switch: String = CHECK_SWITCH,
 ): List<Issue> {
     if (own.classes.isEmpty() && own.lookups.isEmpty()) return emptyList()
     val facts = HashMap<String, SignalFacts>()
     // Only this file's issues are asked for, so another file's lookups play no part.
     others().forEachIndexed { i, o -> facts["$i"] = o.copy(lookups = emptyList()) }
     facts[OWN_FILE] = own
-    return signalDrift(facts).issues[OWN_FILE].orEmpty()
+    return signalDrift(facts, switch).issues[OWN_FILE].orEmpty()
 }
 
 /** The key of the file [signalDriftIn] judges, which no index of the others is. */
@@ -373,7 +378,13 @@ private const val OWN_FILE = ""
  * A class is only looked at when some file reads signals into it. A project's other classes are
  * its own business, and a request body that happens to be one is not a signal.
  */
-public fun signalDrift(facts: Map<String, SignalFacts>): SignalDriftReport {
+public fun signalDrift(facts: Map<String, SignalFacts>): SignalDriftReport = signalDrift(facts, CHECK_SWITCH)
+
+/** As the public [signalDrift], its messages naming the [switch] that turns the check off. */
+internal fun signalDrift(
+    facts: Map<String, SignalFacts>,
+    switch: String,
+): SignalDriftReport {
     val declared = facts.values.flatMapTo(LinkedHashSet()) { it.declared }
     val read = LinkedHashSet<String>()
 
@@ -455,7 +466,7 @@ public fun signalDrift(facts: Map<String, SignalFacts>): SignalDriftReport {
                         end = property.end,
                         message =
                             "No markup declares the signal '${property.name}', so $type.${property.name} will " +
-                                "always be its default. Check the name against the page, or drop the property." + OUTSIDE_PROJECT,
+                                "always be its default. Check the name against the page, or drop the property." + outsideProject(switch),
                         severity = Severity.WARNING,
                         code = IssueCode.SIGNAL_NEVER_DECLARED,
                     )
@@ -471,7 +482,7 @@ public fun signalDrift(facts: Map<String, SignalFacts>): SignalDriftReport {
                     end = lookup.end,
                     message =
                         "No markup declares the signal '${lookup.name}', so this read will always be null. " +
-                            "Check the name against the page." + OUTSIDE_PROJECT,
+                            "Check the name against the page." + outsideProject(switch),
                     severity = Severity.WARNING,
                     code = IssueCode.SIGNAL_NEVER_DECLARED,
                 )
@@ -501,6 +512,9 @@ public interface ProjectSignals {
      * or null for them to be worked out from [own] and [others].
      */
     public fun drift(): List<Issue>? = null
+
+    /** How the host names the switch that turns these checks off, where a message sends the reader to it. */
+    public val switch: String get() = CHECK_SWITCH
 }
 
 /**
@@ -515,10 +529,10 @@ public fun projectSignalIssues(
 ): List<Issue> {
     val defined = if (refs.isEmpty()) null else project.defined()
     val own = if (language == SourceLanguage.KOTLIN) project.own() else null
-    return defined?.let { unknownSignalIssues(refs, it) }.orEmpty() +
+    return defined?.let { unknownSignalIssues(refs, it, project.switch) }.orEmpty() +
         own
             // A file with no signals class and no lookup can report nothing, so the project is not asked.
             ?.takeIf { it.classes.isNotEmpty() || it.lookups.isNotEmpty() }
-            ?.let { project.drift() ?: signalDriftIn(it, project::others) }
+            ?.let { project.drift() ?: signalDriftIn(it, project::others, project.switch) }
             .orEmpty()
 }

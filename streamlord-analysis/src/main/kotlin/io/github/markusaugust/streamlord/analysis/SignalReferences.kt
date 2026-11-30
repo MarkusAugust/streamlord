@@ -213,11 +213,12 @@ internal fun nearestSignal(
 internal fun unknownSignalIssues(
     refs: List<SignalReference>,
     defined: Set<String>,
+    switch: String = CHECK_SWITCH,
 ): List<Issue> {
     val known = withClassProperties(defined)
     // What may hold any signal holds every read, asked once rather than for each.
     if (refs.isEmpty() || anyKnown(known)) return emptyList()
-    return refs.mapNotNull { unknownSignalIssue(it, known) }
+    return refs.mapNotNull { unknownSignalIssue(it, known, switch) }
 }
 
 /**
@@ -334,6 +335,7 @@ private fun nested(
 private fun unknownSignalIssue(
     ref: SignalReference,
     defined: Set<String>,
+    switch: String,
 ): Issue? {
     if (isKnownPath(ref.name, defined)) return null
     val head = ref.name.substringBefore('.')
@@ -349,7 +351,7 @@ private fun unknownSignalIssue(
         end = ref.end,
         message =
             "No markup or code in the project defines the signal '${ref.name}'." +
-                (near?.let { " Did you mean \$$it?" } ?: "") + OUTSIDE_PROJECT,
+                (near?.let { " Did you mean \$$it?" } ?: "") + outsideProject(switch),
         severity = Severity.WARNING,
         code = IssueCode.UNKNOWN_SIGNAL,
         fixes = near?.let { listOf(Fix("Change to \$$it", nameStart, nameStart + misspelt.length, it)) } ?: emptyList(),

@@ -9,8 +9,8 @@ All notable changes to Streamlord are recorded here. The format follows
 This release makes the block of `interpolate` hard to misuse: a mark survives any change to the
 text around it, a value marked inside a `Trusted` or an `Html` is escaped where it lands, and a mark
 that would be lost is refused. `Analyzer().checkProject()` is the build check in one line, and
-every message links to the new Editor messages page. There are two new warnings,
-`trusted-outside-text` and `repeated-attribute`, and the signal checks read Jackson classes. Spring
+every message links to the new Editor messages page. There are seven new warnings, among them
+`repeated-attribute` and five from Datastar 1.0.5, and the signal checks read Jackson classes. Spring
 gets MockMvc test helpers, the Stream Inspector fits any panel and zoom, and the documentation is
 rewritten. It breaks: `interpolate` refuses more, failures are `StreamlordException`s, the DSL
 refuses a repeated attribute, and the analysis API changed. Read Breaking changes first.
@@ -145,7 +145,8 @@ refuses a repeated attribute, and the analysis API changed. Read Breaking change
   `useViewTransition = true` (#406). `missing-nonce` also flags a `<meta>` policy with a nonce and no
   `data-nonce` on `<html>`, which blocks every expression (#407).
 - `unknown-signal` and `signal-never-declared` say a signal may come from pages outside the project,
-  and each editor names its switch for the check.
+  and name the switch for the check that an editor gives as `ProjectIndex(switch = ...)` or
+  `ProjectSignals.switch`.
 
 **Kotlin values in HTML and `interpolate { }`**
 - A mark is followed wherever Kotlin keeps it and judged where it lands, as core judges it: through

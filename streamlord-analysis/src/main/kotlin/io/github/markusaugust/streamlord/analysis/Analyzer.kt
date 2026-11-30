@@ -1354,7 +1354,7 @@ public class Analyzer(
                     engine = opts.source.engine,
                 )
         }
-        issues += markup.documentIssues(tags, applied, opts.prefix, movable = templates)
+        issues += markup.documentIssues(src, tags, applied, opts.prefix, movable = templates)
         return issues
     }
 

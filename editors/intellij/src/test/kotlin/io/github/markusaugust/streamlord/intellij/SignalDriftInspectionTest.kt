@@ -34,8 +34,8 @@ class SignalDriftInspectionTest : StreamlordTestCase() {
         assertEquals(
             "No markup declares the signal 'page', so Form.page will always be its default. " +
                 "Check the name against the page, or drop the property. Declared by pages outside this project, or patched from " +
-                "JSON text built elsewhere? Open the folder that holds both, or turn the check off. It is the inspection " +
-                "Streamlord > Unknown signals. See https://streamlord.sobernetics.no/messages/#signal-never-declared",
+                "JSON text built elsewhere? Open the folder that holds both, or turn the inspection Streamlord | Unknown signals off. " +
+                "See https://streamlord.sobernetics.no/messages/#signal-never-declared",
             found.single().description,
         )
     }

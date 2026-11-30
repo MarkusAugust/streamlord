@@ -224,14 +224,9 @@ class UnknownSignalInspection : StreamlordInspection(Topic.UNKNOWN_SIGNAL) {
                 else -> return null
             }
         val language = if (file is KtFile) SourceLanguage.KOTLIN else SourceLanguage.HTML
-        // The analysis says to turn the check off; this is the switch IntelliJ has for it.
-        return projectSignalIssues(language, refs, index.projectSignals(file)).map {
-            if (it.message.endsWith(TURN_OFF)) it.copy(message = it.message + " It is the inspection Streamlord > Unknown signals.") else it
-        }
+        return projectSignalIssues(language, refs, index.projectSignals(file))
     }
 }
-
-private const val TURN_OFF = "turn the check off."
 
 /**
  * Capitals in keys, which the browser lowercases, what the DSL writes on the wire, a key the DSL

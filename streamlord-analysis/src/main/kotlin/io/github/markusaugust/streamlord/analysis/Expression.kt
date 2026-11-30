@@ -1197,32 +1197,6 @@ internal fun rewriteDepths(rewritten: ClientRewrite): IntArray? {
     return IntArray(at.size) { depth[at[it]] }
 }
 
-/** Whether one of [actions] called in [rewritten] sends a form: its options, the argument after the address, say `contentType: 'form'`. */
-internal fun sendsForm(
-    rewritten: ClientRewrite,
-    actions: Collection<String>,
-): Boolean {
-    val at = rewritten.writtenAt()
-    val starts =
-        rewritten.rewrites.indices
-            .filter { !rewritten.rewrites[it].signal && rewritten.rewrites[it].name in actions }
-            .map { at[it] }
-    if (starts.isEmpty()) return false
-    val parsed = scriptOrLiteral(rewritten.js)
-    if (parsed.error != null) return false
-    val js = rewritten.js
-    // The client hands the dispatcher the action's name and the event before what the author wrote.
-    return parsed.nodes.any { call ->
-        call.type == JsKind.CALL && call.start in starts &&
-            call.items.getOrNull(3)?.takeIf { it.type == JsKind.OBJECT }?.items.orEmpty().any { p ->
-                val v = p?.inner
-                p?.plain == true && p.key?.name == "contentType" && v != null &&
-                    (v.type == JsKind.STRING || (v.type == JsKind.TEMPLATE && v.items.isEmpty())) &&
-                    js.substring(v.start + 1, v.end - 1) == "form"
-            }
-    }
-}
-
 /** An assignment after a signal, `= 1`, `+= 1`, or its update, `++`: not `==` or `=>`. */
 private val ASSIGNS_AFTER = regex("""\s*(?:(?:[-+*/%&|^]|\*\*|<<|>>>?|&&|\|\||\?\?)?=(?![=>])|\+\+|--)""")
 
@@ -1248,7 +1222,7 @@ private fun updatedBefore(
  * in `return (...)`, which a script reads as a block: when the script does not parse, such a text
  * is read once more as the one expression it then is.
  */
-private fun scriptOrLiteral(js: String): Parsed {
+internal fun scriptOrLiteral(js: String): Parsed {
     val script = JsParser.parse(js)
     if (script.error == null || !js.trimStart().startsWith("{")) return script
     return JsParser.expression(js).takeIf { it.error == null } ?: script

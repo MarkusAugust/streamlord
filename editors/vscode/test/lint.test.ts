@@ -51,6 +51,10 @@ describe("what the analysis finds in the open documents", () => {
     const lint = new Lint(() => {});
     const [issue] = lint.issues("file:///page.html", `<p data-text="$nope"></p>`, false, "data-", [], [], null, "html");
     assert.equal(issue?.code, "unknown-signal");
-    assert.match(issue!.message, /or turn the check off\. It is the setting streamlord\.diagnostics\.unknownSignals\.$/);
+    assert.equal(
+      issue!.message,
+      "No markup or code in the project defines the signal 'nope'. Declared by pages outside this project, or patched from JSON text built elsewhere? " +
+        "Open the folder that holds both, or turn the setting streamlord.diagnostics.unknownSignals off.",
+    );
   });
 });
