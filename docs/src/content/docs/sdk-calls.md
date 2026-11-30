@@ -90,7 +90,7 @@ patchSignals("hero" to hero, "gorvekHealth" to 80)
 takes one. A dotted name in the pairs nests: `"form.email" to ""` sets `$form.email`. Every form of
 `patchSignals` throws `DatastarEventValidationException`, before anything is sent, for a name the
 browser cannot hold. That is `__proto__` anywhere. It is also `constructor`, `toString` or another
-name every object has, when it is part of a pair's name or a key with an object under it. And it
+name every object has, as any part of a pair's name, or as a key with an object under it. And it
 is a key with a dot in JSON text or in a map you pass as a value.
 **More:** [Patching signals back](/signals/#patching-signals-back).
 

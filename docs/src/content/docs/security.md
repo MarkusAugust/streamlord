@@ -207,11 +207,11 @@ install(CspNoncePlugin) {
 
 The default policy requires Trusted Types and allows one Trusted Types policy, `datastar`, which
 Datastar creates when the page has a nonce, for the markup and the scripts it writes. Keep both
-directives in a policy of your own, as above. With them the browser refuses two things. It refuses
-a `<script src>` in a patch, and an inline `on*` attribute that a patch morphs onto an element
-already on the page, because Datastar sets those with `setAttribute`. It also refuses any other
-script on the page that writes markup or a script. If your page needs either, leave both
-directives out. A browser without Trusted Types ignores them.
+directives in a policy of your own, as above. With them the browser refuses three things: a
+`<script src>` in a patch and an inline `on*` attribute that a patch morphs onto an element,
+because Datastar sets those with `setAttribute`, and markup or a script that any other script on
+the page writes. If your page needs any of these, leave both directives out. A browser without
+Trusted Types ignores them.
 
 A nonce is made per response, so a site served as static files cannot use this.
 
@@ -226,8 +226,8 @@ differs from the header, the policy blocks every expression, and only the browse
 why.
 
 A nonce does not make an expression safe. Every `data-*` expression on the page runs, and so does
-every `<script>` in a patch, because Datastar gives it the page's nonce. So never give such a script
-a nonce of its own, and keep values from outside out of expressions and patches, as
+every `<script>` in a patch, because Datastar gives it the page's nonce. Such a script needs no
+nonce of its own. Keep values from outside out of expressions and patches, as
 [Values from outside](/values/) shows.
 
 With the aliased bundle the attribute is `data-star-nonce`, which `dataNonce` writes once you set
