@@ -64,7 +64,12 @@ public fun Flow<DatastarEvent>.asServerSentEvents(streamlord: Streamlord = Strea
 
 /**
  * The whole WebFlux response for a flow of Datastar events: the stream, and the headers a
- * stream needs to get through a proxy.
+ * stream needs to get through a proxy. When the client leaves, WebFlux cancels the flow, so a
+ * `finally` or `onCompletion` in it runs.
+ *
+ * A WebMVC controller can return it too, but there it gets no timeout, heartbeat or gzip, and
+ * after its first suspension the flow runs on a shared coroutine thread: move blocking work off
+ * with `flowOn(Dispatchers.IO)`, or use `datastarStream`.
  *
  * ```kotlin
  * @GetMapping("/feed")

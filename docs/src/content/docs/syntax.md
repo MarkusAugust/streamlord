@@ -26,9 +26,8 @@ get("/gate") {
 
 ### `+value`
 
-**What it is:** inside `interpolate { }`, `${+value}` marks where a value goes. The `+` does not
-escape anything. `interpolate` reads the finished markup, finds each mark, and then decides by the
-kind of value and where it landed:
+**What it is:** inside `interpolate { }`, `${+value}` marks where a value goes. `interpolate` reads
+the finished markup, finds each mark, and decides by the kind of value and where it landed:
 
 | The value | What `interpolate` does with it |
 |---|---|
@@ -58,7 +57,6 @@ fun keeperLine(name: String): Html = interpolate { "<p>${+name}</p>" }
 
 - Not escaping. The `+` is only the mark.
 - Not the DSL's `+`. In kotlinx.html, `p { +name }` is kotlinx.html's "add text", which escapes.
-  A different function.
 - Not optional. `${value}` without the `+` is Kotlin's own template: Kotlin writes the value into
   the string before `interpolate` sees it, unescaped and unchecked. The editors warn, and
   [the strict check](/editors/#a-stricter-check) fails the build.
@@ -233,8 +231,7 @@ since their parameters carry it.
 
 **Form:** `signal("heads")` in the DSL, `$heads` in a string or a template.
 
-**Use it when** an expression reads a signal. The DSL helper writes the dollar for you, so none
-appears in your source.
+**Use it when** an expression reads a signal. The DSL helper writes the dollar for you.
 
 ```kotlin tab="kotlinx.html DSL" group=dollar label="Markup style" sample=html
 span { dataText(signal("heads")) }
@@ -323,4 +320,6 @@ alias goes in as `interpolate(prefixes, ...)`.
 
 ## Datastar attributes in the DSL
 
-Every helper, what it writes and an example: [Write markup](/markup/#the-kotlinxhtml-dsl).
+Every helper, what it writes and an example: [Write markup](/markup/#the-kotlinxhtml-dsl). An
+attribute with no helper is `attributes[DatastarAttributes.name("my-plugin")] = DatastarAttributes.expression("...")`;
+`expression` checks it as a helper does.

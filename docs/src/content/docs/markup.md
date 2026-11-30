@@ -29,23 +29,22 @@ patchElements(
 ```
 
 The Template tab uses Pebble, and `feed/head.peb` holds `<li>{{ text }}</li>`. Any engine works
-the same way.
+alike.
 
 ## Which one to pick
 
-- **The DSL** suits small pieces built from data, such as a row per item in a list. You get
-  types, completion and compile errors.
-- **A string** suits HTML you want to read as HTML, such as a whole section of a page.
+- **The DSL** suits small pieces built from data, such as a row per item. You get
+  types, completion, compile errors.
+- **A string** suits HTML you want to read as HTML, such as a whole page section.
 - **A template** suits HTML that someone who does not write Kotlin edits, or a project that
   already has templates.
 
-You can mix them. Most projects use templates for whole pages and the DSL for the pieces a
-stream sends.
+You can mix them.
 
 ## The kotlinx.html DSL
 
-Add `streamlord-html` to your build, as [Install](/install/) shows. It gives every Datastar
-attribute a Kotlin function:
+Add `streamlord-html`, as [Install](/install/) shows, for a Kotlin function per Datastar
+attribute:
 
 ```kotlin sample=html
 div {
@@ -59,8 +58,7 @@ div {
 ```
 
 `dataText(signal("count"))` writes `data-text="$count"`, and `dataOnClick(post("/increment"))`
-writes `data-on:click="@post('/increment')"`. A misspelled function name does not compile, so a
-mistake shows up in the editor and not in the browser.
+writes `data-on:click="@post('/increment')"`. A misspelled helper does not compile.
 
 Options such as a debounce are a block after the call:
 
@@ -75,9 +73,9 @@ That writes `data-on:input__debounce.300ms`.
 <details>
 <summary>Every helper</summary>
 
-Each helper is an extension on a kotlinx.html tag and writes one attribute once. A signal name
-goes in as a plain string, an expression is built with the helpers above, and the options of an
-action, `post("/save") { ... }`, are written only when set.
+Each helper extends a kotlinx.html tag and writes one attribute once. A signal name is a plain
+string, an expression comes from the helpers above, and an action's options, `post("/save") { ... }`,
+are written only when set.
 
 | Helper | Writes | Example |
 |---|---|---|
@@ -133,8 +131,8 @@ div { dataNonce("abc123") }
 
 ## A string
 
-Write HTML with Datastar in it as `$$"""..."""`. In such a string a single `$` stays a dollar
-sign, so `$count` reaches the browser as the signal:
+Write HTML with Datastar in it as `$$"""..."""`. In such a string a single `$` stays a
+dollar, so `$count` reaches the browser as the signal:
 
 ```kotlin sample=declarations
 @org.intellij.lang.annotations.Language("HTML")
@@ -147,12 +145,12 @@ fun counter(count: Int): String =
     """.trimIndent()
 ```
 
-`$$count` is a Kotlin value, here the number the counter starts at. A plain `"..."` string would
+`$$count` is the Kotlin value the counter starts at. A plain `"..."` string would
 have filled in `$count` itself, which is [the $ trap](/values/#the-dollar-trap). `@Language("HTML")` makes
 IntelliJ highlight and complete the string as HTML.
 
-A value that comes from a user, such as a name, must not go into HTML as it is. Write the string
-inside `interpolate { }` and put `+` in front of the value:
+A user's value, such as a name, must not go into HTML as it is. Write the string in
+`interpolate { }` with `+` before the value:
 
 ```kotlin sample=declarations
 fun greeting(name: String): Html = interpolate { "<p>Gorvek greets ${+name}</p>" }
@@ -162,7 +160,7 @@ fun greeting(name: String): Html = interpolate { "<p>Gorvek greets ${+name}</p>"
 
 ## A template
 
-Render the template to a string, and pass the string on:
+Render the template to a string and pass that on:
 
 ```kotlin sample=ktor-routing
 get("/cases") {
@@ -176,10 +174,10 @@ get("/cases") {
 }
 ```
 
-There is nothing to set up. Kotlin never reads the template, so `$count` in it is always the
+Kotlin never reads the template, so `$count` in it is always the
 signal.
 
-One rule matters: never render a value inside a Datastar expression, such as
+Never render a value inside a Datastar expression, such as
 `data-text="'{{ name }}'"`. The browser turns the escaped value back into text, and Datastar runs
 it as code. Put the value in an attribute of its own and read it from there:
 
@@ -187,17 +185,17 @@ it as code. Put the value in an attribute of its own and read it from there:
 <span data-value="{{ name }}" data-text="el.dataset.value"></span>
 ```
 
-This is safe only while the engine escapes the value inside a quoted attribute. An output that
-does not escape breaks it, such as Pebble's `|raw`, or Thymeleaf's `th:utext` and `[(...)]`. And
+This is safe only while the engine escapes the value inside a quoted attribute. Unescaped output
+breaks it, such as Pebble's `|raw`, or Thymeleaf's `th:utext` and `[(...)]`. And
 the value stays text only where the expression uses it as text. Never use it as a URL:
-`@get(el.dataset.value)` sends the page's signals to wherever the value points; only a signal
-with a part of its name that starts with `_` stays behind. Never write it with `data-attr` into
+`@get(el.dataset.value)` sends the page's signals to wherever the value points; only signals
+with a name part that starts with `_` stay behind. Never write it with `data-attr` into
 `href`, `src`, an `on*` attribute, `srcdoc` or `style` either.
 
 ## Your own JavaScript and custom elements
 
-Datastar only touches the attributes it knows. A custom element or a script of yours can live on
-the same page. Two rules keep them apart:
+Datastar touches only its own attributes, so your custom elements and scripts can share the
+page:
 
 - **Talk through attributes and events.** Pass values in with `data-attr`, and send them back as
   an event that a `data-on` attribute reads:
@@ -207,7 +205,17 @@ the same page. Two rules keep them apart:
                 data-on:color-input="$color = evt.detail.value"></color-picker>
   ```
 
-- **Protect what the widget builds.** When the server updates an element, Datastar makes it match
-  the new HTML, which removes anything a widget added inside it. Add `data-ignore-morph` to the element every time you render it. Datastar then leaves the
-  whole element alone, its attributes and what is inside it. To change the widget, change the
-  signals it reads through `data-attr`.
+  List `value` in the element's `observedAttributes` to get it in `attributeChangedCallback`, and
+  dispatch the event on the element or with `bubbles: true`.
+
+- **Protect what the widget builds.** A patch makes an element match the new HTML, removing what
+  a widget added inside it. Render `data-ignore-morph` on it every time, and Datastar leaves it
+  whole, attributes and content; change the widget through the signals it reads with `data-attr`.
+  To keep one attribute the browser set, such as `open`, render `data-preserve-attr` every
+  time; on `class` it freezes the whole list. A morph keeps an element's listeners and
+  `ElementPatchMode.REPLACE` drops them, so a script listens on an element no patch replaces, or on
+  `window`.
+
+- **Take ids from your data.** Patches match by id: counter ids make typed text jump rows, and a
+  changed top-level id only logs `PatchElementsNoTargetsFound`. Ids below the top level need to be
+  unique only within the patch.
