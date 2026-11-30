@@ -75,8 +75,8 @@ Next: [send your first stream](/first-stream/).
 ## Later, if you need it
 
 **Reading values into a data class.** Datastar sends the page's values, its signals, to your
-server. To read them into a data class of your own, rather than one at a time,
-add the module for the JSON library you already use:
+server. Reading one at a time needs no module; for a data class of
+your own, add the module for the JSON library you already use:
 
 | You already use | Add |
 |---|---|
@@ -94,4 +94,4 @@ newest 10.1; Jetty 11 has no fixed release.
 
 **Versions.** Kotlin 2.2 or newer, JDK 17 or newer, Ktor 3.0 or newer, Spring Boot 4. Spring Boot 3
 is not supported. Under `io.spring.dependency-management`, Boot's Jackson wins; raise it with
-Boot's `jackson-bom.version` (`jackson-2-bom.version` for Jackson 2), not a Jackson `platform(...)`.
+`jackson-bom.version` (`jackson-2-bom.version` for Jackson 2), not a Jackson `platform(...)`.

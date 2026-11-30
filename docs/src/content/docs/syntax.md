@@ -321,5 +321,6 @@ alias goes in as `interpolate(prefixes, ...)`.
 ## Datastar attributes in the DSL
 
 Every helper, what it writes and an example: [Write markup](/markup/#the-kotlinxhtml-dsl). An
-attribute with no helper is `attributes[DatastarAttributes.name("my-plugin")] = DatastarAttributes.expression("...")`;
-`expression` checks it as a helper does.
+attribute with no helper is
+`DatastarAttributes.write(this, "my-plugin", DatastarAttributes.expression("..."))`, checked as a
+helper's is.

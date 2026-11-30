@@ -10,7 +10,7 @@ description: "Show that a request is on its way, keep a page up to date from sta
 ## Show that a request is running
 
 A reader who presses a button and sees nothing presses it again. `data-indicator` sets a signal
-`true` while the button's request runs, and `false` when it is done:
+`true` while the button's request runs, and `false` when it is done, for a stream when it closes:
 
 ```kotlin tab="kotlinx.html DSL" group=markup label="Markup style" sample=declarations
 fun FlowContent.archiveOrders() {
@@ -45,19 +45,19 @@ Three details:
 - The last part of the signal name starts with `_`, so it is never sent to the server.
 - The message starts `hidden`, not `style="display: none"`, which a strict CSP refuses, so nobody
   sees it before Datastar has read the page. `data-attr:hidden` then shows it while the signal is
-  `true`. If a class on it sets `display`, add `.x[hidden] { display: none }`.
+  `true`. If a class on it sets `display`, add `[hidden] { display: none }` for that class.
 - The signal follows only its own element's requests.
 
 ## A live view
 
 In a live view the server owns the state and the page shows it, with two kinds of request:
 
-- **The view** is one stream per page. It opens with the page, stays open, and sends the state
-  again on every change.
+- **The view** is one stream per page. It opens with the page and sends the state again on every
+  change.
 - **A command** is a short request that changes the state. It answers `204`, and the view shows
   the change.
 
-Every tab then sees every change, whichever tab made it. A counter any reader can raise:
+Every tab then sees every change. A counter any reader can raise:
 
 ```kotlin sample=declarations
 val tally = kotlinx.coroutines.flow.MutableStateFlow(0)
@@ -104,9 +104,9 @@ button {
 }
 ```
 
-`sendLatest` sends the state at once and on every change, but only the newest of several that
-arrive together, and never one identical to the last. So render the whole region every
-time, and Datastar works out what changed.
+`sendLatest` sends the state at once and on every change, but only the newest of several arriving
+together, and never one identical to the last. So render the whole region every time, and Datastar
+works out what changed.
 
 Four rules keep the view working:
 
@@ -114,17 +114,17 @@ Four rules keep the view working:
   goes into it with `INNER`. A patch of `#view` itself without its `data-init` would close the
   stream, and a `replace` would rerun `data-init`, reconnecting on every patch.
 - **Use `requestCancellation = CLEANUP`.** The stream then closes when its element leaves.
-- **Let only the view change its region.** Commands answer `204` and leave the page alone: the view
-  skips a render identical to its last, so their change would stay.
+- **Let only the view change its region.** Commands answer `204` and leave the page alone: a change a
+  command patched in would stay, since the view skips a render identical to its last.
 - **Send the whole state, not the change.** A reconnecting reader then gets the whole region back,
   and passing the `last-event-id` header as `resumeFrom` sends nothing for an unchanged state.
 
-An indicator on the view never goes out, and one on a command goes out before the
-change arrives. Add a class to an element the view renders as the command goes, and the change's
-render takes it off; where a command can change nothing, give it a `data-indicator` instead.
+An indicator on the view never goes out, and one on a command usually goes out before the change
+arrives. Instead, add a class to an element the view renders when the command is sent; the view's
+next render removes it. Where a command can change nothing, give it a `data-indicator` instead.
 
-Each open stream holds a connection, and over HTTP/1.1 a browser allows six per site across all its
-tabs: serve over HTTP/2 or keep to one stream per page.
+Over HTTP/1.1 a browser allows six connections per site across all its tabs, one per open
+stream: serve over HTTP/2 or keep to one stream per page.
 
 ## Keep the address bar in step
 
@@ -181,4 +181,4 @@ div {
 }
 ```
 
-The [live demo](/live/) runs one you can try.
+The [live demo](/live/) runs one.

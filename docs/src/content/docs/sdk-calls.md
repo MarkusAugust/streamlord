@@ -3,10 +3,10 @@ title: "SDK calls"
 description: "Every call you write on a stream or a request: its signature, when to use it, one example and what makes it fail."
 ---
 
-The calls you make while answering a Datastar request, one entry each: the signature, when to
-use it, an example, and what goes wrong. Calls on a stream run inside the block you pass to
-`respondDatastar` (Ktor) or `datastarStream` (Spring WebMVC). WebFlux has no stream object, so
-its calls are the events at [the end of the page](#in-webflux).
+The calls you make while answering a Datastar request, each with its signature, use, an
+example and its failures. Calls on a stream run inside the block you pass to
+`respondDatastar` (Ktor) or `datastarStream` (Spring WebMVC). On WebFlux the
+calls are the events at [the end of the page](#in-webflux).
 
 ## On a stream
 
@@ -30,8 +30,10 @@ suspend inline fun DatastarStream.patchElements(
 ```
 
 **Use it when** the page should show new or changed HTML. With no selector, each top-level element
-finds the one on the page with the same id: OUTER morphs it, and REPLACE swaps it. Modes: `DEFAULT`, which is OUTER, INNER,
-REPLACE, PREPEND, APPEND, BEFORE, AFTER, REMOVE.
+finds the one on the page with the same id: OUTER morphs it, and REPLACE swaps it. Take ids from
+your data, since a running count makes typed text jump rows. An unmatched id only logs
+`PatchElementsNoTargetsFound`; ids below the top level need be unique only within the patch.
+Modes: `DEFAULT`, which is OUTER, INNER, REPLACE, PREPEND, APPEND, BEFORE, AFTER, REMOVE.
 
 ```kotlin tab="String" group=markup label="Markup style" sample=stream
 patchElements(
@@ -88,10 +90,10 @@ patchSignals("hero" to hero, "gorvekHealth" to 80)
 
 **Watch out:** `null` removes a signal, and the pairs form refuses a name with a hyphen; JSON text
 takes one. A dotted name in the pairs nests: `"form.email" to ""` sets `$form.email`. Every form of
-`patchSignals` throws `DatastarEventValidationException`, before anything is sent, for a name the
-browser cannot hold. That is `__proto__` anywhere. It is also `constructor`, `toString` or another
-name every object has, as any part of a pair's name, or as a key with an object under it. And it
-is a key with a dot in JSON text or in a map you pass as a value.
+`patchSignals` throws `DatastarEventValidationException` before sending anything for a name the
+browser cannot hold. That is `__proto__` anywhere; `constructor`, `toString` or another name
+every object has, as any part of a pair's name or as a key with an object under it; and a key
+with a dot in JSON text or in a map you pass as a value.
 **More:** [Patching signals back](/signals/#patching-signals-back).
 
 ### removeElements
@@ -235,7 +237,7 @@ sendAll(
 )
 ```
 
-**Watch out:** it returns when the flow ends; a flow that never ends keeps the stream open.
+**Watch out:** it returns when the flow ends; an endless flow keeps the stream open.
 **More:** [Ktor](/ktor/#read-first-then-answer).
 
 ### sendLatest
@@ -250,7 +252,7 @@ suspend fun <S> sendLatest(
 ```
 
 **Use it when** a view should follow a state. It draws the newest state, at most once per
-`minInterval`, and sends nothing when the drawing would be the one the reader already has.
+`minInterval`, and sends nothing when the drawing matches what the reader has.
 
 ```kotlin sample=stream
 val health = MutableStateFlow(80)
@@ -267,8 +269,8 @@ sendLatest(health, minInterval = 50.milliseconds) { hp ->
 suspend fun comment(text: String = "keep-alive")
 ```
 
-**Use it when** you want to write a comment line yourself. You rarely need to: a quiet stream gets
-a keep-alive comment by itself, as [Heartbeats](/operations/#heartbeats) explains. WebFlux sends
+**Use it when** you want to write a comment line yourself. A quiet stream gets
+a keep-alive comment by itself: [Heartbeats](/operations/#heartbeats). WebFlux sends
 none.
 
 ```kotlin sample=stream
@@ -289,8 +291,8 @@ suspend fun ServerWebExchange.readSignals(
 ): Signals
 ```
 
-**Use it when** a handler needs what the page sent and you have no class for it. You read by
-name, and a name that was never set gives `null`.
+**Use it when** a handler needs what the page sent and you have no class for it. A name never
+set reads as `null`.
 
 ```kotlin tab="Ktor" group=read label="Framework" sample=ktor-routing
 post("/rest") {
@@ -331,8 +333,8 @@ suspend inline fun <reified T : Any> ServerWebExchange.readSignals(
 ): T?
 ```
 
-**Use it when** the signals have a shape worth naming. The codec you configured fills your class,
-and the result is `null` when the request carried no signals.
+**Use it when** the signals have a shape worth naming. The codec you configured fills your class;
+with no signals in the request, the result is `null`.
 
 ```kotlin tab="Ktor" group=readclass label="Framework" sample=ktor-routing
 post("/search") {
@@ -418,8 +420,8 @@ suspend fun ServerWebExchange.readSignalsJson(
 ): String?
 ```
 
-**Use it when** you want the raw JSON the page sent, to log it or pass it on. It is `null` when
-the request carried none.
+**Use it when** you want the raw JSON the page sent, to log it or pass it on; it is `null` when the
+request carried none.
 
 ```kotlin tab="Ktor" group=readjson label="Framework" sample=ktor-routing
 post("/scroll") {

@@ -97,9 +97,9 @@ The same check also runs as a test, so CI catches what nobody's editor saw.
   beside each route. Keep its variables, `.streamlord/env.json`, out of version control.
 
 It works in Kotlin files and in HTML and template files: JTE, kte, FreeMarker, Velocity, Mustache,
-Pebble, Thymeleaf, Twig, Razor, PHP and more, with the engine's own tags left unchecked; in Razor, write Datastar's actions
-as `@@post(...)`. VS Code reads a Kotlin string as HTML when it opens with a tag or carries `@Language("HTML")` or
-`// language=HTML`. Each message links to its entry in [Editor messages](/messages/).
+Pebble, Thymeleaf, Twig, Razor, PHP and more, with the engine's own tags left unchecked; in Razor,
+write Datastar's actions as `@@post(...)`. VS Code reads a Kotlin string as HTML when it opens with
+a tag or carries `@Language("HTML")` or `// language=HTML`. Each message links to its entry in [Editor messages](/messages/).
 
 ## Check the same in CI
 

@@ -24,8 +24,7 @@ div {
 ## Decide when it reconnects
 
 By default Datastar reconnects only after a network failure. An error status such as `503`, or a
-stream that ends normally, is not retried. Only a `200` body reaches the page: answer a failure it
-should show with `200` and `Cache-Control: no-store`. Choose with `retry`:
+stream that ends normally, is not retried. Choose with `retry`:
 
 | `retry` | Reconnects after |
 |---|---|
@@ -34,11 +33,14 @@ should show with `200` and `Cache-Control: no-store`. Choose with `retry`:
 | `always` | anything except `204` or a redirect, a normal end included |
 | `never` | nothing |
 
+Only a `200` body reaches the page: answer a failure it should show with `200` and
+`Cache-Control: no-store`. A `data-on:datastar-fetch` listener hears every element's requests, so
+check `evt.detail.el === el`.
+
 It waits 1 second, doubling up to 30 seconds, and gives up after 10 retries over the action's whole
 life, even when reconnects in between worked. A `data-indicator` stays on through them all, about 3
-minutes, until Datastar gives up with `retries-failed`; a `data-on:datastar-fetch` listener hears
-every element's requests, so check `evt.detail.el === el`. A stream meant to outlive dropped connections or deploys needs
-more:
+minutes, until Datastar gives up with `retries-failed`. A stream meant to outlive dropped
+connections or deploys needs more:
 
 ```kotlin sample=html
 div {

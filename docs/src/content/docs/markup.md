@@ -208,14 +208,10 @@ page:
   List `value` in the element's `observedAttributes` to get it in `attributeChangedCallback`, and
   dispatch the event on the element or with `bubbles: true`.
 
-- **Protect what the widget builds.** A patch removes what a widget added inside its element; render
-  `data-ignore-morph` on it every time to keep it whole, attributes and content; change the widget through the signals it reads with `data-attr`.
-  A morph keeps an element's listeners and `ElementPatchMode.REPLACE` drops them, so listen on an
-  element no patch replaces, or on `window`.
+- **Protect what the widget builds.** A patch removes what a widget added inside its element. Render
+  `data-ignore-morph` on it every time to keep it whole, attributes and content, and change the
+  widget through the signals it reads with `data-attr`. A morph keeps an element's listeners and `ElementPatchMode.REPLACE` drops them, so listen on an element
+  no patch replaces, or on `window`.
 
 - **Keep what the browser set.** For one attribute, such as `open`, render `data-preserve-attr`
   every time; on `class` it freezes the whole list.
-
-- **Take ids from your data.** Patches match by id: ids from a running count make typed text jump rows, and a
-  changed top-level id only logs `PatchElementsNoTargetsFound`. Ids below the top level need to be
-  unique only within the patch.

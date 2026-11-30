@@ -5,7 +5,7 @@ lengthException: "a catalog with one entry per code; each entry's length is held
 ---
 
 Each warning, error and hint from the editors and from [the analysis](/editors/#check-the-same-in-ci)
-in a test carries a code in brackets, such as `[unsafe-interpolation]`, with its entry here.
+in a test carries a code in brackets, such as `[unsafe-interpolation]`; click it for its entry here.
 
 A *mark* is a `+` in front of a value inside `interpolate { }`, as in `${+name}`. `interpolate`
 escapes the value, refuses it, or writes it as markup, by its kind and where it lands. See [Values from outside](/values/#mark-the-value-with-).
