@@ -174,8 +174,10 @@ class AuthorisedFeedController(private val streamlord: Streamlord) {
 ```
 
 The check must look something up each time it is asked, as `sessions.isValid` does here; a value
-read once before the stream never changes. If the check says no, the stream ends. WebFlux has no Streamlord stream to check, so check inside
-your flow there.
+read once before the stream never changes. If the check says no, the stream ends. On Spring WebMVC
+the check can run on a thread of `Dispatchers.IO`, without the request's thread-locals, so Spring
+Security's context may not be there. Read what the check needs before the stream opens, as `token`
+is read here. WebFlux has no Streamlord stream to check, so check inside your flow there.
 
 ## Cache a one-off answer
 

@@ -86,7 +86,12 @@ Name the hero and run it; the JSON is written for you:
 patchSignals("hero" to hero, "gorvekHealth" to 80)
 ```
 
-**Watch out:** `null` removes a signal, and the pairs form refuses a name with a hyphen; JSON text takes one.
+**Watch out:** `null` removes a signal, and the pairs form refuses a name with a hyphen; JSON text
+takes one. A dotted name in the pairs nests: `"form.email" to ""` sets `$form.email`. Every form of
+`patchSignals` throws `DatastarEventValidationException`, before anything is sent, for a name the
+browser cannot hold. That is `__proto__` anywhere. It is also `constructor`, `toString` or another
+name every object has, as any part of a pair's name, or as a key with an object under it. And it
+is a key with a dot in JSON text or in a map you pass as a value.
 **More:** [Patching signals back](/signals/#patching-signals-back).
 
 ### removeElements

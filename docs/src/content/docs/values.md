@@ -46,9 +46,10 @@ In some places the browser does not show a value, it runs it. Escaping cannot he
 | Where the value lands | What `interpolate` does |
 |---|---|
 | Element text, a quoted ordinary attribute such as `title`, a `<textarea>` | Escapes it |
+| A Datastar attribute that is not an expression: `data-nonce`, `data-preserve-attr`, `data-ignore`, `data-ignore-morph` | Escapes it |
 | A link such as `href` or `src` | Escapes it, and throws unless the link is relative or starts with `http`, `https`, `mailto` or `tel` |
 | A link that loads code, such as `<script src>` | Throws, unless the markup before it fixes the site, such as `https://cdn.example/` |
-| `style`, or a Datastar attribute such as `data-text` | Throws, unless it is a number (or a boolean, in a Datastar attribute) |
+| `style`, or a Datastar attribute that runs an expression or names a signal, such as `data-text` or `data-bind` | Throws, unless it is a number (or a boolean, in a Datastar attribute) |
 | `onclick` and other event handlers, `<script>`, `<style>`, a tag or attribute name, a value in an attribute without quotes | Throws |
 
 A Kotlin number, such as an `Int`, is written as it is everywhere: `+` on a number is Kotlin's own
@@ -65,6 +66,10 @@ patchElements(
 
 A refusal is a mistake in your markup, not in the user's input. Fix the markup: put the value in
 text or in an ordinary attribute, and let Datastar or your script read it from there.
+
+Signal names are not checked for safety: `signal()`, `set()` and the text of
+`dataSignals("{...}")` go into the page as they stand, so a signal name taken from a request runs
+as code. Name your signals in your own code.
 
 ## Markup you built yourself
 

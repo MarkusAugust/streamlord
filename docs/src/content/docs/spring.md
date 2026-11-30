@@ -27,6 +27,8 @@ The same constructor takes the settings:
 - `compress`, to gzip streams for a browser that accepts it:
   [Production](/operations/#compression).
 - `maxSignalsSize`, the most signals a request may send, 1 MiB unless you set it.
+- `requireJsonContentType`, on unless you turn it off, which refuses signals in a body not declared
+  `application/json`: [Forms from other sites](/security/#forms-from-other-sites).
 - `guardElements`, off unless you turn it on, which checks every piece of HTML before it is sent:
   [the guard](/values/#the-guard).
 
@@ -178,3 +180,10 @@ It answers a request whose signals are too large with `413`, signals that cannot
 `400`, and a body that is not JSON with `415`, on WebMVC and WebFlux alike. A failure inside a
 stream that has already started cannot change the status any more, so the handler lets it end the
 stream.
+
+If you write an advice of your own for `StreamlordException` or `Exception`, rethrow when
+`response.isCommitted`. An advice that answers a started stream ends it as if it had finished, and
+Datastar does not reconnect. Your advice is asked before Streamlord's handler when it has an
+`@Order` of its own; without one, Spring's registration order decides. Under Spring Boot, with
+HTTP/2 and no proxy in front of Tomcat, even the rethrow does not cut the stream, because Boot's
+error page writes into the response that has already started.
