@@ -88,6 +88,8 @@ refuses a repeated attribute, and the analysis API changed. Read Breaking change
   for `RestTestClient.bindToServer(...)`. An answer open after `asyncTimeout`, ten seconds by default, fails.
   It replaces the helper [Testing](https://streamlord.sobernetics.no/testing/#test-a-route) gave to
   copy.
+- streamlord-ktor: a native image that installs `StreamlordPlugin` starts. Before, it could fail at
+  startup with "Unresolved class ... Streamlord", depending on which routes the image reached.
 - Docs: the documentation is rewritten in teaching order, 21 pages where there were 30.
 - Docs: the facts the rewrite dropped are back, each checked against the code: most in the KDoc of
   the call they concern, the rest as one line on the page where you meet them. No page grew.
