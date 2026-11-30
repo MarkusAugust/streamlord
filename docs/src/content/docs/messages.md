@@ -4,13 +4,11 @@ description: "Every message the editors and checkProject give, what it means and
 lengthException: "a catalog with one entry per code; each entry's length is held by MessagesPageJvmTest"
 ---
 
-Each warning, error and hint from the editors carries a code in brackets, such as
-`[unsafe-interpolation]`. Click it and you land on its entry here. `checkProject` and
-[the analysis](/editors/#check-the-same-in-ci) in a test print the same codes.
+Each warning, error and hint from the editors and from [the analysis](/editors/#check-the-same-in-ci)
+in a test carries a code in brackets, such as `[unsafe-interpolation]`, with its entry here.
 
-A *mark* is a `+` in front of a value inside `interpolate { }`, as in `${+name}`. It marks
-where a value goes; `interpolate` then escapes it, refuses it, or writes it as markup, by its kind
-and where it lands. See [Values from outside](/values/#mark-the-value-with-).
+A *mark* is a `+` in front of a value inside `interpolate { }`, as in `${+name}`. `interpolate`
+escapes the value, refuses it, or writes it as markup, by its kind and where it lands. See [Values from outside](/values/#mark-the-value-with-).
 
 The five you will meet most: [`unescaped-interpolation`](#unescaped-interpolation),
 [`kotlin-interpolation`](#kotlin-interpolation), [`interpolate-template`](#interpolate-template),
@@ -832,7 +830,9 @@ signals](https://data-star.dev/guide/reactive_signals).
 ### `signal-never-declared`
 
 A signal the server reads, a property of a class read with `call.readSignals<Ride>()` or a lookup
-such as `signals.string("query")`, is one no page declares, so it always holds its default or null. The check reads the whole project.
+such as `signals.string("query")`, is one no page declares, so it always holds its default or null. The check reads the whole project,
+where a server patch of a class, `patchSignals(Form(...))`, declares as a page does, and a read in a
+comment or a string is no read.
 
 Severity: Warning.
 
@@ -1105,7 +1105,7 @@ events](https://data-star.dev/reference/sse_events).
 
 ### `unclosed`
 
-A patch holds an element that is never closed. The check reads markup handed to a patch.
+A patch holds an element that is never closed.
 
 Severity: Error.
 
@@ -1123,7 +1123,7 @@ events](https://data-star.dev/reference/sse_events).
 
 ### `stray-close`
 
-A patch holds a closing tag with no opening tag. The check reads markup handed to a patch.
+A patch holds a closing tag with no opening tag.
 
 Severity: Error.
 
