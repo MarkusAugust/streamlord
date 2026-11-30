@@ -151,7 +151,7 @@ public fun HttpServletResponse.datastarStream(
  * gzip member. A failure before it leaves the response as an error answer can use it, since a
  * header once set cannot be taken off, and an error answer's plain body under `gzip` would be
  * noise. So that one header is set on the stream's own thread, where a MockMvc test that reads
- * the headers of the first result races it; see the testing page.
+ * the headers of the first result races it.
  */
 private class StreamSink(
     private val output: OutputStream,
