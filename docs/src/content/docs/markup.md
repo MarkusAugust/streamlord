@@ -173,8 +173,7 @@ get("/cases") {
 }
 ```
 
-Kotlin never reads the template, so `$count` in it is always the
-signal.
+Kotlin never reads the template, so `$count` in it is always the signal.
 
 Never render a value inside a Datastar expression, such as `data-text="'{{ name }}'"`. The browser
 turns the escaped value back into text, and Datastar runs it as code. Put the value in an attribute

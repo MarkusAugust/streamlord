@@ -48,11 +48,11 @@ graalvmNative {
 
 The build arguments come from Ktor's sample,
 [ktor-samples/graalvm](https://github.com/ktorio/ktor-samples/tree/main/graalvm), without its
-logback line until you add logback, the `kotlinx.io` package for two of its classes, and two lines
-Ktor 3.6.1 needs. Take the list whole, as this site does. If a build fails on classes
-"unintentionally initialized at build time", find the `io.ktor` class that pulled it in with
-`--trace-class-initialization=kotlinx.coroutines.Dispatchers`, and move it to an
-`--initialize-at-run-time` line, such as `io.ktor.http.content.BlockingBridgeKt` for
+logback line until you use logback, `kotlinx.io` for two of its classes, and two lines Ktor 3.6.1
+needs. Take the list whole, as the service behind this site does. If a build fails on
+`kotlinx.coroutines` classes "unintentionally initialized at build time", add
+`--trace-class-initialization=kotlinx.coroutines.Dispatchers` and move the `io.ktor` class it names
+to an `--initialize-at-run-time` line, such as `io.ktor.http.content.BlockingBridgeKt` for
 `respondOutputStream`.
 
 ## 2. Name your serializers
@@ -84,7 +84,7 @@ A list is named whole:
 typeOf<List<SearchSignals>>() to ListSerializer(SearchSignals.serializer())
 ```
 
-With Jackson, register each signals class for reflection with
+With Jackson, register each signals class for reflection, for example with
 `@RegisterReflectionForBinding(SearchSignals::class)`. Spring's AOT processing does not see a class
 you read with `readSignals`.
 
