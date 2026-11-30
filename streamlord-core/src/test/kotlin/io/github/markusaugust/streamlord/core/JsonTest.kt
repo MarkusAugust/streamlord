@@ -138,6 +138,28 @@ class JsonTest {
         assertFailsWith<SignalsCodecException> { JsonWriter.write(Double.NaN) }
     }
 
+    // As node's JSON.parse reads them: 2^53 + 1 comes back as 2^53, which is itself exact.
+    @Test
+    fun `refuses an integer past 2^53, which the browser reads as another`() {
+        assertEquals("[9007199254740992,-9007199254740992]", JsonWriter.write(listOf(9007199254740992L, -9007199254740992L)))
+        val refused =
+            mapOf(
+                9007199254740993L to "9007199254740993 is past 2^53; the browser reads it as 9007199254740992. Send it as a String.",
+                -9007199254740993L to "-9007199254740993 is past 2^53; the browser reads it as -9007199254740992. Send it as a String.",
+                Long.MAX_VALUE to "9223372036854775807 is past 2^53; the browser reads it as 9223372036854775808. Send it as a String.",
+                9007199254740994L to
+                    "9007199254740994 is past 2^53, where the browser holds only some integers exactly. Send it as a String.",
+            )
+        for ((value, message) in refused) {
+            assertEquals(message, assertFailsWith<SignalsCodecException>("$value") { JsonWriter.write(mapOf("id" to value)) }.message)
+        }
+        // A ULong is no Number, and the writer holds none.
+        assertFailsWith<SignalsCodecException> { JsonWriter.write(ULong.MAX_VALUE) }
+        // A Double is what the browser reads already.
+        val read = JsonParser.parse(JsonWriter.write(9007199254740994.0))
+        assertEquals(9007199254740994.0, (read as JsonNumber).toDouble())
+    }
+
     /** The class is named alike on every platform, a local one too, where the JVM has no qualified name. */
     @Test
     fun `the refusal names the class it cannot hold by its simple name`() {
