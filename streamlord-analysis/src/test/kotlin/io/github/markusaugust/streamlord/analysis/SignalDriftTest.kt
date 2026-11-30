@@ -152,7 +152,7 @@ class SignalDriftTest {
         assertEquals(
             "No markup declares the signal 'querry', so SearchSignals.querry will always be its default. Check the name " +
                 "against the page, or drop the property. Declared by pages outside this project, or patched from JSON text " +
-                "built elsewhere? Open the folder that holds both, or turn the check off.",
+                "built elsewhere?",
             issues[0].message,
         )
     }

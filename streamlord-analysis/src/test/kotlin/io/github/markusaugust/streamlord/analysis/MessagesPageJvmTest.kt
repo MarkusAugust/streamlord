@@ -56,6 +56,34 @@ class MessagesPageJvmTest {
     }
 
     @Test
+    fun `the HTML examples of the policy and indicator entries give their code as wrong, and nothing as right`() {
+        for (code in listOf("indicator-shared", "indicator-invalid-form", "invalid-nonce", "unneeded-unsafe-eval")) {
+            val block =
+                page
+                    .drop(page.indexOf("### `$code`"))
+                    .dropWhile { !it.startsWith("```html") }
+                    .drop(1)
+                    .takeWhile { it != "```" }
+            val wrong =
+                block
+                    .dropWhile { it != "<!-- wrong -->" }
+                    .drop(1)
+                    .takeWhile { it != "<!-- right -->" }
+                    .joinToString("\n")
+            val right = block.dropWhile { it != "<!-- right -->" }.drop(1).joinToString("\n")
+            assertEquals(listOf(code), Analyzer().analyzeHtml(wrong).map { it.code.id }, wrong)
+            assertEquals(emptyList(), Analyzer().analyzeHtml(right).map { it.code.id }, right)
+        }
+    }
+
+    @Test
+    fun `the missing-nonce example gives its code as wrong, and nothing as right`() {
+        val (wrong, right) = example("missing-nonce")
+        assertEquals(listOf("missing-nonce"), Analyzer().analyzeKotlin(wrong).map { it.code.id }, wrong)
+        assertEquals(emptyList(), Analyzer().analyzeKotlin(right).map { it.code.id }, right)
+    }
+
+    @Test
     fun `no code has two entries`() {
         assertEquals(
             emptyList(),

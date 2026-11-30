@@ -22,7 +22,7 @@ import io.github.markusaugust.streamlord.core.client.regex
 public class ProjectIndex(
     private val prefix: String = CatalogNames.PREFIX,
     private val hasDsl: ((path: String) -> Boolean?)? = null,
-    private val switch: String = CHECK_SWITCH,
+    private val switch: String? = null,
 ) {
     private class Names(
         val signals: Set<String>,

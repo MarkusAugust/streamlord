@@ -6,8 +6,7 @@ lengthException: "a catalog with one entry per code; each entry's length is held
 
 Each warning, error and hint from the editors and [the
 analysis](/editors/#check-the-same-in-ci) carries a code in brackets, such as
-`[unsafe-interpolation]`; in an editor, click it for its entry here. An entry with no quick fix
-leaves that line out.
+`[unsafe-interpolation]`; in an editor, click it for its entry here.
 
 A *mark* is a `+` in front of a value inside `interpolate { }`, as in `${+name}`. `interpolate`
 escapes the value, refuses it, or writes it as markup, by its kind and where it lands. See [Values
@@ -751,9 +750,9 @@ More: [Datastar: data-indicator](https://data-star.dev/reference/attributes#data
 
 ### `indicator-invalid-form`
 
-The element sends a form, `contentType: 'form'`, from an event other than `submit`, which the
-browser fires only for a valid form. While the form is invalid Datastar never ends the request, so
-the indicator stays on.
+The element sends a form, `contentType: 'form'`, from an event other than `submit`, which fires
+only for a valid form. While it is invalid Datastar never ends the request, so the indicator stays
+on.
 
 Severity: Warning.
 
@@ -761,7 +760,7 @@ Send it from `data-on:submit` on the form.
 
 ```html
 <!-- wrong -->
-<button data-indicator:busy data-on:click="@post('/ride', {contentType: 'form'})"></button>
+<form><input required><button data-indicator:busy data-on:click="@post('/ride', {contentType: 'form'})"></button></form>
 <!-- right -->
 <form data-indicator:busy data-on:submit="@post('/ride', {contentType: 'form'})"></form>
 ```
@@ -961,7 +960,8 @@ data-class](https://data-star.dev/reference/attributes#data-class).
 ### `missing-nonce`
 
 `data-nonce` is empty, so Datastar raises `NonceRequired` and does not start. Or a `<meta>` policy
-allows scripts by nonce and `<html>` has no `data-nonce`, so the policy blocks every expression.
+blocks every expression: it does not allow the `data-nonce`, or allows scripts by nonce but not
+`'unsafe-eval'` with no `data-nonce`.
 
 Severity: Error.
 
@@ -996,8 +996,8 @@ CSP](https://data-star.dev/reference/security#content-security-policy).
 
 ### `unneeded-unsafe-eval`
 
-A `<meta>` policy allows `'unsafe-eval'` beside `data-nonce` on `<html>`. With the nonce Datastar
-compiles expressions through nonce scripts and never needs it.
+A `<meta>` policy allows `'unsafe-eval'`, which Datastar never needs with `data-nonce` on `<html>`:
+it compiles expressions through nonce scripts.
 
 Severity: Warning.
 
@@ -1005,9 +1005,9 @@ Drop it unless something else needs it.
 
 ```html
 <!-- wrong -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'nonce-YWJj' 'unsafe-eval'">
+<html data-nonce="YWJj"><meta http-equiv="Content-Security-Policy" content="script-src 'nonce-YWJj' 'unsafe-eval'"></html>
 <!-- right -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'nonce-YWJj'">
+<html data-nonce="YWJj"><meta http-equiv="Content-Security-Policy" content="script-src 'nonce-YWJj'"></html>
 ```
 
 More: [Security](/security/#csp).

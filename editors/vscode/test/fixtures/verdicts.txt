@@ -11066,6 +11066,44 @@ show-with-hidden 3-9 warning: data-show sets only style.display, so the hidden a
 == corpus/html.json: data-attr in its object form may write hidden, and is left alone
 == corpus/html.json: a meta policy Datastar runs under is left alone
 == corpus/html.json: a meta policy in the body, which the browser ignores, is left alone
+== corpus/html.json: a meta policy that does not allow the data-nonce blocks the scripts Datastar compiles through
+missing-nonce 84-115 error: This <meta> policy does not allow scripts by the data-nonce on <html>, so it blocks the scripts Datastar compiles expressions through: every expression fails. Add 'nonce-abc123' to it.
+== corpus/html.json: a meta policy that allows another nonce than the data-nonce blocks every expression
+missing-nonce 84-130 error: This <meta> policy does not allow scripts by the data-nonce on <html>, so it blocks the scripts Datastar compiles expressions through: every expression fails. Add 'nonce-abc123' to it.
+== corpus/html.json: a nonce is compared by its case
+missing-nonce 84-109 error: This <meta> policy does not allow scripts by the data-nonce on <html>, so it blocks the scripts Datastar compiles expressions through: every expression fails. Add 'nonce-abc123' to it.
+== corpus/html.json: script-src-elem rules the nonce scripts over script-src
+missing-nonce 84-133 error: This <meta> policy does not allow scripts by the data-nonce on <html>, so it blocks the scripts Datastar compiles expressions through: every expression fails. Add 'nonce-abc123' to it.
+== corpus/html.json: a second meta policy without the nonce blocks the nonce scripts too
+missing-nonce 163-194 error: This <meta> policy does not allow scripts by the data-nonce on <html>, so it blocks the scripts Datastar compiles expressions through: every expression fails. Add 'nonce-abc123' to it.
+== corpus/html.json: unsafe-inline does not count beside a nonce source
+missing-nonce 84-125 error: This <meta> policy does not allow scripts by the data-nonce on <html>, so it blocks the scripts Datastar compiles expressions through: every expression fails. Add 'nonce-abc123' to it.
+== corpus/html.json: unsafe-inline lets the nonce scripts run, so unsafe-eval is not needed
+unneeded-unsafe-eval 118-131 warning: With data-nonce on <html>, Datastar compiles expressions through nonce scripts and never needs 'unsafe-eval', which lets any script on the page run eval. Drop it unless something else needs it.
+== corpus/html.json: strict-dynamic lets the scripts Datastar adds run, so unsafe-eval is not needed
+unneeded-unsafe-eval 127-140 warning: With data-nonce on <html>, Datastar compiles expressions through nonce scripts and never needs 'unsafe-eval', which lets any script on the page run eval. Drop it unless something else needs it.
+== corpus/html.json: script-src-elem that allows the nonce, beside unsafe-eval in script-src
+unneeded-unsafe-eval 102-115 warning: With data-nonce on <html>, Datastar compiles expressions through nonce scripts and never needs 'unsafe-eval', which lets any script on the page run eval. Drop it unless something else needs it.
+== corpus/html.json: a data-nonce with a character reference is compared as the browser reads it
+== corpus/html.json: a nonce a template writes is not compared
+unneeded-unsafe-eval 118-131 warning: With data-nonce on <html>, Datastar compiles expressions through nonce scripts and never needs 'unsafe-eval', which lets any script on the page run eval. Drop it unless something else needs it.
+== corpus/html.json: a meta policy inside noscript, which the browser does not enforce with scripting on, is left alone
+== corpus/html.json: a CSS @import in a style element does not stop the shared indicator check
+indicator-shared 108-127 warning: Another data-indicator writes the signal busy too. Each counts only its own element's requests, so the first to end sets busy false while the other still runs. Give each its own signal.
+== corpus/html.json: a JSDoc @param in a script does not stop the shared indicator check
+indicator-shared 113-132 warning: Another data-indicator writes the signal busy too. Each counts only its own element's requests, so the first to end sets busy false while the other still runs. Give each its own signal.
+== corpus/html.json: a link to #end does not stop the shared indicator check
+indicator-shared 96-115 warning: Another data-indicator writes the signal busy too. Each counts only its own element's requests, so the first to end sets busy false while the other still runs. Give each its own signal.
+== corpus/html.json: a mail address with @template in the text does not stop the shared indicator check
+indicator-shared 103-122 warning: Another data-indicator writes the signal busy too. Each counts only its own element's requests, so the first to end sets busy false while the other still runs. Give each its own signal.
+== corpus/html.json: data-class:switch is Datastar's, not an engine's condition
+indicator-shared 103-122 warning: Another data-indicator writes the signal busy too. Each counts only its own element's requests, so the first to end sets busy false while the other still runs. Give each its own signal.
+== corpus/html.json: data-class:case is Datastar's, not an engine's condition
+indicator-shared 101-120 warning: Another data-indicator writes the signal busy too. Each counts only its own element's requests, so the first to end sets busy false while the other still runs. Give each its own signal.
+== corpus/html.json: an SVG switch is not an engine's condition
+indicator-shared 102-121 warning: Another data-indicator writes the signal busy too. Each counts only its own element's requests, so the first to end sets busy false while the other still runs. Give each its own signal.
+== corpus/html.json: two indicators under data-th-if and data-th-unless are left alone
+== corpus/html.json: two indicators in the branches of a Thymeleaf switch are left alone
 == corpus/kotlin-actions.json: a Kotlin template in an option's value or key is an expression, not judged
 unsafe-interpolation 163-170 warning: Kotlin writes ${mode} into data-on, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in.
 unsafe-interpolation 234-239 warning: Kotlin writes ${ct} into data-on, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in.
@@ -12167,38 +12205,38 @@ unescaped-interpolation 43-45 warning: Kotlin writes $q into the HTML as it is. 
 unsafe-interpolation 38-42 warning: Kotlin writes $tag into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that.
 unescaped-interpolation 55-61 warning: Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $tag stands in the markup's structure.
 == corpus/kotlin-references.json: a signal read inside a Pebble comment in a patch's markup, which the browser reads as text
-unknown-signal 94-103 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 94-103 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-references.json: a signal read inside a Pebble comment in a Kotlin string, which the browser reads as text
-unknown-signal 33-42 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 33-42 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-references.json: an expression handed to a DSL call reads its signals
-unknown-signal 20-29 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 20-29 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-references.json: the same call is somebody else's without the DSL, and its string is no HTML
 == corpus/kotlin-references.json: a file that imports the DSL, when the host knows it is missing, reads no helper
 == corpus/kotlin-references.json: the same file when nothing says it is missing reads the helper
-unknown-signal 65-72 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 65-72 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-references.json: markup handed to a foreign call is read as a free HTML string
-unknown-signal 73-82 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 73-82 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-references.json: text handed to a foreign call is not HTML, so nothing is read
 == corpus/kotlin-references.json: text handed to Streamlord's patchElements is markup, and read
-unknown-signal 75-84 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 75-84 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-references.json: an HTML argument a Streamlord call does not read is read as a free string
-unknown-signal 97-106 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 97-106 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-references.json: a script is no HTML string, whatever it holds, so nothing is read
 == corpus/kotlin-references.json: a helper reads its signal when the host knows the DSL is there
-unknown-signal 16-23 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 16-23 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-references.json: a helper in a file that imports nothing of the DSL is somebody else's
 == corpus/kotlin-references.json: the address getExpr is handed reads its signals
-unknown-signal 108-117 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 108-117 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-references.json: an end of a range fitExpr is handed reads its signals
-unknown-signal 155-164 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 155-164 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-references.json: a payloadExpr reads its signals
-unknown-signal 120-129 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 120-129 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-references.json: a value of headerExprs reads its signals
-unknown-signal 130-139 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 130-139 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-references.json: in an HTML string, a signal declared after an element with data-ignore is declared
-unknown-signal 121-126 warning: No markup or code in the project defines the signal 'inA'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 121-126 warning: No markup or code in the project defines the signal 'inA'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-references.json: in the DSL, a signal declared after an element with dataIgnore is declared, and none inside it
-unknown-signal 274-279 warning: No markup or code in the project defines the signal 'inA'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 274-279 warning: No markup or code in the project defines the signal 'inA'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-review.json: an if with one HTML branch and a String branch is not markup
 unescaped-interpolation 39-74 warning: Kotlin writes ${if (admin) "<b>admin</b>" els…} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. Marking the values is not offered here: it would escape this value, which may be markup you built.
 == corpus/kotlin-review.json: ifBlank with markup in the lambda is not markup: the String is the result too
@@ -13945,42 +13983,42 @@ prefix-mismatch 30-43 warning: The prefix is set to data-star-, so Datastar igno
   fix "Change to data-star-on:click" 30-35 "data-star-"
 == corpus/markup.json: data-ignore in a patch: nothing inside is checked
 == corpus/references.json: a signal in the code of a template literal
-unknown-signal 29-31 warning: No markup or code in the project defines the signal 'z'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
-unknown-signal 35-39 warning: No markup or code in the project defines the signal 'y.w'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 29-31 warning: No markup or code in the project defines the signal 'z'. Declared by pages outside this project, or patched from JSON text built elsewhere?
+unknown-signal 35-39 warning: No markup or code in the project defines the signal 'y.w'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/references.json: a signal inside a regular expression is not read
-unknown-signal 31-33 warning: No markup or code in the project defines the signal 's'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 31-33 warning: No markup or code in the project defines the signal 's'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/references.json: signals in comments are not read
-unknown-signal 20-22 warning: No markup or code in the project defines the signal 'e'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
-unknown-signal 42-44 warning: No markup or code in the project defines the signal 'd'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 20-22 warning: No markup or code in the project defines the signal 'e'. Declared by pages outside this project, or patched from JSON text built elsewhere?
+unknown-signal 42-44 warning: No markup or code in the project defines the signal 'd'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/references.json: a dollar inside a longer name and in a string is no signal
-unknown-signal 37-46 warning: No markup or code in the project defines the signal 'q.0.name'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 37-46 warning: No markup or code in the project defines the signal 'q.0.name'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/references.json: an attribute name in capitals declares the lowercase key
 == corpus/references.json: a capital in a key is lowercased by the browser
-unknown-signal 40-47 warning: No markup or code in the project defines the signal 'fooBar'. Did you mean $foobar? Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 40-47 warning: No markup or code in the project defines the signal 'fooBar'. Did you mean $foobar? Declared by pages outside this project, or patched from JSON text built elsewhere?
   fix "Change to $foobar" 41-47 "foobar"
 == corpus/references.json: a nested object declares its keys under its key
-unknown-signal 64-69 warning: No markup or code in the project defines the signal 'name'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 64-69 warning: No markup or code in the project defines the signal 'name'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/references.json: the value of data-bind names the signal as written
-unknown-signal 56-65 warning: No markup or code in the project defines the signal 'username'. Did you mean $userName? Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 56-65 warning: No markup or code in the project defines the signal 'username'. Did you mean $userName? Declared by pages outside this project, or patched from JSON text built elsewhere?
   fix "Change to $userName" 57-65 "userName"
 == corpus/references.json: a digit after a dollar and a hyphenated signal are no reads to check
 == corpus/references.json: an object spread into the object form declares its keys
-unknown-signal 82-84 warning: No markup or code in the project defines the signal 'e'. Did you mean $a? Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 82-84 warning: No markup or code in the project defines the signal 'e'. Did you mean $a? Declared by pages outside this project, or patched from JSON text built elsewhere?
   fix "Change to $a" 83-84 "a"
 == corpus/references.json: a spread of something not an object literal, which may declare any signal
 == corpus/references.json: a spread of a variable under a key, which declares nothing beside that key
-unknown-signal 71-73 warning: No markup or code in the project defines the signal 'q'. Did you mean $a? Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 71-73 warning: No markup or code in the project defines the signal 'q'. Did you mean $a? Declared by pages outside this project, or patched from JSON text built elsewhere?
   fix "Change to $a" 72-73 "a"
 == corpus/references.json: data-ignore: a signal read inside is not the client's
 == corpus/references.json: data-ignore: a signal declared inside is never declared
-unknown-signal 65-69 warning: No markup or code in the project defines the signal 'foo'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 65-69 warning: No markup or code in the project defines the signal 'foo'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/references.json: a signal declared after an element with data-ignore is declared
-unknown-signal 167-174 warning: No markup or code in the project defines the signal 'hidden'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 167-174 warning: No markup or code in the project defines the signal 'hidden'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/references.json: data-ignore nested, on a void element, on an element closed by the next and on a self-closing tag ends with that element
-unknown-signal 341-345 warning: No markup or code in the project defines the signal 'inA'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
-unknown-signal 348-352 warning: No markup or code in the project defines the signal 'inB'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 341-345 warning: No markup or code in the project defines the signal 'inA'. Declared by pages outside this project, or patched from JSON text built elsewhere?
+unknown-signal 348-352 warning: No markup or code in the project defines the signal 'inB'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/references.json: data-star-ignore ends with its element under the alias
-unknown-signal 124-128 warning: No markup or code in the project defines the signal 'inA'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off.
+unknown-signal 124-128 warning: No markup or code in the project defines the signal 'inA'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == value-matrix.json: element text, a String, a string
 unescaped-interpolation 150-154 warning: Kotlin writes ${v} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html.
   fix "Mark the values with + in interpolate { }, which escapes the values" 146-159 "interpolate { \"<p>${+v}</p>\" }.text" (not preferred)

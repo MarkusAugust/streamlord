@@ -192,6 +192,12 @@ internal fun hasTemplateSyntax(value: String): Boolean {
 }
 
 /**
+ * Whether the nonce [raw] is a template's: no base64 value holds `$`, `@`, `{` and their kin, so a value
+ * with one is, `$nonce` in Velocity, `@nonce` in Razor or Twirl, `{nonce}` in Svelte.
+ */
+private fun templatedNonce(raw: String): Boolean = hasTemplateSyntax(raw) || decodeEntities(raw).text.any { it in "\$@{}[]<%#" }
+
+/**
  * Whether [source], the markup of [tag] from its `<`, holds template syntax between its attributes, where an engine may
  * write attributes of its own. A value in quotes writes none, so what is in it does not count here, unless it holds a
  * construct that decides what is written ([holdsControl]), which may open in one value and close in another. A value is
@@ -446,6 +452,29 @@ private fun openAround(tags: List<Tag>): Map<Int, List<Tag>> {
  */
 private val CONDITIONAL =
     regex("""(?:^|[:*@.-])(?:if|unless|else|elseif|else-if|elif|when|otherwise|case|switch|choose|ngif|ngswitchcase|ngswitchdefault)$""")
+
+/**
+ * [src] with the attribute values of [tags] and the bodies of their `<script>` and `<style>` blanked: what
+ * an engine's directive there decides is that value or that code, and their own words, CSS's `@import`, a
+ * JSDoc `@param` or a link to `#end`, read as one.
+ */
+private fun outsideValuesAndCode(
+    src: String,
+    tags: List<Tag>,
+): String {
+    val out = src.toCharArray()
+    var code = -1
+    for (tag in tags) {
+        if (code >= 0) out.fill(' ', code, tag.start)
+        code = if (!tag.closing && (tag.name == "script" || tag.name == "style")) tag.end else -1
+        for (a in tag.attributes) if (a.value != null) out.fill(' ', a.valueStart, a.valueEnd)
+    }
+    if (code >= 0) out.fill(' ', code, out.size)
+    return out.concatToString()
+}
+
+/** A policy's hash source, `'sha256-...'`, which turns `'unsafe-inline'` off beside it as a nonce source does. */
+private val HASH_SOURCE = regex("""'sha(?:256|384|512)-.+'""", RegexOption.IGNORE_CASE)
 
 /** A selector the analysis follows: one id, as `querySelector` reads `#name`. */
 private val ID_SELECTOR = regex("""#[A-Za-z_][\w-]*""")
@@ -1118,9 +1147,7 @@ public class MarkupValidator(
                 val raw = attr.value.orEmpty()
                 if (raw.isEmpty()) {
                     issues += Issue(attr.nameStart, nameEnd, CspNonce.problem("")!!, Severity.ERROR, IssueCode.MISSING_NONCE)
-                } else if (!hasTemplateSyntax(raw) && decodeEntities(raw).text.none { it in "\$@{}[]<%#" }) {
-                    // No base64 value holds one of these, so a value with one is a template's: `$nonce` in Velocity,
-                    // `@nonce` in Razor or Twirl, `{nonce}` in Svelte.
+                } else if (!templatedNonce(raw)) {
                     CspNonce.problem(decodeEntities(raw).text)?.let { problem ->
                         issues +=
                             Issue(
@@ -1312,28 +1339,36 @@ public class MarkupValidator(
     ): List<Issue> {
         val open by lazy(LazyThreadSafetyMode.NONE) { openAround(tags) }
         val around = { tag: Tag -> open.getValue(tag.start) }
-        return sharedIndicators(src, applied, prefix, around) + indicatorsWithInvalidForm(src, tags, applied, prefix, around) +
-            metaPolicy(tags, applied, prefix, movable)
+        return sharedIndicators(src, tags, applied, prefix, around) + indicatorsWithInvalidForm(src, tags, applied, prefix, around) +
+            metaPolicy(tags, applied, prefix, movable, around)
     }
 
     /**
      * A second `data-indicator` that writes the signal another element's writes: each counts only its
      * own element's requests and sets the signal from its own count (indicator.ts), so the first
      * request to end sets the signal false while the other still runs. Two that a template may write
-     * in different branches are left alone: in a document with an engine's directive, under an element
-     * written on a condition, and in a `<template>`. [around] gives the elements open around a tag.
+     * in different branches are left alone: in a document with an engine's directive outside the values
+     * and the code of [tags], under an element written on a condition, and in a `<template>`. [around]
+     * gives the elements open around a tag.
      */
     private fun sharedIndicators(
         src: String,
+        tags: List<Tag>,
         applied: List<Tag>,
         prefix: String,
         around: (Tag) -> List<Tag>,
     ): List<Issue> {
-        val directed by lazy(LazyThreadSafetyMode.NONE) { holdsControl(src) }
+        val directed by lazy(LazyThreadSafetyMode.NONE) { holdsControl(outsideValuesAndCode(src, tags)) }
         val branches = { tag: Tag ->
+            // An element's name in an <svg> is SVG's, its <switch> among them; an attribute of Datastar's is never an engine's.
+            var svg = false
             around(tag).any { t ->
-                t.name == "template" || CONDITIONAL.containsMatchIn(t.name) ||
-                    t.attributes.any { CONDITIONAL.containsMatchIn(it.name.asciiLowercase()) }
+                svg = svg || t.name == "svg"
+                (!svg && (t.name == "template" || CONDITIONAL.containsMatchIn(t.name))) ||
+                    t.attributes.any { a ->
+                        val name = a.name.asciiLowercase()
+                        CONDITIONAL.containsMatchIn(name) && catalog.parseAttributeName(name, prefix)?.spec == null
+                    }
             }
         }
         val first = HashMap<String, Tag>()
@@ -1360,15 +1395,18 @@ public class MarkupValidator(
      * A `<meta>` policy in the head that Datastar cannot run under, or needs less of. Without
      * `data-nonce` on `<html>` the client compiles each expression with `Function`, which a
      * `script-src` (or `default-src`) without `'unsafe-eval'` blocks; with one it compiles through
-     * nonce scripts and never evaluates (csp.ts). A browser enforces every policy, so one that blocks
-     * is enough, and `'unsafe-eval'` counts only where no policy blocks. A policy in the body the
-     * browser ignores, and only a document with an `<html>` tag and an attribute of Datastar's is judged.
+     * nonce scripts and never evaluates (csp.ts), which a policy blocks unless its `script-src-elem`
+     * (or `script-src`, or `default-src`) allows the nonce. A browser enforces every policy, so one that
+     * blocks is enough, and `'unsafe-eval'` counts only where no policy blocks. A policy in the body or
+     * in a `<noscript>` the browser ignores, and only a document with an `<html>` tag and an attribute of
+     * Datastar's is judged. [around] gives the elements open around a tag.
      */
     private fun metaPolicy(
         tags: List<Tag>,
         applied: List<Tag>,
         prefix: String,
         movable: Boolean,
+        around: (Tag) -> List<Tag>,
     ): List<Issue> {
         val html = tags.firstOrNull { !it.closing && it.name == "html" } ?: return emptyList()
         if (applied.none { tag -> tag.attributes.any { catalog.parseAttributeName(it.name.asciiLowercase(), prefix)?.spec != null } }) {
@@ -1385,7 +1423,9 @@ public class MarkupValidator(
                             .attribute("http-equiv")
                             ?.value
                             ?.trim()
-                            ?.equals("content-security-policy", ignoreCase = true) == true
+                            ?.equals("content-security-policy", ignoreCase = true) == true &&
+                        // With scripting on, the browser reads a <noscript> in the head as text.
+                        around(it).none { open -> open.name == "noscript" }
                 }.mapNotNull { meta ->
                     val content = meta.attribute("content")?.takeIf { it.value != null } ?: return@mapNotNull null
                     // The first directive of a name is the one a browser keeps.
@@ -1397,14 +1437,17 @@ public class MarkupValidator(
                             .filter { it.isNotEmpty() }
                             .reversed()
                             .associate { it[0].asciiLowercase() to it.drop(1) }
-                    val sources = directives["script-src"] ?: directives["default-src"] ?: return@mapNotNull null
-                    content to sources
+                    content to directives
                 }
+        // What `Function` is checked against, and what a script element is.
+        val scripts = { directives: Map<String, List<String>> -> directives["script-src"] ?: directives["default-src"] }
+        val elements = { directives: Map<String, List<String>> -> directives["script-src-elem"] ?: scripts(directives) }
         val evaluates = { sources: List<String> -> sources.any { it.equals("'unsafe-eval'", ignoreCase = true) } }
         val nonce = html.attribute(prefix + "nonce")
         if (nonce == null) {
             val source =
-                policies.firstNotNullOfOrNull { (_, sources) ->
+                policies.firstNotNullOfOrNull { (_, directives) ->
+                    val sources = scripts(directives) ?: return@firstNotNullOfOrNull null
                     sources
                         .firstOrNull { it.length > 8 && it.startsWith("'nonce-", ignoreCase = true) && it.endsWith("'") }
                         ?.takeIf { !evaluates(sources) }
@@ -1423,8 +1466,34 @@ public class MarkupValidator(
                 ),
             )
         }
-        if (policies.isEmpty() || !policies.all { evaluates(it.second) } || nonce.value.isNullOrEmpty()) return emptyList()
-        val content = policies.first().first
+        if (nonce.value.isNullOrEmpty()) return emptyList()
+        val value = decodeEntities(nonce.value).text
+        val templated = templatedNonce(nonce.value)
+        // The script Datastar adds and removes again: a source of its nonce lets it run, as 'strict-dynamic' does
+        // for one a trusted script adds, and so does 'unsafe-inline' where no nonce, hash or 'strict-dynamic' stands
+        // beside it. A nonce a template writes is taken to be the policy's.
+        val runs = { sources: List<String>? ->
+            fun keyword(name: String) = sources!!.any { it.equals(name, ignoreCase = true) }
+            val nonces = sources.orEmpty().filter { it.startsWith("'nonce-", ignoreCase = true) }
+            sources == null || keyword("'strict-dynamic'") ||
+                nonces.any { templated || templatedNonce(it) || it.substring(7) == "$value'" } ||
+                (keyword("'unsafe-inline'") && nonces.isEmpty() && sources.none { HASH_SOURCE.matches(it) })
+        }
+        policies.firstOrNull { !runs(elements(it.second)) }?.let { (content, _) ->
+            return listOf(
+                Issue(
+                    content.valueStart,
+                    content.valueEnd,
+                    "This <meta> policy does not allow scripts by the ${prefix}nonce on <html>, so it blocks the scripts Datastar " +
+                        "compiles expressions through: every expression fails. Add 'nonce-$value' to it.",
+                    Severity.ERROR,
+                    IssueCode.MISSING_NONCE,
+                ),
+            )
+        }
+        val evaluating = policies.mapNotNull { (content, directives) -> scripts(directives)?.let { content to it } }
+        if (evaluating.isEmpty() || !evaluating.all { evaluates(it.second) }) return emptyList()
+        val content = evaluating.first().first
         val raw = content.value!!.indexOf("'unsafe-eval'", ignoreCase = true)
         return listOf(
             Issue(

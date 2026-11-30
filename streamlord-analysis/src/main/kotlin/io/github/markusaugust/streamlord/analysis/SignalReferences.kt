@@ -213,7 +213,7 @@ internal fun nearestSignal(
 internal fun unknownSignalIssues(
     refs: List<SignalReference>,
     defined: Set<String>,
-    switch: String = CHECK_SWITCH,
+    switch: String? = null,
 ): List<Issue> {
     val known = withClassProperties(defined)
     // What may hold any signal holds every read, asked once rather than for each.
@@ -335,7 +335,7 @@ private fun nested(
 private fun unknownSignalIssue(
     ref: SignalReference,
     defined: Set<String>,
-    switch: String,
+    switch: String?,
 ): Issue? {
     if (isKnownPath(ref.name, defined)) return null
     val head = ref.name.substringBefore('.')

@@ -143,11 +143,11 @@ changed. Read Breaking changes first.
   from an event other than `submit`, which stays on while the form is invalid; `show-with-hidden`,
   `data-show` beside `hidden`; `unneeded-unsafe-eval`, a `<meta>` policy with `'unsafe-eval'` beside
   `data-nonce`; and `selector-without-transition`, a `viewTransitionSelector` without
-  `useViewTransition = true` (#406). `missing-nonce` also flags a `<meta>` policy with a nonce and no
-  `data-nonce` on `<html>`, which blocks every expression (#407).
+  `useViewTransition = true` (#406). `missing-nonce` also flags a `<meta>` policy that blocks every
+  expression: one that allows scripts by nonce but not `'unsafe-eval'` with no `data-nonce` on
+  `<html>`, or one that does not allow the `data-nonce` (#407).
 - `unknown-signal` and `signal-never-declared` say a signal may come from pages outside the project,
-  and name the switch for the check that an editor gives as `ProjectIndex(switch = ...)` or
-  `ProjectSignals.switch`.
+  and name the editor's switch for the check (`ProjectIndex(switch = ...)`, `ProjectSignals.switch`).
 
 **Kotlin values in HTML and `interpolate { }`**
 - A mark is followed wherever Kotlin keeps it and judged where it lands, as core judges it: through

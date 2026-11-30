@@ -62,7 +62,8 @@ internal val TEMPLATE_SYNTAX: Regex by lazy {
  * `<%=` or `<%-`.
  */
 private val CONTROL: Regex by lazy {
-    val directives = CONSTRUCTS.directives.map { (sigil, words) -> """${Regex.escape(sigil)}(?:${words.joinToString("|")})\b""" }
+    // A directive's sigil stands first or after white space or a tag's end, not inside a word, as in `a@template.no`.
+    val directives = CONSTRUCTS.directives.map { (sigil, words) -> """(?<![^\s>])${Regex.escape(sigil)}(?:${words.joinToString("|")})\b""" }
     regex(
         (
             listOf(

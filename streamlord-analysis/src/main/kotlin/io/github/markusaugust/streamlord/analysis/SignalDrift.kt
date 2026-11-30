@@ -308,16 +308,14 @@ internal fun packageOf(
         ?.get(1)
         .orEmpty()
 
-/** What a message calls the switch that turns the signal checks off, where the host names none of its own. */
-internal const val CHECK_SWITCH: String = "the check"
-
 /**
  * Where a signal may come from that the project does not show, ending the message of a signal no
- * file declares, with the [switch] that turns the check off as the host names it.
+ * file declares, with the [switch] that turns the check off as the editor names it. Outside an
+ * editor there is no folder to open nor a switch, and the question ends it.
  */
-internal fun outsideProject(switch: String): String =
-    " Declared by pages outside this project, or patched from JSON text built elsewhere? " +
-        "Open the folder that holds both, or turn $switch off."
+internal fun outsideProject(switch: String?): String =
+    " Declared by pages outside this project, or patched from JSON text built elsewhere?" +
+        switch?.let { " Open the folder that holds both, or turn $it off." }.orEmpty()
 
 /**
  * What the drift check saw, and what it found.
@@ -355,7 +353,7 @@ public data class SignalDriftReport(
 internal fun signalDriftIn(
     own: SignalFacts,
     others: () -> Iterable<SignalFacts>,
-    switch: String = CHECK_SWITCH,
+    switch: String? = null,
 ): List<Issue> {
     if (own.classes.isEmpty() && own.lookups.isEmpty()) return emptyList()
     val facts = HashMap<String, SignalFacts>()
@@ -378,12 +376,12 @@ private const val OWN_FILE = ""
  * A class is only looked at when some file reads signals into it. A project's other classes are
  * its own business, and a request body that happens to be one is not a signal.
  */
-public fun signalDrift(facts: Map<String, SignalFacts>): SignalDriftReport = signalDrift(facts, CHECK_SWITCH)
+public fun signalDrift(facts: Map<String, SignalFacts>): SignalDriftReport = signalDrift(facts, null)
 
 /** As the public [signalDrift], its messages naming the [switch] that turns the check off. */
 internal fun signalDrift(
     facts: Map<String, SignalFacts>,
-    switch: String,
+    switch: String?,
 ): SignalDriftReport {
     val declared = facts.values.flatMapTo(LinkedHashSet()) { it.declared }
     val read = LinkedHashSet<String>()
@@ -513,8 +511,11 @@ public interface ProjectSignals {
      */
     public fun drift(): List<Issue>? = null
 
-    /** How the host names the switch that turns these checks off, where a message sends the reader to it. */
-    public val switch: String get() = CHECK_SWITCH
+    /**
+     * How the editor names the switch that turns these checks off, with its article, as `the setting x`,
+     * where a message sends the reader to it; null outside an editor.
+     */
+    public val switch: String? get() = null
 }
 
 /**
