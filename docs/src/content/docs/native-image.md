@@ -58,7 +58,7 @@ to an `--initialize-at-run-time` line, such as `io.ktor.http.content.BlockingBri
 
 ## 2. Name your serializers
 
-A native image cannot look up a serializer by reading a class at run time, so name one per class you
+A native image cannot find a serializer by reading a class at run time, so name one per class you
 read signals into:
 
 ```kotlin sample=ktor-application
@@ -130,7 +130,7 @@ ENTRYPOINT ["/app/my-service"]
 ## Check it before you ship it
 
 A broken native image builds and deploys green and fails on its first request, so start and call it
-in your pipeline first:
+in your pipeline before you push:
 
 ```bash
 docker build -t my-service .
