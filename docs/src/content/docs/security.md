@@ -12,11 +12,12 @@ extra event, escapes the scripts and JSON it writes, caps incoming signals at 1 
 as `__proto__`, before anything is sent. Values from users are covered by
 [Values from outside](/values/).
 
-What is left is this list.
+The rest is this list.
 
 ## Bounded input
 
-Answer bad input with a status, and never show a stranger your exception messages:
+Answer bad input with a status. Never show a stranger your exception messages, and never log or
+keep a request body:
 
 ```kotlin tab="Ktor" group=status label="Framework" sample=ktor-application
 install(StatusPages) {
@@ -54,7 +55,7 @@ class FluxWebConfig
 On Ktor, without the last line, an unexpected failure answers `500` with the exception's message as
 the body. On Spring the handler answers with the status and no body.
 
-Read the signals before the stream starts. Once it has started, the status is fixed.
+Read the signals before the stream starts: once it starts, the status is fixed.
 
 ## Check where you redirect
 
@@ -188,8 +189,7 @@ class CspNonceWebFilter : WebFilter {
 }
 ```
 
-On WebFlux the filter is yours to write; Streamlord's part is the one call
-`exchange.installCspNonce()`.
+On WebFlux the filter is yours; Streamlord's part is `exchange.installCspNonce()`.
 
 The default policy is strict and small. Replace it with your own as soon as you know what your page
 loads, and try it in report-only mode first, where the browser logs what it would block:

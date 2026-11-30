@@ -10,7 +10,7 @@ description: "Show that a request is on its way, keep a page up to date from sta
 ## Show that a request is running
 
 A reader who presses a button and sees nothing presses it again. `data-indicator` sets a signal
-to `true` while the button's request is running, and back to `false` when it is done:
+`true` while the button's request runs, and `false` when it is done:
 
 ```kotlin tab="kotlinx.html DSL" group=markup label="Markup style" sample=declarations
 fun FlowContent.archiveOrders() {
@@ -42,27 +42,26 @@ val archiveOrdersHtml =
 
 Three details:
 
-- The last part of the signal name starts with `_`, so the signal stays in the browser and is never
-  sent to the server.
-- The message starts `hidden`, so nobody sees it before Datastar has read the page.
-  `data-attr:hidden` then shows it while the signal is `true`.
-- The signal follows the requests of its own element only. A request sent by another button does
-  not turn it on.
+- The last part of the signal name starts with `_`, so it is never sent to the server.
+- The message starts `hidden`, not `style="display: none"`, which a strict CSP refuses, so nobody
+  sees it before Datastar has read the page. `data-attr:hidden` then shows it while the signal is
+  `true`. If a class on it sets `display`, add `.x[hidden] { display: none }`.
+- The signal follows its own element's requests only; another button's request does not turn it on.
 
-For a stream, "done" means the stream has closed.
+For a stream, "done" means closed, so in a live view an indicator on the view never goes out, and
+one on a command goes out too early: add a class to the element the view renders, which its next
+render takes off.
 
 ## A live view
 
-In a live view the server owns the state, and the page only shows it. Two kinds of request do the
-work:
+In a live view the server owns the state and the page shows it, with two kinds of request:
 
-- **The view** is one stream per page. It opens when the page loads, stays open, and sends the
-  state again every time it changes.
-- **A command** is a short request that changes the state. It answers with `204` and sends
-  nothing. The view shows the change.
+- **The view** is one stream per page. It opens with the page, stays open, and sends the state
+  again on every change.
+- **A command** is a short request that changes the state. It answers `204`, and the view shows
+  the change.
 
-This way every tab showing the page sees every change, no matter which tab made it. Here is a
-counter that any reader can raise:
+Every tab then sees every change, whichever tab made it. A counter any reader can raise:
 
 ```kotlin sample=declarations
 val tally = kotlinx.coroutines.flow.MutableStateFlow(0)
@@ -109,30 +108,28 @@ button {
 }
 ```
 
-`sendLatest` sends the state at once, and then again every time it changes. If several changes
-arrive together it sends only the newest, and it skips a send that would be the same as the last
-one. So you can render the whole region every time, and Datastar works out what changed.
+`sendLatest` sends the state at once and again on every change. Of changes that arrive together it
+sends only the newest, and it skips a send identical to the last. So render the whole region every
+time, and Datastar works out what changed.
 
 Four rules keep the view working:
 
 - **Patch inside the element that opens the stream.** `#view` carries `data-init`, and the patch
-  goes into it with `INNER`. If you patched `#view` itself, a patch without its `data-init` would close the stream, and a
-  `replace` would run `data-init` again on every patch and reconnect over and over.
-- **Use `requestCancellation = CLEANUP`.** Then the stream closes when its element leaves the
-  page.
-- **Let only the view change its region.** Commands answer `204` and leave the page alone.
-- **Send the whole state, not the change.** A reader whose connection dropped then gets the whole
-  region back when it reconnects. Passing the `last-event-id` header as `resumeFrom` lets a
-  reconnect to an unchanged state send nothing at all.
+  goes into it with `INNER`. Patching `#view` itself, a patch without its `data-init` would close
+  the stream, and a `replace` would rerun `data-init` and reconnect on every patch.
+- **Use `requestCancellation = CLEANUP`.** The stream then closes when its element leaves.
+- **Let only the view change its region.** Commands answer `204` and leave the page alone: the view
+  skips a render identical to its last, so their change would stay.
+- **Send the whole state, not the change.** A reconnecting reader then gets the whole region back,
+  and passing the `last-event-id` header as `resumeFrom` sends nothing for an unchanged state.
 
-Each open stream holds one connection. Over HTTP/1.1 a browser allows only six per site, across
-all its tabs, so serve over HTTP/2 or keep to one stream per page.
+Each open stream holds a connection, and over HTTP/1.1 a browser allows six per site across all its
+tabs: serve over HTTP/2 or keep to one stream per page.
 
 ## Keep the address bar in step
 
-When the server owns a search or a filter, it also owns the URL that names it. One route can
-answer two ways: a normal request, from a bookmark or a reload, gets the whole page, and a Datastar
-request gets the new results and the new URL:
+A server that owns a search also owns its URL. One route answers two ways: a normal request, from
+a bookmark or a reload, gets the whole page, and a Datastar request the new results and URL:
 
 ```kotlin sample=declarations
 fun searchUrl(query: String): String =
@@ -173,10 +170,10 @@ input {
 }
 ```
 
-`replaceUrl` changes the URL without adding to the history, so typing does not fill the Back
-button. Use `pushUrl` instead for a step the reader should be able to go back from. After
-`pushUrl`, the Back button changes the URL without reloading the page, so ask the server for the
-page the URL names:
+`replaceUrl` leaves the history alone, so typing does not fill the Back button. Use `pushUrl` for a
+step the reader may go back from. Back then changes the URL without a reload, so ask the server for
+the page the URL names. Answer without pushing the URL again, and patch all it names, the search
+box too:
 
 ```kotlin sample=html
 div {
@@ -184,4 +181,4 @@ div {
 }
 ```
 
-The [live demo](/live/) runs a live view you can try.
+The [live demo](/live/) runs one you can try.

@@ -48,6 +48,9 @@ import kotlin.reflect.jvm.kotlinFunction
  * codecs ignore it, where Jackson 2's own default refuses it. And nothing may follow the JSON
  * value.
  *
+ * Jackson coerces where kotlinx refuses: `"NaN"` and `"Infinity"` reach a `Double`, so check
+ * `isFinite()`, `3.7` reaches an `Int` as `3`, and `5` a `String` as `"5"`.
+ *
  * The codec reads through a copy of the mapper, made once, so the mapper you hand it is never
  * changed. A mapper of a subclass that does not override `copy()` cannot be used.
  *

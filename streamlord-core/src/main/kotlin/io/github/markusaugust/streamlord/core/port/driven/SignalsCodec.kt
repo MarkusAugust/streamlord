@@ -51,6 +51,11 @@ public inline fun <reified T : Any> SignalsCodec.decode(json: String): T = decod
  *
  * The codec decides the names: `@SerialName` with kotlinx.serialization, `@JsonProperty` with
  * Jackson. The built-in codec encodes maps, lists and primitives, and throws for a data class.
+ * A field the codec leaves out declares nothing, as one at its default does with kotlinx's
+ * `encodeDefaults = false` or Jackson's `NON_DEFAULT`.
+ *
+ * Pass the value to `dataSignals` whole. As the value of a pair, `"form" to ...`, its fields nest
+ * under `form`, where `readSignalsOr` of the same class does not look.
  */
 public fun SignalsCodec.toJsonValue(
     value: Any?,
