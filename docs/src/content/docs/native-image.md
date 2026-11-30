@@ -48,9 +48,10 @@ graalvmNative {
 
 The build arguments are Ktor's sample,
 [ktor-samples/graalvm](https://github.com/ktorio/ktor-samples/tree/main/graalvm), less its logback
-line until you use logback, plus `kotlinx.io` in place of two of its classes and two lines Ktor
-3.6.1 needs. Take the list whole, as this site's service does. If a build fails on
-`kotlinx.coroutines` classes "unintentionally initialized at build time", add
+line until you use logback, plus `kotlinx.io` in place of two of its classes,
+`-H:+UnlockExperimentalVMOptions` for the `-H:` options, and one line Ktor 3.6.1 needs. Take the
+list whole, as this site's service does. If a build fails on `kotlinx.coroutines` classes
+"unintentionally initialized at build time", add
 `--trace-class-initialization=kotlinx.coroutines.Dispatchers` and move the `io.ktor` class it names
 to an `--initialize-at-run-time` line, such as `io.ktor.http.content.BlockingBridgeKt` for
 `respondOutputStream`.
@@ -68,8 +69,8 @@ install(StreamlordPlugin) {
 }
 ```
 
-Add `requireNamedSerializers = true`, and a class you forgot fails by name in your tests, not on the
-first request in production:
+Add `requireNamedSerializers = true`, and a class you forgot fails by name in your tests, not in
+production:
 
 ```kotlin sample=none
 KotlinxSignalsCodec(
@@ -129,7 +130,7 @@ ENTRYPOINT ["/app/my-service"]
 ## Check it before you ship it
 
 A broken native image builds and deploys green and fails on its first request, so start and call it
-in your pipeline before the push:
+in your pipeline first:
 
 ```bash
 docker build -t my-service .
