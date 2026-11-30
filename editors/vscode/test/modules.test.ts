@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { MockDocument } from "./vscode-mock.ts";
-import { complete, diagnose, hover, signalsOf } from "../src/analysis.ts";
+import { diagnose, hover, signalsOf } from "../src/analysis.ts";
 import { StreamlordCompletionProvider } from "../src/completion.ts";
 import { StreamlordHoverProvider } from "../src/hover.ts";
 import { placesIn } from "../src/signalIndex.ts";

@@ -9,7 +9,7 @@ import { SERVICE } from "../config"
 import { fence } from "../fences"
 import feed13 from "../generated/feed-13.sse?raw"
 import { FAVICON } from "../icon"
-import { NAVIGATION } from "../navigation"
+import { href, NAVIGATION } from "../navigation"
 import {
   CLAIM,
   CORPUS_CASES,
@@ -61,7 +61,7 @@ const MISTAKES = [
     lang: "html",
     what: "Datastar waits for an event named `submit.prevent`, which never comes. The form posts the old way and the page reloads.",
     caught: "Your editor, and CI",
-    href: "/editors/",
+    href: href("editors"),
   },
   {
     title: "A patch with nowhere to go",
@@ -77,7 +77,7 @@ const MISTAKES = [
     lang: "kotlin",
     what: "Written by hand without a flush, the event waits in a buffer, on an open stream for minutes. Streamlord flushes every event.",
     caught: "The SDK, on every event",
-    href: "/introduction/",
+    href: href("introduction"),
   },
 ]
 
@@ -253,7 +253,7 @@ const TOOLS = [
           <div class="hero__actions">
             <!-- Linked only now that the service it talks to exists outside this machine. -->
             <a class="lt-button" href="/live/">See it run</a>
-            <a class="lt-button" data-variant="secondary" href="/editors/">The editors</a>
+            <a class="lt-button" data-variant="secondary" href={href("editors")}>The editors</a>
             <a class="lt-button" data-variant="ghost" href="/first-stream/">Your first stream</a>
           </div>
         </div>
@@ -641,7 +641,7 @@ const TOOLS = [
             <ul class="lt-list" data-variant="plain">
               {section.pages.map((page) => (
                 <li>
-                  <a class="lt-link" href={`/${page.slug}/`}>
+                  <a class="lt-link" href={href(page.slug)}>
                     {page.title}
                   </a>
                 </li>

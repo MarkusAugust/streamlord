@@ -777,7 +777,6 @@ public final class io/github/markusaugust/streamlord/analysis/ProjectIndex {
 	public final fun reads (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)Ljava/util/List;
 	public final fun remove (Ljava/lang/String;)Z
 	public final fun selectors ()Lio/github/markusaugust/streamlord/analysis/Selectors;
-	public final fun selectorsOf (Ljava/lang/String;)Lio/github/markusaugust/streamlord/analysis/Selectors;
 	public final fun signals ()Ljava/util/Set;
 	public final fun signalsFor (Ljava/lang/String;)Lio/github/markusaugust/streamlord/analysis/ProjectSignals;
 	public final fun signalsOf (Ljava/lang/String;)Ljava/util/Set;

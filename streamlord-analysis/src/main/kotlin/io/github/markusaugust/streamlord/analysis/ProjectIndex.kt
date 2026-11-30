@@ -229,9 +229,6 @@ public class ProjectIndex(
         return found
     }
 
-    /** The ids and classes the file at [path] declares. */
-    public fun selectorsOf(path: String): Selectors = entries[path]?.selectors ?: Selectors.EMPTY
-
     /**
      * What the project knows about the signals of the file at [path], for [projectSignalIssues]: what every
      * file defines, what the file itself says where it has been put in, and what every other file says.

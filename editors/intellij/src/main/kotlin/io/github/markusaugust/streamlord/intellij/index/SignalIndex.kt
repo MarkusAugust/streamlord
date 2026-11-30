@@ -102,8 +102,6 @@ class SignalIndex(
     /** The names declared in one file, from its current text. */
     fun forFile(file: PsiFile): Set<String> = ask(file) { key -> signalsOf(key) } ?: emptySet()
 
-    fun selectorsForFile(file: PsiFile): Selectors = ask(file) { key -> selectorsOf(key) } ?: Selectors.EMPTY
-
     /** Where [file] defines signals, from its current text. */
     fun declarationsIn(file: PsiFile): List<SignalDeclaration> = ask(file) { key -> declarations(key) { file.text } } ?: emptyList()
 

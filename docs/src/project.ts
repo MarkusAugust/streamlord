@@ -35,9 +35,6 @@ export const DATASTAR_VERSION = catalogVersion()
 /** The Ktor the SDK is built and tested on, from the version catalog. */
 export const KTOR_VERSION = catalogEntry("ktor")
 
-/** The Spring Framework the SDK is built and tested on, from the version catalog. */
-export const SPRING_VERSION = catalogEntry("spring")
-
 /**
  * How many scenarios the core's signal merge is held to the Datastar client's own `mergePatch`
  * on: one entry each in the differential fixture the core's tests replay.

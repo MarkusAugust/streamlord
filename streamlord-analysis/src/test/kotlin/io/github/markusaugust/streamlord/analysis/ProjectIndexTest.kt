@@ -63,12 +63,10 @@ class ProjectIndexTest {
     }
 
     @Test
-    fun `knows the ids and classes of every file, and of one`() {
+    fun `knows the ids and classes of every file`() {
         html("a.html", """<div id="cart" class="wide tall"></div>""")
         html("b.html", """<p id="total"></p>""")
         assertEquals(Selectors(setOf("cart", "total"), setOf("wide", "tall")), index.selectors())
-        assertEquals(Selectors(setOf("total"), emptySet()), index.selectorsOf("b.html"))
-        assertEquals(Selectors.EMPTY, index.selectorsOf("c.html"))
     }
 
     @Test
