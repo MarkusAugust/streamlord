@@ -42,15 +42,14 @@ graalvmNative {
 }
 ```
 
-The list is Ktor's sample,
-[ktor-samples/graalvm](https://github.com/ktorio/ktor-samples/tree/main/graalvm), less its logback
-line until you use logback and its `kotlinx.serialization` lines. GraalVM 25 bakes in only named
-classes' objects, so the list names `org.slf4j` and `kotlinx.io` whole and starts CIO's `PipelineKt`
-at run time. Take it whole, as this site does. If a build fails on `kotlinx.coroutines` classes
-"unintentionally initialized at build time", add
-`--trace-class-initialization=kotlinx.coroutines.Dispatchers` and move the `io.ktor` class it names
-to an `--initialize-at-run-time` line, such as `io.ktor.http.content.BlockingBridgeKt` for
-`respondOutputStream`.
+The build arguments are Ktor's sample,
+[ktor-samples/graalvm](https://github.com/ktorio/ktor-samples/tree/main/graalvm), less its
+`kotlinx.serialization` lines and, until you use logback, its logback line (with a `logback.xml`,
+name `org.xml.sax` too). They add `kotlinx.io`, the unlock for `-H:` and two run-time lines for Ktor
+3.6.1. GraalVM 22 and newer keep only named classes' objects, hence `org.slf4j` whole. Take it
+whole. If `kotlinx.coroutines` classes are "unintentionally initialized at build time", run with
+`--trace-class-initialization=kotlinx.coroutines.Dispatchers` and start the `io.ktor` class it names
+at run time, as `io.ktor.http.content.BlockingBridgeKt` for `respondOutputStream`.
 
 ## 2. Name your serializers
 
@@ -87,7 +86,7 @@ you read with `readSignals`.
 
 ## 3. Resources you read by name
 
-A file you load with `getResourceAsStream` is left out of the image, because only a string names
+A file you load with `getResourceAsStream` is left out, because only a string names
 it. List it in `src/main/resources/META-INF/native-image/resource-config.json`:
 
 ```json
@@ -113,7 +112,7 @@ buildArgs.add("-H:+StaticExecutableWithDynamicLibC")
 buildArgs.add("--static-nolibc")
 ```
 
-Check the flag name for your GraalVM; then the image runs on distroless:
+Check the flag for your GraalVM; then the image runs on distroless:
 
 ```dockerfile
 FROM gcr.io/distroless/base-debian13:nonroot

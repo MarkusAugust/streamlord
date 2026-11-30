@@ -71,11 +71,10 @@ graalvmNative {
              * ch.qos.logback is in the sample and not here, because this service has no logging
              * backend. Add it with the dependency, not before.
              *
-             * Where this list leaves the sample, GraalVM for JDK 22 and newer is why: they allow
-             * an object in the image heap only when its class is named for build-time
-             * initialization (the strict image heap, GR-48612 in GraalVM's changelog), where 21
-             * let the classes it reached ride along. Each line below that differs says what 25
-             * asked for. The list builds on 21 and on 25.
+             * GraalVM for JDK 22 and newer allow an object in the image heap only when its class
+             * is named for build-time initialization (the strict image heap, GR-48612 in GraalVM's
+             * changelog), where 21 let the classes it reached ride along. The lines below that
+             * say what 25 asked for are why. The list builds on 21 and on 25.
              *
              * checkDocBuildArgs, below, holds the native-image page to this list.
              */
