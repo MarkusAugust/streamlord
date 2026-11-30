@@ -33,13 +33,13 @@ class ExpressionGuardResiduesTest {
     @Test
     fun `an empty array slot and a sign set apart are refused with how to write them`() {
         val slot = "has a dangling ',' with nothing to apply it to"
-        val sign = "which needs something on its left; a negative number is written against its sign, `-1`"
+        val sign = "which needs something on its left; a signed number is written against its sign,"
         for ((written, reason) in listOf(
             "[, 1]" to "$slot; an empty array slot is written `[undefined, 1]`",
             "[1, , 2]" to "$slot; an empty array slot is written `[undefined, 1]`",
             "f(, 1)" to slot,
-            "- 1" to "starts with '-', $sign",
-            "+ 1" to "starts with '+', $sign",
+            "- 1" to "starts with '-', $sign `-1`",
+            "+ 1" to "starts with '+', $sign `+1`",
         )) {
             val message = assertFailsWith<InterpolatedExpressionException>(written) { ExpressionGuard.check(written) }.message
             assertEquals("Datastar expression \"$written\" $reason.", message?.substringBefore(" This is what"))

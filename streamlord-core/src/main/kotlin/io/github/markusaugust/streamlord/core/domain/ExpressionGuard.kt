@@ -294,7 +294,7 @@ public object ExpressionGuard {
         if (LEADING_BINARY.containsMatchIn(t)) {
             throw InterpolatedExpressionException(
                 expression,
-                "starts with '${t[0]}', which needs something on its left; a negative number is written against its sign, `-1`",
+                "starts with '${t[0]}', which needs something on its left; a signed number is written against its sign, `${t[0]}1`",
                 attribute,
             )
         }
