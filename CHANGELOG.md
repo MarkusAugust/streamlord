@@ -94,6 +94,11 @@ refuses a repeated attribute, and the analysis API changed. Read Breaking change
 - Docs: [Security](https://streamlord.sobernetics.no/security/#csp) says that a nonce does not make
   an expression or a patched script safe, that a page without one needs `'unsafe-eval'`, which
   Trusted Types policy to keep, and that the aliased bundle reads `data-star-nonce`.
+- Docs: the build arguments on [Build a native image](https://streamlord.sobernetics.no/native-image/)
+  build on GraalVM 25 as on 21. GraalVM 22 and newer keep an object in the image only when its class
+  is named for build-time initialization, and 25 asked for slf4j's helpers, `Json.Default` and the
+  `CoroutineName` of CIO's pipeline. The list names `org.slf4j` whole, drops Ktor's four
+  `kotlinx.serialization` lines, and starts `io.ktor.server.cio.PipelineKt` at run time (#410).
 
 ### The analysis
 

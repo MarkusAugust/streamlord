@@ -28,29 +28,25 @@ graalvmNative {
 
             buildArgs.addAll(
                 "--initialize-at-build-time=io.ktor,kotlin",
-                "--initialize-at-build-time=org.slf4j.LoggerFactory",
-                "--initialize-at-build-time=org.slf4j.helpers.Reporter",
+                "--initialize-at-build-time=org.slf4j",
                 "--initialize-at-build-time=kotlinx.io",
-                "--initialize-at-build-time=kotlinx.serialization.json.Json",
-                "--initialize-at-build-time=kotlinx.serialization.json.JsonImpl",
-                "--initialize-at-build-time=kotlinx.serialization.json.ClassDiscriminatorMode",
-                "--initialize-at-build-time=kotlinx.serialization.modules.SerializersModuleKt",
                 "-H:+UnlockExperimentalVMOptions",
                 "-H:+InstallExitHandlers",
                 "-H:+ReportUnsupportedElementsAtRuntime",
                 "-H:+ReportExceptionStackTraces",
                 "--initialize-at-run-time=io.ktor.utils.io.jvm.javaio.ReadingKt",
+                "--initialize-at-run-time=io.ktor.server.cio.PipelineKt",
             )
         }
     }
 }
 ```
 
-The build arguments are Ktor's sample,
+The list is Ktor's sample,
 [ktor-samples/graalvm](https://github.com/ktorio/ktor-samples/tree/main/graalvm), less its logback
-line until you use logback, plus `kotlinx.io` in place of two of its classes,
-`-H:+UnlockExperimentalVMOptions` for the `-H:` options, and one line Ktor 3.6.1 needs. Take the
-list whole, as this site's service does. If a build fails on `kotlinx.coroutines` classes
+line until you use logback and its `kotlinx.serialization` lines. GraalVM 25 bakes in only named
+classes' objects, so the list names `org.slf4j` and `kotlinx.io` whole and starts CIO's `PipelineKt`
+at run time. Take it whole, as this site does. If a build fails on `kotlinx.coroutines` classes
 "unintentionally initialized at build time", add
 `--trace-class-initialization=kotlinx.coroutines.Dispatchers` and move the `io.ktor` class it names
 to an `--initialize-at-run-time` line, such as `io.ktor.http.content.BlockingBridgeKt` for
