@@ -57,8 +57,8 @@ This works for WebMVC and for WebFlux.
 ### What each line is
 
 - **`streamlord-ktor` or `streamlord-spring`** is the adapter; you need exactly one.
-- **`streamlord-html`** lets you write HTML in Kotlin with the kotlinx.html DSL. If you write HTML
-  as strings or with a template engine, leave it out.
+- **`streamlord-html`** lets you write HTML in Kotlin with the kotlinx.html DSL. Leave it out for
+  strings or templates.
 
 ## 2. Add Datastar to your page
 
@@ -75,8 +75,8 @@ Next: [send your first stream](/first-stream/).
 ## Later, if you need it
 
 **Reading values into a data class.** Datastar sends the page's values, its signals, to your
-server. One at a time they need no extra module; to read them into a data class of your own, add
-the module for the JSON library you already use:
+server. To read them into a data class of your own, rather than one at a time,
+add the module for the JSON library you already use:
 
 | You already use | Add |
 |---|---|
@@ -88,10 +88,10 @@ the module for the JSON library you already use:
 `dataPersist`. It does not include Pro: the helpers do nothing until you load the Pro
 script you bought a licence for.
 
-**Ktor 3.0 on Netty, Tomcat or Jetty.** Those Ktor 3.0 brings have known vulnerabilities. Move
-to Ktor 3.6, or raise Netty to 4.1.141.Final and Tomcat to the newest 10.1 in your build; Jetty 11
-has no fixed release.
+**Ktor 3.0 on Netty, Tomcat or Jetty.** The engine versions Ktor 3.0 brings have known vulnerabilities.
+Move to Ktor 3.6. On Netty or Tomcat you may instead raise Netty to 4.1.141.Final or Tomcat to the
+newest 10.1; Jetty 11 has no fixed release.
 
 **Versions.** Kotlin 2.2 or newer, JDK 17 or newer, Ktor 3.0 or newer, Spring Boot 4. Spring Boot 3
 is not supported. Under `io.spring.dependency-management`, Boot's Jackson wins; raise it with
-Boot's `jackson-bom.version`, not a Jackson `platform(...)`.
+Boot's `jackson-bom.version` (`jackson-2-bom.version` for Jackson 2), not a Jackson `platform(...)`.

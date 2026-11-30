@@ -4,7 +4,7 @@ description: "Three ways to write the HTML you send: the kotlinx.html DSL, a str
 ---
 
 Every Streamlord call that takes HTML takes a string, and `patchElements` also takes a DSL block.
-Here is the same line in each:
+The same line in each:
 
 ```kotlin tab="kotlinx.html DSL" group=markup label="Markup style" sample=stream
 patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
@@ -39,7 +39,7 @@ alike.
 - **A template** suits HTML that someone who does not write Kotlin edits, or a project that
   already has templates.
 
-You can mix them.
+Most projects mix them: templates for whole pages, the DSL for the pieces a stream sends.
 
 ## The kotlinx.html DSL
 
@@ -145,11 +145,11 @@ fun counter(count: Int): String =
     """.trimIndent()
 ```
 
-`$$count` is the Kotlin value the counter starts at. A plain `"..."` string would
-have filled in `$count` itself, which is [the $ trap](/values/#the-dollar-trap). `@Language("HTML")` makes
+`$$count` is the Kotlin value the counter starts at. A plain `"..."` string fills in
+`$count` itself, which is [the $ trap](/values/#the-dollar-trap). `@Language("HTML")` makes
 IntelliJ highlight and complete the string as HTML.
 
-A user's value, such as a name, must not go into HTML as it is. Write the string in
+A user's value must not go into HTML as it is. Write the string in
 `interpolate { }` with `+` before the value:
 
 ```kotlin sample=declarations
@@ -198,7 +198,7 @@ Datastar touches only its own attributes, so your custom elements and scripts ca
 page:
 
 - **Talk through attributes and events.** Pass values in with `data-attr`, and send them back as
-  an event that a `data-on` attribute reads:
+  an event a `data-on` attribute reads:
 
   ```html
   <color-picker data-attr:value="$color"
@@ -208,14 +208,14 @@ page:
   List `value` in the element's `observedAttributes` to get it in `attributeChangedCallback`, and
   dispatch the event on the element or with `bubbles: true`.
 
-- **Protect what the widget builds.** A patch makes an element match the new HTML, removing what
-  a widget added inside it. Render `data-ignore-morph` on it every time, and Datastar leaves it
-  whole, attributes and content; change the widget through the signals it reads with `data-attr`.
-  To keep one attribute the browser set, such as `open`, render `data-preserve-attr` every
-  time; on `class` it freezes the whole list. A morph keeps an element's listeners and
-  `ElementPatchMode.REPLACE` drops them, so a script listens on an element no patch replaces, or on
-  `window`.
+- **Protect what the widget builds.** A patch removes what a widget added inside its element; render
+  `data-ignore-morph` on it every time to keep it whole, attributes and content; change the widget through the signals it reads with `data-attr`.
+  A morph keeps an element's listeners and `ElementPatchMode.REPLACE` drops them, so listen on an
+  element no patch replaces, or on `window`.
 
-- **Take ids from your data.** Patches match by id: counter ids make typed text jump rows, and a
+- **Keep what the browser set.** For one attribute, such as `open`, render `data-preserve-attr`
+  every time; on `class` it freezes the whole list.
+
+- **Take ids from your data.** Patches match by id: ids from a running count make typed text jump rows, and a
   changed top-level id only logs `PatchElementsNoTargetsFound`. Ids below the top level need to be
   unique only within the patch.

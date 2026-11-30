@@ -47,7 +47,7 @@ In some places the browser does not show a value, it runs it. Escaping cannot he
 | Element text, a quoted ordinary attribute such as `title`, a `<textarea>` | Escapes it |
 | A Datastar attribute that is not an expression: `data-nonce`, `data-preserve-attr`, `data-ignore`, `data-ignore-morph` | Escapes it |
 | A link such as `href` or `src`, or a `<meta>` refresh URL | Escapes it, and throws unless the link is relative or starts with `http`, `https`, `mailto` or `tel` |
-| A link that loads code: `src` of `<script>`, `<iframe>`, `<embed>`; `href` of `<link>`, `<base>`; `data` of `<object>` | Throws, unless the markup before it fixes the host, such as `/js/` or `https://cdn.example/`; a lone `/` does not |
+| A link that loads code: `src` of `<script>`, `<iframe>`, `<embed>`; `href` of `<link>`, `<base>`, SVG `<script>`; `data` of `<object>` | Throws, unless the markup before it fixes the host, such as `/js/` or `https://cdn.example/`; a lone `/` does not |
 | `style`, or a Datastar attribute that runs an expression or names a signal, such as `data-text` or `data-bind` | Throws, unless it is a number (or a boolean, in a Datastar attribute) |
 | `onclick` and other event handlers, `srcdoc`, `<script>`, `<style>`, a tag or attribute name, a value in an attribute without quotes | Throws |
 

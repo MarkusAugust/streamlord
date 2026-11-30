@@ -34,10 +34,11 @@ should show with `200` and `Cache-Control: no-store`. Choose with `retry`:
 | `always` | anything except `204` or a redirect, a normal end included |
 | `never` | nothing |
 
-It waits 1 second, doubling up to 30, and gives up after 10 retries counted over the action's whole
-life, even when reconnects between worked. A `data-indicator` stays on through them all, about 3
-minutes, until Datastar gives up with `retries-failed`. A stream meant to outlive many cuts needs a
-higher count:
+It waits 1 second, doubling up to 30 seconds, and gives up after 10 retries over the action's whole
+life, even when reconnects in between worked. A `data-indicator` stays on through them all, about 3
+minutes, until Datastar gives up with `retries-failed`; a `data-on:datastar-fetch` listener hears
+every element's requests, so check `evt.detail.el === el`. A stream meant to outlive dropped connections or deploys needs
+more:
 
 ```kotlin sample=html
 div {
@@ -78,8 +79,8 @@ On Spring, read the same header from the request.
 
 ## Heartbeats
 
-A proxy closes a connection that stays quiet too long. So a quiet stream gets a keep-alive comment
-after 5 seconds, then after every 30 seconds with nothing sent. Datastar ignores it; the proxy sees
+A proxy closes a connection that stays quiet too long, so a quiet stream gets a keep-alive comment
+after 5 seconds, then every 30 seconds with nothing sent. Datastar ignores it; the proxy sees
 traffic. Set the interval below your proxy's timeout:
 
 ```kotlin tab="Ktor" group=heartbeat label="Framework" sample=ktor-application
@@ -96,14 +97,14 @@ On WebFlux, add the keep-alive yourself, as [Spring](/spring/#webflux) shows.
 
 ## Check the proxy
 
-Open the stream from outside, as a reader would:
+Open the stream from outside:
 
 ```text
 curl -N https://your.site/feed
 ```
 
-Events should print one at a time; if nothing prints until the end, a proxy is holding them back.
-Streamlord sends `X-Accel-Buffering: no` for nginx; in your own nginx configuration that is
+Events should print one at a time; if they all arrive at the end, a proxy holds them back.
+Streamlord sends `X-Accel-Buffering: no` for nginx; in your nginx configuration that is
 `proxy_buffering off;`. Set the proxy's read timeout above your heartbeat.
 
 ## Compression
@@ -128,11 +129,11 @@ else can choose.
 ## Deploys and connections
 
 A deploy cuts every open stream, shutdown hook or not, and Datastar brings every reader back to the
-new instance together, 1 second later. Each deploy uses one of the action's retries, so set
+new instance together, after the wait above. Each deploy uses one of the action's retries, so set
 `retryMaxCount` above the deploys a page may live through.
 
-Over HTTP/1.1 a browser opens at most six connections to one site, across all its tabs, and each
-open stream holds one. Serve over HTTP/2, or keep to one or two streams per page.
+Each open stream holds one of the six HTTP/1.1 connections a browser opens to a site, across all
+its tabs: serve over HTTP/2, or keep to one or two streams per page.
 
 On Spring WebMVC each open stream also holds a thread: see [Spring](/spring/#keep-a-stream-open).
 
@@ -182,7 +183,7 @@ check; check inside your flow.
 ## Cache a one-off answer
 
 A stream is never cached, but one `text/html` answer from `respondElements` or `datastarElements`
-can be: a page of a table, say, which stays the same until your data changes. The first answer
+can be: a page of a table, which stays the same until your data changes. The first answer
 carries a version, the ETag, and tells the browser to ask before reusing it:
 
 ```text
@@ -192,8 +193,8 @@ ETag: "v42-2"
 ```
 
 Next time the browser sends that version, and if nothing changed the server answers
-`304 Not Modified` with no body. Here `orders.version(page)` is cheap and changes with any row
-added, changed or deleted, the user and your code, and `orders.page(page)` is the expensive read:
+`304 Not Modified` with no body. Here `orders.version(page)` is cheap and changes whenever anyone
+adds, changes or deletes a row, and `orders.page(page)` is the expensive read:
 
 ```kotlin tab="Ktor" group=etag label="Framework" sample=declarations
 import io.ktor.http.HttpHeaders
@@ -274,10 +275,10 @@ class OrderFluxController(
 ```
 
 Set `Cache-Control` before the check, so the `304` carries it too. Ktor refuses a version with a
-space or a quote, and throws on a malformed `If-None-Match`, hence `runCatching`. Spring's
-`ShallowEtagHeaderFilter` and Ktor's `ConditionalHeaders` build the table on every request, and a
-Ktor `CachingHeaders` rule misses the `304` when keyed on the content type, and reaches the streams
-when app-wide.
+space or a quote, and throws on a malformed `If-None-Match`, hence `runCatching`. Do not use
+Spring's `ShallowEtagHeaderFilter` or Ktor's `ConditionalHeaders` here: they build the table on
+every request. A Ktor `CachingHeaders` rule keyed on the content type misses the `304`, and an
+app-wide one reaches the streams.
 
 A `@get` puts the page's signals in its URL, and the browser caches by URL, so send only the
 signals the answer depends on:
@@ -318,5 +319,5 @@ fun ordersSignalsHtml(page: Int): String =
 <div hidden data-page="{{ page }}" data-init="$orders.page = Number(el.dataset.page); el.remove()"></div>
 ```
 
-Not `data-signals`: an attribute whose value has not changed does not run again when the page is
-updated in place.
+Not `data-signals`: an attribute whose value has not changed does not run again on a
+patch.

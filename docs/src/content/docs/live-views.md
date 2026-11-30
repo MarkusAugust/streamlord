@@ -46,11 +46,7 @@ Three details:
 - The message starts `hidden`, not `style="display: none"`, which a strict CSP refuses, so nobody
   sees it before Datastar has read the page. `data-attr:hidden` then shows it while the signal is
   `true`. If a class on it sets `display`, add `.x[hidden] { display: none }`.
-- The signal follows its own element's requests only; another button's request does not turn it on.
-
-For a stream, "done" means closed, so in a live view an indicator on the view never goes out, and
-one on a command goes out too early: add a class to the element the view renders, which its next
-render takes off.
+- The signal follows only its own element's requests.
 
 ## A live view
 
@@ -108,20 +104,24 @@ button {
 }
 ```
 
-`sendLatest` sends the state at once and again on every change. Of changes that arrive together it
-sends only the newest, and it skips a send identical to the last. So render the whole region every
+`sendLatest` sends the state at once and on every change, but only the newest of several that
+arrive together, and never one identical to the last. So render the whole region every
 time, and Datastar works out what changed.
 
 Four rules keep the view working:
 
 - **Patch inside the element that opens the stream.** `#view` carries `data-init`, and the patch
-  goes into it with `INNER`. Patching `#view` itself, a patch without its `data-init` would close
-  the stream, and a `replace` would rerun `data-init` and reconnect on every patch.
+  goes into it with `INNER`. A patch of `#view` itself without its `data-init` would close the
+  stream, and a `replace` would rerun `data-init`, reconnecting on every patch.
 - **Use `requestCancellation = CLEANUP`.** The stream then closes when its element leaves.
 - **Let only the view change its region.** Commands answer `204` and leave the page alone: the view
   skips a render identical to its last, so their change would stay.
 - **Send the whole state, not the change.** A reconnecting reader then gets the whole region back,
   and passing the `last-event-id` header as `resumeFrom` sends nothing for an unchanged state.
+
+An indicator on the view never goes out, and one on a command goes out before the
+change arrives. Add a class to an element the view renders as the command goes, and the change's
+render takes it off; where a command can change nothing, give it a `data-indicator` instead.
 
 Each open stream holds a connection, and over HTTP/1.1 a browser allows six per site across all its
 tabs: serve over HTTP/2 or keep to one stream per page.

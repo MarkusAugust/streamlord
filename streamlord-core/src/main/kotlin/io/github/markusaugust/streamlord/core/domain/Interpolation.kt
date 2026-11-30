@@ -290,12 +290,12 @@ public class UnsafeInterpolationException private constructor(
  * they contain. An event handler (`on*`) and `srcdoc` are refused like a script body. `style`
  * takes a number only. A URL attribute (`href`, `src`, `action`, `formaction`, `xlink:href`,
  * `poster`, `data`, `cite`, `background`, `ping` and `manifest`, and `values`, `to` and `from` on
- * SVG's animation elements) must come out, values and all, as a relative URL
- * or an `http`, `https`, `mailto` or `tel` one: `href="/heads/%s"` takes anything, and
- * `href="%s%s"` cannot be made into `javascript:` across its two placeholders. A URL the browser loads
- * and runs, a script's `src`, a `<link>`'s `href` and the like, must have its host fixed by the
- * markup before the placeholder, as in `src="/js/%s"`. The URL a `<meta>` refresh reads from its
- * `content` is held to the same schemes.
+ * SVG's animation elements) must come out, values and all, as a relative URL or an `http`,
+ * `https`, `mailto` or `tel` one: `href="/heads/%s"` takes anything, and `href="%s%s"` cannot be
+ * made into `javascript:` across its two placeholders. A URL the browser loads and runs, a
+ * script's `src`, a `<link>`'s `href` and the like, must have its host fixed by the markup before
+ * the placeholder, as in `src="/js/%s"`. The URL a `<meta>` refresh reads from its `content` is
+ * held to the same schemes.
  *
  * A [Trusted] value is not judged, and is read as the markup it is: the other values are judged
  * where its text puts them, a tag or attribute name among it, and in a URL it counts as the

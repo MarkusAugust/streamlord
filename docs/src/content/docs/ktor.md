@@ -70,13 +70,12 @@ Where the failure happens decides what the reader gets:
   | `SignalsMediaTypeException` | `415` |
 
   [Security checklist](/security/#bounded-input) has the `StatusPages` block.
-- **Inside the block**, the events already sent stay sent, and the connection is cut. Datastar's
-  client then asks again, at most ten times in the life of the action, running your handler each
-  time. So catch what you can inside the block, and send the page a message instead; catch inside
+- **Inside the block**, the events already sent stay sent, and the connection is cut. Datastar then
+  retries, at most ten times per action, running your handler each time. So catch what you can inside the block, and send the page a message instead; catch inside
   your own `respondBytesWriter` too, since on Tomcat and Jetty its failure ends the body as if
   finished. On Tomcat with `discardFacades = false`, and on Tomcat or Jetty in a native image
   without reflection metadata for them, Streamlord cannot cut the connection, so the stream ends as
-  if finished and is not retried. Another engine ends the stream its own way.
+  if finished and is not retried. An engine Streamlord does not know ends the stream its own way.
 
 ## Keep a stream open
 

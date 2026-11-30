@@ -18,7 +18,7 @@ The same check also runs as a test, so CI catches what nobody's editor saw.
 
 - **VS Code** 1.105 or newer: open Extensions, search for `Streamlord`, and install the one by
   MarkusAugust.
-- **IntelliJ IDEA** 2026.1 or newer, Community or Ultimate: open Settings, then Plugins, then
+- **IntelliJ IDEA** 2026.1 or newer, Community or Ultimate: open Settings, Plugins,
   Marketplace, search for `Streamlord`, install it, and restart.
 
 <!--
@@ -91,14 +91,14 @@ The same check also runs as a test, so CI catches what nobody's editor saw.
 - **Completes** signals, actions, attributes, modifiers and ids. Signals come from the whole
   project, since the page that defines one is rarely the file that reads it.
 - **Goes to a signal** with Ctrl+click (⌘+click on macOS), finds its uses, and renames it
-  everywhere at once.
-- **Explains** each attribute and action when you hover over it.
+  everywhere.
+- **Explains** each attribute and action on hover.
 - **Shows a live stream** decoded, in the Stream Inspector, opened from the code lens or gutter icon
-  beside each route.
+  beside each route. Keep its variables, `.streamlord/env.json`, out of version control.
 
 It works in Kotlin files and in HTML and template files: JTE, kte, FreeMarker, Velocity, Mustache,
-Pebble, Thymeleaf, Twig, Razor, PHP and more, with the engine's own tags left unchecked. VS Code
-reads a Kotlin string as HTML when it opens with a tag or carries `@Language("HTML")` or
+Pebble, Thymeleaf, Twig, Razor, PHP and more, with the engine's own tags left unchecked; in Razor, write Datastar's actions
+as `@@post(...)`. VS Code reads a Kotlin string as HTML when it opens with a tag or carries `@Language("HTML")` or
 `// language=HTML`. Each message links to its entry in [Editor messages](/messages/).
 
 ## Check the same in CI
@@ -120,8 +120,8 @@ Then write one test:
 fun `markup holds`() = Analyzer().checkProject()
 ```
 
-`checkProject` reads every Kotlin, HTML and template file under `src/main`, and fails with a list
-of what it found, one line per mistake. It fails on errors, such as the `$` trap, and on values
+`checkProject` reads every Kotlin, HTML and template file under `src/main`, and fails with one line
+per mistake. It fails on errors, such as the `$` trap, and on values
 written where escaping cannot make them safe. Warnings that are only advice, and hints, do not
 fail it.
 
@@ -137,7 +137,7 @@ fun `no value reaches a page without its mark`() = Analyzer().checkProject(stric
 
 ### Signals no page declares
 
-A handler reads a signal, but no page declares it. That compiles, and the read always gives null, or the property's default in a signals class. The editors warn, and so does this test:
+A handler reads a signal, but no page declares it. That compiles, and the read gives null, or the property's default in a signals class. The editors warn, and so does this test:
 
 ```kotlin sample=test
 @Test
