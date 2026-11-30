@@ -72,9 +72,6 @@ export const NAVIGATION: Section[] = [
   },
 ]
 
-/** The first page of the reading order. The landing page points at it. */
-export const FIRST_PAGE = "introduction"
-
 /** Where a page lives. Everything that writes a link asks this, so it is decided once. */
 export function href(slug: string): string {
   return `/${slug}/`

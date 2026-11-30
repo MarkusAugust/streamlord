@@ -8,7 +8,9 @@ description: "What Streamlord already protects, and the short list of things tha
 
 Streamlord already protects the protocol. It refuses a selector or event id that could forge an
 extra event, escapes the scripts and JSON it writes, caps incoming signals at 1 MiB, and refuses a
-`javascript:` redirect. Values from users are covered by [Values from outside](/values/).
+`javascript:` redirect. `patchSignals` refuses a signal name the browser cannot hold safely, such
+as `__proto__`, before anything is sent. Values from users are covered by
+[Values from outside](/values/).
 
 What is left is this list.
 
@@ -67,10 +69,14 @@ their cookies. Such a form can send plain text that happens to be JSON, but it c
 `application/json` without your server agreeing first.
 
 Datastar declares every body of signals it sends as JSON, so Streamlord refuses signals in a body
-declared any other way, with `SignalsMediaTypeException`, answered with `415` above. Keep that check on.
+declared any other way, with `SignalsMediaTypeException`, answered with `415` above. Keep that
+check on. `requireJsonContentType = false` turns it off; do that only for a client of your own that
+cannot set the header. Signals in the URL, as `@get` and `@delete` send them, are not checked.
 
-It closes the cheapest way in, not every way. Use CSRF tokens or `SameSite` cookies as well. To send
-a CSRF token with a Datastar request, render it into an attribute and name it in `headers`:
+It closes the cheapest way in, not every way. A handler that changes something on `GET` lets such a
+form through anyway, and so does a CORS policy that allows other sites. Use CSRF tokens or
+`SameSite` cookies as well. To send a CSRF token with a Datastar request, render it into an
+attribute and name it in `headers`:
 
 ```html
 <button
@@ -135,9 +141,10 @@ another origin too.
 
 ## CSP
 
-A strict Content Security Policy blocks how Datastar normally runs expressions. Put a nonce on the
-`<html>` element with `data-nonce`, and the same nonce in the policy header, and Datastar switches to
-a way the policy allows. Streamlord creates both from one value, so they always match:
+A strict Content Security Policy forbids `'unsafe-eval'`, which Datastar normally needs to compile
+each expression with `Function`. Put a nonce on the `<html>` element with `data-nonce`, and the
+same nonce in the policy header, and Datastar compiles each expression into a script element that
+carries the nonce. Streamlord creates both from one value, so they always match:
 
 ```kotlin tab="Ktor" group=csp label="Framework" sample=ktor-application
 install(CspNoncePlugin)
@@ -191,19 +198,47 @@ loads, and try it in report-only mode first, where the browser logs what it woul
 install(CspNoncePlugin) {
     policy = { nonce ->
         "default-src 'self'; script-src 'self' 'nonce-$nonce'; " +
-            "img-src https://cdn.example.com"
+            "img-src https://cdn.example.com; " +
+            "require-trusted-types-for 'script'; trusted-types datastar"
     }
     reportOnly = true
 }
 ```
 
+The default policy requires Trusted Types and allows one Trusted Types policy, `datastar`, which
+Datastar creates when the page has a nonce, for the markup and the scripts it writes. Keep both
+directives in a policy of your own, as above. With them the browser refuses three things: a
+`<script src>` in a patch; an inline `on*` attribute that a patch morphs onto an element, since
+Datastar sets both with `setAttribute`; and markup or a script that any other script on the page
+writes. If your page needs any of these, leave both directives out. A browser without
+Trusted Types ignores them.
+
 A nonce is made per response, so a site served as static files cannot use this.
+
+When a proxy or a header writer of your own writes the policy, set `policy = null`. Spring
+Security's CSP writer cannot be that writer: it takes one fixed string, so it cannot carry a nonce.
+With `policy = null` Streamlord makes the nonce and writes no header, and you put the nonce into
+your policy: read it with `call.cspNonce`, `request.cspNonce` or `exchange.cspNonce`, or from the
+attribute `CspNonceFilter.ATTRIBUTE`.
+
+Datastar reads the nonce from `<html>` once, as the page loads. If `data-nonce` is missing or
+differs from the header, the policy blocks every expression, and only the browser console says
+why.
+
+A nonce does not make an expression safe. Every `data-*` expression on the page runs, and so does
+every inline `<script>` in a patch, because Datastar gives it the page's nonce. Such a script needs no
+nonce of its own. Keep values from outside out of expressions and patches, as
+[Values from outside](/values/) shows.
+
+With the aliased bundle the attribute is `data-star-nonce`, which `dataNonce` writes once you set
+[the aliased prefix](/syntax/#the-aliased-prefix).
 
 ## Raw user HTML
 
 HTML a user wrote must go through a sanitizer that keeps only the tags you allow, such as the OWASP
-Java HTML Sanitizer. Then wrap it in `data-ignore`, so Datastar never treats an attribute in it as
-code:
+Java HTML Sanitizer. It must strip every `<script>`: Datastar runs each script a patch brings in,
+inside `data-ignore` or not. Then wrap the sanitized HTML in `data-ignore`, so Datastar never
+treats an attribute in it as code:
 
 ```kotlin sample=html
 val fromTheUser = "<p>Merigall's note, sanitized</p>"

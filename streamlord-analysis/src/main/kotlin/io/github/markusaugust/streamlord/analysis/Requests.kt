@@ -678,30 +678,6 @@ public object Requests {
                 }
         }
 
-    internal data class Substituted(
-        val text: String,
-        val missing: List<String>,
-    )
-
-    /** Replace `{{name}}` with values; unknown names are left in place and reported. */
-    internal fun substitute(
-        text: String,
-        vars: Map<String, String>,
-    ): Substituted {
-        val missing = LinkedHashSet<String>()
-        val out =
-            VARIABLE.replace(text) { m ->
-                val name = m.groupValues[1]
-                if (name in vars) {
-                    vars[name] ?: ""
-                } else {
-                    missing += name
-                    m.value
-                }
-            }
-        return Substituted(out, missing.toList())
-    }
-
     public enum class Field(
         internal val label: String,
     ) {

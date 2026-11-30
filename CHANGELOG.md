@@ -89,10 +89,15 @@ refuses a repeated attribute, and the analysis API changed. Read Breaking change
   It replaces the helper [Testing](https://streamlord.sobernetics.no/testing/#test-a-route) gave to
   copy.
 - Docs: the documentation is rewritten in teaching order, 21 pages where there were 30.
+- Docs: [Security](https://streamlord.sobernetics.no/security/#csp) says that a nonce does not make
+  an expression or a patched script safe, that a page without one needs `'unsafe-eval'`, which
+  Trusted Types policy to keep, and that the aliased bundle reads `data-star-nonce`.
 
 ### The analysis
 
 **Checks and messages**
+- `missing-id` warns on `mode = ElementPatchMode.REPLACE` without a selector too, since Datastar
+  matches those elements by id as in the default mode. Before, it said nothing.
 - ``fun `markup holds`() = Analyzer().checkProject()`` reads the project under `src/main` and fails
   with every finding that fails a build, written as a compiler writes it.
   `checkProject(strict = true)` fails on what `failures(strict = true)` keeps. See

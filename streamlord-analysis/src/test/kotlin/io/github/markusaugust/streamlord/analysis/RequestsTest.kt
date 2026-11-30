@@ -111,7 +111,7 @@ class RequestsTest {
                     .fold(emptyList<SavedRequest>()) { recent, r -> Requests.pushRecent(recent, request(r)) }
                     .map { listOf(it.name, it.url) }
             },
-            "substitute" to { c ->
+            "resolveRequestUrl" to { c ->
                 // As a request's address is filled in.
                 val vars = c.obj("vars")!!.map { (k, v) -> Requests.Variable(k, (v as JsonString).value, Requests.VariableSource.ENV) }
                 val r = Requests.resolveRequest(SavedRequest("x", c.string("text")!!), vars)

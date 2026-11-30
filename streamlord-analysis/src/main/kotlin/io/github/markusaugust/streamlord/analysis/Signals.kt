@@ -675,7 +675,7 @@ private val KEY_OPENERS = listOf("\${", "{{", "{%", "<%", "[[", "th:", PLACEHOLD
  *
  * Some entries are no signal names, and hold a `:` so that none is mistaken for one: the marks of
  * the classes a page is declared from or a codec writes (see [ENCODED_CLASS]), and `refused:is-open`
- * for a name Streamlord refuses. [withClassProperties] and [isKnownSignal] read them together.
+ * for a name Streamlord refuses. [withClassProperties] reads them together.
  */
 public fun collectSignalDefinitions(source: Source): Set<String> {
     if (source.language == SourceLanguage.SETTINGS) return if (settingsRenameSignals(source.text)) setOf(RENAMED_CLASSES) else emptySet()
@@ -1124,22 +1124,6 @@ internal data class ObjectKey(
     val nameStart: Int = start,
 )
 
-/**
- * The signal paths the object form of `data-signals` or `data-computed` declares, [body] being the
- * text between its outer braces: each key as written, and the keys of an object under a key with
- * that key before them, as the client's `mergePatch` stores them. `{user: {name: 'x'}}` declares
- * `user` and `user.name`. A key may be bare or quoted, and inside a Kotlin string its quotes may be
- * escaped; an object that is not the value of a key, inside a function or a list, declares nothing.
- * An object literal spread into another declares its keys there; what a spread of anything else
- * brings is not known. Spread into the object itself, `{...init}`, it may be any signal, written
- * `*` (see [isKnownSignal]); under a key, `{user: {...init}}`, it is under `user`, which is declared.
- */
-internal fun objectKeyPaths(body: String): List<String> {
-    val spread = Spread()
-    val paths = objectKeys(body, spread).map { it.path }
-    return if (spread.any) paths + ANY_SIGNAL else paths
-}
-
 /** What a spread of a variable into the object form may declare: any signal. */
 internal const val ANY_SIGNAL: String = "*"
 
@@ -1149,8 +1133,15 @@ internal class Spread {
 }
 
 /**
- * The keys [objectKeyPaths] names, with where each is written in [body]. [spread] is set when the
- * object itself spreads something other than an object literal.
+ * The keys of the object form of `data-signals` or `data-computed`, with where each is written in
+ * [body], the text between its outer braces: each key as written, and the keys of an object under a
+ * key with that key before them, as the client's `mergePatch` stores them. `{user: {name: 'x'}}`
+ * declares `user` and `user.name`. A key may be bare or quoted, and inside a Kotlin string its
+ * quotes may be escaped; an object that is not the value of a key, inside a function or a list,
+ * declares nothing. An object literal spread into another declares its keys there; what a spread of
+ * anything else brings is not known. [spread] is set when the object itself spreads something other
+ * than an object literal, `{...init}`, and a caller then adds [ANY_SIGNAL]. Under a key,
+ * `{user: {...init}}`, the spread is under `user`, which is declared.
  */
 internal fun objectKeys(
     body: String,

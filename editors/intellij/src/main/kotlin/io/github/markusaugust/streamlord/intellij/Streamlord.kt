@@ -2,7 +2,6 @@ package io.github.markusaugust.streamlord.intellij
 
 /** The plugin's identity, shared by its settings, tool window and notifications. */
 object Streamlord {
-    const val PLUGIN_ID = "io.github.markusaugust.streamlord"
     const val NAME = "Streamlord"
     const val NOTIFICATION_GROUP = "Streamlord"
 

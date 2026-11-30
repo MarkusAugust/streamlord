@@ -175,4 +175,5 @@ fun `an interpolated signal is an error`() {
 }
 ```
 
-`analyzeHtml` does the same for an HTML or template string.
+`analyzeHtml` checks the attributes and expressions of an HTML or template string. It leaves out
+the rules a patch has to meet, such as an `id` and closed tags; `validateMarkup` runs those too.

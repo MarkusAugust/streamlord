@@ -1,6 +1,5 @@
 package io.github.markusaugust.streamlord.analysis
 
-import io.github.markusaugust.streamlord.core.catalog.CatalogNames
 import io.github.markusaugust.streamlord.core.client.ClientCasing
 import io.github.markusaugust.streamlord.core.client.asciiLowercase
 import io.github.markusaugust.streamlord.core.client.indexOfAsciiIgnoreCase
@@ -1684,8 +1683,9 @@ public class Analyzer(
                 }
             elementsIssue(site, eventCalls, s, modeKnown, selectorArg, namespace)?.let { issues += it }
         }
-        // A mode that cannot be read here (a variable) may be one that needs no ids.
-        val requireIds = selector == null && (modeArg == null || mode == "outer")
+        // The modes that work without a selector match top-level elements by id. A mode read from a variable is not
+        // known, so it asks for none.
+        val requireIds = selector == null && modeKnown?.requiresSelector == false
         if (s != null) {
             issues +=
                 mapIssues(

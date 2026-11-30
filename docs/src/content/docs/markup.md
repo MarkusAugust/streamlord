@@ -187,6 +187,13 @@ it as code. Put the value in an attribute of its own and read it from there:
 <span data-value="{{ name }}" data-text="el.dataset.value"></span>
 ```
 
+This is safe only while the engine escapes the value inside a quoted attribute. An output that
+does not escape breaks it, such as Pebble's `|raw`, or Thymeleaf's `th:utext` and `[(...)]`. And
+the value stays text only where the expression uses it as text. Never use it as a URL:
+`@get(el.dataset.value)` sends the page's signals to wherever the value points; only a signal
+with a part of its name that starts with `_` stays behind. Never write it with `data-attr` into
+`href`, `src`, an `on*` attribute, `srcdoc` or `style` either.
+
 ## Your own JavaScript and custom elements
 
 Datastar only touches the attributes it knows. A custom element or a script of yours can live on
