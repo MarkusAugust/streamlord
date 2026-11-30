@@ -163,7 +163,7 @@ public object JsonWriter {
 
                 is JsonString -> style.appendString(sb, value.value)
 
-                // As written, since a Long or Double would round 12345678901234567890 or 0.1000000000000000055.
+                // As written, since a Double would round 0.1000000000000000055; a page gets no whole number past 2^53.
                 is JsonNumber -> sb.append(value.text.also { if (!numbersAsWritten) refusePastSafeInteger(it) })
 
                 is JsonBoolean -> sb.append(value.value)
