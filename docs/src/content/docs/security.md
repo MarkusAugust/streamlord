@@ -16,8 +16,8 @@ The rest is this list.
 
 ## Bounded input
 
-Answer bad input with a status. Never show a stranger your exception messages, and never log or
-keep a request body:
+Answer bad input with a status. Never show a stranger your exception messages, and never log or keep
+a request body:
 
 ```kotlin tab="Ktor" group=status label="Framework" sample=ktor-application
 install(StatusPages) {
@@ -226,9 +226,9 @@ differs from the header, the policy blocks every expression, and only the browse
 why.
 
 A nonce does not make an expression safe. Every `data-*` expression on the page runs, and so does
-every inline `<script>` in a patch, because Datastar gives it the page's nonce. Such a script needs no
-nonce of its own. Keep values from outside out of expressions and patches, as
-[Values from outside](/values/) shows.
+every inline `<script>` in a patch, because Datastar gives it the page's nonce. Such a script needs
+no nonce of its own. Keep values from outside out of expressions and patches, as [Values from
+outside](/values/) shows.
 
 With the aliased bundle the attribute is `data-star-nonce`, which `dataNonce` writes once you set
 [the aliased prefix](/syntax/#the-aliased-prefix).

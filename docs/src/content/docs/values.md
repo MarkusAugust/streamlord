@@ -107,7 +107,8 @@ a normal Kotlin string, Kotlin wins:
 dataOnClick("$count++")   // if count is 3, the browser gets "3++"
 ```
 
-It compiles, the button does nothing, and the only sign is an error in the browser console. Three ways to write it right:
+It compiles, the button does nothing, and the only sign is an error in the browser console. Three
+ways to write it right:
 
 ```kotlin sample=html
 button { dataOnClick(increment("count")) }   // a helper writes the expression for you
@@ -130,14 +131,15 @@ Streamlord tells you:
 
 ### The guard
 
-A string you build without `interpolate` is not checked at all. To check every piece of HTML
-before it is sent, turn on `guardElements`:
+A string you build without `interpolate` is not checked at all. To check every piece of HTML before
+it is sent, turn on `guardElements`:
 
 ```kotlin sample=statements
 val streamlord = Streamlord(guardElements = true)
 ```
 
-It throws for three mistakes: a Datastar attribute whose expression is empty or only operators, which is what the `$` trap leaves when the variable was empty; a misspelled attribute such as
+It throws for three mistakes: a Datastar attribute whose expression is empty or only operators,
+which is what the `$` trap leaves when the variable was empty; a misspelled attribute such as
 `data-onn:click`; and a patch with no selector whose top-level element has no `id`. It cannot see
-the `$` trap when the variable held a value, so keep the editor and CI checks. In
-a test, `ElementsGuard.check(html)` runs it on one piece.
+the `$` trap when the variable held a value, so keep the editor and CI checks. In a test,
+`ElementsGuard.check(html)` runs it on one piece.

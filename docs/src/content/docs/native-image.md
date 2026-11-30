@@ -49,10 +49,10 @@ graalvmNative {
 The build arguments come from Ktor's sample,
 [ktor-samples/graalvm](https://github.com/ktorio/ktor-samples/tree/main/graalvm), without its
 logback line until you add logback, the `kotlinx.io` package for two of its classes, and two lines
-Ktor 3.6.1 needs. Take the list whole, as this site does. A build failing on classes
-"unintentionally initialized at build time" needs
-`--trace-class-initialization=kotlinx.coroutines.Dispatchers`: move the `io.ktor` class it names to
-an `--initialize-at-run-time` line, such as `io.ktor.http.content.BlockingBridgeKt` for
+Ktor 3.6.1 needs. Take the list whole, as this site does. If a build fails on classes
+"unintentionally initialized at build time", find the `io.ktor` class that pulled it in with
+`--trace-class-initialization=kotlinx.coroutines.Dispatchers`, and move it to an
+`--initialize-at-run-time` line, such as `io.ktor.http.content.BlockingBridgeKt` for
 `respondOutputStream`.
 
 ## 2. Name your serializers
@@ -84,7 +84,7 @@ A list is named whole:
 typeOf<List<SearchSignals>>() to ListSerializer(SearchSignals.serializer())
 ```
 
-With Jackson, register each signals class for reflection, as with
+With Jackson, register each signals class for reflection with
 `@RegisterReflectionForBinding(SearchSignals::class)`. Spring's AOT processing does not see a class
 you read with `readSignals`.
 
@@ -105,8 +105,8 @@ it. List it in `src/main/resources/META-INF/native-image/resource-config.json`:
 
 ## 4. The container
 
-Link zlib into the binary, so it needs nothing from the base image but glibc; on `base-debian12`,
-without zlib, it otherwise exits with `libz.so.1: cannot open shared object file`:
+Link zlib into the binary, so it needs nothing from the base image but glibc. Without it, it exits
+on `base-debian12` with `libz.so.1: cannot open shared object file`:
 
 ```kotlin sample=none
 // GraalVM for JDK 21
@@ -140,5 +140,5 @@ curl -fsS -H 'Accept: text/event-stream' \
 docker rm -f check
 ```
 
-Call a route that reads signals, as the last line does: a health check alone answers before any
-signal is read, which is the part that breaks.
+Call a route that reads signals, as the last line does: a health check alone never reads a signal,
+the part that breaks.

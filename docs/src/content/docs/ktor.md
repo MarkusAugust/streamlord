@@ -23,14 +23,14 @@ install(StreamlordPlugin) {
 
 Its settings:
 
-- `codec`, to read signals into a data class or send one: [Read and write signals](/signals/#with-a-codec).
-- `heartbeat`, how long a stream may stay quiet before it gets a keep-alive, 30 seconds unless
-  you set it (the first comes after 5 seconds): [Production](/operations/#heartbeats).
-- `compress`, to gzip streams for a browser that accepts it:
-  [Production](/operations/#compression).
+- `codec`, to read signals into a data class or send one: [Read and write
+  signals](/signals/#with-a-codec).
+- `heartbeat`, how long a stream may stay quiet before it gets a keep-alive, 30 seconds unless you
+  set it (the first comes after 5 seconds): [Production](/operations/#heartbeats).
+- `compress`, to gzip streams for a browser that accepts it: [Production](/operations/#compression).
 - `maxSignalsSize`, the most signals a request may send, 1 MiB unless you set it.
-- `requireJsonContentType`, on unless you turn it off, which refuses signals in a body not
-  declared as JSON: [Security checklist](/security/#forms-from-other-sites).
+- `requireJsonContentType`, on unless you turn it off, which refuses signals in a body not declared
+  as JSON: [Security checklist](/security/#forms-from-other-sites).
 - `guardElements`, off unless you turn it on, which checks every piece of HTML before it is sent:
   [the guard](/values/#the-guard).
 
@@ -72,10 +72,11 @@ Where the failure happens decides what the reader gets:
   [Security checklist](/security/#bounded-input) has the `StatusPages` block.
 - **Inside the block**, the events already sent stay sent, and the connection is cut. Datastar then
   retries, at most ten times per action, running your handler each time. So catch what you can
-  inside the block, and send the page a message instead; catch inside your own `respondBytesWriter` too, since on Tomcat and Jetty its failure ends the body as if
-  finished. On Tomcat with `discardFacades = false`, and on Tomcat or Jetty in a native image
-  without reflection metadata for them, Streamlord cannot cut the connection, so the stream ends as
-  if finished and is not retried. An engine Streamlord does not know ends the stream its own way.
+  inside the block, and send the page a message instead; catch inside your own `respondBytesWriter`
+  too, since on Tomcat and Jetty its failure ends the body as if finished. On Tomcat with
+  `discardFacades = false`, and on Tomcat or Jetty in a native image without reflection metadata for
+  them, Streamlord cannot cut the connection, so the stream ends as if finished and is not retried.
+  An engine Streamlord does not know ends the stream its own way.
 
 ## Keep a stream open
 

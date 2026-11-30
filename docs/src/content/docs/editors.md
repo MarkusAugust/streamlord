@@ -18,8 +18,8 @@ The same check also runs as a test, so CI catches what nobody's editor saw.
 
 - **VS Code** 1.105 or newer: open Extensions, search for `Streamlord`, and install the one by
   MarkusAugust.
-- **IntelliJ IDEA** 2026.1 or newer, Community or Ultimate: open Settings, Plugins,
-  Marketplace, search for `Streamlord`, install it, and restart.
+- **IntelliJ IDEA** 2026.1 or newer, Community or Ultimate: open Settings, Plugins, Marketplace,
+  search for `Streamlord`, install it, and restart.
 
 <!--
   The publishers' own marks, in their own colours, inline rather than a shields.io badge, which
@@ -99,7 +99,8 @@ The same check also runs as a test, so CI catches what nobody's editor saw.
 It works in Kotlin files and in HTML and template files: JTE, kte, FreeMarker, Velocity, Mustache,
 Pebble, Thymeleaf, Twig, Razor, PHP and more, with the engine's own tags left unchecked; in Razor,
 write Datastar's actions as `@@post(...)`. VS Code reads a Kotlin string as HTML when it opens with
-a tag or carries `@Language("HTML")` or `// language=HTML`. Each message links to its entry in [Editor messages](/messages/).
+a tag or carries `@Language("HTML")` or `// language=HTML`. Each message links to its entry in
+[Editor messages](/messages/).
 
 ## Check the same in CI
 
@@ -121,9 +122,8 @@ fun `markup holds`() = Analyzer().checkProject()
 ```
 
 `checkProject` reads every Kotlin, HTML and template file under `src/main`, and fails with one line
-per mistake. It fails on errors, such as the `$` trap, and on values
-written where escaping cannot make them safe. Warnings that are only advice, and hints, do not
-fail it.
+per mistake. It fails on errors, such as the `$` trap, and on values written where escaping cannot
+make them safe. Warnings that are only advice, and hints, do not fail it.
 
 ### A stricter check
 
@@ -137,7 +137,8 @@ fun `no value reaches a page without its mark`() = Analyzer().checkProject(stric
 
 ### Signals no page declares
 
-A handler reads a signal, but no page declares it. That compiles, and the read gives null, or the property's default in a signals class. The editors warn, and so does this test:
+A handler reads a signal, but no page declares it. That compiles, and the read gives null, or the
+property's default in a signals class. The editors warn, and so does this test:
 
 ```kotlin sample=test
 @Test
@@ -151,9 +152,9 @@ fun `every signal a handler reads is declared by a page`() {
 }
 ```
 
-`analyzeProject` returns every finding, warnings and hints included, for a test to pick
-from. `format()` writes each one as `src/main/kotlin/Page.kt:12:5: error: ...`, which IDEs and
-CI logs turn into a link to the line.
+`analyzeProject` returns every finding, warnings and hints included, for a test to pick from.
+`format()` writes each one as `src/main/kotlin/Page.kt:12:5: error: ...`, which IDEs and CI logs
+turn into a link to the line.
 
 ### Check one string
 

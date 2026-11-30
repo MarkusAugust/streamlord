@@ -28,23 +28,22 @@ patchElements(
 )
 ```
 
-The Template tab uses Pebble, and `feed/head.peb` holds `<li>{{ text }}</li>`. Any engine works
-alike.
+The Template tab uses Pebble, and `feed/head.peb` holds `<li>{{ text }}</li>`. Any engine works the
+same way.
 
 ## Which one to pick
 
-- **The DSL** suits small pieces built from data, such as a row per item. You get
-  types, completion, compile errors.
-- **A string** suits HTML you want to read as HTML, such as a whole page section.
-- **A template** suits HTML that someone who does not write Kotlin edits, or a project that
-  already has templates.
+- **The DSL** suits small pieces built from data, such as a row per item in a list. You get types,
+  completion and compile errors.
+- **A string** suits HTML you want to read as HTML, such as a whole section of a page.
+- **A template** suits HTML that someone who does not write Kotlin edits, or a project that already
+  has templates.
 
 Most projects mix them: templates for whole pages, the DSL for the pieces a stream sends.
 
 ## The kotlinx.html DSL
 
-Add `streamlord-html`, as [Install](/install/) shows, for a Kotlin function per Datastar
-attribute:
+Add `streamlord-html`, as [Install](/install/) shows, for a Kotlin function per Datastar attribute:
 
 ```kotlin sample=html
 div {
@@ -74,8 +73,8 @@ That writes `data-on:input__debounce.300ms`.
 <summary>Every helper</summary>
 
 Each helper extends a kotlinx.html tag and writes one attribute once. A signal name is a plain
-string, an expression comes from the helpers above, and an action's options, `post("/save") { ... }`,
-are written only when set.
+string, an expression comes from the helpers above, and an action's options, `post("/save") { ...
+}`, are written only when set.
 
 | Helper | Writes | Example |
 |---|---|---|
@@ -100,8 +99,8 @@ are written only when set.
 Also in the same shape: `dataOnSubmit`, `dataOnChange`, `dataOnInput`, `dataOnKeydown`,
 `dataOnInterval`, `dataOnSignalPatch`, `dataJsonSignals`, and the Pro helpers of
 `streamlord-html-pro` (`dataAnimate`, `dataPersist`, `dataQueryString`, `dataScrollIntoView`,
-`dataViewTransition` and others; see [Datastar Pro](/install/#later-if-you-need-it)). `dataSignals("{count: 0}")`
-takes an object expression.
+`dataViewTransition` and others; see [Datastar Pro](/install/#later-if-you-need-it)).
+`dataSignals("{count: 0}")` takes an object expression.
 
 <!-- Compiled with the site, not shown.
 
@@ -131,8 +130,8 @@ div { dataNonce("abc123") }
 
 ## A string
 
-Write HTML with Datastar in it as `$$"""..."""`. In such a string a single `$` stays a
-dollar, so `$count` reaches the browser as the signal:
+Write HTML with Datastar in it as `$$"""..."""`. In such a string a single `$` stays a dollar, so
+`$count` reaches the browser as the signal:
 
 ```kotlin sample=declarations
 @org.intellij.lang.annotations.Language("HTML")
@@ -145,12 +144,12 @@ fun counter(count: Int): String =
     """.trimIndent()
 ```
 
-`$$count` is the Kotlin value the counter starts at. A plain `"..."` string fills in
-`$count` itself, which is [the $ trap](/values/#the-dollar-trap). `@Language("HTML")` makes
-IntelliJ highlight and complete the string as HTML.
+`$$count` is the Kotlin value the counter starts at. A plain `"..."` string fills in `$count`
+itself, which is [the $ trap](/values/#the-dollar-trap). `@Language("HTML")` makes IntelliJ
+highlight and complete the string as HTML.
 
-A user's value must not go into HTML as it is. Write the string in
-`interpolate { }` with `+` before the value:
+A user's value must not go into HTML as it is. Write the string in `interpolate { }` with `+` before
+the value:
 
 ```kotlin sample=declarations
 fun greeting(name: String): Html = interpolate { "<p>Gorvek greets ${+name}</p>" }
@@ -177,28 +176,27 @@ get("/cases") {
 Kotlin never reads the template, so `$count` in it is always the
 signal.
 
-Never render a value inside a Datastar expression, such as
-`data-text="'{{ name }}'"`. The browser turns the escaped value back into text, and Datastar runs
-it as code. Put the value in an attribute of its own and read it from there:
+Never render a value inside a Datastar expression, such as `data-text="'{{ name }}'"`. The browser
+turns the escaped value back into text, and Datastar runs it as code. Put the value in an attribute
+of its own and read it from there:
 
 ```html
 <span data-value="{{ name }}" data-text="el.dataset.value"></span>
 ```
 
 This is safe only while the engine escapes the value inside a quoted attribute. Unescaped output
-breaks it, such as Pebble's `|raw`, or Thymeleaf's `th:utext` and `[(...)]`. And
-the value stays text only where the expression uses it as text. Never use it as a URL:
-`@get(el.dataset.value)` sends the page's signals to wherever the value points; only signals
-with a name part that starts with `_` stay behind. Never write it with `data-attr` into
-`href`, `src`, an `on*` attribute, `srcdoc` or `style` either.
+breaks it, such as Pebble's `|raw`, or Thymeleaf's `th:utext` and `[(...)]`. And the value stays
+text only where the expression uses it as text. Never use it as a URL: `@get(el.dataset.value)`
+sends the page's signals to wherever the value points; only signals with a name part that starts
+with `_` stay behind. Never write it with `data-attr` into `href`, `src`, an `on*` attribute,
+`srcdoc` or `style` either.
 
 ## Your own JavaScript and custom elements
 
-Datastar touches only its own attributes, so your custom elements and scripts can share the
-page:
+Datastar touches only its own attributes, so your custom elements and scripts can share the page:
 
-- **Talk through attributes and events.** Pass values in with `data-attr`, and send them back as
-  an event a `data-on` attribute reads:
+- **Talk through attributes and events.** Pass values in with `data-attr`, and send them back as an
+  event a `data-on` attribute reads:
 
   ```html
   <color-picker data-attr:value="$color"
@@ -210,8 +208,8 @@ page:
 
 - **Protect what the widget builds.** A patch removes what a widget added inside its element. Render
   `data-ignore-morph` on it every time to keep it whole, attributes and content, and change the
-  widget through the signals it reads with `data-attr`. A morph keeps an element's listeners and `ElementPatchMode.REPLACE` drops them, so listen on an element
-  no patch replaces, or on `window`.
+  widget through the signals it reads with `data-attr`. A morph keeps an element's listeners and
+  `ElementPatchMode.REPLACE` drops them, so listen on an element no patch replaces, or on `window`.
 
 - **Keep what the browser set.** For one attribute, such as `open`, render `data-preserve-attr`
   every time; on `class` it freezes the whole list.

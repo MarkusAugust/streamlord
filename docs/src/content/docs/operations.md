@@ -7,13 +7,13 @@ description: "What a stream needs before it goes live: reconnects, heartbeats, p
 >
 > Gorvek of Bonereach
 
-An open stream meets what a normal request never does: a hidden tab, a dropped connection, a
-proxy that closes quiet connections, a deploy.
+An open stream meets what a normal request never does: a hidden tab, a dropped connection, a proxy
+that closes quiet connections, a deploy.
 
 ## Keep the stream when the tab is hidden
 
-`@get` closes its stream while the page is hidden and reopens it when the reader returns. To keep
-it open:
+`@get` closes its stream while the page is hidden and reopens it when the reader returns. To keep it
+open:
 
 ```kotlin sample=html
 div {
@@ -33,9 +33,8 @@ stream that ends normally, is not retried. Choose with `retry`:
 | `always` | anything except `204` or a redirect, a normal end included |
 | `never` | nothing |
 
-Only a `200` body reaches the page: answer a failure it should show with `200` and
-`Cache-Control: no-store`. A `data-on:datastar-fetch` listener hears every element's requests, so
-check `evt.detail.el === el`.
+Only a `200` body reaches the page: answer a failure it should show with `200` and `Cache-Control:
+no-store`.
 
 It waits 1 second, doubling up to 30 seconds, and gives up after 10 retries over the action's whole
 life, even when reconnects in between worked. A `data-indicator` stays on through them all, about 3
@@ -57,8 +56,8 @@ div {
 
 ## Resume where it stopped
 
-Give each event an id. On a reconnect Datastar sends the last id it saw as `last-event-id`, and
-your handler starts after it:
+Give each event an id. On a reconnect Datastar sends the last id it saw as `last-event-id`, and your
+handler starts after it:
 
 ```kotlin sample=ktor-routing
 get("/feed") {
@@ -134,8 +133,8 @@ A deploy cuts every open stream, shutdown hook or not, and Datastar brings every
 new instance together, after the wait above. Each deploy uses one of the action's retries, so set
 `retryMaxCount` above the deploys a page may live through.
 
-Each open stream holds one of the six HTTP/1.1 connections a browser opens to a site, across all
-its tabs: serve over HTTP/2, or keep to one or two streams per page.
+Each open stream holds one of the six HTTP/1.1 connections a browser opens to a site, across all its
+tabs: serve over HTTP/2, or keep to one or two streams per page.
 
 On Spring WebMVC each open stream also holds a thread: see [Spring](/spring/#keep-a-stream-open).
 
@@ -185,8 +184,8 @@ check; check inside your flow.
 ## Cache a one-off answer
 
 A stream is never cached, but one `text/html` answer from `respondElements` or `datastarElements`
-can be: a page of a table, which stays the same until your data changes. The first answer
-carries a version, the ETag, and tells the browser to ask before reusing it:
+can be: a page of a table, which stays the same until your data changes. The first answer carries a
+version, the ETag, and tells the browser to ask before reusing it:
 
 ```text
 HTTP/1.1 200 OK
@@ -194,9 +193,9 @@ Cache-Control: private, no-cache
 ETag: "v42-2"
 ```
 
-Next time the browser sends that version, and if nothing changed the server answers
-`304 Not Modified` with no body. Here `orders.version(page)` is cheap and changes whenever anyone
-adds, changes or deletes a row, and `orders.page(page)` is the expensive read:
+Next time the browser sends that version, and if nothing changed the server answers `304 Not
+Modified` with no body. Here `orders.version(page)` is cheap and changes whenever anyone adds,
+changes or deletes a row, and `orders.page(page)` is the expensive read:
 
 ```kotlin tab="Ktor" group=etag label="Framework" sample=declarations
 import io.ktor.http.HttpHeaders
@@ -282,8 +281,8 @@ Spring's `ShallowEtagHeaderFilter` or Ktor's `ConditionalHeaders` here: they bui
 every request. A Ktor `CachingHeaders` rule keyed on the content type misses the `304`, and an
 app-wide one reaches the streams.
 
-A `@get` puts the page's signals in its URL, and the browser caches by URL, so send only the
-signals the answer depends on:
+A `@get` puts the page's signals in its URL, and the browser caches by URL, so send only the signals
+the answer depends on:
 
 ```kotlin tab="kotlinx.html DSL" group=filter label="Markup style" sample=html
 button {
@@ -321,5 +320,4 @@ fun ordersSignalsHtml(page: Int): String =
 <div hidden data-page="{{ page }}" data-init="$orders.page = Number(el.dataset.page); el.remove()"></div>
 ```
 
-Not `data-signals`: an attribute whose value has not changed does not run again on a
-patch.
+Not `data-signals`: an attribute whose value has not changed does not run again on a patch.

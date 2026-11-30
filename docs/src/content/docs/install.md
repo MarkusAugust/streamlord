@@ -74,9 +74,9 @@ Next: [send your first stream](/first-stream/).
 
 ## Later, if you need it
 
-**Reading values into a data class.** Datastar sends the page's values, its signals, to your
-server. Reading one at a time needs no module; for a data class of
-your own, add the module for the JSON library you already use:
+**Reading values into a data class.** Datastar sends the page's values, its signals, to your server.
+Reading one at a time needs no module; for a data class of your own, add the module for the JSON
+library you already use:
 
 | You already use | Add |
 |---|---|
@@ -85,12 +85,12 @@ your own, add the module for the JSON library you already use:
 | Jackson 2 | `streamlord-json-jackson2` |
 
 **Datastar Pro.** `streamlord-html-pro` adds DSL helpers for the Pro attributes, such as
-`dataPersist`. It does not include Pro: the helpers do nothing until you load the Pro
-script you bought a licence for.
+`dataPersist`. It does not include Pro: the helpers do nothing until you load the Pro script you
+bought a licence for.
 
-**Ktor 3.0 on Netty, Tomcat or Jetty.** The engine versions Ktor 3.0 brings have known vulnerabilities.
-Move to Ktor 3.6. On Netty or Tomcat you may instead raise Netty to 4.1.141.Final or Tomcat to the
-newest 10.1; Jetty 11 has no fixed release.
+**Ktor 3.0 on Netty, Tomcat or Jetty.** The engine versions Ktor 3.0 brings have known
+vulnerabilities. Move to Ktor 3.6. On Netty or Tomcat you may instead raise Netty to 4.1.141.Final
+or Tomcat to the newest 10.1; Jetty 11 has no fixed release.
 
 **Versions.** Kotlin 2.2 or newer, JDK 17 or newer, Ktor 3.0 or newer, Spring Boot 4. Spring Boot 3
 is not supported. Under `io.spring.dependency-management`, Boot's Jackson wins; raise it with
