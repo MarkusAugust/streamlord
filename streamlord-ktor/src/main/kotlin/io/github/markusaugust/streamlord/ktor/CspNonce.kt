@@ -70,6 +70,9 @@ internal val CspNonceKey: AttributeKey<String> = AttributeKey("StreamlordCspNonc
  * The nonce belongs to the response that carried the document. Scripts that arrive later in an
  * element patch do not need this call's nonce and must not be given it: Datastar re-creates every
  * patched `<script>` with the nonce the page was loaded with.
+ *
+ * The test worth writing: the page's `data-nonce` is the `'nonce-...'` in the header, and a second
+ * call gets another.
  */
 public val CspNoncePlugin: RouteScopedPlugin<CspNonceConfig> =
     createRouteScopedPlugin("StreamlordCspNonce", ::CspNonceConfig) {

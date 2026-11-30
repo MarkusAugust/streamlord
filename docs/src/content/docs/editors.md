@@ -22,15 +22,10 @@ The same check also runs as a test, so CI catches what nobody's editor saw.
   Marketplace, search for `Streamlord`, install it, and restart.
 
 <!--
-  Installed from the marketplaces, with their own marks on the links.
-
-  The marks are Simple Icons' monochrome paths, inline rather than fetched: a badge from
-  shields.io would be two requests to a third party on every view of this page, in colours that
-  fight the palette, at a width the page cannot reserve.
-
-  These are the publishers' own files, in their own colours, unmodified except that the ids
-  inside them are prefixed, because two logos on one page would otherwise both define a gradient called
-  "a" and the second would win. They link to the publishers' own listings and nothing else.
+  The publishers' own marks, in their own colours, inline rather than a shields.io badge, which
+  would be two third-party requests per view, in colours that fight the palette, at a width the
+  page cannot reserve. Unmodified but for prefixed ids: two logos would otherwise both define a
+  gradient "a", and the second would win. Each links to its publisher's listing and nothing else.
 -->
 <div class="marketplaces">
   <a
@@ -98,10 +93,13 @@ The same check also runs as a test, so CI catches what nobody's editor saw.
 - **Goes to a signal** with Ctrl+click (⌘+click on macOS), finds its uses, and renames it
   everywhere at once.
 - **Explains** each attribute and action when you hover over it.
-- **Shows a live stream** decoded, in the Stream Inspector.
+- **Shows a live stream** decoded, in the Stream Inspector, opened from the code lens or gutter icon
+  beside each route.
 
 It works in Kotlin files and in HTML and template files: JTE, kte, FreeMarker, Velocity, Mustache,
-Pebble and Thymeleaf. Each message links to its entry in [Editor messages](/messages/).
+Pebble, Thymeleaf, Twig, Razor, PHP and more, with the engine's own tags left unchecked. VS Code
+reads a Kotlin string as HTML when it opens with a tag or carries `@Language("HTML")` or
+`// language=HTML`. Each message links to its entry in [Editor messages](/messages/).
 
 ## Check the same in CI
 
@@ -139,7 +137,7 @@ fun `no value reaches a page without its mark`() = Analyzer().checkProject(stric
 
 ### Signals no page declares
 
-A handler reads a signal, but no page declares it. That compiles, and the read always gives null, or the property's default in a signals class. The editors warn about it, and so does this test:
+A handler reads a signal, but no page declares it. That compiles, and the read always gives null, or the property's default in a signals class. The editors warn, and so does this test:
 
 ```kotlin sample=test
 @Test
@@ -153,8 +151,8 @@ fun `every signal a handler reads is declared by a page`() {
 }
 ```
 
-`analyzeProject` returns every finding, warnings and hints included, so a test can pick the ones
-it wants. `format()` writes each one as `src/main/kotlin/Page.kt:12:5: error: ...`, which IDEs and
+`analyzeProject` returns every finding, warnings and hints included, for a test to pick
+from. `format()` writes each one as `src/main/kotlin/Page.kt:12:5: error: ...`, which IDEs and
 CI logs turn into a link to the line.
 
 ### Check one string

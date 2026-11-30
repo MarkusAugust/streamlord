@@ -347,6 +347,9 @@ private val TO_BEFORE = regex("""\bto\s*\z""")
  * The analysis of Kotlin source and HTML documents against one catalog. Stateless apart from a
  * one-entry cache of the last Kotlin file lexed, so that completion or hover right after a
  * diagnostics pass does not lex the file again.
+ *
+ * It lexes and parses on the calling thread, so a server that runs it on a request calls it from
+ * `Dispatchers.Default`, leaving the request threads to the connections.
  */
 public class Analyzer(
     public val catalog: Catalog = Catalog.default,

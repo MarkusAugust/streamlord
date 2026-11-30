@@ -74,6 +74,12 @@ public fun MockMvc.datastarRequestFactory(asyncTimeout: Duration = 10.seconds): 
  *
  * An answer that has not ended after [asyncTimeout] is stopped and throws, as with
  * [datastarRequestFactory], and so does an interrupt.
+ *
+ * A bad request's status comes from `StreamlordExceptionHandler`: give a Boot test
+ * `@Import(StreamlordExceptionHandler::class)` unless the application imports it, or the result
+ * is an unresolved exception. Signals read before `datastarStream`, or inside its block before the
+ * first event, give the `413`, `400` or `415`; a failure after the first event has no status, and
+ * `assertThat(result).hasFailed()` passes.
  */
 public fun MockMvcTester.datastar(
     method: HttpMethod,

@@ -73,7 +73,9 @@ public typealias Signals = JsonObject
  *   by the write that fails. Any frame resets the wait, so a busy stream carries none. A stream
  *   silent from the start gets its first comment after five seconds, or this interval if it is
  *   shorter, so a server that sends no headers before the first byte, as Netty does, has one
- *   before it gives up on the response. [DEFAULT_HEARTBEAT] unless given; `null` turns it off.
+ *   before it gives up on the response. [DEFAULT_HEARTBEAT] unless given; `null` turns it off,
+ *   as a test under `runTest` needs when its stream waits on a real thread: virtual time then
+ *   runs ahead, and the comments come without pause.
  *   Applies to the streams Streamlord opens itself: `respondDatastar` on Ktor and
  *   `datastarStream` on Spring WebMVC. A `Flow` handed to WebFlux through `asServerSentEvents`
  *   or `asDatastarResponse` never passes through one, so it gets no heartbeat. One stream can
