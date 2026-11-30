@@ -68,9 +68,14 @@ refuses a repeated attribute, and the analysis API changed. Read Breaking change
   `SignalNameString` are no longer public. Use `datastarStrings` and `datastarName`.
 - streamlord-analysis: `CallSite` has `nameEnd`, just past the name as the call writes it. Code
   compiled against its constructor or `copy` needs a rebuild (#364).
+- streamlord-core: signals holding an integer past 2^53 are refused, from a `Long`, a `BigInteger`
+  or a codec's text alike, since the browser reads 9007199254740993 as 9007199254740992. Send it
+  as a `String`.
 
 ### SDK
 
+- streamlord-core: `ExpressionGuard` says how to write what it refuses in `[, 1]` and `- 1`:
+  `[undefined, 1]` and `-1`.
 - streamlord-core: a mark of `interpolate { }` is made of characters no text holds, so changing the
   text around it never breaks it. Before, `uppercase` or a `replace` could break a mark, and the value
   was lost without a word (#402).

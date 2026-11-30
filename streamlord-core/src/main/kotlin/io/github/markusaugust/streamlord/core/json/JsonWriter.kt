@@ -215,21 +215,21 @@ public object JsonWriter {
         sb: StringBuilder,
         n: Number,
     ) {
-        bigNumberText(n, PLAIN_SCALE)?.let {
-            sb.append(it)
-            return
-        }
-        when (n) {
-            // First: in JavaScript every number is a Double, and NaN passes for a Short.
-            is Double -> sb.append(finite(n))
+        val text =
+            bigNumberText(n, PLAIN_SCALE) ?: when (n) {
+                // First: in JavaScript every number is a Double, and NaN passes for a Short.
+                is Double -> finite(n)
 
-            is Int, is Long, is Short, is Byte -> sb.append(n.toString())
+                is Int, is Long, is Short, is Byte -> n.toString()
 
-            // Its own shortest form: widened to a Double, 0.1f is written as 0.10000000149011612.
-            is Float -> finite(n.toDouble()).let { sb.append(n.toString()) }
+                // Its own shortest form: widened to a Double, 0.1f is written as 0.10000000149011612.
+                is Float -> finite(n.toDouble()).let { n.toString() }
 
-            else -> sb.append(finite(n.toDouble()))
-        }
+                else -> finite(n.toDouble())
+            }
+        // A Double or a Float is the number the browser reads; JavaScript writes 2^53 + 2 as digits.
+        if (n !is Double && n !is Float) pastSafeInteger(text)?.let { throw SignalsCodecException(it) }
+        sb.append(text)
     }
 
     private fun finite(d: Double): String {
@@ -319,6 +319,44 @@ public object JsonWriter {
         }
         sb.append('"')
     }
+}
+
+private const val SAFE_INTEGER = "9007199254740992"
+
+/**
+ * Why the browser cannot take [text], a JSON number, as written: an integer past 2^53, of which
+ * `JSON.parse` keeps only some exactly and rounds the rest. Null for any other number.
+ */
+internal fun pastSafeInteger(text: String): String? {
+    val digits = text.removePrefix("-")
+    if (digits.any { it !in '0'..'9' } || digits.length < SAFE_INTEGER.length) return null
+    if (digits.length == SAFE_INTEGER.length && digits <= SAFE_INTEGER) return null
+    val read = exactText(text.toDouble())
+    return if (read == text) {
+        "$text is past 2^53, where the browser holds only some integers exactly. Send it as a String."
+    } else {
+        "$text is past 2^53; the browser reads it as $read. Send it as a String."
+    }
+}
+
+/** A whole [d] past 2^53 in every digit it has, where JavaScript writes `9223372036854776000`. */
+private fun exactText(d: Double): String {
+    if (d.isInfinite()) return if (d > 0) "Infinity" else "-Infinity"
+    val bits = d.toRawBits()
+    // Past 2^53 a Double is its 53-bit significand doubled some times over.
+    val significand = (bits and 0xFFFFFFFFFFFFFL) or (1L shl 52)
+    val doublings = ((bits ushr 52) and 0x7FF).toInt() - 1075
+    val digits = significand.toString().reversed().mapTo(ArrayList()) { it - '0' }
+    repeat(doublings) {
+        var carry = 0
+        for (i in digits.indices) {
+            val v = digits[i] * 2 + carry
+            digits[i] = v % 10
+            carry = v / 10
+        }
+        if (carry > 0) digits.add(carry)
+    }
+    return (if (d < 0) "-" else "") + digits.reversed().joinToString("")
 }
 
 /** This value as JSON indented two spaces a level, an empty object or array written compact: how the editors show a store and save it. */

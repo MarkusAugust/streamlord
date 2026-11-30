@@ -292,7 +292,11 @@ public object ExpressionGuard {
             throw InterpolatedExpressionException(expression, "contains no operands, only operators", attribute)
         }
         if (LEADING_BINARY.containsMatchIn(t)) {
-            throw InterpolatedExpressionException(expression, "starts with '${t[0]}', which needs something on its left", attribute)
+            throw InterpolatedExpressionException(
+                expression,
+                "starts with '${t[0]}', which needs something on its left; a negative number is written against its sign, `-1`",
+                attribute,
+            )
         }
         // Each statement on its own, so `@post('/x'); $done = true` without its signal is caught too.
         // A closing bracket may open a statement and an opening one end it: `if (a) { b; }`, `for (;;)`.
@@ -329,9 +333,10 @@ public object ExpressionGuard {
             }
         }
         ORPHANS.find(t)?.let {
+            val slot = if (it.groupValues[2] == "," && it.value[0] in "[,") "; an empty array slot is written `[undefined, 1]`" else ""
             throw InterpolatedExpressionException(
                 expression,
-                "has a dangling '${it.groupValues.drop(1).first { g -> g.isNotEmpty() }.trim()}' with nothing to apply it to",
+                "has a dangling '${it.groupValues.drop(1).first { g -> g.isNotEmpty() }.trim()}' with nothing to apply it to$slot",
                 attribute,
             )
         }
