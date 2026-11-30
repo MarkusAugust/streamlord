@@ -67,11 +67,20 @@ class ScriptAndSignalsContextTest {
         )
         assertFailsWith<DatastarEventValidationException> { SignalsResponse(text) }
         assertEquals(text.replace("-9007199254740993", "1"), PatchSignals(text.replace("-9007199254740993", "1")).signals)
+        // Below 2^53 a fraction passes as written, though the browser rounds it.
+        for (number in listOf("0.1000000000000000055", "1234567890.1234567890", "-9007199254740991.5")) {
+            assertEquals("""{"a":$number}""", PatchSignals("""{"a":$number}""").signals)
+        }
         // Spelled with a fraction or an exponent, refused where the browser shows another number back.
         for ((number, read) in listOf(
             "9007199254740993.0" to "9007199254740992",
             "9.007199254740993e15" to "9007199254740992",
             "1e400" to "Infinity",
+            "12345678901234567890.5" to "12345678901234567168",
+            "-12345678901234567890.5" to "-12345678901234567168",
+            "9007199254740993.5" to "9007199254740994",
+            "9007199254740992.5" to "9007199254740992",
+            "123456789012345678901234567890e-10" to "12345678901234567168",
         )) {
             assertEquals(
                 "$number is past 2^53; the browser reads it as $read. Send it as a String.",

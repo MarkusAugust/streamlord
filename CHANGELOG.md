@@ -72,7 +72,7 @@ changed. Read Breaking changes first.
   `SignalNameString` are no longer public. Use `datastarStrings` and `datastarName`.
 - streamlord-analysis: `CallSite` has `nameEnd`, just past the name as the call writes it. Code
   compiled against its constructor or `copy` needs a rebuild (#364).
-- streamlord-core: signals holding a whole number past 2^53 are refused, from a `Long`, a
+- streamlord-core: signals holding a number past 2^53 are refused, from a `Long`, a
   `BigInteger`, a `BigDecimal`, an `AtomicLong`, a `JsonNumber` or a codec's text alike, since the
   browser reads 9007199254740993 as 9007199254740992. A `Double` still passes. Send it as a `String`.
 
