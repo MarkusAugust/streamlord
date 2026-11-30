@@ -46,10 +46,10 @@ graalvmNative {
 }
 ```
 
-The build arguments come from Ktor's sample,
-[ktor-samples/graalvm](https://github.com/ktorio/ktor-samples/tree/main/graalvm), without its
-logback line until you use logback, `kotlinx.io` for two of its classes, and two lines Ktor 3.6.1
-needs. Take the list whole, as the service behind this site does. If a build fails on
+The build arguments are Ktor's sample,
+[ktor-samples/graalvm](https://github.com/ktorio/ktor-samples/tree/main/graalvm), less its logback
+line until you use logback, plus `kotlinx.io` in place of two of its classes and two lines Ktor
+3.6.1 needs. Take the list whole, as this site's service does. If a build fails on
 `kotlinx.coroutines` classes "unintentionally initialized at build time", add
 `--trace-class-initialization=kotlinx.coroutines.Dispatchers` and move the `io.ktor` class it names
 to an `--initialize-at-run-time` line, such as `io.ktor.http.content.BlockingBridgeKt` for

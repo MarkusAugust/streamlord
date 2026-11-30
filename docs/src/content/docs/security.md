@@ -17,7 +17,7 @@ The rest is this list.
 ## Bounded input
 
 Answer bad input with a status. Never show a stranger your exception messages, and never log or keep
-a request body:
+a request body, which holds what users typed:
 
 ```kotlin tab="Ktor" group=status label="Framework" sample=ktor-application
 install(StatusPages) {
@@ -59,9 +59,9 @@ Read the signals before the stream starts: once it starts, the status is fixed.
 
 ## Check where you redirect
 
-`redirect()` refuses `javascript:`, but it cannot know which pages are yours. A `returnTo` or
-`next` taken from the request can send the reader to another site: `//evil.example/x` is a
-relative URL that leads to another host. Check such a URL against the paths you mean to allow.
+`redirect()` refuses `javascript:`, but it cannot know which pages are yours. A `returnTo` or `next`
+from the request can send the reader to another site: `//evil.example/x` is a relative URL that
+leads to another host. Check such a URL against the paths you mean to allow.
 
 ## Forms from other sites
 
@@ -91,7 +91,7 @@ Name the header your CSRF protection reads.
 ## A page on another origin
 
 If your page is served from another origin than the server, its clicks do nothing until the server
-allows the `Datastar-Request` header that Datastar sends with every request:
+allows the `Datastar-Request` header Datastar sends:
 
 ```kotlin tab="Ktor" group=cors label="Framework" sample=ktor-application
 install(CORS) {

@@ -138,8 +138,8 @@ it is sent, turn on `guardElements`:
 val streamlord = Streamlord(guardElements = true)
 ```
 
-It throws for three mistakes: a Datastar attribute whose expression is empty or only operators,
-which is what the `$` trap leaves when the variable was empty; a misspelled attribute such as
-`data-onn:click`; and a patch with no selector whose top-level element has no `id`. It cannot see
-the `$` trap when the variable held a value, so keep the editor and CI checks. In a test,
-`ElementsGuard.check(html)` runs it on one piece.
+It throws for three mistakes: a Datastar attribute whose expression is empty or only operators, as
+the `$` trap leaves it when the variable was empty; a misspelled attribute such as `data-onn:click`;
+and a patch with no selector whose top-level element has no `id`. It cannot see the `$` trap when
+the variable held a value, so keep the editor and CI checks. In a test, `ElementsGuard.check(html)`
+runs its attribute checks on one piece.

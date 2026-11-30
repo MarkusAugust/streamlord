@@ -137,8 +137,8 @@ fun `no value reaches a page without its mark`() = Analyzer().checkProject(stric
 
 ### Signals no page declares
 
-A signal a handler reads but no page declares compiles, and reads as null, or the property's default
-in a signals class. The editors warn, and so does this test:
+A handler can read a signal no page declares: it compiles, and the read gives null, or the
+property's default in a signals class. The editors and this test warn:
 
 ```kotlin sample=test
 @Test
