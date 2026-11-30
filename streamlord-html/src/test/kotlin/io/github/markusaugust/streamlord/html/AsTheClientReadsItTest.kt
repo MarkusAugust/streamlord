@@ -193,15 +193,15 @@ class AsTheClientReadsItTest {
     // The client merges the object as it is, so a codec's names reach the page as the handler reads them.
     @Test
     fun `a JSON object declares its keys as written`() {
-        val json = JsonParser.parse("""{"email":"","first-name":"","big":12345678901234567890,"tags":[0.10000000000000000555]}""")
+        val json = JsonParser.parse("""{"email":"","first-name":"","big":1234567890.1234567890,"tags":[0.10000000000000000555]}""")
         assertEquals(
             """<div data-signals="{&quot;email&quot;:&quot;&quot;,&quot;first-name&quot;:&quot;&quot;,""" +
-                """&quot;big&quot;:12345678901234567890,&quot;tags&quot;:[0.10000000000000000555]}"></div>""",
+                """&quot;big&quot;:1234567890.1234567890,&quot;tags&quot;:[0.10000000000000000555]}"></div>""",
             elements { div { dataSignals(json) } },
         )
         assertEquals(
-            "\$o = {big: 12345678901234567890, tags: [0.10000000000000000555]}",
-            set("o", JsonParser.parse("""{"big":12345678901234567890,"tags":[0.10000000000000000555]}""")),
+            "\$o = {big: 1234567890.1234567890, tags: [0.10000000000000000555]}",
+            set("o", JsonParser.parse("""{"big":1234567890.1234567890,"tags":[0.10000000000000000555]}""")),
         )
         assertFailsWith<IllegalArgumentException> { elements { div { dataSignals(JsonParser.parse("[1]")) } } }
         for (key in listOf("a.b", "", "toString", "constructor")) {

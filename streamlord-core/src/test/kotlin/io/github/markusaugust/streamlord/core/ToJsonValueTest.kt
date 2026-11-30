@@ -2,6 +2,7 @@ package io.github.markusaugust.streamlord.core
 
 import io.github.markusaugust.streamlord.core.json.JsonNumber
 import io.github.markusaugust.streamlord.core.json.JsonObject
+import io.github.markusaugust.streamlord.core.json.JsonWriter
 import io.github.markusaugust.streamlord.core.port.driven.BuiltInSignalsCodec
 import io.github.markusaugust.streamlord.core.port.driven.SignalsCodec
 import io.github.markusaugust.streamlord.core.port.driven.toJsonValue
@@ -24,7 +25,7 @@ class ToJsonValueTest {
         assertEquals(JsonNumber("0.10000000000000000555"), json["big"])
     }
 
-    // Jackson and kotlinx write a Long themselves, as digits.
+    // Jackson and kotlinx write a Long themselves, as digits; dataSignals refuses it as it writes it.
     @Test
     fun `an integer past 2^53 a codec writes is refused`() {
         val codec =
@@ -36,7 +37,7 @@ class ToJsonValueTest {
             }
         assertEquals(
             "9007199254740993 is past 2^53; the browser reads it as 9007199254740992. Send it as a String.",
-            assertFailsWith<SignalsCodecException> { codec.toJsonValue(Form()) }.message,
+            assertFailsWith<SignalsCodecException> { JsonWriter.writeExpression(codec.toJsonValue(Form())) }.message,
         )
     }
 

@@ -13,7 +13,8 @@ every message links to the new Editor messages page. There are two new warnings,
 `trusted-outside-text` and `repeated-attribute`, and the signal checks read Jackson classes. Spring
 gets MockMvc test helpers, the Stream Inspector fits any panel and zoom, and the documentation is
 rewritten. It breaks: `interpolate` refuses more, failures are `StreamlordException`s, the DSL
-refuses a repeated attribute, and the analysis API changed. Read Breaking changes first.
+refuses a repeated attribute, signals refuse a whole number past 2^53, and the analysis API
+changed. Read Breaking changes first.
 
 ### Breaking changes
 
@@ -71,9 +72,9 @@ refuses a repeated attribute, and the analysis API changed. Read Breaking change
   `SignalNameString` are no longer public. Use `datastarStrings` and `datastarName`.
 - streamlord-analysis: `CallSite` has `nameEnd`, just past the name as the call writes it. Code
   compiled against its constructor or `copy` needs a rebuild (#364).
-- streamlord-core: signals holding an integer past 2^53 are refused, from a `Long`, a `BigInteger`
-  or a codec's text alike, since the browser reads 9007199254740993 as 9007199254740992. Send it
-  as a `String`.
+- streamlord-core: signals holding a whole number past 2^53 are refused, from a `Long`, a
+  `BigInteger`, a `BigDecimal`, an `AtomicLong`, a `JsonNumber` or a codec's text alike, since the
+  browser reads 9007199254740993 as 9007199254740992. A `Double` still passes. Send it as a `String`.
 
 ### SDK
 

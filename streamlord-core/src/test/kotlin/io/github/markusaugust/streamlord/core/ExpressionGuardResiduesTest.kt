@@ -38,6 +38,8 @@ class ExpressionGuardResiduesTest {
             "[, 1]" to "$slot; an empty array slot is written `[undefined, 1]`",
             "[1, , 2]" to "$slot; an empty array slot is written `[undefined, 1]`",
             "f(, 1)" to slot,
+            "f(1, , 2)" to slot,
+            "{a: 1, , b: 2}" to slot,
             "- 1" to "starts with '-', $sign `-1`",
             "+ 1" to "starts with '+', $sign `+1`",
         )) {

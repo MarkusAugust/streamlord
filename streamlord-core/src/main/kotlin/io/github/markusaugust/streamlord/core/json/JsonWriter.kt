@@ -74,7 +74,7 @@ public object JsonWriter {
     public fun write(
         value: Any?,
         maxDepth: Int = DEFAULT_MAX_DEPTH,
-    ): String = write(value, Json, maxDepth)
+    ): String = StringBuilder().also { Walk(it, Json, maxDepth, numbersAsWritten = true).value(value, 0) }.toString()
 
     /** [value] spelled in [style], walked and refused as [write] walks and refuses it. */
     @InternalStreamlordApi
@@ -82,7 +82,7 @@ public object JsonWriter {
         value: Any?,
         style: Style,
         maxDepth: Int = DEFAULT_MAX_DEPTH,
-    ): String = StringBuilder().also { Walk(it, style, maxDepth).value(value, 0) }.toString()
+    ): String = StringBuilder().also { Walk(it, style, maxDepth, numbersAsWritten = false).value(value, 0) }.toString()
 
     /**
      * [write], for JSON that Datastar's client reads as an expression, such as the value of
@@ -96,15 +96,17 @@ public object JsonWriter {
     ): String =
         // Every `\` in the output begins an escape, and the pairs are read from the left, so this
         // replaces exactly the escaped backslashes.
-        write(value, maxDepth).replace("\\\\", "\\u005c")
+        write(value, Json, maxDepth).replace("\\\\", "\\u005c")
 
     /** Encode a JSON string literal, quotes included. Also a valid JavaScript string literal. */
     public fun writeString(value: String): String = StringBuilder(value.length + 2).also { appendString(it, value) }.toString()
 
+    /** [numbersAsWritten]: a [JsonNumber] past 2^53 is written, as a store the editors show and save holds it. */
     private class Walk(
         val sb: StringBuilder,
         val style: Style,
         val maxDepth: Int,
+        val numbersAsWritten: Boolean,
     ) {
         fun value(
             value: Any?,
@@ -162,7 +164,7 @@ public object JsonWriter {
                 is JsonString -> style.appendString(sb, value.value)
 
                 // As written, since a Long or Double would round 12345678901234567890 or 0.1000000000000000055.
-                is JsonNumber -> sb.append(value.text)
+                is JsonNumber -> sb.append(value.text.also { if (!numbersAsWritten) refusePastSafeInteger(it) })
 
                 is JsonBoolean -> sb.append(value.value)
 
@@ -215,21 +217,30 @@ public object JsonWriter {
         sb: StringBuilder,
         n: Number,
     ) {
+        // A Double or a Float is the number the browser reads; JavaScript writes 2^53 + 2 as digits.
+        var whole = true
         val text =
             bigNumberText(n, PLAIN_SCALE) ?: when (n) {
                 // First: in JavaScript every number is a Double, and NaN passes for a Short.
-                is Double -> finite(n)
+                is Double -> finite(n).also { whole = false }
 
                 is Int, is Long, is Short, is Byte -> n.toString()
 
                 // Its own shortest form: widened to a Double, 0.1f is written as 0.10000000149011612.
-                is Float -> finite(n.toDouble()).let { n.toString() }
+                is Float -> finite(n.toDouble()).let { n.toString() }.also { whole = false }
 
-                else -> finite(n.toDouble())
+                // An AtomicLong by its Long, which its Double rounds past 2^53.
+                else -> n.toLong().takeIf { it.toDouble() == n.toDouble() }?.toString() ?: finite(n.toDouble()).also { whole = false }
             }
-        // A Double or a Float is the number the browser reads; JavaScript writes 2^53 + 2 as digits.
-        if (n !is Double && n !is Float) pastSafeInteger(text)?.let { throw SignalsCodecException(it) }
+        if (whole) refusePastSafeInteger(text, wholeTyped = true)
         sb.append(text)
+    }
+
+    private fun refusePastSafeInteger(
+        text: String,
+        wholeTyped: Boolean = false,
+    ) {
+        pastSafeInteger(text, wholeTyped)?.let { throw SignalsCodecException(it) }
     }
 
     private fun finite(d: Double): String {
@@ -324,20 +335,61 @@ public object JsonWriter {
 private const val SAFE_INTEGER = "9007199254740992"
 
 /**
- * Why the browser cannot take [text], a JSON number, as written: an integer past 2^53, of which
- * `JSON.parse` keeps only some exactly and rounds the rest. Null for any other number.
+ * Why the browser cannot take [text], a JSON number, as written: a whole number past 2^53, of which
+ * `JSON.parse` keeps only some exactly and rounds the rest. Such a number is refused when it is
+ * written as digits or comes from a whole Kotlin type ([wholeTyped]), and, written with a fraction
+ * or an exponent, when the browser shows another number back, so a Double a codec writes as
+ * `1.0E300` passes. Null for any other number.
  */
-internal fun pastSafeInteger(text: String): String? {
-    val digits = text.removePrefix("-")
-    if (digits.any { it !in '0'..'9' } || digits.length < SAFE_INTEGER.length) return null
-    if (digits.length == SAFE_INTEGER.length && digits <= SAFE_INTEGER) return null
-    val read = exactText(text.toDouble())
-    return if (read == text) {
+internal fun pastSafeInteger(
+    text: String,
+    wholeTyped: Boolean = false,
+): String? {
+    val value = wholePastSafe(text) ?: return null
+    val d = text.toDouble()
+    val digits = text.removePrefix("-").all { it in '0'..'9' }
+    // Up to 15 significant digits a Double gives back as written, past that its shortest form tells.
+    val shownBack = d.isFinite() && (value.removePrefix("-").trimEnd('0').length <= 15 || value == wholePastSafe(d.toString()))
+    if (!digits && !wholeTyped && shownBack) return null
+    val read = exactText(d)
+    return if (read == value) {
         "$text is past 2^53, where the browser holds only some integers exactly. Send it as a String."
     } else {
         "$text is past 2^53; the browser reads it as $read. Send it as a String."
     }
 }
+
+/**
+ * The whole number [text], a JSON number, is, as signed digits, where it is past 2^53; [text]
+ * itself where it has more digits than any Double holds. Null for any other number, or no number.
+ */
+private fun wholePastSafe(text: String): String? {
+    val negative = text.startsWith('-')
+    val body = text.removePrefix("-")
+    val e = body.indexOfFirst { it == 'e' || it == 'E' }
+    val mantissa = if (e < 0) body else body.substring(0, e)
+    val integer = mantissa.substringBefore('.')
+    val fraction = mantissa.substringAfter('.', "")
+    val exponentText = if (e < 0) "0" else body.substring(e + 1)
+    val exponentDigits = exponentText.removePrefix("+").removePrefix("-")
+    if (integer.isEmpty() || (integer + fraction + exponentDigits).any { it !in '0'..'9' } || exponentDigits.isEmpty()) return null
+    // Past nine digits an exponent is far outside any Double either way.
+    val exponent =
+        (if (exponentDigits.length > 9) 1_000_000_000L else exponentDigits.toLong()) * (if (exponentText.startsWith('-')) -1 else 1)
+    val significant = (integer + fraction).trimStart('0').ifEmpty { return null }
+    val trimmed = significant.trimEnd('0')
+    val zeros = exponent - fraction.length + (significant.length - trimmed.length)
+    if (zeros < 0) return null
+    val length = trimmed.length + zeros
+    if (length < SAFE_INTEGER.length.toLong()) return null
+    if (length > MAX_DOUBLE_DIGITS) return text
+    val whole = trimmed + "0".repeat(zeros.toInt())
+    if (length == SAFE_INTEGER.length.toLong() && whole <= SAFE_INTEGER) return null
+    return if (negative) "-$whole" else whole
+}
+
+// Digits in the largest Double, 1.8e308, and some to spare.
+private const val MAX_DOUBLE_DIGITS = 400
 
 /** A whole [d] past 2^53 in every digit it has, where JavaScript writes `9223372036854776000`. */
 private fun exactText(d: Double): String {

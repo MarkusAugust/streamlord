@@ -1,13 +1,10 @@
 package io.github.markusaugust.streamlord.core.port.driven
 
 import io.github.markusaugust.streamlord.core.SignalsCodecException
-import io.github.markusaugust.streamlord.core.json.JsonArray
-import io.github.markusaugust.streamlord.core.json.JsonNumber
 import io.github.markusaugust.streamlord.core.json.JsonObject
 import io.github.markusaugust.streamlord.core.json.JsonParser
 import io.github.markusaugust.streamlord.core.json.JsonValue
 import io.github.markusaugust.streamlord.core.json.JsonWriter
-import io.github.markusaugust.streamlord.core.json.pastSafeInteger
 import kotlin.reflect.KType
 import kotlin.reflect.typeOf
 
@@ -63,17 +60,7 @@ public inline fun <reified T : Any> SignalsCodec.decode(json: String): T = decod
 public fun SignalsCodec.toJsonValue(
     value: Any?,
     type: KType,
-): JsonValue = JsonParser.parse(encode(value, type)).also(::refusePastSafeIntegers)
-
-// Jackson and kotlinx write a Long as its digits, which JSON.parse rounds past 2^53.
-private fun refusePastSafeIntegers(value: JsonValue) {
-    when (value) {
-        is JsonObject -> value.values.forEach(::refusePastSafeIntegers)
-        is JsonArray -> value.forEach(::refusePastSafeIntegers)
-        is JsonNumber -> pastSafeInteger(value.text)?.let { throw SignalsCodecException(it) }
-        else -> Unit
-    }
-}
+): JsonValue = JsonParser.parse(encode(value, type))
 
 /** [toJsonValue] with the static type inferred at the call site. */
 public inline fun <reified T> SignalsCodec.toJsonValue(value: T): JsonValue = toJsonValue(value, typeOf<T>())

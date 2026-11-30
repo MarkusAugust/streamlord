@@ -160,6 +160,19 @@ class JsonTest {
         assertEquals(9007199254740994.0, (read as JsonNumber).toDouble())
     }
 
+    // dataSignals writes a JsonValue as it stands, so a number parsed or built past 2^53 is refused there.
+    @Test
+    fun `an expression refuses a JSON number past 2^53, as the signals of a patch do`() {
+        val parsed = JsonParser.parse("""{"id":9007199254740993}""")
+        assertEquals(
+            "9007199254740993 is past 2^53; the browser reads it as 9007199254740992. Send it as a String.",
+            assertFailsWith<SignalsCodecException> { JsonWriter.writeExpression(parsed) }.message,
+        )
+        assertFailsWith<SignalsCodecException> { JsonWriter.writeExpression(listOf(JsonNumber("9007199254740993.0"))) }
+        assertEquals("""{"id":9007199254740993}""", JsonWriter.write(parsed))
+        assertEquals("[1e300]", JsonWriter.writeExpression(listOf(JsonNumber("1e300"))))
+    }
+
     /** The class is named alike on every platform, a local one too, where the JVM has no qualified name. */
     @Test
     fun `the refusal names the class it cannot hold by its simple name`() {

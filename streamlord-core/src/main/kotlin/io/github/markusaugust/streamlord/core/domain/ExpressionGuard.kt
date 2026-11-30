@@ -271,6 +271,22 @@ public object ExpressionGuard {
         return -1
     }
 
+    /** The innermost bracket still open in [t] up to and including [at], or null. */
+    private fun innermostOpen(
+        t: String,
+        at: Int,
+    ): Char? {
+        val open = ArrayList<Char>()
+        for (c in t.substring(0, at + 1)) {
+            if (c in "([{") {
+                open.add(c)
+            } else if (c in ")]}") {
+                open.removeLastOrNull()
+            }
+        }
+        return open.lastOrNull()
+    }
+
     /** Returns [expression] untouched, or throws [InterpolatedExpressionException]. */
     public fun check(expression: String): String = check(expression, null)
 
@@ -333,7 +349,8 @@ public object ExpressionGuard {
             }
         }
         ORPHANS.find(t)?.let {
-            val slot = if (it.groupValues[2] == "," && it.value[0] in "[,") "; an empty array slot is written `[undefined, 1]`" else ""
+            val inArray = it.groupValues[2] == "," && innermostOpen(t, it.range.first) == '['
+            val slot = if (inArray) "; an empty array slot is written `[undefined, 1]`" else ""
             throw InterpolatedExpressionException(
                 expression,
                 "has a dangling '${it.groupValues.drop(1).first { g -> g.isNotEmpty() }.trim()}' with nothing to apply it to$slot",
