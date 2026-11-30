@@ -70,13 +70,16 @@ public object JsonWriter {
         ) = JsonWriter.appendString(sb, key)
     }
 
-    /** Encode [value] as JSON text. */
+    /**
+     * Encode [value] as JSON text. A number past 2^53 from a Kotlin type other than a Double throws
+     * [SignalsCodecException], as the browser may read it as another; a [JsonNumber] is written as it is.
+     */
     public fun write(
         value: Any?,
         maxDepth: Int = DEFAULT_MAX_DEPTH,
     ): String = StringBuilder().also { Walk(it, Json, maxDepth, numbersAsWritten = true).value(value, 0) }.toString()
 
-    /** [value] spelled in [style], walked and refused as [write] walks and refuses it. */
+    /** [value] spelled in [style], walked and refused as [write] does, and a [JsonNumber] the browser may read as another too. */
     @InternalStreamlordApi
     public fun write(
         value: Any?,
@@ -163,7 +166,7 @@ public object JsonWriter {
 
                 is JsonString -> style.appendString(sb, value.value)
 
-                // As written, since a Double would round 0.1000000000000000055; a page gets no whole number past 2^53.
+                // As written, since a Double would round 0.1000000000000000055; a page gets none past 2^53 it would read as another.
                 is JsonNumber -> sb.append(value.text.also { if (!numbersAsWritten) refusePastSafeInteger(it) })
 
                 is JsonBoolean -> sb.append(value.value)
@@ -335,8 +338,8 @@ public object JsonWriter {
 private const val SAFE_INTEGER = "9007199254740992"
 
 /**
- * Why the browser cannot take [text], a JSON number, as written: a whole number past 2^53, of which
- * `JSON.parse` keeps only some exactly and rounds the rest. Such a number is refused when it is
+ * Why the browser cannot take [text], a JSON number, as written: a number past 2^53, of which
+ * `JSON.parse` keeps only some integers exactly and no fraction. Such a number is refused when it is
  * written as digits or comes from a whole Kotlin type ([wholeTyped]), and, written with a fraction
  * or an exponent, when the browser shows another number back, so a Double a codec writes as
  * `1.0E300` passes. Null for any other number.
@@ -345,11 +348,11 @@ internal fun pastSafeInteger(
     text: String,
     wholeTyped: Boolean = false,
 ): String? {
-    val value = wholePastSafe(text) ?: return null
+    val value = plainPastSafe(text) ?: return null
     val d = text.toDouble()
     val digits = text.removePrefix("-").all { it in '0'..'9' }
-    // Up to 15 significant digits a Double gives back as written, past that its shortest form tells.
-    val shownBack = d.isFinite() && (value.removePrefix("-").trimEnd('0').length <= 15 || value == wholePastSafe(d.toString()))
+    // What this platform's codecs write for the Double, or what the browser shows: before JDK 19 not always the same.
+    val shownBack = d.isFinite() && (value == plainPastSafe(d.toString()) || value == shortest(d))
     if (!digits && !wholeTyped && shownBack) return null
     val read = exactText(d)
     return if (read == value) {
@@ -360,10 +363,10 @@ internal fun pastSafeInteger(
 }
 
 /**
- * The whole number [text], a JSON number, is, as signed digits, where it is past 2^53; [text]
+ * The number [text], a JSON number, is, as signed plain digits, where it is past 2^53; [text]
  * itself where it has more digits than any Double holds. Null for any other number, or no number.
  */
-private fun wholePastSafe(text: String): String? {
+private fun plainPastSafe(text: String): String? {
     val negative = text.startsWith('-')
     val body = text.removePrefix("-")
     val e = body.indexOfFirst { it == 'e' || it == 'E' }
@@ -379,13 +382,34 @@ private fun wholePastSafe(text: String): String? {
     val significant = (integer + fraction).trimStart('0').ifEmpty { return null }
     val trimmed = significant.trimEnd('0')
     val zeros = exponent - fraction.length + (significant.length - trimmed.length)
-    if (zeros < 0) return null
+    // Digits before the point.
     val length = trimmed.length + zeros
     if (length < SAFE_INTEGER.length.toLong()) return null
     if (length > MAX_DOUBLE_DIGITS) return text
-    val whole = trimmed + "0".repeat(zeros.toInt())
-    if (length == SAFE_INTEGER.length.toLong() && whole <= SAFE_INTEGER) return null
-    return if (negative) "-$whole" else whole
+    val plain = if (zeros < 0) "${trimmed.take(length.toInt())}.${trimmed.drop(length.toInt())}" else trimmed + "0".repeat(zeros.toInt())
+    // With the same digits before the point, a fraction past 2^53 sorts after it.
+    if (length == SAFE_INTEGER.length.toLong() && plain <= SAFE_INTEGER) return null
+    return if (negative) "-$plain" else plain
+}
+
+/** A whole [d] past 2^53 as the browser shows it: the fewest leading digits that read back as [d], the nearer of two. */
+private fun shortest(d: Double): String {
+    val exact = exactText(d)
+    val sign = if (d < 0) "-" else ""
+    val digits = exact.removePrefix("-")
+    // Seventeen digits read back as any Double.
+    for (k in 1..minOf(17, digits.length)) {
+        val zeros = "0".repeat(digits.length - k)
+        val lower = digits.substring(0, k)
+        val upper = (lower.toLong() + 1).toString()
+        val rest = digits.substring(k)
+        val half = "5" + zeros.drop(1)
+        val upperFirst = rest > half || (rest == half && (lower.last() - '0') % 2 == 1)
+        for (c in if (upperFirst) listOf(upper, lower) else listOf(lower, upper)) {
+            if ("$sign$c$zeros".toDouble() == d) return sign + c + zeros
+        }
+    }
+    return exact
 }
 
 // Digits in the largest Double, 1.8e308, and some to spare.

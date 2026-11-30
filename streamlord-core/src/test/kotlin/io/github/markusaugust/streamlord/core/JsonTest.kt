@@ -168,7 +168,12 @@ class JsonTest {
             "9007199254740993 is past 2^53; the browser reads it as 9007199254740992. Send it as a String.",
             assertFailsWith<SignalsCodecException> { JsonWriter.writeExpression(parsed) }.message,
         )
-        assertFailsWith<SignalsCodecException> { JsonWriter.writeExpression(listOf(JsonNumber("9007199254740993.0"))) }
+        val past = listOf("9007199254740993.0", "9007199254740993.5", "-12345678901234567890.5", "123456789012345678901234567890e-10")
+        for (number in past) {
+            assertFailsWith<SignalsCodecException>(number) { JsonWriter.writeExpression(listOf(JsonNumber(number))) }
+        }
+        val below = "[0.1000000000000000055,1234567890.1234567890]"
+        assertEquals(below, JsonWriter.writeExpression(JsonParser.parse(below)))
         assertEquals("""{"id":9007199254740993}""", JsonWriter.write(parsed))
         assertEquals("[1e300]", JsonWriter.writeExpression(listOf(JsonNumber("1e300"))))
     }
