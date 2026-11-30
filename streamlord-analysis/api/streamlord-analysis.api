@@ -450,7 +450,9 @@ public final class io/github/markusaugust/streamlord/analysis/IssueCode : java/l
 	public static final field EXPRESSION_SYNTAX Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field FETCH_EVENT_TYPE Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field FILTER_PATTERN Lio/github/markusaugust/streamlord/analysis/IssueCode;
+	public static final field INDICATOR_INVALID_FORM Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field INDICATOR_ORDER Lio/github/markusaugust/streamlord/analysis/IssueCode;
+	public static final field INDICATOR_SHARED Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field INDICATOR_WITHOUT_ACTION Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field INTERPOLATE_PLACEHOLDERS Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field INTERPOLATE_TEMPLATE Lio/github/markusaugust/streamlord/analysis/IssueCode;
@@ -477,6 +479,8 @@ public final class io/github/markusaugust/streamlord/analysis/IssueCode : java/l
 	public static final field SCOPE_NAME Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field SCRIPT_CLOSE Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field SELECTOR_NEWLINE Lio/github/markusaugust/streamlord/analysis/IssueCode;
+	public static final field SELECTOR_WITHOUT_TRANSITION Lio/github/markusaugust/streamlord/analysis/IssueCode;
+	public static final field SHOW_WITH_HIDDEN Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field SIGNAL_KEBAB Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field SIGNAL_NAME Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field SIGNAL_NAME_EXPECTED Lio/github/markusaugust/streamlord/analysis/IssueCode;
@@ -497,6 +501,7 @@ public final class io/github/markusaugust/streamlord/analysis/IssueCode : java/l
 	public static final field UNKNOWN_MODIFIER Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field UNKNOWN_OPTION Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field UNKNOWN_SIGNAL Lio/github/markusaugust/streamlord/analysis/IssueCode;
+	public static final field UNNEEDED_UNSAFE_EVAL Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field UNSAFE_INTERPOLATION Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field WRONG_ELEMENT Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;

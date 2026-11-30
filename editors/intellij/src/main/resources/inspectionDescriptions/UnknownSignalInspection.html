@@ -15,7 +15,8 @@ The other direction is reported in a Kotlin file: a signal the server reads, thr
 class that <code>readSignals</code> reads into or a lookup such as <code>signals.string("query")</code>, that no page in the project
 declares. The handler gets the default, or null, and nobody is told. This is the <code>signal-never-declared</code> check that
 <code>signalDrift</code> runs in your own tests. A handler that patches a class, <code>patchSignals(Form(...))</code>, declares
-its properties as a page does.
+its properties as a page does. A page that declares its signals through a codec whose names the check cannot read turns
+the check off, and a hint on the first read of each file says so.
 </p>
 <p>
 The check sees the files of the project and nothing else. A signal set by a server patch whose class or keys the file does not

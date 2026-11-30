@@ -707,7 +707,8 @@ public class MarkupValidator(
     ): List<Issue> {
         val issues = ArrayList<Issue>()
         val (tags, topLevelText) = tokenize(html, opts.templates)
-        val applied = if (opts.checkAttributes) appliedTags(tags, opts.prefix).associateBy { it.start } else emptyMap()
+        val appliedTags = if (opts.checkAttributes) appliedTags(tags, opts.prefix) else emptyList()
+        val applied = appliedTags.associateBy { it.start }
         val stack = ArrayList<Tag>()
         val topLevel = ArrayList<Tag>()
         for (tag in tags) {
@@ -740,6 +741,7 @@ public class MarkupValidator(
                     )
             }
         }
+        if (opts.checkAttributes) issues += documentIssues(tags, appliedTags, opts.prefix, opts.templates)
         for (unclosed in stack) {
             if (unclosed.name in OPTIONAL_END) continue
             issues += Issue(unclosed.start, unclosed.end, "<${unclosed.name}> is never closed.", Severity.ERROR, IssueCode.UNCLOSED)
@@ -1263,8 +1265,178 @@ public class MarkupValidator(
         if (!kotlin) issues += filterWithoutListener(tag, prefix)
         issues += indicatorWithoutAction(tag, prefix, tagSource)
         issues += indicatorAfterInit(tag, prefix, tagSource, movable)
+        issues += indicatorWithInvalidForm(tag, prefix, tagSource)
+        issues += showWithHidden(tag, prefix, tagSource)
         issues += repeatedAttributes(tag, prefix, tagSource)
         return issues
+    }
+
+    /**
+     * The checks that read a whole document of [tags], of which the client applies [applied]: a
+     * signal two indicators write, and a `<meta>` policy Datastar cannot run under. The fix that adds
+     * the nonce is offered where the text is [movable], as in [validateAttributes].
+     */
+    internal fun documentIssues(
+        tags: List<Tag>,
+        applied: List<Tag>,
+        prefix: String,
+        movable: Boolean,
+    ): List<Issue> = sharedIndicators(applied, prefix) + metaPolicy(tags, applied, prefix, movable)
+
+    /**
+     * A second `data-indicator` that writes the signal another element's writes: each counts only its
+     * own element's requests and sets the signal from its own count (indicator.ts), so the first
+     * request to end sets the signal false while the other still runs.
+     */
+    private fun sharedIndicators(
+        applied: List<Tag>,
+        prefix: String,
+    ): List<Issue> {
+        val seen = HashSet<String>()
+        return applied.mapNotNull { tag ->
+            val indicator = indicatorOf(tag, prefix) ?: return@mapNotNull null
+            val parsed = catalog.parseAttributeName(indicator.name.asciiLowercase(), prefix) ?: return@mapNotNull null
+            val signal = if (parsed.key.isNullOrEmpty()) indicator.value?.trim() else clientCase(parsed.key, parsed.modifiers, "camel")
+            // A name Kotlin fills in is not known until the page renders.
+            if (signal == null || PLACEHOLDER in signal || SIGNAL_NAME.matchEntire(signal) == null || seen.add(signal)) {
+                return@mapNotNull null
+            }
+            Issue(
+                indicator.nameStart,
+                indicator.nameEnd,
+                "Another ${prefix}indicator writes the signal $signal too. Each counts only its own element's requests, " +
+                    "so the first to end sets $signal false while the other still runs. Give each its own signal.",
+                Severity.WARNING,
+                IssueCode.INDICATOR_SHARED,
+            )
+        }
+    }
+
+    /**
+     * A `<meta>` policy in the head that Datastar cannot run under, or needs less of. Without
+     * `data-nonce` on `<html>` the client compiles each expression with `Function`, which a
+     * `script-src` (or `default-src`) without `'unsafe-eval'` blocks; with one it compiles through
+     * nonce scripts and never evaluates (csp.ts). A policy in the body the browser ignores, and only a
+     * document with an `<html>` tag and an attribute of Datastar's is judged.
+     */
+    private fun metaPolicy(
+        tags: List<Tag>,
+        applied: List<Tag>,
+        prefix: String,
+        movable: Boolean,
+    ): List<Issue> {
+        val html = tags.firstOrNull { !it.closing && it.name == "html" } ?: return emptyList()
+        if (applied.none { tag -> tag.attributes.any { it.name.asciiLowercase().startsWith(prefix) } }) return emptyList()
+
+        fun Tag.attribute(name: String) = attributes.firstOrNull { it.name.asciiLowercase() == name }
+        val head = tags.takeWhile { it.closing || it.name != "body" }
+        val meta =
+            head.firstOrNull {
+                !it.closing && it.name == "meta" &&
+                    it
+                        .attribute("http-equiv")
+                        ?.value
+                        ?.trim()
+                        ?.equals("content-security-policy", ignoreCase = true) == true
+            } ?: return emptyList()
+        val content = meta.attribute("content")?.takeIf { it.value != null } ?: return emptyList()
+        // The first directive of a name is the one a browser keeps.
+        val directives =
+            decodeEntities(content.value!!)
+                .text
+                .split(';')
+                .map { directive -> directive.split(' ', '\t', '\n', '\r', '\u000C').filter { it.isNotEmpty() } }
+                .filter { it.isNotEmpty() }
+                .reversed()
+                .associate { it[0].asciiLowercase() to it.drop(1) }
+        val sources = directives["script-src"] ?: directives["default-src"] ?: return emptyList()
+        val evaluates = sources.any { it.equals("'unsafe-eval'", ignoreCase = true) }
+        val nonce = html.attribute(prefix + "nonce")
+        if (nonce == null) {
+            val source = sources.firstOrNull { it.length > 8 && it.startsWith("'nonce-", ignoreCase = true) && it.endsWith("'") }
+            if (source == null || evaluates) return emptyList()
+            val at = html.start + 1 + html.name.length
+            val written = " ${prefix}nonce=\"${source.substring(7, source.length - 1)}\""
+            return listOf(
+                Issue(
+                    html.start + 1,
+                    at,
+                    "The <meta> policy allows scripts by nonce, and <html> has no ${prefix}nonce, so Datastar compiles " +
+                        "expressions with Function, which the policy blocks: every expression fails. Put the nonce on <html> as ${prefix}nonce.",
+                    Severity.ERROR,
+                    IssueCode.MISSING_NONCE,
+                    listOfNotNull(Fix("Add ${prefix}nonce", at, at, written).takeIf { movable }),
+                ),
+            )
+        }
+        if (!evaluates || nonce.value.isNullOrEmpty()) return emptyList()
+        val raw = content.value!!.indexOf("'unsafe-eval'", ignoreCase = true)
+        return listOf(
+            Issue(
+                if (raw < 0) content.valueStart else content.valueStart + raw,
+                if (raw < 0) content.valueEnd else content.valueStart + raw + "'unsafe-eval'".length,
+                "With ${prefix}nonce on <html>, Datastar compiles expressions through nonce scripts and never needs 'unsafe-eval', " +
+                    "which lets any script on the page run eval. Drop it unless something else needs it.",
+                Severity.WARNING,
+                IssueCode.UNNEEDED_UNSAFE_EVAL,
+            ),
+        )
+    }
+
+    /**
+     * `data-indicator` beside an action that sends a form, `contentType: 'form'`, from anything but
+     * `data-on:submit`: while the form is invalid the client returns before the request ends and never
+     * dispatches its end (fetch.ts), so the indicator stays on. The browser fires submit only for a
+     * valid form, and a `novalidate` form the client does not check.
+     */
+    private fun indicatorWithInvalidForm(
+        tag: Tag,
+        prefix: String,
+        tagSource: String?,
+    ): List<Issue> {
+        if (indicatorOf(tag, prefix) == null || tag.attributes.any { it.name.asciiLowercase() == "novalidate" }) return emptyList()
+        if (tagSource != null && tagHasTemplateSyntax(tag, tagSource)) return emptyList()
+        return tag.attributes.mapNotNull { attr ->
+            val value = attr.value ?: return@mapNotNull null
+            val parsed = catalog.parseAttributeName(attr.name.asciiLowercase(), prefix) ?: return@mapNotNull null
+            val spec = parsed.spec?.takeIf { it.valueKind == ValueKind.EXPRESSION } ?: return@mapNotNull null
+            val submits = spec.name == "on" && parsed.key != null && clientCase(parsed.key, parsed.modifiers, "kebab") == "submit"
+            if (submits || !sendsForm(clientRewrite(decodeEntities(value).text), backendActions)) return@mapNotNull null
+            Issue(
+                attr.nameStart,
+                attr.nameEnd,
+                "Datastar never ends this request while the form is invalid, so the indicator stays on. " +
+                    "Send it from ${prefix}on:submit on the form, which the browser fires only for a valid form.",
+                Severity.WARNING,
+                IssueCode.INDICATOR_INVALID_FORM,
+            )
+        }
+    }
+
+    /**
+     * `data-show` on an element with the `hidden` attribute: the client sets and removes only
+     * `style.display` (show.ts), and the browser's own `[hidden] { display: none }` keeps the element
+     * hidden when it is shown. A `data-attr` beside it may remove the attribute, and is left alone.
+     */
+    private fun showWithHidden(
+        tag: Tag,
+        prefix: String,
+        tagSource: String?,
+    ): List<Issue> {
+        val hidden = tag.attributes.firstOrNull { it.name.asciiLowercase() == "hidden" } ?: return emptyList()
+        val names = tag.attributes.mapNotNull { catalog.parseAttributeName(it.name.asciiLowercase(), prefix)?.spec?.name }
+        if ("show" !in names || "attr" in names) return emptyList()
+        if (tagSource != null && tagHasTemplateSyntax(tag, tagSource)) return emptyList()
+        return listOf(
+            Issue(
+                hidden.nameStart,
+                hidden.nameEnd,
+                "${prefix}show sets only style.display, so the hidden attribute keeps this element hidden when it is shown. " +
+                    "Toggle hidden with ${prefix}attr:hidden instead.",
+                Severity.WARNING,
+                IssueCode.SHOW_WITH_HIDDEN,
+            ),
+        )
     }
 
     /**
@@ -1390,6 +1562,25 @@ public class MarkupValidator(
         )
     }
 
+    /** The element's `data-indicator`, where the client makes one: with a key or a value, not both. */
+    private fun indicatorOf(
+        tag: Tag,
+        prefix: String,
+    ): Attribute? {
+        val indicator =
+            tag.attributes.firstOrNull {
+                val lower = it.name.asciiLowercase()
+                // data-indicator: with an empty key is no indicator at all, and says so on its own.
+                lower == "${prefix}indicator" ||
+                    lower.startsWith("${prefix}indicator__") ||
+                    (lower.startsWith("${prefix}indicator:") && !catalog.parseAttributeName(lower, prefix)?.key.isNullOrEmpty())
+            } ?: return null
+        // With both a key and a value, or neither, Datastar raises before the indicator exists,
+        // and the error on the same name says so.
+        val hasKey = !catalog.parseAttributeName(indicator.name.asciiLowercase(), prefix)?.key.isNullOrEmpty()
+        return indicator.takeIf { hasKey != !it.value.isNullOrEmpty() }
+    }
+
     /**
      * `data-indicator` tracks the requests its own element sends: the client matches the fetch
      * event's element against it. On an element whose attributes send none, it never turns on.
@@ -1401,18 +1592,7 @@ public class MarkupValidator(
         prefix: String,
         tagSource: String?,
     ): List<Issue> {
-        val indicator =
-            tag.attributes.firstOrNull {
-                val lower = it.name.asciiLowercase()
-                // data-indicator: with an empty key is no indicator at all, and says so on its own.
-                lower == "${prefix}indicator" ||
-                    lower.startsWith("${prefix}indicator__") ||
-                    (lower.startsWith("${prefix}indicator:") && !catalog.parseAttributeName(lower, prefix)?.key.isNullOrEmpty())
-            } ?: return emptyList()
-        // With both a key and a value, or neither, Datastar raises before the indicator exists,
-        // and the error on the same name says so.
-        val hasKey = !catalog.parseAttributeName(indicator.name.asciiLowercase(), prefix)?.key.isNullOrEmpty()
-        if (hasKey == !indicator.value.isNullOrEmpty()) return emptyList()
+        val indicator = indicatorOf(tag, prefix) ?: return emptyList()
         // Template syntax between the attributes or in a value, or attributes spread into the tag by
         // name, leave what it sends unknown until rendered.
         if ((tagSource != null && tagHasTemplateSyntax(tag, tagSource)) ||

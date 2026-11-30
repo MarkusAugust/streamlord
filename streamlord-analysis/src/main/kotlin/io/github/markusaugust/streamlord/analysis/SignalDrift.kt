@@ -309,6 +309,13 @@ internal fun packageOf(
         .orEmpty()
 
 /**
+ * Where a signal may come from that the project does not show, ending the message of a signal no
+ * file declares; each editor adds the switch that turns the check off.
+ */
+internal const val OUTSIDE_PROJECT: String =
+    " Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the check off."
+
+/**
  * What the drift check saw, and what it found.
  *
  * [issues] being empty is the good answer only when [read] is not. A check that recognised no
@@ -327,7 +334,7 @@ internal fun packageOf(
  * @property declaredByCodec What a page is declared from, `dataSignals(codec.toJsonValue(...))`,
  *   whose names only the codec knows: a class the check cannot read, a Jackson class under a naming
  *   strategy, or `*` for a value of no named class. While it is not empty every read counts as
- *   declared, and [issues] stays empty.
+ *   declared, and [issues] holds only a hint that says so, on the first read of each file it spares.
  */
 public data class SignalDriftReport(
     val issues: Map<String, List<Issue>>,
@@ -419,23 +426,36 @@ public fun signalDrift(facts: Map<String, SignalFacts>): SignalDriftReport {
         }
     }
     val anyDeclared = byCodec.isNotEmpty()
+    val unjudged =
+        "Not checked against the pages: a page declares its signals through the codec from " +
+            byCodec.joinToString(", ") { if (it == ANY_SIGNAL) "a value of no named class" else it } + ", whose names only the codec knows."
 
     val out = LinkedHashMap<String, List<Issue>>()
     for ((file, one) in facts) {
         val issues = ArrayList<Issue>()
 
+        // Where the codec leaves a read unjudged, the file's first such read says so, once.
+        fun notJudged(
+            start: Int,
+            end: Int,
+        ): Boolean {
+            if (!anyDeclared) return false
+            if (issues.isEmpty()) issues += Issue(start, end, unjudged, Severity.HINT, IssueCode.SIGNAL_NEVER_DECLARED)
+            return true
+        }
+
         for ((type, properties) in one.classes) {
             if (file to type !in judged) continue
             for (property in properties) {
                 read += property.name
-                if (property.name in declared || anyDeclared) continue
+                if (property.name in declared || notJudged(property.start, property.end)) continue
                 issues +=
                     Issue(
                         start = property.start,
                         end = property.end,
                         message =
                             "No markup declares the signal '${property.name}', so $type.${property.name} will " +
-                                "always be its default. Check the name against the page, or drop the property.",
+                                "always be its default. Check the name against the page, or drop the property." + OUTSIDE_PROJECT,
                         severity = Severity.WARNING,
                         code = IssueCode.SIGNAL_NEVER_DECLARED,
                     )
@@ -444,14 +464,14 @@ public fun signalDrift(facts: Map<String, SignalFacts>): SignalDriftReport {
 
         for (lookup in one.lookups) {
             read += lookup.name
-            if (lookup.name in declared || anyDeclared) continue
+            if (lookup.name in declared || notJudged(lookup.start, lookup.end)) continue
             issues +=
                 Issue(
                     start = lookup.start,
                     end = lookup.end,
                     message =
                         "No markup declares the signal '${lookup.name}', so this read will always be null. " +
-                            "Check the name against the page.",
+                            "Check the name against the page." + OUTSIDE_PROJECT,
                     severity = Severity.WARNING,
                     code = IssueCode.SIGNAL_NEVER_DECLARED,
                 )

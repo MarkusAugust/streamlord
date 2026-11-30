@@ -224,9 +224,14 @@ class UnknownSignalInspection : StreamlordInspection(Topic.UNKNOWN_SIGNAL) {
                 else -> return null
             }
         val language = if (file is KtFile) SourceLanguage.KOTLIN else SourceLanguage.HTML
-        return projectSignalIssues(language, refs, index.projectSignals(file))
+        // The analysis says to turn the check off; this is the switch IntelliJ has for it.
+        return projectSignalIssues(language, refs, index.projectSignals(file)).map {
+            if (it.message.endsWith(TURN_OFF)) it.copy(message = it.message + " It is the inspection Streamlord > Unknown signals.") else it
+        }
     }
 }
+
+private const val TURN_OFF = "turn the check off."
 
 /**
  * Capitals in keys, which the browser lowercases, what the DSL writes on the wire, a key the DSL
@@ -284,6 +289,9 @@ internal fun topicOf(code: IssueCode): Topic =
         IssueCode.PREFIX_MISMATCH,
         IssueCode.INDICATOR_WITHOUT_ACTION,
         IssueCode.INDICATOR_ORDER,
+        IssueCode.INDICATOR_SHARED,
+        IssueCode.INDICATOR_INVALID_FORM,
+        IssueCode.SHOW_WITH_HIDDEN,
         IssueCode.REPEATED_ATTRIBUTE,
         IssueCode.SIGNAL_NAME,
         IssueCode.COMPUTED_VALUE,
@@ -291,6 +299,7 @@ internal fun topicOf(code: IssueCode): Topic =
         IssueCode.SIGNAL_NULL,
         IssueCode.MISSING_NONCE,
         IssueCode.INVALID_NONCE,
+        IssueCode.UNNEEDED_UNSAFE_EVAL,
         -> Topic.ATTRIBUTE
 
         IssueCode.UNKNOWN_SIGNAL,
@@ -306,6 +315,7 @@ internal fun topicOf(code: IssueCode): Topic =
 
         IssueCode.MISSING_ID,
         IssueCode.MODE_NEEDS_SELECTOR,
+        IssueCode.SELECTOR_WITHOUT_TRANSITION,
         IssueCode.UNCLOSED,
         IssueCode.STRAY_CLOSE,
         IssueCode.TOP_LEVEL_TEXT,

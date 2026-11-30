@@ -146,18 +146,18 @@ fun `every signal a handler reads is declared by a page`() {
     val never =
         Analyzer()
             .analyzeProject(java.io.File("src/main"))
-            .filter { it.issue.code == IssueCode.SIGNAL_NEVER_DECLARED }
+            .filter { it.issue.code == IssueCode.SIGNAL_NEVER_DECLARED && it.issue.severity == Severity.WARNING }
 
     assertTrue(never.isEmpty(), never.joinToString("\n") { it.format() })
 }
 ```
 
 `analyzeProject` returns every finding, warnings and hints included. `format()` writes each one as
-`src/main/kotlin/Page.kt:12:5: error: ...`, which IDEs and CI logs link to the line.
+`src/main/kotlin/Page.kt:12:5: error: ...`, which IDEs and CI logs link.
 
 ### Check one string
 
-A markup function's test can check its source directly:
+A test can check one source directly:
 
 ```kotlin sample=test
 @Test

@@ -46,4 +46,11 @@ describe("what the analysis finds in the open documents", () => {
     // Only the engine's placeholder is left out: what is around it is still judged.
     assert.deepEqual(issues("jte", "<div data-text=\"`Hi ${name}` + ((\"></div>"), ["expression-syntax"], "the rest of a jte value");
   });
+
+  it("names the setting that turns off the check of signals the project does not declare", () => {
+    const lint = new Lint(() => {});
+    const [issue] = lint.issues("file:///page.html", `<p data-text="$nope"></p>`, false, "data-", [], [], null, "html");
+    assert.equal(issue?.code, "unknown-signal");
+    assert.match(issue!.message, /or turn the check off\. It is the setting streamlord\.diagnostics\.unknownSignals\.$/);
+  });
 });

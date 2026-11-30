@@ -106,14 +106,26 @@ class SignalDriftTest {
     }
 
     // A Jackson class or a value of no named class: only the codec knows the names, so the page may
-    // declare any, and the report says so.
+    // declare any, and the report says so, as does one hint in each file whose reads it leaves unjudged.
     @Test
     fun `a value whose class the check cannot read may declare any signal, and the report says so`() {
-        val cases = mapOf("dataSignals(codec.toJsonValue(load()))" to "*", "dataSignals(codec.toJsonValue(JacksonForm()))" to "JacksonForm")
+        val cases =
+            mapOf(
+                "dataSignals(codec.toJsonValue(load()))" to ("*" to "a value of no named class"),
+                "dataSignals(codec.toJsonValue(JacksonForm()))" to ("JacksonForm" to "JacksonForm"),
+            )
         for ((page, byCodec) in cases) {
             val report = signalDrift(mapOf("Page.kt" to kotlin("fun page() = div { $page }"), "Routes.kt" to kotlin(handler)))
-            assertEquals(emptyMap(), report.issues, page)
-            assertEquals(setOf(byCodec), report.declaredByCodec, page)
+            assertEquals(setOf(byCodec.first), report.declaredByCodec, page)
+            val hint = report.issues["Routes.kt"]?.singleOrNull()
+            assertEquals(Severity.HINT, hint?.severity, page)
+            assertEquals(
+                "Not checked against the pages: a page declares its signals through the codec from ${byCodec.second}, " +
+                    "whose names only the codec knows.",
+                hint?.message,
+                page,
+            )
+            assertEquals("query", handler.substring(hint!!.start, hint.end), page)
         }
     }
 
@@ -137,6 +149,12 @@ class SignalDriftTest {
 
         assertEquals(1, issues.size)
         assertEquals("querry", renamed.substring(issues[0].start, issues[0].end))
+        assertEquals(
+            "No markup declares the signal 'querry', so SearchSignals.querry will always be its default. Check the name " +
+                "against the page, or drop the property. Declared by pages outside this project, or patched from JSON text " +
+                "built elsewhere? Open the folder that holds both, or turn the check off.",
+            issues[0].message,
+        )
     }
 
     @Test

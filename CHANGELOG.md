@@ -57,6 +57,9 @@ refuses a repeated attribute, and the analysis API changed. Read Breaking change
   test over a folder with HTML in it can now fail on that HTML. Fix the HTML, or hand it
   `src/main/kotlin` alone. It gives `unknown-signal` and `signal-never-declared` too, warnings that
   `failures()` does not keep. Hand it `src/main` to have the templates read.
+- streamlord-analysis: where a page declares its signals through a codec whose names the check
+  cannot read, `signal-never-declared` is a hint, once a file, that the check is off. A test that
+  keeps every `signal-never-declared` keeps that hint too: filter on `Severity.WARNING`.
 - streamlord-analysis: `SourceLanguage` has `SETTINGS`, for Spring's `application.yml`, `.yaml` and
   `.properties`. A `when` over `SourceLanguage` needs the branch.
 - streamlord-analysis: an editor answers through `Source.valueAnswer` with a `ValueAnswer`: the type
@@ -127,6 +130,15 @@ refuses a repeated attribute, and the analysis API changed. Read Breaking change
   it writes, where bare quotes broke the build (#391).
 - `${+row(name)}` in `interpolate { }` is a warning where `row` is a function of the file that gives
   markup as a `String`, which `interpolate` escapes.
+- New warnings, each checked against Datastar 1.0.5: `indicator-shared`, a second `data-indicator`
+  that writes another element's signal; `indicator-invalid-form`, an indicator beside a form sent
+  from an event other than `submit`, which stays on while the form is invalid; `show-with-hidden`,
+  `data-show` beside `hidden`; `unneeded-unsafe-eval`, a `<meta>` policy with `'unsafe-eval'` beside
+  `data-nonce`; and `selector-without-transition`, a `viewTransitionSelector` without
+  `useViewTransition = true` (#406). `missing-nonce` also flags a `<meta>` policy with a nonce and no
+  `data-nonce` on `<html>`, which blocks every expression (#407).
+- `unknown-signal` and `signal-never-declared` say a signal may come from pages outside the project,
+  and each editor names its switch for the check.
 
 **Kotlin values in HTML and `interpolate { }`**
 - A mark is followed wherever Kotlin keeps it and judged where it lands, as core judges it: through

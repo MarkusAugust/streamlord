@@ -349,7 +349,7 @@ private fun unknownSignalIssue(
         end = ref.end,
         message =
             "No markup or code in the project defines the signal '${ref.name}'." +
-                (near?.let { " Did you mean \$$it?" } ?: ""),
+                (near?.let { " Did you mean \$$it?" } ?: "") + OUTSIDE_PROJECT,
         severity = Severity.WARNING,
         code = IssueCode.UNKNOWN_SIGNAL,
         fixes = near?.let { listOf(Fix("Change to \$$it", nameStart, nameStart + misspelt.length, it)) } ?: emptyList(),

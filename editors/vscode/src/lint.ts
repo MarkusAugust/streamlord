@@ -15,7 +15,8 @@ export class Lint {
     try {
       const found = diagnose(text, kotlin, prefix, constants, defined, others, language ?? null, key);
       this.failing.delete(key);
-      return found;
+      // The analysis says to turn the check off; this is the switch VS Code has for it.
+      return found.map((i) => (i.message.endsWith("turn the check off.") ? { ...i, message: `${i.message} It is the setting streamlord.diagnostics.unknownSignals.` } : i));
     } catch (e) {
       if (!this.failing.has(key)) this.log(`No diagnostics for ${key}: the analysis failed on it (${e instanceof Error ? `${e.name}: ${e.message}` : String(e)}).`);
       this.failing.add(key);
