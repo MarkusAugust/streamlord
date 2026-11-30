@@ -562,17 +562,11 @@ private fun withoutComments(
     return chars.concatToString()
 }
 
-/** Where a template construct that starts at [at] of [text] ends, or null for none there: a directive is read from the space before it. */
+/** Where a template construct that starts at [at] of [text] ends, or null for none there. */
 private fun constructEnd(
     text: String,
     at: Int,
-): Int? {
-    val from = if ((text[at] == '@' || text[at] == '#') && at > 0 && text[at - 1].isWhitespace()) at - 1 else at
-    val m = TEMPLATE_SYNTAX.matchAt(text, from) ?: return null
-    var s = m.range.first
-    while (s < m.range.last && (text[s].isWhitespace() || text[s] == '>')) s++
-    return placeholderEnd(text, s).takeIf { it > at }
-}
+): Int? = TEMPLATE_SYNTAX.matchAt(text, at)?.let { placeholderEnd(text, at) }
 
 private const val CONSTRUCT_STARTS = "{<[$!*#@"
 

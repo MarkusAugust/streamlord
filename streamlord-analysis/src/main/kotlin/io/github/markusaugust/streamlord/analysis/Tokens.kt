@@ -475,8 +475,7 @@ public fun templatePlaceholders(
     val quotes by lazy(LazyThreadSafetyMode.NONE) { QuoteScan(value) }
     val out = ArrayList<IntRange>()
     for (m in TEMPLATE_SYNTAX.findAll(value)) {
-        var s = m.range.first
-        while (s < m.range.last && (value[s].isWhitespace() || value[s] == '>')) s++
+        val s = m.range.first
         if (out.lastOrNull()?.let { s <= it.last } == true) continue
         if (engine?.writesDollarBraces != true && value.startsWith("\${", s) && quotes.at(s) == '`') continue
         out += s until placeholderEnd(value, s)
