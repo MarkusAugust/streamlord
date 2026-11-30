@@ -114,7 +114,8 @@ public fun HTMLTag.dataSignals(
  * Each field is a signal named by its key as written, `$email` and `$firstName`, the names
  * `readSignals<Form>()` reads. A field that is `null` declares nothing, because the client
  * removes a signal patched to `null`, and an expression or a `data-bind` that reads it gets `""`,
- * which may come back to the server in place of the null. Every key is held to what the client can store
+ * which may come back to the server in place of the null: kotlinx then refuses it for an `Int?`,
+ * and Jackson reads it as `null`. Every key is held to what the client can store
  * ([SignalNames]), and a top-level key also to a name it can hold a signal under, so `toString`
  * is refused. A key no `$name` reaches, such as `first-name` or `a b`, is written as it stands,
  * and an expression reaches it as `$['first-name']`.

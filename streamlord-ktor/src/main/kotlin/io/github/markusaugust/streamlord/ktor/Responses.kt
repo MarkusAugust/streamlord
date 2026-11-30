@@ -328,7 +328,13 @@ public suspend inline fun <reified T> ApplicationCall.respondSignals(
     respondSignals(streamlord.codec.encode(value, typeOf<T>()), onlyIfMissing)
 }
 
-/** Respond with JavaScript to execute, without opening a stream. Always `200 OK`. */
+/**
+ * Respond with JavaScript to execute, without opening a stream. Always `200 OK`.
+ *
+ * Datastar 1.0.5 does not end a request answered with `text/javascript`, so a `data-indicator` on
+ * the element that sent it stays `true` until a later request cancels it. Send the script with
+ * `executeScript` in a stream instead.
+ */
 public suspend fun ApplicationCall.respondScript(
     @Language("JavaScript") script: String,
     attributes: Map<String, String> = emptyMap(),
