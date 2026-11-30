@@ -26,9 +26,8 @@ val name = "<b>Merigall</b>"
 interpolate { "<p>Welcome, ${+name}</p>" }   // <p>Welcome, &lt;b&gt;Merigall&lt;/b&gt;</p>
 ```
 
-The `+` marks where the value goes. `interpolate` then looks at where it landed and makes it safe
-there. In text, as here, it escapes the value, so `<b>` shows on the page as the characters
-`<b>`. Try it with a name of your own:
+The `+` marks where the value goes, and `interpolate` makes it safe where it landed. In text it
+escapes the value, so `<b>` shows as the characters `<b>`. Try your own name:
 
 ```kotlin run=escape
 patchElements(interpolate { """<p class="lt-text">Welcome, ${+name}</p>""" }, selector = "#greeting")
@@ -47,10 +46,10 @@ In some places the browser does not show a value, it runs it. Escaping cannot he
 |---|---|
 | Element text, a quoted ordinary attribute such as `title`, a `<textarea>` | Escapes it |
 | A Datastar attribute that is not an expression: `data-nonce`, `data-preserve-attr`, `data-ignore`, `data-ignore-morph` | Escapes it |
-| A link such as `href` or `src` | Escapes it, and throws unless the link is relative or starts with `http`, `https`, `mailto` or `tel` |
-| A link that loads code, such as `<script src>` | Throws, unless the markup before it fixes the site, such as `https://cdn.example/` |
+| A link such as `href` or `src`, or a `<meta>` refresh URL | Escapes it, and throws unless the link is relative or starts with `http`, `https`, `mailto` or `tel` |
+| A link that loads code: `src` of `<script>`, `<iframe>`, `<embed>`; `href` of `<link>`, `<base>`, SVG `<script>`; `data` of `<object>` | Throws, unless the markup before it fixes the host, such as `/js/` or `https://cdn.example/`; a lone `/` does not |
 | `style`, or a Datastar attribute that runs an expression or names a signal, such as `data-text` or `data-bind` | Throws, unless it is a number (or a boolean, in a Datastar attribute) |
-| `onclick` and other event handlers, `<script>`, `<style>`, a tag or attribute name, a value in an attribute without quotes | Throws |
+| `onclick` and other event handlers, `srcdoc`, `<script>`, `<style>`, a tag or attribute name, a value in an attribute without quotes | Throws |
 
 A Kotlin number, such as an `Int`, is written as it is everywhere: `+` on a number is Kotlin's own
 and marks nothing.
@@ -73,8 +72,8 @@ as code. Name your signals in your own code.
 
 ## Markup you built yourself
 
-Sometimes the value is HTML you made yourself, such as a list of rows. Then you want it written as
-HTML, not escaped.
+Sometimes the value is HTML you made yourself, such as a list of rows, to be written as HTML, not
+escaped.
 
 If you built it with `interpolate`, it is an `Html`, and `interpolate` writes it as HTML when it
 lands in element text:
@@ -108,7 +107,8 @@ a normal Kotlin string, Kotlin wins:
 dataOnClick("$count++")   // if count is 3, the browser gets "3++"
 ```
 
-That compiles, and the button does nothing. The only sign is an error in the browser console. There are three ways to write it right:
+It compiles, the button does nothing, and the only sign is an error in the browser console. Three
+ways to write it right:
 
 ```kotlin sample=html
 button { dataOnClick(increment("count")) }   // a helper writes the expression for you
@@ -118,7 +118,7 @@ button { dataOnClick("${'$'}count++") }      // any Kotlin version
 
 ## How you find out
 
-You do not have to remember all of this. Streamlord tells you:
+Streamlord tells you:
 
 - **In the editor.** The VS Code and IntelliJ plugins mark a value without `+`, a refused value
   and the `$` trap as you type. The missing `+` and the `$` trap have a fix a click away. See
@@ -131,13 +131,15 @@ You do not have to remember all of this. Streamlord tells you:
 
 ### The guard
 
-A string you build without `interpolate` is not checked at all. To have Streamlord look at every
-piece of HTML before it is sent, turn on `guardElements`:
+A string you build without `interpolate` is not checked at all. To check every piece of HTML before
+it is sent, turn on `guardElements`:
 
 ```kotlin sample=statements
 val streamlord = Streamlord(guardElements = true)
 ```
 
-It throws for three mistakes: a Datastar attribute whose expression is empty or only operators, which is what the `$` trap leaves when the variable was empty; a misspelled attribute such as
-`data-onn:click`; and a patch with no selector whose top-level element has no `id`. It cannot see
-the `$` trap when the variable held a value, so the editor and CI are still the checks to have.
+It throws for three mistakes: a Datastar attribute whose expression is empty or only operators, as
+the `$` trap leaves it when the variable was empty; a misspelled attribute such as `data-onn:click`;
+and a patch with no selector whose top-level element has no `id`. It misses the `$` trap when the
+variable held a value, so keep the editor and CI checks. In a test, `ElementsGuard.check(html)` runs
+its attribute checks on one piece.

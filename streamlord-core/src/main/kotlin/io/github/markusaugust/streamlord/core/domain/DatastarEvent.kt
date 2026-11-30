@@ -20,7 +20,11 @@ import kotlin.time.Duration
  * exists can always be written to the wire.
  */
 public sealed interface DatastarEvent {
-    /** Optional SSE `id:` line, used by browsers for replay after reconnection. */
+    /**
+     * Optional SSE `id:` line. Datastar's client sends the last one it read as `last-event-id` when
+     * the same action reconnects, never on a new action. It reads the id before the data, so a
+     * frame cut off partway is skipped on resume.
+     */
     public val eventId: String?
 
     /**

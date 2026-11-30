@@ -71,9 +71,9 @@ public fun List<ProjectIssue>.failures(strict: Boolean): List<ProjectIssue> = fi
 /**
  * Every issue of the project in [tree], read with [prefix]: its Kotlin files, and its HTML and
  * template files, each judged as an editor judges that kind of file, and each told what the
- * others declare: their constants, and the signals they define and read. Which files are read is
- * [ProjectFiles]' to say. The issues come in path order, then by offset; [failures] keeps those
- * that should fail a build.
+ * others declare: their constants that another file can see, so no private one, and the signals
+ * they define and read. Which files are read is [ProjectFiles]' to say. The issues come in path
+ * order, then by offset; [failures] keeps those that should fail a build.
  */
 public fun Analyzer.analyzeProject(
     tree: ProjectTree,

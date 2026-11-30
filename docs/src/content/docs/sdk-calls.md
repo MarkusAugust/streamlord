@@ -3,10 +3,10 @@ title: "SDK calls"
 description: "Every call you write on a stream or a request: its signature, when to use it, one example and what makes it fail."
 ---
 
-The calls you make while answering a Datastar request, one entry each: the signature, when to
-use it, an example, and what goes wrong. Calls on a stream run inside the block you pass to
-`respondDatastar` (Ktor) or `datastarStream` (Spring WebMVC). WebFlux has no stream object, so
-its calls are the events at [the end of the page](#in-webflux).
+The calls you make while answering a Datastar request, each with its signature, when to use it, an
+example and what goes wrong. Calls on a stream run inside the block you pass to `respondDatastar`
+(Ktor) or `datastarStream` (Spring WebMVC). On WebFlux the calls are the events at [the end of the
+page](#in-webflux).
 
 ## On a stream
 
@@ -30,8 +30,10 @@ suspend inline fun DatastarStream.patchElements(
 ```
 
 **Use it when** the page should show new or changed HTML. With no selector, each top-level element
-finds the one on the page with the same id: OUTER morphs it, and REPLACE swaps it. Modes: `DEFAULT`, which is OUTER, INNER,
-REPLACE, PREPEND, APPEND, BEFORE, AFTER, REMOVE.
+finds the one on the page with the same id: OUTER morphs it, and REPLACE swaps it. Take ids from
+your data: an index as id moves typed text to another row when rows change. An unmatched id only
+logs `PatchElementsNoTargetsFound`; ids below the top level need only be unique within the patch.
+Modes: `DEFAULT`, which is OUTER, INNER, REPLACE, PREPEND, APPEND, BEFORE, AFTER, REMOVE.
 
 ```kotlin tab="String" group=markup label="Markup style" sample=stream
 patchElements(
@@ -88,11 +90,11 @@ patchSignals("hero" to hero, "gorvekHealth" to 80)
 
 **Watch out:** `null` removes a signal, and the pairs form refuses a name with a hyphen; JSON text
 takes one. A dotted name in the pairs nests: `"form.email" to ""` sets `$form.email`. Every form of
-`patchSignals` throws `DatastarEventValidationException`, before anything is sent, for a name the
-browser cannot hold. That is `__proto__` anywhere. It is also `constructor`, `toString` or another
-name every object has, as any part of a pair's name, or as a key with an object under it. And it
-is a key with a dot in JSON text or in a map you pass as a value.
-**More:** [Patching signals back](/signals/#patching-signals-back).
+`patchSignals` throws `DatastarEventValidationException` before sending anything for a name the
+browser cannot hold. That is `__proto__` anywhere; `constructor`, `toString` or another name every
+object has, as any part of a pair's name or as a key with an object under it; and a key with a dot
+in JSON text or in a map you pass as a value. **More:** [Patching signals
+back](/signals/#patching-signals-back).
 
 ### removeElements
 
@@ -100,7 +102,8 @@ is a key with a dot in JSON text or in a map you pass as a value.
 suspend fun removeElements(selector: String /* more: useViewTransition, eventId, retry */)
 ```
 
-**Use it when** an element should leave the page. As an event it is `PatchElements.remove(selector)`.
+**Use it when** an element should leave the page. As an event it is
+`PatchElements.remove(selector)`.
 
 ```kotlin sample=stream
 removeElements("#sentry-gorvek-slew")
@@ -121,7 +124,8 @@ suspend fun removeSignals(vararg names: String /* more: eventId, retry */)
 removeSignals("merigallDraft", "form.email")
 ```
 
-**Watch out:** a name with a hyphen in it is refused. **More:** [Patching signals back](/signals/#patching-signals-back).
+**Watch out:** a name with a hyphen in it is refused. **More:** [Patching signals
+back](/signals/#patching-signals-back).
 
 ### executeScript
 
@@ -159,8 +163,8 @@ Run it with `/halls/gorvek`, and then with a `javascript:` URL:
 redirect(url)
 ```
 
-**Fails when** the URL is not relative or `http`, `https`, `mailto` or `tel`, so a `javascript:`
-URL never reaches the page. **More:** [Build a live view](/live-views/#keep-the-address-bar-in-step).
+**Fails when** the URL is not relative or `http`, `https`, `mailto` or `tel`, so a `javascript:` URL
+never reaches the page. **More:** [Build a live view](/live-views/#keep-the-address-bar-in-step).
 
 ### replaceUrl
 
@@ -214,9 +218,8 @@ suspend fun send(event: DatastarEvent)
 send(PatchSignals("""{"gorvekHealth":80}"""))
 ```
 
-**Watch out:** the stream is already open, so an event that throws, as it is built or as it is
-sent, cuts the stream short.
-**More:** [Ktor](/ktor/#read-first-then-answer).
+**Watch out:** the stream is already open, so an event that throws, built or sent, cuts the stream
+short. **More:** [Ktor](/ktor/#read-first-then-answer).
 
 ### sendAll
 
@@ -235,8 +238,8 @@ sendAll(
 )
 ```
 
-**Watch out:** it returns when the flow ends; a flow that never ends keeps the stream open.
-**More:** [Ktor](/ktor/#read-first-then-answer).
+**Watch out:** it returns when the flow ends; an endless flow keeps the stream open. **More:**
+[Ktor](/ktor/#read-first-then-answer).
 
 ### sendLatest
 
@@ -250,7 +253,7 @@ suspend fun <S> sendLatest(
 ```
 
 **Use it when** a view should follow a state. It draws the newest state, at most once per
-`minInterval`, and sends nothing when the drawing would be the one the reader already has.
+`minInterval`, and sends nothing when the drawing matches what the reader has.
 
 ```kotlin sample=stream
 val health = MutableStateFlow(80)
@@ -267,9 +270,8 @@ sendLatest(health, minInterval = 50.milliseconds) { hp ->
 suspend fun comment(text: String = "keep-alive")
 ```
 
-**Use it when** you want to write a comment line yourself. You rarely need to: a quiet stream gets
-a keep-alive comment by itself, as [Heartbeats](/operations/#heartbeats) explains. WebFlux sends
-none.
+**Use it when** you want to write a comment line yourself. A quiet stream gets a keep-alive comment
+by itself: [Heartbeats](/operations/#heartbeats). WebFlux sends none.
 
 ```kotlin sample=stream
 comment("Merigall still watches")
@@ -289,8 +291,8 @@ suspend fun ServerWebExchange.readSignals(
 ): Signals
 ```
 
-**Use it when** a handler needs what the page sent and you have no class for it. You read by
-name, and a name that was never set gives `null`.
+**Use it when** a handler needs what the page sent and you have no class for it. A name never set
+reads as `null`.
 
 ```kotlin tab="Ktor" group=read label="Framework" sample=ktor-routing
 post("/rest") {
@@ -316,8 +318,9 @@ class ReadSignalsFluxController(private val streamlord: Streamlord) {
 }
 ```
 
-**Fails when** the JSON is malformed, or when the body is read a second time. On WebFlux that
-second read fails with a bare `IllegalStateException: COMPLETED`. **More:** [Signals](/signals/#where-they-come-from), [the size limit](/signals/#the-size-limit).
+**Fails when** the JSON is malformed, or when the body is read a second time. On WebFlux that second
+read fails with a bare `IllegalStateException: COMPLETED`. **More:**
+[Signals](/signals/#where-they-come-from), [the size limit](/signals/#the-size-limit).
 
 ### readSignals with a class
 
@@ -331,8 +334,8 @@ suspend inline fun <reified T : Any> ServerWebExchange.readSignals(
 ): T?
 ```
 
-**Use it when** the signals have a shape worth naming. The codec you configured fills your class,
-and the result is `null` when the request carried no signals.
+**Use it when** the signals have a shape worth naming. The codec you configured fills your class, or
+gives `null` for a request with no signals.
 
 ```kotlin tab="Ktor" group=readclass label="Framework" sample=ktor-routing
 post("/search") {
@@ -418,8 +421,8 @@ suspend fun ServerWebExchange.readSignalsJson(
 ): String?
 ```
 
-**Use it when** you want the raw JSON the page sent, to log it or pass it on. It is `null` when
-the request carried none.
+**Use it when** you want the raw JSON the page sent, to log it or pass it on; it is `null` when the
+request carried none.
 
 ```kotlin tab="Ktor" group=readjson label="Framework" sample=ktor-routing
 post("/scroll") {
@@ -651,7 +654,8 @@ class SignalsFluxController(private val streamlord: Streamlord) {
 }
 ```
 
-**Watch out:** `null` removes a signal. **More:** [Cache a one-off answer](/operations/#cache-a-one-off-answer).
+**Watch out:** `null` removes a signal. **More:** [Cache a one-off
+answer](/operations/#cache-a-one-off-answer).
 
 ### Answer with a script
 

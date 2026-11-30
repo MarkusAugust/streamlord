@@ -4,13 +4,13 @@ description: "Every message the editors and checkProject give, what it means and
 lengthException: "a catalog with one entry per code; each entry's length is held by MessagesPageJvmTest"
 ---
 
-Each warning, error and hint from the editors carries a code in brackets, such as
-`[unsafe-interpolation]`. Click it and you land on its entry here. `checkProject` and
-[the analysis](/editors/#check-the-same-in-ci) in a test print the same codes.
+Each warning, error and hint from the editors and from [the
+analysis](/editors/#check-the-same-in-ci) in a test carries a code in brackets, such as
+`[unsafe-interpolation]`; in an editor, click it for its entry here.
 
-A *mark* is a `+` in front of a value inside `interpolate { }`, as in `${+name}`. It marks
-where a value goes; `interpolate` then escapes it, refuses it, or writes it as markup, by its kind
-and where it lands. See [Values from outside](/values/#mark-the-value-with-).
+A *mark* is a `+` in front of a value inside `interpolate { }`, as in `${+name}`. `interpolate`
+escapes the value, refuses it, or writes it as markup, by its kind and where it lands. See [Values
+from outside](/values/#mark-the-value-with-).
 
 The five you will meet most: [`unescaped-interpolation`](#unescaped-interpolation),
 [`kotlin-interpolation`](#kotlin-interpolation), [`interpolate-template`](#interpolate-template),
@@ -109,10 +109,11 @@ More: [Values from outside](/values/#markup-you-built-yourself).
 ### `interpolate-placeholders`
 
 `interpolate` throws when it runs: the string has a different number of `%s` placeholders than
-values. Write `%%s` for a `%s` meant as text. It also throws for a value that holds a mark of its own block that it would
-escape, such as `listOf(+name)`, `"Hi ${+name}"`, or `+name` handed to the placeholder form, and
-for an `Html` holding a marked value it would escape. It also throws when its markup holds a mark that an outer `interpolate { }` made, as in
-`interpolate { val m = +name; interpolate { "<p>$m</p>" } }`.
+values. Write `%%s` for a `%s` meant as text. It also throws for a value that holds a mark of its
+own block that it would escape, such as `listOf(+name)`, `"Hi ${+name}"`, or `+name` handed to the
+placeholder form, and for an `Html` holding a marked value it would escape. It also throws when its
+markup holds a mark that an outer `interpolate { }` made, as in `interpolate { val m = +name;
+interpolate { "<p>$m</p>" } }`.
 
 Severity: Error where it certainly throws, warning where it may. Hint for a collection written in
 place as one value, such as `listOf(a, b)`: nothing throws, but the list is written as one text.
@@ -176,10 +177,10 @@ More: [Datastar expressions](https://data-star.dev/guide/datastar_expressions).
 
 A Datastar attribute that needs an expression has none.
 
-Severity: Warning in HTML for a value of only spaces, or an empty `data-signals`; an empty value
-on an attribute that needs one is [`missing-value`](#missing-value), an error. Warning also for an
-empty expression passed to an action helper such as `dataOnClick(postExpr(""))`. Error for `dataShow("")` and the other helpers, which throw as the
-page renders.
+Severity: Warning in HTML for a value of only spaces, or an empty `data-signals`; an empty value on
+an attribute that needs one is [`missing-value`](#missing-value), an error. Warning also for an
+empty expression passed to an action helper such as `dataOnClick(postExpr(""))`. Error for
+`dataShow("")` and the other helpers, which throw as the page renders.
 
 Quick fix: none.
 
@@ -443,8 +444,8 @@ nearest.
 <div data-on:datastar-fetch="evt.detail.type == 'finished' && ($busy = false)"></div>
 ```
 
-More: [Live views and loading indicators](/live-views/#show-that-a-request-is-running) and [Datastar:
-data-on](https://data-star.dev/reference/attributes#data-on).
+More: [Live views and loading indicators](/live-views/#show-that-a-request-is-running) and
+[Datastar: data-on](https://data-star.dev/reference/attributes#data-on).
 
 ### `filter-pattern`
 
@@ -750,8 +751,8 @@ Quick fix: none.
 <button data-indicator:busy data-on:click="@get('/rides')"></button>
 ```
 
-More: [Live views and loading indicators](/live-views/#show-that-a-request-is-running) and [Datastar:
-data-indicator](https://data-star.dev/reference/attributes#data-indicator).
+More: [Live views and loading indicators](/live-views/#show-that-a-request-is-running) and
+[Datastar: data-indicator](https://data-star.dev/reference/attributes#data-indicator).
 
 ### `indicator-order`
 
@@ -769,8 +770,8 @@ Quick fix: move the indicator before it.
 <div data-indicator:busy data-init="@get('/rides')"></div>
 ```
 
-More: [Live views and loading indicators](/live-views/#show-that-a-request-is-running) and [Datastar:
-data-indicator](https://data-star.dev/reference/attributes#data-indicator).
+More: [Live views and loading indicators](/live-views/#show-that-a-request-is-running) and
+[Datastar: data-indicator](https://data-star.dev/reference/attributes#data-indicator).
 
 ## Signals and keys
 
@@ -832,7 +833,9 @@ signals](https://data-star.dev/guide/reactive_signals).
 ### `signal-never-declared`
 
 A signal the server reads, a property of a class read with `call.readSignals<Ride>()` or a lookup
-such as `signals.string("query")`, is one no page declares, so it always holds its default or null. The check reads the whole project.
+such as `signals.string("query")`, is one no page declares, so it always holds its default or null.
+The check reads the whole project, where a server patch of a class, `patchSignals(Form(...))`,
+declares as a page does, and a read inside a comment or string does not count.
 
 Severity: Warning.
 
@@ -1105,7 +1108,7 @@ events](https://data-star.dev/reference/sse_events).
 
 ### `unclosed`
 
-A patch holds an element that is never closed. The check reads markup handed to a patch.
+A patch holds an element that is never closed.
 
 Severity: Error.
 
@@ -1123,7 +1126,7 @@ events](https://data-star.dev/reference/sse_events).
 
 ### `stray-close`
 
-A patch holds a closing tag with no opening tag. The check reads markup handed to a patch.
+A patch holds a closing tag with no opening tag.
 
 Severity: Error.
 

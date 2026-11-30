@@ -116,8 +116,7 @@ fun `the feed sends a head and the count`() {
 }
 ```
 
-`datastarEvents` reads the body back into the events it carried. Then you check the ones you care
-about.
+`datastarEvents` reads the body back into the events it carried. Then check the ones you care about.
 
 What each framework needs in your test dependencies:
 
@@ -149,8 +148,8 @@ events.assertEventTypes(PatchElements::class, PatchSignals::class)
 ```
 
 Most checks look only at what they ask about, so another patch in the route leaves them green.
-`assertEventTypes` and `assertExactly` check the whole stream. `assertSignal` works out the final value the way the browser does, applying every
-signal patch in order.
+`assertEventTypes` and `assertExactly` check the whole stream. `assertSignal` works out the final
+value the way the browser does, applying every signal patch in order.
 
 When the whole stream matters, check all of it with `assertExactly`:
 
@@ -167,7 +166,7 @@ events.assertExactly(
 )
 ```
 
-A failed check prints the whole stream, so you see at once what the route really sent.
+A failed check prints the whole stream, so you see what the route really sent.
 
 ## Send signals in a test
 
@@ -272,7 +271,8 @@ fun `a click reaches the page that is already open`() =
     }
 ```
 
-`LiveDatastarStream.open` connects to a URL, so it needs a real server on a real port. On Spring Boot, use `@SpringBootTest(webEnvironment = RANDOM_PORT)`. Each `await` waits
+`LiveDatastarStream.open` connects to a URL, so it needs a real server on a real port. On Spring
+Boot, use `@SpringBootTest(webEnvironment = RANDOM_PORT)` and `@LocalServerPort`. Each `await` waits
 up to five seconds for what it asks for.
 
 ## One trap on Ktor

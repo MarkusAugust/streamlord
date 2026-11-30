@@ -5,8 +5,8 @@ description: "Streamlord in a GraalVM native image: the build file, the serializ
 
 > *I carry what I need and leave the rest at the gate.*
 
-Streamlord's core uses no reflection, so it goes into a GraalVM native image as it is. Four things
-need your attention, in this order.
+Streamlord's core uses no reflection, so it goes into a GraalVM native image unchanged. Four things
+need attention.
 
 ## 1. The build file
 
@@ -23,8 +23,8 @@ graalvmNative {
             imageName.set("my-service")
             mainClass.set("com.example.MainKt")
 
-            fallback.set(false)
-            sharedLibrary.set(false)
+            fallback.set(false) // fail, not a quiet JVM image
+            sharedLibrary.set(false) // an executable, even under java-library
 
             buildArgs.addAll(
                 "--initialize-at-build-time=io.ktor,kotlin",
@@ -46,17 +46,20 @@ graalvmNative {
 }
 ```
 
-`fallback.set(false)` makes a build that cannot be native fail, instead of quietly giving you a
-JVM image. The build arguments are those of Ktor's sample,
-[ktor-samples/graalvm](https://github.com/ktorio/ktor-samples/tree/main/graalvm), with its logback
-line left out until you add logback, the `kotlinx.io` package in place of two of its classes, and
-two lines that Ktor 3.6.1 needs. Take the list whole. The service behind this site is built with exactly
-these arguments.
+The build arguments are Ktor's sample,
+[ktor-samples/graalvm](https://github.com/ktorio/ktor-samples/tree/main/graalvm), less its logback
+line until you use logback, plus `kotlinx.io` in place of two of its classes,
+`-H:+UnlockExperimentalVMOptions` for the `-H:` options, and one line Ktor 3.6.1 needs. Take the
+list whole, as this site's service does. If a build fails on `kotlinx.coroutines` classes
+"unintentionally initialized at build time", add
+`--trace-class-initialization=kotlinx.coroutines.Dispatchers` and move the `io.ktor` class it names
+to an `--initialize-at-run-time` line, such as `io.ktor.http.content.BlockingBridgeKt` for
+`respondOutputStream`.
 
 ## 2. Name your serializers
 
-A native image cannot look up a serializer by reading a class at run time. So name one for every
-class you read signals into:
+A native image cannot find a serializer by reading a class at run time, so name one per class you
+read signals into:
 
 ```kotlin sample=ktor-application
 install(StreamlordPlugin) {
@@ -66,8 +69,8 @@ install(StreamlordPlugin) {
 }
 ```
 
-Add `requireNamedSerializers = true`, and a class you forgot fails in your tests, with its name,
-instead of on the first real request in production:
+Add `requireNamedSerializers = true`, and a class you forgot fails by name in your tests, not in
+production:
 
 ```kotlin sample=none
 KotlinxSignalsCodec(
@@ -76,13 +79,13 @@ KotlinxSignalsCodec(
 )
 ```
 
-A list of your class is named as a whole:
+A list is named whole:
 
 ```kotlin sample=none
 typeOf<List<SearchSignals>>() to ListSerializer(SearchSignals.serializer())
 ```
 
-With Jackson, register every class you read signals into for reflection, for example with
+With Jackson, register each signals class for reflection, for example with
 `@RegisterReflectionForBinding(SearchSignals::class)`. Spring's AOT processing does not see a class
 you read with `readSignals`.
 
@@ -103,7 +106,8 @@ it. List it in `src/main/resources/META-INF/native-image/resource-config.json`:
 
 ## 4. The container
 
-Link zlib into the binary, so it needs nothing from the base image but glibc:
+Link zlib into the binary, so it needs nothing from the base image but glibc. Without it, it exits
+on `base-debian12` with `libz.so.1: cannot open shared object file`:
 
 ```kotlin sample=none
 // GraalVM for JDK 21
@@ -113,7 +117,7 @@ buildArgs.add("-H:+StaticExecutableWithDynamicLibC")
 buildArgs.add("--static-nolibc")
 ```
 
-Check the flag name for your GraalVM version. Then the image runs on a distroless base:
+Check the flag name for your GraalVM; then the image runs on distroless:
 
 ```dockerfile
 FROM gcr.io/distroless/base-debian13:nonroot
@@ -125,8 +129,8 @@ ENTRYPOINT ["/app/my-service"]
 
 ## Check it before you ship it
 
-A broken native image builds and deploys green, and fails on its first request. So start it and
-call it, in your pipeline, before the push:
+A broken native image builds and deploys green and fails on its first request, so start and call it
+in your pipeline before you push:
 
 ```bash
 docker build -t my-service .
@@ -137,5 +141,5 @@ curl -fsS -H 'Accept: text/event-stream' \
 docker rm -f check
 ```
 
-Call a route that reads signals, as the last line does. A health check alone answers before any
-signal has been read, which is the part that breaks.
+Call a route that reads signals, as the last line does: a health check alone never reads a signal,
+the part that breaks.

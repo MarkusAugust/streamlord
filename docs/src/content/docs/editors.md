@@ -3,34 +3,29 @@ title: "Editors and CI"
 description: "The VS Code extension and the IntelliJ plugin catch Datastar mistakes as you type, and the same check runs as a test in CI."
 ---
 
-Datastar code lives inside HTML attributes and Kotlin strings. The compiler does not read them,
-so a mistake there only shows up in the browser, as a page that does nothing. Streamlord's editor
-plugins read them as you type:
+Datastar code lives in HTML attributes and Kotlin strings, which the compiler does not read, so a
+mistake shows up only in the browser, as a page that does nothing. Streamlord's editor plugins read
+them as you type:
 
 ```kotlin sample=none
 // Marked: Kotlin fills in $count, so the browser never sees the signal
 button { dataOnClick("$count++") }
 ```
 
-The same check also runs as a test, so CI catches what nobody's editor saw.
+The same check runs as a test, so CI catches what no editor saw.
 
 ## Install the plugin
 
 - **VS Code** 1.105 or newer: open Extensions, search for `Streamlord`, and install the one by
   MarkusAugust.
-- **IntelliJ IDEA** 2026.1 or newer, Community or Ultimate: open Settings, then Plugins, then
-  Marketplace, search for `Streamlord`, install it, and restart.
+- **IntelliJ IDEA** 2026.1 or newer, Community or Ultimate: open Settings, Plugins, Marketplace,
+  search for `Streamlord`, install it, and restart.
 
 <!--
-  Installed from the marketplaces, with their own marks on the links.
-
-  The marks are Simple Icons' monochrome paths, inline rather than fetched: a badge from
-  shields.io would be two requests to a third party on every view of this page, in colours that
-  fight the palette, at a width the page cannot reserve.
-
-  These are the publishers' own files, in their own colours, unmodified except that the ids
-  inside them are prefixed, because two logos on one page would otherwise both define a gradient called
-  "a" and the second would win. They link to the publishers' own listings and nothing else.
+  The publishers' own marks, in their own colours, inline rather than a shields.io badge, which
+  would be two third-party requests per view, in colours that fight the palette, at a width the
+  page cannot reserve. Unmodified but for prefixed ids: two logos would otherwise both define a
+  gradient "a", and the second would win. Each links to its publisher's listing and nothing else.
 -->
 <div class="marketplaces">
   <a
@@ -94,14 +89,18 @@ The same check also runs as a test, so CI catches what nobody's editor saw.
 - **Marks mistakes**, most with a fix a click away: the `$` trap, an expression that does not parse,
   a misspelled attribute or modifier, a value from outside without `+`, a signal no page defines.
 - **Completes** signals, actions, attributes, modifiers and ids. Signals come from the whole
-  project, since the page that defines one is rarely the file that reads it.
+  project.
 - **Goes to a signal** with Ctrl+click (⌘+click on macOS), finds its uses, and renames it
-  everywhere at once.
-- **Explains** each attribute and action when you hover over it.
-- **Shows a live stream** decoded, in the Stream Inspector.
+  everywhere.
+- **Explains** each attribute and action on hover.
+- **Shows a live stream** decoded, in the Stream Inspector, opened from the code lens or gutter icon
+  beside each route. Keep its variables, `.streamlord/env.json`, out of version control.
 
-It works in Kotlin files and in HTML and template files: JTE, kte, FreeMarker, Velocity, Mustache,
-Pebble and Thymeleaf. Each message links to its entry in [Editor messages](/messages/).
+It works in Kotlin, HTML and template files of every common engine, from JTE and Thymeleaf to Twig,
+Razor and PHP, with the engine's own tags left unchecked; in Razor, write Datastar's actions as
+`@@post(...)`. VS Code reads a Kotlin string as HTML when it opens with a tag or carries
+`@Language("HTML")` or `// language=HTML`. Each message links to its entry in [Editor
+messages](/messages/).
 
 ## Check the same in CI
 
@@ -122,15 +121,14 @@ Then write one test:
 fun `markup holds`() = Analyzer().checkProject()
 ```
 
-`checkProject` reads every Kotlin, HTML and template file under `src/main`, and fails with a list
-of what it found, one line per mistake. It fails on errors, such as the `$` trap, and on values
-written where escaping cannot make them safe. Warnings that are only advice, and hints, do not
-fail it.
+`checkProject` reads every Kotlin, HTML and template file under `src/main`, and fails with one line
+per mistake. It fails on errors, such as the `$` trap, and on values written where escaping cannot
+make them safe. Advice-only warnings and hints do not fail it.
 
 ### A stricter check
 
-To also fail on every value written into HTML without its `+`, and on a `String` from outside
-handed to `Trusted`, ask for the strict check:
+The strict check also fails on every value written into HTML without its `+`, and on a `String` from
+outside handed to `Trusted`:
 
 ```kotlin sample=test
 @Test
@@ -139,7 +137,8 @@ fun `no value reaches a page without its mark`() = Analyzer().checkProject(stric
 
 ### Signals no page declares
 
-A handler reads a signal, but no page declares it. That compiles, and the read always gives null, or the property's default in a signals class. The editors warn about it, and so does this test:
+A handler can read a signal no page declares: it compiles, and the read gives null, or the
+property's default in a signals class. The editors and this test warn:
 
 ```kotlin sample=test
 @Test
@@ -153,13 +152,12 @@ fun `every signal a handler reads is declared by a page`() {
 }
 ```
 
-`analyzeProject` returns every finding, warnings and hints included, so a test can pick the ones
-it wants. `format()` writes each one as `src/main/kotlin/Page.kt:12:5: error: ...`, which IDEs and
-CI logs turn into a link to the line.
+`analyzeProject` returns every finding, warnings and hints included. `format()` writes each one as
+`src/main/kotlin/Page.kt:12:5: error: ...`, which IDEs and CI logs link to the line.
 
 ### Check one string
 
-A test of one markup function can check its source directly:
+A markup function's test can check its source directly:
 
 ```kotlin sample=test
 @Test
@@ -175,5 +173,5 @@ fun `an interpolated signal is an error`() {
 }
 ```
 
-`analyzeHtml` checks the attributes and expressions of an HTML or template string. It leaves out
-the rules a patch has to meet, such as an `id` and closed tags; `validateMarkup` runs those too.
+`analyzeHtml` checks the attributes and expressions of an HTML or template string. It leaves out the
+rules a patch must meet, such as an `id` and closed tags; `validateMarkup` runs those too.

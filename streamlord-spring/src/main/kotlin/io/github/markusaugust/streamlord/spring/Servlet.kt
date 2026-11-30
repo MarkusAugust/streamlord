@@ -71,7 +71,8 @@ import kotlin.time.Duration
  *   Without this one, the request Spring MVC is handling for this response stands in, which a
  *   `suspend` controller no longer finds once it has suspended. With
  *   [Streamlord.compress] on, the stream is gzipped when this request's `Accept-Encoding` takes
- *   it; without the request, it is not.
+ *   it; without the request, it is not. A response already written to through its output stream
+ *   streams without gzip.
  * @param timeout How long Spring lets this stream run before it ends it, in place of the
  *   application's `spring.mvc.async.request-timeout`, whose own default is the container's 30
  *   seconds. Tomcat and Jetty then end the response cleanly, as if the stream had finished, so
@@ -89,7 +90,11 @@ import kotlin.time.Duration
  *   unbounded queue, so a ninth stream waits for one of them while its timeout counts. `null`,
  *   the default, leaves Spring's. Like [timeout], it needs a request that Spring MVC is handling,
  *   works from a `suspend` controller that passes [request], and the last one given for a request
- *   applies.
+ *   applies. Spring's `VirtualThreadTaskExecutor` gives each stream a virtual thread. A
+ *   `ThreadPoolTaskExecutor` must be initialized, as Spring does for a bean, and its queue is
+ *   unbounded unless you set one, so `maxPoolSize` alone adds no thread. One that refuses the
+ *   stream throws Spring's `TaskRejectedException` before anything is written, which an exception
+ *   handler can answer with `503`.
  * @param heartbeat A keep-alive comment after this long without a frame, for this stream alone,
  *   or `null` for none. Defaults to the bean's [Streamlord.heartbeat]. One that is not positive
  *   throws here, while the controller can still answer with a status.
@@ -146,7 +151,7 @@ public fun HttpServletResponse.datastarStream(
  * gzip member. A failure before it leaves the response as an error answer can use it, since a
  * header once set cannot be taken off, and an error answer's plain body under `gzip` would be
  * noise. So that one header is set on the stream's own thread, where a MockMvc test that reads
- * the headers of the first result races it; see the testing page.
+ * the headers of the first result races it.
  */
 private class StreamSink(
     private val output: OutputStream,

@@ -7,14 +7,13 @@ description: "What a stream needs before it goes live: reconnects, heartbeats, p
 >
 > Gorvek of Bonereach
 
-A stream that stays open meets things a normal request never does: a hidden tab, a dropped
-connection, a proxy that closes quiet connections, a deploy. Go through this page before a stream
-goes live.
+An open stream meets what a normal request never does: a hidden tab, a dropped connection, a proxy
+that closes quiet connections, a deploy.
 
 ## Keep the stream when the tab is hidden
 
-`@get` closes its stream while the page is hidden, and opens a new one when the reader comes back.
-To keep it open, say so where you open it:
+`@get` closes its stream while the page is hidden and reopens it when the reader returns. To keep it
+open:
 
 ```kotlin sample=html
 div {
@@ -34,9 +33,13 @@ stream that ends normally, is not retried. Choose with `retry`:
 | `always` | anything except `204` or a redirect, a normal end included |
 | `never` | nothing |
 
-It waits 1 second before the first retry and doubles the wait up to 30 seconds. It counts retries
-over the whole life of the action, even when the reconnects in between worked, and gives up after
-10. A stream meant to live through many dropped connections or deploys needs a higher count:
+Only a `200` body reaches the page: answer a failure it should show with `200` and `Cache-Control:
+no-store`.
+
+It waits 1 second, doubling up to 30 seconds, and gives up after 10 retries over the action's whole
+life, even when reconnects in between worked. A `data-indicator` stays on through them all, about 3
+minutes, until Datastar gives up with `retries-failed`. A stream meant to outlive dropped
+connections or deploys needs more:
 
 ```kotlin sample=html
 div {
@@ -53,8 +56,8 @@ div {
 
 ## Resume where it stopped
 
-Give each event an id. When Datastar reconnects, it sends the last id it saw in the
-`last-event-id` header, and your handler starts after it:
+Give each event an id. On a reconnect Datastar sends the last id it saw as `last-event-id`, and your
+handler starts after it:
 
 ```kotlin sample=ktor-routing
 get("/feed") {
@@ -77,9 +80,8 @@ On Spring, read the same header from the request.
 
 ## Heartbeats
 
-A proxy closes a connection that has been quiet too long. So a Streamlord stream that has sent
-nothing gets a small keep-alive comment after 5 seconds, and after that one each time 30 seconds
-pass with nothing sent. Datastar ignores it, and the proxy sees
+A proxy closes a connection that stays quiet too long, so a quiet stream gets a keep-alive comment
+after 5 seconds, then every 30 seconds with nothing sent. Datastar ignores it; the proxy sees
 traffic. Set the interval below your proxy's timeout:
 
 ```kotlin tab="Ktor" group=heartbeat label="Framework" sample=ktor-application
@@ -96,20 +98,19 @@ On WebFlux, add the keep-alive yourself, as [Spring](/spring/#webflux) shows.
 
 ## Check the proxy
 
-Open the stream from outside, the way a reader would:
+Open the stream from outside:
 
 ```text
 curl -N https://your.site/feed
 ```
 
-Events should print one at a time. If nothing prints until the stream ends, a proxy is holding
-them back. Streamlord sends `X-Accel-Buffering: no`, which tells nginx not to hold them; in your
-own nginx configuration the same is `proxy_buffering off;`. Set the proxy's read timeout above
-your heartbeat.
+Events should print one at a time; if they all arrive at the end, a proxy holds them back.
+Streamlord sends `X-Accel-Buffering: no` for nginx; in your nginx configuration that is
+`proxy_buffering off;`. Set the proxy's read timeout above your heartbeat.
 
 ## Compression
 
-A view that sends a whole region again on every change repeats most of its markup. Gzip makes that
+A view that resends a whole region on every change repeats most of its markup, which gzip makes
 cheap:
 
 ```kotlin tab="Ktor" group=compress label="Framework" sample=ktor-application
@@ -122,17 +123,18 @@ fun streamlord(mapper: tools.jackson.databind.ObjectMapper): Streamlord =
     Streamlord(codec = JacksonSignalsCodec(mapper), compress = true)
 ```
 
-On Spring, pass the request to `datastarStream`, so it can see that the browser accepts gzip. Do
-not compress a stream that carries a secret beside text someone else can choose.
+On Spring, pass the request to `datastarStream` so it sees whether the browser accepts gzip. A
+WebFlux flow is never compressed. Do not compress a stream that carries a secret beside text someone
+else can choose.
 
 ## Deploys and connections
 
-A deploy cuts every open stream, and Datastar reconnects each reader to the new instance. Each
-deploy uses one of the action's retries, so set `retryMaxCount` above the number of deploys a page
-may live through.
+A deploy cuts every open stream, shutdown hook or not, and Datastar brings every reader back to the
+new instance together, after the wait above. Each deploy uses one of the action's retries, so set
+`retryMaxCount` above the deploys a page may live through.
 
-Over HTTP/1.1 a browser opens at most six connections to one site, across all its tabs, and an open
-stream holds one for its whole life. Serve over HTTP/2, or keep to one or two streams per page.
+Each open stream holds one of the six HTTP/1.1 connections a browser opens to a site, across all its
+tabs: serve over HTTP/2, or keep to one or two streams per page.
 
 On Spring WebMVC each open stream also holds a thread: see [Spring](/spring/#keep-a-stream-open).
 
@@ -173,20 +175,17 @@ class AuthorisedFeedController(private val streamlord: Streamlord) {
 }
 ```
 
-The check must look something up each time it is asked, as `sessions.isValid` does here; a value
-read once before the stream never changes. If the check says no, the stream ends. On Spring WebMVC
-the check can run on a thread of `Dispatchers.IO`, without the request's thread-locals, so Spring
-Security's context may not be there. Read what the check needs before the stream opens, as `token`
-is read here. WebFlux has no Streamlord stream to check, so check inside your flow there.
+The check must look something up each time, as `sessions.isValid` does; a value read before the
+stream never changes. If the check says no, the stream ends. On Spring WebMVC the check may run on a
+`Dispatchers.IO` thread, without the request's thread-locals such as Spring Security's context, so
+read what it needs before the stream opens, as `token` is here. WebFlux has no Streamlord stream to
+check; check inside your flow.
 
 ## Cache a one-off answer
 
-A stream is never cached. An answer that is not a stream, one `text/html` body from
-`respondElements` or `datastarElements`, can be. That pays off for something like a page of a table,
-which stays the same until your data changes.
-
-It works with two headers. The first answer carries a version, the ETag, and says the browser must
-ask before it reuses the answer:
+A stream is never cached, but one `text/html` answer from `respondElements` or `datastarElements`
+can be: a page of a table, which stays the same until your data changes. The first answer carries a
+version, the ETag, and tells the browser to ask before reusing it:
 
 ```text
 HTTP/1.1 200 OK
@@ -194,9 +193,9 @@ Cache-Control: private, no-cache
 ETag: "v42-2"
 ```
 
-Next time, the browser sends the version it holds. If nothing has changed, the server answers
-`304 Not Modified` with no body, and the browser uses what it kept. Set the headers like this, where
-`orders.version(page)` is cheap and `orders.page(page)` is the expensive read:
+Next time the browser sends that version, and if nothing changed the server answers `304 Not
+Modified` with no body. Here `orders.version(page)` is cheap and changes whenever anyone adds,
+changes or deletes a row, and `orders.page(page)` is the expensive read:
 
 ```kotlin tab="Ktor" group=etag label="Framework" sample=declarations
 import io.ktor.http.HttpHeaders
@@ -276,8 +275,14 @@ class OrderFluxController(
 }
 ```
 
-Datastar sends the page's signals in the URL of a `@get`, and the browser caches by URL. So leave
-out the signals the answer does not depend on, or nothing is reused:
+Set `Cache-Control` before the check, so the `304` carries it too. Ktor refuses a version with a
+space or a quote, and throws on a malformed `If-None-Match`, hence `runCatching`. Do not use
+Spring's `ShallowEtagHeaderFilter` or Ktor's `ConditionalHeaders` here: they build the table on
+every request. A Ktor `CachingHeaders` rule keyed on the content type misses the `304`, and an
+app-wide one reaches the streams.
+
+A `@get` puts the page's signals in its URL, and the browser caches by URL, so send only the signals
+the answer depends on:
 
 ```kotlin tab="kotlinx.html DSL" group=filter label="Markup style" sample=html
 button {
@@ -295,8 +300,7 @@ val pageTwoButton =
 <button data-on:click="@get('/orders?page=2', {filterSignals: {exclude: /.*/}})">Page 2</button>
 ```
 
-An answer like this can also set signals. Put an element in the HTML that sets them and then
-removes itself:
+To set signals from such an answer, add an element that sets them and removes itself:
 
 ```kotlin tab="kotlinx.html DSL" group=plainsignals label="Markup style" sample=declarations
 fun TagConsumer<*>.ordersSignals(page: Int) {
@@ -316,5 +320,4 @@ fun ordersSignalsHtml(page: Int): String =
 <div hidden data-page="{{ page }}" data-init="$orders.page = Number(el.dataset.page); el.remove()"></div>
 ```
 
-Do not use `data-signals` for this. When the page is updated in place, an attribute whose value has
-not changed does not run again.
+Not `data-signals`: an attribute whose value has not changed does not run again on a patch.

@@ -7,9 +7,9 @@ description: "What is particular to Ktor: the optional plugin, when the status i
 >
 > Gorvek of Bonereach
 
-On Ktor, Streamlord is a set of extension functions on `call`: `respondDatastar`, `readSignals`
-and the rest, listed in [SDK calls](/sdk-calls/). They work with no setup. Streamlord brings no
-Ktor of its own, so you keep the Ktor version you have, from 3.0 on.
+On Ktor, Streamlord is a set of extension functions on `call`: `respondDatastar`, `readSignals` and
+the rest, listed in [SDK calls](/sdk-calls/). They work with no setup. Streamlord brings no Ktor of
+its own: keep yours, from 3.0 on.
 
 ## The plugin, when you need it
 
@@ -23,14 +23,14 @@ install(StreamlordPlugin) {
 
 Its settings:
 
-- `codec`, to read signals into a data class or send one: [Read and write signals](/signals/#with-a-codec).
-- `heartbeat`, how long a stream may stay quiet before it gets a keep-alive, 30 seconds unless
-  you set it (the first comes after 5 seconds): [Production](/operations/#heartbeats).
-- `compress`, to gzip streams for a browser that accepts it:
-  [Production](/operations/#compression).
+- `codec`, to read signals into a data class or send one: [Read and write
+  signals](/signals/#with-a-codec).
+- `heartbeat`, how long a stream may stay quiet before it gets a keep-alive, 30 seconds unless you
+  set it (the first comes after 5 seconds): [Production](/operations/#heartbeats).
+- `compress`, to gzip streams for a browser that accepts it: [Production](/operations/#compression).
 - `maxSignalsSize`, the most signals a request may send, 1 MiB unless you set it.
-- `requireJsonContentType`, on unless you turn it off, which refuses signals in a body not
-  declared as JSON: [Security checklist](/security/#forms-from-other-sites).
+- `requireJsonContentType`, on unless you turn it off, which refuses signals in a body not declared
+  as JSON: [Security checklist](/security/#forms-from-other-sites).
 - `guardElements`, off unless you turn it on, which checks every piece of HTML before it is sent:
   [the guard](/values/#the-guard).
 
@@ -70,13 +70,13 @@ Where the failure happens decides what the reader gets:
   | `SignalsMediaTypeException` | `415` |
 
   [Security checklist](/security/#bounded-input) has the `StatusPages` block.
-- **Inside the block**, the events already sent stay sent, and the connection is cut. Datastar's
-  client then asks again, at most ten times in the life of the action, and each time your handler
-  runs again. So catch what you can inside the block, and send the page a message instead. On
-  Tomcat with `discardFacades = false`, and on Tomcat or Jetty in a native image without
-  reflection metadata for them, Streamlord cannot cut the connection: the stream ends as if it had
-  finished, and the client does not ask again. On an engine Streamlord does not know, the stream
-  ends as that engine ends it.
+- **Inside the block**, the events already sent stay sent, and the connection is cut. Datastar then
+  retries, at most ten times per action, running your handler each time. So catch what you can
+  inside the block, and send the page a message instead; catch inside your own `respondBytesWriter`
+  too, since on Tomcat and Jetty its failure ends the body as if finished. On Tomcat with
+  `discardFacades = false`, and on Tomcat or Jetty in a native image without reflection metadata for
+  them, Streamlord cannot cut the connection, so the stream ends as if finished and is not retried.
+  An engine Streamlord does not know ends the stream its own way.
 
 ## Keep a stream open
 
@@ -91,9 +91,8 @@ get("/counter") {
 }
 ```
 
-Ktor does not stop the handler when the reader closes the page. It notices only when a write
-fails. To stop the moment the connection closes, install Ktor's `HttpRequestLifecycle` on the
-route (Ktor 3.4 and newer):
+Ktor notices that the reader has left only when a write fails. To stop the moment the connection
+closes, install Ktor's `HttpRequestLifecycle` on the route (Ktor 3.4 and newer, CIO or Netty):
 
 ```kotlin sample=ktor-routing
 route("/counter") {
@@ -106,12 +105,13 @@ route("/counter") {
 }
 ```
 
-The handler then ends with a `CancellationException`, so a `finally` block, or `onCompletion` on a
-flow, cleans up as usual. Install it only on the routes that stream. It does nothing under `testApplication`.
+The handler then ends with a `CancellationException`, so `finally` and `onCompletion` clean up as
+usual, but a blocking call runs to its end unless it is in `runInterruptible(Dispatchers.IO)`.
+Install the plugin only on routes that stream. It does nothing under `testApplication`.
 
 ## One answer, no stream
 
-For a single piece of HTML, answer with plain HTML instead of a stream:
+For a single piece of HTML, answer without a stream:
 
 ```kotlin sample=ktor-routing
 get("/panel") {

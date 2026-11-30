@@ -12,11 +12,12 @@ extra event, escapes the scripts and JSON it writes, caps incoming signals at 1 
 as `__proto__`, before anything is sent. Values from users are covered by
 [Values from outside](/values/).
 
-What is left is this list.
+The rest is this list.
 
 ## Bounded input
 
-Answer bad input with a status, and never show a stranger your exception messages:
+Answer bad input with a status. Never show a stranger your exception messages, and never log or keep
+a request body, which holds user input:
 
 ```kotlin tab="Ktor" group=status label="Framework" sample=ktor-application
 install(StatusPages) {
@@ -54,13 +55,13 @@ class FluxWebConfig
 On Ktor, without the last line, an unexpected failure answers `500` with the exception's message as
 the body. On Spring the handler answers with the status and no body.
 
-Read the signals before the stream starts. Once it has started, the status is fixed.
+Read the signals before the stream starts: once it starts, the status is fixed.
 
 ## Check where you redirect
 
-`redirect()` refuses `javascript:`, but it cannot know which pages are yours. A `returnTo` or
-`next` taken from the request can send the reader to another site: `//evil.example/x` is a
-relative URL that leads to another host. Check such a URL against the paths you mean to allow.
+`redirect()` refuses `javascript:`, but it cannot know which pages are yours. A `returnTo` or `next`
+from the request can send the reader to another site: `//evil.example/x` is a relative URL that
+leads to another host. Check such a URL against the paths you allow.
 
 ## Forms from other sites
 
@@ -90,7 +91,7 @@ Name the header your CSRF protection reads.
 ## A page on another origin
 
 If your page is served from another origin than the server, its clicks do nothing until the server
-allows the `Datastar-Request` header that Datastar sends with every request:
+allows the `Datastar-Request` header Datastar sends with every request:
 
 ```kotlin tab="Ktor" group=cors label="Framework" sample=ktor-application
 install(CORS) {
@@ -188,8 +189,7 @@ class CspNonceWebFilter : WebFilter {
 }
 ```
 
-On WebFlux the filter is yours to write; Streamlord's part is the one call
-`exchange.installCspNonce()`.
+On WebFlux the filter is yours; Streamlord's part is `exchange.installCspNonce()`.
 
 The default policy is strict and small. Replace it with your own as soon as you know what your page
 loads, and try it in report-only mode first, where the browser logs what it would block:
@@ -226,9 +226,9 @@ differs from the header, the policy blocks every expression, and only the browse
 why.
 
 A nonce does not make an expression safe. Every `data-*` expression on the page runs, and so does
-every inline `<script>` in a patch, because Datastar gives it the page's nonce. Such a script needs no
-nonce of its own. Keep values from outside out of expressions and patches, as
-[Values from outside](/values/) shows.
+every inline `<script>` in a patch, because Datastar gives it the page's nonce. Such a script needs
+no nonce of its own. Keep values from outside out of expressions and patches, as [Values from
+outside](/values/) shows.
 
 With the aliased bundle the attribute is `data-star-nonce`, which `dataNonce` writes once you set
 [the aliased prefix](/syntax/#the-aliased-prefix).

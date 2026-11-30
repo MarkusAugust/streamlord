@@ -26,9 +26,8 @@ get("/gate") {
 
 ### `+value`
 
-**What it is:** inside `interpolate { }`, `${+value}` marks where a value goes. The `+` does not
-escape anything. `interpolate` reads the finished markup, finds each mark, and then decides by the
-kind of value and where it landed:
+**What it is:** inside `interpolate { }`, `${+value}` marks where a value goes. `interpolate` reads
+the finished markup, finds each mark, and decides by the kind of value and where it landed:
 
 | The value | What `interpolate` does with it |
 |---|---|
@@ -58,10 +57,9 @@ fun keeperLine(name: String): Html = interpolate { "<p>${+name}</p>" }
 
 - Not escaping. The `+` is only the mark.
 - Not the DSL's `+`. In kotlinx.html, `p { +name }` is kotlinx.html's "add text", which escapes.
-  A different function.
 - Not optional. `${value}` without the `+` is Kotlin's own template: Kotlin writes the value into
-  the string before `interpolate` sees it, unescaped and unchecked. The editors warn, and
-  [the strict check](/editors/#a-stricter-check) fails the build.
+  the string before `interpolate` sees it, unescaped and unchecked. The editors warn, and [the
+  strict check](/editors/#a-stricter-check) fails the build.
 - Not a mark outside its own block: only in the string its `interpolate { }` returns.
 
 ```kotlin sample=declarations
@@ -121,9 +119,9 @@ fun `the keeper bars the gate`() {
 ```
 
 **If you get it wrong:** an `Html` never equals a `String`, so `assertEquals("<p>x</p>", html)`
-compiles and fails, and the message shows the same text twice, as a `String` and as an `Html`. On Spring, `ResponseEntity.ok(html)` is written as JSON, so
-use `datastarElements(html)` or `html.text`. **More:**
-[Values from outside](/values/#markup-you-built-yourself).
+compiles and fails, and the message shows the same text twice, as a `String` and as an `Html`. On
+Spring, `ResponseEntity.ok(html)` is written as JSON, so use `datastarElements(html)` or
+`html.text`. **More:** [Values from outside](/values/#markup-you-built-yourself).
 
 ### `joinToHtml()`
 
@@ -152,9 +150,9 @@ fun rowByFormat(url: String): Html =
     interpolate("""<li><a href="%s">%s</a></li>""", url, "Gorvek")
 ```
 
-**If you get it wrong:** a miscounted `%s` throws `InterpolationMismatchException`, and a Kotlin `$name`
-inside the format is filled in by Kotlin before `interpolate` can escape it. `%%` writes one `%`.
-**More:** [Values from outside](/values/#where-escaping-is-not-enough).
+**If you get it wrong:** a miscounted `%s` throws `InterpolationMismatchException`, and a Kotlin
+`$name` inside the format is filled in by Kotlin before `interpolate` can escape it. `%%` writes one
+`%`. **More:** [Values from outside](/values/#where-escaping-is-not-enough).
 
 ### Templates: render, then pass the string
 
@@ -175,8 +173,8 @@ get("/cases") {
 }
 ```
 
-**If you get it wrong:** a value rendered inside a Datastar attribute, `data-text="'{$name}'"`, runs as
-JavaScript even when the engine escapes it. Put it in an attribute of its own and read it with
+**If you get it wrong:** a value rendered inside a Datastar attribute, `data-text="'{$name}'"`, runs
+as JavaScript even when the engine escapes it. Put it in an attribute of its own and read it with
 `el.dataset`. **More:** [Write markup](/markup/#a-template).
 
 ### The kotlinx.html DSL
@@ -207,9 +205,9 @@ fun gorvekHeads(heads: Int): String =
     $$"""<span data-signals:heads="$$heads" data-text="$heads"></span>"""
 ```
 
-**If you get it wrong:** in a plain `"""` string `$heads` either fails to compile or sends the value of
-a variable that happens to be in scope. On older Kotlin write `${'$'}heads`.
-**More:** [the `$` trap](/values/#the-dollar-trap).
+**If you get it wrong:** in a plain `"""` string `$heads` either fails to compile or sends the value
+of a variable that happens to be in scope. On older Kotlin write `${'$'}heads`. **More:** [the `$`
+trap](/values/#the-dollar-trap).
 
 ### `@Language("HTML")`
 
@@ -233,8 +231,7 @@ since their parameters carry it.
 
 **Form:** `signal("heads")` in the DSL, `$heads` in a string or a template.
 
-**Use it when** an expression reads a signal. The DSL helper writes the dollar for you, so none
-appears in your source.
+**Use it when** an expression reads a signal. The DSL helper writes the dollar for you.
 
 ```kotlin tab="kotlinx.html DSL" group=dollar label="Markup style" sample=html
 span { dataText(signal("heads")) }
@@ -269,7 +266,8 @@ button {
 ```
 
 **If you get it wrong:** a name with a hyphen, `signal("first-name")`, throws
-`InvalidSignalNameException`; write `signal("['first-name']")`. **More:** [Read and write signals](/signals/#names).
+`InvalidSignalNameException`; write `signal("['first-name']")`. **More:** [Read and write
+signals](/signals/#names).
 
 ### Modifiers
 
@@ -323,4 +321,6 @@ alias goes in as `interpolate(prefixes, ...)`.
 
 ## Datastar attributes in the DSL
 
-Every helper, what it writes and an example: [Write markup](/markup/#the-kotlinxhtml-dsl).
+Every helper, what it writes and an example: [Write markup](/markup/#the-kotlinxhtml-dsl). An
+attribute with no helper is `DatastarAttributes.write(this, "my-plugin",
+DatastarAttributes.expression("..."))`, checked as a helper's is.

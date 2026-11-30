@@ -32,7 +32,11 @@ import kotlin.reflect.javaType
  * by the Kotlin module's `StrictNullChecks`, on by default in Jackson 3; a mapper that turns it
  * off lets one through. It does not reach a `var` in the class body or a value class holding a
  * list. One inside a `List<Int>` or `Map<String, List<Int>>` read whole is refused by the codec,
- * at any depth, whatever the mapper says.
+ * at any depth, whatever the mapper says. `@JsonSetter(contentNulls = Nulls.SKIP)` on the
+ * parameter drops them instead.
+ *
+ * Jackson coerces where kotlinx refuses: `"NaN"` and `"Infinity"` reach a `Double`, so check
+ * `isFinite()`, `3.7` reaches an `Int` as `3`, and `5` a `String` as `"5"`.
  *
  * A Kotlin class or interface in the type needs `jackson-module-kotlin` on the mapper, even one
  * Jackson could build without it, such as a class with `var` properties. Without the module
