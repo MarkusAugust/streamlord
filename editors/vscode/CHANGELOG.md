@@ -4,9 +4,73 @@ All notable changes to the Streamlord extension are recorded here.
 
 ## Unreleased
 
+- Streamlord 0.24.0's analysis: seven new warnings, two with a fix, the new refusals of
+  `interpolate` shown before the code runs, signal checks that read Jackson classes, and every
+  message linked to its own entry on the Editor messages page.
+
+**Messages and fixes**
+
 - Every message's link opens its entry on the Editor messages page of the documentation,
-  `https://streamlord.sobernetics.no/messages/#unsafe-interpolation` for `unsafe-interpolation`, where it opened
-  a page of Datastar's reference, Streamlord's strings page, or nothing. The code beside a message in the Problems panel is the link.
+  `https://streamlord.sobernetics.no/messages/#unsafe-interpolation` for `unsafe-interpolation`,
+  where it opened a page of Datastar's reference, Streamlord's strings page, or nothing.
+  The code beside a message in the Problems panel is the link.
+- `trusted-outside-text`, new: `Trusted(x)` around a `String` from outside, such as
+  `name.uppercase()`, is a warning, or a hint where the call's body cannot be seen, with the fix
+  "Drop Trusted around x".
+- `repeated-attribute`, new: a Datastar attribute the element already has, with another value,
+  which the browser drops.
+- New from Datastar 1.0.5: `indicator-shared`, `indicator-invalid-form`, `show-with-hidden`,
+  `unneeded-unsafe-eval` and `selector-without-transition`. `missing-nonce` also flags a `<meta>`
+  policy that blocks every expression, and `missing-id` a `REPLACE` patch without a selector.
+- A mark `interpolate` would lose is an error before the code runs: one handed to the placeholder
+  form or held in a string, with the `+` taken away as its fix, and one of an outer block in an
+  inner block, with the value marked in the inner block as its fix.
+- `unknown-signal` and `signal-never-declared` say a signal may come from pages outside the project,
+  and name the setting `streamlord.diagnostics.unknownSignals`. `signal-never-declared` is a hint,
+  once a file, where the check cannot read every name a page may declare.
+- No fix wraps a value in `Trusted(...)` any more: "Mark … as markup" is gone. A fix of markup in a
+  Kotlin literal escapes the quotes it writes, and the fix that marks a value joined with `+` or in
+  a list writes `+name`.
+
+**Kotlin values in HTML**
+
+- A mark is followed wherever Kotlin keeps it, through a `val`, `?:`, `let`, a list or
+  `joinToString()`, and judged where it lands. `interpolate` and `Trusted` are read under an
+  alias, and `${+row(name)}` of a function that gives markup as a `String` is a warning.
+- Fewer wrong hints and warnings: none for the `.text` of a block that gives literals, an `Html`
+  beside `?:` or a collection of `Html` such as a `HashSet<Html>`; a `?.` in a comment no longer
+  keeps the rewrite fix from coming first.
+- The extension says nothing where it gave a hint for a function of the file whose every result
+  is markup or that is marked `@Language("HTML")`, a `val` set to an HTML literal, `setOf`,
+  `sequenceOf` and `listOfNotNull`, and `"by " + author` where `author` is an `Html`.
+- Kotlin is read as its parser reads it in many more shapes: annotations, type brackets,
+  parameters, comments and line ends no longer hide what follows, and `@Language("HTML")` reaches
+  as far as the Kotlin plugin injects it. Long or unfinished files no longer stop the analysis or
+  slow it down.
+
+**Signals**
+
+- A class without `@Serializable` is read as Jackson writes it, where it turned the signal checks
+  off for the whole project. An expression with template syntax in it, `$cuont + {{ x }}`, is read
+  around that syntax.
+
+**Highlighting**
+
+- HTML in a Kotlin string is coloured where the analysis reads HTML: a literal of `interpolate { }`
+  that writes a tag or marks a value, and the argument of `Trusted(...)` that writes a tag, also
+  with its package written. Further into a block, a literal is coloured when it opens with a tag.
+- A Kotlin literal's colours no longer run on into the code after it, such as after `"<svg "`. A
+  template is read past a char, a comment and braces four deep, and one that never closes no
+  longer slows the editor.
+
+**Stream Inspector and files**
+
+- The Stream Inspector fits a narrow panel and keeps the signal store in sight: the events and the
+  store each scroll. It shows a data line's name as text, the code lens that first opens it fills
+  in its own route, and "Open in Stream Inspector" is offered under a comment that ends in a full
+  stop.
+- A file on disk over 1 MB is left out of the workspace, as in IntelliJ, and a `.ftl` or `.jte`
+  file's template engine is named by its name.
 
 ## 0.18.0
 
