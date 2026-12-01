@@ -170,6 +170,8 @@ tasks.withType<Test>().configureEach {
     inputs.file(root.file("docs/src/content/docs/messages.md")).withPropertyName("messagesPage")
     // `-PrecordVerdicts=true` has VerdictDigestTest write test/fixtures/verdicts.txt anew instead of comparing with it.
     providers.gradleProperty("recordVerdicts").orNull?.let { systemProperty("streamlord.record", it) }
+    // The growth tests lex files of many thousand lines; Gradle's default 512 MB ran out on the v0.24.0 tag build.
+    maxHeapSize = "1g"
 }
 
 // KotlinParserFasitTest reads every Kotlin file of the repository, so it runs on its own: a change to any of them runs
