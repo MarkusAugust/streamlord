@@ -6,6 +6,8 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-01
+
 This release makes the block of `interpolate` hard to misuse, checks a whole project in one line,
 and links every message to its own documentation. Read Breaking changes first.
 
@@ -110,6 +112,9 @@ and links every message to its own documentation. Read Breaking changes first.
   [Testing](https://streamlord.sobernetics.no/testing/#test-a-route) gave to copy.
 - streamlord-ktor: a native image that installs `StreamlordPlugin` starts, where it could fail at
   startup with "Unresolved class ... Streamlord", depending on which routes the image reached.
+- streamlord-live, the service behind the documentation site, still carries Debian's `libc6`
+  2.41-12+deb13u4 and `libzstd1` 1.5.7+dfsg-1, with 15 open advisories, one rated high
+  (CVE-2026-124851). Debian has fixed both, and distroless has not yet taken the fixes.
 
 ### The analysis
 

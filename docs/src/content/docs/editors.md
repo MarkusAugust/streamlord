@@ -109,7 +109,7 @@ Add the analysis to your test dependencies:
 ```kotlin sample=none
 dependencies {
     testImplementation(
-        "io.github.markusaugust.streamlord:streamlord-analysis:0.23.0",
+        "io.github.markusaugust.streamlord:streamlord-analysis:0.24.0",
     )
 }
 ```

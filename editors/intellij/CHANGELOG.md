@@ -2,7 +2,7 @@
 
 All notable changes to the Streamlord plugin for IntelliJ IDEA are recorded here.
 
-## Unreleased
+## 0.17.0
 
 - Streamlord 0.24.0's analysis: seven new warnings, two with a fix, the new refusals of
   `interpolate` shown before the code runs, signal checks that read Jackson classes, and every
