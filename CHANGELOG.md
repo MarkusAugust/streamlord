@@ -317,7 +317,7 @@ and links every message to its own documentation. Read Breaking changes first.
 
 ### Docs
 
-- The documentation is rewritten in teaching order, 21 pages where there were 28. The facts the
+- The documentation is rewritten in teaching order, 21 pages where there were 30. The facts the
   rewrite dropped are back, each checked against the code: most in the KDoc of the call they
   concern, the rest as one line on the page where you meet them.
 - [Security](https://streamlord.sobernetics.no/security/#csp) says that a nonce does not make an

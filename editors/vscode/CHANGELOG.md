@@ -4,7 +4,7 @@ All notable changes to the Streamlord extension are recorded here.
 
 ## Unreleased
 
-- Streamlord 0.24.0's analysis: seven new warnings with their fixes, the new refusals of
+- Streamlord 0.24.0's analysis: seven new warnings, two with a fix, the new refusals of
   `interpolate` shown before the code runs, signal checks that read Jackson classes, and every
   message linked to its own entry on the Editor messages page.
 
@@ -37,8 +37,9 @@ All notable changes to the Streamlord extension are recorded here.
 - A mark is followed wherever Kotlin keeps it, through a `val`, `?:`, `let`, a list or
   `joinToString()`, and judged where it lands. `interpolate` and `Trusted` are read under an
   alias, and `${+row(name)}` of a function that gives markup as a `String` is a warning.
-- Fewer wrong hints: none for the `.text` of a block that gives literals, an `Html` beside `?:`, a
-  collection of `Html` such as a `HashSet<Html>`, or a value whose `?.` stands in a comment.
+- Fewer wrong hints and warnings: none for the `.text` of a block that gives literals, an `Html`
+  beside `?:` or a collection of `Html` such as a `HashSet<Html>`; a `?.` in a comment no longer
+  keeps the rewrite fix from coming first.
 - The extension says nothing where it gave a hint for a function of the file whose every result
   is markup or that is marked `@Language("HTML")`, a `val` set to an HTML literal, `setOf`,
   `sequenceOf` and `listOfNotNull`, and `"by " + author` where `author` is an `Html`.
@@ -56,8 +57,8 @@ All notable changes to the Streamlord extension are recorded here.
 **Highlighting**
 
 - HTML in a Kotlin string is coloured where the analysis reads HTML: a literal of `interpolate { }`
-  that writes a tag or marks a value, and the argument of `Trusted(...)`, also with its package
-  written. Further into a block, a literal is coloured when it opens with a tag.
+  that writes a tag or marks a value, and the argument of `Trusted(...)` that writes a tag, also
+  with its package written. Further into a block, a literal is coloured when it opens with a tag.
 - A Kotlin literal's colours no longer run on into the code after it, such as after `"<svg "`. A
   template is read past a char, a comment and braces four deep, and one that never closes no
   longer slows the editor.

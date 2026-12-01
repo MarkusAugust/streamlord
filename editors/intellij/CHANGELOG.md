@@ -4,7 +4,7 @@ All notable changes to the Streamlord plugin for IntelliJ IDEA are recorded here
 
 ## Unreleased
 
-- Streamlord 0.24.0's analysis: seven new warnings with their fixes, the new refusals of
+- Streamlord 0.24.0's analysis: seven new warnings, two with a fix, the new refusals of
   `interpolate` shown before the code runs, signal checks that read Jackson classes, and every
   message linked to its own entry on the Editor messages page.
 
@@ -41,8 +41,9 @@ All notable changes to the Streamlord plugin for IntelliJ IDEA are recorded here
 - A mark is followed wherever Kotlin keeps it, through a `val`, `?:`, `let`, a list or
   `joinToString()`, and judged where it lands. `interpolate` and `Trusted` are read under an
   alias, and `${+row(name)}` of a function that gives markup as a `String` is a warning.
-- Fewer wrong hints: none for the `.text` of a block that gives literals, an `Html` beside `?:`, a
-  collection of `Html` such as a `HashSet<Html>`, or a value whose `?.` stands in a comment.
+- Fewer wrong hints and warnings: none for the `.text` of a block that gives literals, an `Html`
+  beside `?:` or a collection of `Html` such as a `HashSet<Html>`; a `?.` in a comment no longer
+  keeps the rewrite fix from coming first.
 - A `List<Trusted?>` is no markup. A collection of another library, `PersistentList<Html>`, is
   judged by the `String` `joinToString` gives, and is a warning.
 - Kotlin is read as its parser reads it in many more shapes: annotations, type brackets,
@@ -60,7 +61,8 @@ All notable changes to the Streamlord plugin for IntelliJ IDEA are recorded here
 
 - The plugin asks the Kotlin plugin which strings it injects into, and colours HTML in the others
   where the analysis reads it: `listOf("<li>a</li>")`, a literal of `interpolate { }` that writes a
-  tag or marks a value, and the argument of `Trusted(...)`. A mark on another function's parameter
+  tag or marks a value, and the argument of `Trusted(...)` that writes a tag. A mark on another
+  function's parameter
   no longer turns colours off after it.
 - `attributes["data-bind"] = "name"` is coloured as a signal's name, `dataBind("usrnm")` is no
   longer spell checked, and a filter, `data-persist="{include: /^a/}"`, is read as an object
