@@ -117,8 +117,8 @@ public fun HTMLTag.dataSignals(
  * which may come back to the server in place of the null: kotlinx then refuses it for an `Int?`,
  * and Jackson reads it as `null`. Every key is held to what the client can store
  * ([SignalNames]), and a top-level key also to a name it can hold a signal under, so `toString`
- * is refused. A key no `$name` reaches, such as `first-name` or `a b`, is written as it stands,
- * and an expression reaches it as `$['first-name']`.
+ * is refused. A key is written as it stands: an expression reads `first-name` as `$first-name`,
+ * and `a b`, which no `$name` reaches, as `$['a b']`.
  */
 public fun HTMLTag.dataSignals(
     signals: JsonValue,

@@ -284,6 +284,9 @@ internal fun topicOf(code: IssueCode): Topic =
         IssueCode.PREFIX_MISMATCH,
         IssueCode.INDICATOR_WITHOUT_ACTION,
         IssueCode.INDICATOR_ORDER,
+        IssueCode.INDICATOR_SHARED,
+        IssueCode.INDICATOR_INVALID_FORM,
+        IssueCode.SHOW_WITH_HIDDEN,
         IssueCode.REPEATED_ATTRIBUTE,
         IssueCode.SIGNAL_NAME,
         IssueCode.COMPUTED_VALUE,
@@ -291,6 +294,7 @@ internal fun topicOf(code: IssueCode): Topic =
         IssueCode.SIGNAL_NULL,
         IssueCode.MISSING_NONCE,
         IssueCode.INVALID_NONCE,
+        IssueCode.UNNEEDED_UNSAFE_EVAL,
         -> Topic.ATTRIBUTE
 
         IssueCode.UNKNOWN_SIGNAL,
@@ -306,6 +310,7 @@ internal fun topicOf(code: IssueCode): Topic =
 
         IssueCode.MISSING_ID,
         IssueCode.MODE_NEEDS_SELECTOR,
+        IssueCode.SELECTOR_WITHOUT_TRANSITION,
         IssueCode.UNCLOSED,
         IssueCode.STRAY_CLOSE,
         IssueCode.TOP_LEVEL_TEXT,

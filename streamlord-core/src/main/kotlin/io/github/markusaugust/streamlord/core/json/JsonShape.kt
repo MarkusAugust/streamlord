@@ -16,10 +16,11 @@ internal object JsonShape {
     /**
      * Whether [text] is one JSON object and nothing else, as RFC 8259 writes it. [onKey] is handed
      * every key at every depth, decoded as `JSON.parse` decodes it, with whether an object, not an
-     * array or a plain value, stands under it.
+     * array or a plain value, stands under it, and [onNumber] every number as written.
      */
     fun isObject(
         text: String,
+        onNumber: ((String) -> Unit)? = null,
         onKey: ((key: String, objectUnder: Boolean) -> Unit)? = null,
     ): Boolean {
         var key: String? = null
@@ -79,8 +80,10 @@ internal object JsonShape {
                         }
 
                         else -> {
+                            val start = i
                             i = scalar(text, i)
                             if (i < 0) return false
+                            if (onNumber != null && (c == '-' || c in '0'..'9')) onNumber(text.substring(start, i))
                             state = AFTER
                         }
                     }

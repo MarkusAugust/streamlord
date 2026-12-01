@@ -144,11 +144,11 @@ describe("signal index", () => {
         index.update(d);
         index.readDrift(d);
       }
-      return diagnose(form, true, "data-", [], [...index.allDefinitions()], index.driftExcept(handler.uri), "kotlin", "/t/Form.kt").filter((i) => i.code === "signal-never-declared").length;
+      return diagnose(form, true, "data-", [], [...index.allDefinitions()], index.driftExcept(handler.uri), "kotlin", "/t/Form.kt").filter((i) => i.code === "signal-never-declared").map((i) => i.severity);
     };
-    assert.equal(never(doc("/t/p.html", "html", `<div data-signals="{other: ''}"></div>`)), 1);
-    assert.equal(never(doc("/t/q.html", "html", `<div data-signals="\${json}"></div>`)), 0);
-    assert.equal(never(doc("/t/application.properties", "properties", "spring.jackson.property-naming-strategy=SNAKE_CASE\n")), 0);
+    assert.deepEqual(never(doc("/t/p.html", "html", `<div data-signals="{other: ''}"></div>`)), ["warning"]);
+    assert.deepEqual(never(doc("/t/q.html", "html", `<div data-signals="\${json}"></div>`)), ["hint"]);
+    assert.deepEqual(never(doc("/t/application.properties", "properties", "spring.jackson.property-naming-strategy=SNAKE_CASE\n")), []);
   });
 
   it("rebuilds aside, reads templates from disk and keeps an open document's edits", async () => {

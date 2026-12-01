@@ -97,7 +97,7 @@ The same check runs as a test, so CI catches what no editor saw.
   beside each route. Keep its variables, `.streamlord/env.json`, out of version control.
 
 It works in Kotlin, HTML and template files of every common engine, from JTE and Thymeleaf to Twig,
-Razor and PHP, with the engine's own tags left unchecked; in Razor, write Datastar's actions as
+Razor and PHP, with the engine's tags left unchecked; in Razor, write Datastar's actions as
 `@@post(...)`. VS Code reads a Kotlin string as HTML when it opens with a tag or carries
 `@Language("HTML")` or `// language=HTML`. Each message links to its entry in [Editor
 messages](/messages/).
@@ -146,18 +146,18 @@ fun `every signal a handler reads is declared by a page`() {
     val never =
         Analyzer()
             .analyzeProject(java.io.File("src/main"))
-            .filter { it.issue.code == IssueCode.SIGNAL_NEVER_DECLARED }
+            .filter { it.issue.code == IssueCode.SIGNAL_NEVER_DECLARED && it.issue.severity == Severity.WARNING }
 
     assertTrue(never.isEmpty(), never.joinToString("\n") { it.format() })
 }
 ```
 
-`analyzeProject` returns every finding, warnings and hints included. `format()` writes each one as
+`analyzeProject` returns every finding, warnings and hints included. `format()` writes each as
 `src/main/kotlin/Page.kt:12:5: error: ...`, which IDEs and CI logs link to the line.
 
 ### Check one string
 
-A markup function's test can check its source directly:
+A test can check one source directly:
 
 ```kotlin sample=test
 @Test
