@@ -18,8 +18,8 @@ hand. The publishing secrets live in the `release` environment, not in the repos
 publish jobs and `verify-signing` run in it, and it takes the release tags, `master` and
 `release/**`, the last two for `verify-signing`, which runs by hand. `RAILWAY_TOKEN` stays a
 repository secret, for the demo deploy on `master`, and so does `VSCE_PAT` until VS Code
-publishing moves to Microsoft Entra ID, before Azure DevOps retires global tokens on
-1 December 2026. The environment asks for no reviewer, so any job a merged pull request adds to
+publishing moves to Trusted Publishing, before Azure DevOps retires global tokens on
+27 January 2027 (moved from 1 December 2026). The environment asks for no reviewer, so any job a merged pull request adds to
 `master` or a release branch with `environment: release` can read these secrets; with one
 maintainer that is the trade-off taken.
 
