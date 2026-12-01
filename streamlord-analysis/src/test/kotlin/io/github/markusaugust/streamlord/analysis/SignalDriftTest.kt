@@ -129,6 +129,52 @@ class SignalDriftTest {
         }
     }
 
+    // A class read without @Serializable is left unjudged where signals are written at run time, and
+    // the file's first read it spares says so, even after a warning.
+    @Test
+    fun `a page that writes signals at run time leaves a class read without Serializable unjudged, and says so`() {
+        val reads =
+            """
+            @Serializable
+            data class K(val zqKept: String = "")
+
+            data class S(val zqNever: String = "", val zqOther: String = "")
+
+            fun r() { val k = call.readSignalsOr(K()); val s = call.readSignalsOr(S()) }
+            """.trimIndent()
+        assertEquals(3, drift("R.kt" to kotlin(reads))["R.kt"]?.size)
+
+        val report = signalDrift(mapOf("R.kt" to kotlin(reads), "t.html" to html("<div th:attr=\"data-signals=${'$'}{signals}\"></div>")))
+        assertEquals(2, report.issues.getValue("R.kt").size)
+        val (kept, hint) = report.issues.getValue("R.kt")
+        assertEquals(Severity.WARNING to "zqKept", kept.severity to reads.substring(kept.start, kept.end))
+        assertEquals(Severity.HINT to "zqNever", hint.severity to reads.substring(hint.start, hint.end))
+        assertEquals(
+            "Not checked against the pages: a page or a patch writes signals at run time, so a class read without " +
+                "@Serializable may have any signal.",
+            hint.message,
+        )
+        assertEquals(setOf("zqKept", "zqNever", "zqOther"), report.read)
+    }
+
+    // So does a patch of a class whose names only the codec knows, and the hint names it.
+    @Test
+    fun `a patch of a class the check cannot read leaves a class read without Serializable unjudged, and says so`() {
+        val reads = "data class S(val zqNever: String = \"\")\n\nfun r() { val s = call.readSignalsOr(S()) }"
+        val patch =
+            "@JsonNaming(SnakeCaseStrategy::class)\ndata class Dto(val userName: String = \"\")\n\nfun s(dto: Dto) { sse.patchSignals(dto) }"
+
+        val report = signalDrift(mapOf("R.kt" to kotlin(reads), "P.kt" to kotlin(patch)))
+        val hint = report.issues["R.kt"]?.singleOrNull()
+        assertEquals(Severity.HINT to "zqNever", hint?.severity to hint?.let { reads.substring(it.start, it.end) })
+        assertEquals(
+            "Not checked against the pages: a patch sends Dto, whose names only the codec knows, so a class read " +
+                "without @Serializable may have any signal.",
+            hint?.message,
+        )
+        assertEquals(setOf("zqNever"), report.read)
+    }
+
     @Test
     fun `a serializable class nobody reads signals into is left alone`() {
         val dto =

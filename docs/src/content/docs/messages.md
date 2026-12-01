@@ -826,7 +826,7 @@ data-signals](https://data-star.dev/reference/attributes#data-signals).
 
 ### `unknown-signal`
 
-No markup or code in the project declares the signal this expression reads.
+Nothing in the project declares the signal read here.
 
 Severity: Warning.
 
@@ -843,12 +843,12 @@ More: [The analysis](/editors/#signals-no-page-declares).
 
 ### `signal-never-declared`
 
-A signal the server reads, through a class (`call.readSignals<Ride>()`) or a lookup
-(`signals.string("query")`), is one no page in the project declares, so it always holds its
-default or null. A server patch of a class, `patchSignals(Form(...))`, declares as a page does.
+No page in the project declares a signal the server reads through a class
+(`call.readSignals<Ride>()`) or a lookup (`signals.string("query")`), so it holds its
+default or null. A patch of a class, `patchSignals(Form(...))`, declares as a page does.
 
-Severity: Warning. A hint, once a file, where a codec whose names the check cannot read declares a
-page's signals, which turns the check off.
+Severity: Warning. A hint, once a file, where any signal may be declared: in a page, by a codec whose
+names the check cannot read, or, for a class without `@Serializable`, by such a patch or at run time.
 
 ```kotlin sample=none
 class Ride(val seats: Int = 0)
@@ -863,8 +863,8 @@ More: [The analysis](/editors/#signals-no-page-declares).
 
 ### `key-case`
 
-The browser lowercases attribute names, so a camel-case key reaches Datastar in the wrong case.
-`__case.camel` tells Datastar to read a hyphenated key as camelCase.
+The browser lowercases attribute names, so a camel-case key reaches Datastar lowercased.
+`__case.camel` has Datastar read a hyphenated key as camelCase.
 
 Severity: Warning. A hint where the key is a DOM event the browser fires in lowercase.
 
