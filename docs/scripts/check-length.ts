@@ -80,9 +80,13 @@ function clean(text: string): string {
 }
 
 export function count(raw: string): Count {
-  const body = withoutEpigraph(split(raw).body)
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<svg[\s\S]*?<\/svg>/g, "")
+  // Until nothing changes: taking one comment out can join two halves into another.
+  let uncommented = withoutEpigraph(split(raw).body)
+  for (let previous = ""; previous !== uncommented; ) {
+    previous = uncommented
+    uncommented = uncommented.replace(/<!--[\s\S]*?-->/g, "")
+  }
+  const body = uncommented.replace(/<svg[\s\S]*?<\/svg>/g, "")
 
   const chunks: string[] = [""]
   let fence: { mark: string; length: number } | undefined
