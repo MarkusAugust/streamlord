@@ -4,9 +4,76 @@ All notable changes to the Streamlord plugin for IntelliJ IDEA are recorded here
 
 ## Unreleased
 
+- Streamlord 0.24.0's analysis: seven new warnings with their fixes, the new refusals of
+  `interpolate` shown before the code runs, signal checks that read Jackson classes, and every
+  message linked to its own entry on the Editor messages page.
+
+**Messages and fixes**
+
 - Every message's link opens its entry on the Editor messages page of the documentation,
-  `https://streamlord.sobernetics.no/messages/#unsafe-interpolation` for `unsafe-interpolation`, where it opened
-  a page of Datastar's reference, Streamlord's strings page, or nothing. The link is written at the end of the message, after "See".
+  `https://streamlord.sobernetics.no/messages/#unsafe-interpolation` for `unsafe-interpolation`,
+  where it opened a page of Datastar's reference, Streamlord's strings page, or nothing.
+  The link is written at the end of the message, after "See".
+- `trusted-outside-text`, new: `Trusted(x)` around a `String` from outside, such as
+  `name.uppercase()`, is a warning, or a hint where the call's body cannot be seen, with the fix
+  "Drop Trusted around x".
+- `repeated-attribute`, new: a Datastar attribute the element already has, with another value,
+  which the browser drops.
+- New from Datastar 1.0.5: `indicator-shared`, `indicator-invalid-form`, `show-with-hidden`,
+  `unneeded-unsafe-eval` and `selector-without-transition`. `missing-nonce` also flags a `<meta>`
+  policy that blocks every expression, and `missing-id` a `REPLACE` patch without a selector.
+- A mark `interpolate` would lose is an error before the code runs: one handed to the placeholder
+  form or held in a string, with the `+` taken away as its fix, and one of an outer block in an
+  inner block, with the value marked in the inner block as its fix.
+- `unknown-signal` and `signal-never-declared` say a signal may come from pages outside the project,
+  and name the inspection Streamlord | Unknown signals. `signal-never-declared` is a hint, once a
+  file, where the check cannot read every name a page may declare.
+- No fix wraps a value in `Trusted(...)` any more: "Mark … as markup" is gone. A fix of markup in a
+  Kotlin literal escapes the quotes it writes, and the fix that marks a value joined with `+` or in
+  a list writes `+name`.
+- `one-value` is listed under "Datastar expression", as in VS Code.
+
+**Kotlin values in HTML**
+
+- The plugin reads how a value is built as the analysis does for VS Code, and asks the IDE only for
+  types, constants and declarations. A `val` or function of another file is read with that file's
+  imports, and a value after a null check has the checked type.
+- A mark is followed wherever Kotlin keeps it, through a `val`, `?:`, `let`, a list or
+  `joinToString()`, and judged where it lands. `interpolate` and `Trusted` are read under an
+  alias, and `${+row(name)}` of a function that gives markup as a `String` is a warning.
+- Fewer wrong hints: none for the `.text` of a block that gives literals, an `Html` beside `?:`, a
+  collection of `Html` such as a `HashSet<Html>`, or a value whose `?.` stands in a comment.
+- A `List<Trusted?>` is no markup. A collection of another library, `PersistentList<Html>`, is
+  judged by the `String` `joinToString` gives, and is a warning.
+- Kotlin is read as its parser reads it in many more shapes: annotations, type brackets,
+  parameters, comments and line ends no longer hide what follows, and `@Language("HTML")` reaches
+  as far as the Kotlin plugin injects it. Long or unfinished files no longer stop the analysis or
+  slow it down.
+
+**Signals**
+
+- A class without `@Serializable` is read as Jackson writes it, where it turned the signal checks
+  off for the whole project. An expression with template syntax in it, `$cuont + {{ x }}`, is read
+  around that syntax.
+
+**Highlighting**
+
+- The plugin asks the Kotlin plugin which strings it injects into, and colours HTML in the others
+  where the analysis reads it: `listOf("<li>a</li>")`, a literal of `interpolate { }` that writes a
+  tag or marks a value, and the argument of `Trusted(...)`. A mark on another function's parameter
+  no longer turns colours off after it.
+- `attributes["data-bind"] = "name"` is coloured as a signal's name, `dataBind("usrnm")` is no
+  longer spell checked, and a filter, `data-persist="{include: /^a/}"`, is read as an object
+  literal.
+
+**Stream Inspector and files**
+
+- The Stream Inspector looks the same at every zoom, where text was three times its size at 175 %,
+  and nothing is cut or drawn over in a narrow panel. A data line's name, a saved request's name
+  and a route's path are shown as text, and "Open in Stream Inspector" is offered under a comment
+  that ends in a full stop.
+- A project under a folder named `build`, `out`, `dist` or `target` is read, and hidden folders are
+  left out, as in VS Code.
 
 ## 0.16.0
 

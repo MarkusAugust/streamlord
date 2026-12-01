@@ -32,11 +32,11 @@ call, `dataSignals("a" to true, "b" to true)`. The editors warn of the same mist
 HTML. Fix it, or hand the test `src/main/kotlin` alone. `signal-never-declared` can now be a hint:
 keep only `Severity.WARNING`. [Check the same in CI](/editors/#check-the-same-in-ci) shows the test.
 
-**A few analysis signatures changed.** `Issue` has no `link` parameter: drop it from the
-constructor. `Issue.code` is an `IssueCode`: compare with `IssueCode.KOTLIN_INTERPOLATION`.
-`ProjectIssue.file` is `ProjectIssue.path`, a `String`: write `File(it.path)`. A `when` over
-`SourceLanguage` needs a `SETTINGS` branch. An editor answers through `Source.valueAnswer`, not
-`Source.valueFact`. Rebuild code compiled against `CallSite` or `ProjectSignals`. Java callers find
+**A few analysis signatures changed.** `Issue` has no `link` parameter: drop it. `Issue.code` is an
+`IssueCode`: compare with `IssueCode.KOTLIN_INTERPOLATION`. `ProjectIssue.file` is
+`ProjectIssue.path`, a `String`: write `File(it.path)`. A `when` over `SourceLanguage` needs a
+`SETTINGS` branch. An editor answers through `Source.valueAnswer`, not `Source.valueFact`. Rebuild
+code compiled against `CallSite`, `Fix`, `SignalFacts` or `ProjectSignals`. Java callers find
 `failures()` in `ProjectKt`. `attributesIndexes`, `expressionOptions`, `signalNameStrings`,
 `htmlStringAt` and `tokenizeAttributeName` are internal: use `datastarStrings` and `datastarName`.
 
