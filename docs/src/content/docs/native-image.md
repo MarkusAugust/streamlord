@@ -45,11 +45,11 @@ graalvmNative {
 The build arguments are Ktor's sample,
 [ktor-samples/graalvm](https://github.com/ktorio/ktor-samples/tree/main/graalvm), less its
 `kotlinx.serialization` lines and, until you use logback, its logback line (with a `logback.xml`,
-name `org.xml.sax` too). They add `kotlinx.io`, the unlock for `-H:` and two run-time lines for Ktor
-3.6.1. GraalVM 22 and newer keep only named classes' objects, hence `org.slf4j` whole. Take it
-whole. If `kotlinx.coroutines` classes are "unintentionally initialized at build time", run with
-`--trace-class-initialization=kotlinx.coroutines.Dispatchers` and start the `io.ktor` class it names
-at run time, as `io.ktor.http.content.BlockingBridgeKt` for `respondOutputStream`.
+also name `org.xml.sax`). They add `kotlinx.io`, the unlock for `-H:`, run-time lines for Ktor 3.6.1
+and CIO on GraalVM 25. GraalVM for JDK 22 and newer keep only named classes' objects, hence
+`org.slf4j` whole. If `kotlinx.coroutines` classes are "unintentionally initialized at build time",
+run with `--trace-class-initialization=kotlinx.coroutines.Dispatchers` and start the `io.ktor` class
+it names at run time, as `io.ktor.http.content.BlockingBridgeKt` for `respondOutputStream`.
 
 ## 2. Name your serializers
 
