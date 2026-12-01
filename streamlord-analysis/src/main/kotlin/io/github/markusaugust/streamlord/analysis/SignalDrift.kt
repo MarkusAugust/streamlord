@@ -328,11 +328,14 @@ internal fun outsideProject(switch: String?): String =
  * for a signals class did not allow a modifier before `class`, and every `@Serializable public
  * data class` in it was invisible.
  *
- * So assert on both. `report.read` tells you the check had something to judge.
+ * So assert on both. `report.read` tells you the check had something to judge, or a hint in
+ * [issues] says why it left a read unjudged.
  *
  * @property issues Findings by file, empty when nothing drifted.
  * @property declared Every signal name the files declare, from markup and from the DSL.
- * @property read Every signal name the files read, through a signals class or a lookup.
+ * @property read Every signal name the files read, through a signals class or a lookup. A class read
+ *   without `@Serializable` where a page or a patch writes signals at run time is in it, unjudged, and
+ *   [issues] holds a hint that says so on the first read of each file it spares.
  * @property declaredByCodec What a page is declared from, `dataSignals(codec.toJsonValue(...))`,
  *   whose names only the codec knows: a class the check cannot read, a Jackson class under a naming
  *   strategy, or `*` for a value of no named class. While it is not empty every read counts as
@@ -408,7 +411,8 @@ internal fun signalDrift(
     // class this check cannot read, a Jackson one or none named, may declare any name. A patch
     // declares the properties of a class it reads and nothing of one it cannot.
     val byCodec = LinkedHashSet<String>()
-    var uncertain = facts.values.any { it.writesAtRunTime }
+    val atRunTime = facts.values.any { it.writesAtRunTime }
+    var uncertain = atRunTime
     for (one in facts.values) {
         for (type in one.encodedTypes) {
             // A class the check cannot read takes part in Kotlin's lookup, and declares what only its codec knows.
@@ -425,39 +429,54 @@ internal fun signalDrift(
     }
     // A class is judged where one class alone is what a read names: two the read may mean are left alone.
     // A Jackson class was never judged before the check could read it; where signals are written at run
-    // time, or a patch sends a class the check cannot read, it is not judged still.
+    // time, or a patch sends a class the check cannot read, it is not judged still, and under a run-time writer a hint says so.
     val judged = HashSet<Pair<String, String>>()
+    val sparedAtRunTime = HashSet<Pair<String, String>>()
     for (one in facts.values) {
         for (type in one.signalTypes) {
             val c = resolve(one, type, among(type)).singleOrNull()?.takeIf { !it.opaque } ?: continue
-            if (uncertain && type in facts[c.file]?.jacksonClasses.orEmpty()) continue
+            if (uncertain && type in facts[c.file]?.jacksonClasses.orEmpty()) {
+                if (atRunTime) sparedAtRunTime += c.file to type
+                continue
+            }
             judged += c.file to type
         }
     }
-    val anyDeclared = byCodec.isNotEmpty()
     val unjudged =
         "Not checked against the pages: a page declares its signals through the codec from " +
             byCodec.joinToString(", ") { if (it == ANY_SIGNAL) "a value of no named class" else it } + ", whose names only the codec knows."
+    val byCodecHint = unjudged.takeIf { byCodec.isNotEmpty() }
+    val atRunTimeHint =
+        "Not checked against the pages: a page or a patch writes signals at run time, so a class read without " +
+            "@Serializable may have any signal."
 
     val out = LinkedHashMap<String, List<Issue>>()
     for ((file, one) in facts) {
         val issues = ArrayList<Issue>()
+        var hinted = false
 
-        // Where the codec leaves a read unjudged, the file's first such read says so, once.
+        // Where a read is left unjudged, [why], the file's first such read says so, once.
         fun notJudged(
             start: Int,
             end: Int,
+            why: String?,
         ): Boolean {
-            if (!anyDeclared) return false
-            if (issues.isEmpty()) issues += Issue(start, end, unjudged, Severity.HINT, IssueCode.SIGNAL_NEVER_DECLARED)
+            if (why == null) return false
+            if (!hinted) issues += Issue(start, end, why, Severity.HINT, IssueCode.SIGNAL_NEVER_DECLARED)
+            hinted = true
             return true
         }
 
         for ((type, properties) in one.classes) {
-            if (file to type !in judged) continue
+            val why =
+                when (file to type) {
+                    in judged -> byCodecHint
+                    in sparedAtRunTime -> byCodecHint ?: atRunTimeHint
+                    else -> continue
+                }
             for (property in properties) {
                 read += property.name
-                if (property.name in declared || notJudged(property.start, property.end)) continue
+                if (property.name in declared || notJudged(property.start, property.end, why)) continue
                 issues +=
                     Issue(
                         start = property.start,
@@ -473,7 +492,7 @@ internal fun signalDrift(
 
         for (lookup in one.lookups) {
             read += lookup.name
-            if (lookup.name in declared || notJudged(lookup.start, lookup.end)) continue
+            if (lookup.name in declared || notJudged(lookup.start, lookup.end, byCodecHint)) continue
             issues +=
                 Issue(
                     start = lookup.start,

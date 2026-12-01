@@ -59,7 +59,8 @@ changed. Read Breaking changes first.
   `src/main/kotlin` alone. It gives `unknown-signal` and `signal-never-declared` too, warnings that
   `failures()` does not keep. Hand it `src/main` to have the templates read.
 - streamlord-analysis: where a page declares its signals through a codec whose names the check
-  cannot read, `signal-never-declared` is a hint, once a file, that the check is off. A test that
+  cannot read, or, for a class without `@Serializable`, a page or a patch writes them at run time,
+  `signal-never-declared` is a hint, once a file, that the check is off. A test that
   keeps every `signal-never-declared` keeps that hint too: filter on `Severity.WARNING`.
 - streamlord-analysis: `SourceLanguage` has `SETTINGS`, for Spring's `application.yml`, `.yaml` and
   `.properties`. A `when` over `SourceLanguage` needs the branch.
