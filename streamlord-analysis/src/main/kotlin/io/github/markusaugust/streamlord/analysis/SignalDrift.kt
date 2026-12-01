@@ -334,8 +334,9 @@ internal fun outsideProject(switch: String?): String =
  * @property issues Findings by file, empty when nothing drifted.
  * @property declared Every signal name the files declare, from markup and from the DSL.
  * @property read Every signal name the files read, through a signals class or a lookup. A class read
- *   without `@Serializable` where a page or a patch writes signals at run time is in it, unjudged, and
- *   [issues] holds a hint that says so on the first read of each file it spares.
+ *   without `@Serializable` where a page or a patch writes signals at run time, or a patch sends a class
+ *   the check cannot read, is in it, unjudged, and [issues] holds a hint that says so on the first read
+ *   of each file it spares.
  * @property declaredByCodec What a page is declared from, `dataSignals(codec.toJsonValue(...))`,
  *   whose names only the codec knows: a class the check cannot read, a Jackson class under a naming
  *   strategy, or `*` for a value of no named class. While it is not empty every read counts as
@@ -412,7 +413,7 @@ internal fun signalDrift(
     // declares the properties of a class it reads and nothing of one it cannot.
     val byCodec = LinkedHashSet<String>()
     val atRunTime = facts.values.any { it.writesAtRunTime }
-    var uncertain = atRunTime
+    val byPatch = LinkedHashSet<String>()
     for (one in facts.values) {
         for (type in one.encodedTypes) {
             // A class the check cannot read takes part in Kotlin's lookup, and declares what only its codec knows.
@@ -423,20 +424,21 @@ internal fun signalDrift(
         for (type in one.patchedTypes) {
             // The one Kotlin's lookup finds among them all is the one sent.
             val sent = resolve(one, type, among(type))
-            if (sent.any { it.opaque }) uncertain = true
+            if (sent.any { it.opaque }) byPatch += type
             for (c in sent) c.properties.forEach { declared += it.name }
         }
     }
     // A class is judged where one class alone is what a read names: two the read may mean are left alone.
     // A Jackson class was never judged before the check could read it; where signals are written at run
-    // time, or a patch sends a class the check cannot read, it is not judged still, and under a run-time writer a hint says so.
+    // time, or a patch sends a class the check cannot read, it is not judged still, and a hint says so.
+    val uncertain = atRunTime || byPatch.isNotEmpty()
     val judged = HashSet<Pair<String, String>>()
-    val sparedAtRunTime = HashSet<Pair<String, String>>()
+    val spared = HashSet<Pair<String, String>>()
     for (one in facts.values) {
         for (type in one.signalTypes) {
             val c = resolve(one, type, among(type)).singleOrNull()?.takeIf { !it.opaque } ?: continue
             if (uncertain && type in facts[c.file]?.jacksonClasses.orEmpty()) {
-                if (atRunTime) sparedAtRunTime += c.file to type
+                spared += c.file to type
                 continue
             }
             judged += c.file to type
@@ -446,9 +448,13 @@ internal fun signalDrift(
         "Not checked against the pages: a page declares its signals through the codec from " +
             byCodec.joinToString(", ") { if (it == ANY_SIGNAL) "a value of no named class" else it } + ", whose names only the codec knows."
     val byCodecHint = unjudged.takeIf { byCodec.isNotEmpty() }
-    val atRunTimeHint =
-        "Not checked against the pages: a page or a patch writes signals at run time, so a class read without " +
-            "@Serializable may have any signal."
+    val writer =
+        if (atRunTime) {
+            "a page or a patch writes signals at run time"
+        } else {
+            "a patch sends ${byPatch.joinToString()}, whose names only the codec knows"
+        }
+    val sparedHint = "Not checked against the pages: $writer, so a class read without @Serializable may have any signal."
 
     val out = LinkedHashMap<String, List<Issue>>()
     for ((file, one) in facts) {
@@ -471,7 +477,7 @@ internal fun signalDrift(
             val why =
                 when (file to type) {
                     in judged -> byCodecHint
-                    in sparedAtRunTime -> byCodecHint ?: atRunTimeHint
+                    in spared -> byCodecHint ?: sparedHint
                     else -> continue
                 }
             for (property in properties) {

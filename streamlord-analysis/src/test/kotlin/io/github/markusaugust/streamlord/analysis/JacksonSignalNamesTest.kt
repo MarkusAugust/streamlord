@@ -303,7 +303,7 @@ class JacksonSignalNamesTest {
     }
 
     @Test
-    fun `a patch of a class whose names the codec alone knows leaves a Jackson class unjudged, as before`() {
+    fun `a patch of a class whose names the codec alone knows leaves a Jackson class unjudged, as before, and a hint says so`() {
         write(
             "src/main/kotlin/app/S.kt",
             "package app\n\ndata class S(val userName: String = \"\")\n\nfun r() { val s = call.readSignals<S>() }\n",
@@ -312,7 +312,7 @@ class JacksonSignalNamesTest {
             "src/main/kotlin/app/Dto.kt",
             "package app\n\n@JsonNaming(SnakeCaseStrategy::class)\ndata class Dto(val userName: String = \"\")\n\nfun s(dto: Dto) { sse.patchSignals(dto) }\n",
         )
-        assertEquals(emptyList(), told())
+        assertEquals(listOf("S.kt: signal-never-declared 'userName' (hint)"), told())
     }
 
     @Test

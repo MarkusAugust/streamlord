@@ -157,6 +157,24 @@ class SignalDriftTest {
         assertEquals(setOf("zqKept", "zqNever", "zqOther"), report.read)
     }
 
+    // So does a patch of a class whose names only the codec knows, and the hint names it.
+    @Test
+    fun `a patch of a class the check cannot read leaves a class read without Serializable unjudged, and says so`() {
+        val reads = "data class S(val zqNever: String = \"\")\n\nfun r() { val s = call.readSignalsOr(S()) }"
+        val patch =
+            "@JsonNaming(SnakeCaseStrategy::class)\ndata class Dto(val userName: String = \"\")\n\nfun s(dto: Dto) { sse.patchSignals(dto) }"
+
+        val report = signalDrift(mapOf("R.kt" to kotlin(reads), "P.kt" to kotlin(patch)))
+        val hint = report.issues["R.kt"]?.singleOrNull()
+        assertEquals(Severity.HINT to "zqNever", hint?.severity to hint?.let { reads.substring(it.start, it.end) })
+        assertEquals(
+            "Not checked against the pages: a patch sends Dto, whose names only the codec knows, so a class read " +
+                "without @Serializable may have any signal.",
+            hint?.message,
+        )
+        assertEquals(setOf("zqNever"), report.read)
+    }
+
     @Test
     fun `a serializable class nobody reads signals into is left alone`() {
         val dto =
