@@ -6,6 +6,12 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ## [Unreleased]
 
+### The analysis
+
+- A Kotlin file of over 4 Mi characters is no longer lexed again for each `interpolate` call in it
+  when the whole file is checked or coloured, a cost that grew with the square of the file. Its
+  lexing is kept while the file is read and let go after (#419).
+
 ## [0.24.0] - 2026-12-01
 
 This release makes the block of `interpolate` hard to misuse, checks a whole project in one line,
