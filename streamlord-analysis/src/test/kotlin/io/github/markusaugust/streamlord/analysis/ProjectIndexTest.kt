@@ -87,6 +87,30 @@ class ProjectIndexTest {
     ) = projectSignalIssues(language, Analyzer().signalReferences(Source(text, language)), index.signalsFor(path)).map { it.code }
 
     @Test
+    fun `a message that sends the reader to turn the check off names the switch the editor gives`() {
+        val named = ProjectIndex(switch = "the setting x.unknownSignals")
+        val page = """<p data-text="${'$'}total"></p>"""
+        named.put("page.html", page, SourceLanguage.HTML)
+        named.put("Search.kt", handler, SourceLanguage.KOTLIN)
+        val messages =
+            listOf("page.html" to SourceLanguage.HTML, "Search.kt" to SourceLanguage.KOTLIN).flatMap { (path, language) ->
+                val text = if (language == SourceLanguage.HTML) page else handler
+                val refs = Analyzer().signalReferences(Source(text, language))
+                projectSignalIssues(language, refs, named.signalsFor(path)).map { it.message }
+            }
+        assertEquals(
+            listOf(
+                "No markup or code in the project defines the signal 'total'.",
+                "No markup declares the signal 'query', so this read will always be null. Check the name against the page.",
+            ).map {
+                "$it Declared by pages outside this project, or patched from JSON text built elsewhere? " +
+                    "Open the folder that holds both, or turn the setting x.unknownSignals off."
+            },
+            messages,
+        )
+    }
+
+    @Test
     fun `tells a file what the others define and declare`() {
         val page = """<p data-text="${'$'}total + ${'$'}count"></p>"""
         html("page.html", page)

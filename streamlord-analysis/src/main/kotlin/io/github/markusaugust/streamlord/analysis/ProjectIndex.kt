@@ -15,12 +15,14 @@ import io.github.markusaugust.streamlord.core.client.regex
  * classpath gives [hasDsl], which answers for the file at a path, null while it cannot tell. A file
  * moved to another module changes no text, so the answer is asked for anew by every question but
  * [definitions], which keeps its set: the editor calls [modulesChanged] when the answers may differ.
+ * [switch] is how the editor names what turns the signal checks off, as [ProjectSignals.switch].
  *
  * Not safe to use from two threads at once.
  */
 public class ProjectIndex(
     private val prefix: String = CatalogNames.PREFIX,
     private val hasDsl: ((path: String) -> Boolean?)? = null,
+    private val switch: String? = null,
 ) {
     private class Names(
         val signals: Set<String>,
@@ -242,12 +244,14 @@ public class ProjectIndex(
             override fun others() = entries.entries.filter { it.key != path }.map { it.value.facts }
 
             override fun drift() = entries[path]?.let { drifted()[path].orEmpty() }
+
+            override val switch get() = this@ProjectIndex.switch
         }
 
     /** The drift check's issues by file, for what every file says now. */
     private fun drifted(): Map<String, List<Issue>> {
         driftAt?.let { (at, issues) -> if (at == factsRead) return issues }
-        val issues = signalDrift(entries.mapValues { it.value.facts }).issues
+        val issues = signalDrift(entries.mapValues { it.value.facts }, switch).issues
         driftAt = factsRead to issues
         return issues
     }

@@ -9,11 +9,12 @@ All notable changes to Streamlord are recorded here. The format follows
 This release makes the block of `interpolate` hard to misuse: a mark survives any change to the
 text around it, a value marked inside a `Trusted` or an `Html` is escaped where it lands, and a mark
 that would be lost is refused. `Analyzer().checkProject()` is the build check in one line, and
-every message links to the new Editor messages page. There are two new warnings,
-`trusted-outside-text` and `repeated-attribute`, and the signal checks read Jackson classes. Spring
+every message links to the new Editor messages page. There are seven new warnings, among them
+`repeated-attribute` and five from Datastar 1.0.5, and the signal checks read Jackson classes. Spring
 gets MockMvc test helpers, the Stream Inspector fits any panel and zoom, and the documentation is
 rewritten. It breaks: `interpolate` refuses more, failures are `StreamlordException`s, the DSL
-refuses a repeated attribute, and the analysis API changed. Read Breaking changes first.
+refuses a repeated attribute, signals refuse a number past 2^53, and the analysis API
+changed. Read Breaking changes first.
 
 ### Breaking changes
 
@@ -57,6 +58,11 @@ refuses a repeated attribute, and the analysis API changed. Read Breaking change
   test over a folder with HTML in it can now fail on that HTML. Fix the HTML, or hand it
   `src/main/kotlin` alone. It gives `unknown-signal` and `signal-never-declared` too, warnings that
   `failures()` does not keep. Hand it `src/main` to have the templates read.
+- streamlord-analysis: where a page declares its signals through a codec whose names the check
+  cannot read, or, for a class without `@Serializable` alone, where signals are written at run time
+  or a patch sends a class the check cannot read, `signal-never-declared` is a hint, once a file,
+  where it said nothing. A test that keeps every `signal-never-declared` keeps that hint too: filter
+  on `Severity.WARNING`.
 - streamlord-analysis: `SourceLanguage` has `SETTINGS`, for Spring's `application.yml`, `.yaml` and
   `.properties`. A `when` over `SourceLanguage` needs the branch.
 - streamlord-analysis: an editor answers through `Source.valueAnswer` with a `ValueAnswer`: the type
@@ -68,9 +74,15 @@ refuses a repeated attribute, and the analysis API changed. Read Breaking change
   `SignalNameString` are no longer public. Use `datastarStrings` and `datastarName`.
 - streamlord-analysis: `CallSite` has `nameEnd`, just past the name as the call writes it. Code
   compiled against its constructor or `copy` needs a rebuild (#364).
+- streamlord-core: signals holding a number past 2^53 are refused, from a `Long`, a
+  `BigInteger`, a `BigDecimal`, an `AtomicLong`, a `JsonNumber` or a codec's text alike, since the
+  browser reads 9007199254740993 as 9007199254740992. A `Double` or a `Float` still passes. Send it
+  as a `String`.
 
 ### SDK
 
+- streamlord-core: `ExpressionGuard` says how to write what it refuses in `[, 1]` and `- 1`:
+  `[undefined, 1]` and `-1`.
 - streamlord-core: a mark of `interpolate { }` is made of characters no text holds, so changing the
   text around it never breaks it. Before, `uppercase` or a `replace` could break a mark, and the value
   was lost without a word (#402).
@@ -88,6 +100,8 @@ refuses a repeated attribute, and the analysis API changed. Read Breaking change
   for `RestTestClient.bindToServer(...)`. An answer open after `asyncTimeout`, ten seconds by default, fails.
   It replaces the helper [Testing](https://streamlord.sobernetics.no/testing/#test-a-route) gave to
   copy.
+- streamlord-ktor: a native image that installs `StreamlordPlugin` starts. Before, it could fail at
+  startup with "Unresolved class ... Streamlord", depending on which routes the image reached.
 - Docs: the documentation is rewritten in teaching order, 21 pages where there were 30.
 - Docs: the facts the rewrite dropped are back, each checked against the code: most in the KDoc of
   the call they concern, the rest as one line on the page where you meet them. No page grew.
@@ -129,6 +143,17 @@ refuses a repeated attribute, and the analysis API changed. Read Breaking change
   it writes, where bare quotes broke the build (#391).
 - `${+row(name)}` in `interpolate { }` is a warning where `row` is a function of the file that gives
   markup as a `String`, which `interpolate` escapes.
+- New warnings, each checked against Datastar 1.0.5: `indicator-shared`, a second `data-indicator`
+  in plain HTML that writes another element's signal; `indicator-invalid-form`, an indicator beside
+  a form sent from an event other than `submit`, which stays on while the form is invalid;
+  `show-with-hidden`, `data-show` beside `hidden`; `unneeded-unsafe-eval`, a `<meta>` policy with
+  `'unsafe-eval'` beside `data-nonce`; and `selector-without-transition`, a `viewTransitionSelector`
+  without `useViewTransition = true` (#406). `missing-nonce` also flags a `<meta>` policy that
+  blocks every expression: one that allows scripts by nonce but not `'unsafe-eval'` with no
+  `data-nonce` on `<html>`, or one that does not allow the `data-nonce` (#407).
+- `unknown-signal` and `signal-never-declared` say a signal may come from pages outside the project,
+  and name the editor's switch for the check (`ProjectIndex(switch = ...)`, `ProjectSignals.switch`).
+  A `ProjectSignals` compiled before `switch` and `drift()` needs a rebuild.
 
 **Kotlin values in HTML and `interpolate { }`**
 - A mark is followed wherever Kotlin keeps it and judged where it lands, as core judges it: through

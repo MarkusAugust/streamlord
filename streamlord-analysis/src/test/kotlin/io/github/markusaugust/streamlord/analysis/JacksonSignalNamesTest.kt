@@ -19,14 +19,14 @@ class JacksonSignalNamesTest {
         files[path] = text
     }
 
-    /** Each signal finding of the project, as `file: code 'the text it marks'`. */
+    /** Each signal finding of the project, as `file: code 'the text it marks'`, a hint marked so. */
     private fun told(): List<String> =
         Analyzer()
             .analyzeProject(MemoryTree(files))
             .filter { it.issue.code == IssueCode.UNKNOWN_SIGNAL || it.issue.code == IssueCode.SIGNAL_NEVER_DECLARED }
             .map { p ->
                 val marked = files.getValue(p.path).substring(p.issue.start, p.issue.end)
-                "${p.path.substringAfterLast('/')}: ${p.issue.code.id} '$marked'"
+                "${p.path.substringAfterLast('/')}: ${p.issue.code.id} '$marked'" + if (p.issue.severity == Severity.HINT) " (hint)" else ""
             }
 
     private val form =
@@ -303,7 +303,7 @@ class JacksonSignalNamesTest {
     }
 
     @Test
-    fun `a patch of a class whose names the codec alone knows leaves a Jackson class unjudged, as before`() {
+    fun `a patch of a class whose names the codec alone knows leaves a Jackson class unjudged, as before, and a hint says so`() {
         write(
             "src/main/kotlin/app/S.kt",
             "package app\n\ndata class S(val userName: String = \"\")\n\nfun r() { val s = call.readSignals<S>() }\n",
@@ -312,7 +312,7 @@ class JacksonSignalNamesTest {
             "src/main/kotlin/app/Dto.kt",
             "package app\n\n@JsonNaming(SnakeCaseStrategy::class)\ndata class Dto(val userName: String = \"\")\n\nfun s(dto: Dto) { sse.patchSignals(dto) }\n",
         )
-        assertEquals(emptyList(), told())
+        assertEquals(listOf("S.kt: signal-never-declared 'userName' (hint)"), told())
     }
 
     @Test
@@ -389,7 +389,7 @@ class JacksonSignalNamesTest {
     }
 
     @Test
-    fun `a Jackson class is left to the codec where signals are written at run time, as it always was`() {
+    fun `a Jackson class is left to the codec where signals are written at run time, as it always was, and a hint says so`() {
         for ((file, text) in listOf(
             "src/main/resources/templates/a.html" to "<div th:data-signals=\"${'$'}{signals}\"></div>",
             "src/main/resources/templates/b.html" to "<div th:attr=\"data-signals=${'$'}{signals}\"></div>",
@@ -409,7 +409,7 @@ class JacksonSignalNamesTest {
             "src/main/kotlin/app/P2.kt" to "package app\n\nfun s() { sse.patchSignals(mapper.writeValueAsString(Form())) }\n",
             "src/main/kotlin/app/P3.kt" to "package app\n\nfun s(json: JsonObject) { sse.patchSignals(json) }\n",
         )) {
-            assertEquals(emptyList(), withWriter(file, text), file)
+            assertEquals(listOf("Form.kt: signal-never-declared 'title' (hint)"), withWriter(file, text), file)
         }
     }
 

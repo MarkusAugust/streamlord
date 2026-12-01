@@ -94,7 +94,8 @@ graalvmNative {
                 // which keeps a Json in a static field. Nothing here does: Streamlord's codec is
                 // built when the application starts. Named anyway, Json builds its Json.Default
                 // into the image, and 25 then asks for Json$Default and JsonConfiguration too.
-                // The -H: options below are experimental, and GraalVM refuses them without this one first.
+                // The -H: options below are experimental: without this one first, GraalVM 21 and 25 warn
+                // that it will be required in the future.
                 "-H:+UnlockExperimentalVMOptions",
                 "-H:+InstallExitHandlers",
                 "-H:+ReportUnsupportedElementsAtRuntime",

@@ -136,12 +136,48 @@ internal fun eventArgumentIssues(
     }
     if (takes == "elements" || takes == "selector") {
         selectorIssue(literal(site.named("viewTransitionSelector")), "viewTransitionSelector")
+        transitionOff(site, takes)?.let { out += it }
     }
     if (call.stream) {
         literal(site.named("eventId"))?.let { refused(it.start, it.end, EventRules.eventId(it.text)) }
         site.named("retry")?.let { arg -> durationLiteral(arg.text)?.let { refused(arg.start, arg.end, EventRules.retry(it)) } }
     }
     return out
+}
+
+/**
+ * A `viewTransitionSelector` that [site] gives without `useViewTransition = true`: the client reads
+ * the selector only inside a view transition (patchElements.ts), so it does nothing. A call that may
+ * give `useViewTransition` by position, the fifth argument of a patch or the second of a removal, is
+ * left alone, and so is one that computes it.
+ */
+private fun transitionOff(
+    site: CallSite,
+    takes: String,
+): Issue? {
+    val selector = site.named("viewTransitionSelector")?.takeIf { it.text.trim() != "null" } ?: return null
+    val use = site.named("useViewTransition")
+    val position =
+        when {
+            takes == "selector" -> 1
+            site.trailingLambda -> 3
+            else -> 4
+        }
+    if ((use != null && use.text.trim() != "false") || (use == null && site.positional.size > position)) return null
+    val fix =
+        if (use != null) {
+            Fix("Change to true", use.start, use.end, "true")
+        } else {
+            Fix("Add useViewTransition = true", selector.end, selector.end, ", useViewTransition = true")
+        }
+    return Issue(
+        selector.start,
+        selector.end,
+        "Datastar reads viewTransitionSelector only in a view transition, so it does nothing without useViewTransition = true.",
+        Severity.WARNING,
+        IssueCode.SELECTOR_WITHOUT_TRANSITION,
+        listOf(fix),
+    )
 }
 
 /**

@@ -1222,7 +1222,7 @@ private fun updatedBefore(
  * in `return (...)`, which a script reads as a block: when the script does not parse, such a text
  * is read once more as the one expression it then is.
  */
-private fun scriptOrLiteral(js: String): Parsed {
+internal fun scriptOrLiteral(js: String): Parsed {
     val script = JsParser.parse(js)
     if (script.error == null || !js.trimStart().startsWith("{")) return script
     return JsParser.expression(js).takeIf { it.error == null } ?: script

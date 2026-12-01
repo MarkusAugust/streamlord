@@ -150,6 +150,9 @@ private fun engineOf(languageId: String?): TemplateEngine? =
 /** The prefix setting by the id VS Code's settings are searched by. */
 private const val PREFIX_SETTING = "streamlord.attributePrefix"
 
+/** The setting that turns the signal checks off, as a message names it. */
+private const val SIGNALS_SWITCH = "the setting streamlord.diagnostics.unknownSignals"
+
 // The adapters hand the same array until the workspace changes, so its set is made once.
 private var lastNames: Array<String>? = null
 private var lastSet: Set<String> = emptySet()
@@ -195,6 +198,8 @@ fun diagnose(
             override fun others() = facts(others ?: emptyArray())
 
             override fun drift(): List<AnalysedIssue>? = own()?.let { mine -> others?.let { driftOf(mine, it) } }
+
+            override val switch get() = SIGNALS_SWITCH
         }
     val project = projectSignalIssues(file.language, analyzer.signalReferences(file), workspace)
     return (found + project).map(::plain).toTypedArray()
@@ -215,7 +220,7 @@ private fun driftOf(
             return issues
         }
     }
-    return signalDriftIn(own) { facts(others) }.also { lastDrift = Triple(own, others.copyOf(), it) }
+    return signalDriftIn(own, { facts(others) }, SIGNALS_SWITCH).also { lastDrift = Triple(own, others.copyOf(), it) }
 }
 
 /** What the workspace's other files say about signals, as the analysis holds it. */

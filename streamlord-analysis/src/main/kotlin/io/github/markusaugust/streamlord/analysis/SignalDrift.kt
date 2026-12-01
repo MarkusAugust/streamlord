@@ -309,6 +309,15 @@ internal fun packageOf(
         .orEmpty()
 
 /**
+ * Where a signal may come from that the project does not show, ending the message of a signal no
+ * file declares, with the [switch] that turns the check off as the editor names it. Outside an
+ * editor there is no folder to open nor a switch, and the question ends it.
+ */
+internal fun outsideProject(switch: String?): String =
+    " Declared by pages outside this project, or patched from JSON text built elsewhere?" +
+        switch?.let { " Open the folder that holds both, or turn $it off." }.orEmpty()
+
+/**
  * What the drift check saw, and what it found.
  *
  * [issues] being empty is the good answer only when [read] is not. A check that recognised no
@@ -319,15 +328,19 @@ internal fun packageOf(
  * for a signals class did not allow a modifier before `class`, and every `@Serializable public
  * data class` in it was invisible.
  *
- * So assert on both. `report.read` tells you the check had something to judge.
+ * So assert on both. `report.read` tells you the check had something to judge, or a hint in
+ * [issues] says why it left a read unjudged.
  *
  * @property issues Findings by file, empty when nothing drifted.
  * @property declared Every signal name the files declare, from markup and from the DSL.
- * @property read Every signal name the files read, through a signals class or a lookup.
+ * @property read Every signal name the files read, through a signals class or a lookup. A class read
+ *   without `@Serializable` where a page or a patch writes signals at run time, or a patch sends a class
+ *   the check cannot read, is in it, unjudged, and [issues] holds a hint that says so on the first read
+ *   of each file it spares.
  * @property declaredByCodec What a page is declared from, `dataSignals(codec.toJsonValue(...))`,
  *   whose names only the codec knows: a class the check cannot read, a Jackson class under a naming
  *   strategy, or `*` for a value of no named class. While it is not empty every read counts as
- *   declared, and [issues] stays empty.
+ *   declared, and [issues] holds only a hint that says so, on the first read of each file it spares.
  */
 public data class SignalDriftReport(
     val issues: Map<String, List<Issue>>,
@@ -344,13 +357,14 @@ public data class SignalDriftReport(
 internal fun signalDriftIn(
     own: SignalFacts,
     others: () -> Iterable<SignalFacts>,
+    switch: String? = null,
 ): List<Issue> {
     if (own.classes.isEmpty() && own.lookups.isEmpty()) return emptyList()
     val facts = HashMap<String, SignalFacts>()
     // Only this file's issues are asked for, so another file's lookups play no part.
     others().forEachIndexed { i, o -> facts["$i"] = o.copy(lookups = emptyList()) }
     facts[OWN_FILE] = own
-    return signalDrift(facts).issues[OWN_FILE].orEmpty()
+    return signalDrift(facts, switch).issues[OWN_FILE].orEmpty()
 }
 
 /** The key of the file [signalDriftIn] judges, which no index of the others is. */
@@ -366,7 +380,13 @@ private const val OWN_FILE = ""
  * A class is only looked at when some file reads signals into it. A project's other classes are
  * its own business, and a request body that happens to be one is not a signal.
  */
-public fun signalDrift(facts: Map<String, SignalFacts>): SignalDriftReport {
+public fun signalDrift(facts: Map<String, SignalFacts>): SignalDriftReport = signalDrift(facts, null)
+
+/** As the public [signalDrift], its messages naming the [switch] that turns the check off. */
+internal fun signalDrift(
+    facts: Map<String, SignalFacts>,
+    switch: String?,
+): SignalDriftReport {
     val declared = facts.values.flatMapTo(LinkedHashSet()) { it.declared }
     val read = LinkedHashSet<String>()
 
@@ -392,7 +412,8 @@ public fun signalDrift(facts: Map<String, SignalFacts>): SignalDriftReport {
     // class this check cannot read, a Jackson one or none named, may declare any name. A patch
     // declares the properties of a class it reads and nothing of one it cannot.
     val byCodec = LinkedHashSet<String>()
-    var uncertain = facts.values.any { it.writesAtRunTime }
+    val atRunTime = facts.values.any { it.writesAtRunTime }
+    val byPatch = LinkedHashSet<String>()
     for (one in facts.values) {
         for (type in one.encodedTypes) {
             // A class the check cannot read takes part in Kotlin's lookup, and declares what only its codec knows.
@@ -403,39 +424,72 @@ public fun signalDrift(facts: Map<String, SignalFacts>): SignalDriftReport {
         for (type in one.patchedTypes) {
             // The one Kotlin's lookup finds among them all is the one sent.
             val sent = resolve(one, type, among(type))
-            if (sent.any { it.opaque }) uncertain = true
+            if (sent.any { it.opaque }) byPatch += type
             for (c in sent) c.properties.forEach { declared += it.name }
         }
     }
     // A class is judged where one class alone is what a read names: two the read may mean are left alone.
     // A Jackson class was never judged before the check could read it; where signals are written at run
-    // time, or a patch sends a class the check cannot read, it is not judged still.
+    // time, or a patch sends a class the check cannot read, it is not judged still, and a hint says so.
+    val uncertain = atRunTime || byPatch.isNotEmpty()
     val judged = HashSet<Pair<String, String>>()
+    val spared = HashSet<Pair<String, String>>()
     for (one in facts.values) {
         for (type in one.signalTypes) {
             val c = resolve(one, type, among(type)).singleOrNull()?.takeIf { !it.opaque } ?: continue
-            if (uncertain && type in facts[c.file]?.jacksonClasses.orEmpty()) continue
+            if (uncertain && type in facts[c.file]?.jacksonClasses.orEmpty()) {
+                spared += c.file to type
+                continue
+            }
             judged += c.file to type
         }
     }
-    val anyDeclared = byCodec.isNotEmpty()
+    val unjudged =
+        "Not checked against the pages: a page declares its signals through the codec from " +
+            byCodec.joinToString(", ") { if (it == ANY_SIGNAL) "a value of no named class" else it } + ", whose names only the codec knows."
+    val byCodecHint = unjudged.takeIf { byCodec.isNotEmpty() }
+    val writer =
+        if (atRunTime) {
+            "a page or a patch writes signals at run time"
+        } else {
+            "a patch sends ${byPatch.joinToString()}, whose names only the codec knows"
+        }
+    val sparedHint = "Not checked against the pages: $writer, so a class read without @Serializable may have any signal."
 
     val out = LinkedHashMap<String, List<Issue>>()
     for ((file, one) in facts) {
         val issues = ArrayList<Issue>()
+        var hinted = false
+
+        // Where a read is left unjudged, [why], the file's first such read says so, once.
+        fun notJudged(
+            start: Int,
+            end: Int,
+            why: String?,
+        ): Boolean {
+            if (why == null) return false
+            if (!hinted) issues += Issue(start, end, why, Severity.HINT, IssueCode.SIGNAL_NEVER_DECLARED)
+            hinted = true
+            return true
+        }
 
         for ((type, properties) in one.classes) {
-            if (file to type !in judged) continue
+            val why =
+                when (file to type) {
+                    in judged -> byCodecHint
+                    in spared -> byCodecHint ?: sparedHint
+                    else -> continue
+                }
             for (property in properties) {
                 read += property.name
-                if (property.name in declared || anyDeclared) continue
+                if (property.name in declared || notJudged(property.start, property.end, why)) continue
                 issues +=
                     Issue(
                         start = property.start,
                         end = property.end,
                         message =
                             "No markup declares the signal '${property.name}', so $type.${property.name} will " +
-                                "always be its default. Check the name against the page, or drop the property.",
+                                "always be its default. Check the name against the page, or drop the property." + outsideProject(switch),
                         severity = Severity.WARNING,
                         code = IssueCode.SIGNAL_NEVER_DECLARED,
                     )
@@ -444,14 +498,14 @@ public fun signalDrift(facts: Map<String, SignalFacts>): SignalDriftReport {
 
         for (lookup in one.lookups) {
             read += lookup.name
-            if (lookup.name in declared || anyDeclared) continue
+            if (lookup.name in declared || notJudged(lookup.start, lookup.end, byCodecHint)) continue
             issues +=
                 Issue(
                     start = lookup.start,
                     end = lookup.end,
                     message =
                         "No markup declares the signal '${lookup.name}', so this read will always be null. " +
-                            "Check the name against the page.",
+                            "Check the name against the page." + outsideProject(switch),
                     severity = Severity.WARNING,
                     code = IssueCode.SIGNAL_NEVER_DECLARED,
                 )
@@ -481,6 +535,12 @@ public interface ProjectSignals {
      * or null for them to be worked out from [own] and [others].
      */
     public fun drift(): List<Issue>? = null
+
+    /**
+     * How the editor names the switch that turns these checks off, with its article, as `the setting x`,
+     * where a message sends the reader to it; null outside an editor.
+     */
+    public val switch: String? get() = null
 }
 
 /**
@@ -495,10 +555,10 @@ public fun projectSignalIssues(
 ): List<Issue> {
     val defined = if (refs.isEmpty()) null else project.defined()
     val own = if (language == SourceLanguage.KOTLIN) project.own() else null
-    return defined?.let { unknownSignalIssues(refs, it) }.orEmpty() +
+    return defined?.let { unknownSignalIssues(refs, it, project.switch) }.orEmpty() +
         own
             // A file with no signals class and no lookup can report nothing, so the project is not asked.
             ?.takeIf { it.classes.isNotEmpty() || it.lookups.isNotEmpty() }
-            ?.let { project.drift() ?: signalDriftIn(it, project::others) }
+            ?.let { project.drift() ?: signalDriftIn(it, project::others, project.switch) }
             .orEmpty()
 }

@@ -44,25 +44,28 @@ private val CONSTRUCTS: Constructs by lazy {
     )
 }
 
+/** The directives of the catalog, each a sigil that stands first or after white space or a tag's end, not inside a word as in `a@template.no`, and its word. */
+private val DIRECTIVES: List<String> by lazy {
+    CONSTRUCTS.directives.map { (sigil, words) -> """(?<![^\s>])${Regex.escape(sigil)}(?:${words.joinToString("|")})\b""" }
+}
+
 /**
  * Where a template engine or a Kotlin template will substitute text, the expression cannot be
- * judged before rendering: the openers of catalog/template-syntax.json, a directive's word after
- * white space or a tag's end, and the placeholder for a Kotlin interpolation.
+ * judged before rendering: the openers of catalog/template-syntax.json, its [DIRECTIVES], and the
+ * placeholder for a Kotlin interpolation.
  */
 internal val TEMPLATE_SYNTAX: Regex by lazy {
     val openers = (CONSTRUCTS.pairs.map { it.first } + CONSTRUCTS.braces).sortedByDescending { it.length }.map(Regex::escape)
-    val directives = CONSTRUCTS.directives.map { (sigil, words) -> """(?:^|[\s>])${Regex.escape(sigil)}(?:${words.joinToString("|")})\b""" }
-    regex((openers + directives + PLACEHOLDER).joinToString("|"))
+    regex((openers + DIRECTIVES + PLACEHOLDER).joinToString("|"))
 }
 
 /**
  * Constructs that decide what is written and write nothing themselves: a `{% %}` statement, a
- * FreeMarker `<#if>` or `[#if]`, a directive of the catalog, a Mustache section `{{#x}}`, `{{/x}}`,
+ * FreeMarker `<#if>` or `[#if]`, one of the [DIRECTIVES], a Mustache section `{{#x}}`, `{{/x}}`,
  * `{{^x}}` or `{{else}}`, a comment, `{{! }}` or `<%-- --%>`, and an ERB or JSP `<% %>` that is not
  * `<%=` or `<%-`.
  */
 private val CONTROL: Regex by lazy {
-    val directives = CONSTRUCTS.directives.map { (sigil, words) -> """${Regex.escape(sigil)}(?:${words.joinToString("|")})\b""" }
     regex(
         (
             listOf(
@@ -72,7 +75,7 @@ private val CONTROL: Regex by lazy {
                 """\{\{\s*(?:[#/^!]|else\b)""",
                 """<%(?![=-])""",
                 """<%--""",
-            ) + directives
+            ) + DIRECTIVES
         ).joinToString("|"),
     )
 }
