@@ -58,7 +58,9 @@ public sealed interface DatastarString {
  * call the DSL and [Source.foreign] does not say the call is somebody else's; an option such as `payloadExpr` is taken by
  * its name, wherever the file can call the DSL.
  */
-public fun Analyzer.datastarStrings(source: Source): List<DatastarString> {
+public fun Analyzer.datastarStrings(source: Source): List<DatastarString> = holding(source.text) { readDatastarStrings(source) }
+
+private fun Analyzer.readDatastarStrings(source: Source): List<DatastarString> {
     val src = source.text
     val lex = lex(src)
     val indexes = attributesIndexes(src)

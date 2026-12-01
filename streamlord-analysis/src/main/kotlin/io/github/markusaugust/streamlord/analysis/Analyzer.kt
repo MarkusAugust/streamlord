@@ -408,19 +408,42 @@ public class Analyzer(
     /** Names of all DSL functions the analysis recognises in Kotlin source. */
     internal val callSiteNames: Set<String> get() = allSiteNames
 
-    private val lexCacheCap = 4 * 1024 * 1024
+    // A file's lexing takes some 31 bytes a character, so one only this long is kept between questions. Set lower by the
+    // tests, to read a file past it without one of millions of characters.
+    internal var lexCacheCap = 4 * 1024 * 1024
 
     @Volatile
     private var lastLex: Pair<String, KotlinLex>? = null
 
-    /** The lexed form of a Kotlin file, cached for the last file seen. */
+    /** The lexed form of a Kotlin file, cached for the last file seen; a very long file only while the whole of it is read. */
     public fun lex(src: String): KotlinLex {
-        if (src.length > lexCacheCap) return lexKotlin(src)
         val cached = lastLex
         if (cached != null && cached.first == src) return cached.second
         val lex = lexKotlin(src)
-        lastLex = src to lex
+        if (src.length <= lexCacheCap) lastLex = src to lex
         return lex
+    }
+
+    /**
+     * [read] with the lexing of [src] kept whatever its length, as a reading of the whole file asks for it at each call site or
+     * string. Past [lexCacheCap] it is let go when [read] is done, and the literals read from it with it.
+     */
+    internal fun <T> holding(
+        src: String,
+        read: () -> T,
+    ): T {
+        if (src.length <= lexCacheCap) return read()
+        val held = src to lex(src)
+        lastLex = held
+        try {
+            return read()
+        } finally {
+            if (lastLex === held) lastLex = null
+            lastNested?.takeIf { it.first === held.second }?.let { nested ->
+                if (lastStarts?.first === nested.second) lastStarts = null
+                lastNested = null
+            }
+        }
     }
 
     @Volatile
@@ -452,7 +475,7 @@ public class Analyzer(
     public fun analyzeKotlin(source: Source): List<Issue> = analyzeKotlinSites(source).flatMap { it.issues }
 
     /** The issues of a Kotlin file grouped by the string or call they belong to, so a host can veto a call it knows is not Streamlord's. */
-    public fun analyzeKotlinSites(source: Source): List<SiteIssues> = kotlinSites(Reading(source, settle(source)))
+    public fun analyzeKotlinSites(source: Source): List<SiteIssues> = holding(source.text) { kotlinSites(Reading(source, settle(source))) }
 
     /**
      * The values of the Kotlin file [source] the analysis asks the editor about through [Source.valueAnswer], in the order it
@@ -464,7 +487,7 @@ public class Analyzer(
      */
     public fun valueQuestions(source: Source): List<ValueQuestion> {
         val asked = LinkedHashMap<Pair<Int, Int>, ValueQuestion>()
-        kotlinSites(Reading(source, settle(source), asked))
+        holding(source.text) { kotlinSites(Reading(source, settle(source), asked)) }
         return asked.values.toList()
     }
 
