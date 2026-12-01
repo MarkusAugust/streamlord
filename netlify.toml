@@ -48,3 +48,65 @@
   to = "https://streamlord.sobernetics.no/:splat"
   status = 301
   force = true
+
+# Pages folded into others when the documentation was cut down.
+[[redirects]]
+  from = "/casing/"
+  to = "/signals/#names"
+  status = 301
+[[redirects]]
+  from = "/strings/"
+  to = "/markup/#a-string"
+  status = 301
+[[redirects]]
+  from = "/html-dsl/"
+  to = "/markup/#the-kotlinxhtml-dsl"
+  status = 301
+[[redirects]]
+  from = "/templates/"
+  to = "/markup/#a-template"
+  status = 301
+[[redirects]]
+  from = "/choosing-a-style/"
+  to = "/markup/#which-one-to-pick"
+  status = 301
+[[redirects]]
+  from = "/components/"
+  to = "/markup/#your-own-javascript-and-custom-elements"
+  status = 301
+[[redirects]]
+  from = "/dollar-trap/"
+  to = "/values/#the-dollar-trap"
+  status = 301
+[[redirects]]
+  from = "/loading-indicators/"
+  to = "/live-views/#show-that-a-request-is-running"
+  status = 301
+[[redirects]]
+  from = "/analysis/"
+  to = "/editors/#check-the-same-in-ci"
+  status = 301
+[[redirects]]
+  from = "/spring-webmvc/"
+  to = "/spring/"
+  status = 301
+[[redirects]]
+  from = "/spring-webflux/"
+  to = "/spring/#webflux"
+  status = 301
+[[redirects]]
+  from = "/java/"
+  to = "/introduction/#does-it-fit"
+  status = 301
+[[redirects]]
+  from = "/caching/"
+  to = "/operations/#cache-a-one-off-answer"
+  status = 301
+[[redirects]]
+  from = "/datastar-pro/"
+  to = "/install/#later-if-you-need-it"
+  status = 301
+[[redirects]]
+  from = "/architecture/"
+  to = "/introduction/"
+  status = 301

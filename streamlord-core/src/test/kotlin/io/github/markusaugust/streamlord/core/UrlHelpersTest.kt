@@ -64,6 +64,6 @@ class UrlHelpersTest {
             assertEquals(wire { pushUrl("/boards/7") }, encoded(ExecuteScript.pushUrl("/boards/7")))
             assertEquals(wire { removeSignals("a", "a.b", "c.d") }, encoded(PatchSignals.remove("a", "a.b", "c.d")))
             assertEquals("""{"a":null,"c":{"d":null}}""", PatchSignals.remove("a", "a.b", "c.d").signals)
-            assertFailsWith<IllegalArgumentException> { ExecuteScript.redirect("javascript:alert(1)") }
+            assertFailsWith<DatastarEventValidationException> { ExecuteScript.redirect("javascript:alert(1)") }
         }
 }

@@ -27,6 +27,8 @@ public data class CallSite(
     val args: List<Arg>,
     /** `true` when a trailing lambda follows the closing parenthesis. */
     val trailingLambda: Boolean,
+    /** Just past the name as the call writes it: an alias of [name] the file imports may be shorter or longer. */
+    val nameEnd: Int = nameStart + name.length,
 ) {
     public val positional: List<Arg> get() = args.filter { it.named == null }
 
@@ -56,12 +58,44 @@ public data class CallSite(
     }
 }
 
+/**
+ * The bracket that matches the one at [at] in [src], after it or before it, what [mask] says is no code stepped over; -1
+ * where none does. With [alone] only brackets of its own kind count, so one of another kind left open while it is typed
+ * carries it no further: a lambda's braces around `println(`.
+ */
+internal fun matching(
+    src: String,
+    mask: BooleanArray,
+    at: Int,
+    alone: Boolean = false,
+): Int {
+    val step = if (src[at] in "([{") 1 else -1
+    val kind = "([{)]}".indexOf(src[at]) % 3
+    var depth = 0
+    var k = at
+    while (k in src.indices) {
+        if (mask[k] && (!alone || "([{)]}".indexOf(src[k]) % 3 == kind)) {
+            when (src[k]) {
+                '(', '[', '{' -> depth += step
+                ')', ']', '}' -> depth -= step
+            }
+            if (depth == 0) return k
+        }
+        k += step
+    }
+    return -1
+}
+
 /** The string literals of a Kotlin file and a mask of which offsets are code. */
-public class KotlinLex(
+public class KotlinLex internal constructor(
     public val strings: List<KotlinString>,
     /** `true` where the offset is code, as opposed to a string literal, character literal or comment. */
     public val mask: BooleanArray,
+    /** `true` where the offset is in a comment. */
+    internal val comments: BooleanArray,
 ) {
+    public constructor(strings: List<KotlinString>, mask: BooleanArray) : this(strings, mask, BooleanArray(mask.size))
+
     /**
      * The string literal that contains an offset, if any. Taken from the literals the lexer found
      * reading forward from the start of the file, not by reading back from the offset: a quote inside
@@ -74,50 +108,97 @@ public class KotlinLex(
         return strings.getOrNull(before)?.takeIf { offset <= it.end }
     }
 
-    /** The literals that lie wholly from [start] up to [end], found by where they start, since [strings] is in source order. */
+    /** The literals that lie wholly from [start] up to [end] ([literalsIn]). */
     internal fun stringsIn(
         start: Int,
         end: Int,
-    ): List<KotlinString> {
-        var i = strings.binarySearch { it.start.compareTo(start) }.let { if (it < 0) -it - 1 else it }
-        val out = ArrayList<KotlinString>()
-        while (i < strings.size && strings[i].start < end) {
-            if (strings[i].end <= end) out += strings[i]
-            i++
-        }
-        return out
-    }
+    ): List<KotlinString> = literalsIn(strings, start, end)
 
     /**
      * The blocks of code in [src], each from its `{` to its `}`, in the order they open: a block
-     * comes after every block it is in. One left open runs to the end of the file.
+     * comes after every block it is in. One left open runs to the file's last character.
      */
-    internal fun blocks(src: String): List<IntRange> {
-        val out = ArrayList<IntRange>()
-        val open = ArrayList<Int>()
-        for (i in src.indices) {
-            if (!mask[i]) continue
-            if (src[i] == '{') {
+    internal fun blocks(src: String): List<IntRange> = codeBlocks(src, mask)
+}
+
+/**
+ * The blocks of the [code] of [src], each from its `{` to its `}`, in the order they open: a block comes after every block
+ * it is in, and one left open runs to the file's last character. A template's braces, where [code] holds a template's code, are none.
+ */
+internal fun codeBlocks(
+    src: String,
+    code: BooleanArray,
+): List<IntRange> {
+    val out = ArrayList<IntRange>()
+    // Where each brace still open is among the blocks, -1 for a template's.
+    val open = ArrayList<Int>()
+    for (i in src.indices) {
+        if (!code[i]) continue
+        if (src[i] == '{') {
+            if (src.getOrNull(i - 1) == '$' && !code[i - 1]) {
+                open += -1
+            } else {
                 open += out.size
-                out += i..src.length
-            } else if (src[i] == '}' && open.isNotEmpty()) {
-                val at = open.removeAt(open.lastIndex)
-                out[at] = out[at].first..i
+                out += i until src.length
             }
+        } else if (src[i] == '}' && open.isNotEmpty()) {
+            val at = open.removeAt(open.lastIndex)
+            if (at >= 0) out[at] = out[at].first..i
         }
-        return out
+    }
+    return out
+}
+
+/** Those of [literals], in source order as the lexer or [withNested] gives them, that lie wholly from [start] up to [end]. */
+internal fun literalsIn(
+    literals: List<KotlinString>,
+    start: Int,
+    end: Int,
+): List<KotlinString> {
+    var i = literals.binarySearch { it.start.compareTo(start) }.let { if (it < 0) -it - 1 else it }
+    val out = ArrayList<KotlinString>()
+    while (i < literals.size && literals[i].start < end) {
+        if (literals[i].end <= end) out += literals[i]
+        i++
+    }
+    return out
+}
+
+/**
+ * [items], blocks as [KotlinLex.blocks] gives them or others in the order they open, no two at one offset, read for the
+ * innermost whose [range] holds an offset: the last that does, found by where it opens and not by going through them all.
+ */
+internal class Innermost<T>(
+    private val items: List<T>,
+    private val range: (T) -> IntRange,
+) {
+    private val starts = items.map { range(it).first }
+
+    // The last one before each that ends after it, its parent where they nest: none between the two ends as late.
+    private val outer = IntArray(items.size)
+
+    init {
+        val open = ArrayList<Int>()
+        for (i in items.indices) {
+            while (open.isNotEmpty() && range(items[open.last()]).last <= range(items[i]).last) open.removeAt(open.lastIndex)
+            outer[i] = open.lastOrNull() ?: -1
+            open += i
+        }
+    }
+
+    fun around(at: Int): T? {
+        var i = starts.binarySearch(at).let { if (it < 0) -it - 2 else it }
+        while (i >= 0 && at !in range(items[i])) i = outer[i]
+        return if (i >= 0) items[i] else null
     }
 }
 
-/** The innermost of [this], blocks as [KotlinLex.blocks] gives them, that holds [at]. */
-internal fun List<IntRange>.around(at: Int): IntRange? = lastOrNull { at in it }
-
 private val FUN_BEFORE = regex("""\bfun\s+(?:[A-Za-z_][A-Za-z0-9_<>.,?* ]*\.)?$""")
 private val NAMED_ARG = regex("""^([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)""")
-private val TRAILING_LAMBDA = regex("""^\s*\{""")
+internal val OPENS_WITH_BRACE = regex("""^\s*\{""")
 
 /** `.trimIndent()` and `.trimMargin()` change the indentation of a literal, not what it says. */
-private val TRIM_CALL = regex("""\.\s*trim(?:Indent|Margin)\s*\(\s*(?:"[^"\\\n]*"\s*)?\)""")
+internal val TRIM_CALL = regex("""\.\s*trim(?:Indent|Margin)\s*\(\s*(?:"[^"\\\n]*"\s*)?\)""")
 
 /** The offset of the first character from [from] that is neither whitespace nor part of a comment. */
 private fun skipTrivia(
@@ -180,13 +261,13 @@ public fun findCallSites(
     return sites
 }
 
-private class ParsedArgs(
+internal class ParsedArgs(
     val closeParen: Int,
     val args: List<Arg>,
     val trailingLambda: Boolean,
 )
 
-private fun parseArgs(
+internal fun parseArgs(
     src: String,
     openParen: Int,
 ): ParsedArgs? {
@@ -232,7 +313,7 @@ private fun parseArgs(
                     if (c != ')') return null
                     finish(i)
                     val after = src.substring(i + 1, minOf(src.length, i + 40))
-                    return ParsedArgs(i, args, TRAILING_LAMBDA.containsMatchIn(after))
+                    return ParsedArgs(i, args, OPENS_WITH_BRACE.containsMatchIn(after))
                 }
                 depth--
             }
@@ -303,12 +384,17 @@ private fun makeArg(
 internal fun lexKotlin(src: String): KotlinLex {
     val strings = ArrayList<KotlinString>()
     val mask = BooleanArray(src.length) { true }
+    val comments = BooleanArray(src.length)
 
     fun blank(
         from: Int,
         to: Int,
+        comment: Boolean = false,
     ) {
-        for (k in from until minOf(to, src.length)) mask[k] = false
+        for (k in from until minOf(to, src.length)) {
+            mask[k] = false
+            comments[k] = comment
+        }
     }
     var i = 0
     while (i < src.length) {
@@ -327,61 +413,35 @@ internal fun lexKotlin(src: String): KotlinLex {
             i = j
             continue
         }
-        if (c == '/' && src.getOrNull(i + 1) == '/') {
-            val nl = src.indexOf('\n', i)
-            val end = if (nl < 0) src.length else nl
-            blank(i, end)
-            i = end
-            continue
-        }
-        if (c == '/' && src.getOrNull(i + 1) == '*') {
-            var depth = 1
-            var j = i + 2
-            while (j < src.length && depth > 0) {
-                if (src.startsWith("/*", j)) {
-                    depth++
-                    j += 2
-                } else if (src.startsWith("*/", j)) {
-                    depth--
-                    j += 2
-                } else {
-                    j++
-                }
-            }
-            blank(i, j)
+        if (c == '/' && (src.getOrNull(i + 1) == '/' || src.getOrNull(i + 1) == '*')) {
+            val j = commentEnd(src, i)
+            blank(i, j, comment = true)
             i = j
             continue
         }
         i++
     }
-    return KotlinLex(strings, mask)
+    return KotlinLex(strings, mask, comments)
 }
 
-/** IntelliJ's injection annotation for HTML, by its short name or its qualified one. */
-internal const val HTML_LANGUAGE = """@(?:org\.intellij\.lang\.annotations\.)?Language\(\s*"html"\s*\)"""
-
-private val HTML_MARKER = regex("""$HTML_LANGUAGE|//\s*language\s*=\s*html\b""", RegexOption.IGNORE_CASE)
-private val PARAMETER_AFTER_MARKER = regex("""^\s*(?:va[lr]\s+)?[A-Za-z_][A-Za-z0-9_]*\s*:\s*String\??\s*(?:=[^,)]*)?[,)]""")
+/** IntelliJ's injection annotation for HTML, by its short name or its qualified one, on a use site and with a prefix or a suffix too. */
+internal const val HTML_LANGUAGE =
+    """@(?:[a-z]+:\s*)?(?:org\.intellij\.lang\.annotations\.)?Language\s*\(\s*(?:value\s*=\s*)?"html"\s*(?:,[^()]*)?\)"""
 
 /**
- * Does a string literal hold HTML? Yes when its text opens with a tag, a comment or a doctype,
- * or when the code just before it carries IntelliJ's injection marker: `@Language("HTML")` on
- * the function or property, or a `// language=HTML` comment. The marker reaches the next
- * string literal only. A literal handed straight to a parameter of the file's own function that
- * carries the annotation is HTML too.
+ * Does a string literal hold HTML? Yes when its text opens with a tag, a comment or a doctype, or when IntelliJ's mark
+ * reaches it as the Kotlin plugin reads one ([FileFacts.languageMarks]): `@Language("HTML")` on what it is the value of
+ * or a `// language=HTML` comment before what it stands in. A literal handed straight to a parameter of the file's own
+ * function that carries the mark is HTML too, and so is one that is markup by where it stands, in the block of
+ * `interpolate` or handed to `Trusted`. No literal of an annotation's arguments is.
  */
 public fun isHtmlString(
     src: String,
     s: KotlinString,
 ): Boolean {
-    if (textOpensWithTag(markupView(src, s))) return true
-    if (s.start in fileFacts(src).htmlArguments) return true
-    val before = src.substring(maxOf(0, s.start - 240), s.start)
-    val last = HTML_MARKER.findAll(before).lastOrNull() ?: return false
-    val after = before.substring(last.range.last + 1)
-    // `fun f(@Language("HTML") html: String? = null, ...)` annotates a parameter, not the next literal:
-    // the marker is followed at once by a parameter declaration. A function's own parameters
-    // further on (`fun greeting(name: String): String = """..."""`) do not count.
-    if (PARAMETER_AFTER_MARKER.containsMatchIn(after)) return false
-    return '"' !in after
+    val facts = fileFacts(src)
+    // An annotation's arguments say something of the code: no literal of them is markup.
+    if (facts.inAnnotation(s.start)) return false
+    return textOpensWithTag(markupView(src, s)) || s.start in facts.htmlArguments || s.start in facts.markupLiterals ||
+        s.start in facts.languageMarks
 }

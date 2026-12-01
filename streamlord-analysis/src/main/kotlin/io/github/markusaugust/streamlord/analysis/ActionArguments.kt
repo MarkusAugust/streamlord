@@ -2,6 +2,7 @@ package io.github.markusaugust.streamlord.analysis
 
 import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.client.ClientRewrite
+import io.github.markusaugust.streamlord.core.client.clientRewrite
 import io.github.markusaugust.streamlord.core.client.regex
 import io.github.markusaugust.streamlord.core.domain.ElementsGuard
 
@@ -42,7 +43,6 @@ private const val SHORT = 40
 // What JavaScript's Number reads as a number: white space alone is 0, and a sign is no part of a hexadecimal, octal or binary one.
 private val NUMERIC_STRING =
     regex("""\s*(?:[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)|0[xX][0-9a-fA-F]+|0[oO][0-7]+|0[bB][01]+)?\s*""")
-private val IDENTIFIER = regex("""[A-Za-z_$][\w$]*""")
 
 internal fun ArgumentKind.phrase(): String =
     when (this) {
@@ -132,6 +132,19 @@ private class Judge(
         return if (plus && js[at(operand.end) - 1] == 'n') Written.THROWS else Written.NUMBER
     }
 
+    /**
+     * Where the key of [property] stands in [js], and the name it is; null for a spread, a computed key, a number, a key
+     * written with an escape and a key the code writes.
+     */
+    fun keyOf(property: JsNode): Pair<IntRange, String>? {
+        val named = property.key
+        if (named?.name == null) return null
+        val keyRange = at(named.start) until at(named.end)
+        val keyText = js.substring(keyRange.first, keyRange.last + 1)
+        val key = if (named.isIdent) keyText else keyText.substring(1, keyText.length - 1)
+        return (keyRange to key).takeIf { '\\' !in keyText && PLACEHOLDER !in key }
+    }
+
     val out = ArrayList<Issue>()
     val filterKey = { key: String ->
         "A signal filter has only ${catalog.filterFields.joinToString(" and ") { it.name }}, so Datastar ignores $key."
@@ -141,8 +154,7 @@ private class Judge(
         from: Int,
         to: Int,
         message: String,
-        code: String,
-        link: String,
+        code: IssueCode,
         fixes: List<Fix> = emptyList(),
     ) {
         val (start, end) = span(from, to)
@@ -151,7 +163,7 @@ private class Judge(
                 val (a, b) = span(it.start, it.end)
                 it.copy(start = a, end = b)
             }
-        out += Issue(start, end, message, Severity.WARNING, code, link, mapped)
+        out += Issue(start, end, message, Severity.WARNING, code, mapped)
     }
 
     fun shown(v: Value): String = js.substring(v.start, v.end).takeIf { it.length <= SHORT && '\n' !in it } ?: "this value"
@@ -267,20 +279,13 @@ private class Judge(
         node: JsNode,
         fields: List<ValueField>,
         unknown: (String) -> String,
-        link: String,
     ) {
         val byName = fields.associateBy { it.name }
         for (property in node.items) {
-            val named = property?.key
-            // A spread, a computed key, a number, a method and an accessor are not judged.
-            if (named?.name == null || (!property.plain && property.inner?.type != JsKind.IDENT)) continue
-            val keyRange = at(named.start) until at(named.end)
+            // A method and an accessor are not judged.
+            if (property == null || (!property.plain && property.inner?.type != JsKind.IDENT)) continue
+            val (keyRange, key) = keyOf(property) ?: continue
             if (keyRange.last - keyRange.first >= SHORT) continue
-            val keyText = js.substring(keyRange.first, keyRange.last + 1)
-            val quoted = !named.isIdent
-            val key = if (quoted) keyText.substring(1, keyText.length - 1) else keyText
-            // A key written with an escape and a key the code writes are not judged.
-            if ('\\' in keyText || PLACEHOLDER in key) continue
             val field = byName[key]
             if (field == null) {
                 val near =
@@ -288,13 +293,12 @@ private class Judge(
                         ElementsGuard.oneEditAway(key, it, swaps = true) ||
                             it.equals(key, ignoreCase = true)
                     }
-                val inner = if (quoted) keyRange.first + 1 else keyRange.first
+                val inner = if (property.key!!.isIdent) keyRange.first else keyRange.first + 1
                 issue(
                     keyRange.first,
                     keyRange.last + 1,
                     unknown(key) + (near?.let { " Did you mean $it?" } ?: ""),
-                    "unknown-option",
-                    link,
+                    IssueCode.UNKNOWN_OPTION,
                     listOfNotNull(near?.let { Fix("Change to $it", inner, inner + key.length, it) }),
                 )
                 continue
@@ -310,22 +314,83 @@ private class Judge(
                         v.start,
                         v.end,
                         "${field.name} takes ${field.type}, and with ${shown(v)} ${field.otherwise}.",
-                        "option-value",
-                        link,
+                        IssueCode.OPTION_VALUE,
                     )
                 }
 
                 !field.kind.takes(v) || v.written == Written.NULL -> {
                     wrong(field.kind, v, field.otherwise, filterChanges = false, url = false)?.let {
-                        issue(v.start, v.end, "${field.name} takes ${field.kind.phrase()}, and $it", "option-value", link)
+                        issue(v.start, v.end, "${field.name} takes ${field.kind.phrase()}, and $it", IssueCode.OPTION_VALUE)
                     }
                 }
 
                 field.kind == ArgumentKind.FILTER && v.written == Written.OBJECT -> {
-                    judgeObject(property.inner!!, catalog.filterFields, filterKey, link)
+                    judgeObject(property.inner!!, catalog.filterFields, filterKey)
                 }
             }
         }
+    }
+}
+
+/** A call of the action [name] the client makes, the [node] of it, and the arguments the author wrote in it. */
+internal data class WrittenCall(
+    val name: String,
+    val node: JsNode,
+    val pieces: List<JsNode>,
+)
+
+/**
+ * The calls in [parsed], the tree of [rewritten]'s script, of each action [takes] says yes to, as the text has them.
+ * A call in a comment, a string or a regular expression is no node, and a call of what the action gives,
+ * `@get('/x').then(f)`, starts where the action does and calls no name.
+ */
+@OptIn(InternalStreamlordApi::class)
+internal fun actionCalls(
+    rewritten: ClientRewrite,
+    parsed: Parsed,
+    takes: (String) -> Boolean,
+): List<WrittenCall> {
+    val written = HashMap<Int, String>()
+    val at = rewritten.writtenAt()
+    for ((n, r) in rewritten.rewrites.withIndex()) {
+        if (!r.signal && takes(r.name)) written[at[n]] = r.name
+    }
+    if (written.isEmpty()) return emptyList()
+    // The client hands the dispatcher the action's name and the event before what the author wrote.
+    return parsed.nodes
+        .filter { it.type == JsKind.CALL && it.inner?.type == JsKind.IDENT && it.start in written }
+        .sortedBy { it.start }
+        .map { WrittenCall(written.getValue(it.start), it, it.items.drop(2).filterNotNull()) }
+}
+
+/**
+ * The options each call of an action [takes] says yes to gives in [js], an attribute's value, by name: what the
+ * object literal after the address writes, a key after a spread or a computed key alone, as either may write any
+ * before it. None where it gives none, and null for a call whose options are no object literal.
+ */
+@OptIn(InternalStreamlordApi::class)
+internal fun actionOptions(
+    catalog: Catalog,
+    js: String,
+    takes: (String) -> Boolean,
+): List<Map<String, Value>?> {
+    val rewritten = clientRewrite(js)
+    val parsed = scriptOrLiteral(rewritten.js)
+    if (parsed.error != null) return emptyList()
+    val judge = Judge(catalog, js, rewritten::toExpression) { a, b -> a to b }
+    return actionCalls(rewritten, parsed, takes).map { call ->
+        val options = call.pieces.getOrNull(1) ?: return@map emptyMap()
+        if (options.type != JsKind.OBJECT) return@map null
+        val out = LinkedHashMap<String, Value>()
+        for (property in options.items) {
+            val key = property?.let(judge::keyOf)
+            if (key == null || !property.plain) {
+                out.clear()
+                continue
+            }
+            out[key.second] = judge.value(property.inner!!)
+        }
+        out
     }
 }
 
@@ -341,27 +406,15 @@ internal fun actionArgumentIssues(
     parsed: Parsed,
     span: (Int, Int) -> Pair<Int, Int>,
 ): List<Issue> {
-    // Where the client wrote each call of an action it knows the parameters of, in the text that was parsed.
-    val written = HashMap<Int, String>()
-    val at = rewritten.writtenAt()
-    for ((n, r) in rewritten.rewrites.withIndex()) {
-        if (!r.signal && catalog.actionKinds[r.name]?.isNotEmpty() == true) written[at[n]] = r.name
-    }
-    if (written.isEmpty()) return emptyList()
+    val calls = actionCalls(rewritten, parsed) { catalog.actionKinds[it]?.isNotEmpty() == true }
+    if (calls.isEmpty()) return emptyList()
     val judge = Judge(catalog, js, rewritten::toExpression, span)
     with(judge) {
-        // A call in a comment, a string or a regular expression is no node, and a call of what the action gives,
-        // @get('/x').then(f), starts where the action does and calls no name; the calls come as the text has them.
-        val calls = parsed.nodes.filter { it.type == JsKind.CALL && it.inner?.type == JsKind.IDENT && it.start in written }
-        for (call in calls.sortedBy { it.start }) {
-            val name = written.getValue(call.start)
+        for ((name, call, pieces) in calls) {
             val spec = catalog.actionsByName.getValue(name)
             val kinds = catalog.actionKinds.getValue(name)
             val values = catalog.actionValues[name].orEmpty()
-            val link = "${Docs.ACTIONS}#${spec.name.lowercase()}"
             val parameters = spec.parameters
-            // The client hands the dispatcher the action's name and the event before what the author wrote.
-            val pieces = call.items.drop(2).filterNotNull()
             if (pieces.any { it.type == JsKind.SPREAD }) continue
             val required = parameters.count { !it.endsWith("?") }
             if (pieces.size < required) {
@@ -369,16 +422,14 @@ internal fun actionArgumentIssues(
                     at(call.start),
                     at(call.end),
                     "@${spec.name} needs ${count(required)}, as in ${spec.signature}, and is given ${pieces.size}.",
-                    "action-arity",
-                    link,
+                    IssueCode.ACTION_ARITY,
                 )
             } else if (pieces.size > parameters.size) {
                 issue(
                     at(pieces[parameters.size].outerStart),
                     at(pieces.last().outerEnd),
                     "@${spec.name} takes at most ${count(parameters.size)}, as in ${spec.signature}, and Datastar ignores the rest.",
-                    "action-arity",
-                    link,
+                    IssueCode.ACTION_ARITY,
                 )
             }
             for ((n, piece) in pieces.withIndex()) {
@@ -391,7 +442,7 @@ internal fun actionArgumentIssues(
                 // A parameter the signature names is named; one it writes out, as @peek(() => expr), is shown in it.
                 val takes =
                     "@${spec.name} takes ${kind.phrase()}" +
-                        (if (IDENTIFIER.matchEntire(parameter) != null) " as $parameter" else ", as in ${spec.signature}") + ", and "
+                        (if (JS_NAME.matchEntire(parameter) != null) " as $parameter" else ", as in ${spec.signature}") + ", and "
                 val url = spec.kind == "backend" && n == 0
                 // new URL() writes an array as its items joined by commas, and only an empty one has no length.
                 if (url && v.written == Written.ARRAY && js.substring(v.start + 1, v.end - 1).isNotBlank()) continue
@@ -404,7 +455,7 @@ internal fun actionArgumentIssues(
                             filterChanges = true,
                             url = url,
                             known = !spec.pro,
-                        )?.let { issue(v.start, v.end, takes + it, "action-argument", link) }
+                        )?.let { issue(v.start, v.end, takes + it, IssueCode.ACTION_ARGUMENT) }
                     }
 
                     v.written == Written.STRING && v.text != null && values.getOrNull(n).let { !it.isNullOrEmpty() && v.text !in it } -> {
@@ -423,8 +474,7 @@ internal fun actionArgumentIssues(
                                 ", ",
                             ) { "'$it'" }} as $parameter$source, and ${shown(v)} is none of them." +
                                 (near?.let { " Did you mean '$it'?" } ?: ""),
-                            "action-argument",
-                            link,
+                            IssueCode.ACTION_ARGUMENT,
                             listOfNotNull(near?.let { Fix("Change to '$it'", v.start, v.end, js[v.start] + it + js[v.start]) }),
                         )
                     }
@@ -434,12 +484,11 @@ internal fun actionArgumentIssues(
                             piece,
                             catalog.optionFields,
                             { "@${spec.name} has no option $it, so Datastar ignores it." },
-                            "${Docs.ACTIONS}#options",
                         )
                     }
 
                     kind == ArgumentKind.FILTER && v.written == Written.OBJECT -> {
-                        judgeObject(piece, catalog.filterFields, filterKey, link)
+                        judgeObject(piece, catalog.filterFields, filterKey)
                     }
                 }
             }
@@ -450,7 +499,7 @@ internal fun actionArgumentIssues(
 
 /**
  * The warnings for [js], the value of the attribute [name] that the client hands to `filtered`, judged as a signal filter is
- * in `filterSignals`; [parsed] is what [JsParser.expression] read of it, and [link] the attribute's documentation.
+ * in `filterSignals`; [parsed] is what [JsParser.expression] read of it.
  */
 internal fun filterValueIssues(
     catalog: Catalog,
@@ -458,7 +507,6 @@ internal fun filterValueIssues(
     parsed: Parsed,
     span: (Int, Int) -> Pair<Int, Int>,
     name: String,
-    link: String,
 ): List<Issue> {
     val root = parsed.nodes.lastOrNull() ?: return emptyList()
     val judge = Judge(catalog, js, { it }, span)
@@ -466,10 +514,10 @@ internal fun filterValueIssues(
         val v = value(root)
         if (!ArgumentKind.FILTER.takes(v) || v.written == Written.NULL) {
             wrong(ArgumentKind.FILTER, v, "", filterChanges = false, url = false)?.let {
-                issue(v.start, v.end, "$name takes ${ArgumentKind.FILTER.phrase()}, and $it", "option-value", link)
+                issue(v.start, v.end, "$name takes ${ArgumentKind.FILTER.phrase()}, and $it", IssueCode.OPTION_VALUE)
             }
         } else if (v.written == Written.OBJECT) {
-            judgeObject(root, catalog.filterFields, filterKey, link)
+            judgeObject(root, catalog.filterFields, filterKey)
         }
     }
     return judge.out

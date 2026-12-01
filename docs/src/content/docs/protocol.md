@@ -1,13 +1,57 @@
 ---
-title: "The protocol"
+title: "Patch modes and the wire"
 description: "Since 1.0, Datastar knows two SSE events. Everything else is built on those two."
 ---
 
 > *You were told there were five rites. Whoever told you that read a grimoire from before the
 > Ashfall.*
 
-Older documentation speaks of `merge-fragments`, `remove-fragments`, `merge-signals` and
-`remove-signals`. Those spells died with 0.x. Since 1.0, Datastar has **two** events.
+## The eight patch modes
+
+A patch of elements has one of eight modes. The `selector` names the elements it acts on: every element it matches.
+
+| Mode | What it does | Needs a selector |
+|---|---|---|
+| `outer` | Morphs the whole target, keeping focus, scroll and input values. The default. | No, its `id` finds it |
+| `inner` | Morphs the inside of the target, keeping the same state. | Yes |
+| `replace` | Replaces the whole element. State is lost. | No, its `id` finds it |
+| `prepend` | Inserts as the first children of the target. | Yes |
+| `append` | Inserts as the last children of the target. | Yes |
+| `before` | Inserts immediately before the target. | Yes |
+| `after` | Inserts immediately after the target. | Yes |
+| `remove` | Removes the target. It needs no markup. | Yes |
+
+Streamlord will not build an event the client would reject:
+
+```kotlin sample=statements
+// Refused at construction, not in a browser console.
+PatchElements("<li>x</li>", mode = ElementPatchMode.APPEND)
+```
+
+Every mode except `outer` and `replace` **requires a selector**, because there is nothing in the
+element itself to say where "before" is.
+
+Give it a selector and it is fine:
+
+```kotlin wire=append-mode
+PatchElements("<li>x</li>", selector = "#list", mode = ElementPatchMode.APPEND)
+```
+
+Pick a mode and run it; the patch is aimed at the stone in a small wall:
+
+```kotlin run=modes
+val chosen = ElementPatchMode.entries.first { it.wire == mode }
+
+if (chosen == ElementPatchMode.REMOVE) {
+    removeElements("#stone")
+} else {
+    patchElements(selector = "#stone", mode = chosen) {
+        p { +"Merigall's stone" }
+    }
+}
+```
+
+## The two events
 
 | Event | What it does | In Streamlord |
 |---|---|---|
@@ -18,28 +62,9 @@ Removal is not a third event: it is a `PatchElements` with mode `remove`. A sign
 deleted either. It is patched to `null`, and RFC 7386 says a null member is a removal.
 
 `ExecuteScript` looks like a third event and is not. The SDK specification defines it as sugar on
-top of `patch-elements`: a `<script>` appended to `body`, which removes itself once it has run.
+top of `patch-elements`: a `<script>` appended to `body`, which removes itself once it has run unless you pass
+`autoRemove = false`.
 Streamlord models it as its own type because you will want it, and encodes it as what it is.
-
-## The eight patch modes
-
-`outer` (the default, a morph), `inner` (also a morph), `replace`, `prepend`, `append`, `before`,
-`after`, `remove`.
-
-Every mode except `outer` and `replace` **requires a selector**, because there is nothing in the
-element itself to say where "before" is. Streamlord will not build an event the client would
-reject:
-
-```kotlin sample=statements
-// Refused at construction, not in a browser console.
-PatchElements("<li>x</li>", mode = ElementPatchMode.APPEND)
-```
-
-Give it a selector and it is fine:
-
-```kotlin wire=append-mode
-PatchElements("<li>x</li>", selector = "#list", mode = ElementPatchMode.APPEND)
-```
 
 ## What goes on the wire
 
@@ -52,8 +77,8 @@ data: mode append
 data: elements <li>x</li>
 ```
 
-The blank line ends the frame. Those bytes are not typed out here. They are written by
-Streamlord's own encoder during the build, from the event above. Single-line fields are guarded so that a selector carrying a
+The blank line ends the event. These lines are not typed by hand: Streamlord's own encoder writes
+them into this page when the site is built. Single-line fields are guarded so that a selector carrying a
 newline cannot forge a second `data:` line. See [Security](/security/).
 
 ## Removing elements
@@ -110,9 +135,8 @@ data: viewTransitionSelector #board
 data: elements <ul id="quests"><li>Ashfall</li></ul>
 ```
 
-The client reads `viewTransitionSelector` only when it starts a view transition, so without
-`useViewTransition = true` the selector is left off the wire, and
-`useViewTransition = animate` can name the element whatever `animate` is.
+`viewTransitionSelector` only matters together with `useViewTransition = true`. Without it,
+Streamlord leaves the selector out.
 
 ## SVG and MathML
 
@@ -151,5 +175,11 @@ so it and all after it are dropped. HTML inside SVG goes in a `<foreignObject>`.
 ## How it is verified
 
 The encoder is checked against the **official Datastar SDK golden files** on every build, and
-the Ktor adapter runs the official conformance server in-process during its tests. When the
+the Ktor adapter's tests answer the official SDK test cases in-process, through the endpoint the
+official test runner calls. When the
 specification and this documentation disagree, the specification wins and this page is the bug.
+
+## Older documentation
+
+Older documentation speaks of `merge-fragments`, `remove-fragments`, `merge-signals` and
+`remove-signals`. Those spells died with 0.x. Since 1.0, Datastar has **two** events.

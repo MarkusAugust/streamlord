@@ -116,7 +116,7 @@ class ProtocolAsTheClientTakesItTest {
     @Test
     fun `redirect refuses a URL the browser would run`() =
         runTest {
-            assertFailsWith<IllegalArgumentException> {
+            assertFailsWith<DatastarEventValidationException> {
                 Streamlord(heartbeat = null).stream(BufferedSseSink(), null) { redirect("javascript:alert(1)") }
             }
             Streamlord(heartbeat = null).stream(BufferedSseSink(), null) { redirect("/next?q=1") }

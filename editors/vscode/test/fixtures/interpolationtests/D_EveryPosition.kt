@@ -903,7 +903,8 @@ object EveryPosition {
     }
 
     fun markupValues(query: String, n: Int, maybe: Int?, flag: Boolean, html: Html): String {
-        // ${Trusted(query)} in text: nothing (markup the author vouches for)
+        // ${Trusted(query)} in text: nothing for the template, the markup the author vouches for, and on Trusted(query)
+        // itself trusted-outside-text, warning, each time: query is a String, which Trusted writes unchecked
         // ${interpolate(...)} in text: nothing
         // $html in text: nothing
         // ${html.text} in text: nothing

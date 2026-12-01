@@ -12,8 +12,11 @@ private const val REWRITE = "Mark the values with + in interpolate { }"
 private const val ADVICE = "mark it with + in interpolate { }"
 private val UNOFFERED = listOf("Marking the values is not offered here", "interpolate cannot take this string")
 
-/** The fix of a value left unmarked in a block. */
-private val MARK = Regex("""^Mark .* with \+, """)
+/** The fix of a value left unmarked in a block, and the one that drops Trusted around a value so that it is escaped. */
+private val MARK = Regex("""^Mark .* with \+, |^Drop Trusted around """)
+
+/** The fix that adds an id, which changes the markup on purpose. */
+private const val ADD_ID = "Add id="
 private const val HOSTILE = "<i a=\"b\">'&"
 private const val LINES = "a\n      b"
 
@@ -146,7 +149,11 @@ class RewriteProbesTest {
                         failure != null -> {}
 
                         !rewrite -> {
-                            if (!same && variant.title != "Quote the value") failures += "$at\n    wrote $wrote\n    for   $was"
+                            if (!same && variant.title != "Quote the value" && !variant.title.startsWith(ADD_ID)) {
+                                failures += "$at\n    wrote $wrote\n    for   $was"
+                            }
+                            // The id is in the markup the patch sends, its quotes as the markup has them.
+                            if (variant.title.startsWith(ADD_ID) && " id=\"" !in wrote!!) failures += "$at\n    wrote no id: $wrote"
                         }
 
                         vector.kind == "plain" -> {

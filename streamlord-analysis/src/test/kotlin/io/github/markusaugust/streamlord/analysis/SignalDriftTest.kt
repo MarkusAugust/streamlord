@@ -66,7 +66,7 @@ class SignalDriftTest {
         val issues = drift("page.html" to html(page), "Routes.kt" to kotlin(renamed))["Routes.kt"]!!
 
         assertEquals(1, issues.size)
-        assertEquals("signal-never-declared", issues[0].code)
+        assertEquals(IssueCode.SIGNAL_NEVER_DECLARED, issues[0].code)
         assertEquals("drafft", renamed.substring(issues[0].start, issues[0].end))
         assertTrue(issues[0].message.contains("SearchSignals.drafft"), issues[0].message)
     }
@@ -106,15 +106,73 @@ class SignalDriftTest {
     }
 
     // A Jackson class or a value of no named class: only the codec knows the names, so the page may
-    // declare any, and the report says so.
+    // declare any, and the report says so, as does one hint in each file whose reads it leaves unjudged.
     @Test
     fun `a value whose class the check cannot read may declare any signal, and the report says so`() {
-        val cases = mapOf("dataSignals(codec.toJsonValue(load()))" to "*", "dataSignals(codec.toJsonValue(JacksonForm()))" to "JacksonForm")
+        val cases =
+            mapOf(
+                "dataSignals(codec.toJsonValue(load()))" to ("*" to "a value of no named class"),
+                "dataSignals(codec.toJsonValue(JacksonForm()))" to ("JacksonForm" to "JacksonForm"),
+            )
         for ((page, byCodec) in cases) {
             val report = signalDrift(mapOf("Page.kt" to kotlin("fun page() = div { $page }"), "Routes.kt" to kotlin(handler)))
-            assertEquals(emptyMap(), report.issues, page)
-            assertEquals(setOf(byCodec), report.declaredByCodec, page)
+            assertEquals(setOf(byCodec.first), report.declaredByCodec, page)
+            val hint = report.issues["Routes.kt"]?.singleOrNull()
+            assertEquals(Severity.HINT, hint?.severity, page)
+            assertEquals(
+                "Not checked against the pages: a page declares its signals through the codec from ${byCodec.second}, " +
+                    "whose names only the codec knows.",
+                hint?.message,
+                page,
+            )
+            assertEquals("query", handler.substring(hint!!.start, hint.end), page)
         }
+    }
+
+    // A class read without @Serializable is left unjudged where signals are written at run time, and
+    // the file's first read it spares says so, even after a warning.
+    @Test
+    fun `a page that writes signals at run time leaves a class read without Serializable unjudged, and says so`() {
+        val reads =
+            """
+            @Serializable
+            data class K(val zqKept: String = "")
+
+            data class S(val zqNever: String = "", val zqOther: String = "")
+
+            fun r() { val k = call.readSignalsOr(K()); val s = call.readSignalsOr(S()) }
+            """.trimIndent()
+        assertEquals(3, drift("R.kt" to kotlin(reads))["R.kt"]?.size)
+
+        val report = signalDrift(mapOf("R.kt" to kotlin(reads), "t.html" to html("<div th:attr=\"data-signals=${'$'}{signals}\"></div>")))
+        assertEquals(2, report.issues.getValue("R.kt").size)
+        val (kept, hint) = report.issues.getValue("R.kt")
+        assertEquals(Severity.WARNING to "zqKept", kept.severity to reads.substring(kept.start, kept.end))
+        assertEquals(Severity.HINT to "zqNever", hint.severity to reads.substring(hint.start, hint.end))
+        assertEquals(
+            "Not checked against the pages: a page or a patch writes signals at run time, so a class read without " +
+                "@Serializable may have any signal.",
+            hint.message,
+        )
+        assertEquals(setOf("zqKept", "zqNever", "zqOther"), report.read)
+    }
+
+    // So does a patch of a class whose names only the codec knows, and the hint names it.
+    @Test
+    fun `a patch of a class the check cannot read leaves a class read without Serializable unjudged, and says so`() {
+        val reads = "data class S(val zqNever: String = \"\")\n\nfun r() { val s = call.readSignalsOr(S()) }"
+        val patch =
+            "@JsonNaming(SnakeCaseStrategy::class)\ndata class Dto(val userName: String = \"\")\n\nfun s(dto: Dto) { sse.patchSignals(dto) }"
+
+        val report = signalDrift(mapOf("R.kt" to kotlin(reads), "P.kt" to kotlin(patch)))
+        val hint = report.issues["R.kt"]?.singleOrNull()
+        assertEquals(Severity.HINT to "zqNever", hint?.severity to hint?.let { reads.substring(it.start, it.end) })
+        assertEquals(
+            "Not checked against the pages: a patch sends Dto, whose names only the codec knows, so a class read " +
+                "without @Serializable may have any signal.",
+            hint?.message,
+        )
+        assertEquals(setOf("zqNever"), report.read)
     }
 
     @Test
@@ -137,6 +195,12 @@ class SignalDriftTest {
 
         assertEquals(1, issues.size)
         assertEquals("querry", renamed.substring(issues[0].start, issues[0].end))
+        assertEquals(
+            "No markup declares the signal 'querry', so SearchSignals.querry will always be its default. Check the name " +
+                "against the page, or drop the property. Declared by pages outside this project, or patched from JSON text " +
+                "built elsewhere?",
+            issues[0].message,
+        )
     }
 
     @Test
@@ -258,10 +322,11 @@ class SignalDriftTest {
                 val c = mine.has("c")
                 val d = signals?.boolean("d")
                 val e = mine.obj("e")?.string("inner")
+                val f = call.readSignals(json(")")).string("f")
             }
             """.trimIndent()
 
-        assertEquals(listOf("a", "b", "c", "d", "e"), kotlin(mixed).lookups.map { it.name })
+        assertEquals(listOf("a", "b", "c", "d", "e", "f"), kotlin(mixed).lookups.map { it.name })
     }
 
     // A handler that patches a signals class sets every property of it, so the page need not declare them.

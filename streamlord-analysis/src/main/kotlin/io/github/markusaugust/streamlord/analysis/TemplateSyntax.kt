@@ -44,16 +44,67 @@ private val CONSTRUCTS: Constructs by lazy {
     )
 }
 
+/** The directives of the catalog, each a sigil that stands first or after white space or a tag's end, not inside a word as in `a@template.no`, and its word. */
+private val DIRECTIVES: List<String> by lazy {
+    CONSTRUCTS.directives.map { (sigil, words) -> """(?<![^\s>])${Regex.escape(sigil)}(?:${words.joinToString("|")})\b""" }
+}
+
 /**
  * Where a template engine or a Kotlin template will substitute text, the expression cannot be
- * judged before rendering: the openers of catalog/template-syntax.json, a directive's word after
- * white space or a tag's end, and the placeholder for a Kotlin interpolation.
+ * judged before rendering: the openers of catalog/template-syntax.json, its [DIRECTIVES], and the
+ * placeholder for a Kotlin interpolation.
  */
 internal val TEMPLATE_SYNTAX: Regex by lazy {
     val openers = (CONSTRUCTS.pairs.map { it.first } + CONSTRUCTS.braces).sortedByDescending { it.length }.map(Regex::escape)
-    val directives = CONSTRUCTS.directives.map { (sigil, words) -> """(?:^|[\s>])${Regex.escape(sigil)}(?:${words.joinToString("|")})\b""" }
-    regex((openers + directives + PLACEHOLDER).joinToString("|"))
+    regex((openers + DIRECTIVES + PLACEHOLDER).joinToString("|"))
 }
+
+/**
+ * Constructs that decide what is written and write nothing themselves: a `{% %}` statement, a
+ * FreeMarker `<#if>` or `[#if]`, one of the [DIRECTIVES], a Mustache section `{{#x}}`, `{{/x}}`,
+ * `{{^x}}` or `{{else}}`, a comment, `{{! }}` or `<%-- --%>`, and an ERB or JSP `<% %>` that is not
+ * `<%=` or `<%-`.
+ */
+private val CONTROL: Regex by lazy {
+    regex(
+        (
+            listOf(
+                """\{%""",
+                """</?#""",
+                """\[#""",
+                """\{\{\s*(?:[#/^!]|else\b)""",
+                """<%(?![=-])""",
+                """<%--""",
+            ) + DIRECTIVES
+        ).joinToString("|"),
+    )
+}
+
+/** Statements among [CONTROL] that write another file's text where they stand. */
+private val INCLUDES = regex("""\{%-?\s*(?:include|embed|url)\b|</?#include\b|\[#include\b|#(?:parse|include)\b|@template\b""")
+
+/** A construct that leads to another branch: what stands on its other side is not written beside it. */
+private val BRANCH = regex("""\b(?:else|elif|elseif|elsif)\b""")
+
+/** Whether [value] holds a construct of [CONTROL], which decides what is written: one may open in a value and close in another. */
+internal fun holdsControl(value: String): Boolean = CONTROL.containsMatchIn(value)
+
+/** Whether the construct at [range] of [value], in a file of [engine], writes nothing where it stands. */
+internal fun writesNothing(
+    value: String,
+    range: IntRange,
+    engine: TemplateEngine?,
+): Boolean {
+    val at = range.first
+    if (engine == TemplateEngine.RAZOR && (value.startsWith("@{", at) || value.startsWith("@*", at))) return true
+    return CONTROL.matchAt(value, at) != null && INCLUDES.matchAt(value, at) == null
+}
+
+/** Whether the construct at [range] of [value] opens another branch, `{% else %}` or `{{else}}`. */
+internal fun opensBranch(
+    value: String,
+    range: IntRange,
+): Boolean = BRANCH.containsMatchIn(value.substring(range.first, range.last + 1))
 
 /** Where the construct that starts at [s] of [value] ends. */
 internal fun placeholderEnd(

@@ -13,6 +13,7 @@ import io.github.markusaugust.streamlord.core.json.JsonObject
 import io.github.markusaugust.streamlord.core.json.JsonParser
 import io.github.markusaugust.streamlord.core.json.JsonShape
 import io.github.markusaugust.streamlord.core.json.JsonString
+import io.github.markusaugust.streamlord.core.json.pastSafeInteger
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -117,12 +118,13 @@ public object Wire {
      * Reject signals that are not one JSON object. Datastar's client reads signals with
      * `JSON.parse` and, when that fails, runs the text as JavaScript, so text that is not JSON is
      * code in the browser; an array or a string would arrive as an object keyed `0`, `1` and on.
-     * A key the client cannot hold, at any depth, is rejected too; see [SignalNames].
+     * A key the client cannot hold, at any depth, is rejected too; see [SignalNames]. So is an
+     * integer past 2^53, which a codec writes from a `Long` and `JSON.parse` rounds.
      */
     internal fun signals(value: String): String {
         var refused: String? = null
         val shaped =
-            JsonShape.isObject(value) { key, objectUnder ->
+            JsonShape.isObject(value, { if (refused == null) refused = pastSafeInteger(it) }) { key, objectUnder ->
                 if (refused == null) refused = SignalNames.keyProblem(key, objectUnder)?.let { "signals hold the key '$key': $it" }
             }
         if (!shaped) {

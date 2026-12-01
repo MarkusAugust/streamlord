@@ -5,6 +5,7 @@ import io.github.markusaugust.streamlord.core.client.ClientCasing
 import io.github.markusaugust.streamlord.core.client.asciiLowercase
 import io.github.markusaugust.streamlord.core.client.clientRewrite
 import io.github.markusaugust.streamlord.core.client.decodeEntities
+import io.github.markusaugust.streamlord.core.client.isHtmlSpace
 import io.github.markusaugust.streamlord.core.client.radixDouble
 import io.github.markusaugust.streamlord.core.client.regex
 import io.github.markusaugust.streamlord.core.domain.CspNonce
@@ -15,6 +16,7 @@ import io.github.markusaugust.streamlord.core.domain.TextPlace
 import io.github.markusaugust.streamlord.core.domain.templateConstructEnd
 import io.github.markusaugust.streamlord.core.domain.walkMarkup
 import io.github.markusaugust.streamlord.core.json.JsonParser
+import kotlin.concurrent.Volatile
 import kotlin.math.abs
 import kotlin.math.floor
 
@@ -38,17 +40,12 @@ private val JS_RADIX = regex("0([xob])([0-9a-f]+)")
 /** The modifiers whose value the client reads from the first tag, empty or not: `tagFirst` and `tagToMs` in tags.ts. */
 private val FIRST_TAG_READ = setOf(ModifierType.DURATION, ModifierType.INT, ModifierType.IDENT)
 
-/** The white space JavaScript's `Number` trims: its WhiteSpace and LineTerminator. */
-private const val JS_SPACE =
-    "\t\u000B\u000C\uFEFF \u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A" +
-        "\u202F\u205F\u3000\n\r\u2028\u2029"
-
 /**
  * JavaScript's `Number` of [tag], a modifier argument, which holds no dot and which the browser
  * has lowercased: none is 0, and `1e1` and `0x32` are numbers too. Null where it gives NaN.
  */
 private fun jsNumber(tag: String): Double? {
-    val t = tag.trim { it in JS_SPACE }.asciiLowercase()
+    val t = tag.trim(::isJsSpace).asciiLowercase()
     if (t.isEmpty()) return 0.0
     if (JS_DECIMAL.matchEntire(t) != null) return t.toDouble()
     val m = JS_RADIX.matchEntire(t) ?: return null
@@ -111,13 +108,12 @@ private val NAME_LIKE = regex("""[\p{L}\p{Nd}_$.-]+""")
 
 /** A `$name` in a filter, which the client evaluates without rewriting signals. */
 private val FILTER_SIGNAL = regex("""\$[A-Za-z_][\w$]*""")
-private val WORD_CHAR_CLASS = regex("""\w""")
+internal val WORD_CHAR_CLASS = regex("""\w""")
 private val IDENT = regex("""^[A-Za-z_][A-Za-z0-9_-]*$""")
 private val SIGNAL_NAME = regex("""^[A-Za-z_$][A-Za-z0-9_.$-]*$""")
 
 // A signal's name as the client reads one after `$`, without the `$`.
 private val BARE_SIGNAL = regex("""[A-Za-z_]\w*(?:[.-]\w+)*""")
-private val HAS_CAPITAL = regex("""[A-Z]""")
 private val HAS_LOWERCASE = regex("""[a-z]""")
 
 /** A JavaScript escape in a key as written: `\\` is a backslash, `\'` a quote. */
@@ -196,6 +192,106 @@ internal fun hasTemplateSyntax(value: String): Boolean {
     return TEMPLATE_SYNTAX.findAll(value).any { it.value != "\${" || quotes.at(it.range.first) != '`' }
 }
 
+/**
+ * Whether the nonce [raw] is a template's: no base64 value holds `$`, `@`, `{` and their kin, so a value
+ * with one is, `$nonce` in Velocity, `@nonce` in Razor or Twirl, `{nonce}` in Svelte.
+ */
+private fun templatedNonce(raw: String): Boolean = hasTemplateSyntax(raw) || decodeEntities(raw).text.any { it in "\$@{}[]<%#" }
+
+/** The nonce [raw] as the browser compares it with a policy's nonce source: decoded, without the white space around it. */
+private fun nonceValue(raw: String): String = decodeEntities(raw).text.trim { it.isHtmlSpace() }
+
+/** The first attribute of the tag named [name], which the browser keeps. */
+private fun Tag.attribute(name: String): Attribute? = attributes.firstOrNull { it.name.asciiLowercase() == name }
+
+/**
+ * The elements that may stand in the head: any other element, and `</body>`, `</html>` or `</br>`, starts the body. After
+ * `</head>` a `<noscript>` starts it too, as the parser's "after head" mode has it.
+ */
+private val HEAD_ELEMENTS =
+    setOf("html", "head", "base", "basefont", "bgsound", "link", "meta", "noframes", "script", "style", "template", "title", "noscript")
+
+/** The end tag of a `<noscript>`, where its text ends. */
+private val NOSCRIPT_END = regex("""</noscript(?:[\t\n\f\r /][^>]*)?>""", RegexOption.IGNORE_CASE)
+
+/** A comment, a doctype or a processing instruction, which is no text of the document's. */
+private val NO_TEXT = regex("""<!--[\s\S]*?(?:-->|$)|<[!?][^>]*>?""")
+
+/**
+ * What the HTML parser reads of the head of [src], the markup of [tags]: the `<meta>` tags before the first text or
+ * element of the body, and every `<html>` tag, whose attributes the parser adds to the first where it lacks them.
+ * What a `<template>` holds is inert, and a `<noscript>` holds text up to its end tag with scripting on: neither counts.
+ * The text of a script, a style or a title is no body's, nor is a template's construct.
+ */
+private class HeadReading(
+    src: String,
+    tags: List<Tag>,
+) {
+    val metas = ArrayList<Tag>()
+    val htmls = ArrayList<Tag>()
+
+    init {
+        var inert = 0
+        var head = true
+        var afterHead = false
+        var text = 0
+        var noscriptEnd = 0
+        for (tag in tags) {
+            if (tag.start < noscriptEnd) continue
+            val template = tag.name == "template"
+            if (inert > 0) {
+                if (template && tag.closing) {
+                    inert--
+                } else if (template && !tag.selfClosing) {
+                    inert++
+                }
+            } else {
+                if (head && text >= 0 && startsBody(src.substring(text, tag.start))) head = false
+                when {
+                    tag.closing && tag.name == "head" -> afterHead = true
+                    tag.closing -> if (tag.name == "body" || tag.name == "html" || tag.name == "br") head = false
+                    tag.name == "html" -> htmls += tag
+                    tag.name !in HEAD_ELEMENTS || (afterHead && tag.name == "noscript") -> head = false
+                    tag.name == "meta" -> if (head) metas += tag
+                    template -> if (!tag.selfClosing) inert++
+                }
+            }
+            text =
+                when {
+                    tag.closing -> tag.end
+                    tag.name == "noscript" -> NOSCRIPT_END.find(src, tag.end)?.let { it.range.last + 1 } ?: src.length
+                    tag.name == "script" || tag.name == "style" || tag.name == "title" -> -1
+                    else -> tag.end
+                }
+            if (!tag.closing && tag.name == "noscript") noscriptEnd = text
+        }
+    }
+
+    private fun startsBody(text: String): Boolean {
+        val chars = text.replace(NO_TEXT, "").toCharArray()
+        for (r in templatePlaceholders(chars.concatToString())) chars.fill(' ', r.first, r.last + 1)
+        return chars.any { !it.isHtmlSpace() }
+    }
+}
+
+/**
+ * Whether [source], the markup of [tag] from its `<`, holds template syntax between its attributes, where an engine may
+ * write attributes of its own. A value in quotes writes none, so what is in it does not count here, unless it holds a
+ * construct that decides what is written ([holdsControl]), which may open in one value and close in another. A value is
+ * read as a value, by [hasTemplateSyntax], where what it holds matters.
+ */
+internal fun tagHasTemplateSyntax(
+    tag: Tag,
+    source: String,
+): Boolean {
+    val between = source.toCharArray()
+    for (a in tag.attributes) {
+        if (a.value == null || !a.quoted || holdsControl(a.value)) continue
+        between.fill(' ', a.valueStart - tag.start, a.valueEnd - tag.start)
+    }
+    return hasTemplateSyntax(between.concatToString())
+}
+
 /** Whether [value] holds template syntax besides the [PLACEHOLDER] of a Kotlin template, which the expression checks read around. */
 internal fun hasForeignTemplateSyntax(value: String): Boolean = hasTemplateSyntax(value.replace(PLACEHOLDER, "kt____"))
 
@@ -213,8 +309,11 @@ internal fun aroundPlaceholders(
     if (PLACEHOLDER !in text) return issues
     val at = generateSequence(text.indexOf(PLACEHOLDER)) { text.indexOf(PLACEHOLDER, it + 1).takeIf { n -> n >= 0 } }.toList()
     val regions by lazy(LazyThreadSafetyMode.NONE) { jsRegions(text) }
-    val syntax = issues.none { it.code == "expression-syntax" } || at.none { regions[it] == Region.CODE && signalMeant(it) }
-    return issues.filter { i -> (syntax || i.code != "expression-syntax") && at.none { i.start < it + PLACEHOLDER.length && i.end > it } }
+    val syntax = issues.none { it.code == IssueCode.EXPRESSION_SYNTAX } || at.none { regions[it] == Region.CODE && signalMeant(it) }
+    return issues.filter { i ->
+        (syntax || i.code != IssueCode.EXPRESSION_SYNTAX) &&
+            at.none { i.start < it + PLACEHOLDER.length && i.end > it }
+    }
 }
 
 /** Whether a template construct starts at [at] in a tag's text, where it cuts the attribute name before it short: `${`, `{{`, `<%`. */
@@ -283,6 +382,18 @@ public data class MarkupOptions(
 public fun tokenize(
     html: String,
     templates: Boolean = true,
+): Tokens {
+    // A file's reads and what it writes at run time both read its tags: they are kept for the text last read.
+    lastTokens?.let { (key, tokens) -> if (key.first === html && key.second == templates) return tokens }
+    return readTokens(html, templates).also { lastTokens = (html to templates) to it }
+}
+
+@Volatile
+private var lastTokens: Pair<Pair<String, Boolean>, Tokens>? = null
+
+private fun readTokens(
+    html: String,
+    templates: Boolean,
 ): Tokens {
     val tags = ArrayList<Tag>()
     val topLevelText = ArrayList<TextRun>()
@@ -365,35 +476,95 @@ private fun <T> closeImplied(
  * The start tags of [tags] whose attributes the client applies: not an element with
  * `data-ignore`, nor one inside it, nor one with `data-ignore__self` (shouldIgnore in engine.ts).
  * An element that carries the ignore attribute itself keeps that attribute alone, so that what is
- * wrong with it is still said.
+ * wrong with it is still said. [parents] gives each tag's element, as `parents` reads it.
  */
 internal fun appliedTags(
     tags: List<Tag>,
     prefix: String,
+    parents: Map<Int, Tag?> = parents(tags),
 ): List<Tag> {
     val ignore = prefix + "ignore"
     val self = ignore + "__self"
-    val out = ArrayList<Tag>()
-    // The open elements, each with whether it or one around it has data-ignore.
-    val open = ArrayList<Pair<String, Boolean>>()
+
+    // Whether each element, by where it starts, has data-ignore or stands in one that has.
+    val ignored = HashMap<Int, Boolean>()
+    return tags.mapNotNull { tag ->
+        if (tag.closing) return@mapNotNull null
+        val names = tag.attributes.map { it.name.asciiLowercase() }
+        val inIgnored = ignore in names || parents.getValue(tag.start)?.let { ignored.getValue(it.start) } == true
+        ignored[tag.start] = inIgnored
+        when {
+            !inIgnored && self !in names -> {
+                tag
+            }
+
+            ignore in names || self in names -> {
+                tag.copy(attributes = tag.attributes.filter { it.name.asciiLowercase().let { n -> n == ignore || n == self } })
+            }
+
+            else -> {
+                null
+            }
+        }
+    }
+}
+
+/** Where the first `<form>` of [tags] starts that opens while another is open, a `</form>` not yet after it. */
+private fun nestedForm(tags: List<Tag>): Int {
+    var open = false
+    for (tag in tags) {
+        if (tag.name != "form") continue
+        if (open && !tag.closing) return tag.start
+        open = !tag.closing
+    }
+    return Int.MAX_VALUE
+}
+
+/** The element each opening tag of [tags] stands in, by where the tag starts, or null for one at the top. */
+internal fun parents(tags: List<Tag>): Map<Int, Tag?> {
+    val open = ArrayList<Tag>()
+    val out = HashMap<Int, Tag?>()
     for (tag in tags) {
         if (tag.closing) {
-            val idx = open.indexOfLast { it.first == tag.name }
+            val idx = open.indexOfLast { it.name == tag.name }
             if (idx >= 0) while (open.size > idx) open.removeAt(open.size - 1)
             continue
         }
-        closeImplied(open, tag.name) { it.first }
-        val names = tag.attributes.map { it.name.asciiLowercase() }
-        val ignored = open.lastOrNull()?.second == true || ignore in names
-        if (!ignored && self !in names) {
-            out += tag
-        } else if (ignore in names || self in names) {
-            out += tag.copy(attributes = tag.attributes.filter { it.name.asciiLowercase().let { n -> n == ignore || n == self } })
-        }
-        if (!tag.selfClosing) open += tag.name to ignored
+        closeImplied(open, tag.name) { it.name }
+        out[tag.start] = open.lastOrNull()
+        if (!tag.selfClosing) open += tag
     }
     return out
 }
+
+/**
+ * A template's mark in the text of a page besides the constructs of [TEMPLATE_SYNTAX]: an `@` that starts any word,
+ * as Razor's `@Model` and `@foreach` and Angular's `@switch` do, and a block of Svelte's or Smarty's, `{#if}`,
+ * `{:else}`, `{/if}`. A `#` that starts a word is a link's text or a tag, `#top`: the directives of Velocity that write
+ * on a condition, `#if` and `#foreach`, are in catalog/template-syntax.json.
+ */
+private val TEMPLATE_TEXT = regex("""(?<![^\s>])@\p{L}|\{[#:/@]""")
+
+/** How the attributes of Thymeleaf, Vue, Alpine and AngularJS start: `th-if`, `data-th-if`, `v-if`, `x-if`, `ng-if`. */
+private val ENGINE_PREFIX = regex("""(?:data-)?(?:th|v|x|ng)-""")
+
+/**
+ * Whether [name] is an engine's or a framework's attribute, which may write its element on a condition: `th:if`,
+ * `data-th-if`, `v-if`, `*ngIf`, `:key`, `@click`. XML's own names, `xml:lang`, `xlink:href` and `xmlns:xlink`, are not.
+ */
+private fun engineAttribute(name: String): Boolean =
+    ENGINE_PREFIX.matchesAt(name, 0) ||
+        name.any { it in DIRECTIVE_CHARACTERS } ||
+        (':' in name && !name.startsWith("xml:") && !name.startsWith("xlink:") && !name.startsWith("xmlns:"))
+
+/** A policy's hash source, `'sha256-...'`, which turns `'unsafe-inline'` off beside it as a nonce source does. */
+private val HASH_SOURCE = regex("""'sha(?:256|384|512)-.+'""", RegexOption.IGNORE_CASE)
+
+/** A selector the analysis follows: one id, as `querySelector` reads `#name`. */
+private val ID_SELECTOR = regex("""#[A-Za-z_][\w-]*""")
+
+/** What a template engine's directive has where an attribute's name stands, `@auth`, `#if(x)`, `{{name}}` or `*ngIf`, and a name does not. */
+private const val DIRECTIVE_CHARACTERS = "@#{}()%$[]*"
 
 /**
  * A value of another library's: Knockout's or Vue's `name: value` binding, or words, as a share
@@ -439,7 +610,7 @@ internal fun dslIgnored(
     prefix: String,
 ): (Int) -> Boolean {
     if (!src.contains("ignore", ignoreCase = true)) return { false }
-    val blocks = lex.blocks(src)
+    val blocks = Innermost(lex.blocks(src)) { it }
     val whole = ArrayList<IntRange>()
     val own = HashSet<IntRange>()
 
@@ -676,18 +847,21 @@ public class MarkupValidator(
     ): List<Issue> {
         val issues = ArrayList<Issue>()
         val (tags, topLevelText) = tokenize(html, opts.templates)
-        val applied = if (opts.checkAttributes) appliedTags(tags, opts.prefix).associateBy { it.start } else emptyMap()
+        val parents by lazy(LazyThreadSafetyMode.NONE) { parents(tags) }
+        val appliedTags = if (opts.checkAttributes) appliedTags(tags, opts.prefix, parents) else emptyList()
+        val applied = appliedTags.associateBy { it.start }
         val stack = ArrayList<Tag>()
         val topLevel = ArrayList<Tag>()
         for (tag in tags) {
             if (tag.closing) {
                 val idx = stack.indexOfLast { it.name == tag.name }
                 if (idx < 0) {
-                    issues += Issue(tag.start, tag.end, "Stray closing tag </${tag.name}>.", Severity.ERROR, "stray-close")
+                    issues += Issue(tag.start, tag.end, "Stray closing tag </${tag.name}>.", Severity.ERROR, IssueCode.STRAY_CLOSE)
                 } else {
                     for (unclosed in stack.subList(idx + 1, stack.size)) {
                         if (unclosed.name in OPTIONAL_END) continue
-                        issues += Issue(unclosed.start, unclosed.end, "<${unclosed.name}> is never closed.", Severity.ERROR, "unclosed")
+                        issues +=
+                            Issue(unclosed.start, unclosed.end, "<${unclosed.name}> is never closed.", Severity.ERROR, IssueCode.UNCLOSED)
                     }
                     while (stack.size > idx) stack.removeAt(stack.size - 1)
                 }
@@ -708,9 +882,10 @@ public class MarkupValidator(
                     )
             }
         }
+        if (opts.checkAttributes) issues += documentIssues(html, tags, appliedTags, parents, opts.prefix, opts.templates)
         for (unclosed in stack) {
             if (unclosed.name in OPTIONAL_END) continue
-            issues += Issue(unclosed.start, unclosed.end, "<${unclosed.name}> is never closed.", Severity.ERROR, "unclosed")
+            issues += Issue(unclosed.start, unclosed.end, "<${unclosed.name}> is never closed.", Severity.ERROR, IssueCode.UNCLOSED)
         }
         for (t in topLevelText) {
             if (TEMPLATE_SYNTAX.containsMatchIn(html.substring(t.start, t.end))) continue
@@ -720,7 +895,7 @@ public class MarkupValidator(
                     t.end,
                     "Datastar patches complete elements, not text fragments. Wrap this in an element.",
                     Severity.WARNING,
-                    "top-level-text",
+                    IssueCode.TOP_LEVEL_TEXT,
                 )
         }
         if (opts.requireIds) {
@@ -736,8 +911,7 @@ public class MarkupValidator(
                                 "<${tag.name}> has no id. Without a selector, Datastar matches top-level elements by id " +
                                     "and silently ignores the rest.",
                             severity = Severity.WARNING,
-                            code = "missing-id",
-                            link = Docs.SSE,
+                            code = IssueCode.MISSING_ID,
                             fixes = listOf(Fix("Add id=\"${tag.name}\"", afterName, afterName, " id=\"${tag.name}\"")),
                         )
                 }
@@ -839,7 +1013,7 @@ public class MarkupValidator(
             attr.nameEnd,
             "The prefix is set to $prefix, so Datastar ignores ${attr.name}. Check $prefixSetting.",
             Severity.WARNING,
-            "prefix-mismatch",
+            IssueCode.PREFIX_MISMATCH,
             fixes = listOf(Fix("Change to $aliased", attr.nameStart, attr.nameStart + CatalogNames.PREFIX.length, prefix)),
         )
     }
@@ -872,7 +1046,7 @@ public class MarkupValidator(
                         attr.nameEnd,
                         "This is an aliased Datastar attribute, but the prefix is set to data-. Check $prefixSetting.",
                         Severity.WARNING,
-                        "prefix-mismatch",
+                        IssueCode.PREFIX_MISMATCH,
                     )
                 continue
             }
@@ -911,8 +1085,7 @@ public class MarkupValidator(
                         end = nameEnd,
                         message = "$message Did you mean $prefix${meant.name}?",
                         severity = if (sure) Severity.WARNING else Severity.HINT,
-                        code = "unknown-attribute",
-                        link = Docs.attribute(meant),
+                        code = IssueCode.UNKNOWN_ATTRIBUTE,
                         fixes = listOf(Fix("Change to $prefix${meant.name}", attr.nameStart, baseEnd, "$prefix${meant.name}")),
                     )
                 }
@@ -948,8 +1121,7 @@ public class MarkupValidator(
                                         "The key follows a colon: $fixed."
                                     },
                             severity = Severity.WARNING,
-                            code = "unknown-attribute",
-                            link = Docs.attribute(if (init) "init" else keyedSpec.name),
+                            code = IssueCode.UNKNOWN_ATTRIBUTE,
                             fixes = listOf(Fix("Change to $fixed", attr.nameStart, baseEnd, fixed)),
                         )
                     continue
@@ -961,7 +1133,6 @@ public class MarkupValidator(
                 }
                 continue
             }
-            val link = Docs.attribute(spec)
             if (parsed.key == "" && !templated) {
                 // data-indicator: the client splits the key off at a colon with something after it, so it
                 // looks up an attribute named indicator:, finds none and leaves the element alone.
@@ -974,8 +1145,7 @@ public class MarkupValidator(
                             "$prefix${spec.name}: has an empty key, so Datastar reads ${spec.name}: as an attribute it does not have " +
                                 "and does nothing with it. " + emptyKeyAdvice(spec, prefix, !attr.value.isNullOrEmpty(), cut),
                         severity = Severity.WARNING,
-                        code = "unknown-attribute",
-                        link = link,
+                        code = IssueCode.UNKNOWN_ATTRIBUTE,
                         // Only where the attribute runs without the colon: data-text with no value raises ValueRequired.
                         fixes =
                             if (spec.keyRequired || emptyKeyNeeds(spec, !attr.value.isNullOrEmpty(), cut) != null) {
@@ -993,8 +1163,7 @@ public class MarkupValidator(
                         nameEnd,
                         "$prefix${spec.name} is a Datastar Pro attribute; it needs the Pro bundle.",
                         Severity.HINT,
-                        "pro-attribute",
-                        link,
+                        IssueCode.PRO_ATTRIBUTE,
                     )
             }
             if (spec.keyRequired && parsed.key.isNullOrEmpty() && !templated) {
@@ -1004,12 +1173,18 @@ public class MarkupValidator(
                         nameEnd,
                         "$prefix${spec.name} needs a key, e.g. ${spec.forms.firstOrNull() ?: ""}.",
                         Severity.ERROR,
-                        "missing-key",
-                        link,
+                        IssueCode.MISSING_KEY,
                     )
             }
             if (!spec.keyed && parsed.key != null && parsed.key !in spec.keys && !templated) {
-                issues += Issue(attr.nameStart, nameEnd, "$prefix${spec.name} does not take a key.", Severity.ERROR, "unexpected-key", link)
+                issues +=
+                    Issue(
+                        attr.nameStart,
+                        nameEnd,
+                        "$prefix${spec.name} does not take a key.",
+                        Severity.ERROR,
+                        IssueCode.UNEXPECTED_KEY,
+                    )
             }
             if (parsed.key != null && !templated) issues += validateKeyCase(attr, parsed, spec, prefix, tag.name)
             val named = validateSignalNames(attr, parsed, spec, prefix, templated)
@@ -1024,8 +1199,7 @@ public class MarkupValidator(
                         nameEnd,
                         "$prefix${spec.name} needs a value; without one Datastar raises ValueRequired.",
                         Severity.ERROR,
-                        "missing-value",
-                        link,
+                        IssueCode.MISSING_VALUE,
                     )
             }
             if (spec.requires == Requires.EXCLUSIVE && hasKey == hasValue) {
@@ -1039,8 +1213,7 @@ public class MarkupValidator(
                             "$prefix${spec.name} needs a signal, as a key or as a value; without one Datastar raises KeyOrValueRequired."
                         },
                         Severity.ERROR,
-                        if (hasKey) "key-and-value" else "missing-key-or-value",
-                        link,
+                        if (hasKey) IssueCode.KEY_AND_VALUE else IssueCode.MISSING_KEY_OR_VALUE,
                     )
             }
             if (spec.onlyOn != null && tag.name !in spec.onlyOn) {
@@ -1050,8 +1223,7 @@ public class MarkupValidator(
                         nameEnd,
                         "$prefix${spec.name} only works on <${spec.onlyOn.joinToString(">, <")}>.",
                         Severity.WARNING,
-                        "wrong-element",
-                        link,
+                        IssueCode.WRONG_ELEMENT,
                     )
             }
             // The client reads the nonce off <html> as it loads and throws for an empty one (csp.ts:9-16);
@@ -1059,19 +1231,23 @@ public class MarkupValidator(
             if (spec.name == "nonce" && tag.name == "html" && !templated) {
                 val raw = attr.value.orEmpty()
                 if (raw.isEmpty()) {
-                    issues += Issue(attr.nameStart, nameEnd, CspNonce.problem("")!!, Severity.ERROR, "missing-nonce", link)
-                } else if (!hasTemplateSyntax(raw) && decodeEntities(raw).text.none { it in "\$@{}[]<%#" }) {
-                    // No base64 value holds one of these, so a value with one is a template's: `$nonce` in Velocity,
-                    // `@nonce` in Razor or Twirl, `{nonce}` in Svelte.
+                    issues += Issue(attr.nameStart, nameEnd, CspNonce.problem("")!!, Severity.ERROR, IssueCode.MISSING_NONCE)
+                } else if (!templatedNonce(raw)) {
                     CspNonce.problem(decodeEntities(raw).text)?.let { problem ->
+                        // The policy match compares the nonce trimmed, so one with white space around it alone still runs.
+                        val effect =
+                            if (CspNonce.problem(nonceValue(raw)) == null) {
+                                "Drop the white space around it."
+                            } else {
+                                "A browser ignores such a nonce in the policy and blocks what it would allow."
+                            }
                         issues +=
                             Issue(
                                 attr.valueStart,
                                 attr.valueEnd,
-                                "$problem. A browser ignores such a nonce in the policy and blocks what it would allow.",
+                                "$problem. $effect",
                                 Severity.WARNING,
-                                "invalid-nonce",
-                                link,
+                                IssueCode.INVALID_NONCE,
                             )
                     }
                 }
@@ -1103,8 +1279,7 @@ public class MarkupValidator(
                                     "Unknown modifier __${mod.name} on $prefix${spec.name}, which Datastar ignores$listensFor. " +
                                         "A modifier's arguments follow a dot: __$dotted.",
                                 severity = Severity.WARNING,
-                                code = "unknown-modifier",
-                                link = link,
+                                code = IssueCode.UNKNOWN_MODIFIER,
                                 fixes = listOf(Fix("Change to __$dotted", mstart, mstart + mod.name.length, dotted)),
                             )
                         continue
@@ -1118,8 +1293,7 @@ public class MarkupValidator(
                                 "Unknown modifier __${mod.name} on $prefix${spec.name}, which Datastar ignores$listensFor." +
                                     (near?.let { " Did you mean __$it?" } ?: ""),
                             severity = Severity.WARNING,
-                            code = "unknown-modifier",
-                            link = link,
+                            code = IssueCode.UNKNOWN_MODIFIER,
                             fixes =
                                 if (near !=
                                     null
@@ -1141,8 +1315,7 @@ public class MarkupValidator(
                                 mend,
                                 "Datastar reads only the last __${mod.name}, __${last.text}, and ignores this one.",
                                 Severity.WARNING,
-                                "modifier-args",
-                                link,
+                                IssueCode.MODIFIER_ARGS,
                             )
                     }
                     continue
@@ -1150,13 +1323,13 @@ public class MarkupValidator(
                 // What a Pro plugin reads of a modifier its reference does not list is not known here.
                 if (spec.pro && !mspec.listed) continue
                 val present = parsed.modifiers.filter { it !== mod }.map { it.name }
-                issues += validateModifierArgs(mspec, mod.args, mstart, mend, spec, present, listensFor).map { it.copy(link = link) }
+                issues += validateModifierArgs(mspec, mod.args, mstart, mend, spec, present, listensFor)
             }
             val value = attr.value
             // An empty value is no value to the client, which raises ValueRequired where one is
             // needed and otherwise runs nothing: an empty expression, as a blank one is.
             if (value == "" && spec.valueKind == ValueKind.EXPRESSION && spec.requires != Requires.VALUE) {
-                issues += Issue(attr.nameStart, nameEnd, "Empty Datastar expression.", Severity.WARNING, "empty-expression", link)
+                issues += Issue(attr.nameStart, nameEnd, "Empty Datastar expression.", Severity.WARNING, IssueCode.EMPTY_EXPRESSION)
             }
             // The value as the checks judge it, the file's engine's own syntax masked; null where it waits for rendering.
             val masked = value?.let { judgedValue(it, engine) }
@@ -1195,7 +1368,7 @@ public class MarkupValidator(
                             start = start,
                             end = end,
                             message =
-                                if (issue.code == "expression-syntax" && foreign.isNotEmpty()) {
+                                if (issue.code == IssueCode.EXPRESSION_SYNTAX && foreign.isNotEmpty()) {
                                     issue.message.removeSuffix(".") + "." + foreign
                                 } else {
                                     issue.message
@@ -1220,18 +1393,357 @@ public class MarkupValidator(
                         "$prefix${spec.name} takes a signal name, not an expression." +
                             if (parsed.key == null && parsed.modifiers.isEmpty()) foreignNote(attr.name, prefix, value) else "",
                         Severity.WARNING,
-                        "signal-name-expected",
+                        IssueCode.SIGNAL_NAME_EXPECTED,
                     )
             }
             if (spec.valueKind == ValueKind.NONE && value != null && value.isNotBlank()) {
-                issues += Issue(attr.valueStart, attr.valueEnd, "$prefix${spec.name} takes no value.", Severity.WARNING, "unexpected-value")
+                issues +=
+                    Issue(
+                        attr.valueStart,
+                        attr.valueEnd,
+                        "$prefix${spec.name} takes no value.",
+                        Severity.WARNING,
+                        IssueCode.UNEXPECTED_VALUE,
+                    )
             }
         }
         // attributes["..."] in Kotlin sets one attribute of an element whose others the code around it sets.
         if (!kotlin) issues += filterWithoutListener(tag, prefix)
         issues += indicatorWithoutAction(tag, prefix, tagSource)
         issues += indicatorAfterInit(tag, prefix, tagSource, movable)
+        issues += showWithHidden(tag, prefix, tagSource)
+        issues += repeatedAttributes(tag, prefix, tagSource)
         return issues
+    }
+
+    /**
+     * The checks that read the whole document [src] of [tags], of which the client applies [applied]: a
+     * signal two indicators write, an indicator beside a form that may never end its request, and a
+     * `<meta>` policy Datastar cannot run under. [parents] gives each tag's element, as `parents` reads it. The fix that
+     * adds the nonce is offered where the text is [movable], as in [validateAttributes]. The indicator checks judge
+     * no element from the first `<form>` inside a form ([nestedForm]) on: the parser drops one of the two and ends
+     * the other where [parents] does not follow it.
+     */
+    internal fun documentIssues(
+        src: String,
+        tags: List<Tag>,
+        applied: List<Tag>,
+        parents: Map<Int, Tag?>,
+        prefix: String,
+        movable: Boolean,
+    ): List<Issue> {
+        val around = { tag: Tag -> generateSequence(tag) { parents.getValue(it.start) } }
+        val nested = nestedForm(tags)
+        val known = applied.takeWhile { it.start < nested }
+        return sharedIndicators(src, tags, known, prefix) + indicatorsWithInvalidForm(src, tags, known, prefix, around) +
+            metaPolicy(src, tags, applied, prefix, movable)
+    }
+
+    /**
+     * Whether [src], the markup of [tags], is plain HTML, which no template engine writes: none of it is a template's
+     * construct ([TEMPLATE_SYNTAX]) outside the values of Datastar's attributes, which hold `@get` and braces of their
+     * own, and none in those values or in a script as [hasTemplateSyntax] reads them; no text outside the tags, a script
+     * and a style holds a mark of [TEMPLATE_TEXT]; no element is named with a colon, `<c:if>`, or is a `<template>`; and
+     * no attribute but Datastar's is an engine's ([engineAttribute]). Plain markup that only looks templated,
+     * `<p>Use @if</p>`, a CSS `@import` or a JSDoc `@param`, is taken for a template.
+     */
+    private fun plainHtml(
+        src: String,
+        tags: List<Tag>,
+        prefix: String,
+    ): Boolean {
+        val outside = src.toCharArray()
+        val text = StringBuilder(src.substring(0, tags.firstOrNull()?.start ?: src.length))
+        for ((n, tag) in tags.withIndex()) {
+            if (':' in tag.name || tag.name == "template") return false
+            val next = tags.getOrNull(n + 1)?.start ?: src.length
+            when {
+                tag.closing || (tag.name != "script" && tag.name != "style") -> text.append(' ').append(src, tag.end, next)
+                tag.name == "script" && hasTemplateSyntax(src.substring(tag.end, next)) -> return false
+                tag.name == "script" -> outside.fill(' ', tag.end, next)
+            }
+            for (a in tag.attributes) {
+                val name = a.name.asciiLowercase()
+                if (catalog.parseAttributeName(name, prefix)?.spec == null) {
+                    if (engineAttribute(name)) return false
+                } else if (a.value != null) {
+                    if (hasTemplateSyntax(a.value)) return false
+                    outside.fill(' ', a.valueStart, a.valueEnd)
+                }
+            }
+        }
+        return !TEMPLATE_SYNTAX.containsMatchIn(outside.concatToString()) && !TEMPLATE_TEXT.containsMatchIn(text)
+    }
+
+    /**
+     * A second `data-indicator` that writes the signal another element's writes: each counts only its
+     * own element's requests and sets the signal from its own count (indicator.ts), so the first
+     * request to end sets the signal false while the other still runs. It is told only in [plainHtml],
+     * where every element is written: a template may write the two in branches of which only one is
+     * written, which the analysis cannot tell, so in a template none is told.
+     */
+    private fun sharedIndicators(
+        src: String,
+        tags: List<Tag>,
+        applied: List<Tag>,
+        prefix: String,
+    ): List<Issue> {
+        val plain by lazy(LazyThreadSafetyMode.NONE) { plainHtml(src, tags, prefix) }
+        val seen = HashSet<String>()
+        return applied.mapNotNull { tag ->
+            val indicator = indicatorOf(tag, prefix) ?: return@mapNotNull null
+            val parsed = catalog.parseAttributeName(indicator.name.asciiLowercase(), prefix) ?: return@mapNotNull null
+            val signal = if (parsed.key.isNullOrEmpty()) indicator.value?.trim() else clientCase(parsed.key, parsed.modifiers, "camel")
+            // A name Kotlin fills in is not known until the page renders.
+            if (signal == null || PLACEHOLDER in signal || SIGNAL_NAME.matchEntire(signal) == null) return@mapNotNull null
+            if (seen.add(signal) || !plain) return@mapNotNull null
+            Issue(
+                indicator.nameStart,
+                indicator.nameEnd,
+                "Another ${prefix}indicator writes the signal $signal too. Each counts only its own element's requests, " +
+                    "so the first to end sets $signal false while the other still runs. Give each its own signal.",
+                Severity.WARNING,
+                IssueCode.INDICATOR_SHARED,
+            )
+        }
+    }
+
+    /**
+     * A `<meta>` policy in the head that Datastar cannot run under, or needs less of. Without
+     * `data-nonce` on `<html>` the client compiles each expression with `Function`, which a
+     * `script-src` (or `default-src`) without `'unsafe-eval'` blocks; with one it compiles through
+     * nonce scripts and never evaluates (csp.ts), which a policy blocks unless its `script-src-elem`
+     * (or `script-src`, or `default-src`) allows the nonce. A browser enforces every policy, so one that
+     * blocks is enough, and `'unsafe-eval'` counts only where no policy blocks. The policies and the
+     * nonce are read as the parser reads them ([HeadReading]), and only a document with an `<html>` tag
+     * and an attribute of Datastar's is judged.
+     */
+    private fun metaPolicy(
+        src: String,
+        tags: List<Tag>,
+        applied: List<Tag>,
+        prefix: String,
+        movable: Boolean,
+    ): List<Issue> {
+        val read = HeadReading(src, tags)
+        val html = read.htmls.firstOrNull() ?: return emptyList()
+        if (applied.none { tag -> tag.attributes.any { catalog.parseAttributeName(it.name.asciiLowercase(), prefix)?.spec != null } }) {
+            return emptyList()
+        }
+        val policies =
+            read.metas.mapNotNull { meta ->
+                // Compared as the parser compares it: ASCII case aside, exactly.
+                val equiv = meta.attribute("http-equiv")?.value ?: return@mapNotNull null
+                if (decodeEntities(equiv).text.asciiLowercase() != "content-security-policy") return@mapNotNull null
+                val content = meta.attribute("content")?.takeIf { it.value != null } ?: return@mapNotNull null
+                // The first directive of a name is the one a browser keeps.
+                val directives =
+                    decodeEntities(content.value!!)
+                        .text
+                        .split(';')
+                        .map { directive -> directive.split(' ', '\t', '\n', '\r', '\u000C').filter { it.isNotEmpty() } }
+                        .filter { it.isNotEmpty() }
+                        .reversed()
+                        .associate { it[0].asciiLowercase() to it.drop(1) }
+                content to directives
+            }
+        // What `Function` is checked against, and what a script element is.
+        val scripts = { directives: Map<String, List<String>> -> directives["script-src"] ?: directives["default-src"] }
+        val elements = { directives: Map<String, List<String>> -> directives["script-src-elem"] ?: scripts(directives) }
+        val evaluates = { sources: List<String> -> sources.any { it.equals("'unsafe-eval'", ignoreCase = true) } }
+        // A later <html> tag adds the attributes the first lacks.
+        val nonce = read.htmls.firstNotNullOfOrNull { it.attribute(prefix + "nonce") }
+        if (nonce == null) {
+            val source =
+                policies.firstNotNullOfOrNull { (_, directives) ->
+                    val sources = scripts(directives) ?: return@firstNotNullOfOrNull null
+                    sources
+                        .firstOrNull { it.length > 8 && it.startsWith("'nonce-", ignoreCase = true) && it.endsWith("'") }
+                        ?.takeIf { !evaluates(sources) }
+                } ?: return emptyList()
+            val at = html.start + 1 + html.name.length
+            val written = " ${prefix}nonce=\"${source.substring(7, source.length - 1)}\""
+            return listOf(
+                Issue(
+                    html.start + 1,
+                    at,
+                    "The <meta> policy allows scripts by nonce, and <html> has no ${prefix}nonce, so Datastar compiles " +
+                        "expressions with Function, which the policy blocks: every expression fails. Put the nonce on <html> as ${prefix}nonce.",
+                    Severity.ERROR,
+                    IssueCode.MISSING_NONCE,
+                    listOfNotNull(Fix("Add ${prefix}nonce", at, at, written).takeIf { movable }),
+                ),
+            )
+        }
+        if (nonce.value.isNullOrEmpty()) return emptyList()
+        val value = nonceValue(nonce.value)
+        val templated = templatedNonce(nonce.value)
+        // The script Datastar adds and removes again: a source of its nonce lets it run, as 'strict-dynamic' does
+        // for one a trusted script adds, and so does 'unsafe-inline' where no nonce, hash or 'strict-dynamic' stands
+        // beside it. A nonce a template writes is taken to be the policy's.
+        val runs = { sources: List<String>? ->
+            fun keyword(name: String) = sources!!.any { it.equals(name, ignoreCase = true) }
+            val nonces = sources.orEmpty().filter { it.startsWith("'nonce-", ignoreCase = true) }
+            sources == null || keyword("'strict-dynamic'") ||
+                nonces.any { templated || templatedNonce(it) || it.substring(7) == "$value'" } ||
+                (keyword("'unsafe-inline'") && nonces.isEmpty() && sources.none { HASH_SOURCE.matchEntire(it) != null })
+        }
+        policies.firstOrNull { !runs(elements(it.second)) }?.let { (content, _) ->
+            return listOf(
+                Issue(
+                    content.valueStart,
+                    content.valueEnd,
+                    "This <meta> policy does not allow scripts by the ${prefix}nonce on <html>, so it blocks the scripts Datastar " +
+                        "compiles expressions through: every expression fails. Add 'nonce-$value' to it.",
+                    Severity.ERROR,
+                    IssueCode.MISSING_NONCE,
+                ),
+            )
+        }
+        val evaluating = policies.mapNotNull { (content, directives) -> scripts(directives)?.let { content to it } }
+        if (evaluating.isEmpty() || !evaluating.all { evaluates(it.second) }) return emptyList()
+        val content = evaluating.first().first
+        val raw = content.value!!.indexOf("'unsafe-eval'", ignoreCase = true)
+        return listOf(
+            Issue(
+                if (raw < 0) content.valueStart else content.valueStart + raw,
+                if (raw < 0) content.valueEnd else content.valueStart + raw + "'unsafe-eval'".length,
+                "With ${prefix}nonce on <html>, Datastar compiles expressions through nonce scripts and never needs 'unsafe-eval', " +
+                    "which lets any script on the page run eval. Drop it unless something else needs it.",
+                Severity.WARNING,
+                IssueCode.UNNEEDED_UNSAFE_EVAL,
+            ),
+        )
+    }
+
+    /**
+     * `data-indicator` beside an action that sends a form, `contentType: 'form'`, from anything but
+     * `data-on:submit`: while the form is invalid the client returns before the request ends and never
+     * dispatches its end (fetch.ts), so the indicator stays on. The browser fires submit only for a
+     * valid form. The form is the one the `selector` option names, or else the closest around the
+     * element ([around], from it out); one with `novalidate` the client does not check, and with none
+     * it throws and the request ends. A selector that is no id of an element of the document is not
+     * followed.
+     */
+    private fun indicatorsWithInvalidForm(
+        src: String,
+        tags: List<Tag>,
+        applied: List<Tag>,
+        prefix: String,
+        around: (Tag) -> Sequence<Tag>,
+    ): List<Issue> {
+        fun judged(tag: Tag) = !tagHasTemplateSyntax(tag, src.substring(tag.start, tag.end))
+
+        // The form the client validates for a call of [options], where it is known.
+        fun form(
+            tag: Tag,
+            options: Map<String, Value>,
+        ): Tag? {
+            val selector = options["selector"]
+            val id = selector?.text?.takeIf { ID_SELECTOR.matchEntire(it) != null }?.substring(1)
+            val found =
+                when {
+                    selector == null || selector.written in setOf(Written.NULL, Written.UNDEFINED) || selector.text == "" -> {
+                        around(tag).firstOrNull { it.name == "form" }
+                    }
+
+                    id != null -> {
+                        tags.firstOrNull { t ->
+                            !t.closing &&
+                                t.attributes.any { it.name.asciiLowercase() == "id" && decodeEntities(it.value.orEmpty()).text == id }
+                        }
+                    }
+
+                    else -> {
+                        null
+                    }
+                }
+            return found?.takeIf { f -> f.name == "form" && f.attributes.none { it.name.asciiLowercase() == "novalidate" } && judged(f) }
+        }
+
+        return applied.flatMap { tag ->
+            if (indicatorOf(tag, prefix) == null || !judged(tag)) return@flatMap emptyList()
+            tag.attributes.mapNotNull { attr ->
+                val value = attr.value ?: return@mapNotNull null
+                val parsed = catalog.parseAttributeName(attr.name.asciiLowercase(), prefix) ?: return@mapNotNull null
+                val spec = parsed.spec?.takeIf { it.valueKind == ValueKind.EXPRESSION } ?: return@mapNotNull null
+                val submits = spec.name == "on" && parsed.key != null && clientCase(parsed.key, parsed.modifiers, "kebab") == "submit"
+                if (submits) return@mapNotNull null
+                val calls = actionOptions(catalog, decodeEntities(value).text) { it in backendActions }
+                if (calls.none { it?.get("contentType")?.text == "form" && form(tag, it) != null }) return@mapNotNull null
+                Issue(
+                    attr.nameStart,
+                    attr.nameEnd,
+                    "Datastar never ends this request while the form is invalid, so the indicator stays on. " +
+                        "Send it from ${prefix}on:submit on the form, which the browser fires only for a valid form.",
+                    Severity.WARNING,
+                    IssueCode.INDICATOR_INVALID_FORM,
+                )
+            }
+        }
+    }
+
+    /**
+     * `data-show` on an element with the `hidden` attribute: the client sets and removes only
+     * `style.display` (show.ts), and the browser's own `[hidden] { display: none }` keeps the element
+     * hidden when it is shown. A `data-attr` that may write `hidden` beside it is left alone.
+     */
+    private fun showWithHidden(
+        tag: Tag,
+        prefix: String,
+        tagSource: String?,
+    ): List<Issue> {
+        val hidden = tag.attributes.firstOrNull { it.name.asciiLowercase() == "hidden" } ?: return emptyList()
+        val parsed = tag.attributes.mapNotNull { catalog.parseAttributeName(it.name.asciiLowercase(), prefix) }
+        // data-attr:hidden, or the object form, which may write any attribute, may remove it.
+        val removes = parsed.any { it.spec?.name == "attr" && (it.key.isNullOrEmpty() || it.key == "hidden") }
+        if (parsed.none { it.spec?.name == "show" } || removes) return emptyList()
+        if (tagSource != null && tagHasTemplateSyntax(tag, tagSource)) return emptyList()
+        return listOf(
+            Issue(
+                hidden.nameStart,
+                hidden.nameEnd,
+                "${prefix}show sets only style.display, so the hidden attribute keeps this element hidden when it is shown. " +
+                    "Toggle hidden with ${prefix}attr:hidden instead.",
+                Severity.WARNING,
+                IssueCode.SHOW_WITH_HIDDEN,
+            ),
+        )
+    }
+
+    /**
+     * A Datastar attribute the element already has, in any capitals, with another value: the HTML
+     * parser keeps the first attribute of a name and drops the rest, so the client never reads this
+     * one. A template may write the name once in each branch, so a tag with its syntax is left alone,
+     * and so is one with an engine's directive for a name, `@auth` or `#if(x)`.
+     */
+    private fun repeatedAttributes(
+        tag: Tag,
+        prefix: String,
+        tagSource: String?,
+    ): List<Issue> {
+        if (tag.attributes.size < 2) return emptyList()
+        val kept = HashMap<String, Attribute>()
+        val issues =
+            tag.attributes.mapNotNull { attr ->
+                val lower = attr.name.asciiLowercase()
+                val first = kept[lower] ?: return@mapNotNull null.also { kept[lower] = attr }
+                val same = decodeEntities(first.value.orEmpty()).text == decodeEntities(attr.value.orEmpty()).text
+                if (same || catalog.parseAttributeName(lower, prefix)?.spec == null) return@mapNotNull null
+                Issue(
+                    attr.nameStart,
+                    attr.nameEnd,
+                    "The browser keeps the first $lower of an element and drops this one, so Datastar never reads it. " +
+                        "Move its value into the first.",
+                    Severity.WARNING,
+                    IssueCode.REPEATED_ATTRIBUTE,
+                )
+            }
+        if (issues.isEmpty() || tag.attributes.any { attr -> attr.name.any { it in DIRECTIVE_CHARACTERS } }) return emptyList()
+        if (tagSource == null) return issues
+        // A tag with no `>` yet runs on into the next one, whose name and attributes are then read as its own.
+        val unclosed = tag.attributes.any { tagSource.getOrNull(it.nameStart - tag.start - 1) == '<' }
+        return if (unclosed || tagHasTemplateSyntax(tag, tagSource)) emptyList() else issues
     }
 
     /** `data-on-signal-patch-filter` with no `data-on-signal-patch` beside it, the one plugin that reads it (onSignalPatch.ts). */
@@ -1249,8 +1761,7 @@ public class MarkupValidator(
                 filter.nameEnd,
                 "${prefix}on-signal-patch-filter does nothing without ${prefix}on-signal-patch on the same element, which reads it.",
                 Severity.WARNING,
-                "wrong-element",
-                Docs.attribute("on-signal-patch-filter"),
+                IssueCode.WRONG_ELEMENT,
             ),
         )
     }
@@ -1294,7 +1805,7 @@ public class MarkupValidator(
             attrs.subList(0, at).firstOrNull {
                 it.name.asciiLowercase() == "${prefix}init" && it.value != null && sendsAtOnce(decodeEntities(it.value).text)
             } ?: return emptyList()
-        if (tagSource != null && hasTemplateSyntax(tagSource)) return emptyList()
+        if (tagSource != null && tagHasTemplateSyntax(tag, tagSource)) return emptyList()
         val indicator = attrs[at]
         val fix =
             tagSource?.let { source ->
@@ -1317,11 +1828,29 @@ public class MarkupValidator(
                 "${prefix}indicator comes after ${prefix}init, which starts its request as Datastar applies it, " +
                     "before the indicator exists, so the signal stays false. Put ${prefix}indicator first.",
                 Severity.WARNING,
-                "indicator-order",
-                Docs.attribute("indicator"),
+                IssueCode.INDICATOR_ORDER,
                 listOfNotNull(fix),
             ),
         )
+    }
+
+    /** The element's `data-indicator`, where the client makes one: with a key or a value, not both. */
+    private fun indicatorOf(
+        tag: Tag,
+        prefix: String,
+    ): Attribute? {
+        val indicator =
+            tag.attributes.firstOrNull {
+                val lower = it.name.asciiLowercase()
+                // data-indicator: with an empty key is no indicator at all, and says so on its own.
+                lower == "${prefix}indicator" ||
+                    lower.startsWith("${prefix}indicator__") ||
+                    (lower.startsWith("${prefix}indicator:") && !catalog.parseAttributeName(lower, prefix)?.key.isNullOrEmpty())
+            } ?: return null
+        // With both a key and a value, or neither, Datastar raises before the indicator exists,
+        // and the error on the same name says so.
+        val hasKey = !catalog.parseAttributeName(indicator.name.asciiLowercase(), prefix)?.key.isNullOrEmpty()
+        return indicator.takeIf { hasKey != !it.value.isNullOrEmpty() }
     }
 
     /**
@@ -1335,21 +1864,10 @@ public class MarkupValidator(
         prefix: String,
         tagSource: String?,
     ): List<Issue> {
-        val indicator =
-            tag.attributes.firstOrNull {
-                val lower = it.name.asciiLowercase()
-                // data-indicator: with an empty key is no indicator at all, and says so on its own.
-                lower == "${prefix}indicator" ||
-                    lower.startsWith("${prefix}indicator__") ||
-                    (lower.startsWith("${prefix}indicator:") && !catalog.parseAttributeName(lower, prefix)?.key.isNullOrEmpty())
-            } ?: return emptyList()
-        // With both a key and a value, or neither, Datastar raises before the indicator exists,
-        // and the error on the same name says so.
-        val hasKey = !catalog.parseAttributeName(indicator.name.asciiLowercase(), prefix)?.key.isNullOrEmpty()
-        if (hasKey == !indicator.value.isNullOrEmpty()) return emptyList()
-        // Template syntax in a value, or attributes spread into the tag by name, leave what it
-        // sends unknown until rendered.
-        if ((tagSource != null && hasTemplateSyntax(tagSource)) ||
+        val indicator = indicatorOf(tag, prefix) ?: return emptyList()
+        // Template syntax between the attributes or in a value, or attributes spread into the tag by
+        // name, leave what it sends unknown until rendered.
+        if ((tagSource != null && tagHasTemplateSyntax(tag, tagSource)) ||
             tag.attributes.any { (it.value != null && hasTemplateSyntax(it.value)) || PLAIN_ATTRIBUTE_NAME.matchEntire(it.name) == null }
         ) {
             return emptyList()
@@ -1367,8 +1885,7 @@ public class MarkupValidator(
                 "${prefix}indicator tracks the requests this element sends, and nothing on it sends one. " +
                     "Put it on the element whose attribute calls " + backendActions.joinToString(", ") { "@$it" } + ".",
                 Severity.WARNING,
-                "indicator-without-action",
-                Docs.attribute("indicator"),
+                IssueCode.INDICATOR_WITHOUT_ACTION,
             ),
         )
     }
@@ -1399,8 +1916,7 @@ public class MarkupValidator(
                     "Datastar reads $key as ${keyReading(spec, key, key)}, dots and all, so the expression never runs on ${pieces[0]}. " +
                         "A modifier follows two underscores: $prefix${spec.name}:$fixed.",
                 severity = Severity.ERROR,
-                code = "unknown-modifier",
-                link = Docs.attribute(spec),
+                code = IssueCode.UNKNOWN_MODIFIER,
                 fixes = listOf(Fix("Change to $fixed", keyStart, keyStart + key.length, fixed)),
             ),
         )
@@ -1423,7 +1939,6 @@ public class MarkupValidator(
         if (keyKind(spec) != KeyKind.SIGNAL) return emptyList()
         val out = ArrayList<Issue>()
         val name = prefix + spec.name
-        val link = Docs.attribute(spec)
         val colon = attr.name.indexOf(':')
         // data-signals:__proto__ has no key to the client: the `__` starts the modifiers, and no plugin is named `signals:`.
         if (!parsed.key.isNullOrEmpty() && colon >= 0 && !cut) {
@@ -1442,8 +1957,7 @@ public class MarkupValidator(
                         keyEnd,
                         "Datastar's client reads this key as the signal $held, which ${path ?: reach}.",
                         if (path != null) Severity.ERROR else Severity.WARNING,
-                        "signal-name",
-                        link,
+                        IssueCode.SIGNAL_NAME,
                     )
             }
         }
@@ -1458,8 +1972,7 @@ public class MarkupValidator(
                     attr.valueStart + value.length,
                     "$name declares a signal named by spaces alone, which no expression can read.",
                     Severity.ERROR,
-                    "signal-name",
-                    link,
+                    IssueCode.SIGNAL_NAME,
                 )
         }
         if (value == null || value.isBlank() || hasTemplateSyntax(value)) return out
@@ -1488,8 +2001,7 @@ public class MarkupValidator(
                         end,
                         "$name declares the signal $held, as written, which ${path ?: reach}.",
                         if (path != null) Severity.ERROR else Severity.WARNING,
-                        "signal-name",
-                        link,
+                        IssueCode.SIGNAL_NAME,
                         fixes,
                     )
             }
@@ -1510,8 +2022,7 @@ public class MarkupValidator(
                                 end,
                                 "In an object literal __proto__ sets the object's prototype, so Datastar gets no signal from it.",
                                 Severity.WARNING,
-                                "signal-name",
-                                link,
+                                IssueCode.SIGNAL_NAME,
                             )
                     }
 
@@ -1523,8 +2034,7 @@ public class MarkupValidator(
                                 "Every object already has ${k.key}. The client holds the signal, but the next request writes " +
                                     "the object under it into the built-in one and sends the page's signals without it.",
                                 Severity.ERROR,
-                                "signal-name",
-                                link,
+                                IssueCode.SIGNAL_NAME,
                             )
                     }
 
@@ -1537,8 +2047,7 @@ public class MarkupValidator(
                                     end,
                                     "This declares the signal ${parts.joinToString(".")}, as written, which $it.",
                                     Severity.WARNING,
-                                    "signal-name",
-                                    link,
+                                    IssueCode.SIGNAL_NAME,
                                 )
                         }
                     }
@@ -1563,7 +2072,6 @@ public class MarkupValidator(
         val text = decoded.text
         val open = text.indexOf('{')
         val name = "${prefix}computed"
-        val link = Docs.attribute("computed")
 
         fun source(
             from: Int,
@@ -1579,8 +2087,7 @@ public class MarkupValidator(
                     "Without a key, $name takes an object of functions, such as {total: () => \$a + 1}: Datastar declares no signal " +
                         "from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: $name:total.",
                     Severity.WARNING,
-                    "computed-value",
-                    link,
+                    IssueCode.COMPUTED_VALUE,
                 ),
             )
         }
@@ -1595,8 +2102,7 @@ public class MarkupValidator(
                 "Without a key, each value of $name must be a function, such as ${it.key}: () => ...; " +
                     "Datastar raises ComputedExpectedFunction for ${it.key}.",
                 Severity.ERROR,
-                "computed-value",
-                link,
+                IssueCode.COMPUTED_VALUE,
             )
         }
     }
@@ -1615,7 +2121,6 @@ public class MarkupValidator(
         val decoded = decodeEntities(value)
         val text = decoded.text
         val name = prefix + spec.name
-        val link = Docs.attribute(spec)
 
         fun source(
             from: Int,
@@ -1628,7 +2133,7 @@ public class MarkupValidator(
             val err = parsed.error
             if (err != null) {
                 val (start, end) = source(err.pos, err.raisedAt)
-                return listOf(Issue(start, end, "Datastar filter: ${err.message}", Severity.ERROR, "expression-syntax", link))
+                return listOf(Issue(start, end, "Datastar filter: ${err.message}", Severity.ERROR, IssueCode.EXPRESSION_SYNTAX))
             }
             val regions = jsRegions(text)
             for (m in FILTER_SIGNAL.findAll(text)) {
@@ -1646,15 +2151,14 @@ public class MarkupValidator(
                         end,
                         "Datastar evaluates the value of $name without signals, so ${m.value} is a JavaScript variable here, which does not exist.",
                         Severity.WARNING,
-                        "signal-not-read",
-                        link,
+                        IssueCode.SIGNAL_NOT_READ,
                     )
             }
         }
         // The free plugins hand the value to filtered, as a backend action its filterSignals; Pro's are not read here.
         if (!spec.pro) {
             out +=
-                filterValueIssues(catalog, text, parsed, ::source, name, link)
+                filterValueIssues(catalog, text, parsed, ::source, name)
         }
         val filter =
             parsed.nodes
@@ -1662,7 +2166,7 @@ public class MarkupValidator(
                 ?.takeIf { it.type == JsKind.OBJECT }
                 ?.items
                 .orEmpty()
-        for (issue in filterPatternIssues(text, filter, { it }, json, link)) {
+        for (issue in filterPatternIssues(text, filter, { it }, json)) {
             val (start, end) = source(issue.start, issue.end)
             out +=
                 issue.copy(
@@ -1711,7 +2215,7 @@ public class MarkupValidator(
             message: String,
             fix: Fix?,
             severity: Severity = Severity.WARNING,
-        ) = listOf(Issue(keyStart, keyStart + key.length, message, severity, "key-case", Docs.attribute(spec), listOfNotNull(fix)))
+        ) = listOf(Issue(keyStart, keyStart + key.length, message, severity, IssueCode.KEY_CASE, listOfNotNull(fix)))
 
         fun changeTo(written: String) = Fix("Change to $written", keyStart, keyStart + key.length, written)
 
@@ -1765,8 +2269,7 @@ public class MarkupValidator(
                         "The browser lowercases attribute names, so this reaches Datastar as $reaches, not $key. " +
                             "$noKey Write it in one case.",
                     severity = Severity.WARNING,
-                    code = "key-case",
-                    link = Docs.attribute(spec),
+                    code = IssueCode.KEY_CASE,
                 ),
             )
         }
@@ -1800,8 +2303,7 @@ public class MarkupValidator(
                         key,
                     )}",
                     severity = Severity.WARNING,
-                    code = "key-case",
-                    link = Docs.attribute(spec),
+                    code = IssueCode.KEY_CASE,
                     fixes = fixes,
                 ),
             )
@@ -1814,8 +2316,7 @@ public class MarkupValidator(
                     "The browser lowercases attribute names, so this reaches Datastar as $reaches, not $key. " +
                         "Write $name:$fixed$keep: keys are kebab-case$camelNote.",
                 severity = Severity.WARNING,
-                code = "key-case",
-                link = Docs.attribute(spec),
+                code = IssueCode.KEY_CASE,
                 fixes = listOf(Fix("Change to $fixed", keyStart, keyStart + key.length, fixed)),
             ),
         )
@@ -1857,7 +2358,7 @@ public class MarkupValidator(
             message: String,
             fixes: List<Fix> = emptyList(),
         ) {
-            issues += Issue(start, end, message, Severity.ERROR, "modifier-args", fixes = fixes)
+            issues += Issue(start, end, message, Severity.ERROR, IssueCode.MODIFIER_ARGS, fixes = fixes)
         }
 
         // Arguments the client never reads: the modifier still does what it does, so these are warnings.
@@ -1865,7 +2366,7 @@ public class MarkupValidator(
             message: String,
             fixes: List<Fix> = emptyList(),
         ) {
-            issues += Issue(start, end, message, Severity.WARNING, "modifier-args", fixes = fixes)
+            issues += Issue(start, end, message, Severity.WARNING, IssueCode.MODIFIER_ARGS, fixes = fixes)
         }
 
         fun unknownFlag(f: String) {

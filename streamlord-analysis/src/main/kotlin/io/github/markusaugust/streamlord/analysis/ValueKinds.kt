@@ -95,44 +95,143 @@ internal fun trustedName(
 }
 
 /**
- * Whether a value can be null as far as the text shows: `null` itself, a name declared with a
- * `?` type, a safe call with no `?:` after it, or a lookup in a name declared a map, which may
- * miss. A template writes null as `null`, and `interpolate` writes nothing.
+ * Whether a value may be null as far as the text shows: whether a value it may result in, one left
+ * of `?:` aside, is `null` itself, a name declared with a `?` type, or one its chain shows to be null
+ * ([chainShowsNull]) or a safe call in its code may make null ([safeCallGivesOn]), its comments aside. A
+ * template writes null as `null`, and `interpolate` writes nothing.
  */
 internal fun mayBeNull(
     src: String,
     value: String,
     at: Int,
+): Boolean = mayBeNull(src, value, at, emptyMap(), 0)
+
+/**
+ * [mayBeNull] with what each name a lambda around [value] stands for, [bound], and how many links of a chain were read
+ * before it, [links].
+ */
+private fun mayBeNull(
+    src: String,
+    value: String,
+    at: Int,
+    bound: Map<String, Boolean>,
+    links: Int,
 ): Boolean =
-    (branches(value) ?: listOf(value)).any { v ->
-        val t = v.trim()
+    templateValues(uncommented(value)).any { v ->
+        val t = v.text
         when {
-            t == "null" -> {
-                true
-            }
-
-            KOTLIN_NAME.matchEntire(t) != null -> {
-                declarationOf(src, t, at)?.type?.let { it.endsWith("?") || nullableTypeParameter(src, it) } ==
-                    true
-            }
-
-            "?:" in t -> {
-                false
-            }
-
-            else -> {
-                "?." in t ||
-                    MAP_LOOKUP.matchEntire(t)?.let { declarationOf(src, it.groupValues[1], at)?.type }?.let(MAP_TYPE::containsMatchIn) ==
-                    true
-            }
+            v.nonNull -> false
+            t == "null" -> true
+            t in bound -> bound.getValue(t)
+            KOTLIN_NAME.matchEntire(t) != null -> declarationOf(src, t, at)?.type?.let { typeMayBeNull(src, it) } == true
+            else -> (links == 0 && "?:" !in t && safeCallGivesOn(t)) || chainShowsNull(src, t, at, bound, links)
         }
     }
 
-/** A name indexed once, `m[key]`, with nothing after it. */
-private val MAP_LOOKUP = regex("""([\p{L}_][\p{L}\p{Nd}_]*)\[[^\[\]]*]""")
-private val MAP_TYPE = regex("""^(?:Mutable|Hash|LinkedHash|Sorted)?Map\b""")
+/**
+ * Whether a `?.` stands in the code of [t], where it may make the value null; one in a literal says nothing of it. Where in
+ * the value it stands is not read: one in a call's argument may be what the call gives.
+ */
+private fun safeCallGivesOn(t: String): Boolean {
+    val d = depths(t)
+    return (0 until t.length - 1).any { d[it] >= 0 && t.startsWith("?.", it) }
+}
 
-private val TYPE_PARAMETERS = regex("""(?:\bfun\s*|\b(?:class|interface)\s+[\p{L}_][\p{L}\p{Nd}_]*\s*)<((?:[^<>]|<[^<>]*>)*)>""")
+/** How many links of a chain are read: each reads the rest again, so a chain is read no further, and a long one costs its length. */
+private const val CHAIN_LINKS = 8
+
+/**
+ * Whether the chain [t] ends in shows it may be null: a safe call, a call named `...OrNull`,
+ * `takeIf`, `takeUnless`, `find` or `findLast`, a lookup in a map, an element of a collection
+ * declared to hold null or of a `listOf(...)` holding one, the receiver of `also { }` or
+ * `apply { }`, what the lambda of `let { }`, `run { }` or `with(x) { }` gives, with its parameter or
+ * `this` standing for the receiver, and either side of `ifEmpty { }` or `ifBlank { }`.
+ */
+private fun chainShowsNull(
+    src: String,
+    t: String,
+    at: Int,
+    bound: Map<String, Boolean>,
+    links: Int,
+): Boolean {
+    if (links >= CHAIN_LINKS) return false
+
+    fun of(v: String) = mayBeNull(src, v, at, bound, links + 1)
+
+    fun given(
+        lambda: String,
+        names: Map<String, Boolean> = emptyMap(),
+    ) = lambdaResult(lambda).let { it.isNotEmpty() && mayBeNull(src, it, at, bound + names, links + 1) }
+
+    // A lookup in a map may miss; an element of a collection is null where it is declared to hold null.
+    fun elementOf(name: String) =
+        name !in bound && declarationOf(src, name, at)?.let { MAP_TYPE.containsMatchIn(it.type.orEmpty()) || nullableElements(it) } == true
+
+    val call = lastCall(t)
+    val receiver = call?.receiver
+    val lambda = call?.lambda
+    val name = call?.name.orEmpty()
+    val lookup = MAP_LOOKUP.matchEntire(t)
+    return when {
+        lookup != null -> elementOf(lookup.groupValues[1])
+        SAFE_PROPERTY.containsMatchIn(t) || call?.safe == true -> true
+        call == null -> false
+        receiver == null && lambda != null && name == "run" -> given(lambda)
+        receiver == null && lambda != null && name == "with" -> given(lambda, scope(src, lambda, "with", of(call.args)))
+        receiver == null -> false
+        name.endsWith("OrNull") || name in MAY_GIVE_NULL -> true
+        lambda != null && (name == "also" || name == "apply") -> of(receiver)
+        lambda != null && (name == "let" || name == "run") -> given(lambda, scope(src, lambda, name, of(receiver)))
+        lambda != null && (name == "ifEmpty" || name == "ifBlank") -> of(receiver) || given(lambda)
+        name in ELEMENT_CALLS && KOTLIN_NAME.matchEntire(receiver) != null -> elementOf(receiver)
+        name in ELEMENT_CALLS -> collectionElements(receiver)?.any { of(it) } == true
+        else -> false
+    }
+}
+
+/** Whether a value declared [type] may be null: a `?` type, or a type parameter that may stand for one. */
+internal fun typeMayBeNull(
+    src: String,
+    type: String,
+): Boolean = type.endsWith("?") || nullableTypeParameter(src, type)
+
+/**
+ * The names that stand for what a lambda of the call [name] is called on, each giving [nullable]: `this` and `this@name`, or `let`'s
+ * parameter, `it` where none is named. A parameter written with its type gives what the type says; the names of a destructuring show nothing.
+ */
+internal fun scope(
+    src: String,
+    lambda: String,
+    name: String,
+    nullable: Boolean,
+): Map<String, Boolean> {
+    if (name != "let" && name != "also") return mapOf("this" to nullable, "this@$name" to nullable)
+    val head = LAMBDA_HEAD.find(lambda)?.let { it.value.removeSuffix("->").trim() } ?: return mapOf("it" to nullable)
+    val parameter = head.substringBefore(':').trim()
+    if (KOTLIN_NAME.matchEntire(parameter) == null) return emptyMap()
+    return mapOf(parameter to if (':' in head) typeMayBeNull(src, head.substringAfter(':').trim()) else nullable)
+}
+
+/** Whether [d] is declared a collection whose elements may be null, `List<String?>`. */
+private fun nullableElements(d: Declaration): Boolean {
+    val element = d.typeArguments?.trim() ?: return false
+    return d.type?.let { COLLECTION_TYPE.matchEntire(it) } != null && ',' !in element && element.endsWith("?")
+}
+
+/** A property read by a safe call at the end of a chain, `q?.length`. */
+private val SAFE_PROPERTY = regex("""\?\.\s*[\p{L}_][\p{L}\p{Nd}_]*$""")
+
+/** The calls that give null when they find nothing or the test fails, besides those named `...OrNull`. */
+private val MAY_GIVE_NULL = setOf("takeIf", "takeUnless", "find", "findLast")
+
+/** The calls that give an element of a collection, or a value of a map. */
+private val ELEMENT_CALLS = setOf("first", "last", "single", "random", "elementAt", "get")
+
+/** A name indexed once, `m[key]`, with nothing after it. */
+internal val MAP_LOOKUP = regex("""([\p{L}_][\p{L}\p{Nd}_]*)\s*\[[^\[\]]*]""")
+internal val MAP_TYPE = regex("""^(?:kotlin\.collections\.)?(?:Mutable|Hash|LinkedHash|Sorted)?Map\b""")
+
+private val TYPE_PARAMETERS = regex("""(?:\bfun\s*|\b(?:class|interface)\s+[\p{L}_][\p{L}\p{Nd}_]*\s*)<""")
 private val TYPE_PARAMETER =
     regex("""(?s)^\s*(?:(?:in|out|reified)\s+)*([\p{L}_][\p{L}\p{Nd}_]*)\s*(?::\s*(.+?))?\s*$""")
 
@@ -148,8 +247,9 @@ private fun nullableTypeParameter(
     val known =
         facts.typeParameters ?: HashMap<String, Boolean>().also { out ->
             for (m in TYPE_PARAMETERS.findAll(src)) {
-                if (!facts.code[m.range.first]) continue
-                for (p in splitTopLevel(m.groupValues[1])) {
+                val open = m.range.last
+                if (!facts.code[m.range.first] || facts.types[open] < 0) continue
+                for (p in splitTopLevel(src.substring(open + 1, facts.types[open]), facts.types, open + 1)) {
                     val d = TYPE_PARAMETER.find(p) ?: continue
                     val bound = d.groups[2]?.value?.trim()
                     out[d.groupValues[1]] = out[d.groupValues[1]] == true || bound == null || bound.endsWith("?")
@@ -170,6 +270,8 @@ internal class TemplateValue(
 internal fun templateValues(expr: String): List<TemplateValue> {
     val t = unparen(expr)
     branches(t)?.let { b -> return b.flatMap { templateValues(it) } }
+    // A comparison, a test, `&&` and `||` bind looser than `?:`: `a == b ?: c` is a Boolean.
+    if (BOOLEAN_OPERATOR.containsMatchIn(outsideBrackets(t))) return listOf(TemplateValue(t, false))
     val sides = splitTop(t, "?:")
     if (sides.size > 1) {
         return sides.flatMapIndexed { k, v -> templateValues(v).map { TemplateValue(it.text, it.nonNull || k < sides.size - 1) } }
@@ -224,25 +326,55 @@ private val VALUE_HELPERS: Set<String> =
     EXPRESSION_HELPERS +
         Catalog.default.actions
             .map { it.kotlin }
-            .filter { it.isNotEmpty() } + "statements" + "js"
+            .filter { it.isNotEmpty() }
+            // `postExpr(...)`: the same call with its first argument an expression.
+            .flatMap { listOf(it, "${it}Expr") } + "statements" + "js"
+
+/**
+ * What an editor that resolves answers of a part of the value being read, by the part as it is written: the fact of its
+ * type, and all it answered, the declaration the part names in it. Null of a part it was not asked about or could not find.
+ */
+internal class Editor(
+    val fact: (part: String) -> ValueFact?,
+    val answer: (part: String) -> ValueAnswer?,
+    /** The same editor for what is written elsewhere in the file, a `val`'s value or a function's result. */
+    val elsewhere: (from: Int, to: Int) -> Editor,
+)
+
+private val HTML_DSL_PACKAGE = regex("""(?:^|\n)[ \t]*package[ \t]+io\.github\.markusaugust\.streamlord\.html(?![\p{L}\p{Nd}_.])""")
 
 /**
  * The arguments of [t] when it is one call to a helper of Streamlord's DSL, in a file that uses
- * the DSL and imports no other function of that name; null when it is not one.
+ * the DSL and imports no other function of that name, where the call can mean no function of the file and the [editor]
+ * finds it declared nowhere but in the DSL; null when it is not one.
  */
 private fun helperArguments(
     src: String,
     t: String,
+    at: Int,
     sdk: FileModules,
+    editor: Editor?,
 ): List<String>? {
     val m = CALL_START.find(t) ?: return null
     val name = m.groupValues[1]
     val facts = fileFacts(src)
     if (!(sdk.htmlDsl ?: facts.usesDsl)) return null
     val helpers = facts.helpers ?: unshadowed(src, VALUE_HELPERS).also { facts.helpers = it }
-    if (name !in helpers || !wholeCall(t, name)) return null
-    val args = t.substring(m.value.length, t.length - 1)
-    return if (args.isBlank()) emptyList() else splitTop(args, ",")
+    if (name !in helpers) return null
+    // What the editor found the call to mean is taken over what the file declares by that name.
+    val found = editor?.answer(t)
+    val foreign =
+        found?.declaration?.let { !HTML_DSL_PACKAGE.containsMatchIn(it) } ?: (found?.declaredAt != null || callsFileFunction(src, name, at))
+    if (foreign) return null
+    // `post("/save") { openWhenHidden = true }`: each option the lambda sets is given as an argument is.
+    val options = lastCall(t)?.takeIf { it.receiver == null && it.name == name }?.lambda
+    val call = if (options == null) t else t.substring(0, t.lastIndexOf(options) - 1).trimEnd()
+    if (!wholeCall(call, name)) return null
+    val args = call.substring(m.value.length, call.length - 1)
+    val set = options?.let(::statements).orEmpty()
+    // A statement that sets nothing may do anything, and is no argument the author's own could be.
+    if (set.any { ARGUMENT_NAME.find(it) == null }) return listOf("*")
+    return (if (args.isBlank()) emptyList() else splitTop(args, ",")) + set
 }
 
 /** A name given to an argument, `value = `, which says nothing of the value. */
@@ -250,7 +382,7 @@ private val ARGUMENT_NAME = regex("""^\s*[\p{L}_][\p{L}\p{Nd}_]*\s*=(?!=)""")
 
 /**
  * Whether a helper's argument is the author's own: a literal, a constant, a number or a boolean
- * the file declares, or a helper call whose arguments are. `signal("x;alert(1)")` returns code, so
+ * the file declares or the [editor] types, or a helper call whose arguments are. `signal("x;alert(1)")` returns code, so
  * a helper is only as much the author's own as what it is given.
  */
 private fun ownArgument(
@@ -259,10 +391,11 @@ private fun ownArgument(
     at: Int,
     constants: Set<String>,
     sdk: FileModules,
+    editor: Editor?,
 ): Boolean {
     val a = arg.replaceFirst(ARGUMENT_NAME, "").trim()
     if (a.startsWith("*")) return false
-    val kind = weakest(templateValues(a).map { valueKind(src, it.text, at, constants, it.nonNull, sdk) })
+    val kind = weakest(templateValues(a).map { valueKind(src, it.text, at, constants, it.nonNull, sdk, editor) })
     return kind.writesItself()
 }
 
@@ -295,19 +428,72 @@ private fun qualifiedConstant(
     return name in constants || fileFacts(src).names[name].orEmpty().any { it.constant }
 }
 
+/** A property read of a value or of an entry: `c.css`, `Color.RED.css`. */
+private val PROPERTY_READ = regex("""([\p{L}_][\p{L}\p{Nd}_]*)(?:\.([\p{L}_][\p{L}\p{Nd}_]*))?\.([\p{L}_][\p{L}\p{Nd}_]*)""")
+
+/** An argument given by name, `css = "#f00"`. */
+private val NAMED_ARGUMENT = regex("""^([\p{L}_][\p{L}\p{Nd}_]*)\s*=(?!=)""")
+
+/**
+ * Whether [t] reads a property of an entry of an enum the file declares, `c.css` of `c: Color` or `Color.RED.css`, that is
+ * a `val` of its primary constructor, which every entry calls with a literal without a template there: the text the author
+ * wrote, whichever entry it is. An enum whose name two of the file's share, or an entry that calls another constructor, is
+ * read as nothing.
+ */
+private fun enumPropertyShown(
+    src: String,
+    t: String,
+    at: Int,
+): Boolean {
+    val m = PROPERTY_READ.matchEntire(t) ?: return false
+    val facts = fileFacts(src)
+    if (facts.enums.isEmpty()) return false
+    val (first, second, property) = m.destructured
+    val type =
+        if (second.isEmpty()) {
+            declarationOf(src, first, at)?.type?.trim()?.takeIf { KOTLIN_NAME.matchEntire(it) != null } ?: return false
+        } else {
+            first.takeIf { declarationOf(src, it, at) == null } ?: return false
+        }
+    // The type is named where the value is declared; an entry, where it is read.
+    return enumLiteral(src, type, if (second.isEmpty()) declarationOf(src, first, at)?.at ?: at else at, property, second.ifEmpty { null })
+}
+
+/**
+ * Whether [property] of the enum [type], named at [at], is a `val` of its primary constructor that every entry, and [entry]
+ * among them where one is named, calls with a literal without a template there.
+ */
+internal fun enumLiteral(
+    src: String,
+    type: String,
+    at: Int,
+    property: String,
+    entry: String? = null,
+): Boolean {
+    val shape = fileFacts(src).enumAt(type, at) ?: return false
+    val index = shape.properties.indexOf(property).takeIf { it >= 0 } ?: return false
+    if (entry != null && shape.entries.none { it.name == entry }) return false
+    return shape.entries.isNotEmpty() && shape.entries.all { e -> e.argument(index, property, shape)?.let(::plainString) == true }
+}
+
+/** What [entry] gives the primary constructor's parameter at [index], named [name], of [shape]: null where it calls another. */
+private fun EnumEntry.argument(
+    index: Int,
+    name: String,
+    shape: EnumShape,
+): String? {
+    val given = arguments ?: return null
+    if (given.size != shape.properties.size || given.size in shape.secondary) return null
+    given.firstOrNull { NAMED_ARGUMENT.find(it)?.groupValues?.get(1) == name }?.let { return it.substringAfter('=').trim() }
+    return given.getOrNull(index)?.takeIf { given.take(index + 1).none { a -> NAMED_ARGUMENT.containsMatchIn(a) } }
+}
+
 /** Whether the code of the file declares `enum class [type]` with the entry [entry]. */
 private fun enumEntryShown(
     src: String,
     type: String,
     entry: String,
-): Boolean {
-    val code = fileFacts(src).code
-    val m = regex("""\benum\s+class\s+${Regex.escape(type)}\b""").findAll(src).firstOrNull { code[it.range.first] } ?: return false
-    val open = src.indexOf('{', m.range.last)
-    if (open < 0) return false
-    val entries = src.substring(open + 1).substringBefore(';').substringBefore('}')
-    return regex("""(?:^|[\s,])${Regex.escape(entry)}\b""").containsMatchIn(entries)
-}
+): Boolean = fileFacts(src).enums[type]?.any { e -> e?.entries?.any { it.name == entry } == true } == true
 
 /**
  * What the text shows of one value, a branch of an `if` or a `when` or a whole placeholder: a literal or
@@ -324,6 +510,7 @@ internal fun valueKind(
     constants: Set<String>,
     nonNull: Boolean = false,
     sdk: FileModules = FileModules.DEFAULT,
+    editor: Editor? = null,
 ): ValueFact? {
     val t = value.trim()
     if (LITERAL.matchEntire(t) != null || STRING_LITERAL.matchEntire(t) != null ||
@@ -335,24 +522,32 @@ internal fun valueKind(
         return weakest(
             literal.interpolations.flatMap { ip ->
                 val values = if (ip.kind == InterpolationKind.SIMPLE) listOf(TemplateValue(ip.text, false)) else templateValues(ip.text)
-                values.map { valueKind(src, it.text, at, constants, it.nonNull, sdk) }
+                values.map { valueKind(src, it.text, at, constants, it.nonNull, sdk, editor) }
             },
         )
     }
-    helperArguments(src, t, sdk)?.let { args ->
-        return if (args.all { ownArgument(src, it, at, constants, sdk) }) ValueFact.CONSTANT else ValueFact.STRING
+    val told = editor?.fact(t)
+    if (told.isConstant()) return ValueFact.CONSTANT
+    // A name the editor resolved is what it says, whatever the file or the workspace declares by that name.
+    // Left of `?:` a number that may be null is one, which the declaration says and the fact alone does not.
+    if (told != null && PROPERTY_CHAIN.matchEntire(t) != null && !(nonNull && told == ValueFact.NULLABLE)) {
+        return if (nonNull && told == ValueFact.NULLABLE_STRING) ValueFact.STRING else told
+    }
+    helperArguments(src, t, at, sdk, editor)?.let { args ->
+        // Each is read, so an editor is asked of every one whatever it answers of the first.
+        return if (args.map { ownArgument(src, it, at, constants, sdk, editor) }.all { it }) ValueFact.CONSTANT else ValueFact.STRING
     }
     // `"ab".repeat(3)`: a plain change to text the author wrote, made with what the author wrote.
     val call = lastCall(t)
     if (call?.receiver != null && call.lambda == null && call.name in TEXT_TRANSFORMS &&
-        valueKind(src, call.receiver, at, constants, sdk = sdk).isConstant() &&
-        (call.args.isBlank() || splitTop(call.args, ",").all { ownArgument(src, it, at, constants, sdk) })
+        valueKind(src, call.receiver, at, constants, sdk = sdk, editor = editor).isConstant() &&
+        (call.args.isBlank() || splitTop(call.args, ",").all { ownArgument(src, it, at, constants, sdk, editor) })
     ) {
         return ValueFact.CONSTANT
     }
-    callKind(src, t, at, constants, sdk)?.let { return it }
-    if (qualifiedConstant(src, t, at, constants)) return ValueFact.CONSTANT
-    shapeKind(src, t, at, constants, sdk)?.let { return it }
+    callKind(src, t, at, constants, sdk, editor)?.let { return it }
+    if (qualifiedConstant(src, t, at, constants) || enumPropertyShown(src, t, at)) return ValueFact.CONSTANT
+    shapeKind(src, t, at, constants, sdk, editor)?.let { return it }
     if (KOTLIN_NAME.matchEntire(t) == null) return null
     if (constantAt(src, t, at, constants)) return ValueFact.CONSTANT
     return declaredKind(src, t, at, nonNull, sdk.core)
@@ -397,44 +592,41 @@ internal fun callKind(
     at: Int,
     constants: Set<String>,
     sdk: FileModules = FileModules.DEFAULT,
+    editor: Editor? = null,
 ): ValueFact? {
     val call = lastCall(t) ?: return null
     val receiver = call.receiver ?: return null
-    if (!wholeOperand(receiver) ||
-        t
-            .trim()
-            .substring(receiver.length)
-            .trimStart()
-            .startsWith("?")
-    ) {
-        return null
-    }
+    if (!wholeOperand(receiver) || call.safe) return null
     if (call.name in NUMBER_CONVERSIONS) return if (call.lambda == null && call.args.isBlank()) ValueFact.NUMBER else null
     // Whatever it is called on, and `x!!.toString()` too.
     if (call.name == "toString") return if (call.lambda == null && call.args.isBlank()) ValueFact.STRING else null
     val lambda = call.name == "ifBlank" || call.name == "ifEmpty"
     if (!(call.name in STRING_CHANGES && call.lambda == null) && !(lambda && call.lambda != null && call.args.isBlank())) return null
     // `query!!.trim()`: what `!!` leaves of a `String?` is a String.
-    if (!valueKind(src, receiver.replace(NON_NULL_ASSERTION, ""), at, constants, sdk = sdk).isString()) return null
+    if (!valueKind(src, receiver.replace(NON_NULL_ASSERTION, ""), at, constants, sdk = sdk, editor = editor).isString()) return null
     if (!lambda) return ValueFact.STRING
-    val result = valueKind(src, lambdaResult(call.lambda!!), at, constants, sdk = sdk)
+    val result = valueKind(src, lambdaResult(call.lambda!!), at, constants, sdk = sdk, editor = editor)
     return if (result.isString() || result.isConstant()) ValueFact.STRING else null
 }
 
-/** Whether [e] is one operand, a name, a chain of calls or a bracketed expression, with no operator outside its brackets. */
-private fun wholeOperand(e: String): Boolean {
+/**
+ * Whether [e] is one operand, a name, a chain of calls or a bracketed expression, with no operator outside its brackets:
+ * what a prefix such as `+` takes, since Kotlin reads `+a + 1` and `+a == b` as `(+a) + 1` and `(+a) == b`. A member
+ * read, `?.` and `!!` bind tighter.
+ */
+internal fun wholeOperand(e: String): Boolean {
     val d = depths(e)
-    return e.indices.all { d[it] != 0 || OPERAND_CHAR.matchEntire(e[it].toString()) != null }
+    var i = 0
+    while (i < e.length) {
+        if (d[i] == 0 && (e.startsWith("?.", i) || e.startsWith("!!", i))) {
+            i += 2
+            continue
+        }
+        if (d[i] == 0 && (e[i] == '?' || e[i] == '!' || OPERAND_CHAR.matchEntire(e[i].toString()) == null)) return false
+        i++
+    }
+    return true
 }
-
-/** Whether [name] means, at [at], a parameter or value marked `@Language("HTML")`. */
-internal fun htmlNamed(
-    src: String,
-    name: String,
-    at: Int,
-): Boolean = declarationOf(src, name, at)?.html ?: false
-
-private val TRIM_CALL = regex("""^\s*\.\s*trim(?:Indent|Margin)\s*\(\s*(?:"[^"\\\n]*"\s*)?\)\s*$""")
 
 // Lines as `USES_HTML_DSL` reads them: they start after `\n` alone and are indented with spaces and tabs.
 private val USES_ELEMENTS =
@@ -444,15 +636,17 @@ private val USES_ELEMENTS =
     )
 internal val TEXT_OF_VALUE = regex("""^([\s\S]*?)\s*\.\s*(?:text|html)$""")
 private val CREATE_HTML = regex("""^createHTML\s*\(""")
-private val APPEND_HTML = regex("""\bappendHTML\s*\(""")
+private val RETURN_TO_LABEL = regex("""\breturn@""")
+private val NEW_BUILDER = regex("""\s*StringBuilder\s*\(\s*\)\s*""")
+private val WRITES_HTML = regex("""^\s*appendHTML\s*\(""")
 private val NAME_AT_END = regex("""([\p{L}_][\p{L}\p{Nd}_]*)\s*$""")
 private val SAFE_CALL_DOT = regex("""\??\.$""")
 private val LAMBDA_HEAD =
     regex(
-        """^\s*(?:\([^()]*\)|[\p{L}_][\p{L}\p{Nd}_]*)(?:\s*:\s*[\p{L}\p{Nd}_.<>?`]+)?(?:\s*,\s*(?:\([^()]*\)|[\p{L}_][\p{L}\p{Nd}_]*)(?:\s*:\s*[\p{L}\p{Nd}_.<>?`]+)?)*\s*->""",
+        """^\s*(?:(?:\([^()]*\)|[\p{L}_][\p{L}\p{Nd}_]*)(?:\s*:\s*[\p{L}\p{Nd}_.<>?`]+)?(?:\s*,\s*(?:\([^()]*\)|[\p{L}_][\p{L}\p{Nd}_]*)(?:\s*:\s*[\p{L}\p{Nd}_.<>?`]+)?)*)?\s*->""",
     )
 private val ENDS_IN_OPERATOR = regex("""[-+*/%=<>&|?:.,(]$""")
-private val STARTS_WITH_OPERATOR = regex("""^(?:[-+*/%&|?:.]|else\b)""")
+private val STARTS_WITH_OPERATOR = regex("""^(?:[*/%&|?:.]|else\b(?!\s*->))""")
 internal val PROPERTY_CHAIN = regex("""^[\p{L}_][\p{L}\p{Nd}_]*(?:\s*\??\.\s*[\p{L}_][\p{L}\p{Nd}_]*)*(?:!!)?$""")
 private val MARKUP_CHARS = regex("""[<&]""")
 
@@ -461,8 +655,9 @@ private fun htmlLiteral(t: String): Boolean {
     val quote = QUOTE_OPENING.find(t) ?: return false
     val at = quote.value.length - 1
     val end = literalEnd(t, at)
+    if (end < at + 2 || t[end - 1] != '"') return false
     val rest = t.substring(end)
-    if (rest.isNotBlank() && TRIM_CALL.matchEntire(rest) == null) return false
+    if (rest.isNotBlank() && TRIM_CALL.matchEntire(rest.trim()) == null) return false
     val content = t.substring(minOf(end, at + (if (t.startsWith("\"\"\"", at)) 3 else 1)), end)
     return opensWithTag(content, trimMargin = "trimMargin" in rest)
 }
@@ -473,6 +668,8 @@ internal class Call(
     val receiver: String?,
     val args: String,
     val lambda: String?,
+    /** Whether it is a safe call, `receiver?.name()`. */
+    val safe: Boolean = false,
 )
 
 /** The call that ends [t], or null when [t] does not end in one. */
@@ -506,27 +703,107 @@ internal fun lastCall(t: String): Call? {
     val before = e.substring(0, end - name.value.length).trimEnd()
     if (before.isEmpty()) return Call(name.groupValues[1], null, args, lambda)
     val dot = SAFE_CALL_DOT.find(before) ?: return null
-    return Call(name.groupValues[1], before.substring(0, before.length - dot.value.length), args, lambda)
+    return Call(name.groupValues[1], before.substring(0, before.length - dot.value.length), args, lambda, dot.value.startsWith("?"))
 }
 
-/** What a lambda gives: its last expression, without its parameters. */
-private fun lambdaResult(body: String): String {
-    val b = body.replaceFirst(LAMBDA_HEAD, "")
+/** [text] with each comment a blank, so its quotes and brackets are none: a literal is passed over whole. */
+internal fun uncommented(text: String): String = uncommented(text, null)
+
+/** [uncommented] of [text], with the offset in [text] each of its characters is written at: a comment's blank at the comment. */
+internal fun uncommentedAt(text: String): Pair<String, IntArray> {
+    val at = IntArray(text.length)
+    val out = uncommented(text, at)
+    return out to at.copyOf(out.length)
+}
+
+private fun uncommented(
+    text: String,
+    at: IntArray?,
+): String {
+    val out = StringBuilder()
+    var k = 0
+    while (k < text.length) {
+        val end =
+            when {
+                text.startsWith("//", k) || text.startsWith("/*", k) -> commentEnd(text, k)
+                text[k] == '"' || text[k] == '\'' -> literalEnd(text, k)
+                else -> -1
+            }
+        if (end < 0) {
+            at?.set(out.length, k)
+            out.append(text[k++])
+        } else if (text[k] == '/') {
+            at?.set(out.length, k)
+            out.append(' ')
+            k = end
+        } else {
+            for (j in k until end) {
+                at?.set(out.length, j)
+                out.append(text[j])
+            }
+            k = end
+        }
+    }
+    return out.toString()
+}
+
+/** The statements of a lambda's body, without its parameters: a line that ends in an operator, or starts with one, goes on with the next. */
+private fun statements(body: String): List<String> {
+    val b = uncommented(body).replaceFirst(LAMBDA_HEAD, "")
     val d = depths(b)
+    // A lambda that returns to its label gives more than its last statement: it is not read.
+    if (RETURN_TO_LABEL.findAll(b).any { d[it.range.first] != -1 }) return emptyList()
+    val out = ArrayList<String>()
     var from = 0
     for (k in b.indices) {
         if (d[k] != 0 || (b[k] != '\n' && b[k] != ';')) continue
         val before = b.substring(from, k).trim()
-        val after = b.substring(k + 1).trimStart()
-        // A line that ends in an operator, or one that starts with one, goes on with the next.
-        if (b[k] == '\n' &&
-            (ENDS_IN_OPERATOR.containsMatchIn(before) || STARTS_WITH_OPERATOR.containsMatchIn(after) || before.isEmpty())
-        ) {
-            continue
-        }
+        if (b[k] == '\n' && goesOn(before, b.substring(k + 1).trimStart())) continue
+        if (before.isNotEmpty()) out += before
         from = k + 1
     }
-    return b.substring(from).trim()
+    b
+        .substring(from)
+        .trim()
+        .takeIf { it.isNotEmpty() }
+        ?.let { out += it }
+    return out
+}
+
+private val ELSE_END = regex("""(?:^|[\s}])else$""")
+private val IF_OPEN = regex("""\bif\s*\(""")
+
+/**
+ * Whether a line break after [before], code without comments, goes on with the expression whose [after] is the code past
+ * it: after an operator or the head of an `if`, before an operator or an `else`. The `else ->` of a `when` starts a branch.
+ */
+internal fun goesOn(
+    before: String,
+    after: String,
+): Boolean =
+    before.isEmpty() || ENDS_IN_OPERATOR.containsMatchIn(before) || STARTS_WITH_OPERATOR.containsMatchIn(after) || branchHead(before)
+
+/** Whether [line] ends in the head of an `if` or an `else` whose branch is on the next line: `if (c)`, `} else`, `else if (c)`. */
+private fun branchHead(line: String): Boolean {
+    if (ELSE_END.containsMatchIn(line)) return true
+    val open =
+        IF_OPEN
+            .findAll(line)
+            .lastOrNull()
+            ?.range
+            ?.last ?: return false
+    return closing(line, depths(line), open) == line.length
+}
+
+/** What a lambda gives: its last expression. */
+internal fun lambdaResult(body: String): String = statements(body).lastOrNull().orEmpty()
+
+/** Where the last statement of a lambda's or a block's [body] is written in it, what the body gives; null where none is read. */
+internal fun resultIn(body: String): IntRange? {
+    val last = lambdaResult(body).ifEmpty { return null }
+    val (text, at) = uncommentedAt(body)
+    val p = text.lastIndexOf(last).takeIf { it >= 0 } ?: return null
+    return at[p]..at[p + last.length - 1]
 }
 
 /** The argument given as `name = { ... }`, as its lambda's body. */
@@ -541,11 +818,12 @@ private fun namedLambda(
 
 /**
  * Whether a placeholder's whole result is markup the author built, which escaping would print as tags:
- * an HTML literal, trimmed or not, or a `+` chain that opens with one; a call to `interpolate` or
- * `Trusted`, or the text of an `Html`; a name declared `Html` or marked `@Language("HTML")`;
- * kotlinx.html's `createHTML()`, `appendHTML()` in `buildString`, or Streamlord's `elements { }`;
- * `joinToString` of markup or of a collection declared one of Html; a `val` set to a call that is
- * markup; or an `if`, a `when` or an `?:` every one of whose results is markup.
+ * an HTML literal, trimmed or not; a sum that holds markup, beside an HTML literal or with plain literals around it; a
+ * call to `interpolate` or `Trusted`, or the text of an `Html`; a name declared `Html` or marked `@Language("HTML")`;
+ * kotlinx.html's `createHTML()`, `appendHTML()` and nothing else in `buildString`, or Streamlord's `elements { }`;
+ * `joinToString` of markup or of a collection declared one of Html; a `val` set to markup, or a function every result of
+ * which is; or an `if`, a `when` or an `?:` every one of whose results is markup.
+ * Of each part the [editor] types, its type is taken over what a declaration reads as.
  */
 internal fun markupValue(
     src: String,
@@ -553,11 +831,12 @@ internal fun markupValue(
     at: Int,
     depth: Int = 0,
     sdk: FileModules = FileModules.DEFAULT,
+    editor: Editor? = null,
 ): Boolean {
     val values = templateValues(value)
     // `if (admin) "<b>admin</b>" else ""`: every result is markup or a literal the author wrote.
     if (values.size > 1) {
-        val markup = values.map { markupValue(src, it.text, at, depth, sdk) }
+        val markup = values.map { markupValue(src, it.text, at, depth, sdk, editor) }
         return markup.any { it } &&
             values.indices.all { k ->
                 val v = values[k].text
@@ -567,36 +846,101 @@ internal fun markupValue(
     val t = values[0].text
     if (htmlLiteral(t)) return true
     val sum = splitTop(t, "+")
-    if (sum.size > 1) return htmlLiteral(sum[0].trim())
+    // Markup with text around it, `"<p>" + body` or `"by " + author`.
+    if (sum.size > 1) {
+        val markup = sum.map { markupValue(src, it, at, depth, sdk, editor) }
+        // Where the first literal of a sum is HTML each part is judged where it stands; anywhere else the rest must be plain literals.
+        val judged = sum.firstOrNull { QUOTE_OPENING.containsMatchIn(it.trimStart()) }?.let { htmlLiteral(it.trim()) } == true
+        return markup.any { it } && (judged || sum.indices.all { markup[it] || plainString(sum[it].trim()) })
+    }
+    // `"${ rows.joinToString("") }"`: a literal is markup where each of its templates is, as a sum of them is.
+    stringLiteral(t)?.interpolations?.takeIf { it.isNotEmpty() }?.let { ips ->
+        return ips.map { markupValue(src, it.text, at, depth, sdk, editor) }.all { it }
+    }
+    // A literal is what it says, and an editor is asked nothing of it.
+    val asked = editor.takeUnless { QUOTE_OPENING.containsMatchIn(t.trimStart()) }
+    val told = asked?.fact(t)
+    if (told.isMarkup()) return true
+    // A type that is no String is no markup, whatever the text reads the value as.
+    if (told != null && told != ValueFact.STRING && told != ValueFact.NULLABLE_STRING) return false
     if (sdk.core && (coreCall(src, t, "interpolate") || coreCall(src, t, "Trusted"))) return true
     val textOf = TEXT_OF_VALUE.find(t)?.groupValues?.get(1)
     // The text of an Html or the html of a Trusted, the markup each holds; neither has the other.
-    if (sdk.core &&
-        textOf != null &&
-        (
-            coreCall(src, textOf, "interpolate") || coreCall(src, textOf, "Trusted") ||
-                (KOTLIN_NAME.matchEntire(textOf) != null && declaredKind(src, textOf, at).isMarkup())
-        )
-    ) {
-        return true
+    if (textOf != null) {
+        val on = editor?.fact(textOf)
+        // The editor's answer that it is core's Html does not say what the block gives.
+        if (on.isMarkup() && !rawBlock(src, textOf, at)) return true
+        if (on == null && sdk.core &&
+            (
+                interpolateCall(src, textOf, at) || coreCall(src, textOf, "Trusted") ||
+                    (KOTLIN_NAME.matchEntire(textOf) != null && declaredKind(src, textOf, at).isMarkup())
+            )
+        ) {
+            return true
+        }
     }
+    // What the editor found the value to name is read where it is declared, and the file's own of that name is not.
+    val found = asked?.answer(t)?.takeIf { it.declaredAt != null || it.declaration != null }
+    if (found != null && depth < CALL_DEPTH && declaresMarkup(src, found, sdk, depth, editor)) return true
     if (KOTLIN_NAME.matchEntire(t) != null) {
-        if (declaredKind(src, t, at, core = sdk.core).isMarkup() || htmlNamed(src, t, at)) return true
-        // `val e = elements { }`: the name stands for the call it is set to; a literal it is set to is judged where it is written.
+        if (found != null) return false
+        if ((told == null && declaredKind(src, t, at, core = sdk.core).isMarkup()) || declarationOf(src, t, at)?.html == true) return true
+        // `val e = elements { }`: the name stands for what it is set to.
         val d = declarationOf(src, t, at) ?: return false
-        val init = initialiser(src, d) ?: return false
-        return depth < VALUE_DEPTH && lastCall(init) != null && markupValue(src, init, d.at, depth + 1, sdk)
+        val init = d.setTo?.let { valueText(src, it) } ?: return false
+        return depth < VALUE_DEPTH && markupValue(src, init.text, d.at, depth + 1, sdk, editor?.elsewhere(init.start, init.end))
     }
     if (CREATE_HTML.containsMatchIn(t)) return true
     val call = lastCall(t) ?: return false
     val lambda = call.lambda
-    if (call.name == "buildString" && call.receiver == null && lambda != null) return APPEND_HTML.containsMatchIn(lambda)
+    if (call.receiver != null && lambda == null && (call.name == "trimIndent" || call.name == "trimMargin")) {
+        val trimmed = unparen(call.receiver)
+        // The margin is passed over only where the literal itself is trimmed of it.
+        return htmlLiteral("$trimmed.${call.name}()") || markupValue(src, trimmed, at, depth, sdk, editor)
+    }
+    // `StringBuilder().appendHTML().div { }.toString()`: what kotlinx.html wrote into the builder.
+    if (call.name == "toString" && call.receiver != null && lambda == null && call.args.isBlank()) {
+        val chain = splitTop(call.receiver, ".")
+        return chain.size == 3 && NEW_BUILDER.matchEntire(chain[0]) != null && WRITES_HTML.containsMatchIn(chain[1])
+    }
+    if (call.name == "buildString" && call.receiver == null && lambda != null) {
+        val written = statements(lambda)
+        // `appendHTML().div { }` and no more: what is called on the tag's result may write anything.
+        return written.isNotEmpty() && written.all { WRITES_HTML.containsMatchIn(it) && splitTop(it, ".").size == 2 }
+    }
+    if (found == null && call.receiver == null && lambda == null && depth < CALL_DEPTH) {
+        val declared = functionsNamed(src, call.name, at) ?: return false
+        if (declared.isNotEmpty()) return declared.all { functionMarkup(src, it, depth, sdk, editor) }
+    }
     val elements = call.name == "elements" && call.receiver == null && lambda != null
     if (elements) return sdk.htmlDsl != false && USES_ELEMENTS.containsMatchIn(src)
     if (call.name != "joinToString") return false
     val transform = lambda ?: namedLambda(call.args, "transform")
-    if (transform != null) return markupValue(src, lambdaResult(transform), at, depth, sdk)
-    return call.receiver != null && markupElements(src, call.receiver, at, depth, sdk)
+    if (transform != null) return !hidesAlias(src, transform) && markupValue(src, lambdaResult(transform), at, depth, sdk, editor)
+    return call.receiver != null && markupElements(src, call.receiver, at, depth, sdk, editor)
+}
+
+/** How many calls deep a function is followed to what it returns. */
+private const val CALL_DEPTH = 3
+
+/** Whether a function is marked `@Language("HTML")`, declared to return core's `Html`, or gives markup whatever it returns. */
+private fun functionMarkup(
+    src: String,
+    f: FunctionDeclaration,
+    depth: Int,
+    sdk: FileModules,
+    editor: Editor?,
+): Boolean {
+    if (f.marked) return true
+    if (f.type != null && sdk.core && !markupTypeShadowed(src, f.type) &&
+        declaredFact(coreType(src, f.type), false, true).isMarkup()
+    ) {
+        return true
+    }
+    // A `return` of nothing is no markup, and then no other is asked about.
+    val values = f.values.map { valueText(src, it) ?: return false }
+    return values.isNotEmpty() &&
+        values.map { markupValue(src, it.text, it.start, depth + 1, sdk, editor?.elsewhere(it.start, it.end)) }.all { it }
 }
 
 /**
@@ -608,14 +952,16 @@ internal fun markupCollection(
     value: String,
     at: Int,
     sdk: FileModules,
-): Boolean = KOTLIN_NAME.matchEntire(value.trim()) != null && markupElements(src, value.trim(), at, 0, sdk)
+): Boolean = KOTLIN_NAME.matchEntire(value.trim()) != null && markupElements(src, value.trim(), at, 0, sdk, null)
+
+private val COLLECTION_BUILDERS = setOf("listOf", "listOfNotNull", "arrayOf", "setOf", "sequenceOf")
 
 /** How many names deep a value is followed to what it is set to. */
 internal const val VALUE_DEPTH = 4
 
 /**
- * Whether every element of a collection is markup: `listOf(a, b)` of markup, a `map { }` to
- * markup, a name declared a `List<Html>`, or one set to such a collection.
+ * Whether every element of a collection is markup: one the [editor] types as a collection of markup, `listOf(a, b)` of
+ * markup, a `map { }` to markup, a name declared a `List<Html>`, or one set to such a collection.
  */
 private fun markupElements(
     src: String,
@@ -623,72 +969,107 @@ private fun markupElements(
     at: Int,
     depth: Int,
     sdk: FileModules,
+    editor: Editor?,
 ): Boolean {
     val t = receiver.trim()
+    val told = editor?.fact(t)
+    if (told == ValueFact.MARKUP) return true
     if (KOTLIN_NAME.matchEntire(t) != null) {
         val d = declarationOf(src, t, at) ?: return false
         val type = d.type
         if (type != null) {
-            return sdk.core &&
+            // The type the editor resolved is taken over the one the declaration writes.
+            return told == null && sdk.core &&
                 d.typeArguments?.replace(OUT_VARIANCE, "")?.let {
                     !markupTypeShadowed(src, it) && isMarkupCollection("${type.removeSuffix("?")}<${coreType(src, it)}>")
                 } == true
         }
-        val init = initialiser(src, d) ?: return false
-        return depth < VALUE_DEPTH && markupElements(src, init, d.at, depth + 1, sdk)
+        val init = d.setTo?.let { valueText(src, it) } ?: return false
+        return depth < VALUE_DEPTH && markupElements(src, init.text, d.at, depth + 1, sdk, editor?.elsewhere(init.start, init.end))
     }
     val r = lastCall(t) ?: return false
     val lambda = r.lambda
-    if ((r.name == "listOf" || r.name == "arrayOf") && r.receiver == null && lambda == null) {
-        return r.args.isNotBlank() && splitTop(r.args, ",").all { markupValue(src, it, at, depth, sdk) }
+    if (r.name in COLLECTION_BUILDERS && r.receiver == null && lambda == null) {
+        return r.args.isNotBlank() && splitTop(r.args, ",").map { markupValue(src, it, at, depth, sdk, editor) }.all { it }
     }
     if ((r.name == "map" || r.name == "mapIndexed" || r.name == "mapNotNull") &&
         lambda != null
     ) {
-        return markupValue(src, lambdaResult(lambda), at, depth, sdk)
+        return !hidesAlias(src, lambda) && markupValue(src, lambdaResult(lambda), at, depth, sdk, editor)
     }
     return false
 }
 
 /**
- * The value a `val` is set to, as written: from after its `=` to where the statement ends, at a
- * line break that ends it, a `;`, a comment, or the bracket that closes what holds it. Null for a
- * `var`, a literal, or a name declared in any other way.
+ * Whether [lambda] declares a name an alias of core's interpolate goes by, a parameter or a `val`, which hides the alias in
+ * it: its result is read at a place outside it, where [coreCallAt] cannot see that.
  */
-internal fun initialiser(
+private fun hidesAlias(
     src: String,
-    d: Declaration,
-): String? {
-    if (d.valueAt < 0) return null
-    val code = fileFacts(src).code
-    var depth = 0
-    var k = d.valueAt
-    while (k < src.length) {
-        if (code[k]) {
-            val c = src[k]
-            if (c == '(' || c == '[' || c == '{') {
-                depth++
-            } else if (c == ')' || c == ']' || c == '}') {
-                if (depth == 0) break
-                depth--
-            } else if (depth == 0 && (c == ';' || (c == '\n' && lineEnds(src, code, k)))) {
-                break
-            }
-        } else if (depth == 0 && (src.startsWith("//", k) || src.startsWith("/*", k))) {
-            break
-        }
-        k++
-    }
-    return src.substring(d.valueAt, k).trim().takeIf { it.isNotEmpty() }
+    lambda: String,
+): Boolean {
+    val aliases = coreNames(src, "interpolate") - "interpolate"
+    if (aliases.isEmpty()) return false
+    val head = LAMBDA_HEAD.find(lambda)?.value.orEmpty()
+    val declared = KOTLIN_NAME.findAll(head).map { it.value } + LOCAL_NAME.findAll(lambda).map { it.groupValues[1] }
+    return declared.any { it in aliases }
 }
 
-/** Whether a placeholder's value is markup the author built; see [markupValue]. */
-internal fun isMarkup(
+/** A `val` or a `var` declared in a lambda, by its name. */
+private val LOCAL_NAME = regex("""\bva[lr]\s+([\p{L}_][\p{L}\p{Nd}_]*)""")
+
+private val KEYWORD = regex("""\b(?:fun|va[lr])\b""")
+private val DECLARED =
+    regex(
+        """(fun|va[lr])\s+(?:<(?:[^<>]|<[^<>]*>)*>\s*)?(?:$RECEIVER)?([\p{L}_][\p{L}\p{Nd}_]*)(?![\p{L}\p{Nd}_]|\s*[.<])""",
+    )
+
+/**
+ * Whether the property or the function an editor [found] a value to name gives markup. One of [src] is read where its
+ * name stands there. One of another file is read as a file of its own, so of what it names only what it declares or
+ * imports itself is known: the first `val` or function of it, and none where the text cannot read that one's name.
+ */
+internal fun declaresMarkup(
     src: String,
-    s: KotlinString,
-    ip: Interpolation,
-    sdk: FileModules = FileModules.DEFAULT,
-): Boolean = markupValue(src, ip.text, s.start, sdk = sdk)
+    found: ValueAnswer,
+    sdk: FileModules,
+    depth: Int,
+    editor: Editor?,
+): Boolean {
+    val at = found.declaredAt
+    if (at != null) return at in src.indices && namedMarkup(src, at, fileFacts(src), sdk, depth, editor)
+    val text = found.declaration ?: return false
+    return besideFile(text) { facts ->
+        val keyword =
+            KEYWORD
+                .findAll(text)
+                .firstOrNull { facts.code[it.range.first] }
+                ?.range
+                ?.first
+        val m = keyword?.let { DECLARED.matchAt(text, it) } ?: return@besideFile false
+        // The name ends the match.
+        namedMarkup(text, m.range.last + 1 - m.groupValues[2].length, facts, sdk, depth, null)
+    }
+}
+
+/** Whether the function or the `val` whose name is written at [at] of [text] gives markup. */
+private fun namedMarkup(
+    text: String,
+    at: Int,
+    facts: FileFacts,
+    sdk: FileModules,
+    depth: Int,
+    editor: Editor?,
+): Boolean {
+    val name = KOTLIN_NAME.matchAt(text, at)?.value ?: return false
+    facts.functions[name].orEmpty().firstOrNull { it.open >= at && text.substring(at + name.length, it.open).isBlank() }?.let {
+        return functionMarkup(text, it, depth, sdk, editor)
+    }
+    val d = declarationOf(text, name, at) ?: return false
+    if (d.html) return true
+    val init = d.setTo?.let { valueText(text, it) } ?: return false
+    return markupValue(text, init.text, d.at, depth + 1, sdk, editor?.elsewhere(init.start, init.end))
+}
 
 /** The calls whose result is the text they were given, changed but no more markup than it was. */
 private val TEXT_TRANSFORMS =
@@ -745,6 +1126,12 @@ private val NUMBER_CALLS =
             .split(" ")
 private val NUMBER_PROPERTY = regex("""[\p{L}\p{Nd}_)\]]\s*\??\.\s*(?:size|length|lastIndex)$""")
 
+/** [e] with what stands in brackets or in a literal blanked out: its operators of its own. */
+private fun outsideBrackets(e: String): String {
+    val d = depths(e)
+    return CharArray(e.length) { if (d[it] == 0) e[it] else ' ' }.concatToString()
+}
+
 /** Outside brackets: an operator whose result is a Boolean, which binds looser than any that may give a String. */
 private val BOOLEAN_OPERATOR = regex("""&&|\|\||[=!]==?|\s(?:<=|>=|<|>|!?in|!?is)\s""")
 
@@ -766,10 +1153,10 @@ private fun shapeKind(
     at: Int,
     constants: Set<String>,
     sdk: FileModules,
+    editor: Editor?,
 ): ValueFact? {
     val e = unparen(value)
-    val d = depths(e)
-    val top = CharArray(e.length) { if (d[it] == 0) e[it] else ' ' }.concatToString()
+    val top = outsideBrackets(e)
     if (BOOLEAN_OPERATOR.containsMatchIn(top)) return ValueFact.BOOLEAN
     if (OTHER_OPERATOR.containsMatchIn(top)) return null
     // Cut at each binary operator: one after an operand, so a sign stays with what it signs.
@@ -788,7 +1175,7 @@ private fun shapeKind(
         operands.all { o ->
             val operand = o.trim()
             KOTLIN_NUMBER.matchEntire(operand.removePrefix("-")) != null ||
-                valueKind(src, operand, at, constants, sdk = sdk) == ValueFact.NUMBER
+                valueKind(src, operand, at, constants, sdk = sdk, editor = editor) == ValueFact.NUMBER
         }
     }
 }
@@ -802,8 +1189,7 @@ internal fun numberShaped(value: String): Boolean {
     val e = unparen(value)
     if (e.isEmpty()) return false
     if (KOTLIN_NUMBER.matchEntire(e) != null) return true
-    val d = depths(e)
-    val top = CharArray(e.length) { if (d[it] == 0) e[it] else ' ' }.concatToString()
+    val top = outsideBrackets(e)
     if (BOOLEAN_OPERATOR.containsMatchIn(top)) return true
     if (OTHER_OPERATOR.containsMatchIn(top) || splitTop(e, "+").size > 1) return false
     if (ARITHMETIC.containsMatchIn(top)) return true
@@ -889,10 +1275,10 @@ private fun heldAsMarkup(
     value: String,
     at: Int,
 ): Boolean =
-    (branches(value) ?: listOf(value)).all { v ->
-        val t = v.trim()
+    templateValues(value).all { v ->
+        val t = v.text
         if (KOTLIN_NAME.matchEntire(t) != null) {
-            declaredKind(src, t, at).isMarkup()
+            declaredKind(src, t, at, v.nonNull).isMarkup()
         } else {
             val call = MARKUP_CALL_START.find(t)
             call != null && closing(t, depths(t), call.value.length - 1) == t.length
@@ -920,15 +1306,115 @@ internal fun markupHeldAsString(
     return (markupValue(src, value, at) && !heldAsMarkup(src, value, at)) || markupTextValue(src, value, at)
 }
 
+/**
+ * Whether [value], or the `val` it names, is one call to core's interpolate whose `.text` is escaped markup: the
+ * placeholder form, or a block that gives a string literal. Written bare, the block's name is core's only where the file imports it and declares
+ * no interpolate of its own anywhere.
+ */
+internal fun interpolateCall(
+    src: String,
+    value: String,
+    at: Int,
+): Boolean {
+    val (text, where) = blockText(src, value, at)
+    if (coreCall(src, text, "interpolate")) return true
+    val m = wholeBlockCall(src, text, where) ?: return false
+    if (m.groupValues[1] == "interpolate" && !text.startsWith(DOMAIN) &&
+        (!imports(src, DOMAIN, "interpolate") || declaredInFile(src, "interpolate"))
+    ) {
+        return false
+    }
+    return blockGives(src, text, m, -1) == true
+}
+
+/** The call of [text], written at [at], when all of it is one block of core's `interpolate { }`, by any name it goes by. */
+private fun wholeBlockCall(
+    src: String,
+    text: String,
+    at: Int,
+): MatchResult? {
+    val m = blockCalls(src).find(text)?.takeIf { it.range.first == 0 } ?: return null
+    if (!coreCallAt(src, "interpolate", m.groupValues[1], at, text.startsWith("$DOMAIN."))) return null
+    return m.takeIf { closing(text, depths(text), m.range.last) == text.length }
+}
+
+/** Whether [value], or the `val` it names, is one `interpolate { }` block that gives a value of its own, which core takes as the markup itself. */
+private fun rawBlock(
+    src: String,
+    value: String,
+    at: Int,
+): Boolean {
+    val (text, where) = blockText(src, value, at)
+    return wholeBlockCall(src, text, where)?.let { blockGives(src, text, it, where) } == false
+}
+
+/**
+ * [value] without brackets, and [at], where it is written; where it names a `val`, what that is set to and where:
+ * `interpolate { name }` of `val h = interpolate { name }`.
+ */
+private fun blockText(
+    src: String,
+    value: String,
+    at: Int,
+): Pair<String, Int> {
+    val text = unparen(value)
+    if (KOTLIN_NAME.matchEntire(text) == null) return text to at
+    val set = declarationOf(src, text, at)?.setTo?.let { valueText(src, it) } ?: return text to at
+    return unparen(set.text) to set.start
+}
+
+/** What the block [m] opens in [text] gives, as [authored] reads it, its names as they are declared at [at]. */
+private fun blockGives(
+    src: String,
+    text: String,
+    m: MatchResult,
+    at: Int,
+): Boolean? = authored(src, lambdaResult(text.substring(m.range.last + 1, text.length - 1)), at)
+
+/**
+ * Whether [value] is markup the author wrote: true for a string literal, trimmed or not, and for an `if`, a `when`, a
+ * `run { }` or a sum of only such; false where it gives a name declared a String at [at], which may come from outside,
+ * `interpolate { name }`; null where the text cannot tell.
+ */
+private fun authored(
+    src: String,
+    value: String,
+    at: Int,
+): Boolean? {
+    val t = unparen(value)
+    if (t.isEmpty()) return null
+    if (stringLiteral(t) != null) return true
+
+    fun all(values: List<String>): Boolean? {
+        val read = values.map { authored(src, it, at) }
+        return when {
+            false in read -> false
+            null in read -> null
+            else -> true
+        }
+    }
+    statements(t).takeIf { it.size > 1 }?.let { return authored(src, it.last(), at) }
+    branches(t)?.let { return all(it) }
+    splitTop(t, "+").takeIf { it.size > 1 }?.let { return all(it) }
+    TRIM_CALL.findAll(t).lastOrNull()?.takeIf { it.range.last == t.length - 1 }?.let {
+        return authored(src, t.substring(0, it.range.first), at)
+    }
+    lastCall(t)?.takeIf { it.name == "run" && it.receiver == null && it.lambda != null }?.let {
+        return authored(src, lambdaResult(it.lambda!!), at)
+    }
+    val kind = if (KOTLIN_NAME.matchEntire(t) != null && at >= 0) declaredKind(src, t, at) else null
+    return if (kind == ValueFact.STRING || kind == ValueFact.NULLABLE_STRING) false else null
+}
+
 /** Whether [name] means, at [at], a value set to the `.text` of an Html: `val row = interpolate(...).text`. */
 private fun markupText(
     src: String,
     name: String,
     at: Int,
 ): Boolean {
-    val of = declarationOf(src, name, at)?.textOf ?: return false
-    return wholeCall(of, "interpolate") ||
-        (KOTLIN_NAME.matchEntire(of) != null && declaredKind(src, of, declarationOf(src, name, at)!!.at).isMarkup())
+    val d = declarationOf(src, name, at) ?: return false
+    val of = d.textOf ?: return false
+    return interpolateCall(src, of, d.at) || (KOTLIN_NAME.matchEntire(of) != null && declaredKind(src, of, d.at).isMarkup())
 }
 
 /** Whether every value a placeholder can give is a name set to the `.text` of an Html: markup held as a String. */

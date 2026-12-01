@@ -20,7 +20,11 @@ import kotlin.time.Duration
  * exists can always be written to the wire.
  */
 public sealed interface DatastarEvent {
-    /** Optional SSE `id:` line, used by browsers for replay after reconnection. */
+    /**
+     * Optional SSE `id:` line. Datastar's client sends the last one it read as `last-event-id` when
+     * the same action reconnects, never on a new action. It reads the id before the data, so a
+     * frame cut off partway is skipped on resume.
+     */
     public val eventId: String?
 
     /**
@@ -212,11 +216,13 @@ public data class ExecuteScript(
          * events itself. The URL is quoted, and the navigation runs from a `setTimeout`, as the
          * official SDKs do, so the script element is applied and removed before the page unloads.
          *
-         * @throws IllegalArgumentException for a URL with a scheme that does more than navigate, such
+         * @throws DatastarEventValidationException for a URL with a scheme that does more than navigate, such
          *   as `javascript:`: only a relative URL or an `http`, `https`, `mailto` or `tel` one is followed.
          */
         public fun redirect(url: String): ExecuteScript {
-            require(safeUrl(url)) { "redirect follows a relative URL or an http, https, mailto or tel one, not '$url'" }
+            if (!safeUrl(url)) {
+                throw DatastarEventValidationException("redirect follows a relative URL or an http, https, mailto or tel one, not '$url'")
+            }
             return ExecuteScript("setTimeout(() => { window.location.href = ${JsonWriter.writeString(url)} })")
         }
 

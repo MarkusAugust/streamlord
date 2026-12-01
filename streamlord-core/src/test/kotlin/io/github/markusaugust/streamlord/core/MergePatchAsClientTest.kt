@@ -12,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -154,7 +155,12 @@ class MergePatchAsClientTest {
                     mergePatchAsClient(store, JsonParser.parse("""{"a":{"length":$length}}"""))
                 }
             assertFalse(e.refused)
+            assertIs<StreamlordException>(e)
         }
+        // Deleting an array's length, the client's TypeError.
+        assertIs<StreamlordException>(
+            assertFailsWith<SignalPatchException> { mergePatchAsClient(store, JsonParser.parse("""{"a":{"length":null}}""")) },
+        )
         assertEquals("""{"a":[1]}""", store.toJson())
     }
 }

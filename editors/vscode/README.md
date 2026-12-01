@@ -27,6 +27,8 @@ function that returns HTML, a `val` holding a fragment), and in `.html` and temp
   errors, a Kotlin template in its format a warning with a fix that makes it a `%s` placeholder.
 - Datastar expression syntax, checked with a real JavaScript parser, with the error at the
   right column.
+- A comma at the top of an expression that a helper of the DSL writes as one value, which makes it
+  JavaScript's comma operator: `postExpr("'/a', {retry: 'never'}")` sends to no address.
 - Unknown actions (`@Post`), Pro actions and Pro attributes (hint: they need the Pro bundle).
 - An empty `data-nonce` on `<html>`, which makes Datastar throw `NonceRequired` and not start,
   is an error; one that is no base64 value, which a browser ignores in the policy, a warning; one
@@ -152,7 +154,7 @@ other response is shown with its `datastar-*` headers and up to 1 MiB of its bod
     "requests": [
       {
         "name": "feed",
-        "url": "{{baseUrl}}/api/feed/{{partsnummer}}",
+        "url": "{{baseUrl}}/api/orders/{{orderNumber}}",
         "method": "POST",
         "signals": { "search": "ash" },
         "headers": { "X-Id": "7" }
@@ -186,7 +188,7 @@ other response is shown with its `datastar-*` headers and up to 1 MiB of its bod
     "baseUrl": "http://127.0.0.1:8081",
     "signals": { "search": "ash" },
     "headers": { "Authorization": "Bearer dev-token" },
-    "params": { "partsnummer": "3000507723", "instans": "m1" }
+    "params": { "orderNumber": "42", "region": "eu" }
   }
   ```
 
@@ -195,11 +197,11 @@ other response is shown with its `datastar-*` headers and up to 1 MiB of its bod
   | `{{baseUrl}}` | the URL | the text, without a trailing slash |
   | `{{signals}}` | the signals field | the object, as written in the file |
   | `{{headers}}` | the headers field | one `Name: value` line per entry |
-  | `{{partsnummer}}`, any name in `params` | the URL or the headers | the text, encoded in the URL |
+  | `{{orderNumber}}`, any name in `params` | the URL or the headers | the text, encoded in the URL |
 
   Type `{{` in a field to pick from the ones that are set. Without `baseUrl` in the file,
   `{{baseUrl}}` is where a server you started in a debug session said it listens, read from its
-  output (`Tomcat started on port 9102 (http) with context path '/'`, or Ktor's
+  output (`Tomcat started on port 9090 (http) with context path '/'`, or Ktor's
   `Responding at …`). With nothing running, it is the setting `streamlord.inspector.defaultUrl`,
   which is
   `http://localhost:8080` unless you change it.
@@ -214,7 +216,7 @@ other response is shown with its `datastar-*` headers and up to 1 MiB of its bod
   reached through; when the file's `baseUrl` is not where a running server said it started, a
   link sets the file's value to that one, changing nothing else. An error response is shown with
   the warnings and errors the server logged while answering it, such as Spring's
-  `Required request parameter 'partsnummer' … is not present`. Only a debug session's output
+  `Required request parameter 'orderNumber' … is not present`. Only a debug session's output
   can be read by an extension, so a server started in a terminal is not seen.
 - **Code lens** above every Ktor route (`route("/api") { get("/feed") }`) and Spring mapping
   (`@GetMapping("/feed")` under a class `@RequestMapping`): “Open in Stream Inspector” prefills
@@ -230,7 +232,7 @@ other response is shown with its `datastar-*` headers and up to 1 MiB of its bod
 |---|---|---|
 | `streamlord.diagnostics.enabled` | `true` | Validate Kotlin strings and HTML. |
 | `streamlord.diagnostics.html` | `true` | Also validate markup files. |
-| `streamlord.diagnostics.unknownSignals` | `true` | Warn on a `$name` no file in the workspace defines, and on a signal the server reads that no page declares (`signal-never-declared`). IntelliJ's counterpart is the inspection Streamlord › Unknown signals. |
+| `streamlord.diagnostics.unknownSignals` | `true` | Warn on a `$name` no file in the workspace defines, and on a signal the server reads that no page declares (`signal-never-declared`). IntelliJ's counterpart is the inspection Streamlord \| Unknown signals. |
 | `streamlord.languages` | html, jte, kte, freemarker, velocity, mustache, pebble, twig, … | Language ids that get the HTML side. Reload after changing. |
 | `streamlord.attributePrefix` | `data-` | `data-star-` when you load the aliased bundle. |
 | `streamlord.inspector.defaultUrl` | `http://localhost:8080/` | `{{baseUrl}}` unless `.streamlord/env.json` sets `baseUrl`. |

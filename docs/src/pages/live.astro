@@ -394,7 +394,7 @@ const TOGGLES = [
             answers 304 and builds nothing. The sort rides in a signal, so each page in each sort
             is a URL of its own: a new one is a 200, one you have seen a 304. Change the data, and
             the next press is a 200 again.
-            How it is done is on <a class="lt-link" href="/caching/">Caching</a>.
+            How it is done is on <a class="lt-link" href="/operations/#cache-a-one-off-answer">Caching</a>.
           </p>
 
           <div
@@ -636,22 +636,6 @@ const TOGGLES = [
       .gallery :global(.gallery__verdict) {
         margin-block-end: var(--lt-spacing-3);
       }
-      /*
-       * The frame the server sent, wrapped. Without this the `pre` is one long line, the page
-       * grows a horizontal scrollbar, and every section on it is dragged sideways with it.
-       */
-      .gallery__said-box :global(.wire__frame) {
-        margin: 0;
-        padding: var(--lt-spacing-3);
-        background: var(--lt-color-neutral-surface);
-        border-radius: var(--lt-spacing-1);
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-        font-size: var(--lt-font-size-xs);
-        line-height: var(--lt-line-height-compact);
-        white-space: pre-wrap;
-        overflow-wrap: anywhere;
-      }
-
       .muster {
         display: grid;
         gap: var(--lt-spacing-4);
@@ -758,8 +742,7 @@ const TOGGLES = [
         color: var(--lt-color-accent-fill);
       }
 
-      .panel__json,
-      .panel__body :global(.wire__frame) {
+      .panel__json {
         margin: 0;
         padding: var(--lt-spacing-3);
         overflow-x: auto;

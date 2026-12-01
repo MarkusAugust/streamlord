@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { MockDocument } from "./vscode-mock.ts";
-import { complete, diagnose, hover, signalsOf } from "../src/analysis.ts";
+import { diagnose, hover, signalsOf } from "../src/analysis.ts";
 import { StreamlordCompletionProvider } from "../src/completion.ts";
 import { StreamlordHoverProvider } from "../src/hover.ts";
 import { placesIn } from "../src/signalIndex.ts";
@@ -36,6 +36,14 @@ describe("which Streamlord modules a Kotlin file can use", () => {
     assert.equal(inMarkup(official), false);
     assert.equal(inMarkup(official + streamlord), true);
     assert.equal(canCallDsl(official + streamlord), false);
+  });
+});
+
+describe("a template's reads", () => {
+  it("are read with the rules of the engine its path names", () => {
+    const src = "<p data-text=\"`${$count}` + $total\"></p>";
+    assert.deepEqual(placesIn(src, "html", "data-", "/t/row.jte").names.reads.map((r) => r.name), ["total"]);
+    assert.deepEqual(placesIn(src, "html", "data-", "/t/page.html").names.reads.map((r) => r.name), ["count", "total"]);
   });
 });
 

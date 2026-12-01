@@ -61,7 +61,8 @@ public object ElementsGuard {
      * Returns [elements] untouched, or throws for the first broken attribute:
      * [InterpolatedExpressionException] for an expression a Kotlin template ate,
      * [MistypedAttributeException] for a `data-*` name one letter from a Datastar one. Both are
-     * [io.github.markusaugust.streamlord.core.StreamlordException]s.
+     * [io.github.markusaugust.streamlord.core.StreamlordException]s. A name of your own, such as
+     * `data-test` or `data-kind`, passes, and the bodies of `<script>` and `<style>` are not read.
      */
     public fun check(
         elements: String,

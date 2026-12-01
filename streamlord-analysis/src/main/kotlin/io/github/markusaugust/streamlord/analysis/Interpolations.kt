@@ -24,7 +24,7 @@ internal fun shortened(text: String): String {
     return if (e.length <= 30) e else e.substring(0, 29) + "…"
 }
 
-private val SPACES = regex("""\s+""")
+internal val SPACES = regex("""\s+""")
 
 /**
  * How many dollars open the template, as its own literal has it: literals joined with `+` each
@@ -124,8 +124,7 @@ internal fun withNested(strings: List<KotlinString>): List<KotlinString> {
  * A braced template whose every result is a literal the author wrote: `${if (n == 1) "error"
  * else "errors"}`, a number, `true`. Its value is markup the source spells out.
  */
-internal fun literalOnly(expr: String): Boolean =
-    (branches(expr) ?: listOf(expr)).all { LITERAL.matchEntire(it.trim()) != null || plainString(it.trim()) }
+internal fun literalOnly(expr: String): Boolean = templateValues(expr).all { LITERAL.matchEntire(it.text) != null || plainString(it.text) }
 
 internal val QUOTE_OPENING = regex("""^\$*"""")
 
@@ -136,7 +135,10 @@ internal fun stringLiteral(t: String): KotlinString? {
 }
 
 /** Whether [t] is one string literal without a template: `"x"`, and `"$"` too, whose dollar opens none. */
-internal fun plainString(t: String): Boolean = STRING_LITERAL.matchEntire(t) != null || stringLiteral(t)?.interpolations?.isEmpty() == true
+internal fun plainString(t: String): Boolean = STRING_LITERAL.matchEntire(t) != null || plainText(t) != null
+
+/** The text of [t] where it is one string literal without a template, as Kotlin reads it; null for anything else. */
+internal fun plainText(t: String): String? = stringLiteral(t)?.takeIf { it.interpolations.isEmpty() }?.text
 
 private fun wordAt(
     e: String,
@@ -167,6 +169,11 @@ internal fun literalEnd(
             while (j < e.length && depth > 0) {
                 if (e[j] == '"' || e[j] == '\'') {
                     j = literalEnd(e, j)
+                    continue
+                }
+                // A brace or a quote in a comment of the template's code is neither.
+                if (e.startsWith("//", j) || e.startsWith("/*", j)) {
+                    j = commentEnd(e, j)
                     continue
                 }
                 if (e[j] == '{') {
@@ -217,14 +224,15 @@ internal fun closing(
 /** A call that makes a list, a set or an array of the values it is given. */
 private val COLLECTION_CALL =
     regex(
-        """^(?:listOf|mutableListOf|arrayListOf|setOf|mutableSetOf|arrayOf|(?:int|long|short|byte|double|float|boolean|char)ArrayOf)""" +
+        """(?<![\p{L}\p{Nd}_.])""" +
+            """(?:listOf|mutableListOf|arrayListOf|setOf|mutableSetOf|arrayOf|(?:int|long|short|byte|double|float|boolean|char)ArrayOf)""" +
             """\s*(?:<[^()]*>)?\s*\(""",
     )
 
 /** The elements of [text] when it is one call that makes a list, a set or an array of them, `listOf(a, b)`; null otherwise. */
 internal fun collectionElements(text: String): List<String>? {
     val t = text.trim()
-    val open = (COLLECTION_CALL.find(t) ?: return null).value.length - 1
+    val open = (COLLECTION_CALL.matchAt(t, 0) ?: return null).range.last
     if (closing(t, depths(t), open) != t.length) return null
     return splitTop(t.substring(open + 1, t.length - 1), ",").map { it.trim() }.filter { it.isNotEmpty() }
 }
@@ -272,20 +280,24 @@ internal fun branches(expr: String): List<String>? {
             open = skipSpace(open)
         }
         if (e.getOrNull(open) != '{' || closing(e, d, open) != e.length) return null
+        // The branches are found in the code, comments blank; their values are taken as written.
+        val code = withoutComments(e, lexKotlin(e).comments)
         val values = ArrayList<String>()
         var entry = open + 1
         var arrow = -1
         var k = open + 1
         while (k < e.length) {
-            if (d[k] == 1 && arrow < 0 && e.startsWith("->", k)) {
+            if (d[k] == 1 && arrow < 0 && code.startsWith("->", k)) {
                 arrow = k
                 k += 2
                 continue
             }
-            if (k == e.length - 1 || (d[k] == 1 && (e[k] == ';' || e[k] == '\n'))) {
+            // A branch goes on past a line break that does not end its expression: after its arrow, an operator or an if's head.
+            val ends = d[k] == 1 && (code[k] == ';' || (code[k] == '\n' && !(arrow >= 0 && branchGoesOn(code, arrow + 2, k))))
+            if (k == e.length - 1 || ends) {
                 if (arrow >= 0) {
                     values += expand(e.substring(arrow + 2, k))
-                } else if (e.substring(entry, k).isNotBlank()) {
+                } else if (code.substring(entry, k).isNotBlank()) {
                     return null
                 }
                 arrow = -1
@@ -297,6 +309,20 @@ internal fun branches(expr: String): List<String>? {
     }
     return null
 }
+
+/** Whether the `when` branch of [code] from [from] goes on past the line break at [at], as [goesOn] reads a line break. */
+private fun branchGoesOn(
+    code: String,
+    from: Int,
+    at: Int,
+): Boolean {
+    var next = at + 1
+    while (next < code.length && code[next].isWhitespace()) next++
+    return goesOn(code.substring(from, at).trim(), code.substring(next, minOf(code.length, next + LOOK_PAST)))
+}
+
+/** How much of the code past a line break [branchGoesOn] reads: enough for an operator or `else ->`. */
+private const val LOOK_PAST = 80
 
 /**
  * The `+` chain the literal [first] stands in, read as one string: each literal's text, and a placeholder
@@ -345,7 +371,8 @@ internal fun chainFrom(
             for (ip in lit.interpolations) interpolations += ip.copy(decodedStart = ip.decodedStart + text.length)
             for (c in lit.text.indices) map += lit.map[c]
             text.append(lit.text)
-            literals += lit
+            // A list joined with literals is read from them.
+            literals += lit.literals.ifEmpty { listOf(lit) }
             end = lit.end
             contentEnd = lit.contentEnd
             // The calls and indexes after a literal, `.trim()`, `[0]`, `!!`, are that literal's alone.
@@ -354,7 +381,7 @@ internal fun chainFrom(
             while (true) {
                 var plus = read.skip(i, false)
                 if (src.getOrNull(plus).let { it == '\n' || it == '\r' } && newlines()) plus = read.skip(i, true)
-                if (!read.plusAt(plus)) return
+                if (!plusAt(src, plus)) return
                 val k = read.skip(plus + 1, true)
                 if (isStringStart(src, k)) {
                     lit = readKotlinStringAt(src, k)?.takeIf { !it.unterminated } ?: return
@@ -418,6 +445,164 @@ internal fun chainFrom(
         unread = unread,
     )
 }
+
+/** The parameters of `joinToString` that a literal is read for, in their order: what goes between, before and after. */
+private val JOIN_PARAMETERS = listOf("separator", "prefix", "postfix")
+
+/**
+ * `listOf(a, b).joinToString(separator, prefix, postfix)` from [from], read as one string: the prefix, each value with
+ * the separator between, the postfix, as a `+` chain of them is read ([chainFrom]), each value a placeholder and each
+ * literal among them its text. Read only where each value is marked with `+`, a name or a literal, and the separator, the
+ * prefix and the postfix are literals or left to their defaults; null for anything else, a transform or a limit among
+ * them. [mask] marks the file's code.
+ */
+internal fun joinedString(
+    src: String,
+    from: Int,
+    mask: BooleanArray,
+): KotlinString? {
+    val read = Operands(src, mask)
+    // A list a `val` holds is read where the val is set to it, `val l = listOf(+name); l.joinToString()`: a list nothing can change.
+    val holder = KOTLIN_NAME.matchAt(src, from)?.takeIf { COLLECTION_CALL.matchAt(src, from) == null }
+    val held =
+        holder?.let { h ->
+            declarationOf(src, h.value, from)?.takeUnless { it.mutable }?.setTo?.takeIf { read.word(it.start) == "listOf" } ?: return null
+        }
+    val open = COLLECTION_CALL.matchAt(src, held?.start ?: from)?.range?.last ?: return null
+    val list = parseArgs(src, open) ?: return null
+    if (held != null && src.substring(list.closeParen + 1, held.end).isNotBlank()) return null
+    val values = list.args.map { uncommented(src, it) }
+    if (list.trailingLambda || values.isEmpty()) return null
+
+    // A trim or a comment after a literal leaves it no value of its own.
+    fun literalOf(a: Arg) = a.string?.takeIf { it.end == a.end && !it.unterminated }
+    if (values.any { marked(it.text) == null && KOTLIN_NAME.matchEntire(it.text) == null && literalOf(it) == null }) return null
+    val dot = read.skip(holder?.range?.last?.plus(1) ?: (list.closeParen + 1), true)
+    val name = read.skip(dot + 1, true)
+    if (src.getOrNull(dot) != '.' || read.word(name) != "joinToString") return null
+    val paren = read.skip(name + "joinToString".length, false)
+    if (src.getOrNull(paren) != '(') return null
+    val args = parseArgs(src, paren) ?: return null
+    if (args.trailingLambda || args.args.size > JOIN_PARAMETERS.size) return null
+    val given = HashMap<String, KotlinString>()
+    for ((k, a) in args.args.withIndex()) {
+        val parameter = a.named ?: JOIN_PARAMETERS[k]
+        if (parameter !in JOIN_PARAMETERS || parameter in given) return null
+        given[parameter] = literalOf(a) ?: return null
+    }
+    // The separator is written once for each value after the first: a template in it would be filled in each time.
+    val separator = given["separator"]
+    if (separator != null && separator.interpolations.isNotEmpty() && values.size > 1) return null
+    val text = StringBuilder()
+    val map = ArrayList<Int>()
+    val interpolations = ArrayList<Interpolation>()
+
+    fun literal(l: KotlinString) {
+        for (ip in l.interpolations) interpolations += ip.copy(decodedStart = ip.decodedStart + text.length)
+        for (c in l.text.indices) map += l.map[c]
+        text.append(l.text)
+    }
+    given["prefix"]?.let { literal(it) }
+    for ((k, v) in values.withIndex()) {
+        if (k > 0) {
+            if (separator != null) {
+                literal(separator)
+            } else {
+                repeat(DEFAULT_SEPARATOR.length) { map += name }
+                text.append(DEFAULT_SEPARATOR)
+            }
+        }
+        val element = literalOf(v)
+        if (element != null) {
+            literal(element)
+        } else {
+            interpolations += Interpolation(v.start, v.end, InterpolationKind.OPERAND, v.text, text.length)
+            repeat(PLACEHOLDER.length) { map += v.start }
+            text.append(PLACEHOLDER)
+        }
+    }
+    given["postfix"]?.let { literal(it) }
+    map += args.closeParen
+    val literals = values.mapNotNull { literalOf(it) } + args.args.mapNotNull { it.string }
+    return KotlinString(
+        start = from,
+        end = args.closeParen + 1,
+        raw = false,
+        dollars = 1,
+        contentStart = from,
+        contentEnd = args.closeParen,
+        text = text.toString(),
+        map = map.toIntArray(),
+        interpolations = interpolations,
+        unterminated = false,
+        nested = literals.flatMap { it.nested },
+        literals = literals,
+    )
+}
+
+/** A name `joinToString` is called on, `l.joinToString(`, where it starts. */
+private val JOINED_NAME = regex("""(?<![\p{L}\p{Nd}_.])[\p{L}_][\p{L}\p{Nd}_]*(?=\s*\.\s*joinToString\s*\()""")
+
+/** Every [joinedString] of [src], where its collection's call stands in the code [mask] marks. */
+internal fun joinedStrings(
+    src: String,
+    mask: BooleanArray,
+): List<KotlinString> =
+    (COLLECTION_CALL.findAll(src) + JOINED_NAME.findAll(src))
+        .mapNotNull { m ->
+            m.range.first
+                .takeIf { mask[it] }
+                ?.let { joinedString(src, it, mask) }
+        }.toList()
+
+/**
+ * [s] with each template or value of it that is a [joinedString] written out in place: its text, and its values where
+ * they land in it. The literals of those are among [KotlinString.literals]. [mask] marks the file's code.
+ */
+internal fun withJoined(
+    src: String,
+    s: KotlinString,
+    mask: BooleanArray,
+): KotlinString {
+    val joined =
+        s.interpolations.associateWith { ip ->
+            if (ip.kind == InterpolationKind.SIMPLE || ip.unread) return@associateWith null
+            codeSpan(src, ip, ip.text.trim())?.let { c -> joinedString(src, c.first, mask)?.takeIf { it.end == c.last + 1 } }
+        }
+    if (joined.values.all { it == null }) return s
+    val text = StringBuilder()
+    val map = ArrayList<Int>()
+    val interpolations = ArrayList<Interpolation>()
+    var cut = 0
+    for (ip in s.interpolations) {
+        val j = joined[ip]
+        for (c in cut until ip.decodedStart) map += s.map[c]
+        text.append(s.text, cut, ip.decodedStart)
+        if (j == null) {
+            interpolations += ip.copy(decodedStart = text.length)
+            for (c in ip.decodedStart until ip.decodedStart + PLACEHOLDER.length) map += s.map[c]
+            text.append(PLACEHOLDER)
+        } else {
+            for (inner in j.interpolations) interpolations += inner.copy(decodedStart = inner.decodedStart + text.length)
+            for (c in j.text.indices) map += j.map[c]
+            text.append(j.text)
+        }
+        cut = ip.decodedStart + PLACEHOLDER.length
+    }
+    for (c in cut..s.text.length) map += s.map[c]
+    text.append(s.text, cut, s.text.length)
+    val inner = joined.values.filterNotNull()
+    return s.copy(
+        text = text.toString(),
+        map = map.toIntArray(),
+        interpolations = interpolations,
+        nested = s.nested.filter { n -> inner.none { n.start in it.start until it.end } } + inner.flatMap { it.nested },
+        literals = (s.literals.ifEmpty { listOf(s) }) + inner.flatMap { it.literals },
+    )
+}
+
+/** What `joinToString` writes between two values where no separator is given. */
+private const val DEFAULT_SEPARATOR = ", "
 
 /** What a value handed to `interpolate` is, as far as the text shows: what core's `admits` decides by. */
 internal enum class ArgKind { STRING, NUMBER, UNSIGNED, BOOLEAN, NULL, CHAR, TRUSTED, MARKUP }

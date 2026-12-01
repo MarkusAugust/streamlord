@@ -471,11 +471,11 @@ public fun templatePlaceholders(
     value: String,
     engine: TemplateEngine? = null,
 ): List<IntRange> {
-    val quotes = QuoteScan(value)
+    // Read only where a `${'$'}{` stands, to tell a JavaScript template's from the engine's.
+    val quotes by lazy(LazyThreadSafetyMode.NONE) { QuoteScan(value) }
     val out = ArrayList<IntRange>()
     for (m in TEMPLATE_SYNTAX.findAll(value)) {
-        var s = m.range.first
-        while (s < m.range.last && (value[s].isWhitespace() || value[s] == '>')) s++
+        val s = m.range.first
         if (out.lastOrNull()?.let { s <= it.last } == true) continue
         if (engine?.writesDollarBraces != true && value.startsWith("\${", s) && quotes.at(s) == '`') continue
         out += s until placeholderEnd(value, s)
@@ -523,7 +523,7 @@ private val DIGITS = regex("""\d+""")
  * Split an attribute name such as `data-on:click__debounce.500ms` into coloured parts; null when it
  * is not a Datastar attribute. The prefix is matched in any case, as the browser lowercases a name.
  */
-public fun tokenizeAttributeName(
+internal fun tokenizeAttributeName(
     name: String,
     prefix: String,
 ): List<NameToken>? {

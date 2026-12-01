@@ -93,7 +93,7 @@ class AnalyzerTest {
                         "ftl" to TemplateEngine.FREEMARKER,
                         "vm" to TemplateEngine.VELOCITY,
                     )[file?.substringAfterLast('.')]
-                mapOf("codes" to analyzer.analyzeHtml(Source(text, SourceLanguage.HTML, engine = engine)).map { it.code })
+                mapOf("codes" to analyzer.analyzeHtml(Source(text, SourceLanguage.HTML, engine = engine)).map { it.code.id })
             }
 
             else -> {
@@ -136,7 +136,7 @@ class AnalyzerTest {
         val html = "<div data-star-on:click=\"x()\"></div>"
         val kotlin = "fun f() = \"\"\"<p data-star-text=\"1\"></p>\"\"\""
 
-        fun message(issues: List<Issue>) = issues.single { it.code == "prefix-mismatch" }.message
+        fun message(issues: List<Issue>) = issues.single { it.code == IssueCode.PREFIX_MISMATCH }.message
 
         assertEquals("$said the Streamlord attribute prefix setting.", message(analyzer.analyzeHtml(html)))
         assertEquals("$said the Streamlord attribute prefix setting.", message(analyzer.analyzeKotlin(kotlin)))
@@ -150,16 +150,17 @@ class AnalyzerTest {
         )
     }
 
-    /** The reference describes data-nonce on its security page, not among the attributes, where no anchor has it. */
+    /** Streamlord's documentation is read at its own domain, and an issue never links to the host behind it. */
     @Test
-    fun `an issue on data-nonce links to the security page of the reference`() {
-        val links =
-            analyzer.analyzeHtml("<html data-nonce=\"\"></html><div data-nonce=\"x\"></div>").map { it.link } +
-                analyzer.analyzeKotlin("fun FlowContent.v() = html { dataNonce(\"\") }").map { it.link }
-        assertEquals(listOf(securityCsp, securityCsp, securityCsp), links)
+    fun `an issue links to its entry in the editor messages at Streamlord's own domain`() {
+        val issues =
+            analyzer.analyzeHtml("<html data-nonce=\"\"></html><div data-nonce=\"x\"></div>") +
+                analyzer.analyzeKotlin("fun f(name: String) = \"<p title=\\\"\$name\\\">x</p>\"")
+        assertEquals(
+            listOf("missing-nonce", "wrong-element", "unescaped-interpolation").map { "https://streamlord.sobernetics.no/messages/#$it" },
+            issues.map { it.link },
+        )
     }
-
-    private val securityCsp = "https://data-star.dev/reference/security#content-security-policy"
 }
 
 class TokensTest {

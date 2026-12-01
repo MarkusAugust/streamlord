@@ -4,20 +4,53 @@ description: "What each release changed, and what it asks of your code."
 ---
 
 [CHANGELOG.md](https://github.com/MarkusAugust/streamlord/blob/master/CHANGELOG.md) in the
-repository is authoritative and complete. This page carries only what changes how you write code,
-with a sentence about what to do.
+repository is authoritative and complete. This page carries what changes how you write code, and
+what to do.
+
+## 0.24.0
+
+**`interpolate` refuses a mark it would lose.** It throws `InterpolationMismatchException` for
+`+name` handed to the placeholder form, `interpolate("<b>%s</b>", +name)`, for a mark held in a
+string, and for a mark of an outer block written in an inner one. Pass the value itself,
+`interpolate("<b>%s</b>", name)`, or mark it in the block it is written in. A value marked in an
+`Html` the placeholder form built throws `UnsafeInterpolationException` anywhere but element text:
+hand it to that placeholder form as its own value, `interpolate("<b title=\"%s\">b</b>", name)`.
+[`interpolate-placeholders`](/messages/#interpolate-placeholders) has the rules.
+
+**Every failure from a value or a client is a `StreamlordException`.** `redirect`,
+`ExecuteScript.redirect`, `interpolate` and `JsonNumber` threw `IllegalArgumentException`, and
+`SignalPatchException` was one. Catch `StreamlordException` instead.
+
+**Signals refuse a number past 2^53 unless a `Double` or `Float`.** Send it as a `String`.
+
+**The DSL refuses a second value for an attribute.** It throws `IllegalStateException`, where it
+replaced the first: `dataSignals("a" to true)` then `dataSignals("b" to true)`. Write both in one
+call, `dataSignals("a" to true, "b" to true)`. The editors warn of the same mistake in HTML as
+[`repeated-attribute`](/messages/#repeated-attribute).
+
+**`analyzeProject` reads HTML and templates too,** so a test over `src/main` can now fail on that
+HTML. Fix it, or hand the test `src/main/kotlin` alone. `signal-never-declared` can now be a hint:
+keep only `Severity.WARNING`. [Check the same in CI](/editors/#check-the-same-in-ci) shows the test.
+
+**A few analysis signatures changed.** `Issue` has no `link` parameter: drop it. `Issue.code` is an
+`IssueCode`: compare with `IssueCode.KOTLIN_INTERPOLATION`. `ProjectIssue.file` is
+`ProjectIssue.path`, a `String`: write `File(it.path)`. A `when` over `SourceLanguage` needs a
+`SETTINGS` branch. An editor answers through `Source.valueAnswer`, not `Source.valueFact`. Rebuild
+code compiled against `CallSite`, `Fix`, `SignalFacts` or `ProjectSignals`. Java callers find
+`failures()` in `ProjectKt`. `attributesIndexes`, `expressionOptions`, `signalNameStrings`,
+`htmlStringAt` and `tokenizeAttributeName` are internal: use `datastarStrings` and `datastarName`.
 
 ## 0.23.0
 
 **A value is written where it stands.** `interpolate { """<a href="${+url}">${+title}</a>""" }`
 marks each value with `+`, and `interpolate` escapes or refuses it by where it landed, as it does
 the value of a `%s`. Nothing you have written changes: the placeholder form stays. The editors' fix
-for a value in an HTML string now writes the block. [Strings](/strings/#values-from-outside) has
+for a value in an HTML string now writes the block. [Strings](/values/#markup-you-built-yourself) has
 the rules.
 
 **A build can ask for every mark.** `failures(strict = true)` also fails on the warnings of a
 value written without its mark. `failures()` is as it was.
-[The analysis](/analysis/#a-test-over-your-own-sources) shows the test.
+[The analysis](/editors/#a-stricter-check) shows the test.
 
 ## 0.22.0
 
@@ -34,8 +67,8 @@ in a `<foreignObject>`, or send shapes with `namespace = ElementNamespace.SVG`, 
 
 **The starter CSP requires Trusted Types.** `CspNonce.starterPolicy`, the default of
 `CspNoncePlugin` and `CspNonceFilter`, allows only Datastar's policy, so other code that writes
-into the DOM as markup or a script, or a library that creates a policy of its own, is refused, and
-so is a patch with an inline `on*` attribute or a `<script src>`. [The policy is yours](/security/#the-policy-is-yours) shows how to set one without.
+markup or a script into the DOM, or creates a policy of its own, is refused, and
+so is a patch with an inline `on*` attribute or a `<script src>`. [The policy is yours](/security/) shows how to set one without.
 
 **`viewTransitionSelector` comes after `useViewTransition`** in `ElementsResponse`,
 `respondElements`, `datastarElements`, `elementsResponse`, `PatchElements.remove` and
@@ -150,11 +183,11 @@ wrap the whole URL you chose, or put the host in the literal. Nor does a `Truste
 attribute name: the values beside it are judged where its text puts them, so a value after
 `<%s>` with `Trusted("script")`, or in `%s="%s"` with `Trusted("onclick")`, throws. Write such
 names in the literal, or wrap the whole of what you chose.
-[Strings](/strings/#values-from-outside) says why.
+[Strings](/values/#where-escaping-is-not-enough) says why.
 
 **The editors judge every Kotlin value in an HTML string.** `${...}`, values joined with `+`
 and `$$` literals are judged as `$name` was, by where they land, under two new codes,
-`unescaped-interpolation` and `unsafe-interpolation`; [Strings](/strings/#this-is-the-editors-rule-at-run-time)
+`unescaped-interpolation` and `unsafe-interpolation`; [Strings](/values/#where-escaping-is-not-enough)
 has the table. A check from a test that filtered on `kotlin-interpolation` to catch values in HTML
 should filter on the new codes. Code that calls streamlord-analysis needs recompiling:
 `AnalyzeOptions`, `KotlinString` and `Fix` have new JVM constructors, `Fix` is no longer a data class,
@@ -173,7 +206,7 @@ most pages the camelCase name is the one the browser already read. In `signal`, 
 expression helpers a hyphen in a key you quote is fine, `signal("form['first-name']")`. One the
 client reads as a minus or as part of a signal, `signal("items[\$i-1]")`, throws, and the exception
 says to write the subtraction in the expression: `"\$items[\$i - 1]"`. The editors flag each such
-call before it runs, and [Casing](/casing/) has the rule.
+call before it runs, and [Casing](/signals/#names) has the rule.
 
 **A key with a hyphen inside a value is written as it stands.** `"user" to mapOf("first-name" to
 "")` declares `$user['first-name']`, where 0.14.0 declared `$user.firstName`. Read it with
@@ -189,7 +222,7 @@ only change it. Source that passes one no longer compiles; delete the argument. 
 reads signals gets an empty object, as it would from a browser, where it got none. Pass `signals =
 """{"count":3}"""` to send others. Its JVM signature changed, and so did that of the key form of
 `dataAnimate` and the constructors of `SignalFacts` and `SignalDriftReport`, so recompile code
-built against 0.14. A [drift test](/analysis/#signals-the-pages-never-declare) of pages that
+built against 0.14. A [drift test](/editors/#signals-no-page-declares) of pages that
 declare their signals with `toJsonValue` of a class the analysis cannot read passes with every name
 declared; `SignalDriftReport.declaredByCodec` says when that happened.
 
@@ -199,7 +232,7 @@ Latin-1.
 
 **Raise what your build pins, if a scanner reports it.** On Spring Boot, Jackson to 3.1.8 and
 2.21.8 for CVE-2026-110879, since Boot's dependency management wins over the codec's version. On
-Ktor 3.0's Tomcat or Jetty engine, Tomcat to 10.1.61 and Jetty to 11.0.26. [Install](/install/) has
+Ktor 3.0's Tomcat or Jetty engine, Tomcat to 10.1.61 and Jetty to 11.0.26. [Install](/install/#later-if-you-need-it) has
 the lines for Maven and Gradle.
 
 ## 0.14.0
@@ -209,7 +242,7 @@ Spring Boot's printing off because a stream test failed now and then with
 `ConcurrentModificationException`, the header that caused it is now set before the controller
 returns. Two causes remain, and keep the setting needed where they apply: a test that sends
 `Accept-Encoding: gzip` to a stream with `compress = true`, and Spring Security writing its
-headers when the response commits. [Testing](/testing/#a-header-set-while-the-stream-runs) says
+headers when the response commits. [Testing](/testing/) says
 what to do about each.
 
 ## 0.13.0
@@ -242,7 +275,7 @@ and no longer compiles. Write `datastarStream(streamlord, request, authorisation
 `block = …`. Java source written against 0.12 no longer compiles either: the new parameters take
 a `kotlin.time.Duration`, which Java can only pass as `null`, and a `null` heartbeat means none
 at all. Binaries compiled against 0.12 still link.
-[Spring WebMVC](/spring-webmvc/#streams-that-stay-open) shows `timeout` and `executor`.
+[Spring WebMVC](/spring/#keep-a-stream-open) shows `timeout` and `executor`.
 
 **Signals in a body must be sent as `application/json`.** Datastar's client always does, so pages
 change nothing. A client of your own that posts signals without that `Content-Type` now gets
@@ -268,7 +301,7 @@ name, or as none, now throw where you write them:
   custom property with capitals in `dataStyle` are refused. A class from a library, such as
   `MuiButton-root`, goes in the object form: `dataClass("{'MuiButton-root': ...}")`.
 
-[Casing](/casing/) has the rule the names now follow.
+[Casing](/signals/#names) has the rule the names now follow.
 
 **Durations, retries and ids the browser cannot honour throw.** A modifier duration that is
 negative or over `Int.MAX_VALUE` milliseconds, a flag such as `debounceLeading` without its
@@ -303,7 +336,7 @@ it, made once, so that mapper keeps its own rules; a mapper of a subclass that d
 **`Jackson2SignalsCodec` refuses a `null` inside a Kotlin parameter's `List<Int>`.** A page that
 sends one gets a `400`; declare the element `List<Int?>` if it may. A mapper set to skip such a
 `null` with `setDefaultSetterInfo` no longer does for these parameters: put
-`@JsonSetter(contentNulls = Nulls.SKIP)` on the parameter instead. [Signals](/signals/#where-the-codecs-differ)
+`@JsonSetter(contentNulls = Nulls.SKIP)` on the parameter instead. [Signals](/signals/#with-a-codec)
 lists where each codec refuses a `null`.
 
 **`requireNamedSerializers = true` wants a container named whole.** A `List<Signals>` that went
@@ -316,7 +349,7 @@ shows it.
 before it threw go out first. Tomcat and Jetty ended such a stream as if it had finished, and now
 cut it as CIO and Netty do. On Ktor's servlet engine, Streamlord throws a stream's failure only
 once the engine's response writer has finished. Catch inside the block what the page should show;
-[Ktor](/ktor/#when-the-block-fails) says which engines are cut and shows how to end a
+[Ktor](/ktor/#when-something-fails) says which engines are cut and shows how to end a
 `respondBytesWriter` of your own.
 
 **`StreamlordExceptionHandler` takes the exception in its handlers.** Only if you call
@@ -369,7 +402,7 @@ release was compiled against. Upgrade to this release. If you cannot yet, put
 **Take the `Streamlord` bean through the constructor on Spring.** The samples used to take it as
 a parameter of the handler method, where Spring builds a new default instance instead of
 injecting yours. If you copied them, your codec and `guardElements` are being ignored. See
-[Spring WebMVC](/spring-webmvc/).
+[Spring WebMVC](/spring/).
 
 **A refused stream stays refused.** A handler that caught the refusal of a `StreamAuthorisation`
 and carried on used to keep writing. Every write after a refusal is now refused again. Nothing
@@ -378,12 +411,12 @@ to change in your code.
 **Return `asDatastarResponse()` from a WebFlux controller.** The bare flow from
 `asServerSentEvents()` went out without `Cache-Control: no-cache` and `X-Accel-Buffering: no`,
 because a `Flow` cannot carry headers. The new function returns it in a `ResponseEntity` that
-does. See [Spring WebFlux](/spring-webflux/).
+does. See [Spring WebFlux](/spring/#webflux).
 
 **`interpolate` refuses more.** A value in `onclick` or another event handler, in `srcdoc`, a
 string in `style`, and a `javascript:` URL at the start of `href` or `src` now throw
 `UnsafeInterpolationException`. If one of yours throws, the value was reaching something the
-browser runs; wrap it in `Trusted` only if you wrote it yourself. See [Strings](/strings/).
+browser runs; wrap it in `Trusted` only if you wrote it yourself. See [Strings](/values/#where-escaping-is-not-enough).
 
 **Map a body that will not parse to `400`.** `JsonParseException` and `SignalsCodecException`
 are a `500` until you do. See [Security](/security/).
@@ -427,7 +460,7 @@ and the check is ordinary Kotlin that never reaches the browser. See [Operations
 
 **`signalDrift` now reports what it saw.** It returns a `SignalDriftReport`; assert that
 `report.read` is not empty as well as that `report.issues` is, because a check that matched
-nothing looks exactly like a project in order. See [The analysis](/analysis/).
+nothing looks exactly like a project in order. See [The analysis](/editors/#check-the-same-in-ci).
 
 **`KotlinxSignalsCodec(strict = ...)` is now `requireNamedSerializers`.** Same behaviour, a name
 that says what it does. Refusing unknown signals was never this flag; that is `ignoreUnknownKeys`
@@ -442,7 +475,7 @@ it. The KDoc used to suggest otherwise. See [Security](/security/).
 **A signal your handler reads that no page declares is now findable.** `signalDrift` in
 `streamlord-analysis` takes your whole project, compares the signals handlers read against the
 signals markup declares, and reports the ones that will always be a default. It is a test you
-write once; see [The analysis](/analysis/). Signal classes written `public data class` also contribute
+write once; see [The analysis](/editors/#check-the-same-in-ci). Signal classes written `public data class` also contribute
 to completion again, which an over-strict pattern had excluded.
 
 ## 0.5.0
@@ -451,7 +484,7 @@ to completion again, which an over-strict pattern had excluded.
 placeholders you leave and decides what to do with each value by where it landed. Text and ordinary
 attributes are escaped; a `data-*` attribute Datastar reads, a tag or attribute name, an unquoted
 value and a script body are refused, because escaping cannot save those. `Trusted(...)` waives it
-for markup you rendered yourself. See [Strings](/strings/).
+for markup you rendered yourself. See [Strings](/values/#where-escaping-is-not-enough).
 
 ## 0.4.0
 
@@ -478,7 +511,7 @@ release it carries the API reference generated from the KDoc.
 **A hyphen after a signal is part of the name.** Datastar 1.0.4 reads `$foo-bar` as the signal
 `foo-bar`, and `$count-1` as the signal `count-1`, not as subtraction. Only `$a-$b` subtracts.
 The editors now say so, and offer both fixes: a camelCase signal name, or the subtraction written
-with spaces. See [Casing](/casing/).
+with spaces. See [Casing](/signals/#names).
 
 ## 0.3.0
 
@@ -501,13 +534,13 @@ so `data-signals="{count: 0}"` is no longer flagged as a syntax error.
 on with `Streamlord(guardElements = true)`, or `install(StreamlordPlugin) { guardElements = true }`
 on Ktor, and every element patch leaving that instance is walked: an expression an eaten Kotlin
 template left behind throws with the attribute named, and a `data-*` name one letter from a real
-one throws `MistypedAttributeException`. Off by default. See [Strings](/strings/).
+one throws `MistypedAttributeException`. Off by default. See [Strings](/values/#the-guard).
 
 ## 0.1.1
 
 **`ExpressionGuard`.** Every expression helper in the DSL refuses, at render time, text with the
 shape a Kotlin string template leaves behind when it eats a signal. The message names the helpers
-and the `$$"..."` literal. See [The $ trap](/dollar-trap/).
+and the `$$"..."` literal. See [The $ trap](/values/#the-dollar-trap).
 
 ## 0.1.0
 

@@ -123,6 +123,13 @@ class NeverThrowsTest {
             for (at in 0..src.length step 5) rewriteAt(sites, at)?.apply(src)
             analyzer.signalReferences(opts.copy(text = src))
         }
+        for (opts in OPTIONS) {
+            for (s in analyzer.datastarStrings(opts.copy(text = src))) {
+                s.parts
+                s.tokens
+                (s as? DatastarString.Expression)?.prose
+            }
+        }
         analyzer.attributesIndexes(src)
         for (at in 0..src.length step 5) analyzer.htmlStringAt(src, at)
         collectSignals(Source(src, SourceLanguage.KOTLIN))
@@ -136,7 +143,7 @@ class NeverThrowsTest {
     @Test
     fun `a helper whose name is given by name and is no literal is left alone`() {
         val src = "fun f() = div { dataAttr(name = \"tab-index\".uppercase(), expression = \"0\") }"
-        assertEquals(emptyList(), analyzer.analyzeKotlin(src).filter { it.code == "attribute-case" })
+        assertEquals(emptyList(), analyzer.analyzeKotlin(src).filter { it.code == IssueCode.ATTRIBUTE_NAME_CASE })
     }
 
     @Test
@@ -149,14 +156,29 @@ class NeverThrowsTest {
         val OPTIONS =
             listOf(
                 Source("", SourceLanguage.KOTLIN),
-                Source("", SourceLanguage.KOTLIN, modules = Modules.known(true, true), valueFact = { _, _ -> ValueFact.STRING }),
-                Source("", SourceLanguage.KOTLIN, modules = Modules.known(true, false), valueFact = { start, _ ->
-                    ValueFact.entries[
-                        start %
-                            ValueFact.entries.size,
-                    ]
+                Source("", SourceLanguage.KOTLIN, modules = Modules.known(true, true), valueAnswer = {
+                    _,
+                    _,
+                    ->
+                    answerGiving(ValueFact.STRING)
+                }),
+                Source("", SourceLanguage.KOTLIN, modules = Modules.known(true, true), valueAnswer = { start, _ ->
+                    answerGiving(
+                        ValueFact.entries[
+                            start %
+                                ValueFact.entries.size,
+                        ],
+                    )
                 }),
                 Source("", SourceLanguage.KOTLIN, modules = Modules.known(false, false)),
+                // An editor that names a declaration of every value: in the file, past its end, and half a one of another file.
+                Source("", SourceLanguage.KOTLIN, modules = Modules.known(true, true), valueAnswer = { start, end ->
+                    when (start % 3) {
+                        0 -> ValueAnswer("kotlin.String", declaredAt = start / 2)
+                        1 -> ValueAnswer("kotlin.String", declaredAt = end * 3)
+                        else -> ValueAnswer(null, declaration = "package p\n\nfun f(q: String): String {\n    return \"<b>\" + q")
+                    }
+                }),
             )
     }
 }

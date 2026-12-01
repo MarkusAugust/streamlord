@@ -1,5 +1,5 @@
 {"what":"file","language":"html"}
-{"what":"diagnostic","code":"unknown-action","link":"https://data-star.dev/reference/actions","message":"Unknown action @GET. Did you mean @get?","range":"1:36-1:40","severity":"Warning","source":"streamlord"}
+{"what":"diagnostic","code":"unknown-action","link":"https://streamlord.sobernetics.no/messages/#unknown-action","message":"Unknown action @GET. Did you mean @get?","range":"1:36-1:40","severity":"Warning","source":"streamlord"}
 {"what":"action","at":"1:1-2:1","n":0,"after":"<button class=\"btn\" data-on:click=\"@get('/x')\">go</button>\n","edits":[{"file":"drawn/html/unknown-action-2.html","range":"1:36-1:40","text":"@get"}],"kind":"quickfix","preferred":true,"title":"Change to @get"}
 {"what":"action","at":"1:36-1:40","n":0,"after":"<button class=\"btn\" data-on:click=\"@get('/x')\">go</button>\n","edits":[{"file":"drawn/html/unknown-action-2.html","range":"1:36-1:40","text":"@get"}],"kind":"quickfix","preferred":true,"title":"Change to @get"}
 {"what":"hover","at":"1:2-1:8","answers":[{"contents":[{"value":"600c68a0ae85"}],"range":"1:2-1:8"}]}

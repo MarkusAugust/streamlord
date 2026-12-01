@@ -18,6 +18,7 @@ import io.github.markusaugust.streamlord.core.json.JsonParser
 import io.github.markusaugust.streamlord.core.json.JsonString
 import io.github.markusaugust.streamlord.core.json.JsonValue
 import io.github.markusaugust.streamlord.core.json.JsonWriter
+import io.github.markusaugust.streamlord.core.json.SignalPatchException
 import io.github.markusaugust.streamlord.core.json.mergePatchAsClient
 import io.github.markusaugust.streamlord.core.json.toBigDecimalOrNull
 import io.github.markusaugust.streamlord.core.protocol.DatastarProtocol
@@ -88,7 +89,7 @@ public class DatastarEvents(
     ): JsonObject =
         try {
             mergePatchAsClient(target, patch, ifMissing)
-        } catch (e: IllegalArgumentException) {
+        } catch (e: SignalPatchException) {
             throw AssertionError(e.message)
         }
 

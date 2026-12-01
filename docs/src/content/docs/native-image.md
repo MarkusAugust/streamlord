@@ -1,20 +1,12 @@
 ---
-title: "Native image"
-description: "Streamlord in a GraalVM native image: the build file, the serializers, the resources and the container, in the order you need them."
+title: "Build a native image"
+description: "Streamlord in a GraalVM native image: the build file, the serializers, the resources and the container."
 ---
 
 > *I carry what I need and leave the rest at the gate.*
 
-Streamlord's core has no reflection in it, so most of the SDK goes into a native image untouched.
-Three things need your attention: the serializers your codec would otherwise look up, the resources
-you read by name, and the flags your server framework wants. This documentation's own search
-service is built exactly this way, with no hand-written reflection metadata at all.
-
-One part of the SDK uses reflection, on purpose: on Ktor's Tomcat and Jetty engines, Streamlord
-cuts the connection under a stream whose block threw, by reaching into the engine, since Ktor has
-no API for it ([Ktor](/ktor/)). In a native image without metadata for those engines' fields it
-does nothing, and the stream ends as the engine ends it. CIO and Netty, which a native image
-usually runs on, cut the connection themselves and need none of it.
+Streamlord's core uses no reflection, so it goes into a GraalVM native image unchanged. Four things
+need attention.
 
 ## 1. The build file
 
@@ -31,63 +23,38 @@ graalvmNative {
             imageName.set("my-service")
             mainClass.set("com.example.MainKt")
 
-            fallback.set(false)
-            sharedLibrary.set(false)
+            fallback.set(false) // fail, not a quiet JVM image
+            sharedLibrary.set(false) // an executable, even under java-library
 
             buildArgs.addAll(
                 "--initialize-at-build-time=io.ktor,kotlin",
-                "--initialize-at-build-time=org.slf4j.LoggerFactory",
-                "--initialize-at-build-time=org.slf4j.helpers.Reporter",
+                "--initialize-at-build-time=org.slf4j",
                 "--initialize-at-build-time=kotlinx.io",
-                "--initialize-at-build-time=kotlinx.serialization.json.Json",
-                "--initialize-at-build-time=kotlinx.serialization.json.JsonImpl",
-                "--initialize-at-build-time=kotlinx.serialization.json.ClassDiscriminatorMode",
-                "--initialize-at-build-time=kotlinx.serialization.modules.SerializersModuleKt",
                 "-H:+UnlockExperimentalVMOptions",
                 "-H:+InstallExitHandlers",
                 "-H:+ReportUnsupportedElementsAtRuntime",
                 "-H:+ReportExceptionStackTraces",
                 "--initialize-at-run-time=io.ktor.utils.io.jvm.javaio.ReadingKt",
+                "--initialize-at-run-time=io.ktor.server.cio.PipelineKt",
             )
         }
     }
 }
 ```
 
-`fallback.set(false)` so a build that cannot be native fails instead of quietly producing a JVM
-image with none of the startup you are doing this for. `sharedLibrary.set(false)` is the default
-with the two plugins above and is written out because it stops being the default the day the
-build also applies `java-library`: the plugin then passes `--shared` and hands you a `.so` with a
-C header beside it.
-
-The list of build arguments is Ktor's, from
-[ktor-samples/graalvm](https://github.com/ktorio/ktor-samples/tree/main/graalvm), and this is it
-whole, with two lines of our own. The first is `-H:+UnlockExperimentalVMOptions`, because the
-three `-H:+` options after it are experimental and GraalVM is about to refuse them without it.
-The second is `--initialize-at-run-time=io.ktor.utils.io.jvm.javaio.ReadingKt`, because Ktor
-3.6.1 reads `Dispatchers.IO` as that class is initialized: with `io.ktor` initialized at build
-time, the build then fails on some twenty `kotlinx.coroutines` classes "unintentionally
-initialized at build time". Ktor's default response transform refers to that class, so a Ktor
-3.6.1 server needs the line whatever it serves; the sample, on Ktor 3.6.1 as well, has no such
-line yet. The list is also, in this order, every build argument the service behind this site
-uses, bar the container flag that step 4 adds on Linux. Take it whole rather than adding entries
-one at a time against a theory of what an error means: three attempts here were spent doing that,
-and each theory was wrong.
-
-If the build still fails on `kotlinx.coroutines` classes initialized at build time, ask
-native-image why rather than guessing. Add
-`--trace-class-initialization=kotlinx.coroutines.Dispatchers`, as the error message suggests: the
-trace ends in the `io.ktor` class whose static initializer reached `Dispatchers`, and that class
-goes in an `--initialize-at-run-time` line of its own. `respondOutputStream` and
-`respondTextWriter`, which this service does not call, lead to one such class in Ktor's
-`BlockingBridgeKt`.
-
-Two deliberate differences from the sample. Add `ch.qos.logback` back with the logging backend if
-you use one. And where the sample names `kotlinx.io.bytestring.ByteString` and
-`kotlinx.io.SegmentPool`, this names the `kotlinx.io` package, which covers those two and the
-further classes Ktor reaches through the filesystem.
+The build arguments are Ktor's sample,
+[ktor-samples/graalvm](https://github.com/ktorio/ktor-samples/tree/main/graalvm), less its
+`kotlinx.serialization` lines and, until you use logback, its logback line (with a `logback.xml`,
+also name `org.xml.sax`). They add `kotlinx.io`, the unlock for `-H:`, run-time lines for Ktor 3.6.1
+and CIO on GraalVM 25. GraalVM for JDK 22 and newer keep only named classes' objects, hence
+`org.slf4j` whole. If `kotlinx.coroutines` classes are "unintentionally initialized at build time",
+run with `--trace-class-initialization=kotlinx.coroutines.Dispatchers` and start the `io.ktor` class
+it names at run time, as `io.ktor.http.content.BlockingBridgeKt` for `respondOutputStream`.
 
 ## 2. Name your serializers
+
+A native image cannot find a serializer by reading a class at run time, so name one per class you
+read signals into:
 
 ```kotlin sample=ktor-application
 install(StreamlordPlugin) {
@@ -97,17 +64,8 @@ install(StreamlordPlugin) {
 }
 ```
 
-One entry per class you read signals into. `SearchSignals.serializer()` is generated by the
-kotlinx.serialization compiler plugin and resolved where you write it, so the image can see it in
-the bytecode.
-
-The same table serves the other direction. A page that declares its signals from the class,
-`dataSignals(codec.toJsonValue(SearchSignals()))` (see [Signals](/signals/#declaring-them-from-the-class)), encodes through the
-serializer named here, so it needs no entry of its own. The service behind this site renders its
-CSP page that way, and the image is called for that page before it ships.
-
-Add `requireNamedSerializers = true` beside them, and a type you forgot fails on the JVM (in a test, with the name
-of the class) instead of in the image on the first request that carries it:
+Add `requireNamedSerializers = true`, and a class you forgot fails by name in your tests, not in
+production:
 
 ```kotlin sample=none
 KotlinxSignalsCodec(
@@ -116,35 +74,20 @@ KotlinxSignalsCodec(
 )
 ```
 
-It asks only for what an image cannot resolve by itself: your own classes, and containers holding
-them. A container is named whole, because kotlinx.serialization looks up `List<SearchSignals>` by
-reading the class of what it holds, which is the reflection an image cannot do; naming
-`SearchSignals` alone does not cover it:
+A list is named whole:
 
 ```kotlin sample=none
 typeOf<List<SearchSignals>>() to ListSerializer(SearchSignals.serializer())
 ```
 
-`String`, `Int`, `List<String>` and the rest are answered from a table inside
-kotlinx.serialization that ships in the bytecode like any other code, so `requireNamedSerializers`
-lets them through.
-
-It is worth turning on the day you add the second signals class, because the failure it prevents is
-a silent one. Leave it out and the codec falls back to asking kotlinx.serialization to find the
-serializer by reading the class, which native-image cannot see. The build is green, the service
-starts, the health check answers, and the first read fails:
-
-```text
-Unresolved class: class SearchSignals (kind = CLASS)
-```
-
-With Jackson the same applies and there is no equivalent shortcut: register your signals classes
-for reflection, or let Spring's AOT processing do it. See [Spring WebMVC](/spring-webmvc/).
+With Jackson, register each signals class for reflection, for example with
+`@RegisterReflectionForBinding(SearchSignals::class)`. Spring's AOT processing does not see a class
+you read with `readSignals`.
 
 ## 3. Resources you read by name
 
-Anything loaded through `getResourceAsStream` is invisible to the image, because the file name is
-a string and nothing in the bytecode mentions it. Name it:
+A file you load with `getResourceAsStream` is left out, because only a string names
+it. List it in `src/main/resources/META-INF/native-image/resource-config.json`:
 
 ```json
 {
@@ -156,18 +99,10 @@ a string and nothing in the bytecode mentions it. Name it:
 }
 ```
 
-Put that in `src/main/resources/META-INF/native-image/resource-config.json` and the plugin picks it
-up. Skip it and the image ships without the file, starts cleanly, and finds nothing.
-
-The service behind this site reads one such file, its search index, and names it as above.
-`streamlord-analysis`, which it runs in its `/judge` route, needs no entry: its catalog is
-compiled into it as a string, not read from the jar by name.
-
 ## 4. The container
 
-A native image links glibc and zlib dynamically by default. A distroless base image promises
-glibc and no more: `gcr.io/distroless/base-debian12` has no zlib, and `base-debian13` has it
-today. Link zlib in, so the binary needs nothing the base may drop:
+Link zlib into the binary, so it needs nothing from the base image but glibc. Without it, it exits
+on `base-debian12` with `libz.so.1: cannot open shared object file`:
 
 ```kotlin sample=none
 // GraalVM for JDK 21
@@ -177,7 +112,7 @@ buildArgs.add("-H:+StaticExecutableWithDynamicLibC")
 buildArgs.add("--static-nolibc")
 ```
 
-Everything the image needs is then linked in except glibc, which the base image provides.
+Check the flag for your GraalVM; then the image runs on distroless:
 
 ```dockerfile
 FROM gcr.io/distroless/base-debian13:nonroot
@@ -187,14 +122,10 @@ USER nonroot
 ENTRYPOINT ["/app/my-service"]
 ```
 
-Check the flag name against the documentation for the GraalVM in your toolchain, not the version at
-`/latest`. Pass the wrong one and the compiler tells you plainly; pass none and nothing tells you
-until the container exits with `libz.so.1: cannot open shared object file`.
+## Check it before you ship it
 
-## 5. Check it before you ship it
-
-Every failure above happens after the build succeeds. A native image that is wrong builds, pushes
-and deploys green, and then fails at startup or on the first request. So start it and call it:
+A broken native image builds and deploys green and fails on its first request, so start and call it
+in your pipeline before you push:
 
 ```bash
 docker build -t my-service .
@@ -205,5 +136,5 @@ curl -fsS -H 'Accept: text/event-stream' \
 docker rm -f check
 ```
 
-Those five lines belong in your pipeline, before the push. A health check alone is not enough: it
-answers before a single signal has been read, which is precisely the part that breaks.
+Call a route that reads signals, as the last line does: a health check alone never reads a signal,
+the part that breaks.

@@ -71,23 +71,31 @@ graalvmNative {
              * ch.qos.logback is in the sample and not here, because this service has no logging
              * backend. Add it with the dependency, not before.
              *
+             * GraalVM for JDK 22 and newer allow an object in the image heap only when its class
+             * is named for build-time initialization (the strict image heap, GR-48612 in GraalVM's
+             * changelog), where 21 let the classes it reached ride along. The lines below that
+             * say what 25 asked for are why. The list builds on 21 and on 25.
+             *
              * checkDocBuildArgs, below, holds the native-image page to this list.
              */
             buildArgs.addAll(
                 "--initialize-at-build-time=io.ktor,kotlin",
-                "--initialize-at-build-time=org.slf4j.LoggerFactory",
-                "--initialize-at-build-time=org.slf4j.helpers.Reporter",
+                // The sample names LoggerFactory and Reporter. Their static fields hold slf4j's
+                // fallback providers and Reporter's TargetChoice, which 25 asks for one by one, so
+                // the package, as io.ktor and kotlin are named.
+                "--initialize-at-build-time=org.slf4j",
                 // The sample names two classes here; this build also reaches
                 // kotlinx.io.files.PathsJvmKt and FileSystemJvmKt, which arrive with Ktor
                 // and which nothing in this service uses, since it reads its index from the
                 // classpath, not the filesystem. The package, in the same form the list
                 // already uses for io.ktor and kotlin, rather than a fifth and sixth class.
                 "--initialize-at-build-time=kotlinx.io",
-                "--initialize-at-build-time=kotlinx.serialization.json.Json",
-                "--initialize-at-build-time=kotlinx.serialization.json.JsonImpl",
-                "--initialize-at-build-time=kotlinx.serialization.json.ClassDiscriminatorMode",
-                "--initialize-at-build-time=kotlinx.serialization.modules.SerializersModuleKt",
-                // The -H: options below are experimental, and GraalVM refuses them without this one first.
+                // The sample's four kotlinx.serialization lines are for Ktor's ContentNegotiation,
+                // which keeps a Json in a static field. Nothing here does: Streamlord's codec is
+                // built when the application starts. Named anyway, Json builds its Json.Default
+                // into the image, and 25 then asks for Json$Default and JsonConfiguration too.
+                // The -H: options below are experimental: without this one first, GraalVM 21 and 25 warn
+                // that it will be required in the future.
                 "-H:+UnlockExperimentalVMOptions",
                 "-H:+InstallExitHandlers",
                 "-H:+ReportUnsupportedElementsAtRuntime",
@@ -97,6 +105,10 @@ graalvmNative {
                 // Ktor's default response transform refers to it, so every server reaches it; the
                 // sample, on 3.6.1 as well, has no such line yet.
                 "--initialize-at-run-time=io.ktor.utils.io.jvm.javaio.ReadingKt",
+                // CIO's pipeline keeps a CoroutineName in a static field, which 25 refuses in the
+                // image heap. At run time, as the line above, rather than kotlinx.coroutines
+                // classes at build time.
+                "--initialize-at-run-time=io.ktor.server.cio.PipelineKt",
             )
 
             /*

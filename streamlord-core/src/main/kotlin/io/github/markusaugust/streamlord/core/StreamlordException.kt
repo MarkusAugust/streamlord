@@ -5,8 +5,17 @@ import kotlin.jvm.JvmOverloads
 /**
  * The root of every curse Streamlord may lay upon you.
  *
- * All failures raised by the SDK descend from this exception, so a single `catch`
- * suffices for those who wish to contain the darkness in one place.
+ * Every failure a value or a client brings down descends from this exception, so a single `catch`
+ * suffices for those who wish to contain the darkness in one place: an event that cannot be sent,
+ * signals that cannot be read or written, a value
+ * [interpolate][io.github.markusaugust.streamlord.core.domain.interpolate] cannot place, a signal
+ * patch the client fails on, a stream refused.
+ *
+ * A wrong argument to a constructor or a setting, a mistake in your own setup code, throws
+ * `IllegalArgumentException` instead, as Kotlin's `require` does: a `maxSignalsSize` or a heartbeat
+ * that is not positive, a `heartbeatContext` that carries a `Job`, a `StreamAuthorisation` whose
+ * `every` is not positive, a `minInterval` of `sendLatest` that is negative or infinite, and a
+ * nonce from your own generator that is not a CSP base64-value.
  */
 public open class StreamlordException(
     message: String,

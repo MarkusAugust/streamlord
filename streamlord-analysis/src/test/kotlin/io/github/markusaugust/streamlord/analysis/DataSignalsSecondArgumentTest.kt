@@ -34,6 +34,13 @@ class DataSignalsSecondArgumentTest {
             "\"1\" + expr" to { dataSignals("a-b", "1" + expr) },
             "signal(\"count\")" to { dataSignals("a-b", signal("count")) },
             "not(\"open\")" to { dataSignals("a-b", not("open")) },
+            "signal(\"a\") /* ) */" to {
+                dataSignals(
+                    "a-b",
+                    signal("a"),
+                    // )
+                )
+            },
             "signal(\"a\") + \" + 1\"" to { dataSignals("a-b", signal("a") + " + 1") },
             "true" to { dataSignals("a-b", true) },
             "false" to { dataSignals("a-b", false) },
@@ -83,7 +90,7 @@ class DataSignalsSecondArgumentTest {
             val src =
                 "import io.github.markusaugust.streamlord.html.*\n" +
                     "fun p(mode: String, flag: Boolean, expr: String, n: Int) = div { dataSignals(\"a-b\", $argument) }"
-            val reported = analyzer.analyzeKotlin(src).any { it.code == "signal-name-hyphen" }
+            val reported = analyzer.analyzeKotlin(src).any { it.code == IssueCode.SIGNAL_NAME_HYPHEN }
             assertEquals(read == "expression", reported, argument)
         }
     }

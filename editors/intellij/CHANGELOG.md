@@ -2,6 +2,81 @@
 
 All notable changes to the Streamlord plugin for IntelliJ IDEA are recorded here.
 
+## 0.17.0
+
+- Streamlord 0.24.0's analysis: seven new warnings, two with a fix, the new refusals of
+  `interpolate` shown before the code runs, signal checks that read Jackson classes, and every
+  message linked to its own entry on the Editor messages page.
+
+**Messages and fixes**
+
+- Every message's link opens its entry on the Editor messages page of the documentation,
+  `https://streamlord.sobernetics.no/messages/#unsafe-interpolation` for `unsafe-interpolation`,
+  where it opened a page of Datastar's reference, Streamlord's strings page, or nothing.
+  The link is written at the end of the message, after "See".
+- `trusted-outside-text`, new: `Trusted(x)` around a `String` from outside, such as
+  `name.uppercase()`, is a warning, or a hint where the call's body cannot be seen, with the fix
+  "Drop Trusted around x".
+- `repeated-attribute`, new: a Datastar attribute the element already has, with another value,
+  which the browser drops.
+- New from Datastar 1.0.5: `indicator-shared`, `indicator-invalid-form`, `show-with-hidden`,
+  `unneeded-unsafe-eval` and `selector-without-transition`. `missing-nonce` also flags a `<meta>`
+  policy that blocks every expression, and `missing-id` a `REPLACE` patch without a selector.
+- A mark `interpolate` would lose is an error before the code runs: one handed to the placeholder
+  form or held in a string, with the `+` taken away as its fix, and one of an outer block in an
+  inner block, with the value marked in the inner block as its fix.
+- `unknown-signal` and `signal-never-declared` say a signal may come from pages outside the project,
+  and name the inspection Streamlord | Unknown signals. `signal-never-declared` is a hint, once a
+  file, where the check cannot read every name a page may declare.
+- No fix wraps a value in `Trusted(...)` any more: "Mark … as markup" is gone. A fix of markup in a
+  Kotlin literal escapes the quotes it writes, and the fix that marks a value joined with `+` or in
+  a list writes `+name`.
+- `one-value` is listed under "Datastar expression", as in VS Code.
+
+**Kotlin values in HTML**
+
+- The plugin reads how a value is built as the analysis does for VS Code, and asks the IDE only for
+  types, constants and declarations. A `val` or function of another file is read with that file's
+  imports, and a value after a null check has the checked type.
+- A mark is followed wherever Kotlin keeps it, through a `val`, `?:`, `let`, a list or
+  `joinToString()`, and judged where it lands. `interpolate` and `Trusted` are read under an
+  alias, and `${+row(name)}` of a function that gives markup as a `String` is a warning.
+- Fewer wrong hints and warnings: none for the `.text` of a block that gives literals, an `Html`
+  beside `?:` or a collection of `Html` such as a `HashSet<Html>`; a `?.` in a comment no longer
+  keeps the rewrite fix from coming first.
+- A `List<Trusted?>` is no markup. A collection of another library, `PersistentList<Html>`, is
+  judged by the `String` `joinToString` gives, and is a warning.
+- Kotlin is read as its parser reads it in many more shapes: annotations, type brackets,
+  parameters, comments and line ends no longer hide what follows, and `@Language("HTML")` reaches
+  as far as the Kotlin plugin injects it. Long or unfinished files no longer stop the analysis or
+  slow it down.
+
+**Signals**
+
+- A class without `@Serializable` is read as Jackson writes it, where it turned the signal checks
+  off for the whole project. An expression with template syntax in it, `$cuont + {{ x }}`, is read
+  around that syntax.
+
+**Highlighting**
+
+- The plugin asks the Kotlin plugin which strings it injects into, and colours HTML in the others
+  where the analysis reads it: `listOf("<li>a</li>")`, a literal of `interpolate { }` that writes a
+  tag or marks a value, and the argument of `Trusted(...)` that writes a tag. A mark on another
+  function's parameter
+  no longer turns colours off after it.
+- `attributes["data-bind"] = "name"` is coloured as a signal's name, `dataBind("usrnm")` is no
+  longer spell checked, and a filter, `data-persist="{include: /^a/}"`, is read as an object
+  literal.
+
+**Stream Inspector and files**
+
+- The Stream Inspector looks the same at every zoom, where text was three times its size at 175 %,
+  and nothing is cut or drawn over in a narrow panel. A data line's name, a saved request's name
+  and a route's path are shown as text, and "Open in Stream Inspector" is offered under a comment
+  that ends in a full stop.
+- A project under a folder named `build`, `out`, `dist` or `target` is read, and hidden folders are
+  left out, as in VS Code.
+
 ## 0.16.0
 
 - A Kotlin value is written into an HTML string where it stands and marked with `+` in the block of
@@ -621,21 +696,21 @@ All notable changes to the Streamlord plugin for IntelliJ IDEA are recorded here
 
 - Stream Inspector: `{{baseUrl}}` follows the server you started from a run configuration. The
   inspector reads the line the server logs as it starts, Spring Boot's
-  `Tomcat started on port 9102 (http) with context path '/'` or Ktor's `Responding at …`, so
+  `Tomcat started on port 9090 (http) with context path '/'` or Ktor's `Responding at …`, so
   the port and context path are right wherever they were set. `.streamlord/env.json` still comes
   first, and the default only when nothing runs; the Variables box says which it is.
 - Stream Inspector: when the env file's `baseUrl` is refused and a running server said it
   started elsewhere, the error says where and offers **Use … in .streamlord/env.json**, which
   changes that value and nothing else in the file.
 - Stream Inspector: an error response shows the warnings and errors the server logged while
-  answering it, such as Spring's `Required request parameter 'partsnummer' … is not present`,
+  answering it, such as Spring's `Required request parameter 'orderNumber' … is not present`,
   in place of the note that the reason is in the log.
 - Stream Inspector: `localhost` is tried as `::1` when `127.0.0.1` refuses, as curl and the
   browser do. A server listening on the IPv6 loopback alone was reported as not running.
 - Open in Stream Inspector writes the whole URL the handler needs. Each path parameter and each
   required `@RequestParam` becomes a `{{name}}`, and each required `@RequestHeader("X-Id")` a
-  line in the headers, so `@GetMapping("/visning")` with a required `partsnummer` opens as
-  `{{baseUrl}}/api/hent/visning?partsnummer={{partsnummer}}`. The icon names the optional
+  line in the headers, so `@GetMapping("/view")` with a required `orderNumber` opens as
+  `{{baseUrl}}/api/orders/view?orderNumber={{orderNumber}}`. The icon names the optional
   ones it leaves out. The dialog that asked for `{id}` is gone.
 - Stream Inspector: `.streamlord/env.json` holds the values in `params`, so they are kept between
   runs and stay out of the shared `inspector.json`. A param that is not there yet is reported
@@ -645,7 +720,7 @@ All notable changes to the Streamlord plugin for IntelliJ IDEA are recorded here
 - Stream Inspector: an env file that is not valid JSON says where, such as `at line 3, column 1`
   for a comma after the last value.
 - Open in Stream Inspector: a Spring or Ktor mapping without its leading slash, such as
-  `@RequestMapping("api/hent")`, opened as `{{baseUrl}}api/hent/visning`, which the HTTP client
+  `@RequestMapping("api/orders")`, opened as `{{baseUrl}}api/orders/view`, which the HTTP client
   refused as "unsupported URI". The path now always starts with `/`.
 - Stream Inspector: a URL whose host or port cannot be read is refused before sending, with what
   is wrong: `The port in localhost:8080api is not a number. Is a / missing between the port and

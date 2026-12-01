@@ -18,6 +18,7 @@ public class FetchOptions {
     /**
      * Which signals to send. Datastar's default includes everything and excludes `/(^|\.)_/`:
      * every signal except those whose name, at any nesting level, starts with `_` (`_draft`, `user._token`).
+     * A filter with only `include` keeps that `exclude`.
      */
     public var filterSignals: SignalFilter? = null
 
@@ -52,7 +53,12 @@ public class FetchOptions {
     public var retryMaxWait: Duration? = null
     public var retryMaxCount: Int? = null
 
-    /** `'auto'` (default), `'cleanup'` or `'disabled'`. */
+    /**
+     * `'auto'` (default), `'cleanup'` or `'disabled'`. `'auto'` cancels the request still running
+     * with the same method to the same URL as written, from any element, so two widgets that ask one
+     * URL cancel each other, and `?page=2` can land after `?page=3`: send the page as a signal to
+     * keep only the newest. `'cleanup'` also cancels it when the element leaves the page.
+     */
     public var requestCancellation: RequestCancellation? = null
 
     /** [contentType] as an expression, e.g. `${'$'}mode`: the client compares it with `'json'` and `'form'`. */

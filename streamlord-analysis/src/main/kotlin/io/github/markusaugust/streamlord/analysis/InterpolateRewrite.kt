@@ -4,10 +4,10 @@ import io.github.markusaugust.streamlord.core.client.regex
 
 /*
  * The rewrite of an HTML string to a call of `interpolate`, and the edits it brings: the core names
- * the file may use, Trusted for a value the author vouches for, the imports, and the per cent signs.
+ * the file may use, the imports, and the per cent signs.
  */
 
-private const val DOMAIN = "io.github.markusaugust.streamlord.core.domain"
+internal const val DOMAIN = "io.github.markusaugust.streamlord.core.domain"
 
 /** How every title of the rewrite to `interpolate` starts. */
 internal const val REWRITE_TITLE = "Mark the values with + in interpolate { }"
@@ -20,24 +20,19 @@ internal const val REFUSES_URL_TITLE = "$REWRITE_TITLE, which refuses a URL that
 
 /**
  * The rewrite of the literal or `+` chain to the block form of `interpolate`, over it and [trim], the trim
- * call after it, with the imports the file lacks: each value marked with `+` where it stands. Each value of
- * [trusted], by its place among the values, is marked as `Trusted(...)`, CSS in the body of a `<style>` that
- * the author vouches for, and the title names them; one not known to be a String, by its entry, as a template
- * of it, `"$v"`, the text a template writes of it. Each template of [kept] stays as it is written. The text
- * is made the first time it is read, and a copy of the fix under another title shares it.
+ * call after it, with the import the file lacks: each value marked with `+` where it stands. Each template of
+ * [kept] stays as it is written. The text is made the first time it is read, and a copy of the fix under another
+ * title shares it.
  */
 internal fun interpolateFix(
     src: String,
     s: KotlinString,
     trim: String,
-    trusted: Map<Int, Boolean>,
     kept: Set<Int> = emptySet(),
-): Fix {
-    val named = trusted.keys.joinToString(" and ") { valueShown(s.interpolations[it]) }
-    val title = if (trusted.isEmpty()) ESCAPES_TITLE else "$REWRITE_TITLE, with $named as Trusted(...)"
-    val imports = coreImports(src, listOfNotNull("Trusted".takeIf { trusted.isNotEmpty() }, "interpolate"))
-    return Fix.later(title, s.start, s.end + trim.length, imports, preferred = false) { interpolateText(src, s, trim, trusted, kept) }
-}
+): Fix =
+    Fix.later(ESCAPES_TITLE, s.start, s.end + trim.length, importEdits(src, DOMAIN, "interpolate"), preferred = false, leads = true) {
+        interpolateText(src, s, trim, kept)
+    }
 
 /**
  * The block that writes what the string did: the string as it is written, in `interpolate { }`, with each
@@ -50,7 +45,6 @@ private fun interpolateText(
     src: String,
     s: KotlinString,
     trim: String,
-    trusted: Map<Int, Boolean>,
     kept: Set<Int>,
 ): String {
     val literals = s.literals.ifEmpty { listOf(s) }
@@ -59,19 +53,7 @@ private fun interpolateText(
     fun marked(
         k: Int,
         literal: KotlinString,
-    ): String {
-        val text = s.interpolations[k].text.trim()
-        val value =
-            when (trusted[k]) {
-                null -> markOperand(text)
-
-                true -> "Trusted($text)"
-
-                // The text a template writes of it: a toString() of a value that is a String after all would be a warning.
-                false -> "Trusted(\"" + (if (KOTLIN_NAME.matchEntire(text) != null) "\$$text" else "\${$text}") + "\")"
-            }
-        return "$".repeat(literal.dollars) + "{+" + value + "}"
-    }
+    ): String = "$".repeat(literal.dollars) + "{+" + markOperand(s.interpolations[k].text.trim()) + "}"
     val bodies =
         literals.map { literal ->
             val out = StringBuilder()
@@ -169,7 +151,7 @@ internal fun coreNameUsable(
     ) {
         return false
     }
-    return !facts.shadowed.getOrPut(name) { shadowedInFile(src, facts.code, name) }
+    return !facts.shadowed.getOrPut(name) { shadowedInFile(src, facts.code, facts.types, name) }
 }
 
 /**
@@ -182,7 +164,7 @@ internal fun shadowsCore(
     name: String,
 ): Boolean {
     val facts = fileFacts(src)
-    return facts.taken.getOrPut(name) { shadowedInFile(src, facts.code, name, stars = false) }
+    return facts.taken.getOrPut(name) { shadowedInFile(src, facts.code, facts.types, name, stars = false) }
 }
 
 /**
@@ -194,20 +176,79 @@ internal fun coreAliases(src: String): Map<String, String> {
     return facts.aliases ?: aliasesIn(src, facts.code).also { facts.aliases = it }
 }
 
+/**
+ * Core's [name] and each alias the file imports it under that no function of the file is declared by, which a call may
+ * mean instead: `page` of `import ...interpolate as page`. Whether a call by one of them is core's is [coreCallAt]'s.
+ */
+internal fun coreNames(
+    src: String,
+    name: String,
+): Set<String> {
+    val facts = fileFacts(src)
+    val aliases = coreAliases(src).filter { (alias, of) -> of == name && facts.functions[alias].isNullOrEmpty() }.keys
+    return aliases + name
+}
+
+/**
+ * Whether the call of [name] written [written] at [at] is core's [name]: after core's package ([qualified]), bare where the
+ * file takes the name from nowhere else, or by one of [coreNames] that no value of the same name in sight at [at] hides.
+ */
+internal fun coreCallAt(
+    src: String,
+    name: String,
+    written: String,
+    at: Int,
+    qualified: Boolean = false,
+): Boolean =
+    when {
+        qualified -> true
+        written == name -> !shadowsCore(src, name)
+        else -> written in coreNames(src, name) && declarationOf(src, written, at) == null
+    }
+
+/** Whether [src] declares [name] anywhere, a member or a local too, which takes the name from an import where it is seen. */
+internal fun declaredInFile(
+    src: String,
+    name: String,
+): Boolean {
+    val facts = fileFacts(src)
+    return name in facts.names || !facts.functions[name].isNullOrEmpty()
+}
+
+/**
+ * The calls in [src] of [names], as [findCallSites] finds them, with a call of `interpolate` by an alias among them, named
+ * `interpolate`: `page(...)` of `import ...interpolate as page`.
+ */
+internal fun interpolateCallSites(
+    src: String,
+    names: Set<String>,
+    lex: KotlinLex,
+): List<CallSite> {
+    val aliases = if ("interpolate" in names) coreNames(src, "interpolate") - "interpolate" else emptySet()
+    if (aliases.isEmpty()) return findCallSites(src, names, lex)
+    return findCallSites(src, names + aliases, lex).map { site -> if (site.name in aliases) site.copy(name = "interpolate") else site }
+}
+
+/** The calls of core's placeholder form in [src], as [coreCallAt] has them. */
+internal fun placeholderCallSites(
+    src: String,
+    lex: KotlinLex,
+): List<CallSite> {
+    val code = fileFacts(src).code
+    return interpolateCallSites(src, setOf("interpolate"), lex).filter { site ->
+        val dot = codeBefore(src, code, site.nameStart)
+        val qualified = src.getOrNull(dot) == '.' && qualifiedByCore(src, code, dot)
+        coreCallAt(src, "interpolate", src.substring(site.nameStart, site.nameEnd), site.nameStart, qualified)
+    }
+}
+
 /** The aliases of [coreAliases], read from the imports in the [code] of [src]. */
 internal fun aliasesIn(
     src: String,
     code: BooleanArray,
 ): Map<String, String> =
     HashMap<String, String>().also { out ->
-        for (line in keywordLines(src, code, "import")) {
-            val t =
-                src
-                    .substring(line.start, line.codeEnd)
-                    .trim()
-                    .removeSuffix(";")
-                    .trim()
-                    .let(::unticked)
+        for (t in importTargets(src, code)) {
             val m = CORE_ALIAS.matchEntire(t) ?: continue
             out[m.groupValues[2]] = m.groupValues[1]
         }
@@ -238,10 +279,13 @@ internal fun asCoreCall(
     text: String,
     name: String,
 ): String? {
-    val m = CALLEE.find(text) ?: return null
+    // Written with core's package, the name is core's whatever the file imports.
+    val qualified = text.trimStart().removePrefix("$DOMAIN.").takeIf { it.length < text.trimStart().length }
+    val m = CALLEE.find(qualified ?: text) ?: return null
     val callee = m.groupValues[2]
-    val rest = text.substring(CALLEE.groupRange(text, m, 2)!!.last + 1 + m.groupValues[1].length)
+    val rest = (qualified ?: text).substring(CALLEE.groupRange(qualified ?: text, m, 2)!!.last + 1 + m.groupValues[1].length)
     return when {
+        qualified != null -> if (callee == name) name + rest else null
         callee == name -> if (shadowsCore(src, name)) null else name + rest
         coreAliases(src)[callee] == name -> name + rest
         else -> null
@@ -293,6 +337,27 @@ internal fun markupTypeShadowed(
 }
 
 /**
+ * What each import of [src] names, without its keyword, its backticks or a closing `;`. Read from [code] itself, not the
+ * file's facts: the facts' own reading of the declarations asks for the aliases among them.
+ */
+private fun importTargets(
+    src: String,
+    code: BooleanArray,
+): List<String> = keywordLines(src, code, "import").map { importTarget(src, it) }
+
+/** What the import on [line] names, as [importTargets] reads it. */
+private fun importTarget(
+    src: String,
+    line: KeywordLine,
+): String =
+    src
+        .substring(line.start, line.codeEnd)
+        .trim()
+        .removeSuffix(";")
+        .trim()
+        .let(::unticked)
+
+/**
  * Whether something other than core's domain takes [name] in [src]: an import of it from elsewhere,
  * by name or as an alias, or a `fun`, `class`, `object`, `interface` or `typealias` of that name at
  * the top of the file. An import of core's own name settles it, since an explicit import wins.
@@ -304,18 +369,11 @@ internal fun markupTypeShadowed(
 private fun shadowedInFile(
     src: String,
     code: BooleanArray,
+    types: IntArray,
     name: String,
     stars: Boolean = true,
 ): Boolean {
-    val targets =
-        keywordLines(src, code, "import").map {
-            src
-                .substring(it.start, it.codeEnd)
-                .trim()
-                .removeSuffix(";")
-                .trim()
-                .let(::unticked)
-        }
+    val targets = importTargets(src, code)
     if ("$DOMAIN.$name" in targets) return false
     for (t in targets) {
         val alias = t.substringAfter(" as ", "").trim()
@@ -333,6 +391,9 @@ private fun shadowedInFile(
     val declaration = regex("""\b(?:fun|class|object|interface|typealias)\s+(?:<[^>]*>\s*)?(`?)${Regex.escape(name)}\1(?![\p{L}\p{Nd}_])""")
     for (m in declaration.findAll(src)) {
         if (!code[m.range.first]) continue
+        // An extension's receiver, `fun String.then()` or `fun Html?.x()`, declares no type of its name. One with type
+        // arguments, `fun <T> Html<T>.x()`, is of another type than core's, which takes none.
+        if (typeArgumentsAt(src, types, m.range.last + 1) == null && RECEIVER_DOT.matchAt(src, m.range.last + 1) != null) continue
         var depth = 0
         for (i in 0 until m.range.first) {
             if (!code[i]) continue
@@ -356,6 +417,7 @@ private fun usedInCode(
     src: String,
     code: BooleanArray,
     name: String,
+    except: IntRange = IntRange.EMPTY,
 ): Boolean {
     val call = name == "interpolate"
     var k = src.indexOf(name)
@@ -366,38 +428,10 @@ private fun usedInCode(
             code[k] &&
                 (before == null || !(before.isLetterOrDigit() || before == '_' || before == '.')) &&
                 src.getOrNull(after)?.let { it.isLetterOrDigit() || it == '_' } != true
-        if (word && (!call || src.substring(after).trimStart().startsWith("("))) return true
+        if (word && k !in except && (!call || src.substring(after).trimStart().startsWith("("))) return true
         k = src.indexOf(name, k + 1)
     }
     return false
-}
-
-/** The imports of [names] of core's domain the file lacks, as one edit, so that two new ones stand on lines next to each other. */
-private fun coreImports(
-    src: String,
-    names: List<String>,
-): List<Edit> {
-    val missing = names.map { it to importEdits(src, DOMAIN, it) }.filter { it.second.isNotEmpty() }
-    if (missing.size < 2) return missing.flatMap { it.second }
-    val (first, edits) = missing.first()
-    val lines = missing.joinToString(lineBreak(src)) { "import $DOMAIN.${it.first}" }
-    return edits.map { it.copy(text = it.text.replace("import $DOMAIN.$first", lines)) }
-}
-
-/**
- * The placeholder made a `Trusted` value, `${Trusted(body)}`: markup the author vouches for, which the
- * analysis then reads as the author's own. With the import, when the file has none. Never
- * preferred: whether the value is markup only the author knows.
- */
-internal fun trustedFix(
-    src: String,
-    ip: Interpolation,
-    shown: String,
-): Fix {
-    val expr = ip.text.trim()
-    // A value joined with `+` is wrapped where it stands; a template keeps the dollars its literal opens one with.
-    val text = if (ip.kind == InterpolationKind.OPERAND) "Trusted($expr)" else "$".repeat(ip.dollars) + "{Trusted($expr)}"
-    return Fix("Mark $shown as markup", ip.start, ip.end, text, importEdits(src, DOMAIN, "Trusted"), preferred = false)
 }
 
 /** The calls that make a collection, and those whose result is a List, whatever they are called on; not those a String has too. */
@@ -418,14 +452,14 @@ private val LIST_RESULTS =
 private val COLLECTION_KEPT = setOf("orEmpty", "filter", "filterNot", "take", "drop", "reversed", "plus", "minus")
 
 /** A collection as a declaration reads its type: the name, without what the brackets after it hold. */
-private val COLLECTION_TYPE =
+internal val COLLECTION_TYPE =
     regex(
         """(?:kotlin\.collections\.|java\.util\.)?(?:(?:Mutable)?(?:List|Set|Map|Collection|Iterable)|ArrayList|HashSet|""" +
             """LinkedHashSet|HashMap|LinkedHashMap|Sequence|(?:Int|Long|Short|Byte|Double|Float|Boolean|Char)?Array)\??""",
     )
 
 /** A cast at the end of a value, `v as List<*>`, and the type it names. */
-private val CAST = regex("""\sas\??\s+([\p{L}_][\p{L}\p{Nd}_.]*)\s*(?:<.*>)?\??$""")
+internal val CAST = regex("""\sas\??\s+([\p{L}_][\p{L}\p{Nd}_.]*)\s*(?:<.*>)?\??$""")
 
 /** Whether every value a placeholder can give is the result of a call, which may be markup the author built: `${badge(user)}`. */
 internal fun callResult(value: String): Boolean = templateValues(value).all { lastCall(it.text) != null }
@@ -465,7 +499,7 @@ internal fun collectionShown(
 ): Boolean =
     depth < VALUE_DEPTH &&
         templateValues(value).all { v ->
-            val t = unparen(v.text)
+            val t = v.text
             val cast = CAST.find(t)
             val sum = splitTop(t, "+")
             val call = lastCall(t)
@@ -484,7 +518,7 @@ internal fun collectionShown(
 
                 KOTLIN_NAME.matchEntire(t) != null -> {
                     val d = declarationOf(src, t, at)
-                    val init = d?.let { initialiser(src, it) }
+                    val init = d?.value?.let { valueText(src, it)?.text }
                     init != null && collectionShown(src, init, d.at, depth + 1)
                 }
 
@@ -509,6 +543,24 @@ internal fun collectionShown(
 /** The package of streamlord-html, whose helpers the expression fixes write. */
 internal const val HTML_PACKAGE = "io.github.markusaugust.streamlord.html"
 
+/** Whether [src] sees [name] of [pkg] without its package: imported by name or with the whole package, or declared in [pkg]. */
+internal fun imports(
+    src: String,
+    pkg: String,
+    name: String,
+): Boolean {
+    val code = fileFacts(src).code
+    val declaredIn =
+        keywordLines(src, code, "package").firstOrNull()?.let {
+            src
+                .substring(it.start, it.codeEnd)
+                .trim()
+                .removeSuffix(";")
+                .trim()
+        }
+    return declaredIn == pkg || importTargets(src, code).any { it == "$pkg.$name" || it == "$pkg.*" }
+}
+
 /**
  * The edit that imports [name] of [pkg]: after the last import, else after the package line, else
  * after what heads the file ([fileHeaderEnd]), in the file's own line break. None when the file has
@@ -523,22 +575,14 @@ internal fun importEdits(
     val facts = fileFacts(src)
     val fq = "$pkg.$name"
     return facts.importEdits.getOrPut(fq) {
-        val imports = keywordLines(src, facts.code, "import")
+        if (imports(src, pkg, name)) return@getOrPut emptyList()
+        val imports = facts.importLines
         val pkgLine = keywordLines(src, facts.code, "package").firstOrNull()
-        val target = { line: KeywordLine ->
-            src
-                .substring(line.start, line.codeEnd)
-                .trim()
-                .removeSuffix(";")
-                .trim()
-        }
-        val imported = imports.any { target(it) == fq || target(it) == "$pkg.*" } || pkgLine?.let(target) == pkg
-        if (imported) return@getOrPut emptyList()
         val nl = lineBreak(src)
         val last = imports.lastOrNull()
         if (last != null) return@getOrPut listOf(Edit(last.end, last.end, "${nl}import $fq"))
         if (pkgLine != null) return@getOrPut listOf(Edit(pkgLine.end, pkgLine.end, "$nl${nl}import $fq"))
-        val head = fileHeaderEnd(src, facts.code)
+        val head = fileHeaderEnd(src, facts.code, facts.types)
         if (head == 0) return@getOrPut listOf(Edit(0, 0, "import $fq$nl$nl"))
         // A blank line after the header and one before the code that follows, as Kotlin style has it.
         var k = head
@@ -548,6 +592,34 @@ internal fun importEdits(
     }
 }
 
+/**
+ * The edit that takes out the import of [name] of [pkg], where nothing in the code of [src] names it bare ([usedInCode]) once
+ * [dropped], a stretch a fix replaces, is gone; none where the file does not import it so, or still names it.
+ */
+internal fun importRemoval(
+    src: String,
+    pkg: String,
+    name: String,
+    dropped: IntRange,
+): List<Edit> {
+    val facts = fileFacts(src)
+    val line = facts.importLines.firstOrNull { importTarget(src, it) == "$pkg.$name" } ?: return emptyList()
+    if (usedInCode(src, facts.code, name, dropped)) return emptyList()
+    val lineStart = src.lastIndexOf('\n', line.start - 1) + 1
+    val keyword = src.lastIndexOf("import", line.start)
+    // Just past the import and a `;` after it: where other code shares the line, only that stretch goes.
+    var past = line.codeEnd
+    while (past < line.end && src[past].isWhitespace()) past++
+    if (src.getOrNull(past) == ';') past++
+    if (src.substring(lineStart, keyword).isNotBlank() || src.substring(past, line.end).isNotBlank()) {
+        var from = keyword
+        while (from > lineStart && src[from - 1].isWhitespace()) from--
+        return listOf(Edit(if (from == lineStart) keyword else from, past, ""))
+    }
+    val to = src.indexOf('\n', line.end).let { if (it < 0) src.length else it + 1 }
+    return listOf(Edit(lineStart, to, ""))
+}
+
 /** The line break [src] writes: `\r\n` when its first line ends so, else `\n`. */
 private fun lineBreak(src: String): String {
     val at = src.indexOf('\n')
@@ -555,7 +627,7 @@ private fun lineBreak(src: String): String {
 }
 
 /** Where a keyword's line goes on: just past the keyword, where its code ends before a comment, and where the line ends before its break. */
-private class KeywordLine(
+internal class KeywordLine(
     val start: Int,
     val codeEnd: Int,
     val end: Int,
@@ -566,7 +638,7 @@ private class KeywordLine(
  * as a word, wherever on its line: after a block comment or a file annotation too. A line ends at `\n` alone,
  * as Kotlin reads it, and before the `\r` of a `\r\n`.
  */
-private fun keywordLines(
+internal fun keywordLines(
     src: String,
     code: BooleanArray,
     keyword: String,
@@ -598,6 +670,7 @@ private fun keywordLines(
 private fun fileHeaderEnd(
     src: String,
     code: BooleanArray,
+    types: IntArray,
 ): Int {
     var end = 0
     if (src.startsWith("#!")) {
@@ -610,7 +683,13 @@ private fun fileHeaderEnd(
         while (k < src.length && isSpace(src[k])) k++
         if (k >= src.length) return end
         if (code[k] && src.startsWith("@file:", k)) {
-            k = annotationEnd(src, code, k + 6)
+            // Kotlin reads `@file:` before a modifier on a line below, `@file:\n\nprivate fun`, as an annotation of that name,
+            // but it is one being typed: it ends past its colon, as one past which no annotation is read does.
+            val past = annotationEnd(src, code, types, k)
+            // Read in the code alone, a comment's line breaks kept: a comment between the colon and the name is no part of it.
+            val written = (k + 6 until past).map { if (code[it] || src[it] == '\n') src[it] else ' ' }
+            val name = written.joinToString("").substringBefore('(').trimEnd()
+            k = if (past > k && (name.trim() !in MODIFIER_WORDS || '\n' !in name)) past else k + 6
             end = k
             continue
         }
@@ -639,36 +718,6 @@ private fun fileHeaderEnd(
 
 /** The spaces and line breaks the head of a file is read past: ASCII only. */
 private fun isSpace(c: Char): Boolean = c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\u000C'
-
-/** Just past the annotation whose name starts at [from], after `@file:`: a name and its arguments, or a bracketed list. */
-private fun annotationEnd(
-    src: String,
-    code: BooleanArray,
-    from: Int,
-): Int {
-    var k = from
-    while (k < src.length && (src[k] == ' ' || src[k] == '\t')) k++
-    if (k < src.length && src[k] != '[') {
-        while (k < src.length && (src[k].isLetterOrDigit() || src[k] == '_' || src[k] == '.')) k++
-        var a = k
-        while (a < src.length && (src[a] == ' ' || src[a] == '\t')) a++
-        if (a >= src.length || src[a] != '(') return k
-        k = a
-    }
-    if (k >= src.length) return k
-    var depth = 0
-    while (k < src.length) {
-        if (code[k]) {
-            if (src[k] == '(' || src[k] == '[') {
-                depth++
-            } else if (src[k] == ')' || src[k] == ']') {
-                if (--depth == 0) return k + 1
-            }
-        }
-        k++
-    }
-    return k
-}
 
 /** Where each `%s` of `interpolate`'s format starts in [text], as core counts them: `%%` is one per cent sign and never a placeholder. */
 internal fun percentPlaceholders(text: String): List<Int> {

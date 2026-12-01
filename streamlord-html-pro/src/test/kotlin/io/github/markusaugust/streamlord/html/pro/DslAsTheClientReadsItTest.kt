@@ -647,8 +647,8 @@ class DslAsTheClientReadsItTest {
             dslCase("signals from a JSON value", "dataSignals", expect = {
                 // A null inside an array is read back as "", as every null the client reads is.
                 // The big number is a JavaScript number in the client, as JSON.parse makes it.
-                store = """{"a":1,"b":{"c":[true,""]},"big":12345678901234567890}"""
-            }) { div { dataSignals(JsonParser.parse("""{"a":1,"b":{"c":[true,null]},"big":12345678901234567890}""")) } },
+                store = """{"a":1,"b":{"c":[true,""]},"big":1234567890.1234567}"""
+            }) { div { dataSignals(JsonParser.parse("""{"a":1,"b":{"c":[true,null]},"big":1234567890.1234567890}""")) } },
             dslCase("signals with strings the HTML and JS must carry", "dataSignals", expect = {
                 store = """{"s":"a\"b'c&amp;<\/script>\n\\  ;"}"""
             }) { div { dataSignals("s" to "a\"b'c&amp;</script>\n\\  ;") } },

@@ -9,7 +9,8 @@
 ---
 
 <style is:global>
-  .prose pre {
+  /* Not a frame the service encoded: that is text, not code, and global.css styles it. */
+  .prose pre:not(.wire__frame) {
     position: relative;
     margin-block: var(--lt-spacing-5);
     padding: var(--lt-spacing-4);
@@ -122,7 +123,11 @@
 <script>
   // Every code block gets a copy button. It is added here rather than written
   // into the markdown so that a fenced block in any page gets one for free.
-  for (const block of document.querySelectorAll<HTMLPreElement>(".prose pre")) {
+  // Only a block with code in it: a Run panel's frames are a <pre> of text, which
+  // has nothing to copy, and the service replaces them on every run.
+  for (const block of document.querySelectorAll<HTMLPreElement>(
+    ".prose pre:has(> code)",
+  )) {
     const button = document.createElement("button")
     button.className = "lt-button copy"
     button.dataset.variant = "secondary"

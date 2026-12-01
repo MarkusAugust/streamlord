@@ -21,6 +21,11 @@ public class Fix private constructor(
      * choice between the fixes is the author's, so none of them is preferred.
      */
     public val preferred: Boolean,
+    /**
+     * Whether an editor that sorts fixes itself keeps this one at the top though it is not [preferred]: the one
+     * most authors want, where the choice is still theirs. Read only on the first fix of an issue.
+     */
+    public val leads: Boolean,
 ) {
     public constructor(
         title: String,
@@ -29,7 +34,8 @@ public class Fix private constructor(
         text: String,
         edits: List<Edit> = emptyList(),
         preferred: Boolean = true,
-    ) : this(title, start, end, lazyOf(text), edits, preferred)
+        leads: Boolean = false,
+    ) : this(title, start, end, lazyOf(text), edits, preferred, leads)
 
     /** What `[start, end)` becomes. */
     public val text: String get() = made.value
@@ -49,15 +55,17 @@ public class Fix private constructor(
         text: String? = null,
         edits: List<Edit> = this.edits,
         preferred: Boolean = this.preferred,
-    ): Fix = Fix(title, start, end, if (text != null) lazyOf(text) else made, edits, preferred)
+        leads: Boolean = this.leads,
+    ): Fix = Fix(title, start, end, if (text != null) lazyOf(text) else made, edits, preferred, leads)
 
     override fun equals(other: Any?): Boolean =
         other is Fix && title == other.title && start == other.start && end == other.end && text == other.text &&
-            edits == other.edits && preferred == other.preferred
+            edits == other.edits && preferred == other.preferred && leads == other.leads
 
-    override fun hashCode(): Int = listOf(title, start, end, text, edits, preferred).hashCode()
+    override fun hashCode(): Int = listOf(title, start, end, text, edits, preferred, leads).hashCode()
 
-    override fun toString(): String = "Fix(title=$title, start=$start, end=$end, text=$text, edits=$edits, preferred=$preferred)"
+    override fun toString(): String =
+        "Fix(title=$title, start=$start, end=$end, text=$text, edits=$edits, preferred=$preferred, leads=$leads)"
 
     /** Whether this fix and [other] write the same text, made once for both: the rewrite of a literal, of which each value offers a [copy]. */
     internal fun sharesTextWith(other: Fix): Boolean = made === other.made
@@ -70,8 +78,9 @@ public class Fix private constructor(
             end: Int,
             edits: List<Edit> = emptyList(),
             preferred: Boolean = true,
+            leads: Boolean = false,
             text: () -> String,
-        ): Fix = Fix(title, start, end, lazy(LazyThreadSafetyMode.PUBLICATION, text), edits, preferred)
+        ): Fix = Fix(title, start, end, lazy(LazyThreadSafetyMode.PUBLICATION, text), edits, preferred, leads)
     }
 }
 
@@ -82,18 +91,97 @@ public data class Edit(
     val text: String,
 )
 
+/**
+ * What an [Issue] is about, one for each kind of finding the analysis gives. [id] is the name
+ * [Issue.format] writes in brackets and the editors show beside the message.
+ */
+public enum class IssueCode(
+    public val id: String,
+) {
+    KOTLIN_INTERPOLATION("kotlin-interpolation"),
+    UNESCAPED_INTERPOLATION("unescaped-interpolation"),
+    UNSAFE_INTERPOLATION("unsafe-interpolation"),
+    INTERPOLATE_TEMPLATE("interpolate-template"),
+    INTERPOLATE_PLACEHOLDERS("interpolate-placeholders"),
+    TRUSTED_OUTSIDE_TEXT("trusted-outside-text"),
+    EXPRESSION_SYNTAX("expression-syntax"),
+    EMPTY_EXPRESSION("empty-expression"),
+    ONE_VALUE("one-value"),
+    UNKNOWN_ACTION("unknown-action"),
+    ACTION_SPACE("action-space"),
+    PRO_ACTION("pro-action"),
+    SIGNAL_KEBAB("signal-kebab"),
+    LITERAL_REWRITTEN("literal-rewritten"),
+    SIGNAL_NOT_READ("signal-not-read"),
+    STATEMENT_SPLIT("statement-split"),
+    SCOPE_NAME("scope-name"),
+    UNKNOWN_OPTION("unknown-option"),
+    OPTION_VALUE("option-value"),
+    ACTION_ARITY("action-arity"),
+    ACTION_ARGUMENT("action-argument"),
+    FETCH_EVENT_TYPE("fetch-event-type"),
+    UNKNOWN_ATTRIBUTE("unknown-attribute"),
+    UNKNOWN_MODIFIER("unknown-modifier"),
+    MODIFIER_ARGS("modifier-args"),
+    MISSING_KEY("missing-key"),
+    UNEXPECTED_KEY("unexpected-key"),
+    WRONG_ELEMENT("wrong-element"),
+    SIGNAL_NAME_EXPECTED("signal-name-expected"),
+    UNEXPECTED_VALUE("unexpected-value"),
+    MISSING_VALUE("missing-value"),
+    KEY_AND_VALUE("key-and-value"),
+    MISSING_KEY_OR_VALUE("missing-key-or-value"),
+    PRO_ATTRIBUTE("pro-attribute"),
+    PREFIX_MISMATCH("prefix-mismatch"),
+    INDICATOR_WITHOUT_ACTION("indicator-without-action"),
+    INDICATOR_ORDER("indicator-order"),
+    INDICATOR_SHARED("indicator-shared"),
+    INDICATOR_INVALID_FORM("indicator-invalid-form"),
+    SHOW_WITH_HIDDEN("show-with-hidden"),
+    REPEATED_ATTRIBUTE("repeated-attribute"),
+    SIGNAL_NAME("signal-name"),
+    COMPUTED_VALUE("computed-value"),
+    FILTER_PATTERN("filter-pattern"),
+    SIGNAL_NULL("signal-null"),
+    MISSING_NONCE("missing-nonce"),
+    INVALID_NONCE("invalid-nonce"),
+    UNNEEDED_UNSAFE_EVAL("unneeded-unsafe-eval"),
+    UNKNOWN_SIGNAL("unknown-signal"),
+    SIGNAL_NEVER_DECLARED("signal-never-declared"),
+    KEY_CASE("key-case"),
+    KEY_CASE_WIRE("key-case-wire"),
+    SIGNAL_NAME_HYPHEN("signal-name-hyphen"),
+    ATTRIBUTE_NAME_CASE("attribute-name-case"),
+    KEY_REFUSED("key-refused"),
+    MISSING_ID("missing-id"),
+    MODE_NEEDS_SELECTOR("mode-needs-selector"),
+    SELECTOR_WITHOUT_TRANSITION("selector-without-transition"),
+    UNCLOSED("unclosed"),
+    STRAY_CLOSE("stray-close"),
+    TOP_LEVEL_TEXT("top-level-text"),
+    BLANK_SELECTOR("blank-selector"),
+    SELECTOR_NEWLINE("selector-newline"),
+    SCRIPT_CLOSE("script-close"),
+    EVENT_REFUSED("event-refused"),
+    ;
+
+    /** The [id], so a Kotlin template that holds a code writes it as the editors show it. */
+    override fun toString(): String = id
+}
+
 /** One finding of the analysis: a range in the source, a message, and what to do about it. */
 public data class Issue(
     val start: Int,
     val end: Int,
     val message: String,
     val severity: Severity,
-    val code: String? = null,
-    /** Documentation the diagnostic links to. */
-    val link: String? = null,
+    val code: IssueCode,
     /** Quick fixes, the preferred one first. */
     val fixes: List<Fix> = emptyList(),
 ) {
+    /** The entry for [code] on the documentation page of editor messages. */
+    val link: String get() = Docs.message(code)
+
     /** Where [start] falls in [source], the text the issue was found in. */
     internal fun position(source: String): SourcePosition = sourcePosition(source, start)
 
@@ -110,10 +198,7 @@ public data class Issue(
     internal fun format(
         file: String,
         at: SourcePosition,
-    ): String {
-        val tag = if (code != null) " [$code]" else ""
-        return "$file:${at.line}:${at.column}: ${severity.name.lowercase()}: $message$tag"
-    }
+    ): String = "$file:${at.line}:${at.column}: ${severity.name.lowercase()}: $message [${code.id}]"
 }
 
 /**
@@ -143,20 +228,12 @@ internal fun sourcePosition(
     return SourcePosition(line, at - lineStart + 1)
 }
 
-/** Where the diagnostics point: in the Datastar reference, and for a Kotlin value in an HTML string in Streamlord's own documentation. */
+/** Where the diagnostics point: each to its entry on Streamlord's page of editor messages, and the hover to Datastar's reference for an action. */
 internal object Docs {
-    /** Streamlord's page on HTML strings and `interpolate`. */
-    public const val STRINGS: String = "https://streamlord-docs.netlify.app/strings/"
-    public const val ATTRIBUTES: String = "https://data-star.dev/reference/attributes"
+    /** Streamlord's page on the editor messages; each code has an entry whose anchor is the code's id. */
+    public const val MESSAGES: String = "https://streamlord.sobernetics.no/messages/"
     public const val ACTIONS: String = "https://data-star.dev/reference/actions"
-    public const val SSE: String = "https://data-star.dev/reference/sse_events"
-    public const val EXPRESSIONS: String = "https://data-star.dev/guide/datastar_expressions"
-    public const val SIGNALS: String = "https://data-star.dev/guide/reactive_signals"
-    public const val CASING: String = "https://data-star.dev/reference/attributes#attribute-casing"
 
-    /** The anchor of one attribute in the reference. */
-    public fun attribute(name: String): String = "$ATTRIBUTES#" + if (name.startsWith("data-")) name else "data-$name"
-
-    /** Where the reference describes [spec]: its own page where the catalog names one, its anchor among the attributes otherwise. */
-    public fun attribute(spec: AttributeSpec): String = spec.reference ?: attribute(spec.name)
+    /** The entry for [code] on the page of editor messages. */
+    public fun message(code: IssueCode): String = "$MESSAGES#${code.id}"
 }

@@ -3,6 +3,7 @@ package io.github.markusaugust.streamlord.analysis
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** The rewrite to `interpolate` an editor offers for a caret or a selection as a context action: `rewriteAt` over the analysed file. */
 class RewriteAtTest {
@@ -57,11 +58,11 @@ class RewriteAtTest {
     fun `an issue with another fix over the whole literal does not stand for the rewrite`() {
         // The dollar trap's fix to a multi-dollar literal replaces the literal too, and is no rewrite to interpolate.
         val src = "fun f(count: String, name: String) = \"<p data-text=\\\"\$count\\\" title=\\\"\$name\\\">x</p>\""
-        val trap = analyzer.analyzeKotlin(src).single { it.code == "kotlin-interpolation" }
+        val trap = analyzer.analyzeKotlin(src).single { it.code == IssueCode.KOTLIN_INTERPOLATION }
         assertEquals(true, trap.fixes.any { it.start == src.indexOf("\"<p") })
         assertNull(offered(src, "data-text"))
         val plain = "fun f(n: Int, name: String) = \"<p data-text=\\\"\$n\\\" title=\\\"\$name\\\">x</p>\""
-        assertEquals(true, analyzer.analyzeKotlin(plain).any { it.code == "kotlin-interpolation" })
+        assertEquals(true, analyzer.analyzeKotlin(plain).any { it.code == IssueCode.KOTLIN_INTERPOLATION })
         assertEquals("Mark the values with + in interpolate { }, which escapes the values", offered(plain, "\$n\\\"")?.title)
     }
 
@@ -82,5 +83,14 @@ class RewriteAtTest {
         assertNull(offered("fun f(a: String, b: String) = \"<p onclick=\\\"\$a\\\">\$b</p>\"", "<p"))
         assertNull(offered("fun f() = \"<p>x</p>\"", "<p"))
         assertNull(offered(card, "card"))
+    }
+
+    @Test
+    fun `a const val's value is a constant however far it stands from its equals sign`() {
+        for ((name, blanks) in listOf("A" to " ", "A" to " ".repeat(450), "`A`" to " ")) {
+            val src = "const val $name =$blanks\"<p>\${x}</p>\""
+            val fixes = analyzer.analyzeKotlin(src).flatMap { it.fixes }.map { it.title }
+            assertTrue(fixes.none { it.startsWith("Mark the values") }, "${blanks.length}: $fixes")
+        }
     }
 }

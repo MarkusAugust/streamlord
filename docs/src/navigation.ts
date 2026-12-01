@@ -8,89 +8,90 @@
 export type Section = {
   title: string
   pages: { slug: string; title: string }[]
+  /**
+   * A group the reader looks things up in rather than reads on through: the
+   * pager neither walks into it nor out of it, though it is published and
+   * listed like any other.
+   */
+  outsideReadingOrder?: boolean
 }
 
 export const NAVIGATION: Section[] = [
   {
-    title: "Start here",
+    title: "Start",
     pages: [
       { slug: "introduction", title: "Introduction" },
-      { slug: "install", title: "Install and modules" },
-      { slug: "first-stream", title: "Your first stream" },
-      { slug: "protocol", title: "The protocol" },
+      { slug: "install", title: "Install Streamlord" },
+      { slug: "first-stream", title: "Send your first stream" },
     ],
   },
   {
-    title: "The adapters",
+    title: "Reference",
+    outsideReadingOrder: true,
+    pages: [
+      { slug: "sdk-calls", title: "SDK calls" },
+      { slug: "syntax", title: "Syntax at a glance" },
+      { slug: "messages", title: "Editor messages" },
+      { slug: "protocol", title: "Patch modes and the wire" },
+    ],
+  },
+  {
+    title: "Guides",
+    pages: [
+      { slug: "signals", title: "Read and write signals" },
+      { slug: "markup", title: "Write markup" },
+      { slug: "values", title: "Values from outside" },
+      { slug: "live-views", title: "Live views and loading indicators" },
+      { slug: "testing", title: "Test an endpoint" },
+      { slug: "editors", title: "Editors and CI" },
+    ],
+  },
+  {
+    title: "Frameworks",
     pages: [
       { slug: "ktor", title: "Ktor" },
-      { slug: "spring-webmvc", title: "Spring WebMVC" },
-      { slug: "spring-webflux", title: "Spring WebFlux" },
-      { slug: "live-views", title: "Live views" },
-      { slug: "signals", title: "Signals and codecs" },
-    ],
-  },
-  {
-    title: "Markup",
-    pages: [
-      { slug: "html-dsl", title: "The kotlinx.html DSL" },
-      { slug: "strings", title: "Strings" },
-      { slug: "templates", title: "Templates" },
-      { slug: "casing", title: "Casing" },
-      { slug: "choosing-a-style", title: "Choosing a style" },
-      { slug: "components", title: "Components and plain JavaScript" },
-      { slug: "loading-indicators", title: "Loading indicators" },
-    ],
-  },
-  {
-    title: "The tooling",
-    pages: [
-      { slug: "dollar-trap", title: "The $ trap" },
-      { slug: "testing", title: "Testing" },
-      { slug: "analysis", title: "The analysis" },
-      { slug: "editors", title: "The editors" },
+      { slug: "spring", title: "Spring" },
     ],
   },
   {
     title: "Running it",
     pages: [
-      { slug: "operations", title: "Operations" },
-      { slug: "security", title: "Security" },
-      { slug: "caching", title: "Caching" },
+      { slug: "operations", title: "Production" },
+      { slug: "security", title: "Security checklist" },
+      { slug: "native-image", title: "Build a native image" },
     ],
   },
   {
-    title: "Beyond",
+    title: "Project",
+    outsideReadingOrder: true,
     pages: [
-      { slug: "native-image", title: "Native image" },
-      { slug: "datastar-pro", title: "Datastar Pro" },
-      { slug: "java", title: "Java" },
-      { slug: "architecture", title: "Architecture" },
-      { slug: "changelog", title: "Changelog" },
       { slug: "roadmap", title: "Roadmap" },
+      { slug: "changelog", title: "Changelog" },
       { slug: "licence", title: "Licence and cost" },
     ],
   },
 ]
-
-/** Every page in reading order, which is what the pager walks. */
-/** The first page of the reading order. The landing page points at it. */
-export const FIRST_PAGE = "introduction"
 
 /** Where a page lives. Everything that writes a link asks this, so it is decided once. */
 export function href(slug: string): string {
   return `/${slug}/`
 }
 
+/** Every published page, in menu order. A page not in it is not built. */
 export const READING_ORDER = NAVIGATION.flatMap((section) => section.pages)
 
+/** The pages the pager walks: the menu order without the groups outside it. */
+const PAGER_ORDER = NAVIGATION.filter(
+  (section) => !section.outsideReadingOrder,
+).flatMap((section) => section.pages)
+
 export function neighbours(slug: string) {
-  const index = READING_ORDER.findIndex((page) => page.slug === slug)
+  const index = PAGER_ORDER.findIndex((page) => page.slug === slug)
   return {
-    previous: index > 0 ? READING_ORDER[index - 1] : undefined,
+    previous: index > 0 ? PAGER_ORDER[index - 1] : undefined,
     next:
-      index >= 0 && index < READING_ORDER.length - 1
-        ? READING_ORDER[index + 1]
+      index >= 0 && index < PAGER_ORDER.length - 1
+        ? PAGER_ORDER[index + 1]
         : undefined,
   }
 }

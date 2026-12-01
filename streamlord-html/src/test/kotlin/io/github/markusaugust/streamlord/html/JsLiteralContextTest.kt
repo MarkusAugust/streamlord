@@ -1,6 +1,8 @@
 package io.github.markusaugust.streamlord.html
 
 import io.github.markusaugust.streamlord.core.SignalsCodecException
+import io.github.markusaugust.streamlord.core.json.JsonNumber
+import io.github.markusaugust.streamlord.core.json.JsonObject
 import io.github.markusaugust.streamlord.core.json.JsonWriter
 import kotlinx.html.div
 import kotlinx.html.stream.createHTML
@@ -19,6 +21,19 @@ class JsLiteralContextTest {
         assertFailsWith<SignalsCodecException> { JsLiteral.write(cyclic) }
         assertFailsWith<SignalsCodecException> { JsLiteral.write(mapOf(1 to "a", "1" to "b")) }
         assertEquals("{a: [[1]]}", JsLiteral.write(mapOf("a" to listOf(listOf(1)))))
+    }
+
+    @Test
+    fun `an integer past 2^53 is refused as a value and as a JSON number`() {
+        assertFailsWith<SignalsCodecException> { JsLiteral.write(9007199254740993L) }
+        assertFailsWith<SignalsCodecException> { JsLiteral.write(JsonNumber("9007199254740993")) }
+        assertFailsWith<SignalsCodecException> {
+            createHTML().div {
+                dataSignals(
+                    JsonObject(mapOf("id" to JsonNumber("9007199254740993"))),
+                )
+            }
+        }
     }
 
     // The depth at which JsonWriter refuses a value, counted the same way: a leaf is no level.

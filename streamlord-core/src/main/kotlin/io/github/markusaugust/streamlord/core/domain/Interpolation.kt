@@ -7,6 +7,7 @@ import io.github.markusaugust.streamlord.core.client.asciiLowercase
 import io.github.markusaugust.streamlord.core.client.decodeEntities
 import io.github.markusaugust.streamlord.core.client.isHtmlSpace
 import io.github.markusaugust.streamlord.core.client.regex
+import io.github.markusaugust.streamlord.core.weakSet
 import org.intellij.lang.annotations.Language
 import kotlin.jvm.JvmInline
 import kotlin.random.Random
@@ -22,7 +23,9 @@ import kotlin.random.Random
  * It waives nothing for the values beside it. Its text becomes part of the markup, and they are
  * judged against the markup as it will be written: `<%s %s="%s">` with `Trusted("button")` and
  * `Trusted("onclick")` puts the third value in an event handler, which is refused, and so does
- * `<%s>%s` with `Trusted("script")`, whose second value would be a program.
+ * `<%s>%s` with `Trusted("script")`, whose second value would be a program. In the block form of
+ * [interpolate] its text is the block's markup, marked or not: a value marked with `+` in it is
+ * escaped where it lands.
  *
  * ```kotlin
  * interpolate("""<li>%s</li>""", Trusted(renderBadge(user)))
@@ -78,6 +81,14 @@ public value class Html
 @OptIn(InternalStreamlordApi::class)
 public fun Iterable<Html>.joinToHtml(separator: Html = Html("")): Html = Html(joinToString(separator.text) { it.text })
 
+/**
+ * Raised when the values handed to [interpolate] do not match its markup: a number of values other
+ * than the placeholders, or a mark of the block form where the value it stands for would be lost.
+ */
+public class InterpolationMismatchException(
+    message: String,
+) : StreamlordException(message)
+
 /** Where a value landed, which is what decides whether it can be made safe. */
 public enum class Position {
     /** Element text. Escaping is enough. */
@@ -104,7 +115,11 @@ public enum class Position {
      */
     DATASTAR,
 
-    /** A tag name, an attribute name, or an unquoted value: the shape of the markup itself. */
+    /**
+     * A tag name, an attribute name, or an unquoted value: the shape of the markup itself. Also anywhere
+     * but element text for a value the block form of [interpolate] marked in an [Html] the placeholder
+     * form built, whose `data-*` prefixes the block cannot know.
+     */
     STRUCTURE,
 
     /**
@@ -124,21 +139,68 @@ public enum class Position {
  *   document, such as a script's `src`: a [Position.URL] where the literal before the placeholder
  *   has to fix the host, which a safe scheme does not.
  */
-public class UnsafeInterpolationException(
+public class UnsafeInterpolationException private constructor(
     public val position: Position,
     public val index: Int,
-    public val attribute: String? = null,
-    public val loadsCode: Boolean = false,
-) : StreamlordException(message(position, index, attribute, loadsCode)) {
-    private companion object {
-        fun message(
-            position: Position,
+    public val attribute: String?,
+    public val loadsCode: Boolean,
+    message: String,
+) : StreamlordException(message) {
+    public constructor(
+        position: Position,
+        index: Int,
+        attribute: String? = null,
+        loadsCode: Boolean = false,
+    ) : this(position, index, attribute, loadsCode, message(position, nameOf(index, false), attribute, loadsCode))
+
+    /** A refusal of the value at [index], counted among the block's marks where it is [marked]. */
+    internal constructor(
+        position: Position,
+        index: Int,
+        marked: Boolean,
+        attribute: String?,
+        loadsCode: Boolean = false,
+    ) : this(position, index, attribute, loadsCode, message(position, nameOf(index, marked), attribute, loadsCode))
+
+    internal companion object {
+        /** What a message calls the value at [index]: in the block form its place among the marked values, never a value's text. */
+        fun nameOf(
             index: Int,
+            marked: Boolean,
+        ): String {
+            val n = index + 1
+            val suffix = if (n % 100 in 11..13 || n % 10 !in 1..3) "th" else listOf("st", "nd", "rd")[n % 10 - 1]
+            return if (marked) "The $n$suffix marked value in the markup" else "Value $index"
+        }
+
+        /**
+         * A value marked in an [Html] the placeholder form built, landing anywhere but element text: the block cannot know
+         * the prefixes the Html was built with, so it cannot judge the place.
+         */
+        fun outsideHtmlText(
+            index: Int,
+            attribute: String?,
+        ): UnsafeInterpolationException =
+            UnsafeInterpolationException(
+                Position.STRUCTURE,
+                index,
+                attribute,
+                false,
+                "${nameOf(index, true)} is marked in an Html the placeholder form built, and would land " +
+                    "${attribute?.let { "in $it" } ?: "outside element text"}. The block cannot know the data-* prefixes that " +
+                    "Html was built with, so a value marked in it may stand in element text alone. Hand the value to the " +
+                    "placeholder form that builds the Html as one of its own values, interpolate(\"...%s...\", value), which " +
+                    "judges it where it lands.",
+            )
+
+        private fun message(
+            position: Position,
+            name: String,
             attribute: String?,
             loadsCode: Boolean,
         ): String {
             if (loadsCode) {
-                return "Value $index would land in $attribute, a URL its tag loads and runs, where the markup before it " +
+                return "$name would land in $attribute, a URL its tag loads and runs, where the markup before it " +
                     "does not fix the host, so any value could point the load at another origin, https or not. Write " +
                     "the host into the markup before the value, as in \"/js/\" or \"https://cdn.example.com/\", " +
                     "or, if you chose the URL yourself, wrap it in Trusted(...)."
@@ -198,7 +260,7 @@ public class UnsafeInterpolationException(
                         "Build this part of the markup from literals."
                     }
                 }
-            return "Value $index would land $where, so escaping it would not make it safe. $fix " +
+            return "$name would land $where, so escaping it would not make it safe. $fix " +
                 "If you wrote the value yourself and mean it to be markup, wrap it in Trusted(...)."
         }
     }
@@ -226,13 +288,14 @@ public class UnsafeInterpolationException(
  *
  * Three kinds of attribute are held to more than escaping, because the browser acts on what
  * they contain. An event handler (`on*`) and `srcdoc` are refused like a script body. `style`
- * takes a number only. A URL attribute (`href`, `src`, `action` and the like, and `values`,
- * `to` and `from` on SVG's animation elements) must come out, values and all, as a relative URL
- * or an `http`, `https`, `mailto` or `tel` one: `href="/heads/%s"` takes anything, and
- * `href="%s%s"` cannot be made into `javascript:` across its two placeholders. A URL the browser loads
- * and runs, a script's `src`, a `<link>`'s `href` and the like, must have its host fixed by the
- * markup before the placeholder, as in `src="/js/%s"`. The URL a `<meta>` refresh reads from its
- * `content` is held to the same schemes.
+ * takes a number only. A URL attribute (`href`, `src`, `action`, `formaction`, `xlink:href`,
+ * `poster`, `data`, `cite`, `background`, `ping` and `manifest`, and `values`, `to` and `from` on
+ * SVG's animation elements) must come out, values and all, as a relative URL or an `http`,
+ * `https`, `mailto` or `tel` one: `href="/heads/%s"` takes anything, and `href="%s%s"` cannot be
+ * made into `javascript:` across its two placeholders. A URL the browser loads and runs, a
+ * script's `src`, a `<link>`'s `href` and the like, must have its host fixed by the markup before
+ * the placeholder, as in `src="/js/%s"`. The URL a `<meta>` refresh reads from its `content` is
+ * held to the same schemes.
  *
  * A [Trusted] value is not judged, and is read as the markup it is: the other values are judged
  * where its text puts them, a tag or attribute name among it, and in a URL it counts as the
@@ -256,10 +319,13 @@ public class UnsafeInterpolationException(
  * written in brackets as Kotlin writes a list, `[a, b]`, escaped like any text. An array is
  * written that way too, where a Kotlin template writes its class and hash. To pass the elements of
  * a collection as the values, spread them: `interpolate(format, *values.toTypedArray())`. From
- * Java, `values` is varargs, so a `String[]` passed alone is spread: it is the values.
+ * Java, `values` is varargs, so a `String[]` passed alone is spread: it is the values. Java sees
+ * the [Html] this returns as a `String`, which the next call escapes, so build nested markup in one
+ * format there.
  *
  * @throws UnsafeInterpolationException if a value landed where escaping cannot help.
- * @throws IllegalArgumentException if the number of values does not match the number of placeholders.
+ * @throws InterpolationMismatchException if the number of values does not match the number of placeholders, or a value that
+ *   would be escaped holds a mark of the block form being built, which would lose the value it stands for.
  */
 public fun interpolate(
     @Language("HTML") format: String,
@@ -290,8 +356,15 @@ public fun interpolate(
  *
  * The mark leaves a note in the string and keeps the value, so the markup is read with no value in
  * it yet: a trim call on the string runs before the values are in, and a `%` in it is one. A mark
- * may stand in a loop or be written twice. An [Html] and a [Trusted] are marked like any value and
- * written as [interpolate] writes them.
+ * may stand in a loop or be written twice. An [Html] is marked like any value and written as
+ * [interpolate] writes it. A [Trusted] is markup the block reads in place, marked or not: a value
+ * marked in its text is the block's, `+Trusted("Hi <i>${+name}</i>")`. So is one in an Html the
+ * placeholder form built, in its markup or in the text of a Trusted handed to it,
+ * `interpolate("%s", Trusted(...))`, marked or not: it is escaped where it lands in element text,
+ * and a marked Html is written as any Html is. Anywhere else the value is refused, since the block
+ * cannot know the prefixes that Html was judged with. A Trusted marked there is built as an Html is,
+ * the values marked in it standing in element text alone too, and is markup only where an Html would
+ * be, since the placeholder form judged its other values without it.
  *
  * A value written without the mark is filled in by Kotlin before this function sees the string: it
  * is markup as written, neither escaped nor refused, which is right for a constant and for markup
@@ -299,15 +372,25 @@ public fun interpolate(
  * a number is Kotlin's own: it is written as the number it is, wherever it stands. The same holds
  * for a type with a `+` of its own.
  *
- * A mark is its own block's: written in another block, a nested one or a later one, it is no mark,
- * and neither is one in a string cut or changed after its values were marked. No value stands
- * there then, and the two characters a mark is made of are written as U+FFFD, as they are wherever
- * else the string holds them: text that reaches the block through another escaper never stops the
- * page. Trim the string, and do nothing else to it. A block marks its values from one thread at a
- * time.
+ * A mark is its own block's. Written in the markup of a block inside the one being built that made
+ * it, `interpolate { val m = +name; interpolate { "<p>$m</p>" } }`, it is refused, since its value
+ * would be lost: mark the value in the block it is written in. Written in a later block it is no
+ * mark, and neither is one in a string cut or changed after its values were marked. No value
+ * stands there then, and the characters a mark is made of are written as U+FFFD, as they are
+ * wherever else the string holds them: text that reaches the block through another escaper never
+ * stops the page. Trim the string, and do nothing else to it. A block marks its values from one
+ * thread at a time.
+ *
+ * A mark stands for its value only in markup. A value holding one, `+name` handed to the placeholder
+ * form or a string or Html with a mark in its text, is refused where it would be escaped, while its
+ * block is being built: the mark would be written as text and its value lost. Hand the value itself
+ * to the placeholder form, or mark it where it stands in the block's markup.
  *
  * @throws UnsafeInterpolationException if a marked value landed where escaping cannot help; its
- *   `index` counts the marks as they stand in the markup.
+ *   `index` counts the marks as they stand in the markup, a marked Trusted's or Html's and the marks
+ *   in its text among them, and its message counts it the same way, from one.
+ * @throws InterpolationMismatchException if a value that would be escaped holds a mark of a block being built,
+ *   or the markup holds a mark of another block being built.
  */
 public inline fun interpolate(block: InterpolationScope.() -> String): Html = interpolate(ElementsGuard.defaultPrefixes, block)
 
@@ -315,7 +398,14 @@ public inline fun interpolate(block: InterpolationScope.() -> String): Html = in
 public inline fun interpolate(
     prefixes: List<String>,
     block: InterpolationScope.() -> String,
-): Html = InterpolationScope().run { html(block(), prefixes) }
+): Html {
+    val scope = InterpolationScope()
+    try {
+        return scope.html(scope.block(), prefixes)
+    } finally {
+        scope.finished()
+    }
+}
 
 /** Where the block form of [interpolate] is written: it keeps the values its `+` marks. */
 public class InterpolationScope
@@ -324,14 +414,15 @@ public class InterpolationScope
         private val marked = ArrayList<Any?>()
 
         // Told apart from every other block's, so a mark written into another block is none and none can be made up.
-        private val id = Random.nextLong().toULong().toString(MARK_RADIX)
+        private val id = markDigits(Random.nextLong(), 16)
 
         /** Marks this value where it is written: [interpolate] escapes it or refuses it by where it lands. */
         public operator fun Any?.unaryPlus(): Placed {
             // A mark marked again is the mark it was.
             if (this is Placed) return this
+            if (marked.isEmpty()) BUILDING += id
             marked += this
-            return Placed("$MARK_OPENS$id.${marked.size - 1}$MARK_CLOSES")
+            return Placed("$MARK_OPENS$id$MARK_SEPARATES${markDigits(marked.size - 1L, 1)}$MARK_CLOSES")
         }
 
         /** [markup] with each mark's value where the mark stands, as the placeholder form writes it. */
@@ -340,32 +431,145 @@ public class InterpolationScope
             markup: String,
             prefixes: List<String>,
         ): Html {
-            val format = StringBuilder(markup.length + 16)
-            val values = ArrayList<Any?>()
-            var i = 0
-            while (i < markup.length) {
-                val c = markup[i++]
-                if (c == '%') format.append('%')
-                if (c != MARK_OPENS && c != MARK_CLOSES) {
-                    format.append(c)
+            // How many marks stand before the one read, a Trusted's and an Html's among them: what a refusal calls a value.
+            var marks = 0
+            // A Trusted is markup, so the marks in its text are the block's as the markup's are: its text waits on the
+            // reading stack of the piece it stands in. The placeholder form writes a mark into its Html as one that stands
+            // in element text alone, since it judged its other values with the mark unread, and that holds whether the
+            // block is handed the Html marked or reads its text unmarked. Marked, an Html that holds a mark's character is
+            // a piece of its own on the building stack, its marks resolved in its own markup, and the Html its markup
+            // builds is written as any Html is. Neither stack is the call stack, so one inside thousands costs none; each
+            // text resolves only the marks made before its own.
+            val building = ArrayDeque(listOf(MarkupToBuild(MarkupToRead(markup, marked.size))))
+            // Whether the markup holds a mark of another block being built, around this one: refused once every other
+            // refusal has had its say.
+            var lost = false
+            while (true) {
+                val b = building.last()
+                val r = b.reading.lastOrNull()
+                if (r == null) {
+                    // Read to its end, a piece is built, and is the value its mark stands for in the piece it was marked in.
+                    val html = interpolated(b.format.toString(), b.values, prefixes, b.numbers, b.textOnly)
+                    building.removeLast()
+                    if (building.isEmpty()) {
+                        if (lost) throw InterpolationMismatchException(LOST_IN_ANOTHER_BLOCK)
+                        return html
+                    }
+                    building.last().values += html
                     continue
                 }
-                // A mark is read no further than a mark is long, so a stray opening costs nothing.
-                val close = markup.indexOf(MARK_CLOSES, i).takeIf { c == MARK_OPENS && it >= 0 && it - i <= MARK_LENGTH } ?: -1
-                val index =
-                    if (close < 0 || !markup.startsWith("$id.", i)) null else markup.substring(i + id.length + 1, close).toIntOrNull()
+                val text = r.text
+                if (r.at >= text.length) {
+                    b.reading.removeLast()
+                    continue
+                }
+                val c = text[r.at++]
+                if (c == '%') b.format.append('%')
+                if (c !in MARK_CHARACTERS) {
+                    b.format.append(c)
+                    continue
+                }
+                val close = if (c == MARK_OPENS || c == MARK_IN_HTML) markEnd(r) else -1
                 // No mark of this block: its character stands for nothing, and what follows it is read as markup.
-                if (index == null || index !in marked.indices) {
-                    format.append(REPLACEMENT)
+                if (close < 0) {
+                    if (!lost && (c == MARK_OPENS || c == MARK_IN_HTML)) lost = markOfBlockBeingBuilt(text, r.at) { it != id }
+                    b.format.append(REPLACEMENT)
                     continue
                 }
-                format.append("%s")
-                values += marked[index]
-                i = close + 1
+                val index = markNumber(text, r.at + id.length + 1, close)
+                r.at = close + 1
+                val value = marked[index]
+                val mark = marks++
+                val inHtml = c == MARK_IN_HTML || b.inHtml
+                if (value is Trusted && !inHtml) {
+                    b.reading.addLast(MarkupToRead(value.html, index))
+                    continue
+                }
+                b.format.append("%s")
+                b.numbers += mark
+                if (inHtml) b.textOnly += b.values.size
+                when {
+                    // Markup a mark brings into an Html could move the values the placeholder form judged there: a Trusted
+                    // is built as an Html is, its own marks standing in element text alone, and written as any Html is.
+                    value is Trusted -> {
+                        building.addLast(MarkupToBuild(MarkupToRead(value.html, index), inHtml = true))
+                    }
+
+                    value is Html && value.text.any { it in MARK_CHARACTERS } -> {
+                        building.addLast(MarkupToBuild(MarkupToRead(value.text, index)))
+                    }
+
+                    else -> {
+                        b.values += value
+                    }
+                }
             }
-            return interpolated(format.toString(), values, prefixes)
         }
+
+        /** Built or failed, the block's marks are no longer being built, and a value holding one stops no page. */
+        @PublishedApi
+        internal fun finished() {
+            if (marked.isNotEmpty()) BUILDING -= id
+        }
+
+        /** Where the mark that opens just before [r]'s place ends, if it is one of this block's made before [r]'s text: -1 where it is none. */
+        private fun markEnd(r: MarkupToRead): Int =
+            markEnd(r.text, r.at) { idEnds, index -> idEnds - r.at == id.length && r.text.startsWith(id, r.at) && index in 0 until r.below }
     }
+
+/**
+ * Where the mark that opens just before [at] in [text] ends, if [ofBlock] takes where its block's id ends and its value's
+ * number: -1 where it is none. A mark is read no further than a mark is long, so a stray opening costs nothing.
+ */
+private inline fun markEnd(
+    text: String,
+    at: Int,
+    ofBlock: (idEnds: Int, index: Int) -> Boolean,
+): Int {
+    var idEnds = -1
+    var close = -1
+    for (i in at until minOf(text.length, at + MARK_LENGTH + 1)) {
+        if (text[i] == MARK_CLOSES) {
+            close = i
+            break
+        }
+        if (text[i] == MARK_SEPARATES && idEnds < 0) idEnds = i
+    }
+    if (idEnds < 0 || close < 0) return -1
+    val index = markNumber(text, idEnds + 1, close)
+    if (index < 0) return -1
+    return if (ofBlock(idEnds, index)) close else -1
+}
+
+/**
+ * The ids of the blocks being built that have marked a value: only their `+` writes one of their marks. Held weakly, so a
+ * block suspended and never resumed leaves none behind once nothing reaches it.
+ */
+private val BUILDING: MutableSet<String> = weakSet()
+
+/** Whether [text] holds a mark of a block being built, whose value would be lost if [text] were escaped. */
+private fun holdsMarkBeingBuilt(text: String): Boolean {
+    var at = 0
+    while (true) {
+        // Text without what opens a mark, all but every value, never reaches the set and its lock.
+        val open = text.indexOfAny(MARK_STARTS, at)
+        if (open < 0 || BUILDING.isEmpty()) return false
+        at = open + 1
+        if (markOfBlockBeingBuilt(text, at)) return true
+    }
+}
+
+/** Whether the mark that opens just before [at] in [text] is one of a block being built whose id [also] takes. */
+private inline fun markOfBlockBeingBuilt(
+    text: String,
+    at: Int,
+    also: (id: String) -> Boolean = { true },
+): Boolean = markEnd(text, at) { idEnds, _ -> text.substring(at, idEnds).let { also(it) && it in BUILDING } } >= 0
+
+private const val LOST_IN_ANOTHER_BLOCK =
+    "The markup holds a mark that + made in another interpolate { } still being built, around this one: a mark stands " +
+        "for its value only in its own block's markup, so the value would be lost, and the mark's note written in its " +
+        "place. Mark the value in the block it is written in: \"...${'$'}{+name}...\"."
 
 /** What a `+` in the block form of [interpolate] writes: a note of which value stands there, and not the value. */
 @JvmInline
@@ -375,21 +579,88 @@ public value class Placed internal constructor(
     override fun toString(): String = mark
 }
 
-// Two characters Unicode sets aside for a program's own use and no text may hold, around the block's own id and the
-// value's number. A value never brings one into the markup: where one is escaped they are written as U+FFFD.
+/** One piece of markup the block form of [interpolate] builds: the block's, a marked Html's, or a Trusted's marked in one. */
+private class MarkupToBuild(
+    first: MarkupToRead,
+    /** Whether it is a Trusted's marked in an Html, where each of its own marks stands in element text alone too. */
+    val inHtml: Boolean = false,
+) {
+    val format = StringBuilder(first.text.length + 16)
+    val values = ArrayList<Any?>()
+
+    /** For each value, how many marks stand before it in the block's markup: what a refusal calls it. */
+    val numbers = ArrayList<Int>()
+
+    /** By their index in [values], those whose marks the placeholder form wrote into an Html: they may land in element text alone. */
+    val textOnly = HashSet<Int>()
+
+    /** Its markup and the texts of the Trusted values marked in it, the one read last first. */
+    val reading = ArrayDeque(listOf(first))
+}
+
+/** Markup the block form of [interpolate] reads from [at] on, where a mark resolves only below [below]. */
+private class MarkupToRead(
+    val text: String,
+    val below: Int,
+) {
+    var at = 0
+}
+
+// Characters Unicode sets aside for a program's own use and no text may hold: a mark is made of them alone, the block's
+// own id and the value's number written in sixteen of them, so nothing that changes text changes a mark. A value never
+// brings one into the markup: where one is escaped they are written as U+FFFD.
 private const val REPLACEMENT = '\uFFFD'
+private val MARK_CHARACTERS = '\uFDD0'..'\uFDEF'
 private const val MARK_OPENS = '\uFDD0'
 private const val MARK_CLOSES = '\uFDD1'
-private const val MARK_RADIX = 36
+private const val MARK_SEPARATES = '\uFDD3'
+private const val MARK_DIGITS = '\uFDE0'
+
+// What a mark opens with once the placeholder form has written it into an Html.
+private const val MARK_IN_HTML = '\uFDD2'
+private val MARK_STARTS = charArrayOf(MARK_OPENS, MARK_IN_HTML)
+
+// The id's sixteen digits, what separates them from the number, and the number's seven at most.
 private const val MARK_LENGTH = 24
+
+/** [n] written in the digits of a mark, [width] of them at least. */
+private fun markDigits(
+    n: Long,
+    width: Int,
+): String {
+    val hex = n.toULong().toString(16).padStart(width, '0')
+    return CharArray(hex.length) { MARK_DIGITS + hex[it].digitToInt(16) }.concatToString()
+}
+
+/** The number the digits of a mark write in [text] from [from] to [to], or -1 where it is none. */
+private fun markNumber(
+    text: String,
+    from: Int,
+    to: Int,
+): Int {
+    if (from >= to || to - from > 7) return -1
+    var n = 0
+    for (i in from until to) {
+        val d = text[i] - MARK_DIGITS
+        if (d !in 0..15) return -1
+        n = n * 16 + d
+    }
+    return n
+}
 
 private fun interpolated(
     format: String,
     values: List<Any?>,
     prefixes: List<String>,
+    // In the block form, each value's place among the block's marks, which a refusal counts it by; null, it is its
+    // place among the values.
+    numbers: List<Int>? = null,
+    // The values that may land in element text alone: the marks the placeholder form wrote into an Html, whose prefixes
+    // the block form cannot know.
+    textOnly: Set<Int> = emptySet(),
 ): Html {
     val placeholders = placeholders(format)
-    require(placeholders.size == values.size) {
+    if (placeholders.size != values.size) {
         // Until 0.22.0 a List handed over alone was the values; it is one value now, as any other.
         val spread =
             if (values.size == 1 && values[0].let { it is Iterable<*> || it is Array<*> }) {
@@ -397,10 +668,21 @@ private fun interpolated(
             } else {
                 ""
             }
-        "The markup has ${placeholders.size} %s ${if (placeholders.size == 1) "placeholder" else "placeholders"} and ${values.size} " +
-            "${if (values.size == 1) "value was" else "values were"} given$spread"
+        throw InterpolationMismatchException(
+            "The markup has ${placeholders.size} %s ${if (placeholders.size == 1) "placeholder" else "placeholders"} and ${values.size} " +
+                "${if (values.size == 1) "value was" else "values were"} given$spread",
+        )
     }
-    if (placeholders.isEmpty()) return Html(format.replace("%%", "%"))
+    if (placeholders.isEmpty()) return built(format.replace("%%", "%"))
+
+    fun counted(value: Int) = numbers?.get(value) ?: value
+
+    fun refused(
+        value: Int,
+        position: Position,
+        attribute: String?,
+        loadsCode: Boolean = false,
+    ) = UnsafeInterpolationException(position, counted(value), numbers != null, attribute, loadsCode)
 
     // A Trusted value is markup: it is read in place, and the other values are judged where its text puts them.
     val known = HashMap<Int, String>()
@@ -411,6 +693,8 @@ private fun interpolated(
 
     val out = StringBuilder(text.length + values.size * 16)
     var cut = 0
+    // The first value that would lose a mark: refused once every other refusal has had its say.
+    var lost = -1
     for ((index, value) in values.withIndex()) {
         if (value is Trusted) continue
         val placeholder = written.starts[index]
@@ -419,17 +703,40 @@ private fun interpolated(
         val landing = landingOf(landscapes, placeholder)
         // Markup interpolate built is markup where it starts and ends in the data state in
         // every reading, so that it cannot move the placeholders after it; anywhere else it is characters.
-        if (value is Html && landing.markupInPlace && landscapes.all { it.closes(value.text, placeholder) }) {
+        if (value is Html && writtenAsMarkup(landscapes, landing, placeholder, value.text)) {
             out.append(value.text)
         } else {
-            if (!landing.position.admits(value)) throw UnsafeInterpolationException(landing.position, index, landing.attribute)
-            out.escaped(value)
+            if (!landing.position.admits(value)) {
+                throw refused(index, landing.position, landing.attribute)
+            }
+            if (index in textOnly && landing.position != Position.TEXT) {
+                throw UnsafeInterpolationException.outsideHtmlText(counted(index), landing.attribute)
+            }
+            val written = textOf(value)
+            if (lost < 0 && holdsMarkBeingBuilt(written)) lost = index
+            out.escaped(written)
         }
     }
     out.append(text, cut, text.length)
-    for (landscape in landscapes) landscape.checkUrls(text, written.starts.asList(), values)
-    return Html(out.toString())
+    for (landscape in landscapes) {
+        landscape.checkUrls(text, written.starts.asList(), values) { value, attribute, loadsCode ->
+            refused(value, Position.URL, attribute, loadsCode)
+        }
+    }
+    if (lost >= 0) throw InterpolationMismatchException(lostMark(UnsafeInterpolationException.nameOf(counted(lost), numbers != null)))
+    return built(out.toString())
 }
+
+private fun lostMark(name: String): String =
+    "$name holds a mark that + made in interpolate { }, and would be escaped as text: the value the mark stands " +
+        "for would be lost, and the mark's note written in its place. Hand the value itself to the placeholder form, " +
+        "interpolate(\"...%s...\", name) rather than +name, or mark it, an Html too, where it stands in the block's " +
+        "markup: \"...${'$'}{+name}...\"."
+
+// The values were judged with each mark of a block in the markup unread, as text standing for nothing, so a mark is
+// written as one the block reads as standing in element text alone.
+@OptIn(InternalStreamlordApi::class)
+private fun built(markup: String): Html = Html(markup.replace(MARK_OPENS, MARK_IN_HTML))
 
 /**
  * Markup as it will be written, as far as that is known before the values are escaped: each placeholder
@@ -568,8 +875,7 @@ private fun textOf(value: Any?): String =
         else -> value.toString()
     }
 
-private fun StringBuilder.escaped(value: Any?) {
-    val text = textOf(value)
+private fun StringBuilder.escaped(text: String) {
     for (ch in text) {
         when (ch) {
             '&' -> append("&amp;")
@@ -577,7 +883,7 @@ private fun StringBuilder.escaped(value: Any?) {
             '>' -> append("&gt;")
             '"' -> append("&quot;")
             '\'' -> append("&#39;")
-            MARK_OPENS, MARK_CLOSES -> append(REPLACEMENT)
+            in MARK_CHARACTERS -> append(REPLACEMENT)
             else -> append(ch)
         }
     }
@@ -646,6 +952,37 @@ public fun valueLandings(
         }
     }
 }
+
+/**
+ * Whether [interpolate] writes an Html whose text is [html] as markup at the placeholder [index] of [placeholders] in
+ * [markup], read as [valueLandings] reads it: where it lands in element text that is text in every reading and closes
+ * what it opens there. Anywhere else it escapes the Html as text.
+ */
+@InternalStreamlordApi
+public fun htmlWrittenAsMarkup(
+    markup: String,
+    placeholders: List<IntRange>,
+    index: Int,
+    html: String,
+    prefixes: List<String> = ElementsGuard.defaultPrefixes,
+    known: Map<Int, String> = emptyMap(),
+): Boolean {
+    val written = Written(markup, placeholders, known, percents = false)
+    val landscapes = landscapes(written.text, written.open, prefixes)
+    val at = written.starts[index]
+    return writtenAsMarkup(landscapes, landingOf(landscapes, at), at, html)
+}
+
+/**
+ * Whether an Html whose text is [html] is written as markup at [at], where it has [landing]: in element text that is text
+ * in every reading, closing what it opens there.
+ */
+private fun writtenAsMarkup(
+    landscapes: List<Landscape>,
+    landing: ValueLanding,
+    at: Int,
+    html: String,
+): Boolean = landing.markupInPlace && landscapes.all { it.closes(html, at) }
 
 /**
  * Where [placeholder] lands in [markup] as the browser parses it as a patch: the one reading that follows
@@ -987,7 +1324,7 @@ private fun written(
     var cut = from
     for (index in inside) {
         out.append(text, cut, placeholders[index])
-        out.escaped(values[index])
+        out.escaped(textOf(values[index]))
         cut = placeholders[index] + 2
     }
     out.append(text, cut, to)
@@ -1148,6 +1485,7 @@ private class Landscape(
         text: String,
         placeholders: List<Int>,
         values: List<Any?>,
+        refused: (value: Int, attribute: String, loadsCode: Boolean) -> UnsafeInterpolationException,
     ) {
         for (attribute in attributeStarts.indices) {
             val refresh = refreshContent(attribute)
@@ -1162,7 +1500,7 @@ private class Landscape(
             // for; a safe scheme is not enough, since a safe scheme can still point at another origin.
             if (!refresh && codeUrl(attribute)) {
                 if (!urlHostFixedBy(name, text.substring(start, placeholders[untrusted]))) {
-                    throw UnsafeInterpolationException(Position.URL, untrusted, name, loadsCode = true)
+                    throw refused(untrusted, name, true)
                 }
                 continue
             }
@@ -1175,7 +1513,7 @@ private class Landscape(
                     name.asciiLowercase() == "values" -> value.split(';')
                     else -> listOf(value)
                 }
-            if (entries.any { !safeUrl(it) }) throw UnsafeInterpolationException(Position.URL, untrusted, name)
+            if (entries.any { !safeUrl(it) }) throw refused(untrusted, name, false)
         }
     }
 

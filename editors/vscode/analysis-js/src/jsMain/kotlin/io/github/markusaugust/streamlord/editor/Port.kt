@@ -4,9 +4,9 @@ package io.github.markusaugust.streamlord.editor
 
 import io.github.markusaugust.streamlord.analysis.Analyzer
 import io.github.markusaugust.streamlord.analysis.Completion
-import io.github.markusaugust.streamlord.analysis.DeclaredNames
 import io.github.markusaugust.streamlord.analysis.Modules
 import io.github.markusaugust.streamlord.analysis.ProjectFiles
+import io.github.markusaugust.streamlord.analysis.ProjectIndex
 import io.github.markusaugust.streamlord.analysis.ProjectSignals
 import io.github.markusaugust.streamlord.analysis.SignalFacts
 import io.github.markusaugust.streamlord.analysis.SignalProperty
@@ -23,9 +23,9 @@ import io.github.markusaugust.streamlord.analysis.collectSignals
 import io.github.markusaugust.streamlord.analysis.complete
 import io.github.markusaugust.streamlord.analysis.declaredNames
 import io.github.markusaugust.streamlord.analysis.hover
-import io.github.markusaugust.streamlord.analysis.projectConstants
 import io.github.markusaugust.streamlord.analysis.projectSignalIssues
 import io.github.markusaugust.streamlord.analysis.signalDeclarations
+import io.github.markusaugust.streamlord.analysis.signalDriftIn
 import io.github.markusaugust.streamlord.analysis.signalSites
 import io.github.markusaugust.streamlord.analysis.signatureHelp
 import io.github.markusaugust.streamlord.analysis.siteAt
@@ -75,8 +75,8 @@ interface Issue {
 
     /** `error`, `warning`, `info` or `hint`. */
     val severity: String
-    val code: String?
-    val link: String?
+    val code: String
+    val link: String
     val fixes: Array<Fix>?
 }
 
@@ -110,7 +110,7 @@ private fun plain(issue: AnalysedIssue): Issue =
         "end" to issue.end,
         "message" to issue.message,
         "severity" to issue.severity.name.lowercase(),
-        "code" to issue.code,
+        "code" to issue.code.id,
         "link" to issue.link,
         "fixes" to
             issue.fixes
@@ -150,6 +150,9 @@ private fun engineOf(languageId: String?): TemplateEngine? =
 /** The prefix setting by the id VS Code's settings are searched by. */
 private const val PREFIX_SETTING = "streamlord.attributePrefix"
 
+/** The setting that turns the signal checks off, as a message names it. */
+private const val SIGNALS_SWITCH = "the setting streamlord.diagnostics.unknownSignals"
+
 // The adapters hand the same array until the workspace changes, so its set is made once.
 private var lastNames: Array<String>? = null
 private var lastSet: Set<String> = emptySet()
@@ -167,7 +170,8 @@ private fun setOf(names: Array<String>): Set<String> {
  * `const val` names of the workspace. With [defined], the signals the workspace defines, a read of
  * a signal that is none of them is reported too; with [others], what the workspace's other files
  * say about signals, so is a signal the server reads that no page declares. [languageId] is VS
- * Code's for the document, which names the template engine that writes into it.
+ * Code's for the document, which names the template engine that writes into it; where it names
+ * none, the file's [path] does, as in IntelliJ and a build.
  */
 @JsExport
 fun diagnose(
@@ -178,19 +182,45 @@ fun diagnose(
     defined: Array<String>?,
     others: Array<DriftFacts>?,
     languageId: String? = null,
+    path: String? = null,
 ): Array<Issue> {
-    val file = source(src, kotlin, prefix, constants, engineOf(languageId))
+    val file = source(src, kotlin, prefix, constants, engineOf(languageId) ?: path?.let(ProjectFiles::engineOf))
     val found = if (kotlin) sites(file).flatMap { it.issues } else analyzer.analyzeHtml(file)
     val workspace =
         object : ProjectSignals {
             override fun defined() = defined?.let(::setOf)
 
-            override fun own() = others?.let { collectSignalFacts(file) }
+            // Read once: the check asks for the file's facts, and the drift check again.
+            private val ownFacts by lazy(LazyThreadSafetyMode.NONE) { others?.let { collectSignalFacts(file) } }
+
+            override fun own() = ownFacts
 
             override fun others() = facts(others ?: emptyArray())
+
+            override fun drift(): List<AnalysedIssue>? = own()?.let { mine -> others?.let { driftOf(mine, it) } }
+
+            override val switch get() = SIGNALS_SWITCH
         }
     val project = projectSignalIssues(file.language, analyzer.signalReferences(file), workspace)
     return (found + project).map(::plain).toTypedArray()
+}
+
+/** The drift check last worked out, for the file's own facts and the other files' as given, which the index hands back the same until one changes. */
+private var lastDrift: Triple<SignalFacts, Array<DriftFacts>, List<AnalysedIssue>>? = null
+
+/** The drift check for a file of [own] facts among [others], the last answer again while neither changed. */
+private fun driftOf(
+    own: SignalFacts,
+    others: Array<DriftFacts>,
+): List<AnalysedIssue> {
+    lastDrift?.let { (ownBefore, othersBefore, issues) ->
+        if (ownBefore == own && othersBefore.size == others.size &&
+            othersBefore.indices.all { othersBefore[it] === others[it] }
+        ) {
+            return issues
+        }
+    }
+    return signalDriftIn(own, { facts(others) }, SIGNALS_SWITCH).also { lastDrift = Triple(own, others.copyOf(), it) }
 }
 
 /** What the workspace's other files say about signals, as the analysis holds it. */
@@ -206,6 +236,10 @@ private fun facts(others: Array<DriftFacts>): List<SignalFacts> =
             o.patched.toSet(),
             o.packageName,
             o.imports.toSet(),
+            o.renamesSignals,
+            o.opaqueClasses.toSet(),
+            o.writesAtRunTime,
+            o.jacksonClasses.toSet(),
         )
     }
 
@@ -241,6 +275,13 @@ interface WorkspaceFiles {
 
     /** HTML's own extensions and the template files', read as markup whatever language an extension gives them. */
     val markupExtensions: Array<String>
+
+    /** How many markup files and how many Kotlin files are listed, and the size above which a listed file is left unread. */
+    val fileCap: Int
+    val sizeCap: Int
+
+    /** A glob of Spring's settings files, read for how the codec names signals. */
+    val settingsGlob: String
 }
 
 @JsExport
@@ -248,7 +289,24 @@ fun workspaceFiles(): WorkspaceFiles =
     plain(
         "skippedFolders" to ProjectFiles.SKIPPED_FOLDERS.plain(),
         "markupExtensions" to (ProjectFiles.HTML_EXTENSIONS + ProjectFiles.TEMPLATE_EXTENSIONS).plain(),
+        "fileCap" to ProjectFiles.FILE_CAP,
+        "sizeCap" to ProjectFiles.SIZE_CAP,
+        "settingsGlob" to "**/application*.{properties,yml,yaml}",
     )
+
+/** Whether the file at [path], counted from the workspace folder that holds it, lies in a folder left unread. */
+@JsExport
+fun inSkippedFolder(path: String): Boolean = ProjectFiles.inSkippedFolder(path)
+
+/** How a file named [name] is read where VS Code gives it no language the extension reads: `kotlin`, `html`, `settings`, or null for a file left unread. */
+@JsExport
+fun languageOfFile(name: String): String? =
+    when (ProjectFiles.languageOf(name)) {
+        SourceLanguage.KOTLIN -> "kotlin"
+        SourceLanguage.HTML -> "html"
+        SourceLanguage.SETTINGS -> "settings"
+        null -> null
+    }
 
 /** What one file gives the workspace: the signals it names and defines, its ids and classes, and what its Kotlin lets other files see. */
 @JsExport
@@ -285,6 +343,14 @@ interface DriftFacts {
     val reads: Array<String>
     val packageName: String
     val imports: Array<String>
+
+    /** Whether the file sets a naming strategy for a Jackson mapper, and whether it writes signals at run time. */
+    val renamesSignals: Boolean
+    val writesAtRunTime: Boolean
+
+    /** The classes the codec alone names, and the Jackson classes among [classes]. */
+    val opaqueClasses: Array<String>
+    val jacksonClasses: Array<String>
 }
 
 /** What [src] tells the other files about the signals the server reads. */
@@ -314,6 +380,10 @@ private fun plain(facts: SignalFacts): DriftFacts =
                 .toTypedArray(),
         "packageName" to facts.packageName,
         "imports" to facts.imports.plain(),
+        "renamesSignals" to facts.renamesSignals,
+        "writesAtRunTime" to facts.writesAtRunTime,
+        "opaqueClasses" to facts.opaqueClasses.plain(),
+        "jacksonClasses" to facts.jacksonClasses.plain(),
     )
 
 @JsExport
@@ -335,10 +405,73 @@ fun signalsOf(
     )
 }
 
-/** The constants of the workspace: each file's, less every name some file declares as anything else. */
+/**
+ * The workspace's files as the analysis holds them, each known by the key the extension gives it: a
+ * Kotlin file's imports say which modules it has. [put] and [remove] answer whether the other files are
+ * to be judged again.
+ */
 @JsExport
-fun constantsAcross(files: Array<FileSignals>): Array<String> =
-    projectConstants(files.map { DeclaredNames(it.constants.toSet(), it.others.toSet()) }).plain()
+class WorkspaceIndex(
+    prefix: String,
+) {
+    private val index = ProjectIndex(prefix)
+
+    // The analysis hands the same set until one changes, and so do these: `diagnose` knows an array it has read.
+    private var definitions: Pair<Set<String>, Array<String>>? = null
+    private var constants: Pair<Set<String>, Array<String>>? = null
+    private val drift = HashMap<String, Pair<SignalFacts, DriftFacts>>()
+
+    /** Reads [text] as the file [key] in [language], as [languageOfFile] names it; without [facts], what it says of the server's reads waits for [readFacts]. */
+    fun put(
+        key: String,
+        text: String,
+        language: String,
+        facts: Boolean,
+    ): Boolean =
+        index.put(
+            key,
+            text,
+            when (language) {
+                "kotlin" -> SourceLanguage.KOTLIN
+                "settings" -> SourceLanguage.SETTINGS
+                else -> SourceLanguage.HTML
+            },
+            facts,
+        )
+
+    fun readFacts(
+        key: String,
+        text: String,
+    ): Boolean = index.readFacts(key, text)
+
+    /** Forgets the file [key], or every file under the folder there. */
+    fun remove(key: String): Boolean = index.remove(key).also { drift.keys.retainAll(index.paths()) }
+
+    fun signals(): Array<String> = index.signals().plain()
+
+    fun definitions(): Array<String> = same(definitions, index.definitions()).also { definitions = it }.second
+
+    fun constants(): Array<String> = same(constants, index.constants()).also { constants = it }.second
+
+    fun ids(): Array<String> = index.selectors().ids.plain()
+
+    fun classes(): Array<String> = index.selectors().classes.plain()
+
+    /** What every file but [key] tells it about the signals the server reads. */
+    fun driftExcept(key: String): Array<DriftFacts> =
+        index
+            .paths()
+            .filter { it != key }
+            .map { path ->
+                val facts = index.signalsFor(path).own()!!
+                (drift[path]?.takeIf { it.first === facts } ?: (facts to plain(facts)).also { drift[path] = it }).second
+            }.toTypedArray()
+
+    private fun same(
+        last: Pair<Set<String>, Array<String>>?,
+        now: Set<String>,
+    ) = last?.takeIf { it.first === now } ?: (now to now.plain())
+}
 
 // ---- Navigation and rename ---------------------------------------------------------------------
 
@@ -410,8 +543,9 @@ fun signalPlaces(
     src: String,
     kotlin: Boolean,
     prefix: String,
+    path: String? = null,
 ): SignalPlaces {
-    val file = source(src, kotlin, prefix)
+    val file = source(src, kotlin, prefix, engine = path?.let(ProjectFiles::engineOf))
     return plain(
         "declarations" to signalDeclarations(file).map(::plain).toTypedArray(),
         "reads" to

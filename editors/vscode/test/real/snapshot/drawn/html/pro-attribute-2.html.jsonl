@@ -1,5 +1,5 @@
 {"what":"file","language":"html"}
-{"what":"diagnostic","code":"pro-attribute","link":"https://data-star.dev/reference/attributes#data-on-raf","message":"data-on-raf is a Datastar Pro attribute; it needs the Pro bundle.","range":"1:71-1:82","severity":"Hint","source":"streamlord"}
+{"what":"diagnostic","code":"pro-attribute","link":"https://streamlord.sobernetics.no/messages/#pro-attribute","message":"data-on-raf is a Datastar Pro attribute; it needs the Pro bundle.","range":"1:71-1:82","severity":"Hint","source":"streamlord"}
 {"what":"hover","at":"1:2-1:5","answers":[{"contents":[{"value":"4a87e9ccd6f2"}],"range":"1:2-1:5"}]}
 {"what":"hover","at":"1:6-1:15","answers":[{"contents":[{"value":"10c2ad9e94bd"}],"range":"1:6-1:15"}]}
 {"what":"hover","at":"1:39-1:48","answers":[{"contents":["Sets one or more attributes from expressions.\n\n`data-attr:<name>=\"expr\"`\n`data-attr=\"{name: expr}\"`\n\n[Datastar reference](https://data-star.dev/reference/attributes#data-attr)"],"range":"1:39-1:48"}]}

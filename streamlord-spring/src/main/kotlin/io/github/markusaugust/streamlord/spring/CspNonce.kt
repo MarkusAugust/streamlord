@@ -33,6 +33,9 @@ import org.springframework.web.server.ServerWebExchange
  * element patch do not need this request's nonce and must not be given it: Datastar re-creates
  * every patched `<script>` with the nonce the page was loaded with.
  *
+ * The test worth writing: the page's `data-nonce` is the `'nonce-...'` in the header, and a second
+ * request gets another.
+ *
  * @param nonce Where a nonce comes from. Defaults to 16 random bytes from `SecureRandom`,
  *   base64 encoded.
  * @param policy The policy this nonce goes into, built from it. Defaults to
@@ -93,9 +96,8 @@ public val HttpServletRequest.cspNonce: String
  * }
  * ```
  *
- * Streamlord ships the three lines rather than the filter because a `WebFilter` returns a
- * `Mono`, and Reactor is the one thing this module would then have to compile against. The
- * filter is yours; both ends of the nonce are still written from one variable here.
+ * Streamlord ships the three lines rather than the filter. The filter is yours; both ends of the
+ * nonce are still written from one variable here.
  *
  * @param nonce Where a nonce comes from. Defaults to 16 random bytes from `SecureRandom`,
  *   base64 encoded.

@@ -26,11 +26,23 @@ private const val OPERATOR_CHARS = "=!<>&|?:.+-*/%"
 /** How far back the statement a literal stands in is looked for. */
 private const val REACH = 4000
 
+/** The words a statement after them runs under only where a test is met or a loop goes round; a `when` branch is in braces. */
+private val CONTROL = setOf("if", "else", "for", "while", "do", "try", "catch", "finally")
+
+/** Whether a `+` that joins stands at [at] of [src]: not `++` and not `+=`. */
+internal fun plusAt(
+    src: String,
+    at: Int,
+): Boolean = src.getOrNull(at) == '+' && src.getOrNull(at + 1) != '+' && src.getOrNull(at + 1) != '='
+
 /** [mask] is the lexer's: `false` inside literals and comments. */
 internal class Operands(
     private val src: String,
     private val mask: BooleanArray,
 ) {
+    // The file's type brackets, read only where a `<` follows a value.
+    private val types by lazy { fileFacts(src).types }
+
     private fun ch(k: Int): Char? = src.getOrNull(k)
 
     /** Past spaces, tabs and comments from [from], and past line breaks too with [newlines]. */
@@ -73,23 +85,7 @@ internal class Operands(
         return k
     }
 
-    /** The bracket that matches the one at [at], after it or before it, strings and comments stepped over; -1 where none does. */
-    fun matching(at: Int): Int {
-        val step = if (src[at] in "([{") 1 else -1
-        var depth = 0
-        var k = at
-        while (k in src.indices) {
-            if (mask[k]) {
-                when (src[k]) {
-                    '(', '[', '{' -> depth += step
-                    ')', ']', '}' -> depth -= step
-                }
-                if (depth == 0) return k
-            }
-            k += step
-        }
-        return -1
-    }
+    fun matching(at: Int): Int = matching(src, mask, at)
 
     /** Just past the bracket that closes the one at [open], or -1. */
     private fun closed(open: Int): Int = matching(open).let { if (it < 0) -1 else it + 1 }
@@ -115,33 +111,20 @@ internal class Operands(
     fun certainStart(to: Int): Int {
         var k = to
         if (src[k - 1] in ")]}" && mask[k - 1]) k = matching(k - 1).takeIf { it >= 0 } ?: return to - 1
-        while (k > 0 && (src[k - 1].isLetterOrDigit() || src[k - 1] == '_')) k--
+        k = wordBefore(k)
         return if (k == to) to - 1 else k
     }
 
     /**
-     * Just past the `<...>` at [open] where it holds types alone, and with [call] a bracket follows,
-     * as the type arguments of a call have it: `foo<String>(a)`. -1 where `<` compares.
+     * Just past the type arguments at [open], and with [call] a bracket follows, as the type arguments of a call have
+     * it: `foo<String>(a)`. -1 where `<` compares.
      */
     private fun typeArgumentsEnd(
         open: Int,
         call: Boolean,
     ): Int {
-        var depth = 0
-        var k = open
-        while (k < src.length) {
-            val c = src[k]
-            if (c == '<') {
-                depth++
-            } else if (c == '>') {
-                if (--depth == 0) break
-            } else if (!(c.isLetterOrDigit() || c in "_.,?* \t\n\r`")) {
-                return -1
-            }
-            k++
-        }
-        if (k >= src.length) return -1
-        return if (!call || ch(skip(k + 1, false)).let { it == '(' || it == '{' }) k + 1 else -1
+        val close = types.getOrElse(open) { -1 }.takeIf { it > open } ?: return -1
+        return if (!call || ch(skip(close + 1, false)).let { it == '(' || it == '{' }) close + 1 else -1
     }
 
     /**
@@ -194,7 +177,7 @@ internal class Operands(
             val literal = readKotlinStringAt(src, from)?.takeIf { !it.unterminated } ?: return -1
             return postfixEnd(literal.end, false)
         }
-        if (c == '\'') return postfixEnd(minOf(src.length, charLiteralEnd(src, from)), false)
+        if (c == '\'') return postfixEnd(charLiteralEnd(src, from), false)
         if (c == '(' || c == '[' || c == '{') return closed(from).let { if (it < 0) -1 else postfixEnd(it, c == '(') }
         if (c.isDigit()) {
             var k = wordEnd(from)
@@ -241,9 +224,6 @@ internal class Operands(
         }
         return end
     }
-
-    /** Whether a `+` that joins stands at [at]: not `++` and not `+=`. */
-    fun plusAt(at: Int): Boolean = ch(at) == '+' && ch(at + 1) != '+' && ch(at + 1) != '='
 
     /**
      * Just past the term of a sum that starts at [from], operands joined with `*`, `/` and `%`, each
@@ -292,7 +272,7 @@ internal class Operands(
     }
 
     /** The bracket open around [at], or -1 where none is within reach: a block or the file, where a line break ends a statement. */
-    private fun openBefore(at: Int): Int {
+    fun openBefore(at: Int): Int {
         var depth = 0
         for (k in at - 1 downTo maxOf(0, at - REACH)) {
             if (!mask[k]) continue
@@ -304,6 +284,58 @@ internal class Operands(
         return -1
     }
 
+    /**
+     * Whether a statement of its own starts at [at] that runs whenever what is around it does: none that an `if`, an
+     * `else`, a loop or anything else before it on the way to its block's last statement holds.
+     */
+    fun startsStatement(at: Int): Boolean {
+        val start = startBefore(at)
+        return start >= 0 && skip(start, true) == at && endsBefore(at)
+    }
+
+    /** Whether what stands before [at] ends a statement that runs whenever what is around it does. */
+    private fun endsBefore(at: Int): Boolean {
+        val before = skipBack(at)
+        if (before == 0) return true
+        // An annotation before the statement is its own, and what stands before it decides; so past a label's `@`.
+        annotationBefore(before)?.let { return endsBefore(it) }
+        val c = src[before - 1]
+        return when {
+            c == ';' || c == '{' -> true
+
+            // A bracket closes a call, or the test of an `if` or a loop.
+            c == ')' -> matching(before - 1).let { open -> open >= 0 && plainWordBefore(open) }
+
+            isWordPart(c) -> plainWordBefore(before)
+
+            // `!!` ends the value before it, as a call's bracket does.
+            c == '!' && ch(before - 2) == '!' -> true
+
+            // Past a literal or a bracket the statement before has ended; past an operator, it goes on in this one.
+            else -> c in "\"']}"
+        }
+    }
+
+    /** Where the annotation that ends at [to] starts, `@Suppress("x")` or `@Name`: its `@`; null where none ends there. */
+    private fun annotationBefore(to: Int): Int? {
+        val end = if (ch(to - 1) != ')') to else matching(to - 1).takeIf { it >= 0 }?.let(::skipBack) ?: return null
+        val start = wordBefore(end)
+        return (start - 1).takeIf { start < end && ch(it) == '@' }
+    }
+
+    /** Whether the word that ends at [to], past blanks, is no word of [CONTROL]. */
+    private fun plainWordBefore(to: Int): Boolean {
+        val end = skipBack(to)
+        return src.substring(wordBefore(end), end) !in CONTROL
+    }
+
+    /** Where the word that ends at [to] starts: [to] where none does. */
+    private fun wordBefore(to: Int): Int {
+        var k = to
+        while (k > 0 && isWordPart(src[k - 1])) k--
+        return k
+    }
+
     /** Whether a line break before [at] ends nothing: round or square brackets are open around it. */
     fun inBrackets(at: Int): Boolean = openBefore(at).let { it >= 0 && src[it] != '{' }
 
@@ -313,7 +345,7 @@ internal class Operands(
      * ends a statement. That is every one but those a `.name` goes on after or a sign of a sum or a
      * product stands before. -1 where it is out of reach.
      */
-    private fun startBefore(plus: Int): Int {
+    fun startBefore(plus: Int): Int {
         val open = openBefore(plus)
         val block = open < 0 || src[open] == '{'
         var depth = 0
@@ -373,7 +405,7 @@ internal class Operands(
             if (sum < 0) sum = pos
             val op = skip(end, newlines)
             if (op == plus) return Leading(sum, end, true)
-            if (plusAt(op) || (ch(op) == '-' && ch(op + 1).let { it != '-' && it != '=' && it != '>' })) {
+            if (plusAt(src, op) || (ch(op) == '-' && ch(op + 1).let { it != '-' && it != '=' && it != '>' })) {
                 pos = skip(op + 1, true)
                 continue
             }

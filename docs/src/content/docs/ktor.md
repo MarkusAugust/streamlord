@@ -1,20 +1,19 @@
 ---
 title: "Ktor"
-description: "respondDatastar, readSignals, and the plugin that wires them together."
+description: "What is particular to Ktor: the optional plugin, when the status is fixed, how a stream ends, and errors."
 ---
 
 > *That it flows when I say flow. That it stops when I say stop.*
 >
 > Gorvek of Bonereach
 
-Ktor is the Sword. The adapter is two plugins and a set of extension functions on
-`ApplicationCall`: four that answer (`respondDatastar`, `respondElements`, `respondSignals`,
-`respondScript`), four that read (`readSignals`, `readSignalsOr`, `readSignalsJson`,
-`asIncomingRequest`), several of them with overloads, and three properties, `streamlord`,
-`isDatastarRequest` and `cspNonce`. It brings no Ktor version of its own. Ktor is `compileOnly`, so
-you stay on whatever you had, from Ktor 3.0 on.
+On Ktor, Streamlord is a set of extension functions on `call`: `respondDatastar`, `readSignals` and
+the rest, listed in [SDK calls](/sdk-calls/). They work with no setup. Streamlord brings no Ktor of
+its own: keep yours, from 3.0 on.
 
-## The plugin
+## The plugin, when you need it
+
+Install `StreamlordPlugin` only to change a default or to read signals into a data class:
 
 ```kotlin sample=ktor-application
 install(StreamlordPlugin) {
@@ -22,26 +21,20 @@ install(StreamlordPlugin) {
 }
 ```
 
-The plugin is where the configured `Streamlord` instance lives. Everything below reads it from
-the call. The codec is optional: without one, the built-in codec handles maps and raw JSON
-perfectly well, and you read signals by name rather than into a data class.
+Its settings:
 
-The second plugin is `CspNoncePlugin`, independent of this one and off unless you install it. It
-owns the Content Security Policy nonce at both ends and gives `call.cspNonce` its value; it is on
-[Security](/security/). `respondDatastar` also takes an `authorisation`, for a stream that should
-be asked again whether it may still run, which is on [Operations](/operations/).
+- `codec`, to read signals into a data class or send one: [Read and write
+  signals](/signals/#with-a-codec).
+- `heartbeat`, how long a stream may stay quiet before it gets a keep-alive, 30 seconds unless you
+  set it (the first comes after 5 seconds): [Production](/operations/#heartbeats).
+- `compress`, to gzip streams for a browser that accepts it: [Production](/operations/#compression).
+- `maxSignalsSize`, the most signals a request may send, 1 MiB unless you set it.
+- `requireJsonContentType`, on unless you turn it off, which refuses signals in a body not declared
+  as JSON: [Security checklist](/security/#forms-from-other-sites).
+- `guardElements`, off unless you turn it on, which checks every piece of HTML before it is sent:
+  [the guard](/values/#the-guard).
 
-`heartbeat` in the plugin writes a keep-alive comment on every stream that has been silent that
-long, 30 seconds unless you set it, for the proxies in between, unless the stream passes a
-`heartbeat` of its own to `respondDatastar`; it is on [Operations](/operations/#heartbeats).
-`compress` gzips every stream whose request takes it; it is on
-[Operations](/operations/#compression). `requireJsonContentType`, on unless you set it to `false`,
-refuses signals in a body not declared `application/json`; it is on
-[Security](/security/#forms-from-other-sites).
-
-## One-shot streams
-
-The response opens, your block runs, and the response closes when the block returns.
+## Read first, then answer
 
 ```kotlin sample=ktor-routing
 post("/search") {
@@ -59,75 +52,36 @@ post("/search") {
 }
 ```
 
-This is the shape most endpoints take. It is a stream in the protocol sense, a
-`text/event-stream` response that can carry many frames, but it lives for milliseconds.
+Read the signals, and set any session or cookie, before `respondDatastar`, as here. Once it starts,
+the `200` and the headers are fixed. A failure after that can no longer become an error status,
+and setting a session throws `TooLateSessionSetException`.
 
-Read the signals and set a session or a cookie before `respondDatastar`, as the example does. The
-`200` and its headers go out as the stream opens, so a `SignalsTooLargeException` thrown inside
-the block can no longer become a `413`, and a session set there throws `TooLateSessionSetException`.
+## When something fails
 
-## When the block fails
+Where the failure happens decides what the reader gets:
 
-A block that throws ends the stream: the frames it sent go out, and the connection is then cut,
-which Datastar's client retries. Ktor offers a writer no way to wait for the engine to send what it
-was given, and without one CIO dropped the last frames, or the whole response, and Netty often
-ended a failed response as if it had finished. So a failure waits a moment for the engine, at most
-a second for a reader who stopped reading, before it is thrown on. Over 200 failures on CIO and
-on Netty, on a local socket, every frame arrived and every stream was cut; under heavy load that
-is not a promise. Catch what you can inside the block and send the page what it should show.
+- **Before `respondDatastar`**, a failure is an ordinary Ktor exception, and `StatusPages` can
+  answer it with a status. Map these:
 
-CIO and Netty cut the connection themselves. Tomcat and Jetty end a failed response with its last
-chunk, as if it had finished, and Datastar's client does not retry a stream that finished, so
-Streamlord cuts the connection under them: Tomcat 10.1 and 11, Jetty 12 from Ktor 3.3 and Jetty 11
-before it, over HTTP/1.1 and HTTP/2, where only the stream is reset. It reaches into the engine by
-reflection to do it, since no API Ktor has does, and on Tomcat it waits until Ktor has completed the
-request. Ktor's javax engine, `ktor-server-tomcat` on Tomcat 9, is cut the same way over HTTP/1.1. On
-a Tomcat connector set to keep its facades (`discardFacades = false`) Streamlord cuts nothing. On
-another engine, or if an engine's insides move,
-nothing is cut either, and the stream ends as the engine ends it; catching the failure inside the
-block is then the only way to tell the page.
+  | Exception | Status |
+  |---|---|
+  | `SignalsTooLargeException` | `413` |
+  | `JsonParseException`, `SignalsDecodeException` | `400` |
+  | `SignalsMediaTypeException` | `415` |
 
-On Ktor's servlet engine, jakarta or javax, which Tomcat runs and a WAR deploys, Streamlord also
-holds the failure back until the engine's response writer is done: a failed stream ends its body as
-if it had finished, which Ktor waits for its writer to take, and `respondDatastar` throws the
-failure once the writer is done, whatever was thrown, a `CancellationException` included. The
-frames get the same second as on any other engine; a writer still held by a reader who stopped
-reading is then stopped. Should a later Ktor hide its writer, Streamlord waits for what the response
-started instead, for as long as it runs, and stops none of it, as that may be the application's own.
+  [Security checklist](/security/#bounded-input) has the `StatusPages` block.
+- **Inside the block**, the events already sent stay sent, and the connection is cut. Datastar then
+  retries, at most ten times per action, running your handler each time. So catch what you can
+  inside the block, and send the page a message instead; catch inside your own `respondBytesWriter`
+  too, since on Tomcat and Jetty its failure ends the body as if finished. On Tomcat with
+  `discardFacades = false`, and on Tomcat or Jetty in a native image without reflection metadata for
+  them, Streamlord cannot cut the connection, so the stream ends as if finished and is not retried.
+  An engine Streamlord does not know ends the stream its own way.
 
-With `discardFacades = false` Streamlord cuts nothing, so a failed stream ends there as if it had
-finished, with its last chunk, and Datastar's client does not retry it. Leave the setting at its
-default, or catch the failure inside the block and tell the page.
+## Keep a stream open
 
-A body of your own, a `respondBytesWriter` among them, is best ended the same way: catch the failure
-inside the writer and end the body normally, so the engine finishes the response itself:
-
-```kotlin sample=ktor-routing
-get("/muster") {
-    call.respondBytesWriter(ContentType.Text.Plain) {
-        try {
-            for (rider in listOf("Gorvek", "Hask", "Brann")) {
-                check(rider != "Hask") { "$rider did not answer" }
-                writeStringUtf8("$rider rides\n")
-            }
-        } catch (e: IllegalStateException) {
-            // Ended here, the engine finishes the response itself.
-            writeStringUtf8("The muster broke off: ${e.message}\n")
-        }
-    }
-}
-```
-
-On Netty, keep the heartbeat on, or write within ten seconds of the open: Netty sends no headers
-before the first byte of the body, and closes a response that has written nothing for ten seconds,
-with no headers at all, while the handler waits on. `heartbeat = null` there is for a stream that
-writes at once.
-
-## Long-lived streams
-
-Hand `respondDatastar` a `Flow` instead of a block, and the response stays open for as long as
-the flow produces. It ends when the flow ends. When the client leaves first, see
-[below](#when-the-client-leaves): Ktor does not stop it on its own.
+Hand `respondDatastar` a `Flow` instead of a block, and the stream stays open as long as the flow
+produces. Here `ticks` is a `Flow<Int>`:
 
 ```kotlin sample=ktor-routing
 get("/counter") {
@@ -137,19 +91,8 @@ get("/counter") {
 }
 ```
 
-One mutex per stream means concurrent coroutines writing to the same stream never interleave
-their frames.
-
-## When the client leaves
-
-Ktor does not cancel a handler because its client has gone. A stream that keeps writing ends
-when a write fails with an `IOException`, which usually takes a few writes after the client left:
-the first ones still land in the operating system's buffer. The heartbeat, on by default, makes a
-stream that waits write too, so it ends a few heartbeats after the client left. With the heartbeat
-off, a stream that waits for an event that has not happened yet waits on with nobody listening.
-
-Install Ktor's `HttpRequestLifecycle`, which came in Ktor 3.4, on the route, and the handler is
-cancelled the moment the connection closes:
+Ktor notices that the reader has left only when a write fails. To stop the moment the connection
+closes, install Ktor's `HttpRequestLifecycle` on the route (Ktor 3.4 and newer, CIO or Netty):
 
 ```kotlin sample=ktor-routing
 route("/counter") {
@@ -162,17 +105,13 @@ route("/counter") {
 }
 ```
 
-Either way the end arrives as an exception in your coroutine, so a `flow { }` or a block with a
-`finally` cleans up the way you would expect.
+The handler then ends with a `CancellationException`, so `finally` and `onCompletion` clean up as
+usual, but a blocking call runs to its end unless it is in `runInterruptible(Dispatchers.IO)`.
+Install the plugin only on routes that stream. It does nothing under `testApplication`.
 
-The plugin works on the CIO and Netty engines. It does nothing under `testApplication`, and on
-CIO it does nothing for an HTTP/1.0 request or one that sends `Connection: close`, because CIO
-stops watching such a connection once the request is read. Install it on the routes that stream
-rather than on the whole application: a short request is better left to finish what it started.
+## One answer, no stream
 
-## No stream at all
-
-Sometimes you want one HTML body, patched by the client, with no SSE framing:
+For a single piece of HTML, answer without a stream:
 
 ```kotlin sample=ktor-routing
 get("/panel") {
@@ -180,35 +119,11 @@ get("/panel") {
 }
 ```
 
-Datastar reads a plain `text/html` response as a patch. This costs one round trip and no
-streaming machinery, and it is often the right answer. It is also the answer the browser can
-cache: [Caching](/caching/) shows the headers. Signals in such an answer go in its HTML, the way
-[Signals and codecs](/signals/#signals-in-a-plain-answer) shows.
+Datastar puts it into the page as it would a patch. Such an answer can be cached by the browser,
+as [Cache a one-off answer](/operations/#cache-a-one-off-answer) shows.
 
-## Reading signals
+## A page on another site
 
-The protocol decides where the signals are: the `datastar` query parameter for `GET` and
-`DELETE`, the request body for `POST`, `PUT`, `PATCH` and `QUERY`. You do not have to remember
-that; `readSignals` does.
-
-```kotlin sample=ktor-routing
-get("/page") {
-    val signals = call.readSignals()
-    val query = signals.string("search") ?: ""
-    val page = signals.int("page") ?: 1
-}
-```
-
-`Signals` is dependency-free: `string`, `int`, `long`, `double`, `decimal`, `boolean`, `obj`,
-`array`, `has`, and `path` for reaching into nested objects. With a codec configured,
-`call.readSignals<T>()` gives you a data class instead, and `call.readSignalsOr(default)` gives
-you one without the null check.
-
-## What this page does not cover
-
-Error handling is yours. `SignalsTooLargeException` is thrown while the body is being read, and
-you will want it mapped to `413` in a `StatusPages` block, with `JsonParseException` and
-`SignalsDecodeException` mapped to `400` beside it, and `SignalsMediaTypeException`, a body not
-declared `application/json`, to `415`; [Security](/security/) has the block.
-Authentication, rate limiting and tracing are Ktor's, unchanged; Streamlord adds no interceptors
-and has no opinion about them.
+If the page is served from another origin than your Ktor server, its clicks do nothing until
+Ktor's CORS plugin allows the `Datastar-Request` header:
+[Security checklist](/security/#a-page-on-another-origin).

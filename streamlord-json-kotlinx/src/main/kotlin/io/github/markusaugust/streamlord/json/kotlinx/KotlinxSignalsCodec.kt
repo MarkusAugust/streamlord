@@ -33,7 +33,8 @@ import kotlin.reflect.KType
  *
  * Pass `requireNamedSerializers = true` with them and a type that was left out fails here, on the
  * JVM, with the name of the class, rather than in the image, on the first request, as a decode
- * that cannot find a serializer it was never given. A `List<Signals>` is named whole, as
+ * that cannot find a serializer it was never given: with Ktor's `kotlin-reflect` on the classpath,
+ * `Unresolved class: class Signals (kind = CLASS)`. A `List<Signals>` is named whole, as
  * `typeOf<List<Signals>>() to ListSerializer(Signals.serializer())`: naming `Signals` alone does
  * not reach the list.
  *

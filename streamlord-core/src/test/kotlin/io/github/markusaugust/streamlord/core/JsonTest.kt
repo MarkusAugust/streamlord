@@ -8,6 +8,7 @@ import io.github.markusaugust.streamlord.core.json.JsonObject
 import io.github.markusaugust.streamlord.core.json.JsonParser
 import io.github.markusaugust.streamlord.core.json.JsonString
 import io.github.markusaugust.streamlord.core.json.JsonWriter
+import io.github.markusaugust.streamlord.core.json.toPrettyJson
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -137,6 +138,46 @@ class JsonTest {
         assertFailsWith<SignalsCodecException> { JsonWriter.write(Double.NaN) }
     }
 
+    // As node's JSON.parse reads them: 2^53 + 1 comes back as 2^53, which is itself exact.
+    @Test
+    fun `refuses an integer past 2^53, which the browser reads as another`() {
+        assertEquals("[9007199254740992,-9007199254740992]", JsonWriter.write(listOf(9007199254740992L, -9007199254740992L)))
+        val refused =
+            mapOf(
+                9007199254740993L to "9007199254740993 is past 2^53; the browser reads it as 9007199254740992. Send it as a String.",
+                -9007199254740993L to "-9007199254740993 is past 2^53; the browser reads it as -9007199254740992. Send it as a String.",
+                Long.MAX_VALUE to "9223372036854775807 is past 2^53; the browser reads it as 9223372036854775808. Send it as a String.",
+                9007199254740994L to
+                    "9007199254740994 is past 2^53, where the browser holds only some integers exactly. Send it as a String.",
+            )
+        for ((value, message) in refused) {
+            assertEquals(message, assertFailsWith<SignalsCodecException>("$value") { JsonWriter.write(mapOf("id" to value)) }.message)
+        }
+        // A ULong is no Number, and the writer holds none.
+        assertFailsWith<SignalsCodecException> { JsonWriter.write(ULong.MAX_VALUE) }
+        // A Double is what the browser reads already.
+        val read = JsonParser.parse(JsonWriter.write(9007199254740994.0))
+        assertEquals(9007199254740994.0, (read as JsonNumber).toDouble())
+    }
+
+    // dataSignals writes a JsonValue as it stands, so a number parsed or built past 2^53 is refused there.
+    @Test
+    fun `an expression refuses a JSON number past 2^53, as the signals of a patch do`() {
+        val parsed = JsonParser.parse("""{"id":9007199254740993}""")
+        assertEquals(
+            "9007199254740993 is past 2^53; the browser reads it as 9007199254740992. Send it as a String.",
+            assertFailsWith<SignalsCodecException> { JsonWriter.writeExpression(parsed) }.message,
+        )
+        val past = listOf("9007199254740993.0", "9007199254740993.5", "-12345678901234567890.5", "123456789012345678901234567890e-10")
+        for (number in past) {
+            assertFailsWith<SignalsCodecException>(number) { JsonWriter.writeExpression(listOf(JsonNumber(number))) }
+        }
+        val below = "[0.1000000000000000055,1234567890.1234567890]"
+        assertEquals(below, JsonWriter.writeExpression(JsonParser.parse(below)))
+        assertEquals("""{"id":9007199254740993}""", JsonWriter.write(parsed))
+        assertEquals("[1e300]", JsonWriter.writeExpression(listOf(JsonNumber("1e300"))))
+    }
+
     /** The class is named alike on every platform, a local one too, where the JVM has no qualified name. */
     @Test
     fun `the refusal names the class it cannot hold by its simple name`() {
@@ -162,5 +203,27 @@ class JsonTest {
     fun `toKotlin yields plain collections`() {
         val k = JsonParser.parseObject("""{"a":1,"b":[true,null],"c":{"d":"e"},"f":1.5}""").toKotlin()
         assertEquals(mapOf("a" to 1L, "b" to listOf(true, null), "c" to mapOf("d" to "e"), "f" to 1.5), k)
+    }
+
+    @Test
+    fun `toPrettyJson indents two spaces a level and writes an empty object or array as compact`() {
+        val v = JsonParser.parseObject("""{"a":1,"b":[true,null],"c":{},"d":[],"e":{"f":"g"}}""")
+        val expected =
+            listOf(
+                "{",
+                "  \"a\": 1,",
+                "  \"b\": [",
+                "    true,",
+                "    null",
+                "  ],",
+                "  \"c\": {},",
+                "  \"d\": [],",
+                "  \"e\": {",
+                "    \"f\": \"g\"",
+                "  }",
+                "}",
+            ).joinToString("\n")
+        assertEquals(expected, v.toPrettyJson())
+        assertEquals("\"x\"", JsonString("x").toPrettyJson())
     }
 }

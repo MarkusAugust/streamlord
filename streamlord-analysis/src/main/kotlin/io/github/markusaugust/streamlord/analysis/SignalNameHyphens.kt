@@ -44,8 +44,6 @@ internal val PAIR_NAMING: Set<String> =
 /** Every call this check reads. */
 internal val SIGNAL_NAMING_CALLS: Set<String> = NAMING_HELPERS + EXPRESSION_HELPERS + PAIR_NAMING + removalCallNames
 
-private val OBJECT_START = regex("""^\s*[{\[]""")
-
 /** The issues of [site], a call in [SIGNAL_NAMING_CALLS], for each signal name in it that holds a hyphen. */
 internal fun signalNameHyphenIssues(
     site: CallSite,
@@ -60,7 +58,7 @@ internal fun signalNameHyphenIssues(
 
     if (site.name in EXPRESSION_HELPERS) {
         // cache.set("user-id", x), Hamcrest's not("x") and a header's set("datastar-request", ...) are somebody else's.
-        if (site.name !in helpers || src.lastNonSpaceBefore(site.nameStart) == '.') return out
+        if (site.name !in helpers || src.getOrNull(codeBefore(src, lex.mask, site.nameStart)) == '.') return out
         if (site.name in SHARED_NAME_HELPERS && !insideDslCall(site.nameStart)) return out
         val s = (first ?: site.named("name"))?.string ?: return out
         SignalNames.withoutReferenceHyphens(s.text)?.let {
@@ -76,7 +74,7 @@ internal fun signalNameHyphenIssues(
             first?.string?.takeIf {
                 when (site.name) {
                     KEYED_OR_OBJECT -> {
-                        !OBJECT_START.containsMatchIn(it.text) &&
+                        !OPENS_OBJECT_OR_ARRAY.containsMatchIn(it.text) &&
                             (site.named("expression") != null || secondArgument(positional.getOrNull(1), lex) == SecondArgument.EXPRESSION)
                     }
 
@@ -143,14 +141,8 @@ internal fun secondArgument(
     if (arg == null) return SecondArgument.UNKNOWN
     if (arg.string != null) return SecondArgument.EXPRESSION
     val strings = lex.stringsIn(arg.start, arg.end)
-    val code =
-        arg.text
-            .mapIndexed {
-                i,
-                c,
-                ->
-                if (strings.any { arg.start + i >= it.start && arg.start + i < it.end }) ' ' else c
-            }.joinToString("")
+    // Literals and comments blank: only the code's brackets and operators count.
+    val code = arg.text.mapIndexed { i, c -> if (lex.mask[arg.start + i]) c else ' ' }.joinToString("")
     val text = arg.text.trim()
     if (text == "true" || text == "false" || code.trim().startsWith('!') || BOOLEAN_OPERATOR.containsMatchIn(" $code ")) {
         return SecondArgument.IF_MISSING
@@ -167,15 +159,9 @@ internal fun secondArgument(
     // A call of an expression helper, alone or with more joined to it by `+`.
     val call = EXPRESSION_CALL.find(code.trimStart()) ?: return SecondArgument.UNKNOWN
     val open = code.length - code.trimStart().length + call.range.last
-    var depth = 0
-    for (i in open until code.length) {
-        if (code[i] == '(') depth++
-        if (code[i] == ')' && --depth == 0) {
-            val after = code.substring(i + 1).trim()
-            return if (after.isEmpty() || after.startsWith('+')) SecondArgument.EXPRESSION else SecondArgument.UNKNOWN
-        }
-    }
-    return SecondArgument.UNKNOWN
+    val close = matching(arg.text, lex.mask.copyOfRange(arg.start, arg.end), open, alone = true)
+    val after = if (close >= 0) code.substring(close + 1).trim() else return SecondArgument.UNKNOWN
+    return if (after.isEmpty() || after.startsWith('+')) SecondArgument.EXPRESSION else SecondArgument.UNKNOWN
 }
 
 private fun hyphenIssue(
@@ -213,8 +199,7 @@ private fun hyphenIssue(
             "A signal name holds no hyphen: Datastar's client reads one as a capital in an attribute key and as a hyphen " +
                 "in an expression or a patch, so Streamlord refuses \"$written\" at runtime. $advice.",
         severity = Severity.ERROR,
-        code = "signal-name-hyphen",
-        link = Docs.CASING,
+        code = IssueCode.SIGNAL_NAME_HYPHEN,
         fixes = if (plain) listOf(Fix("Change to $text", s.contentStart, s.contentEnd, text)) else emptyList(),
     )
 }
@@ -234,9 +219,13 @@ internal fun signalNameHyphenSites(
 ): List<Pair<CallSite, List<Issue>>> {
     val out = ArrayList<Pair<CallSite, List<Issue>>>()
     collectHyphenSites(src, lex, helpers, dslCalls, foreign, enclosed = false, shift = 0, depth = 0, out = out)
-    // A removal by a name others use too, `remove`, or on a class of the file's own, is not core's.
-    val core = EventCalls(src)
-    out.removeAll { (site, _) -> site.name in removalCallNames && !(core.named(site) && removesSignals(src, site)) }
+    // A removal by a name others use too, `remove`, or on a class of the file's own, is not core's. One
+    // in a template has its receiver there, in code the lexer's own mask counts as the literal's.
+    if (out.any { it.first.name in removalCallNames }) {
+        val code = fileFacts(src, lex).code
+        val core = EventCalls(src, code)
+        out.removeAll { (site, _) -> site.name in removalCallNames && !(core.named(site) && removesSignals(src, code, site)) }
+    }
     return out.sortedBy { it.first.nameStart }
 }
 

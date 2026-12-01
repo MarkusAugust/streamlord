@@ -16,6 +16,7 @@ import io.github.markusaugust.streamlord.core.json.JsonString
 import io.github.markusaugust.streamlord.core.json.JsonValue
 import io.github.markusaugust.streamlord.core.json.SignalPatchException
 import io.github.markusaugust.streamlord.core.json.mergePatchAsClient
+import io.github.markusaugust.streamlord.core.json.toPrettyJson
 import io.github.markusaugust.streamlord.core.protocol.DatastarProtocol
 
 /*
@@ -195,7 +196,7 @@ public object Requests {
                             is JsonString -> signals.value
 
                             // As written in the file: a second writer would spell numbers past 2^53 and escapes its own way.
-                            is JsonObject, is JsonArray -> rawMember(json, index) ?: prettyJson(signals)
+                            is JsonObject, is JsonArray -> rawMember(json, index) ?: signals.toPrettyJson()
 
                             else -> ""
                         },
@@ -498,7 +499,7 @@ public object Requests {
 
                 PARAMS -> {
                     if (value !is JsonObject) {
-                        errors += "$INVALID: params must be an object of names and values, such as {\"partsnummer\": \"123\"}."
+                        errors += "$INVALID: params must be an object of names and values, such as {\"orderNumber\": \"123\"}."
                     } else {
                         val before = errors.size
                         for ((name, v) in value) {
@@ -676,30 +677,6 @@ public object Requests {
                     VariableSource.ENV -> ""
                 }
         }
-
-    internal data class Substituted(
-        val text: String,
-        val missing: List<String>,
-    )
-
-    /** Replace `{{name}}` with values; unknown names are left in place and reported. */
-    internal fun substitute(
-        text: String,
-        vars: Map<String, String>,
-    ): Substituted {
-        val missing = LinkedHashSet<String>()
-        val out =
-            VARIABLE.replace(text) { m ->
-                val name = m.groupValues[1]
-                if (name in vars) {
-                    vars[name] ?: ""
-                } else {
-                    missing += name
-                    m.value
-                }
-            }
-        return Substituted(out, missing.toList())
-    }
 
     public enum class Field(
         internal val label: String,
@@ -1499,32 +1476,6 @@ public object Requests {
             .replace("%28", "(")
             .replace("%29", ")")
             .replace("%7E", "~")
-
-    private fun prettyJson(
-        v: JsonValue,
-        indent: String = "",
-    ): String =
-        when (v) {
-            is JsonObject -> {
-                if (v.isEmpty()) {
-                    "{}"
-                } else {
-                    v.entries.joinToString(
-                        ",\n",
-                        "{\n",
-                        "\n$indent}",
-                    ) { (k, x) -> "$indent  ${JsonString(k).toJson()}: ${prettyJson(x, "$indent  ")}" }
-                }
-            }
-
-            is JsonArray -> {
-                if (v.isEmpty()) "[]" else v.joinToString(",\n", "[\n", "\n$indent]") { "$indent  ${prettyJson(it, "$indent  ")}" }
-            }
-
-            else -> {
-                v.toJson()
-            }
-        }
 }
 
 /** A signal store after a patch: the [store] shown, and what the inspector says of the patch where it is not folded whole. */

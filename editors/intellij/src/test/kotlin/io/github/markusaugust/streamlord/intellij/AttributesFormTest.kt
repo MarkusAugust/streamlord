@@ -12,8 +12,10 @@ import io.github.markusaugust.streamlord.intellij.analysis.StreamlordAnalysis
 import io.github.markusaugust.streamlord.intellij.completion.DatastarCompletionConfidence
 import io.github.markusaugust.streamlord.intellij.documentation.StreamlordDocumentation
 import io.github.markusaugust.streamlord.intellij.highlighting.DatastarColors
+import io.github.markusaugust.streamlord.intellij.inspections.KotlinInterpolationInspection
 import io.github.markusaugust.streamlord.intellij.spelling.DatastarSpellcheckingStrategy
 import org.jetbrains.kotlin.psi.KtFile
+import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 
 /** kotlinx.html's own way to write Datastar, `attributes["data-text"] = "..."`, is read as Datastar whatever the project has. */
 abstract class AttributesFormTestCase : BasePlatformTestCase() {
@@ -155,6 +157,41 @@ class ForeignDslCallTest : StreamlordTestCase() {
         val at = file.text.indexOf("dataOnClick(\"@post")
         assertFalse(analysis.isForeign(file, "dataOnClick", at))
         assertTrue(inBackground { analysis.isForeign(file, "dataOnClick", at) })
+    }
+
+    // The string of a call that is somebody else's is a free one, and its values are judged by their types as any free string's.
+    fun `test a value in the string of somebody else's call is judged by its type`() {
+        myFixture.enableInspections(KotlinInterpolationInspection())
+        // A number the text cannot see is one, in a template the call's own reading stops at before it asks.
+        myFixture.configureByText(
+            "Other.kt",
+            "class Other { fun dataText(s: String) {} }\nclass Cart(val count: Int)\n" +
+                "fun f(other: Other, cart: Cart) { val count = cart.count; other.dataText(\"<p>\$count</p>\") }",
+        )
+        val shown = myFixture.doHighlighting().filter { it.inspectionToolId == "KotlinInterpolationInspection" }.map { it.text }
+        assertEquals(emptyList<String>(), shown)
+    }
+
+    fun `test a value in the string of somebody else's call is read through what it names in this file`() {
+        myFixture.enableInspections(KotlinInterpolationInspection())
+        myFixture.addFileToProject("parts/Marks.kt", "package parts\nfun mark(): String = \"<b>x</b>\"")
+        myFixture.configureByText(
+            "Other.kt",
+            "import parts.mark\nclass Other { fun dataText(s: String) {} }\n" +
+                "class P {\n    fun outer() = mark()\n    fun plain(q: String) = q\n}\n" +
+                "fun f(other: Other, p: P, q: String) { other.dataText(\"<p>\${p.outer()} \${p.plain(q)}</p>\") }",
+        )
+        val shown = myFixture.doHighlighting().filter { it.inspectionToolId == "KotlinInterpolationInspection" }.map { it.text }
+        assertEquals(listOf("\${p.plain(q)}"), shown)
+    }
+
+    // What the UI thread took by its name must not be what the highlighting is then answered with.
+    fun `test a string the ui thread asked about first is still somebody else's to the highlighting`() {
+        val file = myFixture.configureByText("Other.kt", onReceiver) as KtFile
+        val analysis = StreamlordAnalysis.getInstance(project)
+        val string = PsiTreeUtil.findChildrenOfType(file, KtStringTemplateExpression::class.java).first { "@post" in it.text }
+        assertNotNull(analysis.datastarString(string))
+        assertNull(inBackground { analysis.datastarString(string) })
     }
 
     /** What [block] gives in a read action off the UI thread, where the platform runs highlighting, hover and spelling. */

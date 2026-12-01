@@ -38,6 +38,7 @@ dependencies {
     // The adapters keep their frameworks compileOnly. The samples need them for real.
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.status.pages)
+    implementation(libs.ktor.server.cors)
     implementation(libs.ktor.server.cio)
     implementation(libs.spring.web)
     implementation(libs.spring.webmvc)
@@ -46,6 +47,11 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.jackson.kotlin)
+    // The whole Spring file on the first-stream page starts with Boot. Its annotations and
+    // runApplication, without what Boot would bring: the samples compile against the adapter's
+    // own Spring, not the one Boot manages.
+    compileOnly(libs.spring.boot) { isTransitive = false }
+    compileOnly(libs.spring.boot.autoconfigure) { isTransitive = false }
 
     // The caching page's handlers run on a real Tomcat, for what MockMvc and the test host do not
     // show: the headers an engine writes on a 304.
@@ -95,6 +101,7 @@ abstract class ExtractDocSamples : DefaultTask() {
         // collides by name with the one in streamlord-html, and a sample that has to
         // disambiguate an import is teaching the wrong lesson.
         import io.github.markusaugust.streamlord.core.domain.*
+        import io.github.markusaugust.streamlord.core.json.JsonWriter
         import io.github.markusaugust.streamlord.core.port.driven.*
         import io.github.markusaugust.streamlord.core.port.driving.*
         import io.github.markusaugust.streamlord.html.*
@@ -128,14 +135,16 @@ abstract class ExtractDocSamples : DefaultTask() {
                     "import io.ktor.server.response.*\nimport io.ktor.server.request.receiveParameters\nimport io.ktor.utils.io.*\n$imports\n\n" +
                     "fun io.ktor.server.routing.Route.$name() {\n$body\n}\n"
             "ktor-application" ->
-                "import io.ktor.server.application.*\nimport io.ktor.server.routing.*\n" +
-                    "import io.ktor.server.response.*\nimport io.ktor.server.plugins.statuspages.*\n$imports\n\n" +
+                "import io.ktor.http.*\nimport io.ktor.server.application.*\nimport io.ktor.server.routing.*\n" +
+                    "import io.ktor.server.response.*\nimport io.ktor.server.plugins.statuspages.*\n" +
+                    "import io.ktor.server.plugins.cors.routing.*\n$imports\n\n" +
                     "fun io.ktor.server.application.Application.$name() {\n$body\n}\n"
             "spring" ->
                 "import org.springframework.web.bind.annotation.*\n" +
                     "import org.springframework.http.ResponseEntity\n" +
                     "import org.springframework.http.codec.ServerSentEvent\n" +
                     "import org.springframework.context.annotation.*\n" +
+                    "import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody\n" +
                     "import org.springframework.web.server.ServerWebExchange\n" +
                     "import jakarta.servlet.http.HttpServletRequest\n" +
                     "import jakarta.servlet.http.HttpServletResponse\n$imports\n\n" +
@@ -147,6 +156,9 @@ abstract class ExtractDocSamples : DefaultTask() {
              */
             "spring-controller" ->
                 "import org.springframework.web.bind.annotation.*\n" +
+                    "import org.springframework.context.annotation.Bean\n" +
+                    "import org.springframework.context.annotation.Configuration\n" +
+                    "import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody\n" +
                     "import org.springframework.http.ResponseEntity\n" +
                     "import org.springframework.http.codec.ServerSentEvent\n" +
                     "import jakarta.servlet.http.HttpServletRequest\n" +
@@ -169,8 +181,9 @@ abstract class ExtractDocSamples : DefaultTask() {
                     "import io.github.markusaugust.streamlord.analysis.*\n$imports\n\n" +
                     "class $name {\n$body\n}\n"
             /*
-             * A Spring test class: a controller of its own and MockMvcTester or WebTestClient. Not
-             * `test`, whose Ktor client imports bring a `get` and a `post` of their own.
+             * A Spring test class: a controller of its own and MockMvcTester, RestTestClient or
+             * WebTestClient. Not `test`, whose Ktor client imports bring a `get` and a `post` of
+             * their own.
              */
             "spring-test" ->
                 "import kotlin.test.*\n" +
@@ -182,6 +195,9 @@ abstract class ExtractDocSamples : DefaultTask() {
                     "import org.springframework.http.codec.ServerSentEvent\n" +
                     "import org.springframework.test.web.reactive.server.WebTestClient\n" +
                     "import org.springframework.test.web.servlet.assertj.MockMvcTester\n" +
+                    "import org.springframework.test.web.servlet.client.RestTestClient\n" +
+                    "import org.springframework.test.web.servlet.setup.MockMvcBuilders\n" +
+                    "import io.github.markusaugust.streamlord.spring.test.*\n" +
                     "import org.springframework.test.web.servlet.request.MockMvcRequestBuilders\n" +
                     "import org.springframework.test.web.servlet.assertj.MvcTestResult\n" +
                     "import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody\n" +
@@ -194,6 +210,8 @@ abstract class ExtractDocSamples : DefaultTask() {
             "assertions" -> "$imports\n\nfun $name(events: DatastarEvents) {\n$body\n}\n"
             "stream" -> "$imports\n\nsuspend fun DatastarStream.$name() {\n$body\n}\n"
             "declarations" -> "$imports\n\n$body\n"
+            /* A whole file, exactly as the reader copies it: no wrapper and no shared imports. */
+            "file" -> "$body\n"
             else -> null
         }
 
@@ -201,6 +219,7 @@ abstract class ExtractDocSamples : DefaultTask() {
         listOf(
             "assertions",
             "declarations",
+            "file",
             "html",
             "ktor-application",
             "ktor-routing",
@@ -254,6 +273,9 @@ abstract class ExtractDocSamples : DefaultTask() {
                 index += closing + 2
 
                 if (info.substringBefore(" ") != "kotlin") continue
+
+                // A Run example: the demo compiles it, and :docs-samples:applyRunnables holds it to that code.
+                if (info.split(" ").any { it.startsWith("run=") }) continue
 
                 val wire = info.split(" ").firstOrNull { it.startsWith("wire=") }?.removePrefix("wire=")
                 if (wire != null) {
@@ -410,122 +432,6 @@ tasks.register("checkDocSamples") {
 tasks.named("check") { dependsOn(tasks.named("checkDocSamples")) }
 
 
-/*
- * The dependency trees the install page prints are resolved facts, and a fact in markdown rots
- * the moment someone bumps a version in libs.versions.toml. This resolves each module the way a
- * consumer would and fails when the page disagrees.
- *
- * A tree is a nested list that opts in with a comment naming its module, and ends at the first
- * blank line:
- *
- *     <!-- deps=streamlord-json-jackson2 -->
- *     - `com.fasterxml.jackson.core:jackson-databind 2.22.3`
- *       - `com.fasterxml.jackson.core:jackson-core 2.22.3`
- *
- * Only coordinates are compared. Where one breaks on a phone is decided by the site's build, in
- * docs/src/plugins/rehype-code-breaks.mjs, not by the page.
- */
-val documentedModules =
-    listOf("streamlord-json-kotlinx", "streamlord-json-jackson", "streamlord-json-jackson2")
-
-abstract class CheckDocDependencies : DefaultTask() {
-    @get:InputDirectory
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val pages: DirectoryProperty
-
-    /** Module name to the coordinates a consumer of it actually resolves. */
-    @get:Input
-    abstract val resolved: MapProperty<String, Set<String>>
-
-    /**
-     * What the page leaves out on purpose: the Kotlin standard library, which every
-     * Kotlin project has, and Streamlord's own modules, which arrive with the adapter.
-     */
-    private fun documented(coordinate: String): Boolean =
-        !coordinate.startsWith("org.jetbrains.kotlin:kotlin-stdlib") &&
-            !coordinate.startsWith("org.jetbrains:annotations") &&
-            !coordinate.startsWith("org.jetbrains.kotlinx:kotlinx-coroutines") &&
-            !coordinate.startsWith("io.github.markusaugust.streamlord:")
-
-    /** `kotlinx-serialization-json` and its `-jvm` variant are one library to a reader. */
-    private fun normalise(coordinate: String): String = coordinate.replace("-jvm:", ":")
-
-    @TaskAction
-    fun check() {
-        val claims = mutableMapOf<String, MutableSet<String>>()
-        val coordinate = Regex("""([\w.\-]+):([\w.\-]+)[ :]+([\w.\-]+)""")
-
-        val marker = Regex("""^<!-- deps=([\w-]+) -->$""")
-
-        for (page in pages.get().asFile.walkTopDown().filter { it.extension == "md" }) {
-            val lines = page.readLines()
-            for ((index, line) in lines.withIndex()) {
-                val module = marker.find(line.trim())?.groupValues?.get(1) ?: continue
-                val found = claims.getOrPut(module) { mutableSetOf() }
-                for (item in lines.drop(index + 1).takeWhile { it.isNotBlank() }) {
-                    coordinate.find(item)?.let {
-                        found += normalise("${it.groupValues[1]}:${it.groupValues[2]}:${it.groupValues[3]}")
-                    }
-                }
-            }
-        }
-
-        val problems = mutableListOf<String>()
-
-        for ((module, actual) in resolved.get()) {
-            val claimed = claims[module]
-            if (claimed == null) {
-                problems += "  $module: no tree on any page declares deps=$module"
-                continue
-            }
-
-            val real = actual.filter(::documented).map(::normalise).toSet()
-            val missing = real - claimed
-            val invented = claimed - real
-
-            for (item in missing.sorted()) problems += "  $module: the page does not mention $item"
-            for (item in invented.sorted()) problems += "  $module: the page claims $item, which does not resolve"
-        }
-
-        if (problems.isNotEmpty()) {
-            throw GradleException(
-                "The documented dependency trees no longer match the build:\n" +
-                    problems.joinToString("\n") +
-                    "\n\nResolve them with ./gradlew :<module>:dependencies --configuration runtimeClasspath",
-            )
-        }
-
-        logger.lifecycle("Documented dependencies match the build for ${resolved.get().size} modules.")
-    }
-}
-
-val checkDocDependencies =
-    tasks.register<CheckDocDependencies>("checkDocDependencies") {
-        description = "Fails when the dependency trees printed in the documentation have gone stale."
-        group = "verification"
-        pages.set(rootProject.layout.projectDirectory.dir("docs/src/content/docs"))
-
-        for (module in documentedModules) {
-            val configuration =
-                configurations.detachedConfiguration(
-                    project.dependencies.project(":$module"),
-                )
-            resolved.put(
-                module,
-                configuration.incoming.artifacts.resolvedArtifacts.map { artifacts ->
-                    artifacts
-                        .mapNotNull { artifact ->
-                            (artifact.id.componentIdentifier as? ModuleComponentIdentifier)
-                                ?.let { "${it.group}:${it.module}:${it.version}" }
-                        }.toSet()
-                },
-            )
-        }
-    }
-
-tasks.named("checkDocSamples") { dependsOn(checkDocDependencies) }
-
-
 val runHtmlSamples =
     tasks.register<JavaExec>("runHtmlSamples") {
         description = "Renders every sample=html block of the documentation and fails on one that throws."
@@ -676,6 +582,39 @@ val applyWireTranscripts =
     }
 
 tasks.named("checkDocSamples") { dependsOn(applyWireTranscripts) }
+
+/*
+ * The Run buttons: each `run=` fence set to its region in the demo's Runnable.kt, and each
+ * example's panel, with the output its defaults give, written to docs/src/generated/run. In CI a
+ * change fails instead of being written, as the transcripts do. Runnables.kt says the rest.
+ */
+val applyRunnables =
+    tasks.register<JavaExec>("applyRunnables") {
+        description = "Holds the Run fences to the demo's code and records each example's output."
+        group = "verification"
+        dependsOn(tasks.named("compileKotlin"))
+        classpath = sourceSets.main.get().runtimeClasspath
+        mainClass.set("RunnablesKt")
+        // In CI a stale page or panel fails the build rather than being rewritten, as the transcripts do.
+        val failOnChange =
+            objects.property<Boolean>().value(providers.environmentVariable("CI").map { it.isNotBlank() }.orElse(false))
+        inputs.property("failOnChange", failOnChange)
+        val pages = rootProject.layout.projectDirectory.dir("docs/src/content/docs").asFile.absolutePath
+        val source =
+            rootProject.layout.projectDirectory
+                .file("demo/src/main/kotlin/io/github/markusaugust/streamlord/demo/Runnable.kt")
+                .asFile.absolutePath
+        val panels = rootProject.layout.projectDirectory.dir("docs/src/generated/run").asFile.absolutePath
+        argumentProviders.add(
+            CommandLineArgumentProvider { listOf(pages, source, panels, if (failOnChange.get()) "fail" else "write") },
+        )
+        // It edits the pages and the generated folder in place; see ApplyWireTranscripts.
+        outputs.upToDateWhen { false }
+    }
+
+tasks.named("checkDocSamples") { dependsOn(applyRunnables) }
+// The test holds the committed pages and panels to the demo, so it reads them after they are written.
+tasks.named("test") { mustRunAfter(applyRunnables) }
 
 
 /*

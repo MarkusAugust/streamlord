@@ -26,12 +26,43 @@ public data class Source(
     val constants: Set<String> = emptySet(),
     /** Whether the call named so, its name starting there, is somebody else's, as an editor that resolves calls can tell. */
     val foreign: (name: String, nameStart: Int) -> Boolean = NOT_FOREIGN,
-    /** What the editor knows of a Kotlin value written into an HTML string, from types the text cannot show (IntelliJ). */
-    val valueFact: ((start: Int, end: Int) -> ValueFact?)? = null,
+    /** What the editor knows of a Kotlin value the analysis asks about, which only resolving tells: see [Analyzer.valueQuestions]. */
+    val valueAnswer: ((start: Int, end: Int) -> ValueAnswer?)? = null,
     /** How the editor names its attribute prefix setting, where a message sends the reader to it. */
     val prefixSetting: String = PREFIX_SETTING,
     /** The engine that writes into the file before the browser reads it, where its rules are its own, as the editor knows it from the file's type. */
     val engine: TemplateEngine? = null,
+)
+
+/**
+ * What an editor that resolves types answers of a value the analysis asks about, which the analysis then judges: plain
+ * values, so nothing of the editor's own outlives the answer, and two answers that say the same are equal.
+ */
+public data class ValueAnswer(
+    /**
+     * The type the value resolves to, or null where it resolves to no class. Written as Kotlin writes it, with every class
+     * by its qualified name and no space: its type arguments in `<>` with a comma between them, without `in` or `out`, `*`
+     * for one that is no class, and a `?` where it may be null, as a value of a type of Java's may:
+     * `kotlin.Int?`, `kotlin.collections.Map<kotlin.String,com.acme.Row>`.
+     */
+    public val type: String?,
+    /**
+     * Whether what the value writes is fixed where it is written: the compiler folds it into a constant, or it is an
+     * entry of an enum, or the `name` of one.
+     */
+    public val constant: Boolean = false,
+    /**
+     * The declaration the value names, where the whole value is a name or a call and the editor finds what it means in
+     * another file: `fun badge(): String = "<b>new</b>"` with its annotations, after that file's `package` and `import`
+     * lines, which say what its names mean, and in the head of the class that holds it, `open class Card { ... }`, which
+     * says whether another may stand in for it; a property of a constructor in the class's brackets, `class Row(val label: String)`,
+     * without its default. Of a declaration that is compiled or not Kotlin the `package` line alone:
+     * a call that is not Streamlord's is no helper of its DSL. The analysis reads it only of a value whose type is a
+     * String or unknown. Null for any other value.
+     */
+    public val declaration: String? = null,
+    /** Where the name of the declaration the value names is written, when that is a property or a function of the file being judged. */
+    public val declaredAt: Int? = null,
 )
 
 /** No call is somebody else's: what a host that resolves nothing says. */
@@ -189,7 +220,7 @@ private val SIGNAL_NAME = regex("""\w+(?:[.-]\w+)*""")
 private val SCOPE_WORD = regex("""(?:^|[^A-Za-z0-9_$])([a-z]*)$""")
 private val SELECTOR_TOKEN = regex("""[#.]?[\w-]*$""")
 private val ACTION_WORD = regex("""@[A-Za-z_][A-Za-z0-9_]*""")
-private val OPTION_WORD = regex("""[A-Za-z_$][\w$]*""")
+internal val JS_NAME = regex("""[A-Za-z_$][\w$]*""")
 private val ATTRIBUTE_WORD = regex("""[A-Za-z][A-Za-z0-9_:.-]*""")
 private val KOTLIN_WORD = regex("""[A-Za-z_][A-Za-z0-9_]*""")
 private val VALUE_WORD = regex("""[\w-]+""")
@@ -282,9 +313,11 @@ private class Asked(
 
     /** The attribute name at the caret in an HTML string of a Kotlin file, or in the markup of a `+` chain that opens with a tag. */
     fun nameInKotlin(): NameAtCaret? {
-        val html = analyzer.htmlStringAt(text, offset, modules)
+        // A sum is markup whole, as the Kotlin plugin injects it: a later literal of a chain that opens with a tag is in its tag.
+        val chain = analyzer.chainAt(text, offset)
+        val html = analyzer.htmlStringAt(text, offset, modules)?.takeIf { chain == null || chain.start == it.start }
         if (html != null) return if (offset > html.contentStart && offset <= html.contentEnd) nameAtCaret(html, offset, prefix) else null
-        return analyzer.chainAt(text, offset)?.let { nameAtCaret(it, offset, prefix) }
+        return chain?.let { nameAtCaret(it, offset, prefix) }
     }
 
     private fun selectors(
@@ -457,7 +490,7 @@ private class Asked(
             .pieces(0)
             .drop(1)
             .mapNotNull { piece -> colons.firstOrNull { it in piece }?.let { js.substring(piece.first, it).trim() } }
-            .filter { OPTION_WORD.matchEntire(it) != null }
+            .filter { JS_NAME.matchEntire(it) != null }
             .toSet()
     }
 
@@ -676,7 +709,7 @@ private class Asked(
             val foreign = kotlin && analyzer.inForeignDslCall(text, offset, modules)
             if (action != null && !foreign) return Hover(range, actionDoc(action, withKotlin, catalog))
         }
-        wordAt(OPTION_WORD)?.let { range ->
+        wordAt(JS_NAME)?.let { range ->
             val word = text.substring(range)
             // The key it is when the caret stands at its end: an option of a backend action, or a key of a signal filter.
             val key = expression(range.last + 1)?.takeIf { it.allowActions }?.let { actionCallAt(it.before, it.before.length)?.option }
@@ -743,7 +776,7 @@ private class Asked(
     private fun codeWord(e: ExpressionAtCaret): Hover? {
         // Kotlin's own dollar, `${'$'}count`, is the `$` the client reads: the word is read from the name after it.
         val dollar = if (kotlin) wordAt(KOTLIN_DOLLAR_SIGNAL) else null
-        val range = dollar ?: wordAt(CLIENT_SIGNAL) ?: wordAt(OPTION_WORD) ?: return null
+        val range = dollar ?: wordAt(CLIENT_SIGNAL) ?: wordAt(JS_NAME) ?: return null
         val word = if (dollar != null) "$" + text.substring(range.first + KOTLIN_DOLLAR.length, range.last + 1) else text.substring(range)
         val read = if (dollar != null) expression(range.first + KOTLIN_DOLLAR.length)?.before?.dropLast(1) ?: return null else e.before
         val inBefore = if (dollar != null) read.length else e.before.length - (offset - range.first)

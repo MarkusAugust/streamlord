@@ -94,6 +94,20 @@ before(async () => {
   });
 });
 
+/** The tokens Kotlin's grammar gives a line by itself, with none of the extension's grammars injected. */
+async function baseTokens(line: string): Promise<{ text: string; scopes: string[] }[]> {
+  const plain = new tm.Registry({
+    onigLib: Promise.resolve({
+      createOnigScanner: (patterns: string[]) => new oniguruma.OnigScanner(patterns),
+      createOnigString: (s: string) => new oniguruma.OnigString(s),
+    }),
+    loadGrammar: async (scope: string) => grammars[scope] ?? null,
+  });
+  const grammar = await plain.loadGrammar("source.kotlin");
+  assert.ok(grammar);
+  return grammar.tokenizeLine(line, tm.INITIAL).tokens.map((t) => ({ text: line.slice(t.startIndex, t.endIndex), scopes: t.scopes }));
+}
+
 /** The DSL's import, after which a file's DSL calls are Streamlord's. */
 const DSL_IMPORT = "import io.github.markusaugust.streamlord.html.*";
 
@@ -301,6 +315,52 @@ describe("kotlin injection grammar", () => {
     assert.match(scopeOf(plain, "open"), /variable\.other\.constant\.signal\.datastar/);
   });
 
+  it("highlights html in a string however the analysis reads it as html, and in no annotation's message", async () => {
+    const tag = /entity\.name\.tag\.html/;
+    assert.match(scopeOf(await tokens("source.kotlin", `val page = "<!doctype html><main>x</main>"`), "main"), tag, "a doctype first");
+    assert.match(scopeOf(await tokens("source.kotlin", `val a = " <p>x</p>"`), "p"), tag, "a space first");
+    assert.match(scopeOf(await tokens("source.kotlin", `val a = "\\n<p>x</p>"`), "p"), tag, "a line break first");
+    const unclosed = await tokenLines("source.kotlin", [`    "  <template value=\\"\${esc(`, `        "data-$name",`, `    )}\\" />",`]);
+    assert.ok(unclosed[1]!.every((x) => !x.scopes.some((s) => s.includes("html"))), "white space first, and the literal goes on past its line in a template: Kotlin's");
+    assert.match(scopeOf(await tokens("source.kotlin", `val a = Trusted("""raw <b>x</b>""")`), "b"), tag, "Trusted's raw argument");
+    assert.match(scopeOf(await tokens("source.kotlin", `fun f(name: String) = interpolate { "Hello <b>\${+name}</b>" }`), "b"), tag, "text first in the block");
+    const opening = await tokenLines("source.kotlin", [`fun f(c: Boolean) = interpolate { "no <i>way</i>"`, `}`, `val after = "not <u>here</u>"`]);
+    assert.match(scopeOf(opening[0]!, "i"), tag, "the literal that opens the block");
+    assert.ok(opening[2]!.every((x) => !x.scopes.some((s) => s.includes("html"))), "and nothing after it");
+    const raw = await tokenLines("source.kotlin", [`fun f(name: String) = interpolate { """`, `    <b>\${+name}</b>`, `    """`, `}`]);
+    assert.match(scopeOf(raw[1]!, "b"), tag, "a raw literal that opens the block and ends its line, its next line opening with a tag");
+    const letter = await tokenLines("source.kotlin", [`fun f(name: String) = interpolate { """`, `    Dear $name, thanks.`, `""" }`]);
+    assert.ok(letter[1]!.every((x) => !x.scopes.some((s) => s.includes("html"))), "and no HTML where it writes none");
+    assert.match(scopeOf(await tokens("source.kotlin", `fun f() = Trusted("bold <b>text</b>")`), "b"), tag, "Trusted's argument");
+    const wrapped = await tokenLines("source.kotlin", [`fun f() = Trusted(`, `    "bold <b>wrapped</b>",`, `)`]);
+    assert.match(scopeOf(wrapped[1]!, "b"), tag, "Trusted's argument on a line of its own");
+    const called = await tokenLines("source.kotlin", [`val t = Trusted(`, `    "plain text",`, `)`]);
+    assert.doesNotMatch(scopeOf(called[0]!, "Trusted"), /entity\.name\.function/, "and Kotlin's grammar keeps the call's name");
+    assert.ok(called[1]!.every((x) => !x.scopes.some((s) => s.includes("html"))), "a plain argument stays a string");
+    const plain = (line: string) => tokens("source.kotlin", line).then((t) => t.every((x) => !x.scopes.some((s) => s.includes("html"))));
+    assert.ok(await plain(`fun f(name: String) = interpolate { "render $name" }`), "a literal of the block that writes no tag");
+    assert.ok(await plain(`fun f(url: String) = Trusted("https://cdn.example.com/$url")`), "Trusted's argument that writes no tag");
+    assert.ok(await plain(`public value class Trusted(val html: String)`), "Trusted's declaration");
+    const qualified = `fun f() = io.github.markusaugust.streamlord.core.domain.Trusted("bold <b>text</b>")`;
+    assert.match(scopeOf(await tokens("source.kotlin", qualified), "b"), tag, "Trusted written with core's package");
+    const qualifiedWrapped = await tokenLines("source.kotlin", [`fun f() = io.github.markusaugust.streamlord.core.domain.Trusted(`, `    "bold <b>wrapped</b>",`, `)`]);
+    assert.match(scopeOf(qualifiedWrapped[1]!, "b"), tag, "and its argument on a line of its own");
+    assert.ok(await plain(`fun f() = other.Trusted("bold <b>text</b>")`), "somebody else's Trusted, called on a receiver");
+    const logged = await tokenLines("source.kotlin", [`fun f(x: String) = interpolate {`, `    val err = "warn: <b>$x</b>"`, `    "<p>\${+x}</p>"`, `}`]);
+    assert.ok(logged[1]!.every((x) => !x.scopes.some((s) => s.includes("html"))), "a literal a val of the block is set to");
+    const after = await tokens("source.kotlin", `fun r() = interpolate { """plain""" }.also { log("<b>x</b>") }`);
+    assert.doesNotMatch(scopeOf(after, "plain"), /html/, "a raw literal of the block that writes no tag before its closing quotes");
+    const prefixed = await tokens("source.kotlin", `fun f() = interpolate(listOf("data-")) { "Hi <b>\${+n}</b>" }`);
+    assert.match(scopeOf(prefixed, "b"), tag, "prefixes before the block");
+    assert.match(scopeOf(prefixed, `"data-"`) + scopeOf(prefixed, "data-"), /string/, "and the prefixes keep Kotlin's colours");
+    const annotated = await tokens("source.kotlin", `@GetMapping("/feed") fun feed() = 1`, false);
+    const before = await baseTokens(`@GetMapping("/feed") fun feed() = 1`);
+    const perCharacter = (toks: { text: string; scopes: string[] }[]) => toks.flatMap((x) => [...x.text].map(() => x.scopes.join(" ")));
+    assert.deepEqual(perCharacter(annotated), perCharacter(before), "an annotation keeps the host grammar's colours");
+    const note = await tokens("source.kotlin", `@Deprecated("<b>not</b> markup") fun f() = 1`);
+    assert.ok(note.every((x) => !x.scopes.some((s) => s.includes("html"))), "an annotation's message is no markup");
+  });
+
   it("reads the annotation by its qualified name too", async () => {
     // The string opens no tag, so only the marker makes it HTML.
     const lines = await tokenLines("source.kotlin", [`@org.intellij.lang.annotations.Language("HTML")`, `fun page(): String = """x <b data-text="$count">y</b>"""`]);
@@ -399,6 +459,74 @@ describe("html injection grammar", () => {
     // A Kotlin string that ends inside an escaped value ends the value too. The open tag runs on, as HTML's own grammar has it.
     const cut = await tokenLines("source.kotlin", [`val h = "<div data-show=\\"\\$a" + x`, "val after = 1"]);
     assert.ok(cut[1]!.every((x) => !x.scopes.some((s) => s.includes("datastar"))), "the line after a cut value is no Datastar");
+  });
+
+  // HTML's grammar has no end of its own at a Kotlin quote: in a region, what it has open there takes the lines after it.
+  it("ends the HTML of a literal with the literal, whatever the HTML leaves open", async () => {
+    const html = (t: { scopes: string[] }[]) => t.some((x) => x.scopes.some((s) => s.includes("html") || s === "source.js"));
+    for (const open of [
+      `assertContains(page, "<lt-suggestion")`,
+      `raw.replaceFirst("<svg ", "<svg aria-hidden=\\"true\\" ")`,
+      `val x = "<p>a <c"`,
+      `assertContains(page, "<!--! Font Awesome Free")`,
+      `assertFalse("<script>alert" in html)`,
+      `val fragment = "<svg viewBox=\\"0 0 1 1\\">"`,
+      `val cut = "<div title=\\"a>"`,
+      `val joined = "<a href=\\"" + url + "\\">"`,
+      `val names = Regex("""<template name="([^"]+)" """).findAll(xml)`,
+      `sb.append("""<svg viewBox="0 0 1 1" role="img">""")`,
+      `out.append("""<!--""")`,
+      `val four = Regex("""<option value="a"""").find(page)`,
+      `// language=HTML\nval marked = "<a href=\\"" + rest`,
+      `@Language("HTML") val noted = "<svg " + rest`,
+      `patchElements("<p><svg>")`,
+      `patchElements("""<p title='"'>x</p><svg>""")`,
+      `val markup = interpolate("<svg class=\\"%s\\">", name)`,
+      `val built = interpolate { "<svg class=\\"\${+name}\\">" }`,
+      `val trusted = Trusted("<b>bold")`,
+      `executeScript("var a = \\"x")`,
+    ]) {
+      const lines = open.split("\\n");
+      const t = await tokenLines("source.kotlin", [DSL_IMPORT, ...lines, "val after = 1", "fun f() = after"]);
+      const literal = t[lines.length]!;
+      assert.ok(html(literal) || literal.some((x) => x.scopes.includes("meta.embedded.block.javascript")), `${open}: its text is read`);
+      for (const after of [t[lines.length + 1]!, t[lines.length + 2]!]) {
+        assert.ok(!html(after) && after.every((x) => !x.scopes.some((s) => s.startsWith("string") || s.includes("embedded"))), `${open}: the lines after are code`);
+      }
+      const last = literal.filter((x) => x.text.trim() !== "").pop()!;
+      assert.ok(!last.scopes.some((s) => s.includes("html") || s.includes("embedded")), `${open}: and so is what follows it on its line`);
+    }
+    // A raw literal that goes on past its line is a region still, and reads to its closing quotes.
+    const long = await tokenLines("source.kotlin", ['val h = """<ul>', "  <li>a</li>", '</ul>"""', "val after = 1"]);
+    assert.ok(html(long[1]!) && html(long[2]!), "the lines of a raw literal");
+    assert.ok(!html(long[3]!), "and the line after it");
+    // A template is passed whole with what it holds: a raw string, a char of any kind, a comment, a string's own templates, braces four deep.
+    for (const whole of [
+      `val a = """<ul>\${items.joinToString("") { """<li class="a">\$it</li>""" }}</ul>""" + tail`,
+      `val b = "<p>\${a.map { b -> b.map { c -> c.let { "x" } } }}</p>" + tail`,
+      `val c = "<p>\${'"'}</p>" + tail`,
+      `val d = "<p>\${"""x"""}</p>" + tail`,
+      `val e = "<p>\${a /* it's "quoted" */}</p>" + tail`,
+      `val f = "<p>\${g('\\u0041', "x")}</p>" + tail`,
+      `val g = "<p>\${h('\\"', "", """""", "x")}</p>" + tail`,
+      `val i = "<p>\${s.split('{').joinToString("")}</p>" + tail`,
+      `val j = "<p>\${a /* " */}</p>" + tail`,
+      `val k = "<p>\${a.map { b -> b.map { c -> c.let { d -> d.let { "x" } } } }}</p>" + tail`,
+      `val l = "<p>\${items.joinToString("") { "<li>\${t("don't")}</li>" }}</p>" + tail`,
+      `val m = "<p>\${f("\${h("*/*")}")}</p>" + tail`,
+      `val n = "<p>\${f("\${g('"')}")}</p>" + tail`,
+      `val o = "<p>\${a /* /* " */ " */}</p>" + tail`,
+    ]) {
+      const t = await tokenLines("source.kotlin", [whole, "val after = 1"]);
+      assert.match(t[0]!.filter((x) => x.text.includes("</")).map((x) => x.scopes.join(" ")).pop() ?? "", /html/, `${whole}: the closing tag is HTML`);
+      assert.ok(t[0]!.filter((x) => x.text.includes("tail")).every((x) => !x.scopes.some((s) => s.includes("html") || s.startsWith("string"))), `${whole}: what follows it is code`);
+      assert.ok(!html(t[1]!) && t[1]!.every((x) => !x.scopes.some((s) => s.startsWith("string"))), `${whole}: and so is the next line`);
+    }
+    // A template is passed whole with the strings in it, so the literal ends where Kotlin ends it.
+    const nested = await tokenLines("source.kotlin", [`val t = "<p class=\\"\${if (a) "x" else "y"}\\">\${f("z")}</p>" + tail`, "val after = 1"]);
+    assert.match(scopeOf(nested[0]!, "</p>"), /html/);
+    assert.ok(nested[0]!.filter((x) => x.text.includes("tail")).every((x) => !x.scopes.some((s) => s.includes("html") || s.startsWith("string"))), "what follows it is code");
+    assert.ok(!html(nested[1]!));
   });
 
   it("colours the same in an HTML string in Kotlin", async () => {
@@ -825,6 +953,18 @@ describe("what is not Datastar's", () => {
     assert.ok(!t.some(([text, s]) => (text === "a" || text === "b") && s.includes("signal")), JSON.stringify(t));
     const ternary = await kinds("text.html.basic", `<div data-text="$a ? 1 : 2">`);
     assert.deepEqual(between(ternary, "?", "2"), [["?", S.arithmetic], ["1", S.number], [":", S.arithmetic], ["2", S.number]]);
+  });
+
+  it("reads a literal that leaves its HTML open in time that grows with it", async () => {
+    const kotlin = await lineReader("source.kotlin");
+    assertGrowsLinearly("a literal of opening tags alone", 40, (n) => `val h = "${"<p ".repeat(n)}"`, kotlin);
+    assertGrowsLinearly("a raw literal of quotes that never ends", 40, (n) => `val h = """<p>${'" '.repeat(n)}`, kotlin);
+    assertGrowsLinearly("a template of strings", 20, (n) => `val h = "<p>\${f(${'"a", '.repeat(n)}"b")}</p>"`, kotlin);
+    assertGrowsLinearly("templates after a quote that never closes", 20, (n) => `// writes "<p>${"\${a} ".repeat(n)}`, kotlin);
+    assertGrowsLinearly("raw strings in a template that never closes", 10, (n) => `val h = """<ul>\${f(${'"""x""", '.repeat(n)}`, kotlin);
+    assertGrowsLinearly("empty raw strings in a template that never closes", 10, (n) => `val h = "<ul>\${f(${'"""""", '.repeat(n)}1)</ul>"`, kotlin);
+    assertGrowsLinearly("chars that are quotes in a template that never closes", 20, (n) => `val h = "<p>\${${"'\"'".repeat(n)}`, kotlin);
+    assertGrowsLinearly("templates in a string in a template that never closes", 20, (n) => `val h = "<p>\${f("${"\${x}".repeat(n)}`, kotlin);
   });
 
   it("reads a long line of DSL calls in time that grows with it", async () => {

@@ -83,7 +83,13 @@ public inline fun <reified T> datastarSignals(
     streamlord: Streamlord = Streamlord.Default,
 ): ResponseEntity<String> = datastarSignals(streamlord.codec.encode(value, typeOf<T>()), onlyIfMissing)
 
-/** JavaScript to execute, without opening a stream. Always `200 OK`, as [datastarElements]. */
+/**
+ * JavaScript to execute, without opening a stream. Always `200 OK`, as [datastarElements].
+ *
+ * Datastar 1.0.5 does not end a request answered with `text/javascript`, so a `data-indicator` on
+ * the element that sent it stays `true` until a later request cancels it. Send the script with
+ * `executeScript` in a stream instead.
+ */
 public fun datastarScript(
     @Language("JavaScript") script: String,
     attributes: Map<String, String> = emptyMap(),

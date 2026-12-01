@@ -1,6 +1,5 @@
 package io.github.markusaugust.streamlord.analysis
 
-import io.github.markusaugust.streamlord.core.catalog.CatalogNames
 import io.github.markusaugust.streamlord.core.client.ClientCasing
 import io.github.markusaugust.streamlord.core.client.asciiLowercase
 import io.github.markusaugust.streamlord.core.client.indexOfAsciiIgnoreCase
@@ -24,26 +23,127 @@ internal const val PREFIX_SETTING: String = "the Streamlord attribute prefix set
 internal class Reading(
     val source: Source,
     val modules: FileModules,
+    /** Where each value the editor is asked about is noted, when the questions themselves are what is wanted. */
+    private val asked: MutableMap<Pair<Int, Int>, ValueQuestion>? = null,
 ) {
     val prefix: String get() = source.prefix
     val prefixSetting: String get() = source.prefixSetting
     val constants: Set<String> get() = source.constants
-    val valueFact: ((start: Int, end: Int) -> ValueFact?)? get() = source.valueFact
+
+    /**
+     * What the editor knows of the value at [start] to [end]. Of one handed to `interpolate(...)`, an [argument], only that
+     * its class is somebody else's is taken: the rest is read from the text. Asked
+     * whatever the answers to the others are, so a reading with no answers notes every value one with answers asks about.
+     */
+    fun fact(
+        start: Int,
+        end: Int,
+        argument: Boolean = false,
+    ): ValueFact? = answer(start, end)?.fact()?.takeIf { !argument || it == ValueFact.OTHER }
+
+    /** All the editor answered of the value at [start] to [end], which is noted as asked about. */
+    private fun answer(
+        start: Int,
+        end: Int,
+    ): ValueAnswer? {
+        asked?.getOrPut(start to end) { ValueQuestion(start, end) }
+        return source.valueAnswer?.invoke(start, end)
+    }
+
+    /**
+     * The editor's answers of the parts of what is written at [start] to [end], a value or what a declaration is set to,
+     * each found by its text between the two, wherever it is written there as code and as a whole: not after a dot, where
+     * it is a member of something, nor before `->`, where a lambda names it. One written twice is answered for only where
+     * the editor says the same of both, as `it` of two lambdas may be two things. A template is asked about by its own range.
+     */
+    fun parts(
+        start: Int,
+        end: Int,
+    ): Editor {
+        val text = source.text
+        val template = text[start] == '$'
+        val region = text.substring(start, end)
+        val whole = region.trimStart('$').removeSurrounding("{", "}").trim()
+        // A part is written as the readings see it, each comment a blank: where it is in the file runs from its first character to its last.
+        val (seen, offsets) = uncommentedAt(region)
+
+        fun ranges(part: String): List<Pair<Int, Int>> {
+            if (template && part.trim() == whole) return listOf(start to end)
+            val code = fileFacts(text).code
+            val out = LinkedHashSet<Pair<Int, Int>>()
+
+            // Where [t] is written in what the readings see, not as the letters of a longer name, `it` of `items`, nor the text of a literal, `n` of `"n"`.
+            fun find(t: String) {
+                if (t.isEmpty()) return
+                val name = isWordPart(t.first())
+
+                fun elsewhere(
+                    at: Int,
+                    from: Int,
+                    to: Int,
+                ): Boolean {
+                    if (!code[from] && t.first() != '"') return true
+                    if (name && isWordPart(text.getOrNull(from - 1))) return true
+                    if (isWordPart(t.last()) && isWordPart(text.getOrNull(to))) return true
+                    val before = codeBefore(text, code, from).takeIf { it >= start }?.let { text[it] }
+                    var after = at + t.length
+                    while (after < seen.length && seen[after].isWhitespace()) after++
+                    return name && (before == '.' || before == ':' || seen.startsWith("->", after))
+                }
+                var at = seen.indexOf(t)
+                while (at >= 0) {
+                    val from = start + offsets[at]
+                    val to = start + offsets[at + t.length - 1] + 1
+                    if (!elsewhere(at, from, to)) out += from to to
+                    at = seen.indexOf(t, at + 1)
+                }
+            }
+            // A part of a template's code is written with its comments, which the readings see as blanks outside a literal and
+            // as they are inside one, a literal of the value being passed over whole.
+            val written = part.trim()
+            val blanked = uncommented(written).trim()
+            find(blanked)
+            if (written != blanked) find(written)
+            return out.sortedBy { it.first }
+        }
+
+        fun <T> agreed(
+            part: String,
+            answer: (Int, Int) -> T?,
+        ): T? = ranges(part).map { answer(it.first, it.second) }.distinct().singleOrNull()
+        return Editor(
+            { part -> agreed(part) { from, to -> fact(from, to) } },
+            { part -> agreed(part) { from, to -> answer(from, to) } },
+            { from, to -> parts(from, to) },
+        )
+    }
 }
 
 /**
- * What the editor knows of a value: its type, or that it is a constant or markup. [NULLABLE] is a
+ * A value of a Kotlin file the analysis asks the editor about, by where it stands: a template of an HTML string, an
+ * operand of a `+` chain, a value marked with `+` in `interpolate { }`, an argument of `interpolate(...)`, or a part of
+ * one of these whose type decides how the whole is read, as `rows` of `rows.joinToString("")`, or of what a `val` or a
+ * function of the file that such a value names is set to.
+ */
+public class ValueQuestion internal constructor(
+    public val start: Int,
+    public val end: Int,
+)
+
+/**
+ * What is known of a value, from the text or from what an editor answered ([ValueAnswer]): its type, or that it
+ * is a constant or markup. [NULLABLE] is a
  * number or a boolean that may be null (`Int?`): digits, true, false or null. [NULLABLE_STRING] is
  * a `String?`, which a Kotlin template writes as `null` and `interpolate` as nothing. [UNSIGNED] is
  * a `UInt`, `ULong`, `UShort` or `UByte`: digits, but not a `kotlin.Number`, so `interpolate`
  * refuses it where only a number is let in. [TRUSTED] is core's `Trusted`, judged as [MARKUP] is,
  * which `interpolate` writes as it stands wherever it lands, so a rewrite escapes nothing of it.
  * [OTHER] is a class the editor resolved whose name the
- * text alone would take for Streamlord's markup, an `Html` or a `Trusted` of another package
- * ([ofResolvedClass]): nothing about it is known, and no reading of the text makes it markup. Only
+ * text alone would take for Streamlord's markup, an `Html` or a `Trusted` of another package:
+ * nothing about it is known, and no reading of the text makes it markup. Only
  * IntelliJ gives it; VS Code has no resolver.
  */
-public enum class ValueFact {
+internal enum class ValueFact {
     STRING,
     NULLABLE_STRING,
     NUMBER,
@@ -63,8 +163,58 @@ public enum class ValueFact {
     ;
 
     /** What [ofTypeName] in ValueTypes.kt hangs on. */
-    public companion object
+    companion object
 }
+
+/** The name of Trusted's argument written before it, `html = `. */
+private val NAMED_HTML = regex("""^\s*html\s*=""")
+
+/**
+ * A call of the placeholder form, [site], in [block], whose Html the block reads: its markup is its format, at [format],
+ * and the text of each Trusted handed to it, at [trusted]. It judged its values with the block's marks unread, so a value
+ * marked there may stand in element text alone. [marks] are those its markup holds, a call's handed to it among them;
+ * [givenAt] where a template of the block's markup is the call whole, which writes the Html there; [handedOn] where it is
+ * a value of a second call, which may escape it where it lands there, marks and all.
+ */
+private class PlaceholderHtml(
+    val site: CallSite,
+    val block: InterpolateBlock,
+    val format: IntRange?,
+    val trusted: List<IntRange>,
+    val marks: List<Interpolation>,
+    val givenAt: Int?,
+    val handedOn: Boolean,
+    /** Whether its markup writes a quote, which may end the attribute it lands in and put a mark in element text. */
+    val quotes: Boolean,
+    /** Where each literal starts that the call reads in place, a Trusted's of marks alone, judging its marks itself. */
+    val inPlace: Set<Int>,
+) {
+    /** Whether a literal standing in the argument of a `Trusted(...)` at [inTrusted] is of this Html's markup. */
+    fun holds(inTrusted: IntRange?): Boolean =
+        inTrusted != null && !handedOn &&
+            (
+                trusted.any { inTrusted.first > it.first && inTrusted.last < it.last } ||
+                    format?.let { inTrusted.first > it.first && inTrusted.last < it.last } == true
+            )
+}
+
+/** What the placeholder form reads of an Html's format: a per cent sign written twice, or a placeholder. */
+private val HELD_PERCENT = regex("""%%|%s""")
+
+/** The name written just before [at], past blanks: the name of a call whose bracket is at [at]. */
+internal fun nameBefore(
+    src: String,
+    at: Int,
+): String? = NAME_BEFORE.find(src.substring(maxOf(0, at - 40), at).trimEnd())?.value
+
+/** The name a lambda's brace follows, as [Analyzer.runsLater] reads it. */
+private val NAME_BEFORE = regex("""[\p{L}_][\p{L}\p{Nd}_]*$""")
+
+/** A call of a name, `f()` or `f.invoke()`, that is no member of anything. */
+private val CALLED_BY_NAME = regex("""(?<![\p{L}\p{Nd}_.])([\p{L}_][\p{L}\p{Nd}_]*)\s*(?:\(|\.\s*invoke\s*\()""")
+
+/** Calls whose trailing lambda runs after the call returns, if at all. */
+private val KEPT_FOR_LATER = setOf("lazy", "thread", "launch", "async", "sequence", "flow", "Runnable", "Thread")
 
 private val CONSTANT_NAME = regex("""(?:^|\.)([A-Z]+)\s*$""")
 
@@ -74,8 +224,8 @@ private fun constantName(arg: Arg): String? = CONSTANT_NAME.find(arg.text)?.grou
 private val CASE_ARG = regex("""^\s*Case\.[A-Z]+\s*$""")
 private val CASE_VALUE = regex("""Case\.([A-Z]+)""")
 private val CASE_IN_LAMBDA = regex("""\bcase\s*=\s*Case\.([A-Z]+)""")
-private val OBJECT_FORM = regex("""^\s*[{\[]""")
-private val HAS_CAPITAL = regex("""[A-Z]""")
+internal val OPENS_OBJECT_OR_ARRAY = regex("""^\s*[{\[]""")
+internal val HAS_CAPITAL = regex("""[A-Z]""")
 
 // A property set in a lambda of modifiers, `{ once = true }`, and its value; `==` is a comparison and
 // `val once = 1` a variable of the lambda's own.
@@ -105,34 +255,77 @@ private fun assignBefore(
 /** What `\s` matches in java.util.regex. */
 private const val JAVA_SPACE = " \t\n\u000B\u000C\r"
 
-private val INTERPOLATE = setOf("interpolate")
-
 /**
  * `interpolate {`, `interpolate(prefixes) {`, or the block in the parentheses, `interpolate({` and
  * `interpolate(prefixes, {`, by its name `block =` too: a call of its own and no member of anything.
  */
-private val INTERPOLATE_BLOCK =
+private val INTERPOLATE_BLOCK = interpolateBlock("interpolate")
+
+/** [INTERPOLATE_BLOCK] called by [names], a pattern of names, each standing for core's `interpolate`. */
+private fun interpolateBlock(names: String): Regex =
     regex(
         // Each piece is a pattern of its own: the name, the parenthesis that holds the block, the prefixes before it.
-        """(?<![\p{L}\p{Nd}_.`])(?:io\.github\.markusaugust\.streamlord\.core\.domain\.)?(interpolate)\s*""" +
+        """(?<![\p{L}\p{Nd}_.`])(?:${Regex.escape(DOMAIN)}\.)?($names)\s*""" +
             """(?:\(\s*(?:([^(){}]*(?:\([^()]*\)[^(){}]*)*),\s*)?(?:block\s*=\s*)?(?=\{))?""" +
             """(?:\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*)?\{""",
     )
-private val PREFIXES_GIVEN =
-    regex("""(?:prefixes\s*=\s*)?(?:listOf|mutableListOf|arrayListOf)\s*\(\s*((?:"[^"\\$]*"\s*,\s*)*(?:"[^"\\$]*"\s*,?\s*)?)\)""")
-private val PLAIN_STRING = regex(""""([^"\\$]*)"""")
 
-private class InterpolateBlock(
+internal class InterpolateBlock(
     val site: CallSite,
     val braces: IntRange,
     val prefixes: List<String>?,
 )
 
+/** [INTERPOLATE_BLOCK], called by each of [coreNames] of `interpolate`: `import ...interpolate as page`. */
+internal fun blockCalls(src: String): Regex {
+    val names = coreNames(src, "interpolate")
+    return if (names.size == 1) INTERPOLATE_BLOCK else interpolateBlock(names.joinToString("|") { Regex.escape(it) })
+}
+
+/** The braces of each `interpolate { ... }` and `interpolate(prefixes) { ... }` of the file, with the prefixes written as plain literals. */
+internal fun interpolateBlocks(
+    src: String,
+    code: BooleanArray,
+): List<InterpolateBlock> =
+    blockCalls(src).findAll(src).filter { code[it.range.first] }.mapNotNullTo(ArrayList()) { m ->
+        // Past core's package, where the call names it: Kotlin/JS gives no range of a group.
+        val qualified = m.value.startsWith("$DOMAIN.")
+        val name = m.range.first + if (qualified) DOMAIN.length + 1 else 0
+        if (!coreCallAt(src, "interpolate", m.groupValues[1], name, qualified)) return@mapNotNullTo null
+        // A function declared by the name is no call of it.
+        val before = codeBefore(src, code, m.range.first)
+        if (before >= 2 && src.startsWith("fun", before - 2) && !isWordPart(src.getOrNull(before - 3))) {
+            return@mapNotNullTo null
+        }
+        // The braces of code, a template's code among it: a block may stand in a template of another's markup.
+        val close = matching(src, code, m.range.last, alone = true).takeIf { it >= 0 } ?: return@mapNotNullTo null
+        InterpolateBlock(
+            CallSite(
+                "interpolate",
+                name,
+                m.range.last,
+                close,
+                emptyList(),
+                trailingLambda = true,
+                nameEnd = name + m.groupValues[1].length,
+            ),
+            m.range.last..close,
+            (m.groups[2] ?: m.groups[3])?.let { plainPrefixes(it.value) },
+        )
+    }
+
 private val INDICATOR_ORDER_CALLS = setOf("dataInit", "dataIndicator")
 
 /** The codes of what Kotlin writes into a string, whatever the client then makes of it. */
 private val KOTLIN_OWN =
-    setOf("kotlin-interpolation", "unescaped-interpolation", "unsafe-interpolation", "interpolate-template", "interpolate-placeholders")
+    setOf(
+        IssueCode.KOTLIN_INTERPOLATION,
+        IssueCode.UNESCAPED_INTERPOLATION,
+        IssueCode.UNSAFE_INTERPOLATION,
+        IssueCode.INTERPOLATE_TEMPLATE,
+        IssueCode.INTERPOLATE_PLACEHOLDERS,
+        IssueCode.TRUSTED_OUTSIDE_TEXT,
+    )
 
 /** The words every message of a refusal of the DSL's as the page renders has. */
 private val STREAMLORD_REFUSES = regex("""Streamlord (?:refuses|throws)|as the page renders""")
@@ -154,6 +347,9 @@ private val TO_BEFORE = regex("""\bto\s*\z""")
  * The analysis of Kotlin source and HTML documents against one catalog. Stateless apart from a
  * one-entry cache of the last Kotlin file lexed, so that completion or hover right after a
  * diagnostics pass does not lex the file again.
+ *
+ * It lexes and parses on the calling thread, so a server that runs it on a request calls it from
+ * `Dispatchers.Default`, leaving the request threads to the connections.
  */
 public class Analyzer(
     public val catalog: Catalog = Catalog.default,
@@ -227,15 +423,54 @@ public class Analyzer(
         return lex
     }
 
+    @Volatile
+    private var lastNested: Pair<KotlinLex, List<KotlinString>>? = null
+
+    /** Every literal of [src], those in a template's code among them, each before the ones inside it: read once per text. */
+    internal fun nested(src: String): List<KotlinString> {
+        val lex = lex(src)
+        lastNested?.let { if (it.first === lex) return it.second }
+        return withNested(lex.strings).also { lastNested = lex to it }
+    }
+
+    @Volatile
+    private var lastStarts: Pair<List<KotlinString>, Map<Int, KotlinString>>? = null
+
+    /** The literal of [src] that starts at [start], one in a template's code among them, or null. */
+    internal fun literalAt(
+        src: String,
+        start: Int,
+    ): KotlinString? {
+        val all = nested(src)
+        lastStarts?.let { if (it.first === all) return it.second[start] }
+        return all.associateBy { it.start }.also { lastStarts = all to it }[start]
+    }
+
     /** The issues of a Kotlin file of which nothing more is known than its text. */
     public fun analyzeKotlin(src: String): List<Issue> = analyzeKotlin(Source(src, SourceLanguage.KOTLIN))
 
     public fun analyzeKotlin(source: Source): List<Issue> = analyzeKotlinSites(source).flatMap { it.issues }
 
     /** The issues of a Kotlin file grouped by the string or call they belong to, so a host can veto a call it knows is not Streamlord's. */
-    public fun analyzeKotlinSites(source: Source): List<SiteIssues> {
+    public fun analyzeKotlinSites(source: Source): List<SiteIssues> = kotlinSites(Reading(source, settle(source)))
+
+    /**
+     * The values of the Kotlin file [source] the analysis asks the editor about through [Source.valueAnswer], in the order it
+     * asks: an editor answers for each of these and for nothing else, by the very range it is asked by. An answer that
+     * places a declaration in the file ([ValueAnswer.declaredAt]) leads on to what that declaration is set to, so an
+     * editor that gave one asks again with its answers in [source], until nothing new is listed.
+     * The file is read as [analyzeKotlinSites] reads it, and costs as much. A call [Source.foreign] names is read as that
+     * reading reads it, so its string may ask what it did not ask as Streamlord's.
+     */
+    public fun valueQuestions(source: Source): List<ValueQuestion> {
+        val asked = LinkedHashMap<Pair<Int, Int>, ValueQuestion>()
+        kotlinSites(Reading(source, settle(source), asked))
+        return asked.values.toList()
+    }
+
+    private fun kotlinSites(opts: Reading): List<SiteIssues> {
+        val source = opts.source
         val src = source.text
-        val opts = Reading(source, settle(source))
         val out = ArrayList<SiteIssues>()
         val claimed = HashSet<Int>()
         val lex = lex(src)
@@ -243,10 +478,10 @@ public class Analyzer(
         val foreign = foreignCalls(opts)
         val hyphenated = hyphenatedSignals(src, SourceLanguage.KOTLIN, opts.prefix, foreign, lex)
         val dsl = opts.modules.htmlDsl
-        val eventCalls = EventCalls(src)
+        val eventCalls = EventCalls(src, lex.mask)
         // At a DSL call the DSL is there; an import from elsewhere may still take a helper's name.
         val siteHelpers by lazy(LazyThreadSafetyMode.NONE) { unshadowed(src, EXPRESSION_HELPERS) }
-        for (site in findCallSites(src, allSiteNames, lex)) {
+        for (site in interpolateCallSites(src, allSiteNames, lex)) {
             // Somebody else's call: its strings are judged as any string handed to an unknown function.
             if (foreign(site.name, site.nameStart)) continue
             val issues = ArrayList<Issue>()
@@ -264,7 +499,7 @@ public class Analyzer(
             ) {
                 issues += eventArgumentIssues(site, null, eventCalls, opts.prefix)
             }
-            issues += checkKeyCaseSite(site, src, opts.prefix)
+            issues += checkKeyCaseSite(site, src, lex, opts.prefix)
             issues += modifierLambdaIssues(site, src, lex)
             // The literals of a `+` chain handed to the site are judged there, as one string; the arguments it does not read are free.
             for (judged in judgedStrings(site, src, lex)) {
@@ -278,26 +513,46 @@ public class Analyzer(
             val issues = eventArgumentIssues(site, null, eventCalls, opts.prefix)
             if (issues.isNotEmpty()) out += SiteIssues(site, null, issues)
         }
-        // An interpolate the file takes from elsewhere is not core's, whose format this reads; nor one it
-        // declares, since the text cannot tell whether the call fits it.
-        val otherInterpolate = shadowsCore(src, "interpolate")
-        for (site in findCallSites(src, INTERPOLATE, lex)) {
-            if (foreign(site.name, site.nameStart) || otherInterpolate) continue
-            val format = interpolateFormat(site, src) ?: continue
-            for (x in lex.stringsIn(format.second.start, format.second.end)) claimed += x.start
-            val issues = checkInterpolateSite(site, format.first, format.second, src, opts, hyphenated)
+        // The block form: every literal in the braces is markup interpolate reads, its marked values taken where they stand.
+        val blocks = interpolateBlocks(src, facts.code).filter { !foreign(it.site.name, it.site.nameStart) }
+        // The placeholder form's calls, in a template's code too: `"<p>${interpolate("<b>%s</b>", name)}</p>"`.
+        val placeholderSites = placeholderCallSites(src, KotlinLex(lex.strings, facts.code, lex.comments))
+        // The innermost block an offset is in, and the literal each literal stands in a template of, by where it starts: those
+        // around a literal are its chain of these.
+        val innermost = Innermost(blocks) { it.braces }
+        val strings = nested(src)
+        val outerOf = HashMap<Int, KotlinString>()
+        for (o in strings) {
+            for (n in o.nested) outerOf[n.start] = o
+        }
+        val htmls = if (blocks.isEmpty()) emptyList() else placeholderHtmls(src, facts.code, placeholderSites, innermost, outerOf)
+        // The Html of the call whose opening bracket is at an offset, where it holds a mark of a block: an Html handed on is
+        // escaped outside element text, marks, quotes and all.
+        val byBracket = htmls.associateBy { it.site.openParen }
+        val heldHtml = HashMap<Int, HeldMark?>()
+        val htmlAt = { at: Int ->
+            // Not getOrPut, which takes a stored null for none.
+            if (at in heldHtml) {
+                heldHtml[at]
+            } else {
+                byBracket[at]
+                    ?.let { h ->
+                        marksHeld(src, opts, h)?.let {
+                            val call = src.substring(h.site.nameStart, h.site.closeParen + 1)
+                            HeldMark(call, h.site.nameStart, it, Holding.HTML, text = heldText(src, facts.code, h))
+                        }
+                    }.also { heldHtml[at] = it }
+            }
+        }
+        for (site in placeholderSites) {
+            if (foreign(site.name, site.nameStart)) continue
+            val format = interpolateFormat(site, src, facts.code) ?: continue
+            claimed += format.second.start
+            for (x in format.second.literals) claimed += x.start
+            val inHtml = byBracket[site.openParen]?.let { MarksInHtml(it.givenAt != null) }
+            val issues = checkInterpolateSite(site, format.first, format.second, src, opts, hyphenated, inHtml, htmlAt)
             if (issues.isNotEmpty()) out += SiteIssues(site, null, issues)
         }
-        // The block form: every literal in the braces is markup interpolate reads, its marked values taken where they stand.
-        val blocks =
-            if (otherInterpolate) {
-                emptyList()
-            } else {
-                interpolateBlocks(
-                    src,
-                    facts.code,
-                ).filter { !foreign(it.site.name, it.site.nameStart) }
-            }
         out += indicatorOrderIssues(src, lex, foreign)
         for (site in findCallSites(src, nonceCalls, lex)) {
             if (foreign(site.name, site.nameStart)) continue
@@ -324,29 +579,83 @@ public class Analyzer(
             val issues = expressionIssues(o.value, src, opts, hyphenated, siteHelpers, "the expression of ${o.name}", null, null, o.name)
             if (issues.isNotEmpty()) out += SiteIssues(null, o.value, issues)
         }
+
+        // The literals each block gives, read once a literal asks.
+        fun innermostAt(at: Int) = innermost.around(at)
+        val reached = HashMap<InterpolateBlock, Set<Int>>()
         // A literal joined to values with `+` is read as one string with a placeholder for each value.
         val chained = HashSet<Int>()
         val topLevel = lex.strings.mapTo(HashSet()) { it.start }
-        for (s in withNested(lex.strings)) {
+        // The lists joined with literals by joinToString, by where each of their literals starts.
+        val joinedBy by lazy(LazyThreadSafetyMode.NONE) {
+            if ("joinToString" !in
+                src
+            ) {
+                emptyMap()
+            } else {
+                joinedStrings(src, facts.code).flatMap { j -> j.literals.map { it.start to j } }.toMap()
+            }
+        }
+
+        fun joinedAround(s: KotlinString) = joinedBy[s.start]
+        for (s in strings) {
             if (s.start in claimed || s.start in chained || s.unterminated) continue
+            val innermost = innermostAt(s.start)
+            val mask = if (s.start in topLevel) lex.mask else facts.code
+            val read = Operands(src, mask)
+
+            // A call after a string may change its text, marks and all: a list joined in it is then not read. A trim of its
+            // edges moves no mark within the markup.
+            fun keepsText(k: KotlinString) =
+                !k.called && read.postfixEnd(k.end, false).let { it == k.end || EDGE_TRIMS.matchEntire(src.substring(k.end, it)) != null }
+
+            // In a block, a literal handed to joinToString is read with the list it joins, and a list joined in a template
+            // or a sum is written out where it stands: in a template the string around it reads it, where it is known.
+            // What the block gives, its markup for certain: a list joined anywhere else may not reach it.
+            fun given(at: Int) = innermost != null && at in reached.getOrPut(innermost) { markupLiterals(src, innermost.braces) }
+            val joins = innermost != null && s.start in topLevel
+            val list = if (joins) joinedAround(s)?.takeIf { given(it.start) } else null
+            val listChain = list?.let { chainFrom(src, it, mask) }
+            val first = if (list != null && keepsText(listChain ?: list)) list else s
             // A literal inside a template is joined to its neighbours in the template's code.
-            val chain = chainFrom(src, s, if (s.start in topLevel) lex.mask else facts.code)
-            val whole = chain ?: s
+            val chain = if (first === list) listChain else chainFrom(src, s, mask)
+            val whole = (chain ?: first).let { if (joins && given(s.start) && keepsText(it)) withJoined(src, it, facts.code) else it }
             // The chain's own literals are read with it; one in a value it joins, or in a template, is a string of its own.
-            if (chain != null) for (l in chain.literals) chained += l.start
+            if (whole !== s) for (l in whole.literals) chained += l.start
             // The innermost block a literal stands in reads it, where it is markup or marks a value: its call is the
             // issues' site, so a host that resolves calls can say it is somebody else's.
-            val block = blocks.lastOrNull { s.start in it.braces }?.takeUnless { inMarkedValue(lex.strings, s, it.braces) }
-            if (block != null && (isHtmlString(src, s) || '<' in whole.text || whole.interpolations.any { markedValue(it) != null })) {
+            val trusted = facts.trustedAt(s.start)
+            val html = innermost?.let { b -> htmls.firstOrNull { it.block === b && it.holds(trusted) } }
+            val block = innermost?.takeUnless { html == null && inMarkedValue(src, outerOf, s, it.braces, trusted) }
+            // A `val` that cannot reach the block's markup is a string as anywhere else, its marks aside.
+            val markup = block != null && (isHtmlString(src, s) || '<' in whole.text) && !facts.offMarkup(s.start, block.braces)
+            if (block != null && (markup || whole.interpolations.any { markedValue(it) != null })) {
+                // The literal of the chain an offset is written in; a list joined with literals is one string, read whole.
+                fun literalOf(at: Int) = whole.literals.firstOrNull { at in it.start until it.end && joinedAround(it) == null } ?: first
+                // A quote of the Html's own markup may end the attribute it lands in and put its mark in element text.
+                val held = { at: Int ->
+                    val h = htmls.firstOrNull { it.givenAt == at }
+                    h?.let { marksHeld(src, opts, it) }?.let { it && !h.quotes }
+                }
+                // A separator a joined list writes between each two values stands once in the source, said of once.
                 val issues =
                     checkInterpolateBlock(
                         whole,
                         block.prefixes,
-                        src.substring(block.braces.first, block.braces.last),
                         src,
                         opts,
                         hyphenated,
-                    )
+                        facts.inBlockValue(s.start, block.braces),
+                        // A Trusted's literal of marks alone the call judges where it lands, its marks among its own values.
+                        html?.let { MarksInHtml(it.givenAt != null, judgedHere = whole.start !in it.inPlace) },
+                        held = held,
+                        htmlAt = htmlAt,
+                        own = { at -> innermostAt(at) === block },
+                        around = { at -> innermostAt(at)?.let { it !== block && block.braces.first in it.braces } == true },
+                        reaches = { at -> literalOf(at).start in reached.getOrPut(block) { markupLiterals(src, block.braces) } },
+                        discarded = { at -> discarded(src, facts, literalOf(at), block.braces) },
+                        later = { at -> runsLater(src, facts.code, at, block.braces.first) },
+                    ).distinct()
                 if (issues.isNotEmpty()) out += SiteIssues(block.site, whole, issues)
                 continue
             }
@@ -354,10 +663,36 @@ public class Analyzer(
             val judged = checkFreeHtmlString(whole, opts, src, hyphenated, s.start !in topLevel)
             if (judged.issues.isNotEmpty() || judged.rewrite != null) out += SiteIssues(null, whole, judged.issues, judged.rewrite)
         }
+        resiteTrusted(src, opts, facts, blocks, foreign, out)
         val ignored = dslIgnored(src, lex, foreign, opts.prefix)
         return out.mapNotNull { s ->
             val kept = s.issues.filter { !ignored(it.start) || ownIssue(it) }
             if (kept.size == s.issues.size) s else s.copy(issues = kept).takeIf { kept.isNotEmpty() || it.rewrite != null }
+        }
+    }
+
+    /**
+     * A `Trusted` of text from outside is said by the string it is a value of, where it lands, or else on its own: each issue
+     * under the call as its site, so a host that resolves calls can say the `Trusted` is not core's.
+     */
+    private fun resiteTrusted(
+        src: String,
+        opts: Reading,
+        facts: FileFacts,
+        blocks: List<InterpolateBlock>,
+        foreign: (name: String, nameStart: Int) -> Boolean,
+        out: ArrayList<SiteIssues>,
+    ) {
+        if (facts.trustedCalls.isEmpty()) return
+        val sites = facts.trustedCalls.associate { it.first.nameStart to it.first }
+        val said = out.flatMap { s -> s.issues.filter { it.code == IssueCode.TRUSTED_OUTSIDE_TEXT } }
+        val all = said + trustedOutsideText(src, opts, blocks)
+        if (all.isEmpty()) return
+        for (k in out.indices) out[k] = out[k].copy(issues = out[k].issues.filter { it.code != IssueCode.TRUSTED_OUTSIDE_TEXT })
+        out.removeAll { it.issues.isEmpty() && it.rewrite == null }
+        for (issue in all.distinctBy { it.start }) {
+            val site = sites[issue.start] ?: continue
+            if (!foreign(site.name, site.nameStart)) out += SiteIssues(site, null, listOf(issue))
         }
     }
 
@@ -417,7 +752,7 @@ public class Analyzer(
         val sites = findCallSites(src, INDICATOR_ORDER_CALLS, lex).filter { !foreign(it.name, it.nameStart) }
         if (sites.none { it.name == "dataInit" } || sites.none { it.name == "dataIndicator" }) return emptyList()
 
-        val blocks = lex.blocks(src)
+        val blocks = Innermost(lex.blocks(src)) { it }
 
         fun blockOf(at: Int) = blocks.around(at)
 
@@ -443,8 +778,7 @@ public class Analyzer(
                             "dataIndicator comes after dataInit, which starts its request as Datastar applies it, " +
                                 "before the indicator exists, so the signal stays false. Call dataIndicator first.",
                             Severity.WARNING,
-                            "indicator-order",
-                            Docs.attribute("indicator"),
+                            IssueCode.INDICATOR_ORDER,
                         ),
                     ),
                 )
@@ -463,8 +797,7 @@ public class Analyzer(
                 end = if (empty) s.end else s.contentEnd,
                 message = problem.removeSuffix(".") + ". ${site.name} refuses it as the page renders.",
                 severity = Severity.ERROR,
-                code = if (empty) "missing-nonce" else "invalid-nonce",
-                link = Docs.attribute(catalog.attributesByName.getValue("nonce")),
+                code = if (empty) IssueCode.MISSING_NONCE else IssueCode.INVALID_NONCE,
             ),
         )
     }
@@ -473,7 +806,7 @@ public class Analyzer(
      * Each `attributes["data-..."] = "..."` in [src], kotlinx.html's own way to write an attribute, for completion and colouring:
      * the name, where it starts, and the literal that follows the `=`, unterminated while it is typed.
      */
-    public fun attributesIndexes(src: String): List<AttributesIndex> {
+    internal fun attributesIndexes(src: String): List<AttributesIndex> {
         lastIndexes?.takeIf { it.first == src }?.let { return it.second }
         return readAttributesIndexes(src).also { lastIndexes = src to it }
     }
@@ -505,7 +838,7 @@ public class Analyzer(
      * completion and colouring: `payloadExpr = "..."`, a literal that is the whole value, unterminated
      * while it is typed, and each value of a map option, `headerExprs = mapOf("X-Id" to "...")`.
      */
-    public fun expressionOptions(
+    internal fun expressionOptions(
         src: String,
         lex: KotlinLex = lex(src),
     ): List<ExpressionOption> {
@@ -517,7 +850,7 @@ public class Analyzer(
             val at = m.range.first
             if (!lex.mask[at] || DECLARED_BEFORE.containsMatchIn(src.substring(maxOf(0, at - 16), at))) continue
             // Set in the lambda of a backend action's options, and on nothing else: `form.payloadExpr` is another's.
-            if (src.lastNonSpaceBefore(at) == '.' || lambdas.none { at in it }) continue
+            if (src.getOrNull(codeBefore(src, lex.mask, at)) == '.' || lambdas.none { at in it }) continue
             val name = m.groupValues[1]
             val after = m.range.last + 1
             if ("map" !in catalog.expressionOptions.getValue(name)) {
@@ -547,65 +880,245 @@ public class Analyzer(
         val out = ArrayList<IntRange>()
         for (site in findCallSites(src, backendHelpers, lex)) {
             for (arg in site.args) if (src.getOrNull(arg.start) == '{') out += arg.start until arg.end
-            if (!site.trailingLambda) continue
-            val open = src.indexOf('{', site.closeParen + 1)
-            closingBrace(src, lex, open)?.let { out += open..it }
+            trailingLambda(site, src, lex)?.let { out += it }
         }
         return out
     }
 
-    /** The braces of each `interpolate { ... }` and `interpolate(prefixes) { ... }` of the file, with the prefixes written as plain literals. */
-    private fun interpolateBlocks(
-        src: String,
-        code: BooleanArray,
-    ): List<InterpolateBlock> =
-        INTERPOLATE_BLOCK.findAll(src).filter { code[it.range.first] }.mapNotNullTo(ArrayList()) { m ->
-            val name = m.range.first + m.value.indexOf("interpolate")
-            // A function declared by the name is no call of it.
-            if (src.substring(0, m.range.first).trimEnd().endsWith("fun")) return@mapNotNullTo null
-            // The braces of code, a template's code among it: a block may stand in a template of another's markup.
-            var depth = 0
-            val close =
-                (m.range.last until src.length).firstOrNull {
-                    code[it] &&
-                        ((src[it] == '{' && ++depth < 0) || (src[it] == '}' && --depth == 0))
-                }
-                    ?: return@mapNotNullTo null
-            val list = (m.groups[2] ?: m.groups[3])?.let { PREFIXES_GIVEN.matchEntire(it.value.trim()) }
-            InterpolateBlock(
-                CallSite("interpolate", name, m.range.last, close, emptyList(), trailingLambda = true),
-                m.range.last..close,
-                list?.let { l ->
-                    PLAIN_STRING.findAll(l.groupValues[1]).map { it.groupValues[1] }.toList()
-                },
-            )
-        }
-
-    /** Whether [s] stands in a template of a literal of the block at [braces] that marks its value with `+`: it is that value's then. */
-    private fun inMarkedValue(
-        strings: List<KotlinString>,
-        s: KotlinString,
-        braces: IntRange,
-    ): Boolean =
-        withNested(strings).any { outer ->
-            outer.start in braces && outer.start < s.start && s.end <= outer.end &&
-                outer.interpolations.any { it.start <= s.start && s.end <= it.end && markedValue(it) != null }
-        }
-
-    /** Where the brace that opens at [open] closes, counting the braces of code alone; null when it never does. */
-    private fun closingBrace(
+    /** The braces of [site]'s trailing lambda, matched in code by braces alone, to the end of the file where it never closes. */
+    private fun trailingLambda(
+        site: CallSite,
         src: String,
         lex: KotlinLex,
-        open: Int,
-    ): Int? {
-        if (open < 0) return null
-        var depth = 0
-        for (k in open until src.length) {
-            if (!lex.mask[k]) continue
-            if (src[k] == '{') depth++
-            if (src[k] == '}' && --depth == 0) return k
+    ): IntRange? {
+        if (!site.trailingLambda) return null
+        val open = src.indexOf('{', site.closeParen + 1).takeIf { it >= 0 } ?: return null
+        return open..matching(src, lex.mask, open, alone = true).let { if (it < 0) src.length - 1 else it }
+    }
+
+    /**
+     * Whether [s] stands in a template of a literal of the block at [braces] that marks its value with `+`: it is that value's
+     * then. Not where it stands in [trusted], the argument of a `Trusted(...)` the marked value gives as its markup: the
+     * Trusted itself or a value it may result in, or one handed to the placeholder form, `interpolate("%s", Trusted(...))`,
+     * whose Html holds its text. The block reads such markup as its own, marks and all. [outerOf] gives the literal each one
+     * stands in a template of, by where it starts.
+     */
+    private fun inMarkedValue(
+        src: String,
+        outerOf: Map<Int, KotlinString>,
+        s: KotlinString,
+        braces: IntRange,
+        trusted: IntRange?,
+    ): Boolean {
+        val argument = trusted?.let { src.substring(it.first, it.last + 1).trim() }
+
+        // Whether [value] gives the Trusted at [argument] as markup, itself or handed to the placeholder form; not through a
+        // second placeholder form, which may escape the Html where it lands, marks and all.
+        fun givesTrusted(
+            value: String,
+            throughInterpolate: Boolean = true,
+        ): Boolean {
+            fun handedOn(argument: String) = givesTrusted(argument, throughInterpolate = false)
+            return templateValues(value).any { v ->
+                val call = lastCall(v.text)
+                when {
+                    call == null || call.receiver != null || call.lambda != null -> false
+                    coreCall(src, v.text, "Trusted") -> call.args.replace(NAMED_HTML, "").trim() == argument
+                    throughInterpolate && coreCall(src, v.text, "interpolate") -> splitTop(call.args, ",").drop(1).any(::handedOn)
+                    else -> false
+                }
+            }
         }
-        return null
+        return generateSequence(outerOf[s.start]) { outerOf[it.start] }.any { outer ->
+            outer.start in braces &&
+                outer.interpolations.any { ip ->
+                    val marked = markedValue(ip)
+                    ip.start <= s.start && s.end <= ip.end && marked != null && (argument == null || !givesTrusted(marked))
+                }
+        }
+    }
+
+    /** Whether the marks [html]'s markup holds are a value of the block: true where one is no number, false where each may be, null for none. */
+    private fun marksHeld(
+        src: String,
+        opts: Reading,
+        html: PlaceholderHtml,
+    ): Boolean? {
+        var held: Boolean? = null
+        for (m in html.marks) {
+            when (markKind(src, opts, m.start, markedValue(m)!!, m.start)) {
+                ArgKind.NUMBER -> {}
+
+                null -> {
+                    if (held == null) held = false
+                }
+
+                else -> {
+                    return true
+                }
+            }
+        }
+        return held
+    }
+
+    /**
+     * Whether the block that starts at [block] may run after the block whose mark is written at [mark] is built:
+     * where a lambda opened between them is a value kept for later, set to a name, handed in brackets, or given to a call
+     * that runs it later.
+     */
+    private fun runsLater(
+        src: String,
+        code: BooleanArray,
+        mark: Int,
+        block: Int,
+    ): Boolean {
+        val open = ArrayDeque<Int>()
+        for (i in mark until block) {
+            if (!code[i]) continue
+            if (src[i] == '{') {
+                open.addLast(i)
+            } else if (src[i] == '}') {
+                open.removeLastOrNull()
+            }
+        }
+        return open.any { brace ->
+            var k = brace - 1
+            while (k >= 0 && src[k].isWhitespace()) k--
+            // `thread(start = true) { }`: the name is the one before the call's brackets.
+            if (src.getOrNull(k) == ')') {
+                var depth = 0
+                while (k >= 0) {
+                    if (code[k] && src[k] == ')') depth++
+                    if (code[k] && src[k] == '(' && --depth == 0) break
+                    k--
+                }
+                k--
+                while (k >= 0 && src[k].isWhitespace()) k--
+                return@any k >= 0 && nameBefore(src, k + 1) in KEPT_FOR_LATER
+            }
+            val before = src.getOrNull(k)
+            (before == '=' && !calledAtOnce(src, brace)) || before == '(' || before == ',' ||
+                nameBefore(src, k + 1) in KEPT_FOR_LATER
+        }
+    }
+
+    /**
+     * Whether the lambda at [brace], what a `val` is set to, is called by the `val`'s name, `f()` or `f.invoke()`, in a
+     * statement of the block the `val` is declared in that always runs: so it runs where the call stands, before the block
+     * goes on.
+     */
+    private fun calledAtOnce(
+        src: String,
+        brace: Int,
+    ): Boolean {
+        val facts = fileFacts(src)
+        val (name, d) =
+            facts.names.firstNotNullOfOrNull { (name, list) ->
+                list.firstOrNull { !it.mutable && it.value?.start == brace }?.let { name to it }
+            } ?: return false
+        val block = facts.blockAround(d.at)
+        val close = matching(src, facts.code, brace).takeIf { it > 0 } ?: return false
+        val operands = Operands(src, facts.code)
+        // A call in a template is no statement of the block, whatever statement the template stands in: the literal the
+        // call stands in is the one the `val` does, if any.
+        val literal = lex(src).stringAt(d.at)
+        return CALLED_BY_NAME.findAll(src, close).takeWhile { block == null || it.range.first < block.last }.any { m ->
+            val at = m.range.first
+            m.groupValues[1] == name && facts.code[at] && facts.blockAround(at) == block && lex(src).stringAt(at) === literal &&
+                operands.startsStatement(at)
+        }
+    }
+
+    /**
+     * The text of [html] as the code writes it, each value and mark standing as text and each Trusted as the markup its
+     * literal writes: null where a Trusted whose text the source does not show, or a template that marks nothing, may
+     * write markup into it.
+     */
+    private fun heldText(
+        src: String,
+        code: BooleanArray,
+        html: PlaceholderHtml,
+    ): String? {
+        val (formatArg, format) = interpolateFormat(html.site, src, code) ?: return null
+        // A template of a literal writes the literal's text into the format, markup and all.
+        val written = format.interpolations.associateWith { plainText(it.text.trim()) }
+        if (format.interpolations.any { markedValue(it) == null && written[it] == null }) return null
+        val values = html.site.positional.filter { it.start >= formatArg.end }
+        // The markup each Trusted value writes, null for any other value.
+        val markup =
+            values.map { v ->
+                if ((v.start until v.end) in html.trusted) trustedLiteral(src, v.text, v.start) ?: return null else null
+            }
+        val text =
+            buildString {
+                var cut = 0
+                for (ip in format.interpolations.sortedBy { it.decodedStart }) {
+                    append(format.text, cut, ip.decodedStart).append(written[ip] ?: "x")
+                    cut = ip.decodedStart + PLACEHOLDER.length
+                }
+                append(format.text, cut, format.text.length)
+            }
+        var k = 0
+        return HELD_PERCENT.replace(text) { if (it.value == "%%") "%" else markup.getOrNull(k++) ?: "x" }
+    }
+
+    private fun placeholderHtmls(
+        src: String,
+        code: BooleanArray,
+        sites: List<CallSite>,
+        blocks: Innermost<InterpolateBlock>,
+        outerOf: Map<Int, KotlinString>,
+    ): List<PlaceholderHtml> {
+        val calls = sites.filter { !it.trailingLambda }
+        val strings = nested(src)
+        // The calls by where their brackets open, those that open between two offsets found by binary search, and the innermost
+        // literal around an offset; [blocks] and [outerOf] are the block around one and the literal each one stands in a
+        // template of.
+        val byOpen = calls.sortedBy { it.openParen }
+
+        fun openingIn(
+            after: Int,
+            before: Int,
+        ): List<CallSite> {
+            fun from(at: Int) = byOpen.binarySearch { if (it.openParen <= at) -1 else 1 }.let { -it - 1 }
+            return byOpen.subList(from(after), from(before - 1))
+        }
+        val literalAround = Innermost(strings) { it.start until it.end }
+        return calls.mapNotNull { site ->
+            val block = blocks.around(site.nameStart) ?: return@mapNotNull null
+            val handedOn = openingIn(block.braces.first, site.nameStart).any { site.closeParen < it.closeParen }
+            val call = src.substring(site.nameStart, site.closeParen + 1)
+            val format = interpolateFormat(site, src, code)?.second
+            val trusted = site.positional.filter { coreCall(src, it.text, "Trusted") }.map { it.start until it.end }
+            // Its markup's marks, and those of a call handed to it, whose Html its own then holds.
+            val inside = openingIn(site.openParen, site.closeParen)
+            val markup =
+                literalsIn(strings, site.openParen + 1, site.closeParen).filter { l ->
+                    format?.let { l.start >= it.start && l.end <= it.end } == true ||
+                        trusted.any { l.start > it.first && l.end <= it.last + 1 } ||
+                        inside.any { l.start > it.openParen && l.end <= it.closeParen }
+                }
+            PlaceholderHtml(
+                site,
+                block,
+                format?.let { it.start until it.end },
+                trusted,
+                markup.flatMap { l -> l.interpolations.filter { markedValue(it) != null } },
+                // The whole of a template of the block's markup, marked or not, rather than kept, measured or handed elsewhere.
+                generateSequence(literalAround.around(site.nameStart)) { outerOf[it.start] }
+                    .toList()
+                    .asReversed()
+                    .firstNotNullOfOrNull { l ->
+                        l.interpolations.firstOrNull { ip ->
+                            site.nameStart in ip.start until ip.end && (markedValue(ip) ?: ip.text.trim()) == call
+                        }
+                    }?.start,
+                handedOn,
+                markup.any { l -> '"' in l.text || '\'' in l.text },
+                // Read only where the call is judged, which a format the text cannot read rules out.
+                if (format == null) emptySet() else site.positional.mapNotNullTo(HashSet()) { markedTrustedLiteral(src, it)?.start },
+            )
+        }
     }
 
     /** The DSL's backend helpers, `get` and `getExpr` and the rest, which take a lambda of FetchOptions. */
@@ -691,7 +1204,7 @@ public class Analyzer(
                         val inValue = f.copy(start = f.start - valueStart, end = f.end - valueStart)
                         val at = value!!.toSource(inValue.start, maxOf(inValue.end, inValue.start + 1))
                         val fixEnd = if (f.start == f.end) at.first else at.last + 1
-                        f.copy(start = at.first, end = fixEnd, text = keepDollarEscape(value, src, inValue))
+                        f.copy(start = at.first, end = fixEnd, text = keepDollarEscape(value, src, inValue.start, inValue.text))
                     }
                 }
             issues += i.copy(start = r.first, end = r.last + 1, fixes = fixes)
@@ -725,8 +1238,7 @@ public class Analyzer(
                         message =
                             "Kotlin interpolates \$${ip.text} here, and $attribute takes a signal name, not an expression. Write $written.",
                         severity = Severity.ERROR,
-                        code = "kotlin-interpolation",
-                        link = Docs.EXPRESSIONS,
+                        code = IssueCode.KOTLIN_INTERPOLATION,
                         fixes = listOf(Fix("Write $written", s.contentStart, s.contentEnd, written)),
                     )
                 continue
@@ -741,25 +1253,43 @@ public class Analyzer(
      * format of core's `interpolate`, however it opens, or a free-standing literal that looks like
      * HTML (see [isHtmlString]). Completion, hover and colours use it to give Kotlin the HTML side.
      */
-    public fun htmlStringAt(
+    internal fun htmlStringAt(
         src: String,
         offset: Int,
     ): KotlinString? {
         val lex = lex(src)
-        val s = lex.stringAt(offset) ?: return null
-        if (isHtmlString(src, s)) return s
-        val around = { names: Set<String> ->
-            findCallSites(src, names, lex).firstOrNull {
-                it.openParen < s.start &&
-                    s.end <= it.closeParen + 1
-            }
+        return lex.stringAt(offset)?.takeIf(htmlStrings(src, lex))
+    }
+
+    /** Whether a string literal of [src] holds HTML, as [htmlStringAt] has it, with the calls of the file found once for them all. */
+    internal fun htmlStrings(
+        src: String,
+        lex: KotlinLex,
+    ): (KotlinString) -> Boolean {
+        val formats by lazy(LazyThreadSafetyMode.NONE) {
+            outermost(placeholderCallSites(src, lex))
         }
-        val formatOf = around(INTERPOLATE)?.takeUnless { shadowsCore(src, "interpolate") }?.let { interpolateFormat(it, src) }
-        if (formatOf?.second?.start == s.start) return s
-        val site = around(htmlSiteNames) ?: return null
-        val spec = catalog.htmlCallSites[site.name] ?: return null
-        val arg = markupString(site, spec)
-        return if (arg != null && arg.start == s.start) s else null
+        val calls by lazy(LazyThreadSafetyMode.NONE) { outermost(interpolateCallSites(src, htmlSiteNames, lex)) }
+        return { s ->
+            isHtmlString(src, s) ||
+                around(formats, s)?.let { interpolateFormat(it, src) }?.second?.start == s.start ||
+                around(calls, s)?.let { site -> catalog.htmlCallSites[site.name]?.let { markupString(site, it) } }?.start == s.start
+        }
+    }
+
+    /** Those of [sites], in the order of the file, that none before them holds. */
+    private fun outermost(sites: List<CallSite>): List<CallSite> {
+        var end = -1
+        return sites.filter { site -> (site.openParen > end).also { if (it) end = site.closeParen } }
+    }
+
+    /** The one of [outermost] calls that holds [s] between its parentheses. */
+    private fun around(
+        outermost: List<CallSite>,
+        s: KotlinString,
+    ): CallSite? {
+        val before = outermost.binarySearch { if (it.openParen < s.start) -1 else 1 }.let { -it - 2 }
+        return outermost.getOrNull(before)?.takeIf { s.end <= it.closeParen + 1 }
     }
 
     /**
@@ -810,7 +1340,10 @@ public class Analyzer(
         templates: Boolean = true,
     ): List<Issue> {
         val issues = ArrayList<Issue>()
-        for (tag in appliedTags(tokenize(src, templates).tags, opts.prefix)) {
+        val tags = tokenize(src, templates).tags
+        val parents = parents(tags)
+        val applied = appliedTags(tags, opts.prefix, parents)
+        for (tag in applied) {
             issues +=
                 markup.validateAttributes(
                     tag,
@@ -822,6 +1355,7 @@ public class Analyzer(
                     engine = opts.source.engine,
                 )
         }
+        issues += markup.documentIssues(src, tags, applied, parents, opts.prefix, movable = templates)
         return issues
     }
 
@@ -834,7 +1368,8 @@ public class Analyzer(
      */
     public fun signalReferences(source: Source): List<SignalReference> {
         val src = source.text
-        if (source.language != SourceLanguage.KOTLIN) return markupSignalReferences(src, catalog, source.prefix)
+        if (source.language == SourceLanguage.SETTINGS) return emptyList()
+        if (source.language != SourceLanguage.KOTLIN) return markupSignalReferences(src, catalog, source.prefix, engine = source.engine)
         val out = ArrayList<SignalReference>()
         val claimed = HashSet<Int>()
         val lex = lex(src)
@@ -851,7 +1386,7 @@ public class Analyzer(
                 out += ref.copy(start = range.first, end = range.last + 1, site = site)
             }
         }
-        for (site in findCallSites(src, allSiteNames, lex)) {
+        for (site in interpolateCallSites(src, allSiteNames, lex)) {
             if (foreign(site.name, site.nameStart)) continue
             // The literals the analysis judges at the site are the site's; a `+` chain's are read as free strings, as ever.
             for (judged in judgedStrings(site, src, lex)) {
@@ -866,12 +1401,16 @@ public class Analyzer(
                 add(s, markupSignalReferences(s.text, catalog, opts.prefix, templates = false), site)
             }
         }
+        // A helper in a template's code is a call too, `"${signal("shown")}"`, as the readings of signals take it.
+        val code by lazy(LazyThreadSafetyMode.NONE) { codeMask(src, lex).first }
         val helpers =
-            dslHelpers(src, HELPER_READ_CALLS, opts.modules.htmlDsl).takeIf { it.isNotEmpty() }?.let { findCallSites(src, it, lex) }
+            dslHelpers(src, HELPER_READ_CALLS, opts.modules.htmlDsl)
+                .takeIf { it.isNotEmpty() }
+                ?.let { findCallSites(src, it, KotlinLex(lex.strings, code, lex.comments)) }
                 ?: emptyList()
         for (site in helpers) {
             // A call on a receiver, `filter.not("x")`, is not the top-level helper.
-            if (src.lastNonSpaceBefore(site.nameStart) == '.' || foreign(site.name, site.nameStart)) continue
+            if (src.getOrNull(codeBefore(src, code, site.nameStart)) == '.' || foreign(site.name, site.nameStart)) continue
             val arg = site.positional.firstOrNull() ?: site.named("name")
             val s = arg?.string?.takeUnless { it.unterminated } ?: continue
             add(s, listOfNotNull(helperSignalReference(s.text)), site)
@@ -914,29 +1453,45 @@ public class Analyzer(
             val r = s.toSource(i.start, i.end)
             val fixes =
                 i.fixes.map { f ->
+                    val at = s.toSource(f.start, f.start + 1).first
+                    // The markup a fix writes, as the literal it lands in writes it.
+                    val text = inLiteral(s, at, f.text)
                     if (f.start == f.end) {
-                        val at = s.toSource(f.start, f.start + 1).first
-                        f.copy(start = at, end = at)
+                        f.copy(start = at, end = at, text = text)
                     } else {
                         val fr = s.toSource(f.start, f.end)
-                        f.copy(start = fr.first, end = fr.last + 1, text = keepDollarEscape(s, src, f))
+                        f.copy(start = fr.first, end = fr.last + 1, text = keepDollarEscape(s, src, f.start, text))
                     }
                 }
             i.copy(start = r.first, end = r.last + 1, fixes = fixes)
         }
 
     /**
-     * A fix that starts on a dollar the source wrote as an escape (`\$`, `${'$'}`) must write the
-     * escape back: a bare `$` before a name would turn the signal into a Kotlin template.
+     * [text], markup a fix writes at [at] of the source, as the literal there must write it: an ordinary literal escapes a
+     * quote and a backslash, which a raw one writes as they are.
+     */
+    private fun inLiteral(
+        s: KotlinString,
+        at: Int,
+        text: String,
+    ): String {
+        val raw = s.literals.firstOrNull { at in it.contentStart..it.contentEnd }?.raw ?: s.raw
+        return if (raw) text else text.replace("\\", "\\\\").replace("\"", "\\\"")
+    }
+
+    /**
+     * [text] of a fix that starts on [start] of the markup: where the source wrote the dollar there as an escape (`\$`,
+     * `${'$'}`), the fix must write the escape back, as a bare `$` before a name would turn the signal into a Kotlin template.
      */
     private fun keepDollarEscape(
         s: KotlinString,
         src: String,
-        fix: Fix,
+        start: Int,
+        text: String,
     ): String {
-        if (s.text.getOrNull(fix.start) != '$' || !fix.text.startsWith("$")) return fix.text
-        val escape = src.substring(s.map[fix.start], s.map[fix.start + 1])
-        return if (escape.length > 1) escape + fix.text.substring(1) else fix.text
+        if (s.text.getOrNull(start) != '$' || !text.startsWith("$")) return text
+        val escape = src.substring(s.map[start], s.map[start + 1])
+        return if (escape.length > 1) escape + text.substring(1) else text
     }
 
     /** The expression a DSL call is handed: a literal, or a `+` chain that starts with one, `"@get('/x/" + id + "')"`. */
@@ -970,8 +1525,7 @@ public class Analyzer(
                         s.end,
                         "${site.name} throws as the page renders: Streamlord refuses an empty expression.",
                         Severity.ERROR,
-                        "empty-expression",
-                        Docs.attribute(attribute),
+                        IssueCode.EMPTY_EXPRESSION,
                     ),
                 )
             } else {
@@ -999,8 +1553,7 @@ public class Analyzer(
                 "operator and keeps only what follows it." +
                 if (backend) " The options go in the lambda after the call." else "",
             Severity.WARNING,
-            "one-value",
-            Docs.EXPRESSIONS,
+            IssueCode.ONE_VALUE,
         )
     }
 
@@ -1118,8 +1671,7 @@ public class Analyzer(
                     end = site.openParen,
                     message = needsSelector,
                     severity = Severity.ERROR,
-                    code = "mode-needs-selector",
-                    link = Docs.SSE,
+                    code = IssueCode.MODE_NEEDS_SELECTOR,
                     fixes = if (modeArg.named != null) listOf(Fix("Add selector = \"\"", at, at, "selector = \"\", ")) else emptyList(),
                 )
         }
@@ -1138,8 +1690,9 @@ public class Analyzer(
                 }
             elementsIssue(site, eventCalls, s, modeKnown, selectorArg, namespace)?.let { issues += it }
         }
-        // A mode that cannot be read here (a variable) may be one that needs no ids.
-        val requireIds = selector == null && (modeArg == null || mode == "outer")
+        // The modes that work without a selector match top-level elements by id. A mode read from a variable is not
+        // known, so it asks for none.
+        val requireIds = selector == null && modeKnown?.requiresSelector == false
         if (s != null) {
             issues +=
                 mapIssues(
@@ -1170,6 +1723,7 @@ public class Analyzer(
     private fun checkKeyCaseSite(
         site: CallSite,
         src: String,
+        lex: KotlinLex,
         prefix: String,
     ): List<Issue> {
         val spec = catalog.attributesByKotlin[site.name] ?: return emptyList()
@@ -1179,7 +1733,7 @@ public class Analyzer(
         // (dataOn, dataSignals, dataClass, ...) and the two Pro helpers that take a key and no
         // expression. dataOnClick("expr") passes an expression, never a key.
         val expr = catalog.expressionCallSites[site.name]
-        if (site.name in attributeNameHelpers) return attributeNameIssues(site, spec, src)
+        if (site.name in attributeNameHelpers) return attributeNameIssues(site, spec, src, lex)
         if (if (expr != null) expr.arg == 0 else site.name !in keyOnlyHelpers) return emptyList()
         val positional = site.positional
         val namedKey = KEY_PARAMETERS.firstNotNullOfOrNull { site.named(it) }?.string
@@ -1189,7 +1743,7 @@ public class Analyzer(
         if (key.interpolations.isNotEmpty() || objectForm) return emptyList()
         val name = key.text
         // dataSignals("{fooBar: 1}", ...) is the object form: an expression, not a key.
-        if (OBJECT_FORM.containsMatchIn(name)) return emptyList()
+        if (OPENS_OBJECT_OR_ARRAY.containsMatchIn(name)) return emptyList()
         // A key that names a signal goes through Casing.signalName, which refuses more than a key.
         val signalKey = spec.keyCase == KeyCase.CAMEL
         (
@@ -1205,7 +1759,7 @@ public class Analyzer(
         if (signalKey && '-' in name) return emptyList()
         // `case = Case.X`, a positional `Case.X` (dataClass("name", "x", Case.CAMEL)) or `case = Case.X` in the trailing lambda.
         val named = site.args.firstOrNull { it.named == "case" || (it.named == null && CASE_ARG.matchEntire(it.text) != null) }?.text
-        val explicit = if (named != null) CASE_VALUE.find(named) else CASE_IN_LAMBDA.find(modifiersLambda(site, src))
+        val explicit = if (named != null) CASE_VALUE.find(named) else CASE_IN_LAMBDA.find(modifiersLambda(site, src, lex))
         val explicitCase = explicit?.groupValues?.get(1)?.lowercase()
         val capital = HAS_CAPITAL.containsMatchIn(name)
         val wire = if (capital) wireKey(name, spec.keyCase, explicitCase) else name + (explicitCase?.let { "__case.$it" } ?: "")
@@ -1213,7 +1767,7 @@ public class Analyzer(
         if (wire != null) {
             // The key itself, not what comes before the first __: in b___case.pascal that is b.
             val keyPart = if (capital) ClientCasing.kebab(name) else name
-            val modifiers = wire.removePrefix(keyPart) + if (addsModifiers(site, spec, src)) "__" else ""
+            val modifiers = wire.removePrefix(keyPart) + if (addsModifiers(site, spec, src, lex)) "__" else ""
             AttributeKeys.runsIntoModifiers(keyPart, modifiers)?.let { return listOf(refusedKey(spec, key, name, it)) }
         }
         val mixed = if (spec.name == "on" && explicitCase == null && !capital) catalog.mixedCaseDomEvent(name) else null
@@ -1224,8 +1778,7 @@ public class Analyzer(
                     end = key.end,
                     message = "${site.name}(\"$name\") listens for $name, which no browser fires: the event is $mixed.",
                     severity = Severity.WARNING,
-                    code = "key-case-wire",
-                    link = Docs.attribute(spec),
+                    code = IssueCode.KEY_CASE_WIRE,
                     fixes = listOf(Fix("Change to $mixed", key.contentStart, key.contentEnd, mixed)),
                 ),
             )
@@ -1239,8 +1792,7 @@ public class Analyzer(
                     end = key.end,
                     message = "${site.name}(\"$name\") listens for $name, which no browser fires: the DOM event is $dom.",
                     severity = Severity.WARNING,
-                    code = "key-case-wire",
-                    link = Docs.attribute(spec),
+                    code = IssueCode.KEY_CASE_WIRE,
                     fixes = listOf(Fix("Change to $dom", key.contentStart, key.contentEnd, dom)),
                 ),
             )
@@ -1257,8 +1809,7 @@ public class Analyzer(
                             )}. " +
                             "Write it in one case.",
                     severity = Severity.HINT,
-                    code = "key-case-wire",
-                    link = Docs.attribute(spec),
+                    code = IssueCode.KEY_CASE_WIRE,
                 ),
             )
         }
@@ -1273,8 +1824,7 @@ public class Analyzer(
                         "In HTML or a template you write it that way yourself." +
                         rawKeyNote(spec, prefix, name),
                 severity = Severity.HINT,
-                code = "key-case-wire",
-                link = Docs.attribute(spec),
+                code = IssueCode.KEY_CASE_WIRE,
             ),
         )
     }
@@ -1289,12 +1839,13 @@ public class Analyzer(
         site: CallSite,
         spec: AttributeSpec,
         src: String,
+        lex: KotlinLex,
     ): Boolean {
         fun on(parameter: String) = (site.named(parameter) ?: site.positional.getOrNull(2))?.text?.trim() == "true"
         if (site.name == KEYED_OR_OBJECT && on("ifMissing")) return true
         if (site.name == "dataPersist" && on("session")) return true
         val names = spec.modifiers.map { it.name.lowercase() }.filter { it != "case" }
-        return LAMBDA_ASSIGNMENT.findAll(modifiersLambda(site, src).replace(KOTLIN_STRING, "\"\"")).any { m ->
+        return LAMBDA_ASSIGNMENT.findAll(modifiersLambda(site, src, lex).replace(KOTLIN_STRING, "\"\"")).any { m ->
             val property = m.groupValues[1].lowercase()
             val value = m.groupValues[2].trim()
             value != "false" && value != "null" && names.any { property.startsWith(it) }
@@ -1305,15 +1856,16 @@ public class Analyzer(
     private fun modifiersLambda(
         site: CallSite,
         src: String,
-    ): String = modifiersLambdaAt(site, src).second
+        lex: KotlinLex,
+    ): String = modifiersLambdaAt(site, src, lex).second
 
     /** [modifiersLambda] and where it starts in [src]. */
     private fun modifiersLambdaAt(
         site: CallSite,
         src: String,
+        lex: KotlinLex,
     ): Pair<Int, String> {
-        val trailing = trailingLambdaText(site, src)
-        if (trailing.isNotEmpty()) return src.indexOf('{', site.closeParen + 1) to trailing
+        trailingLambda(site, src, lex)?.let { return it.first to src.substring(it.first, it.last + 1) }
         val arg = site.named("modifiers") ?: site.positional.firstOrNull { it.text.trimStart().startsWith("{") } ?: return 0 to ""
         return arg.start to arg.text
     }
@@ -1329,7 +1881,7 @@ public class Analyzer(
         lex: KotlinLex,
     ): List<Issue> {
         if (site.name !in catalog.attributesByKotlin) return emptyList()
-        val (start, lambda) = modifiersLambdaAt(site, src)
+        val (start, lambda) = modifiersLambdaAt(site, src, lex)
         if (lambda.isEmpty()) return emptyList()
         // Strings and comments blanked where they stand, so an offset in the lambda is one in the source.
         val code = CharArray(lambda.length) { i -> if (lex.mask[start + i] || lambda[i] == '\n') lambda[i] else ' ' }.concatToString()
@@ -1345,7 +1897,7 @@ public class Analyzer(
             why: String,
         ) {
             val end = m.range.first + m.value.trimEnd().length
-            out += Issue(start + m.range.first, start + end, "Streamlord throws at render: $why.", Severity.ERROR, "modifier-args")
+            out += Issue(start + m.range.first, start + end, "Streamlord throws at render: $why.", Severity.ERROR, IssueCode.MODIFIER_ARGS)
         }
 
         fun on(name: String) = set[name]?.takeIf { value(name) == "true" }
@@ -1387,8 +1939,7 @@ public class Analyzer(
             end = key.end,
             message = "Streamlord refuses \"$name\" at runtime: it $reason.",
             severity = Severity.ERROR,
-            code = "key-refused",
-            link = Docs.attribute(spec),
+            code = IssueCode.KEY_REFUSED,
         )
 
     /**
@@ -1402,6 +1953,7 @@ public class Analyzer(
         site: CallSite,
         spec: AttributeSpec,
         src: String,
+        lex: KotlinLex,
     ): List<Issue> {
         // The key form takes the name and an expression; one positional string is the object form.
         // A name given by name is the name, literal or not: no positional argument stands in for it.
@@ -1409,17 +1961,17 @@ public class Analyzer(
         val first = site.positional.takeIf { it.size >= 2 || site.named("expression") != null }?.firstOrNull()
         val key = (named ?: first)?.string ?: return emptyList()
         val name = key.text
-        if (key.interpolations.isNotEmpty() || OBJECT_FORM.containsMatchIn(name)) return emptyList()
+        if (key.interpolations.isNotEmpty() || OPENS_OBJECT_OR_ARRAY.containsMatchIn(name)) return emptyList()
         AttributeKeys.nameProblem(name)?.let { return listOf(refusedKey(spec, key, name, it)) }
         if (!HAS_CAPITAL.containsMatchIn(name)) {
-            val modifiers = if (addsModifiers(site, spec, src)) "__" else ""
+            val modifiers = if (addsModifiers(site, spec, src, lex)) "__" else ""
             return listOfNotNull(AttributeKeys.runsIntoModifiers(name, modifiers)?.let { refusedKey(spec, key, name, it) })
         }
         val reason = AttributeKeys.capitalIn(name, site.name) ?: return emptyList()
         val plain = src.substring(key.contentStart, key.contentEnd) == name
         return listOf(
             refusedKey(spec, key, name, reason).copy(
-                code = "attribute-name-case",
+                code = IssueCode.ATTRIBUTE_NAME_CASE,
                 fixes =
                     if (plain) {
                         AttributeKeys
@@ -1431,26 +1983,6 @@ public class Analyzer(
                     },
             ),
         )
-    }
-
-    /** The text of the trailing lambda `{ ... }` after a call, braces balanced; empty when there is none. */
-    private fun trailingLambdaText(
-        site: CallSite,
-        src: String,
-    ): String {
-        if (!site.trailingLambda) return ""
-        val open = src.indexOf('{', site.closeParen + 1)
-        if (open < 0) return ""
-        var depth = 0
-        for (i in open until src.length) {
-            val c = src[i]
-            if (c == '{') {
-                depth++
-            } else if (c == '}' && --depth == 0) {
-                return src.substring(open, i + 1)
-            }
-        }
-        return src.substring(open)
     }
 
     private fun checkScriptSite(
@@ -1468,14 +2000,14 @@ public class Analyzer(
                 r.last + 1,
                 "`</script` inside a script body. Streamlord escapes it to `<\\/script`, which only works inside a JavaScript string or regex.",
                 Severity.WARNING,
-                "script-close",
+                IssueCode.SCRIPT_CLOSE,
             ),
         )
     }
 }
 
 /** An option of FetchOptions set to an expression: its [name], where the name starts, and the literal that is the expression. */
-public data class ExpressionOption(
+internal data class ExpressionOption(
     val name: String,
     val nameStart: Int,
     val value: KotlinString,
@@ -1485,7 +2017,7 @@ public data class ExpressionOption(
  * An `attributes["data-..."] = "..."`: the attribute's [name], where it starts in the source, and the literal assigned. The
  * diagnostics judge the value only when it is [whole], the full statement and not the first half of a concatenation.
  */
-public data class AttributesIndex(
+internal data class AttributesIndex(
     val name: String,
     val nameStart: Int,
     val value: KotlinString?,

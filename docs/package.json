@@ -9,16 +9,18 @@
     "tema": "bun scripts/build-theme.ts",
     "lint": "biome check .",
     "typecheck": "tsc --noEmit",
-    "check:links": "bun scripts/check-links.ts"
+    "check:links": "bun scripts/check-links.ts",
+    "check:length": "bun scripts/check-length.ts",
+    "test": "bun test src"
   },
   "dependencies": {
-    "@astrojs/markdown-remark": "7.3.6",
-    "@lo-tek/interfaces": "0.43.0",
-    "astro": "7.4.7"
+    "@astrojs/markdown-remark": "7.3.10",
+    "@lo-tek/interfaces": "0.48.0",
+    "astro": "7.4.13"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.6",
-    "@types/bun": "^1.4.4",
+    "@biomejs/biome": "2.6.9",
+    "@types/bun": "^1.4.5",
     "typescript": "^5.9.3"
   }
 }

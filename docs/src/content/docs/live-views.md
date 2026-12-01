@@ -1,20 +1,65 @@
 ---
-title: "Live views"
-description: "A page whose state the server owns, kept up to date over a stream, and the URL that goes with it."
+title: "Live views and loading indicators"
+description: "Show that a request is on its way, keep a page up to date from state the server owns, and keep the address bar in step."
 ---
 
-A live view is a page whose state the server owns. The browser asks for changes, the server
-decides what they mean and patches the page, and the page holds no rules of its own about what a
-filter, a search or a selection does. This page collects what that takes beyond the stream
-itself. The [live demo](/live/) is a running example.
+> *A man who goes quiet in the middle of a fight is either dead or thinking. Say which.*
+>
+> Gorvek of Bonereach
 
-## Commands go in, the view comes out
+## Show that a request is running
 
-Split the two directions. A **command** is a short request that changes state and answers with
-nothing, `204`. The **view** is one stream per page, opened when the page loads and held open,
-which renders the state and sends it whenever it changes. A command never patches the page
-itself, and the stream never changes state, so every tab that shows the state gets every change,
-whichever tab caused it.
+A reader who presses a button and sees nothing presses it again. `data-indicator` sets a signal
+`true` while the button's request runs, and back to `false` when it is done (for a stream, when it
+closes):
+
+```kotlin tab="kotlinx.html DSL" group=markup label="Markup style" sample=declarations
+fun FlowContent.archiveOrders() {
+    button {
+        dataIndicator("orders._archiving")
+        dataOnClick(post("/orders/archive"))
+        +"Archive"
+    }
+    p {
+        hidden = true
+        dataAttr("hidden", "!" + signal("orders._archiving"))
+        +"Archiving…"
+    }
+}
+```
+
+```kotlin tab="String" group=markup sample=declarations
+val archiveOrdersHtml =
+    $$"""
+    <button data-indicator="orders._archiving" data-on:click="@post('/orders/archive')">Archive</button>
+    <p hidden data-attr:hidden="!$orders._archiving">Archiving…</p>
+    """.trimIndent()
+```
+
+```html tab="Template" group=markup
+<button data-indicator="orders._archiving" data-on:click="@post('/orders/archive')">Archive</button>
+<p hidden data-attr:hidden="!$orders._archiving">Archiving…</p>
+```
+
+Three details:
+
+- The last part of the signal name starts with `_`, so it is never sent to the server.
+- The message starts `hidden`, so nobody sees it before Datastar has read the page; a strict CSP
+  refuses `style="display: none"`. `data-attr:hidden` then shows it while the signal is `true`. If a
+  class on it sets `display`, add `.that-class[hidden] { display: none }`.
+- The signal follows only its own element's requests. A `data-on:datastar-fetch` listener hears
+  every element's, so check `evt.detail.el === el`.
+
+## A live view
+
+In a live view the server owns the state and the page shows it, with two kinds of request:
+
+- **The view** is one stream per page. It opens with the page and sends the state again on every
+  change.
+- **A command** is a short request that changes the state. It answers `204`, and the view shows the
+  change.
+
+Every tab then sees every change. A counter any reader can raise:
 
 ```kotlin sample=declarations
 val tally = kotlinx.coroutines.flow.MutableStateFlow(0)
@@ -61,45 +106,32 @@ button {
 }
 ```
 
-`sendLatest` renders the state and sends it, the first time at once and then on every change. It
-renders only the newest state when several arrive together, at most one send per
-`minInterval`, and nothing when a render would send the same bytes as the last. So the render
-can be the whole region, every time, and the client's morph works out what changed. A
-`StateFlow` starts with the current value, which is what a stream that has just opened needs.
+`sendLatest` sends the state at once and on every change, but only the newest of several arriving
+together. So render the whole region every time, and Datastar works out what changed.
 
-Four rules keep the stream alive:
+Four rules keep the view working:
 
-- **Patch inside the element that opens the stream, not the element itself.** `#view` carries the
-  `data-init`; the patch goes into it with `INNER`. A `REPLACE`, or a morph that changes its
-  `data-init`, would run it again and restart the stream, and a removal would leave the stream
-  running with nothing on the page to patch.
-- **Use `requestCancellation = CLEANUP`.** Under the default, `auto`, a request is aborted when
-  another one goes to the same URL with the same method, from anywhere on the page. `cleanup`
-  also aborts it when its element leaves the page, so a stream does not outlive the part of the
-  page that opened it.
-- **Let the stream alone patch its region.** A render that would send the same bytes as the last
-  is skipped, which is only right while nothing else has changed the region in between. Commands
-  answer `204` and leave the page to the stream.
-- **Send the state, not the change.** A reader whose stream dropped gets the whole region again on
-  reconnect and cannot drift. Each render's fingerprint goes out as its event id; pass the
-  `last-event-id` header back as `resumeFrom`, and a reconnect to an unchanged state sends
-  nothing at all.
+- **Patch inside the element that opens the stream.** `#view` carries `data-init`, and the patch
+  goes into it with `INNER`. A patch of `#view` itself without its `data-init` would close the
+  stream, and a `replace` would rerun `data-init`, reconnecting on every patch.
+- **Use `requestCancellation = CLEANUP`.** The stream then closes when its element leaves.
+- **Let only the view change its region.** Commands answer `204`: a change a command patched in
+  would stay, since the view skips a render identical to its last.
+- **Send the whole state, not the change.** A reconnecting reader then gets the whole region back,
+  and passing the `last-event-id` header as `resumeFrom` sends nothing for an unchanged state.
 
-Over HTTP/1.1 a browser holds six connections per origin, across every tab, and a stream
-occupies one for as long as it is open. Serve over HTTP/2, or keep to one stream per page.
+An indicator on the view never goes out, and one on a command usually goes out before the change
+arrives. Instead, render the command's button in the view and add a class as it is pressed,
+`el.classList.add('busy')`; the view's next render removes it. A command that may change nothing
+gets no render, so give it a `data-indicator`.
 
-`@get` closes the stream while the tab is hidden and opens it again when it comes back, which
-the fingerprint makes cheap; `openWhenHidden = true` keeps it open instead. Its
-[heartbeat](/operations/#heartbeats), on by default, keeps a proxy in front of it from closing it
-while nothing changes. Testing the whole loop,
-command in and patch out on a stream already open, is on [Testing](/testing/#a-stream-that-stays-open).
+Each open stream holds a connection, and over HTTP/1.1 a browser allows six per site across all its
+tabs: serve over HTTP/2 or keep to one stream per page.
 
-## The address bar belongs to the server
+## Keep the address bar in step
 
-When the server owns a filter or a search, it also owns the URL that names it. Build that URL in
-one place, from the same state the page is rendered from, and send it with the patch. One route
-answers both ways: a plain request, from a bookmark or a reload, gets the whole page, and a
-Datastar request gets the patch and the URL.
+A server that owns a search also owns its URL. One route answers two ways: a normal request, from a
+bookmark or a reload, gets the whole page, and a Datastar request the new results and URL:
 
 ```kotlin sample=declarations
 fun searchUrl(query: String): String =
@@ -128,8 +160,7 @@ get("/search") {
 }
 ```
 
-The search box sends what the reader typed as `q`, the same parameter a bookmark carries, so the
-route reads it one way for both:
+The search box sends the query as `q`, the same parameter a bookmark carries:
 
 ```kotlin sample=html
 input {
@@ -141,17 +172,10 @@ input {
 }
 ```
 
-`searchResults` goes through `interpolate`, because the query is the reader's own text and lands
-in HTML; [Strings](/strings/) has why. `searchUrl` is the one place the URL is built, so the
-browser's code never learns how, and there is nothing to keep in step.
-
-`replaceUrl` swaps the current history entry, so a search that changes on every keystroke does
-not fill the back button. `pushUrl` adds an entry, for a step the reader should be able to go back
-from, a row opened or a step taken. Both quote the URL as a JavaScript string. The browser refuses
-a URL of another origin, so pass a path or a URL on the page's own origin.
-
-After `pushUrl`, Back changes the URL without reloading, and the page hears a `popstate` on
-`window`. Ask the server for the URL the reader returned to:
+`replaceUrl` leaves the history alone, so typing does not fill the Back button. Use `pushUrl` for a
+step the reader may go back from. Back then changes the URL without a reload, so ask the server for
+the page the URL names. Answer without pushing the URL again, and patch all it names, the search box
+too:
 
 ```kotlin sample=html
 div {
@@ -159,10 +183,4 @@ div {
 }
 ```
 
-That `@get` is a Datastar request, so the route above answers it with the patch. Patch everything
-the URL names, the search box included, or the page and the address bar disagree. Its answer must
-not push the URL again, or Back only ever leads forward; leaving the URL alone is safest, since the
-browser has already put it there. The route above patches `q` with the results for that reason.
-
-Datastar Pro's `dataReplaceUrl` does the replacing from the client instead, from an expression on
-the page.
+The [live demo](/live/) runs one.

@@ -1,0 +1,1290 @@
+{
+  "$comment": "Kotlin files with values written into markup: the values the analysis asks an editor about, in the order it asks (see valueQuestions), each by its text with what an editor that resolves types answers of it: the type, with every class by its qualified name (null where it resolves to none), and constant where it is one; then the fact the analysis makes of that answer alone, before it reads how the value is written. A name asked about by itself is what a value is built on, the rows of rows.joinToString(\"\"), whose type says whether the value is markup. Of an argument of interpolate(...) the analysis takes only that its class is somebody else's, whatever the fact. After them what is shown, the text of each issue and its severity in the order of the file, with those answers (issues) and with none (unanswered), as VS Code reads the file. The file's module has Streamlord's core and DSL. The analysis reads each case with the answers (ValueQuestionsTest.kt). The IntelliJ plugin reads the same file with the Kotlin plugin's own types, and must answer and show the same (SharedValueCasesTest.kt).",
+  "cases": [
+    {
+      "name": "a string in a template is a warning, a number silent",
+      "kotlin": "fun page(name: String, count: Int) = \"<p>$name $count</p>\"",
+      "questions": [
+        {
+          "text": "$name",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "$count",
+          "type": "kotlin.Int",
+          "fact": "number"
+        }
+      ],
+      "issues": [
+        "$name warning"
+      ],
+      "unanswered": [
+        "$name warning"
+      ]
+    },
+    {
+      "name": "a leading sum is one value, asked about as one",
+      "kotlin": "fun page(x: String, y: String) = x + y + \"<p>a</p>\"",
+      "questions": [
+        {
+          "text": "x + y",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "x",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "y",
+          "type": "kotlin.String",
+          "fact": "string"
+        }
+      ],
+      "issues": [
+        "x + y warning"
+      ],
+      "unanswered": [
+        "x + y hint"
+      ]
+    },
+    {
+      "name": "a product in a leading sum is part of the one value",
+      "kotlin": "fun page(a: Int, b: Int, s: String) = s + a * b + \"<p>x</p>\"",
+      "questions": [
+        {
+          "text": "s + a * b",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "s",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "a * b",
+          "type": "kotlin.Int",
+          "fact": "number"
+        }
+      ],
+      "issues": [
+        "s + a * b warning"
+      ],
+      "unanswered": [
+        "s + a * b hint"
+      ]
+    },
+    {
+      "name": "each operand after the first literal is a value of its own, the same one twice too",
+      "kotlin": "fun page(name: String, count: Int) = \"<p>\" + name + \"</p><b>\" + count + \"</b><i>\" + name + \"</i>\"",
+      "questions": [
+        {
+          "text": "name",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "count",
+          "type": "kotlin.Int",
+          "fact": "number"
+        },
+        {
+          "text": "name",
+          "type": "kotlin.String",
+          "fact": "string"
+        }
+      ],
+      "issues": [
+        "name warning",
+        "name warning"
+      ],
+      "unanswered": [
+        "name warning",
+        "name warning"
+      ]
+    },
+    {
+      "name": "a marked value in two pairs of parentheses is the value inside them",
+      "kotlin": "import io.github.markusaugust.streamlord.core.domain.interpolate\n\nfun page(count: Int) = interpolate { \"<p onclick=\\\"f(${+((count))})\\\"></p>\" }",
+      "questions": [
+        {
+          "text": "(count)",
+          "type": "kotlin.Int",
+          "fact": "number"
+        }
+      ],
+      "issues": [],
+      "unanswered": [
+        "${+((count))} warning"
+      ]
+    },
+    {
+      "name": "a marked string where the browser runs code is refused for certain",
+      "kotlin": "import io.github.markusaugust.streamlord.core.domain.interpolate\n\nfun page(name: String) = interpolate { \"<p onclick=\\\"f(${+((name))})\\\"></p>\" }",
+      "questions": [
+        {
+          "text": "(name)",
+          "type": "kotlin.String",
+          "fact": "string"
+        }
+      ],
+      "issues": [
+        "${+((name))} error"
+      ],
+      "unanswered": [
+        "${+((name))} warning"
+      ]
+    },
+    {
+      "name": "a value in a multi-dollar literal is asked about with all its dollars",
+      "kotlin": "fun page(name: String, count: Int) = $$\"<p>$$name $${count}</p>\"",
+      "questions": [
+        {
+          "text": "$$name",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "$${count}",
+          "type": "kotlin.Int",
+          "fact": "number"
+        }
+      ],
+      "issues": [
+        "$$name warning"
+      ],
+      "unanswered": [
+        "$$name warning"
+      ]
+    },
+    {
+      "name": "a value in the expression of the attributes form, and in an option's, is judged by its type",
+      "kotlin": "import io.github.markusaugust.streamlord.html.*\nimport kotlinx.html.*\n\nfun FlowContent.f(name: String, count: Int) {\n    attributes[\"data-text\"] = \"1 + ${name}\"\n    attributes[\"data-show\"] = \"1 + ${count}\"\n    dataOnClick(post(\"/x\") { payloadExpr = \"1 + ${name}\" })\n}",
+      "questions": [
+        {
+          "text": "${name}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${count}",
+          "type": "kotlin.Int",
+          "fact": "number"
+        },
+        {
+          "text": "${name}",
+          "type": "kotlin.String",
+          "fact": "string"
+        }
+      ],
+      "issues": [
+        "${name} warning",
+        "${name} warning"
+      ],
+      "unanswered": [
+        "${name} warning",
+        "${name} warning"
+      ]
+    },
+    {
+      "name": "of an argument of interpolate only a class that is somebody else's is told",
+      "kotlin": "import io.github.markusaugust.streamlord.core.domain.interpolate\n\nclass Html(val text: String)\n\nfun page(name: String, mine: Html) = interpolate(\"<p>%s</p><div>%s</div>\", name, mine)",
+      "questions": [
+        {
+          "text": "name",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "mine",
+          "type": "Html",
+          "fact": "other"
+        }
+      ],
+      "issues": [],
+      "unanswered": []
+    },
+    {
+      "name": "a bare this joined to markup is the receiver",
+      "kotlin": "fun String.page() = \"<p>\" + this + \"</p>\"",
+      "questions": [
+        {
+          "text": "this",
+          "type": "kotlin.String",
+          "fact": "string"
+        }
+      ],
+      "issues": [
+        "this warning"
+      ],
+      "unanswered": [
+        "this hint"
+      ]
+    },
+    {
+      "name": "a value is markup only when all of it is, however it is built",
+      "kotlin": "package page\nimport io.github.markusaugust.streamlord.core.domain.Html\nimport io.github.markusaugust.streamlord.core.domain.Trusted\nimport io.github.markusaugust.streamlord.core.domain.interpolate\nimport io.github.markusaugust.streamlord.html.elements\nimport io.github.markusaugust.streamlord.html.increment\nimport io.github.markusaugust.streamlord.html.post\nimport io.github.markusaugust.streamlord.html.signal\nimport kotlinx.html.div\nimport kotlinx.html.span\nimport kotlinx.html.stream.appendHTML\nimport kotlinx.html.stream.createHTML\nimport org.intellij.lang.annotations.Language\n\nfun bold(q: String) = \"<b>\" + q\nfun badge(): String = \"<span>new</span>\"\nfun deep1() = deep2()\nfun deep2() = deep3()\nfun deep3() = deep4()\nfun deep4() = \"<i>x</i>\"\nfun either(c: Boolean): String {\n    if (c) return \"<b>a</b>\"\n    return \"<i>b</i>\"\n}\nfun mixed(c: Boolean, q: String): String {\n    if (c) return \"<b>a</b>\"\n    return q\n}\n@Language(\"HTML\") fun annotated(): String = load()\nfun load(): String = \"\"\nfun plain(who: String) = \"hello $who\"\n\nfun page(q: String, items: List<String>, n: Int, c: Boolean, @Language(\"HTML\") frag: String, h: Html): String {\n    val built = interpolate(\"<b>%s</b>\", q)\n    val fragment = \"<b>$q</b>\"\n    return \"\"\"\n        <div>\n        ${\"<b>\" + q}\n        ${q + \"<b>\"}\n        ${\"<p>\" + h + \"</p>\"}\n        ${bold(q)}\n        ${badge()}\n        ${deep2()}\n        ${deep1()}\n        ${either(c)}\n        ${mixed(c, q)}\n        ${annotated()}\n        $frag\n        $h\n        ${h.text}\n        $built\n        $fragment\n        ${Trusted(q)}\n        ${\"<li>$q</li>\".trimIndent()}\n        ${items.joinToString(\"\") { \"<li>$it</li>\" }}\n        ${items.map { \"<li>$it</li>\" }.joinToString(\"\")}\n        ${items.joinToString(\"\")}\n        ${listOf(\"<b>a</b>\", q).joinToString()}\n        ${if (c) \"<b>a</b>\" else q}\n        ${when { c -> \"<b>a</b>\"; else -> \"<i>b</i>\" }}\n        ${createHTML().div { +q }}\n        ${elements { span { +q } }}\n        ${buildString { appendHTML().div { +q } }}\n        <button data-on:click=\"${post(\"/save\")}\" data-text=\"${signal(\"count\")}\" data-on:keydown=\"${increment(\"n\")}\">x</button>\n        ${n}\n        </div>\n    \"\"\"\n}\n",
+      "questions": [
+        {
+          "text": "q",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "q",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "$q",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${\"<b>\" + q}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${q + \"<b>\"}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${\"<p>\" + h + \"</p>\"}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${bold(q)}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${badge()}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${deep2()}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${deep1()}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${either(c)}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${mixed(c, q)}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${annotated()}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "$frag",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "$h",
+          "type": "io.github.markusaugust.streamlord.core.domain.Html",
+          "fact": "markup"
+        },
+        {
+          "text": "${h.text}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "$built",
+          "type": "io.github.markusaugust.streamlord.core.domain.Html",
+          "fact": "markup"
+        },
+        {
+          "text": "$fragment",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${Trusted(q)}",
+          "type": "io.github.markusaugust.streamlord.core.domain.Trusted",
+          "fact": "trusted"
+        },
+        {
+          "text": "${\"<li>$q</li>\".trimIndent()}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${items.joinToString(\"\") { \"<li>$it</li>\" }}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${items.map { \"<li>$it</li>\" }.joinToString(\"\")}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${items.joinToString(\"\")}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${listOf(\"<b>a</b>\", q).joinToString()}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${if (c) \"<b>a</b>\" else q}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${when { c -> \"<b>a</b>\"; else -> \"<i>b</i>\" }}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${createHTML().div { +q }}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${elements { span { +q } }}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${buildString { appendHTML().div { +q } }}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${post(\"/save\")}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${signal(\"count\")}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${increment(\"n\")}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${n}",
+          "type": "kotlin.Int",
+          "fact": "number"
+        },
+        {
+          "text": "q",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "q",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "h",
+          "type": "io.github.markusaugust.streamlord.core.domain.Html",
+          "fact": "markup"
+        },
+        {
+          "text": "deep3()",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "deep4()",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "deep2()",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "q",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "h",
+          "type": "io.github.markusaugust.streamlord.core.domain.Html",
+          "fact": "markup"
+        },
+        {
+          "text": "items.map { \"<li>$it</li>\" }",
+          "type": "kotlin.collections.List<kotlin.String>",
+          "fact": "collection"
+        },
+        {
+          "text": "items",
+          "type": "kotlin.collections.List<kotlin.String>",
+          "fact": "collection"
+        },
+        {
+          "text": "listOf(\"<b>a</b>\", q)",
+          "type": "kotlin.collections.List<kotlin.String>",
+          "fact": "collection"
+        },
+        {
+          "text": "q",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "q",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "Trusted(q)",
+          "type": "io.github.markusaugust.streamlord.core.domain.Trusted",
+          "fact": "trusted"
+        },
+        {
+          "text": "q",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "$q",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "$it",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "$it",
+          "type": "kotlin.String",
+          "fact": "string"
+        }
+      ],
+      "issues": [
+        "q warning",
+        "$q warning",
+        "q warning",
+        "q warning",
+        "${deep1()} warning",
+        "${mixed(c, q)} warning",
+        "Trusted(q) warning",
+        "$q warning",
+        "$it warning",
+        "$it warning",
+        "${items.joinToString(\"\")} warning",
+        "${listOf(\"<b>a</b>\", q).joinToString()} warning",
+        "${if (c) \"<b>a</b>\" else q} warning"
+      ],
+      "unanswered": [
+        "q warning",
+        "$q warning",
+        "q warning",
+        "q warning",
+        "${deep1()} hint",
+        "${mixed(c, q)} hint",
+        "Trusted(q) warning",
+        "$q warning",
+        "$it hint",
+        "$it hint",
+        "${items.joinToString(\"\")} hint",
+        "${listOf(\"<b>a</b>\", q).joinToString()} hint",
+        "${if (c) \"<b>a</b>\" else q} warning"
+      ]
+    },
+    {
+      "name": "a Trusted is markup by the class it resolves to, and a class of the same name is not",
+      "kotlin": "import io.github.markusaugust.streamlord.core.domain.Trusted as Vouched\nclass Trusted(val s: String)\nfun f(own: Trusted, v: Vouched, vs: List<Vouched>) = \"<p>$own $v ${vs.first()}</p>\"\n",
+      "questions": [
+        {
+          "text": "$own",
+          "type": "Trusted",
+          "fact": "other"
+        },
+        {
+          "text": "$v",
+          "type": "io.github.markusaugust.streamlord.core.domain.Trusted",
+          "fact": "trusted"
+        },
+        {
+          "text": "${vs.first()}",
+          "type": "io.github.markusaugust.streamlord.core.domain.Trusted",
+          "fact": "trusted"
+        }
+      ],
+      "issues": [
+        "$own hint"
+      ],
+      "unanswered": [
+        "$own hint",
+        "${vs.first()} hint"
+      ]
+    },
+    {
+      "name": "the html of a Trusted is markup, as the text of an Html is",
+      "kotlin": "import io.github.markusaugust.streamlord.core.domain.Trusted\nclass Page(val html: String)\nfun f(t: Trusted, p: Page) = \"<ul>${t.html}${p.html}</ul>\"\n",
+      "questions": [
+        {
+          "text": "${t.html}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${p.html}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "t",
+          "type": "io.github.markusaugust.streamlord.core.domain.Trusted",
+          "fact": "trusted"
+        },
+        {
+          "text": "p",
+          "type": "Page",
+          "fact": null
+        }
+      ],
+      "issues": [
+        "${p.html} warning"
+      ],
+      "unanswered": [
+        "${p.html} hint"
+      ]
+    },
+    {
+      "name": "a collection is one by its type, and a collection of Html is markup",
+      "kotlin": "import io.github.markusaugust.streamlord.core.domain.Html\nclass U(val tags: List<String>)\nfun f(u: U, m: Map<String, Int>, a: IntArray, s: Set<String>, rows: List<Html>) = \"<style>${u.tags} $m $a $s</style><ul>$rows</ul>\"\n",
+      "questions": [
+        {
+          "text": "${u.tags}",
+          "type": "kotlin.collections.List<kotlin.String>",
+          "fact": "collection"
+        },
+        {
+          "text": "$m",
+          "type": "kotlin.collections.Map<kotlin.String,kotlin.Int>",
+          "fact": "collection"
+        },
+        {
+          "text": "$a",
+          "type": "kotlin.IntArray",
+          "fact": "collection"
+        },
+        {
+          "text": "$s",
+          "type": "kotlin.collections.Set<kotlin.String>",
+          "fact": "collection"
+        },
+        {
+          "text": "$rows",
+          "type": "kotlin.collections.List<io.github.markusaugust.streamlord.core.domain.Html>",
+          "fact": "markup"
+        }
+      ],
+      "issues": [
+        "${u.tags} warning",
+        "$m warning",
+        "$a warning",
+        "$s warning"
+      ],
+      "unanswered": [
+        "${u.tags} warning",
+        "$m warning",
+        "$a warning",
+        "$s warning"
+      ]
+    },
+    {
+      "name": "a margin is passed over only where trimMargin is called on the literal",
+      "kotlin": "fun f(q: String) = \"<div>${(\"\"\"|<b>x</b>\"\"\").trimMargin()}${\"|<u>\" + q}</div>\"\n",
+      "questions": [
+        {
+          "text": "${(\"\"\"|<b>x</b>\"\"\").trimMargin()}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${\"|<u>\" + q}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "q",
+          "type": "kotlin.String",
+          "fact": "string"
+        }
+      ],
+      "issues": [
+        "${\"|<u>\" + q} warning"
+      ],
+      "unanswered": [
+        "${\"|<u>\" + q} hint"
+      ]
+    },
+    {
+      "name": "a helper is the author's own only with the author's own arguments",
+      "kotlin": "package page\nimport io.github.markusaugust.streamlord.html.FetchOptions.ContentType\nimport io.github.markusaugust.streamlord.html.increment\nimport io.github.markusaugust.streamlord.html.post\nimport io.github.markusaugust.streamlord.html.set\nimport io.github.markusaugust.streamlord.html.signal\nimport io.github.markusaugust.streamlord.html.statements\nimport io.github.markusaugust.streamlord.html.toggle\n\nconst val KEY = \"count\"\nenum class Tab { HOME }\nenum class Shown { ONE; override fun toString() = \"<b>one</b>\" }\n\nfun page(q: String, url: String, maybe: String?, n: Int): String =\n    \"\"\"\n    <div>\n    <button data-text=\"${signal(\"count\")}\" data-show=\"${signal(KEY)}\" data-class=\"${signal(q)}\">x</button>\n    <button data-text=\"${signal(\"a\" + q)}\" data-on:click=\"${statements(increment(\"a\"), toggle(\"b\"))}\">x</button>\n    <button data-on:click=\"${statements(increment(\"a\"), signal(q))}\">x</button>\n    <button data-on:click=\"${post(\"/save\") { contentType = ContentType.FORM }}\">x</button>\n    <button data-on:click=\"${post(\"/save\") { selector = q }}\" data-on:keydown=\"${post(url)}\">x</button>\n    <button data-text=\"${signal(Tab.HOME.name)}\" data-show=\"${Tab.HOME}\" data-class=\"${Tab.HOME.name}\">x</button>\n    <button data-text=\"${Shown.ONE}\">x</button>\n    <p>${maybe} $q</p>\n    <button data-on:click=\"${set(\"n\", n)}\">x</button>\n    </div>\n    \"\"\"\n",
+      "questions": [
+        {
+          "text": "${signal(\"count\")}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${signal(KEY)}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${signal(q)}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${signal(\"a\" + q)}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${statements(increment(\"a\"), toggle(\"b\"))}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${statements(increment(\"a\"), signal(q))}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${post(\"/save\") { contentType = ContentType.FORM }}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${post(\"/save\") { selector = q }}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${post(url)}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${signal(Tab.HOME.name)}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${Tab.HOME}",
+          "type": "page.Tab",
+          "constant": true,
+          "fact": "constant"
+        },
+        {
+          "text": "${Tab.HOME.name}",
+          "type": "kotlin.String",
+          "constant": true,
+          "fact": "constant"
+        },
+        {
+          "text": "${Shown.ONE}",
+          "type": "page.Shown",
+          "constant": true,
+          "fact": "constant"
+        },
+        {
+          "text": "${maybe}",
+          "type": "kotlin.String?",
+          "fact": "nullable-string"
+        },
+        {
+          "text": "$q",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${set(\"n\", n)}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "KEY",
+          "type": "kotlin.String",
+          "constant": true,
+          "fact": "constant"
+        },
+        {
+          "text": "q",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "\"a\" + q",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "increment(\"a\")",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "toggle(\"b\")",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "increment(\"a\")",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "signal(q)",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "q",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "ContentType.FORM",
+          "type": "io.github.markusaugust.streamlord.html.FetchOptions.ContentType",
+          "constant": true,
+          "fact": "constant"
+        },
+        {
+          "text": "q",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "url",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "Tab.HOME.name",
+          "type": "kotlin.String",
+          "constant": true,
+          "fact": "constant"
+        },
+        {
+          "text": "n",
+          "type": "kotlin.Int",
+          "fact": "number"
+        }
+      ],
+      "issues": [
+        "${signal(q)} warning",
+        "${signal(\"a\" + q)} warning",
+        "${statements(increment(\"a\"), signal(q))} warning",
+        "${post(\"/save\") { selector = q }} warning",
+        "${post(url)} warning",
+        "${maybe} warning",
+        "$q warning"
+      ],
+      "unanswered": [
+        "${signal(q)} warning",
+        "${signal(\"a\" + q)} warning",
+        "${statements(increment(\"a\"), signal(q))} warning",
+        "${post(\"/save\") { selector = q }} warning",
+        "${post(url)} warning",
+        "${maybe} warning",
+        "$q warning"
+      ]
+    },
+    {
+      "name": "an unsigned number is no Number, and a collection of markup joined is markup",
+      "kotlin": "package page\nimport io.github.markusaugust.streamlord.core.domain.Html\nimport io.github.markusaugust.streamlord.core.domain.Trusted\nimport io.github.markusaugust.streamlord.core.domain.interpolate\n\nfun page(u: UInt, maybe: UShort?, n: Number, rows: List<Html>, names: List<String>, q: String): String {\n    val w = u.toULong()\n    val built = names.map { interpolate(\"<li>%s</li>\", it) }\n    val trusted = sequenceOf(Trusted(q))\n    return \"\"\"\n        <div data-signals=\"{a: ${u}, b: ${w}, c: ${maybe}, d: ${n}}\">\n        ${rows.joinToString(\"\")}\n        ${built.joinToString(\"\")}\n        ${trusted.joinToString(\"\")}\n        ${names.joinToString(\"\")}\n        </div>\n    \"\"\"\n}\n",
+      "questions": [
+        {
+          "text": "it",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${u}",
+          "type": "kotlin.UInt",
+          "fact": "unsigned"
+        },
+        {
+          "text": "${w}",
+          "type": "kotlin.ULong",
+          "fact": "unsigned"
+        },
+        {
+          "text": "${maybe}",
+          "type": "kotlin.UShort?",
+          "fact": "nullable"
+        },
+        {
+          "text": "${n}",
+          "type": "kotlin.Number",
+          "fact": "open-number"
+        },
+        {
+          "text": "${rows.joinToString(\"\")}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${built.joinToString(\"\")}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${trusted.joinToString(\"\")}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${names.joinToString(\"\")}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "u.toULong()",
+          "type": "kotlin.ULong",
+          "fact": "unsigned"
+        },
+        {
+          "text": "rows",
+          "type": "kotlin.collections.List<io.github.markusaugust.streamlord.core.domain.Html>",
+          "fact": "markup"
+        },
+        {
+          "text": "built",
+          "type": "kotlin.collections.List<io.github.markusaugust.streamlord.core.domain.Html>",
+          "fact": "markup"
+        },
+        {
+          "text": "names.map { interpolate(\"<li>%s</li>\", it) }",
+          "type": "kotlin.collections.List<io.github.markusaugust.streamlord.core.domain.Html>",
+          "fact": "markup"
+        },
+        {
+          "text": "interpolate(\"<li>%s</li>\", it)",
+          "type": "io.github.markusaugust.streamlord.core.domain.Html",
+          "fact": "markup"
+        },
+        {
+          "text": "trusted",
+          "type": "kotlin.sequences.Sequence<io.github.markusaugust.streamlord.core.domain.Trusted>",
+          "fact": "markup"
+        },
+        {
+          "text": "sequenceOf(Trusted(q))",
+          "type": "kotlin.sequences.Sequence<io.github.markusaugust.streamlord.core.domain.Trusted>",
+          "fact": "markup"
+        },
+        {
+          "text": "Trusted(q)",
+          "type": "io.github.markusaugust.streamlord.core.domain.Trusted",
+          "fact": "trusted"
+        },
+        {
+          "text": "names",
+          "type": "kotlin.collections.List<kotlin.String>",
+          "fact": "collection"
+        },
+        {
+          "text": "q",
+          "type": "kotlin.String",
+          "fact": "string"
+        }
+      ],
+      "issues": [
+        "Trusted(q) warning",
+        "${u} hint",
+        "${w} hint",
+        "${maybe} warning",
+        "${names.joinToString(\"\")} warning"
+      ],
+      "unanswered": [
+        "Trusted(q) warning",
+        "${u} hint",
+        "${w} warning",
+        "${maybe} warning",
+        "${names.joinToString(\"\")} hint"
+      ]
+    },
+    {
+      "name": "a collection of Trusted that may be null is no markup, joined or as it is",
+      "kotlin": "import io.github.markusaugust.streamlord.core.domain.Html\nimport io.github.markusaugust.streamlord.core.domain.Trusted\nfun f(maybe: List<Trusted?>, some: MutableSet<Html>) = \"<ul>${maybe.joinToString(\"\")}$maybe$some</ul>\"\n",
+      "questions": [
+        {
+          "text": "${maybe.joinToString(\"\")}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "$maybe",
+          "type": "kotlin.collections.List<io.github.markusaugust.streamlord.core.domain.Trusted?>",
+          "fact": "collection"
+        },
+        {
+          "text": "$some",
+          "type": "kotlin.collections.MutableSet<io.github.markusaugust.streamlord.core.domain.Html>",
+          "fact": "markup"
+        },
+        {
+          "text": "maybe",
+          "type": "kotlin.collections.List<io.github.markusaugust.streamlord.core.domain.Trusted?>",
+          "fact": "collection"
+        }
+      ],
+      "issues": [
+        "${maybe.joinToString(\"\")} warning",
+        "$maybe hint"
+      ],
+      "unanswered": [
+        "${maybe.joinToString(\"\")} hint",
+        "$maybe hint"
+      ]
+    },
+    {
+      "name": "a sum is markup beside an HTML literal or with the author's own text, and buildString where it writes only kotlinx.html",
+      "kotlin": "package page\nimport io.github.markusaugust.streamlord.core.domain.Html\nimport kotlinx.html.div\nimport kotlinx.html.stream.appendHTML\n\nfun page(h: Html, q: String): String {\n    val joined = h.text + q\n    val signed = \"by \" + h\n    val greeted = \"by $q \" + h\n    val plain = \"<b>x</b>\"\n    return \"\"\"\n        <div>\n        $joined\n        $signed\n        $greeted\n        $plain\n        ${buildString { append(q); appendHTML().div { +q } }}\n        ${buildString { appendHTML().div { +q }; appendHTML().div { +q } }}\n        </div>\n    \"\"\"\n}\n",
+      "questions": [
+        {
+          "text": "$joined",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "$signed",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "$greeted",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "$plain",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${buildString { append(q); appendHTML().div { +q } }}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${buildString { appendHTML().div { +q }; appendHTML().div { +q } }}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "h.text",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "h",
+          "type": "io.github.markusaugust.streamlord.core.domain.Html",
+          "fact": "markup"
+        },
+        {
+          "text": "q",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "h",
+          "type": "io.github.markusaugust.streamlord.core.domain.Html",
+          "fact": "markup"
+        },
+        {
+          "text": "h",
+          "type": "io.github.markusaugust.streamlord.core.domain.Html",
+          "fact": "markup"
+        }
+      ],
+      "issues": [
+        "$joined warning",
+        "$greeted warning",
+        "${buildString { append(q); appendHTML().div { +q } }} warning"
+      ],
+      "unanswered": [
+        "$joined hint",
+        "$greeted hint",
+        "${buildString { append(q); appendHTML().div { +q } }} hint"
+      ]
+    },
+    {
+      "name": "a comment in a value does not keep what it is built on from being asked about",
+      "kotlin": "import io.github.markusaugust.streamlord.core.domain.Html\nclass Page(val rows: List<Html>)\nfun f(page: Page): String {\n    val v = (/* all */ page.rows).joinToString(\"\")\n    return \"<p>$v</p>\"\n}\n",
+      "questions": [
+        {
+          "text": "$v",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "(/* all */ page.rows).joinToString(\"\")",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "(/* all */ page.rows)",
+          "type": "kotlin.collections.List<io.github.markusaugust.streamlord.core.domain.Html>",
+          "fact": "markup"
+        }
+      ],
+      "issues": [],
+      "unanswered": [
+        "$v hint"
+      ]
+    },
+    {
+      "name": "a comment in a template's code does not keep what the value is built on from being asked about",
+      "kotlin": "import io.github.markusaugust.streamlord.core.domain.Html\nfun f(rows: List<Html>) = \"<p>${ (/* c */ rows).joinToString(\"\") }</p>\"\n",
+      "questions": [
+        {
+          "text": "${ (/* c */ rows).joinToString(\"\") }",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "(/* c */ rows)",
+          "type": "kotlin.collections.List<io.github.markusaugust.streamlord.core.domain.Html>",
+          "fact": "markup"
+        }
+      ],
+      "issues": [],
+      "unanswered": [
+        "${ (/* c */ rows).joinToString(\"\") } hint"
+      ]
+    },
+    {
+      "name": "a quote in a comment in a template's code is no quote, so a value after the literal is asked about",
+      "kotlin": "fun f(a: Int, q: String): String {\n    val v = \"${a /* \" */}\" + q.trim() /* x */\n    return \"<p>$v</p>\"\n}\n",
+      "questions": [
+        {
+          "text": "$v",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "a",
+          "type": "kotlin.Int",
+          "fact": "number"
+        },
+        {
+          "text": "a /* \" */",
+          "type": null,
+          "fact": null
+        },
+        {
+          "text": "q.trim()",
+          "type": "kotlin.String",
+          "fact": "string"
+        }
+      ],
+      "issues": [
+        "$v warning"
+      ],
+      "unanswered": [
+        "$v hint"
+      ]
+    },
+    {
+      "name": "a comment in a template's code inside a literal of a template's code is passed over as well",
+      "kotlin": "import io.github.markusaugust.streamlord.core.domain.Html\nfun f(rows: List<Html>) = \"<p>${ \"${ (/* c */ rows).joinToString(\"\") }\" }</p>\"\n",
+      "questions": [
+        {
+          "text": "${ \"${ (/* c */ rows).joinToString(\"\") }\" }",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "(/* c */ rows).joinToString(\"\")",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "(/* c */ rows)",
+          "type": "kotlin.collections.List<io.github.markusaugust.streamlord.core.domain.Html>",
+          "fact": "markup"
+        }
+      ],
+      "issues": [],
+      "unanswered": [
+        "${ \"${ (/* c */ rows).joinToString(\"\") }\" } hint"
+      ]
+    },
+    {
+      "name": "a template inside a literal of a template's code is asked about by its parts, as it is written directly",
+      "kotlin": "import io.github.markusaugust.streamlord.core.domain.Html\nfun f(rows: List<Html>) = \"<p>${ \"${ (rows).joinToString(\"\") }\" }</p>\"\n",
+      "questions": [
+        {
+          "text": "${ \"${ (rows).joinToString(\"\") }\" }",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "(rows).joinToString(\"\")",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "(rows)",
+          "type": "kotlin.collections.List<io.github.markusaugust.streamlord.core.domain.Html>",
+          "fact": "markup"
+        }
+      ],
+      "issues": [],
+      "unanswered": [
+        "${ \"${ (rows).joinToString(\"\") }\" } hint"
+      ]
+    },
+    {
+      "name": "a String from outside handed to Trusted is read alike with the types and without them (#398)",
+      "kotlin": "import io.github.markusaugust.streamlord.core.domain.Trusted\nimport io.github.markusaugust.streamlord.core.domain.interpolate\n\nclass U(val name: String)\nclass R(val user: U)\nclass Page(val title: String) {\n    fun f() = interpolate(\"<p>%s</p>\", Trusted(this.title))\n}\n\nfun f(r: R, m: Map<String, String>, names: List<String>, name: String) {\n    println(interpolate(\"<p>%s</p>\", Trusted(r.user.name)))\n    println(interpolate(\"<p>%s</p>\", Trusted(m[\"q\"]!!)))\n    println(interpolate(\"<p>%s</p>\", Trusted(names[0])))\n    for ((i, n) in names.withIndex()) println(interpolate(\"<p>%s %s</p>\", Trusted(n), Trusted(\"$i\")))\n    println(interpolate(\"<p>%s</p>\", Trusted(name as String)))\n    val x = name.trim()\n    println(interpolate(\"<p>%s</p>\", Trusted(x)))\n}\n",
+      "questions": [
+        {
+          "text": "Trusted(this.title)",
+          "type": "io.github.markusaugust.streamlord.core.domain.Trusted",
+          "fact": "trusted"
+        },
+        {
+          "text": "this.title",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "Trusted(r.user.name)",
+          "type": "io.github.markusaugust.streamlord.core.domain.Trusted",
+          "fact": "trusted"
+        },
+        {
+          "text": "r.user.name",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "Trusted(m[\"q\"]!!)",
+          "type": "io.github.markusaugust.streamlord.core.domain.Trusted",
+          "fact": "trusted"
+        },
+        {
+          "text": "m[\"q\"]",
+          "type": "kotlin.String?",
+          "fact": "nullable-string"
+        },
+        {
+          "text": "Trusted(names[0])",
+          "type": "io.github.markusaugust.streamlord.core.domain.Trusted",
+          "fact": "trusted"
+        },
+        {
+          "text": "names[0]",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "Trusted(n)",
+          "type": "io.github.markusaugust.streamlord.core.domain.Trusted",
+          "fact": "trusted"
+        },
+        {
+          "text": "Trusted(\"$i\")",
+          "type": "io.github.markusaugust.streamlord.core.domain.Trusted",
+          "fact": "trusted"
+        },
+        {
+          "text": "n",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "i",
+          "type": "kotlin.Int",
+          "fact": "number"
+        },
+        {
+          "text": "Trusted(name as String)",
+          "type": "io.github.markusaugust.streamlord.core.domain.Trusted",
+          "fact": "trusted"
+        },
+        {
+          "text": "name as String",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "name",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "Trusted(x)",
+          "type": "io.github.markusaugust.streamlord.core.domain.Trusted",
+          "fact": "trusted"
+        },
+        {
+          "text": "x",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "name.trim()",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "name",
+          "type": "kotlin.String",
+          "fact": "string"
+        }
+      ],
+      "issues": [
+        "Trusted(this.title) warning",
+        "Trusted(r.user.name) warning",
+        "Trusted(m[\"q\"]!!) warning",
+        "Trusted(names[0]) warning",
+        "Trusted(n) warning",
+        "Trusted(name as String) warning",
+        "Trusted(x) warning"
+      ],
+      "unanswered": [
+        "Trusted(this.title) warning",
+        "Trusted(r.user.name) warning",
+        "Trusted(m[\"q\"]!!) warning",
+        "Trusted(names[0]) warning",
+        "Trusted(n) warning",
+        "Trusted(name as String) warning",
+        "Trusted(x) warning"
+      ]
+    }
+  ]
+}

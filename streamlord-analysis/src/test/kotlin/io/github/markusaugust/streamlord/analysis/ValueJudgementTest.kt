@@ -15,7 +15,15 @@ class ValueJudgementTest {
     private fun interpolation(
         src: String,
         opts: Source,
-    ) = analyzer.analyzeKotlin(opts.copy(text = src)).filter { it.code == "unescaped-interpolation" }.map { it.severity }
+    ) = analyzer.analyzeKotlin(opts.copy(text = src)).filter { it.code == IssueCode.UNESCAPED_INTERPOLATION }.map { it.severity }
+
+    /** Each issue on [src] as its code, its severity and the first line of what it is said of, given the editor's [answer]. */
+    private fun shown(
+        src: String,
+        answer: ((Int, Int) -> ValueAnswer?)?,
+    ) = analyzer.analyzeKotlin(Source(src, SourceLanguage.KOTLIN, valueAnswer = answer)).map {
+        "${it.code.id} ${it.severity} ${src.substring(it.start, it.end).substringBefore('\n')}"
+    }
 
     @Test
     fun `a value looked up in a map may be null, so marking it is offered and not preferred, and the message says why`() {
@@ -45,13 +53,16 @@ class ValueJudgementTest {
         val head = "import io.github.markusaugust.streamlord.core.domain.interpolate\n\n"
         val unmarked = head + "fun f(name: String) = interpolate({ \"<p title=\\\"\$name\\\">x</p>\" })"
         val issue = analyzer.analyzeKotlin(unmarked).single()
-        assertEquals("interpolate-template", issue.code)
+        assertEquals(IssueCode.INTERPOLATE_TEMPLATE, issue.code)
         assertEquals(
             head + "fun f(name: String) = interpolate({ \"<p title=\\\"\${+name}\\\">x</p>\" })",
             issue.fixes.single().apply(unmarked),
         )
         val refused = head + "fun f(name: String) = interpolate( { \"<p data-text=\\\"\${+name}\\\"></p>\" } )"
-        assertEquals(listOf("unsafe-interpolation" to Severity.ERROR), analyzer.analyzeKotlin(refused).map { it.code to it.severity })
+        assertEquals(
+            listOf(IssueCode.UNSAFE_INTERPOLATION to Severity.ERROR),
+            analyzer.analyzeKotlin(refused).map { it.code to it.severity },
+        )
         val marked = head + "fun f(name: String) = interpolate({ \"<p title=\\\"\${+name}\\\">x</p>\" })"
         assertEquals(emptyList(), analyzer.analyzeKotlin(marked))
     }
@@ -79,19 +90,188 @@ class ValueJudgementTest {
     fun `a block after the prefixes in the parentheses, or passed by name, is read as a block`() {
         val head = "import io.github.markusaugust.streamlord.core.domain.interpolate\n\n"
         val after = head + "fun f(name: String) = interpolate(listOf(\"data-x-\"), { \"<p data-x-text=\\\"\${+name}\\\"></p>\" })"
-        assertEquals(listOf("unsafe-interpolation" to Severity.ERROR), analyzer.analyzeKotlin(after).map { it.code to it.severity })
+        assertEquals(listOf(IssueCode.UNSAFE_INTERPOLATION to Severity.ERROR), analyzer.analyzeKotlin(after).map { it.code to it.severity })
         val named = head + "fun f(name: String) = interpolate(block = { \"<p title=\\\"\$name\\\">x</p>\" })"
-        assertEquals(listOf("interpolate-template"), analyzer.analyzeKotlin(named).map { it.code })
+        assertEquals(listOf(IssueCode.INTERPOLATE_TEMPLATE), analyzer.analyzeKotlin(named).map { it.code })
     }
 
     @Test
-    fun `the editor's fact wins over what the text shows`() {
+    fun `a name the editor resolves to no constant is none, and markup is markup whatever its type`() {
         // The text takes both for the author's own: a literal of markup, a workspace constant.
         val src = "fun f(b: Boolean) = \"<p>\${if (b) \"<b>x</b>\" else \"<i>y</i>\"} \$LABEL</p>\""
         val text = Source("", SourceLanguage.KOTLIN, constants = setOf("LABEL"))
         assertEquals(emptyList(), interpolation(src, text))
-        val typed = text.copy(valueFact = { _, _ -> ValueFact.STRING })
-        assertEquals(listOf(Severity.WARNING, Severity.WARNING), interpolation(src, typed))
+        val typed = text.copy(valueAnswer = { _, _ -> answerGiving(ValueFact.STRING) })
+        assertEquals(listOf("\$LABEL"), analyzer.analyzeKotlin(typed.copy(text = src)).map { src.substring(it.start, it.end) })
+    }
+
+    @Test
+    fun `what a value is built on is what the editor says it is, whatever its declaration reads as`() {
+        // A star import can make `Html` another package's, which the text cannot see.
+        val src = "import com.acme.*\nfun f(items: List<Html>, h: Html) = \"<ul>\${items.joinToString(\"\")} \${h.text}</ul>\""
+        val shown = { items: String, h: String ->
+            val types = mapOf("items" to items, "h" to h)
+            val answered =
+                Source(src, SourceLanguage.KOTLIN, valueAnswer = { s, e -> ValueAnswer(types[src.substring(s, e)] ?: "kotlin.String") })
+            analyzer.analyzeKotlin(answered).map { src.substring(it.start, it.end) }
+        }
+        val core = "io.github.markusaugust.streamlord.core.domain.Html"
+        assertEquals(emptyList(), shown("kotlin.collections.List<$core>", core))
+        assertEquals(listOf("\${items.joinToString(\"\")}", "\${h.text}"), shown("kotlin.collections.List<com.acme.Html>", "com.acme.Html"))
+    }
+
+    @Test
+    fun `the text of a val set to a block is read as the block's, in both editors`() {
+        // `h.text` is the text of the block `h` is set to: raw where it gives a name, escaped markup where it gives a literal.
+        val src =
+            """
+            import io.github.markusaugust.streamlord.core.domain.interpolate
+            fun raw(name: String): String {
+                val h = interpolate { name }
+                return "<p>${'$'}{h.text}</p>"
+            }
+            fun written(): String {
+                val h = interpolate { "<b>x</b>" }
+                return "<p>${'$'}{h.text}</p>"
+            }
+            """.trimIndent()
+
+        // IntelliJ answers core's Html for `h`, and the String of `name`.
+        fun ide(
+            s: Int,
+            e: Int,
+        ) = ValueAnswer(if (src.substring(s, e) == "h") CORE_HTML else "kotlin.String")
+        assertEquals(listOf("unescaped-interpolation WARNING \${h.text}"), shown(src, ::ide))
+        assertEquals(listOf("unescaped-interpolation HINT \${h.text}"), shown(src, null))
+    }
+
+    @Test
+    fun `a when branch that is an if over several lines is taken apart`() {
+        val src =
+            """
+            import io.github.markusaugust.streamlord.core.domain.interpolate
+            fun choice(c: Boolean, d: Boolean, label: String) =
+                "<p>${'$'}{interpolate {
+                    when {
+                        c ->
+                            if (d)
+                                label
+                            else
+                                "<b>x</b>"
+                        else -> "<i>y</i>"
+                    }
+                }.text}</p>"
+            fun written(c: Boolean, d: Boolean) =
+                "<p>${'$'}{interpolate {
+                    when {
+                        c ->
+                            if (d)
+                                "<b>a</b>"
+                            else
+                                "<b>x</b>"
+                        else -> "<i>y</i>"
+                    }
+                }.text}</p>"
+            """.trimIndent()
+
+        // IntelliJ answers core's Html for each block. `written`'s branches give only literals, so nothing is said of it.
+        fun ide(
+            s: Int,
+            e: Int,
+        ) = ValueAnswer(if (src.substring(s, e).trimStart('(').startsWith("interpolate {")) CORE_HTML else "kotlin.String")
+        // The branch may give `label`, a String: raw markup, which IntelliJ's answer of core's Html does not make safe.
+        assertEquals(listOf("unescaped-interpolation WARNING \${interpolate {"), shown(src, ::ide))
+        assertEquals(listOf("unescaped-interpolation HINT \${interpolate {"), shown(src, null))
+    }
+
+    @Test
+    fun `the text of a block that gives a value of its own is raw though the editor says it is core's Html`() {
+        // Core takes `name` as the markup itself; the type says only whose Html it is.
+        val src =
+            """
+            import io.github.markusaugust.streamlord.core.domain.interpolate
+            fun raw(name: String) = "<p>${'$'}{interpolate { name }.text}</p>"
+            fun nested(title: String) = interpolate { "<p>${'$'}{interpolate { title }.text}</p>" }
+            fun bracketed(id: String) = "<p>${'$'}{(interpolate { id }).text}</p>"
+            fun sum(tag: String) = "<p>${'$'}{interpolate { "<b>" + tag }.text}</p>"
+            fun ok(x: String) = "<p>${'$'}{interpolate { "<b>${'$'}{+x}</b>" }.text}</p>"
+            fun branch(c: Boolean) = "<p>${'$'}{interpolate { if (c) "<b>a</b>" else "<i>b</i>" }.text}</p>"
+            fun choice(c: Boolean) = "<p>${'$'}{interpolate { when { c -> "<b>a</b>"; else -> "<i>b</i>" } }.text}</p>"
+            fun ran(x: String) = "<p>${'$'}{interpolate { run { "<b>${'$'}{+x}</b>" } }.text}</p>"
+            fun trimmed(x: String) = "<p>${'$'}{interpolate { ""${'"'}<b>${'$'}{+x}</b>""${'"'}.trimIndent() }.text}</p>"
+            fun arrow(x: String) = "<p>${'$'}{interpolate { -> "<b>${'$'}{+x}</b>" }.text}</p>"
+            fun lines(c: Boolean, label: String) =
+                "<p>${'$'}{interpolate {
+                    if (c)
+                        label
+                    else
+                        "<b>x</b>"
+                }.text}</p>"
+            fun entries(c: Boolean) =
+                "<p>${'$'}{interpolate {
+                    when {
+                        c ->
+                            "<b>a</b>"
+                        else -> "<i>b</i>"
+                    }
+                }.text}</p>"
+            fun steps(c: Boolean) = "<p>${'$'}{interpolate { if (c) { val a = 1; "<b>x</b>" } else "<i>y</i>" }.text}</p>"
+            fun wrapped() = "<p>${'$'}{(interpolate { "<b>x</b>" }).text}</p>"
+            const val HEADER = "<b>h</b>"
+            fun header() = "<p>${'$'}{interpolate { HEADER }.text}</p>"
+            """.trimIndent()
+        val core = "io.github.markusaugust.streamlord.core.domain.Html"
+
+        fun shown(answer: ((Int, Int) -> ValueAnswer?)?) =
+            analyzer.analyzeKotlin(Source(src, SourceLanguage.KOTLIN, valueAnswer = answer)).map {
+                "${it.code.id} ${it.severity} ${src.substring(it.start, it.end)}"
+            }
+
+        // Where the editor knows the value is a String, an unescaped one is a warning; where nothing is known, a hint.
+        fun expected(unescaped: Severity) =
+            listOf(
+                "unescaped-interpolation $unescaped \${interpolate { name }.text}",
+                "interpolate-template WARNING \${interpolate { title }.text}",
+                "unescaped-interpolation $unescaped \${(interpolate { id }).text}",
+                "unescaped-interpolation $unescaped \${interpolate { \"<b>\" + tag }.text}",
+                "interpolate-template WARNING tag",
+                "unescaped-interpolation $unescaped \${interpolate {\n        if (c)\n            label\n        else\n            \"<b>x</b>\"\n    }.text}",
+            )
+        // The editor answers core's Html for each block, as IntelliJ does; VS Code answers nothing.
+        val ide = {
+            s: Int,
+            e: Int,
+            ->
+            ValueAnswer(if (src.substring(s, e).trimStart('(').startsWith("interpolate {")) core else "kotlin.String")
+        }
+        assertEquals(expected(Severity.WARNING), shown(ide))
+        // The text alone cannot tell what HEADER holds.
+        assertEquals(expected(Severity.HINT) + "unescaped-interpolation HINT \${interpolate { HEADER }.text}", shown(null))
+    }
+
+    @Test
+    fun `a declaration the editor found in another file is read as one of this file is`() {
+        val src = "fun f() = \"<p>\${badge()}</p>\""
+        val shown = { declaration: String? ->
+            val answered =
+                Source(src, SourceLanguage.KOTLIN, valueAnswer = {
+                    _,
+                    _,
+                    ->
+                    ValueAnswer("kotlin.String", declaration = declaration)
+                })
+            analyzer.analyzeKotlin(answered).map { it.severity }
+        }
+        assertEquals(listOf(Severity.WARNING), shown(null))
+        assertEquals(emptyList(), shown("fun badge(): String = \"<b>new</b>\""))
+        assertEquals(emptyList(), shown("@Language(\"HTML\") fun badge(): String = load()"))
+        assertEquals(emptyList(), shown("@Language(\"HTML\")\nval badge: String = load()"))
+        assertEquals(emptyList(), shown("private val badge = \"<b>new</b>\""))
+        assertEquals(emptyList(), shown("fun badge(): String {\n    if (open) return \"<b>a</b>\"\n    return \"<i>b</i>\"\n}"))
+        assertEquals(emptyList(), shown("fun <T> List<T>.badge() = \"<p>\" + this + \"</p>\""))
+        assertEquals(listOf(Severity.WARNING), shown("fun badge(): String = load()"))
+        assertEquals(listOf(Severity.WARNING), shown("fun badge(q: String): String {\n    if (open) return \"<b>a</b>\"\n    return q\n}"))
+        assertEquals(listOf(Severity.WARNING), shown("class Badge"))
     }
 
     @Test
@@ -152,28 +332,25 @@ class ValueJudgementTest {
         src: String,
         value: String,
         fact: ValueFact,
-    ): List<Pair<String, String>> {
+    ): List<Pair<IssueCode, String>> {
         val at = src.lastIndexOf(value)
         val opts =
-            Source(src, SourceLanguage.KOTLIN, valueFact = { start, end ->
-                if (start == at &&
-                    end == at + value.length
-                ) {
-                    fact
-                } else {
-                    null
+            Source(src, SourceLanguage.KOTLIN, valueAnswer = { start, end ->
+                answerGiving(fact).takeIf {
+                    start == at &&
+                        end == at + value.length
                 }
             })
-        return analyzer.analyzeKotlin(opts).map { (it.code ?: "") to src.substring(it.start, it.end) }
+        return analyzer.analyzeKotlin(opts).map { it.code to src.substring(it.start, it.end) }
     }
 
     @Test
     fun `a Trusted the editor resolves to another package is no markup the text reads in place`() {
         // A star import leaves the name Streamlord's to the text, which reads the literal as an open <a href=.
         val src = "import com.acme.*\n\nfun f(x: String) = \"<div>\${Trusted(\"<a href=\")}\$x</div>\""
-        assertEquals(listOf("unsafe-interpolation" to "\$x"), told(src, "", ValueFact.STRING))
+        assertEquals(listOf(IssueCode.UNSAFE_INTERPOLATION to "\$x"), told(src, "", ValueFact.STRING))
         assertEquals(
-            listOf("unescaped-interpolation" to "\${Trusted(\"<a href=\")}", "unescaped-interpolation" to "\$x"),
+            listOf(IssueCode.UNESCAPED_INTERPOLATION to "\${Trusted(\"<a href=\")}", IssueCode.UNESCAPED_INTERPOLATION to "\$x"),
             told(src, "\${Trusted(\"<a href=\")}", ValueFact.OTHER),
         )
     }
@@ -181,8 +358,9 @@ class ValueJudgementTest {
     @Test
     fun `a Trusted the editor resolves to another package is not let into a script`() {
         val src = "import com.acme.*\n\nfun f(x: String) = interpolate(\"<script>%s</script>\", Trusted(x))"
-        assertEquals(emptyList(), told(src, "", ValueFact.STRING))
-        assertEquals(listOf("unsafe-interpolation" to "%s"), told(src, "Trusted(x)", ValueFact.OTHER))
+        // A star import leaves the name core's to the text: a String in it is said as text from outside, where it lands.
+        assertEquals(listOf(IssueCode.TRUSTED_OUTSIDE_TEXT to "Trusted(x)"), told(src, "", ValueFact.STRING))
+        assertEquals(listOf(IssueCode.UNSAFE_INTERPOLATION to "%s"), told(src, "Trusted(x)", ValueFact.OTHER))
     }
 
     @Test
@@ -205,10 +383,8 @@ class ValueJudgementTest {
 
     @Test
     fun `the editor is asked about a value without the comment after it`() {
-        // Only the editor knows the value is a number, which a style takes.
         val src = "fun f(n: Any) = interpolate(\"<div style=\\\"%s\\\"></div>\", n /* id */ // id\n)"
-        assertEquals(listOf("unsafe-interpolation" to "%s"), told(src, "", ValueFact.NUMBER))
-        assertEquals(emptyList(), told(src, "n", ValueFact.NUMBER))
+        assertEquals(listOf("n"), analyzer.valueQuestions(Source(src, SourceLanguage.KOTLIN)).map { src.substring(it.start, it.end) })
     }
 
     @Test
@@ -226,7 +402,15 @@ class ValueJudgementTest {
             }
         }
         assertGrowsLinearly("functions with HTML", 100, file) { src ->
-            assertTrue(analyzer.analyzeKotlin(src).count { it.code == "unescaped-interpolation" || it.code == "unsafe-interpolation" } > 0)
+            assertTrue(
+                analyzer.analyzeKotlin(src).count {
+                    it.code == IssueCode.UNESCAPED_INTERPOLATION ||
+                        it.code == IssueCode.UNSAFE_INTERPOLATION
+                } >
+                    0,
+            )
         }
     }
 }
+
+private const val CORE_HTML = "io.github.markusaugust.streamlord.core.domain.Html"

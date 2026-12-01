@@ -22,18 +22,15 @@ import io.github.markusaugust.streamlord.core.domain.ElementsGuard
 private val SPACED_ACTION = regex("""@([A-Za-z_$][A-Za-z0-9_$]*)(\s+)\(""")
 private val SIGNAL_PREFIX = regex("""\$([A-Za-z_][A-Za-z0-9_.]*)?$""")
 private val ACTION_PREFIX = regex("""@([A-Za-z_][A-Za-z0-9_]*)?$""")
-private val WORD_CHAR = regex("""\w""")
 
 /** A `${` with a brace inside before it closes: what keeps the client's pattern from taking a template literal whole. */
 private val BRACED_INTERPOLATION = regex("""\$\{[^{}]*\{""")
 
-/** The quote of the single-, double- or backtick-quoted JavaScript string literal the offset is inside, or null. */
-internal fun quoteAt(
-    text: String,
-    offset: Int,
-): Char? = QuoteScan(text).at(offset)
-
-/** [quoteAt] for offsets asked in order, each read on from where the one before left off. */
+/**
+ * Reads which single-, double- or backtick-quoted JavaScript string literal an offset is inside:
+ * [at] gives its quote, or null. Offsets asked in order are each read on from where the one before
+ * left off.
+ */
 internal class QuoteScan(
     private val text: String,
 ) {
@@ -213,8 +210,7 @@ private fun scopeNameIssues(
                     "${m.value} is not defined in $prefix${spec.name}: Datastar hands an expression ${m.value} only in $where, " +
                         "so here it throws a ReferenceError.",
                 severity = Severity.WARNING,
-                code = "scope-name",
-                link = Docs.EXPRESSIONS,
+                code = IssueCode.SCOPE_NAME,
             )
         }.toList() + undefinedNameIssues(text, spec, handed, regions, prefix)
 }
@@ -240,8 +236,7 @@ private fun undefinedNameIssues(
                     "${m.value} is undefined in $prefix${spec.name}: Datastar hands an expression the event only in $where, " +
                         "so reading from it throws a TypeError.",
                 severity = Severity.WARNING,
-                code = "scope-name",
-                link = Docs.EXPRESSIONS,
+                code = IssueCode.SCOPE_NAME,
             )
         }.toList()
 }
@@ -397,7 +392,7 @@ internal fun jsRegions(text: String): ByteArray {
                 i = j
             }
 
-            c.isJsWhitespace() -> {
+            isJsSpace(c) -> {
                 lastWord = word
                 i++
             }
@@ -410,11 +405,6 @@ internal fun jsRegions(text: String): ByteArray {
     }
     return kind
 }
-
-/** The characters `String.prototype.trim` removes: WhiteSpace and LineTerminator, which `Char.isWhitespace` is not. */
-private const val JS_WHITESPACE = "\t\n\u000B\u000C\r \u00A0\u1680\u2028\u2029\u202F\u205F\u3000\uFEFF"
-
-internal fun Char.isJsWhitespace(): Boolean = this in JS_WHITESPACE || this in '\u2000'..'\u200A'
 
 private const val JS_SPACE = """[\t\n\u000B\u000C\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]"""
 
@@ -500,7 +490,7 @@ internal fun clientSignalReads(text: String): List<Rewrite> {
  * Whether [trimmed] opens with `return` and white space, the client's `/^return\s/`: a function
  * body the author wrote, which `genRx` compiles as it stands and does not split into statements.
  */
-internal fun opensWithReturn(trimmed: String): Boolean = trimmed.startsWith("return") && trimmed.getOrNull(6)?.isJsWhitespace() == true
+internal fun opensWithReturn(trimmed: String): Boolean = trimmed.startsWith("return") && trimmed.getOrNull(6)?.let(::isJsSpace) == true
 
 /**
  * The function body Datastar compiles from [text] (engine.ts, `genRx`, in 1.0.5). The text is
@@ -532,10 +522,10 @@ internal fun clientScript(
         js.append(piece)
     }
 
-    fun jsTrim(s: String): String = s.trim { it.isJsWhitespace() }
-    val start = text.indexOfFirst { !it.isJsWhitespace() }
+    fun jsTrim(s: String): String = s.trim(::isJsSpace)
+    val start = text.indexOfFirst { !isJsSpace(it) }
     if (start < 0) return ClientScript("", intArrayOf(text.length))
-    val end = text.indexOfLast { !it.isJsWhitespace() } + 1
+    val end = text.indexOfLast { !isJsSpace(it) } + 1
     val trimmed = text.substring(start, end)
     val statements = if (returnsValue && !opensWithReturn(trimmed)) clientStatements(trimmed) else emptyList()
     if (statements.isEmpty()) {
@@ -561,9 +551,9 @@ internal fun clientScript(
 
 /** The offsets of the `;` at which the client splits a value-returning [text] into statements. */
 private fun statementSplits(text: String): Set<Int> {
-    val start = text.indexOfFirst { !it.isJsWhitespace() }
+    val start = text.indexOfFirst { !isJsSpace(it) }
     if (start < 0) return emptySet()
-    val trimmed = text.substring(start, text.indexOfLast { !it.isJsWhitespace() } + 1)
+    val trimmed = text.substring(start, text.indexOfLast { !isJsSpace(it) } + 1)
     val covered = BooleanArray(trimmed.length)
     for (r in clientStatements(trimmed)) for (k in r) covered[k] = true
     return trimmed.indices
@@ -701,7 +691,6 @@ internal fun filterPatternIssues(
     properties: List<JsNode?>,
     at: (Int) -> Int,
     json: Boolean,
-    link: String,
 ): List<Issue> =
     properties.filterNotNull().sortedBy { it.start }.mapNotNull { property ->
         val key = property.key?.name?.takeIf { it in FILTER_KEYS && property.plain } ?: return@mapNotNull null
@@ -741,8 +730,7 @@ internal fun filterPatternIssues(
             "Datastar cuts one / from each end of a string $key and takes the rest as the pattern, " +
                 "so /$flags stays in it and is matched as text, not read as flags. $advice",
             Severity.WARNING,
-            "filter-pattern",
-            link,
+            IssueCode.FILTER_PATTERN,
             if (fixable) listOf(Fix("Change to $literal", start, end, literal)) else emptyList(),
         )
     }
@@ -817,8 +805,7 @@ public class ExpressionValidator(
                     r.start + written.length,
                     "$message: Datastar runs it again each time a signal it reads changes. Use ${prefix}effect for a side effect.",
                     Severity.WARNING,
-                    "computed-value",
-                    Docs.attribute("computed"),
+                    IssueCode.COMPUTED_VALUE,
                 )
         }
         return out
@@ -832,7 +819,7 @@ public class ExpressionValidator(
     ): List<Issue> {
         val issues = ArrayList<Issue>()
         if (text.isBlank()) {
-            return listOf(Issue(0, maxOf(text.length, 1), "Empty Datastar expression.", Severity.WARNING, "empty-expression"))
+            return listOf(Issue(0, maxOf(text.length, 1), "Empty Datastar expression.", Severity.WARNING, IssueCode.EMPTY_EXPRESSION))
         }
         // As the client does it: the statements split and wrapped first, the signals and actions rewritten after.
         val script = returnsValue?.let { clientScript(text, it) } ?: ClientScript(text, IntArray(text.length + 1) { it })
@@ -866,8 +853,7 @@ public class ExpressionValidator(
                         "Datastar reads an action only as @$name( with nothing before the parenthesis. " +
                             "With a space the @ reaches the browser, which cannot parse it.",
                     severity = Severity.ERROR,
-                    code = "action-space",
-                    link = Docs.ACTIONS,
+                    code = IssueCode.ACTION_SPACE,
                     fixes = listOf(Fix("Remove the space", end, paren, "")),
                 )
         }
@@ -891,7 +877,7 @@ public class ExpressionValidator(
                     (awaitEnd until err.pos).none { rewritten.js[it] == '\n' || rewritten.js[it] == '\r' } &&
                     rewritten.js
                         .substring(0, err.after)
-                        .trimEnd { it.isJsWhitespace() }
+                        .trimEnd(::isJsSpace)
                         .lastOrNull() != '.' &&
                     parsed.finished.none { it.type == JsKind.MEMBER && it.end == awaitEnd }
             val awaitAt = if (awaited) toText(err.after) else null
@@ -899,9 +885,9 @@ public class ExpressionValidator(
                 val message =
                     "Datastar expression: await is only valid in an async function, and Datastar compiles an expression as a plain one. " +
                         "An action sends its request without it."
-                issues += Issue(awaitAt, awaitAt + AWAIT.length, message, Severity.ERROR, "expression-syntax", Docs.EXPRESSIONS)
+                issues += Issue(awaitAt, awaitAt + AWAIT.length, message, Severity.ERROR, IssueCode.EXPRESSION_SYNTAX)
             } else if (pos !in spaced) {
-                issues += Issue(pos, end, "Datastar expression: $said", Severity.ERROR, "expression-syntax", Docs.EXPRESSIONS)
+                issues += Issue(pos, end, "Datastar expression: $said", Severity.ERROR, IssueCode.EXPRESSION_SYNTAX)
             }
         }
 
@@ -955,13 +941,12 @@ public class ExpressionValidator(
                         "Datastar rewrites $signal and leaves the $extra before it, so the browser reads $extra$ " +
                             "as a JavaScript variable and throws a ReferenceError.",
                         Severity.WARNING,
-                        "signal-not-read",
-                        Docs.EXPRESSIONS,
+                        IssueCode.SIGNAL_NOT_READ,
                         fixes = listOf(Fix("Remove the extra $extra", start, end, "")),
                     )
                 continue
             }
-            if (WORD_CHAR.matchEntire(next.toString()) != null) {
+            if (WORD_CHAR_CLASS.matchEntire(next.toString()) != null) {
                 val written = CLIENT_SIGNAL.matchAt(js, p)?.value ?: "$"
                 val run = rewritten.runs.firstOrNull { p in it.range }
                 val why =
@@ -983,8 +968,7 @@ public class ExpressionValidator(
                         end,
                         "Datastar does not rewrite $written$why. The browser reads $written as a JavaScript variable, not as the signal.",
                         Severity.WARNING,
-                        "signal-not-read",
-                        Docs.EXPRESSIONS,
+                        IssueCode.SIGNAL_NOT_READ,
                     )
             } else if (next.isJsNamePart()) {
                 var q = p + 1
@@ -998,18 +982,17 @@ public class ExpressionValidator(
                         "Datastar reads only ASCII letters, digits and _ after a \$, so $written is no signal: " +
                             "the browser looks for a JavaScript variable named $written and fails.",
                         Severity.WARNING,
-                        "signal-not-read",
-                        Docs.SIGNALS,
+                        IssueCode.SIGNAL_NOT_READ,
                     )
             }
         }
 
         // A `;` inside brackets splits the expression all the same, and what it computed is lost.
-        if (returnsValue == true && err == null && !opensWithReturn(text.trim { it.isJsWhitespace() })) issues += statementSplitIssue(text)
+        if (returnsValue == true && err == null && !opensWithReturn(text.trim(::isJsSpace))) issues += statementSplitIssue(text)
         // An object under `filterSignals`, which the client reads with the same `toRegExp`: its properties are known for
         // its own once it is closed.
         val filters = parsed.finished.filter { it.key?.name == "filterSignals" && it.inner?.type == JsKind.OBJECT }
-        issues += filterPatternIssues(text, filters.flatMap { it.inner!!.items }, ::toText, false, Docs.ACTIONS)
+        issues += filterPatternIssues(text, filters.flatMap { it.inner!!.items }, ::toText, false)
         if (event == DATASTAR_FETCH) issues += fetchTypeIssues(catalog, text, parsed, ::toText)
         return issues
     }
@@ -1068,8 +1051,7 @@ public class ExpressionValidator(
             end,
             "Datastar rewrites $written${placeOf(region)} into $becomes$why.$advice",
             Severity.WARNING,
-            "literal-rewritten",
-            Docs.EXPRESSIONS,
+            IssueCode.LITERAL_REWRITTEN,
         )
     }
 
@@ -1117,8 +1099,7 @@ public class ExpressionValidator(
                     }
                 },
             severity = Severity.WARNING,
-            code = "signal-kebab",
-            link = Docs.SIGNALS,
+            code = IssueCode.SIGNAL_KEBAB,
             fixes = fixes,
         )
     }
@@ -1142,15 +1123,20 @@ public class ExpressionValidator(
                     end = end,
                     message = if (near != null) "Unknown action @$name. Did you mean @$near?" else "Unknown action @$name.",
                     severity = Severity.WARNING,
-                    code = "unknown-action",
-                    link = Docs.ACTIONS,
+                    code = IssueCode.UNKNOWN_ACTION,
                     fixes = if (near != null) listOf(Fix("Change to @$near", start, end, "@$near")) else emptyList(),
                 ),
             )
         }
         if (spec.pro) {
             return listOf(
-                Issue(start, end, "@$name is a Datastar Pro action; it needs the Pro bundle.", Severity.HINT, "pro-action", Docs.ACTIONS),
+                Issue(
+                    start,
+                    end,
+                    "@$name is a Datastar Pro action; it needs the Pro bundle.",
+                    Severity.HINT,
+                    IssueCode.PRO_ACTION,
+                ),
             )
         }
         return emptyList()
@@ -1170,8 +1156,7 @@ public class ExpressionValidator(
                             "and returns only what the last piece gives: the value is lost. " +
                             "A function without parameters called at once, (() => { ... })(), is kept whole.",
                         Severity.WARNING,
-                        "statement-split",
-                        Docs.EXPRESSIONS,
+                        IssueCode.STATEMENT_SPLIT,
                     ),
                 )
             }
@@ -1224,10 +1209,10 @@ private fun updatedBefore(
     at: Int,
 ): Boolean {
     var k = at
-    while (k > 0 && text[k - 1].isJsWhitespace()) k--
+    while (k > 0 && isJsSpace(text[k - 1])) k--
     if (k < 2 || !(text.startsWith("++", k - 2) || text.startsWith("--", k - 2))) return false
     var b = k - 2
-    while (b > 0 && text[b - 1].isJsWhitespace()) b--
+    while (b > 0 && isJsSpace(text[b - 1])) b--
     val before = text.getOrNull(b - 1)
     return !(before.isJsNamePart() || before == ')' || before == ']')
 }
@@ -1237,7 +1222,7 @@ private fun updatedBefore(
  * in `return (...)`, which a script reads as a block: when the script does not parse, such a text
  * is read once more as the one expression it then is.
  */
-private fun scriptOrLiteral(js: String): Parsed {
+internal fun scriptOrLiteral(js: String): Parsed {
     val script = JsParser.parse(js)
     if (script.error == null || !js.trimStart().startsWith("{")) return script
     return JsParser.expression(js).takeIf { it.error == null } ?: script

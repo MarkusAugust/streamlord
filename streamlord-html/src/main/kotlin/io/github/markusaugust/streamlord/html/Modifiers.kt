@@ -509,7 +509,9 @@ internal fun requireDuration(
 }
 
 /**
- * The `__delay`, `__debounce` and `__throttle` modifiers shared by several attributes.
+ * The `__delay`, `__debounce` and `__throttle` modifiers shared by several attributes. A duration
+ * is written in whole milliseconds, a fraction rounded down, and a positive one under a
+ * millisecond is refused.
  */
 public open class TimingModifiers {
     /** Waits this long before the expression runs: `__delay`. */

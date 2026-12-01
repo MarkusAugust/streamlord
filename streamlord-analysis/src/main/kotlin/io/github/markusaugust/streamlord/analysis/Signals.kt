@@ -12,7 +12,8 @@ import kotlin.concurrent.Volatile
  * generous: better to offer a name twice than to miss it.
  */
 
-public enum class SourceLanguage { KOTLIN, HTML }
+/** How a file is read: Kotlin, markup, or the settings of a Spring application, read only for how its codec names signals. */
+public enum class SourceLanguage { KOTLIN, HTML, SETTINGS }
 
 // A helper names a signal as it is written: set("fooBar", 1) is $fooBar. A name with a hyphen is
 // refused at runtime (signalNameHyphenIssues) and collected as written. The helpers that do not
@@ -136,7 +137,6 @@ private val JSON_CALLS =
     Catalog.default.signalCalls
         .filterValues { "json" in it }
         .keys
-private val JSON_OBJECT = regex("""^\s*\{""")
 
 /**
  * `toJsonValue(...)` handed to `dataSignals`: the page declares what the codec makes of the value.
@@ -195,6 +195,9 @@ private val PATCH_CALLS =
     Catalog.default.signalCalls
         .filterValues { "value" in it }
         .keys
+
+/** A call that writes signals as JSON text, which a patch sends whatever is in it. */
+internal val JSON_TEXT = regex("""\.(?:writeValueAsString|encodeToString|toJson|toJsonString)\s*\(""")
 private val CONSTRUCTED = regex("""^\s*(?:[a-z_][A-Za-z0-9_]*\.)*([A-Z][A-Za-z0-9_]*)\s*(?:<[^()]*>)?\s*\(""")
 
 /**
@@ -204,6 +207,18 @@ private val CONSTRUCTED = regex("""^\s*(?:[a-z_][A-Za-z0-9_]*\.)*([A-Z][A-Za-z0-
  * elsewhere, and a variable whose class the file does not write down declares nothing.
  */
 internal fun patchedSignalTypes(
+    src: String,
+    lex: KotlinLex,
+): Set<String> {
+    // The definitions and the facts of a file both ask: the answer is kept for the text last read.
+    lastPatched?.let { (text, types) -> if (text === src) return types }
+    return readPatchedTypes(src, lex).also { lastPatched = src to it }
+}
+
+@Volatile
+private var lastPatched: Pair<String, Set<String>>? = null
+
+private fun readPatchedTypes(
     src: String,
     lex: KotlinLex,
 ): Set<String> {
@@ -220,8 +235,17 @@ internal fun patchedSignalTypes(
                     ?.get(1)
                     ?.let { if (it in VALUE_TYPES) null else named(it) }
                 ?: IDENTIFIER_ARG.find(a.text)?.let { m ->
-                    declarations.typeOf(m.groupValues[1], site.nameStart)?.let { if (it in VALUE_TYPES) null else named(it) }
+                    declarations.typeOf(m.groupValues[1], site.nameStart)?.let {
+                        if (it == "String") {
+                            ANY_SIGNAL
+                        } else if (it in VALUE_TYPES) {
+                            null
+                        } else {
+                            named(it)
+                        }
+                    }
                 }
+                ?: ANY_SIGNAL.takeIf { JSON_TEXT.containsMatchIn(a.text) }
         type?.let { out += it }
     }
     return out
@@ -303,11 +327,24 @@ private fun named(type: String): String = if (type in UNNAMED_TYPES) ANY_SIGNAL 
 
 /**
  * What the definitions say about a class, written with a `:`, which no signal name holds: a class
- * a page is declared from, and a `@Serializable` class whose properties are defined. A class in the
- * first and not the second is one only its codec can name (see [isKnownSignal]).
+ * a page is declared from, a class a page or a patch sends with the classes its name may mean
+ * (`sends:Form:app.Form|lib.Form`), a `@Serializable` class (`kotlinx:app.Form`), whose properties
+ * are defined, a Jackson class with each of its properties (`jackson:app.Form`,
+ * `jacksonProperty:app.Form:email`), a signal only where the class is sent, a class of the project
+ * whose names the codec alone knows (`opaque:app.Form`), which takes part in Kotlin's lookup and
+ * sends nothing the check can know, and a Jackson naming strategy, which leaves every Jackson class
+ * to its codec. A class a page is declared from that the analysis cannot
+ * read is one only its codec can name, and is marked readable (`class:Form`) only where one of the
+ * classes its name may mean is (see [withClassProperties]).
  */
 internal const val ENCODED_CLASS: String = "toJsonValue:"
+internal const val SENT_CLASS: String = "sends:"
 internal const val READABLE_CLASS: String = "class:"
+internal const val KOTLINX_CLASS: String = "kotlinx:"
+internal const val JACKSON_CLASS: String = "jackson:"
+internal const val OPAQUE_CLASS: String = "opaque:"
+internal const val RENAMED_CLASSES: String = "renamed:classes"
+internal const val JACKSON_PROPERTY_OF: String = "jacksonProperty:"
 
 /**
  * A name a DSL call or core declares with a hyphen, which Streamlord refuses at render or send time,
@@ -412,6 +449,7 @@ public data class SignalDeclaration(
  * helpers are somebody else's and name no signal: their names, `set` and `toggle`, are other APIs' too.
  */
 public fun collectSignals(source: Source): Set<String> {
+    if (source.language == SourceLanguage.SETTINGS) return emptySet()
     val foreign = foreignHelpers(source)
     val src = source.text
     val language = source.language
@@ -438,17 +476,203 @@ internal fun collectDeclaredSignals(
 ): Set<String> = collect(src, language, reads = true, NOT_FOREIGN, prefix)
 
 /**
+ * Whether [src] writes signals whose names are known only at run time: a `data-signals` a template
+ * writes, Thymeleaf's `th:data-signals` or `th:attr`, a key with template syntax in it, or a value
+ * that is no object (`data-signals="{{ signals | raw }}"`, `"${'$'}{json}"`), in markup or in an HTML
+ * string of Kotlin; in Kotlin also `dataSignals(json)` or `attributes["data-signals"] = json` with
+ * JSON text, and a patch of JSON written at run time. A mention in a comment or in text writes none.
+ */
+internal fun writesSignalsAtRunTime(
+    src: String,
+    language: SourceLanguage,
+    prefix: String,
+    lex: KotlinLex? = null,
+    patched: Set<String>? = null,
+): Boolean {
+    if (!src.contains("signals", ignoreCase = true)) return false
+    if (language == SourceLanguage.HTML) return tagsWriteSignals(src, prefix, templates = true)
+    if (language != SourceLanguage.KOTLIN) return false
+    val code = lex ?: lexKotlin(src)
+    val inStrings =
+        code.strings.any {
+            it.text.contains("signals", ignoreCase = true) &&
+                tagsWriteSignals(it.text, prefix, templates = false)
+        }
+    if (inStrings || ANY_SIGNAL in (patched ?: patchedSignalTypes(src, code))) return true
+    val declarations by lazy(LazyThreadSafetyMode.NONE) { Declarations(src) }
+    for (site in findCallSites(src, setOf("dataSignals"), code)) {
+        val a = site.positional.singleOrNull() ?: continue
+        if (a.string != null) continue
+        val text = a.text.trim()
+        if (JSON_TEXT.containsMatchIn(text)) return true
+        if (IDENTIFIER_ARG.matchEntire(text) != null && declarations.typeOf(text, site.nameStart) == "String") return true
+    }
+    return ATTRIBUTES_SET.findAll(src).any { m ->
+        code.mask[m.range.first] &&
+            src.getOrNull(m.range.last + 1).let { it != null && it != '"' }
+    }
+}
+
+// `attributes["data-signals"] = ` with what follows it, the kotlinx.html way to write any attribute.
+private val ATTRIBUTES_SET = regex("""\battributes\s*\[\s*"[\w-]*signals"\s*\]\s*=\s*""")
+
+/**
+ * Whether a start tag of [html] writes signals whose names are known only at run time (see
+ * [writesSignalsAtRunTime]): read in one pass that keeps to start tags, past comments, scripts and
+ * styles, and looks only where `signals` stands.
+ */
+private fun tagsWriteSignals(
+    html: String,
+    prefix: String,
+    templates: Boolean,
+): Boolean {
+    if (!html.contains("signals", ignoreCase = true)) return false
+    val text = withoutComments(html.lowercase(), templates)
+    for (tag in startTags(text, templates)) {
+        var at = text.indexOf("signals", tag.first)
+        while (at in tag) {
+            if (writesAt(text, at, tag.first, prefix)) return true
+            at = text.indexOf("signals", at + 7)
+        }
+    }
+    return false
+}
+
+/** [lower] with each comment blanked out, a template's too with [templates], every offset kept. */
+private fun withoutComments(
+    lower: String,
+    templates: Boolean,
+): String {
+    val pairs = if (templates) COMMENTS + TEMPLATE_COMMENTS else COMMENTS
+    if (pairs.none { lower.contains(it.first) }) return lower
+    val chars = lower.toCharArray()
+    for ((open, close) in pairs) {
+        var at = lower.indexOf(open)
+        while (at >= 0) {
+            // `{{#if}}` opens a Mustache section, not a `{#` comment.
+            if (open == "{#" && at > 0 && lower[at - 1] == '{') {
+                at = lower.indexOf(open, at + 1)
+                continue
+            }
+            val end = lower.indexOf(close, at + open.length).let { if (it < 0) lower.length else it + close.length }
+            for (k in at until end) chars[k] = ' '
+            at = lower.indexOf(open, end)
+        }
+    }
+    return chars.concatToString()
+}
+
+/** Where a template construct that starts at [at] of [text] ends, or null for none there. */
+private fun constructEnd(
+    text: String,
+    at: Int,
+): Int? = TEMPLATE_SYNTAX.matchAt(text, at)?.let { placeholderEnd(text, at) }
+
+private const val CONSTRUCT_STARTS = "{<[$!*#@"
+
+private val COMMENTS = listOf("<!--" to "-->")
+private val TEMPLATE_COMMENTS = listOf("{#" to "#}", "<#--" to "-->", "{{!" to "}}", "<%--" to "--%>")
+
+/** The start tags of [text], each from its `<` to its `>`, a quoted `>` inside it; a script's or a style's body is passed over. */
+private fun startTags(
+    text: String,
+    templates: Boolean,
+): List<IntRange> {
+    val out = ArrayList<IntRange>()
+    var i = text.indexOf('<')
+    while (i >= 0 && i < text.length) {
+        if (i + 1 >= text.length || !text[i + 1].isLetter()) {
+            i = text.indexOf('<', i + 1)
+            continue
+        }
+        var j = i + 1
+        var quote = ' '
+        while (j < text.length) {
+            val c = text[j]
+            if (quote != ' ') {
+                if (c == quote) quote = ' '
+            } else if (c == '"' || c == '\'') {
+                quote = c
+            } else if (templates && c in CONSTRUCT_STARTS) {
+                // A template's own construct in a tag, `<#if on>` or `@if(a > 1)`, ends no tag with its `>`.
+                val end = constructEnd(text, j)
+                if (end != null) {
+                    j = end
+                    continue
+                }
+            } else if (c == '>') {
+                break
+            }
+            j++
+        }
+        out += i..minOf(j, text.length - 1)
+        var end = i + 1
+        while (end < text.length && (text[end].isLetterOrDigit() || text[end] == '-')) end++
+        val name = text.substring(i + 1, end)
+        val next = if (name == "script" || name == "style") text.indexOf("</$name", j) else j
+        i = if (next < 0) -1 else text.indexOf('<', next + 1)
+    }
+    return out
+}
+
+/** Whether the `signals` at [at], in the start tag from [tagStart], names an attribute that writes signals at run time. */
+private fun writesAt(
+    text: String,
+    at: Int,
+    tagStart: Int,
+    prefix: String,
+): Boolean {
+    var start = at
+    while (start > tagStart && text[start - 1].let { it.isLetterOrDigit() || it == ':' || it == '-' || it == '_' }) start--
+    val after = at + "signals".length
+    val name = text.substring(start, after)
+    val signals = prefix + "signals"
+    if (name == "th:$signals" || name == "data-th-$signals") return true
+    var i = after
+    // `th:attr="data-signals=${'$'}{...}"`: Thymeleaf writes each attribute the list names.
+    if (name.endsWith(signals) && THYMELEAF_ATTR_OPEN.containsMatchIn(text.substring(tagStart, start))) {
+        while (i < text.length && text[i].isWhitespace()) i++
+        return text.startsWith("=", i)
+    }
+    if (name != signals) return false
+    if (text.startsWith("__", i)) {
+        while (i < text.length && text[i] != '=' && text[i] != ':' && !text[i].isWhitespace() &&
+            text[i] != '>'
+        ) {
+            i++
+        }
+    }
+    if (text.startsWith(":", i)) return KEY_OPENERS.any { text.startsWith(it, i + 1) }
+    while (i < text.length && text[i].isWhitespace()) i++
+    if (!text.startsWith("=", i)) return false
+    i++
+    while (i < text.length && text[i].isWhitespace()) i++
+    if (text.startsWith("\\", i)) i++
+    val quoted = text.getOrNull(i) == '"' || text.getOrNull(i) == '\''
+    if (quoted) i++
+    while (i < text.length && text[i] == ' ') i++
+    val c = text.getOrNull(i) ?: return false
+    if (c == '"' || c == '\'' || c == '\\' || c == '>' || c.isWhitespace()) return false
+    return c != '{' || text.startsWith("{{", i) || text.startsWith("{%", i)
+}
+
+// A `th:attr` whose quoted value is still open: the attributes it lists are Thymeleaf's to write.
+private val THYMELEAF_ATTR_OPEN = regex("""th:attr\s*=\s*\\?["'][^"']*$""")
+
+private val KEY_OPENERS = listOf("\${", "{{", "{%", "<%", "[[", "th:", PLACEHOLDER)
+
+/**
  * The signals this source defines, which a `$name` in an expression is checked against: what
  * [collectDeclaredSignals] finds without the reads (a bare `$name` in markup, a `${'$'}name` in
  * Kotlin), plus the properties of `@Serializable` classes, which a handler patches as well as
  * reads, and every signal an expression assigns to.
  *
- * Three kinds of entry are no signal names, and hold a `:` so that none is mistaken for one:
- * `class:Form` for a `@Serializable` class whose properties are here, `toJsonValue:Form` for a
- * class a page is declared from, and `refused:is-open` for a name Streamlord refuses. [isKnownSignal]
- * reads them together.
+ * Some entries are no signal names, and hold a `:` so that none is mistaken for one: the marks of
+ * the classes a page is declared from or a codec writes (see [ENCODED_CLASS]), and `refused:is-open`
+ * for a name Streamlord refuses. [withClassProperties] reads them together.
  */
 public fun collectSignalDefinitions(source: Source): Set<String> {
+    if (source.language == SourceLanguage.SETTINGS) return if (settingsRenameSignals(source.text)) setOf(RENAMED_CLASSES) else emptySet()
     val foreign = foreignHelpers(source)
     return collectSignalDefinitions(source.text, source.language, { name, _ -> name in foreign }, prefix = source.prefix)
 }
@@ -472,10 +696,33 @@ internal fun collectSignalDefinitions(
     for (d in definedAt(src, language, spread, foreign, lex, prefix, refused)) out += if (d in refused) REFUSED + d.name else d.name
     if (spread.any) out += ANY_SIGNAL
     if (language == SourceLanguage.KOTLIN) {
-        for (type in serializableProperties(src).keys) out += READABLE_CLASS + type
-        // A page declared from a class defines what its codec writes: the properties for a
-        // @Serializable one, any name for one the analysis cannot read, or for a value of no named class.
-        for (type in encodedSignalTypes(src, foreign, lex!!)) out += if (type == ANY_SIGNAL) ANY_SIGNAL else ENCODED_CLASS + type
+        val own = packageOf(src, lex!!)
+        // A class is known by its package too, so that another of its name is not taken for it.
+        for (c in signalClasses(src, lex)) {
+            val qualified = if (own.isEmpty()) c.name else "$own.${c.name}"
+            if (c.serializable) {
+                out += KOTLINX_CLASS + qualified
+            } else if (c.readable) {
+                out += JACKSON_CLASS + qualified
+                for (p in c.properties) out += "$JACKSON_PROPERTY_OF$qualified:${p.name}"
+            } else {
+                out += OPAQUE_CLASS + qualified
+            }
+        }
+        // A page declared from a class defines what its codec writes: the properties for a class
+        // the analysis reads, any name for one it cannot read, or for a value of no named class.
+        val sent = LinkedHashSet<String>()
+        for (type in encodedSignalTypes(src, foreign, lex)) {
+            out += if (type == ANY_SIGNAL) ANY_SIGNAL else ENCODED_CLASS + type
+            if (type != ANY_SIGNAL) sent += type
+        }
+        for (type in patchedSignalTypes(src, lex)) if (type != ANY_SIGNAL) sent += type
+        if (sent.isNotEmpty()) {
+            val candidates = candidateClasses(src, lex)
+            for (type in sent) out += "$SENT_CLASS$type:${candidates.of(type).joinToString("|")}"
+        }
+        // A Jackson naming strategy leaves every Jackson class's names to the codec.
+        if (codeRenamesSignals(src, lex)) out += RENAMED_CLASSES
     }
     return out
 }
@@ -486,6 +733,7 @@ internal fun collectSignalDefinitions(
  * that names them, so neither is here.
  */
 public fun signalDeclarations(source: Source): List<SignalDeclaration> {
+    if (source.language == SourceLanguage.SETTINGS) return emptyList()
     val foreign = foreignHelpers(source)
     return definedAt(source.text, source.language, Spread(), { name, _ -> name in foreign }, prefix = source.prefix).sortedWith(
         compareBy({
@@ -495,11 +743,11 @@ public fun signalDeclarations(source: Source): List<SignalDeclaration> {
 }
 
 /**
- * A name a rename may write: dotted parts of ASCII letters, digits and `_`, not opening with a
+ * A name a rename or a fix may write into a helper: dotted parts of ASCII letters, digits and `_`, not opening with a
  * digit. What a `$name` reads and what a Kotlin string holds without a template or a name the DSL
  * refuses: a `$` would be a template in Kotlin and `-` throws in a DSL call.
  */
-private val RENAMABLE = regex("""[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*""")
+internal val DOTTED_NAME = regex("""[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*""")
 
 /** The characters of a key and its modifiers, as [KEYED_ATTRIBUTE] reads them. */
 private val KEY_TAIL = regex("""[\p{L}\p{N}_.-]*""")
@@ -516,7 +764,7 @@ public fun signalRenameText(
     d: SignalDeclaration,
     newName: String,
 ): String? {
-    if (RENAMABLE.matchEntire(newName) == null) return null
+    if (DOTTED_NAME.matchEntire(newName) == null) return null
     return when (d.kind) {
         SignalDeclaration.Kind.NAME -> {
             newName
@@ -561,7 +809,7 @@ public fun signalReadRenameText(
     signal: String,
     newName: String,
 ): String? {
-    if (RENAMABLE.matchEntire(newName) == null || newName.substringBeforeLast('.', "") != signal.substringBeforeLast('.', "")) return null
+    if (DOTTED_NAME.matchEntire(newName) == null || newName.substringBeforeLast('.', "") != signal.substringBeforeLast('.', "")) return null
     return newName.substringAfterLast('.')
 }
 
@@ -576,7 +824,7 @@ private fun definedAt(
 ): List<SignalDeclaration> {
     val out = ArrayList(declared(src, language, spread, foreign, lex, prefix, refused))
     if (language == SourceLanguage.KOTLIN) {
-        for (properties in serializableProperties(src).values) {
+        for (properties in serializableProperties(src, lex ?: lexKotlin(src)).values) {
             // Under @SerialName the name is the annotation's string, which a rename may rewrite.
             for (p in properties) {
                 val kind = if (src.getOrNull(p.start - 1) == '"') SignalDeclaration.Kind.NAME else SignalDeclaration.Kind.PROPERTY
@@ -592,9 +840,14 @@ private fun definedAt(
             withNested((lex ?: lexKotlin(src)).strings).flatMap { s -> s.interpolations.filter { it.kind == InterpolationKind.SIMPLE } }
         }
     }
+    // Nor is an assignment written in a comment, `// $count++`, a page's.
+    val comments by lazy(LazyThreadSafetyMode.NONE) {
+        if (language == SourceLanguage.KOTLIN) codeMask(src, lex ?: lexKotlin(src)).second else BooleanArray(0)
+    }
     for (m in ASSIGNED_SIGNAL.findAll(src)) {
         val name = ASSIGNED_SIGNAL.groupAt(src, m, 1) ?: ASSIGNED_SIGNAL.groupAt(src, m, 2)!!
         val at = name.range.first - 1
+        if (comments.getOrElse(at) { false }) continue
         if (templates.none { at >= it.start && at < it.end }) out += declarationAt(name, 0)
     }
     return out.filter { PLACEHOLDER !in it.name }.distinct()
@@ -626,7 +879,7 @@ private fun declared(
         val lex = given ?: lexKotlin(src)
         for (site in findCallSites(src, PAIR_CALLS, lex)) {
             if (foreign(site.name, site.nameStart)) continue
-            val removes = removesSignals(src, site)
+            val removes = removesSignals(src, lex.mask, site)
             // A companion's removal is called by a name others use, `names.remove(...)`.
             if (site.name !in Catalog.default.signalCalls && !removes) continue
             val positional = site.positional
@@ -638,7 +891,7 @@ private fun declared(
                 // patchSignals("""{"count": 1}"""): the signals as JSON text.
                 if (site.name in JSON_CALLS) {
                     val s = a.string
-                    s?.text?.takeIf { JSON_OBJECT.containsMatchIn(it) }?.let { json ->
+                    s?.text?.takeIf { OPENS_WITH_BRACE.containsMatchIn(it) }?.let { json ->
                         val open = json.indexOf('{') + 1
                         for (k in objectKeys(json.substring(open, maxOf(open, json.lastIndexOf('}'))), spread)) {
                             val at = s.toSource(open + k.nameStart, open + k.nameStart + k.key.length)
@@ -660,11 +913,13 @@ private fun declared(
                 }
             }
         }
+        // A call is code: the name of a helper in a comment or a string is none, in a template's code it is.
+        val code by lazy(LazyThreadSafetyMode.NONE) { codeMask(src, lex).first }
         for (re in KOTLIN_PATTERNS) {
             for (m in re.findAll(src)) {
                 // Each pattern starts at the name of the call it reads.
                 val name = m.value.substringBefore('(')
-                if (foreign(name, m.range.first)) continue
+                if (!code[m.range.first] || foreign(name, m.range.first)) continue
                 // A helper called on a receiver, `headers.set("Cache-Control", ...)`, is not the top-level helper.
                 if (name in SIGNAL_NAME_HELPERS && onReceiver(src, m.range.first)) continue
                 named(declarationAt(re.groupAt(src, m, 1)!!, 0))
@@ -706,7 +961,9 @@ private fun declared(
             lex.strings
                 .filter { !it.unterminated && it.text.contains(prefix + "ignore", ignoreCase = true) }
                 .flatMap { s -> ignoredTags(s.text, prefix, templates = false).map { s.toSource(it.first, it.last) } }
-        out.removeAll { d -> ignored(d.start) || inStrings.any { d.start in it } }
+        // Markup written in a comment, `// <div data-signals:count="1">`, is no page's.
+        val comments = codeMask(src, lex).second
+        out.removeAll { d -> comments.getOrElse(d.start) { false } || ignored(d.start) || inStrings.any { d.start in it } }
     } else if (src.contains(prefix + "ignore", ignoreCase = true)) {
         val skipped = ignoredTags(src, prefix)
         out.removeAll { d -> skipped.any { d.start in it } }
@@ -730,7 +987,7 @@ private fun objectDeclarations(
     s: KotlinString,
     under: String,
 ): List<SignalDeclaration> {
-    if (!JSON_OBJECT.containsMatchIn(s.text)) return emptyList()
+    if (!OPENS_WITH_BRACE.containsMatchIn(s.text)) return emptyList()
     val open = s.text.indexOf('{') + 1
     return objectKeys(s.text.substring(open, maxOf(open, s.text.lastIndexOf('}')))).map { k ->
         val at = s.toSource(open + k.nameStart, open + k.nameStart + k.key.length)
@@ -750,10 +1007,19 @@ private fun collect(
     for (d in declared(src, language, spread, foreign, prefix = prefix)) out += d.name
     if (spread.any) out += ANY_SIGNAL
     if (language == SourceLanguage.KOTLIN) {
-        if (reads) for (re in KOTLIN_READS) for (m in re.findAll(src)) out += m.groupValues[1]
+        val lex by lazy(LazyThreadSafetyMode.NONE) { lexKotlin(src) }
+        // Where the code is, a template's included, and the comments: what a comment writes is read by no page.
+        val masks by lazy(LazyThreadSafetyMode.NONE) { codeMask(src, lex) }
+        if (reads) {
+            for (re in KOTLIN_READS) {
+                for (m in re.findAll(src)) {
+                    if (!masks.second[m.range.first]) out += m.groupValues[1]
+                }
+            }
+        }
         // In a `$$"..."` literal a shorter run of dollars is text, as an escaped one is elsewhere: `$count` reads a signal.
         if (reads) {
-            for (s in withNested(lexKotlin(src).strings)) {
+            for (s in withNested(lex.strings)) {
                 if (s.dollars < 2) continue
                 for (m in BARE_SIGNAL.findAll(src.substring(s.contentStart, s.contentEnd))) {
                     val at = s.contentStart + m.range.first
@@ -762,8 +1028,13 @@ private fun collect(
             }
         }
         if (reads) {
+            // A call is code: the name of a helper in a comment or a string is none, in a template's code it is.
             for (m in HELPER_READS.findAll(src)) {
-                if (foreign(m.value.substringBefore('('), m.range.first) || onReceiver(src, m.range.first)) continue
+                if (!masks.first[m.range.first] || foreign(m.value.substringBefore('('), m.range.first) ||
+                    onReceiver(src, m.range.first)
+                ) {
+                    continue
+                }
                 out += m.groupValues[1]
             }
         }
@@ -847,22 +1118,6 @@ internal data class ObjectKey(
     val nameStart: Int = start,
 )
 
-/**
- * The signal paths the object form of `data-signals` or `data-computed` declares, [body] being the
- * text between its outer braces: each key as written, and the keys of an object under a key with
- * that key before them, as the client's `mergePatch` stores them. `{user: {name: 'x'}}` declares
- * `user` and `user.name`. A key may be bare or quoted, and inside a Kotlin string its quotes may be
- * escaped; an object that is not the value of a key, inside a function or a list, declares nothing.
- * An object literal spread into another declares its keys there; what a spread of anything else
- * brings is not known. Spread into the object itself, `{...init}`, it may be any signal, written
- * `*` (see [isKnownSignal]); under a key, `{user: {...init}}`, it is under `user`, which is declared.
- */
-internal fun objectKeyPaths(body: String): List<String> {
-    val spread = Spread()
-    val paths = objectKeys(body, spread).map { it.path }
-    return if (spread.any) paths + ANY_SIGNAL else paths
-}
-
 /** What a spread of a variable into the object form may declare: any signal. */
 internal const val ANY_SIGNAL: String = "*"
 
@@ -872,8 +1127,15 @@ internal class Spread {
 }
 
 /**
- * The keys [objectKeyPaths] names, with where each is written in [body]. [spread] is set when the
- * object itself spreads something other than an object literal.
+ * The keys of the object form of `data-signals` or `data-computed`, with where each is written in
+ * [body], the text between its outer braces: each key as written, and the keys of an object under a
+ * key with that key before them, as the client's `mergePatch` stores them. `{user: {name: 'x'}}`
+ * declares `user` and `user.name`. A key may be bare or quoted, and inside a Kotlin string its
+ * quotes may be escaped; an object that is not the value of a key, inside a function or a list,
+ * declares nothing. An object literal spread into another declares its keys there; what a spread of
+ * anything else brings is not known. [spread] is set when the object itself spreads something other
+ * than an object literal, `{...init}`, and a caller then adds [ANY_SIGNAL]. Under a key,
+ * `{user: {...init}}`, the spread is under `user`, which is declared.
  */
 internal fun objectKeys(
     body: String,
@@ -1012,8 +1274,7 @@ internal fun dataSignalsPairIssues(
                 end = key.end,
                 message = "Streamlord refuses \"${key.text}\" at runtime: it $reason.",
                 severity = Severity.ERROR,
-                code = "key-refused",
-                link = Docs.attribute("signals"),
+                code = IssueCode.KEY_REFUSED,
             )
         }
         val end =
@@ -1029,17 +1290,10 @@ internal fun dataSignalsPairIssues(
                 "Datastar's client holds no null: a null among the signals removes the key, so \"${key.text}\" is not declared, " +
                     "and an expression that reads it gets \"\". Declare it with the value it starts as, such as \"\".",
             severity = Severity.WARNING,
-            code = "signal-null",
-            link = Docs.SIGNALS,
+            code = IssueCode.SIGNAL_NULL,
         )
     }
 }
-
-/** A string a DSL call names a signal with, and the [call]: what a highlighter colours as a signal's name. */
-public class SignalNameString internal constructor(
-    public val string: KotlinString,
-    public val call: CallSite,
-)
 
 /**
  * The strings the DSL's calls name a signal with in [source]: the first argument of `dataBind`,
@@ -1047,7 +1301,7 @@ public class SignalNameString internal constructor(
  * follows it. None where the file cannot call the DSL, nor for a call [Source.foreign] says is
  * somebody else's.
  */
-public fun Analyzer.signalNameStrings(source: Source): List<SignalNameString> {
+internal fun Analyzer.signalNameStrings(source: Source): List<KotlinString> {
     if (!readsDsl(source)) return emptyList()
     val src = source.text
     return findCallSites(src, catalog.signalNameCalls, lex(src)).mapNotNull { site ->
@@ -1056,7 +1310,6 @@ public fun Analyzer.signalNameStrings(source: Source): List<SignalNameString> {
             .firstOrNull()
             ?.string
             ?.takeIf { named }
-            ?.let { SignalNameString(it, site) }
     }
 }
 

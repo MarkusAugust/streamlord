@@ -26,7 +26,7 @@
 # The context is the repository root, because the artifact path starts at demo/.
 
 # By digest, so the image is the one that was scanned and run in CI, whatever the tag moves to.
-FROM gcr.io/distroless/base-debian13:nonroot@sha256:7fe4df6a4413adf5889960d345a28b4574aea0872ea47684c7244c8d88027dca
+FROM gcr.io/distroless/base-debian13:nonroot@sha256:7088bf1cdc94a65af4e0d5ad94518ed489a372dec1ece38ff4411c6c15fb5864
 
 WORKDIR /app
 COPY --chown=nonroot:nonroot demo/build/native/nativeCompile/streamlord-live /app/streamlord-live

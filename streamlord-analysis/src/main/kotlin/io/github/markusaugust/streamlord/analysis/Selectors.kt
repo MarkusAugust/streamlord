@@ -26,7 +26,7 @@ public fun collectSelectors(src: String): Selectors {
     val classes = LinkedHashSet<String>()
     for (m in ID.findAll(src)) if ("\${" !in m.groupValues[1]) ids += m.groupValues[1]
     for (m in CLASS.findAll(src)) {
-        for (c in m.groupValues[1].split(regex("""\s+"""))) if (c.isNotEmpty() && '$' !in c && '{' !in c) classes += c
+        for (c in m.groupValues[1].split(SPACES)) if (c.isNotEmpty() && '$' !in c && '{' !in c) classes += c
     }
     for (m in CLASSES_SET.findAll(src)) for (s in STRING.findAll(m.groupValues[1])) classes += s.groupValues[1]
     return Selectors(ids, classes)

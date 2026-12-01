@@ -86,7 +86,7 @@ private fun Char.isKotlinIdentStart(): Boolean = this == '_' || isLetter()
 
 private fun Char.isKotlinIdentPart(): Boolean = isKotlinIdentStart() || isDigit()
 
-/** The offset just past the character literal that opens at [at]: `'a'`, `'\n'`, `'\u0041'`. */
+/** The offset just past the character literal that opens at [at]: `'a'`, `'\n'`, `'\u0041'`; the end of [src] for one cut short there. */
 internal fun charLiteralEnd(
     src: String,
     at: Int,
@@ -94,6 +94,28 @@ internal fun charLiteralEnd(
     var j = at + 1
     if (src.getOrNull(j) == '\\') j += if (src.getOrNull(j + 1) == 'u') 6 else 2 else j += 1
     if (src.getOrNull(j) == '\'') j++
+    return minOf(j, src.length)
+}
+
+/** The offset just past the comment that opens at [at]: a line comment up to its line break, a block comment past its end, the ones nested in it too. */
+internal fun commentEnd(
+    src: String,
+    at: Int,
+): Int {
+    if (src.startsWith("//", at)) return src.indexOf('\n', at).let { if (it < 0) src.length else it }
+    var depth = 1
+    var j = at + 2
+    while (j < src.length && depth > 0) {
+        if (src.startsWith("/*", j)) {
+            depth++
+            j += 2
+        } else if (src.startsWith("*/", j)) {
+            depth--
+            j += 2
+        } else {
+            j++
+        }
+    }
     return j
 }
 
@@ -228,7 +250,8 @@ internal fun readKotlinStringAt(
                         depth++
                     } else if (cj == '}') {
                         depth--
-                    } else if (cj == '"') {
+                    } else if (cj == '"' || (cj == '$' && isStringStart(src, j))) {
+                        // A literal of the code, from the first `$` of its own prefix: it opens templates with its own dollars.
                         val inner = readKotlinStringAt(src, j)
                         if (inner != null) {
                             nested += inner
@@ -238,6 +261,10 @@ internal fun readKotlinStringAt(
                     } else if (cj == '\'') {
                         // A brace in a character literal ('}') is not the end of the template.
                         j = charLiteralEnd(src, j)
+                        continue
+                    } else if (cj == '/' && (src.getOrNull(j + 1) == '/' || src.getOrNull(j + 1) == '*')) {
+                        // Nor is one in a comment of the template's code.
+                        j = commentEnd(src, j)
                         continue
                     }
                     j++

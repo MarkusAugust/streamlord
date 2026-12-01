@@ -23,6 +23,24 @@ class KotlinFileTimingTest {
     ) = assertGrowsLinearly(what, size, src) { analyzer.analyzeKotlin(it) }
 
     @Test
+    fun `each Trusted of what a lambda or a loop is given finds the lambda or the loop without reading the file before it again`() {
+        grows(
+            "Trusted of a lambda's value",
+            250,
+            file {
+                "fun f$it(names: List<String>) = names.map { interpolate(\"<li>%s</li>\", Trusted(it)) }"
+            },
+        )
+        grows(
+            "Trusted of a loop's value",
+            250,
+            file {
+                "fun f$it(ns: List<String>) { for (x in ns) println(interpolate(\"<li>%s</li>\", Trusted(x))) }"
+            },
+        )
+    }
+
+    @Test
     fun `each dataSignals call is read with the declarations before it, which are read once`() {
         grows("dataSignals calls", 20, file { "fun f$it() = div { val s$it = Form(); dataSignals(codec.toJsonValue(s$it)) }" })
     }
@@ -44,6 +62,18 @@ class KotlinFileTimingTest {
         grows("attributes assignments", 40, assignments)
         // What the IntelliJ plugin's spelling asks of a file.
         assertGrowsLinearly("attributes assignments listed", 40, assignments) { analyzer.attributesIndexes(it) }
+    }
+
+    @Test
+    fun `the strings that are datastar's are named without reading the file again for each`() {
+        val lines =
+            file {
+                "fun T.f$it() { dataOnClick(\"\\\$n$it++\"); dataBind(\"s$it\"); attributes[\"data-text\"] = \"\\\$n$it\"; " +
+                    "patchElements(\"<p id=\\\"p$it\\\" data-show=\\\"\\\$n$it\\\">x</p>\"); val s = \"plain $it\" }"
+            }
+        assertGrowsLinearly("datastar strings named", 40, lines) { src ->
+            analyzer.datastarStrings(Source(src, SourceLanguage.KOTLIN, modules = Modules.known(true, true)))
+        }
     }
 
     @Test
@@ -84,6 +114,42 @@ class KotlinFileTimingTest {
     @Test
     fun `each value without quotes is offered its quotes without reading the markup before it again`() {
         grows("unquoted values", 250) { n -> "package p${copy++}\nfun f(a: String) = \"<p>" + "<b title=\$a>x</b>".repeat(n) + "</p>\"" }
+    }
+
+    // The same, where interpolate is imported.
+    private fun withInterpolate(body: (Int) -> String) = { n: Int -> "package p${copy++}\nimport $DOMAIN.interpolate\n" + body(n) }
+
+    @Test
+    fun `each literal of a block is told whether it stands in a marked value without going through every literal of the file`() {
+        grows(
+            "functions with a block of literals each",
+            125,
+            withInterpolate { n ->
+                val vals = "val a = \"a\"; val b = \"b\"; val c = \"c\"; val d = \"d\""
+                (0 until n).joinToString("\n") { "fun f$it(x: String) = interpolate { $vals; \"<p>\${+x}</p>\" }" }
+            },
+        )
+    }
+
+    @Test
+    fun `each value a block marks finds the call the block is handed to without reading the block again`() {
+        grows(
+            "values marked in one literal of a block",
+            50,
+            withInterpolate { n -> "fun f(name: String) = interpolate { \"<p>" + "<b>\${+name}</b>".repeat(n) + "</p>\" }" },
+        )
+    }
+
+    @Test
+    fun `each val of a block finds the call the block is handed to without reading the block again`() {
+        grows(
+            "vals of a block that mark a value each",
+            50,
+            withInterpolate { n ->
+                val vals = (1..n).joinToString("") { "    val v$it = \"<i>\${+x}</i>\"\n" }
+                "fun f(x: String) = interpolate {\n$vals    \"<p>\$v1</p>\"\n}\n"
+            },
+        )
     }
 
     // A function of the DSL with the calls a page has: actions, one with options, a template, an assignment and an HTML string.
