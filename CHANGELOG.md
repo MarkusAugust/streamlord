@@ -108,6 +108,8 @@ changed. Read Breaking changes first.
 - Docs: [Security](https://streamlord.sobernetics.no/security/#csp) says that a nonce does not make
   an expression or a patched script safe, that a page without one needs `'unsafe-eval'`, which
   Trusted Types policy to keep, and that the aliased bundle reads `data-star-nonce`.
+- Docs: the build arguments on [Build a native image](https://streamlord.sobernetics.no/native-image/)
+  build on GraalVM 25 as on 21 (#410).
 
 ### The analysis
 

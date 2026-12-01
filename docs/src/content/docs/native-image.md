@@ -28,18 +28,14 @@ graalvmNative {
 
             buildArgs.addAll(
                 "--initialize-at-build-time=io.ktor,kotlin",
-                "--initialize-at-build-time=org.slf4j.LoggerFactory",
-                "--initialize-at-build-time=org.slf4j.helpers.Reporter",
+                "--initialize-at-build-time=org.slf4j",
                 "--initialize-at-build-time=kotlinx.io",
-                "--initialize-at-build-time=kotlinx.serialization.json.Json",
-                "--initialize-at-build-time=kotlinx.serialization.json.JsonImpl",
-                "--initialize-at-build-time=kotlinx.serialization.json.ClassDiscriminatorMode",
-                "--initialize-at-build-time=kotlinx.serialization.modules.SerializersModuleKt",
                 "-H:+UnlockExperimentalVMOptions",
                 "-H:+InstallExitHandlers",
                 "-H:+ReportUnsupportedElementsAtRuntime",
                 "-H:+ReportExceptionStackTraces",
                 "--initialize-at-run-time=io.ktor.utils.io.jvm.javaio.ReadingKt",
+                "--initialize-at-run-time=io.ktor.server.cio.PipelineKt",
             )
         }
     }
@@ -47,14 +43,13 @@ graalvmNative {
 ```
 
 The build arguments are Ktor's sample,
-[ktor-samples/graalvm](https://github.com/ktorio/ktor-samples/tree/main/graalvm), less its logback
-line until you use logback, plus `kotlinx.io` in place of two of its classes,
-`-H:+UnlockExperimentalVMOptions` for the `-H:` options, and one line Ktor 3.6.1 needs. Take the
-list whole, as this site's service does. If a build fails on `kotlinx.coroutines` classes
-"unintentionally initialized at build time", add
-`--trace-class-initialization=kotlinx.coroutines.Dispatchers` and move the `io.ktor` class it names
-to an `--initialize-at-run-time` line, such as `io.ktor.http.content.BlockingBridgeKt` for
-`respondOutputStream`.
+[ktor-samples/graalvm](https://github.com/ktorio/ktor-samples/tree/main/graalvm), less its
+`kotlinx.serialization` lines and, until you use logback, its logback line (with a `logback.xml`,
+also name `org.xml.sax`). They add `kotlinx.io`, the unlock for `-H:`, run-time lines for Ktor 3.6.1
+and CIO on GraalVM 25. GraalVM for JDK 22 and newer keep only named classes' objects, hence
+`org.slf4j` whole. If `kotlinx.coroutines` classes are "unintentionally initialized at build time",
+run with `--trace-class-initialization=kotlinx.coroutines.Dispatchers` and start the `io.ktor` class
+it names at run time, as `io.ktor.http.content.BlockingBridgeKt` for `respondOutputStream`.
 
 ## 2. Name your serializers
 
@@ -91,7 +86,7 @@ you read with `readSignals`.
 
 ## 3. Resources you read by name
 
-A file you load with `getResourceAsStream` is left out of the image, because only a string names
+A file you load with `getResourceAsStream` is left out, because only a string names
 it. List it in `src/main/resources/META-INF/native-image/resource-config.json`:
 
 ```json
@@ -117,7 +112,7 @@ buildArgs.add("-H:+StaticExecutableWithDynamicLibC")
 buildArgs.add("--static-nolibc")
 ```
 
-Check the flag name for your GraalVM; then the image runs on distroless:
+Check the flag for your GraalVM; then the image runs on distroless:
 
 ```dockerfile
 FROM gcr.io/distroless/base-debian13:nonroot
