@@ -16,7 +16,8 @@ class that <code>readSignals</code> reads into or a lookup such as <code>signals
 declares. The handler gets the default, or null, and nobody is told. This is the <code>signal-never-declared</code> check that
 <code>signalDrift</code> runs in your own tests. A handler that patches a class, <code>patchSignals(Form(...))</code>, declares
 its properties as a page does. A page that declares its signals through a codec whose names the check cannot read turns
-the check off, and a hint on the first read of each file says so.
+the check off, and a hint on the first read of each file says so. So do signals written at run time and a patch of a class
+it cannot read, for a class without <code>@Serializable</code>.
 </p>
 <p>
 The check sees the files of the project and nothing else. A signal set by a server patch whose class or keys the file does not

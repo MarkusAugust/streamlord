@@ -151,7 +151,7 @@ More: [Values from outside](/values/#markup-you-built-yourself).
 
 ### `expression-syntax`
 
-The value of a Datastar attribute is not an expression the browser can parse.
+A Datastar attribute's value is not an expression the browser can parse.
 
 Severity: Error.
 
@@ -170,9 +170,9 @@ More: [Datastar expressions](https://data-star.dev/guide/datastar_expressions).
 
 A Datastar attribute that needs an expression has none.
 
-Severity: Warning for a value of only spaces, an empty `data-signals`, or an empty expression
-handed to an action helper such as `dataOnClick(postExpr(""))`. Error for `dataShow("")` and the
-other helpers, which throw as the page renders. An empty value where one is needed is
+Severity: Warning in HTML for a value of only spaces or an empty `data-signals`, and for an empty
+expression in an action helper such as `dataOnClick(postExpr(""))`. Error for `dataShow("  ")` and
+other attribute helpers, which throw as the page renders. An empty value where one is needed is
 [`missing-value`](#missing-value).
 
 ```kotlin sample=none
@@ -187,7 +187,7 @@ More: [Datastar: data-show](https://data-star.dev/reference/attributes#data-show
 ### `one-value`
 
 A helper ending in `Expr`, such as `postExpr`, writes its text in parentheses as one value, so a
-comma in it is JavaScript's comma operator and only what follows it is kept.
+comma in it is JavaScript's comma operator and only what follows is kept.
 
 Severity: Warning.
 
@@ -843,12 +843,13 @@ More: [The analysis](/editors/#signals-no-page-declares).
 
 ### `signal-never-declared`
 
-No page in the project declares a signal the server reads through a class
+No page declares a signal the server reads through a class
 (`call.readSignals<Ride>()`) or a lookup (`signals.string("query")`), so it holds its
 default or null. A patch of a class, `patchSignals(Form(...))`, declares as a page does.
 
-Severity: Warning. A hint, once a file, where any signal may be declared: in a page, by a codec whose
-names the check cannot read, or, for a class without `@Serializable`, by such a patch or at run time.
+Severity: Warning. A hint, once a file, where a page declares signals by a codec whose names the check
+cannot read, or, for a class without `@Serializable` alone, by a patch of a class it cannot read, or at
+run time.
 
 ```kotlin sample=none
 class Ride(val seats: Int = 0)

@@ -59,10 +59,10 @@ changed. Read Breaking changes first.
   `src/main/kotlin` alone. It gives `unknown-signal` and `signal-never-declared` too, warnings that
   `failures()` does not keep. Hand it `src/main` to have the templates read.
 - streamlord-analysis: where a page declares its signals through a codec whose names the check
-  cannot read, or, for a class without `@Serializable`, a patch sends such a class or a page or a
-  patch writes signals at run time, `signal-never-declared` is a hint, once a file, that the check is
-  off. A test that keeps every `signal-never-declared` keeps that hint too: filter on
-  `Severity.WARNING`.
+  cannot read, or, for a class without `@Serializable` alone, where signals are written at run time
+  or a patch sends a class the check cannot read, `signal-never-declared` is a hint, once a file,
+  where it said nothing. A test that keeps every `signal-never-declared` keeps that hint too: filter
+  on `Severity.WARNING`.
 - streamlord-analysis: `SourceLanguage` has `SETTINGS`, for Spring's `application.yml`, `.yaml` and
   `.properties`. A `when` over `SourceLanguage` needs the branch.
 - streamlord-analysis: an editor answers through `Source.valueAnswer` with a `ValueAnswer`: the type
@@ -151,6 +151,7 @@ changed. Read Breaking changes first.
   `data-nonce` on `<html>`, or one that does not allow the `data-nonce` (#407).
 - `unknown-signal` and `signal-never-declared` say a signal may come from pages outside the project,
   and name the editor's switch for the check (`ProjectIndex(switch = ...)`, `ProjectSignals.switch`).
+  A `ProjectSignals` compiled before `switch` and `drift()` needs a rebuild.
 
 **Kotlin values in HTML and `interpolate { }`**
 - A mark is followed wherever Kotlin keeps it and judged where it lands, as core judges it: through

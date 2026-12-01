@@ -11052,19 +11052,15 @@ missing-nonce 1-5 error: The <meta> policy allows scripts by nonce, and <html> h
 == corpus/html.json: novalidate on the button that sends a form does not stop the check
 indicator-invalid-form 71-84 warning: Datastar never ends this request while the form is invalid, so the indicator stays on. Send it from data-on:submit on the form, which the browser fires only for a valid form.
 == corpus/html.json: after a form inside a form the indicator's form is not known, so it is left alone
-== corpus/html.json: the end tag of a form inside a form ends no element, so what follows stays under data-ignore
+== corpus/html.json: a form inside a form, ended, leaves data-ignore around what follows
 == corpus/html.json: the end tag of a form inside a form in a table cell leaves the cell and its data-ignore open
-== corpus/html.json: a form inside a form adds no element, and the input after it stays under data-ignore
+== corpus/html.json: a form inside a form leaves the input after it under data-ignore
 == corpus/html.json: after a form started while one whose parent closed it is still open the indicator's form is not known, so it is left alone
-== corpus/html.json: the attributes of a dropped form count for nothing, so its indicator shares no signal
+== corpus/html.json: the indicator checks stop at a form inside a form, so its indicator shares no signal
 == corpus/html.json: the end tag of a form first closes a paragraph left open in it
 expression-syntax 74-75 error: Datastar expression: Unexpected end of input
 signal-not-read 68-69 warning: Datastar rewrites $bad and leaves the $ before it, so the browser reads $$ as a JavaScript variable and throws a ReferenceError.
   fix "Remove the extra $" 68-69 ""
-== corpus/html.json: an HTML desc does not keep the end tag of a form from the form around it
-expression-syntax 65-66 error: Datastar expression: Unexpected end of input
-signal-not-read 59-60 warning: Datastar rewrites $bad and leaves the $ before it, so the browser reads $$ as a JavaScript variable and throws a ReferenceError.
-  fix "Remove the extra $" 59-60 ""
 == corpus/html.json: an indicator inside a novalidate form is left alone
 == corpus/html.json: an indicator that sends a form with no form around it is left alone, as the request ends at once
 == corpus/html.json: an indicator that sends the form a selector names

@@ -23,22 +23,22 @@ hand it to that placeholder form as its own value, `interpolate("<b title=\"%s\"
 
 **Signals refuse a number past 2^53 unless a `Double` or `Float`.** Send it as a `String`.
 
-**The DSL refuses a second value for an attribute.** A second value for an attribute the element
-already has throws `IllegalStateException`, where it replaced the first: `dataSignals("a" to true)`
-then `dataSignals("b" to true)`. Write both in one call, `dataSignals("a" to true, "b" to true)`. The
-editors warn of the same mistake in HTML as [`repeated-attribute`](/messages/#repeated-attribute).
+**The DSL refuses a second value for an attribute.** It throws `IllegalStateException`, where it
+replaced the first: `dataSignals("a" to true)` then `dataSignals("b" to true)`. Write both in one
+call, `dataSignals("a" to true, "b" to true)`. The editors warn of the same mistake in HTML as
+[`repeated-attribute`](/messages/#repeated-attribute).
 
 **`analyzeProject` reads HTML and templates too,** so a test over `src/main` can now fail on that
-HTML. Fix it, or hand the test `src/main/kotlin` alone.
-[Check the same in CI](/editors/#check-the-same-in-ci) shows the test.
+HTML. Fix it, or hand the test `src/main/kotlin` alone. `signal-never-declared` can now be a hint:
+keep only `Severity.WARNING`. [Check the same in CI](/editors/#check-the-same-in-ci) shows the test.
 
 **A few analysis signatures changed.** `Issue` has no `link` parameter: drop it from the
 constructor. `Issue.code` is an `IssueCode`: compare with `IssueCode.KOTLIN_INTERPOLATION`.
 `ProjectIssue.file` is `ProjectIssue.path`, a `String`: write `File(it.path)`. A `when` over
-`SourceLanguage` needs a `SETTINGS` branch. An editor answers through `Source.valueAnswer` where it
-used `Source.valueFact`. Rebuild code compiled against `CallSite`. Java callers find `failures()`
-in `ProjectKt`. `attributesIndexes`, `expressionOptions`, `signalNameStrings`, `htmlStringAt` and
-`tokenizeAttributeName` are internal: use `datastarStrings` and `datastarName`.
+`SourceLanguage` needs a `SETTINGS` branch. An editor answers through `Source.valueAnswer`, not
+`Source.valueFact`. Rebuild code compiled against `CallSite` or `ProjectSignals`. Java callers find
+`failures()` in `ProjectKt`. `attributesIndexes`, `expressionOptions`, `signalNameStrings`,
+`htmlStringAt` and `tokenizeAttributeName` are internal: use `datastarStrings` and `datastarName`.
 
 ## 0.23.0
 
