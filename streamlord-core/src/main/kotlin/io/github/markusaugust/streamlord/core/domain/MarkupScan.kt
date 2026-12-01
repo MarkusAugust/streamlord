@@ -454,7 +454,8 @@ private fun scanMarkupTracked(
         }
 
     // Whether the open element at [k] bounds a search in button scope, or is special to the list item loop.
-    fun boundsScope(k: Int): Boolean = scopeBoundary(stackName[k], stackNs[k]) || (stackNs[k] == NS_HTML && stackName[k] == "button")
+    fun boundsScope(k: Int): Boolean =
+        if (stackNs[k] == NS_HTML) stackName[k] in BUTTON_SCOPE else stackHtmlContent[k] || stackName[k] == "annotation-xml"
 
     fun special(k: Int): Boolean = if (stackNs[k] == NS_HTML) stackName[k] in SPECIAL else boundsScope(k)
 
@@ -877,42 +878,8 @@ private val DEFINITION_ITEMS = setOf("dd", "dt")
 /** The special elements the list item loop walks past. */
 private val LIST_LOOP_PASSES = setOf("address", "div", "p")
 
-/** The HTML elements that bound a search for an element in scope; a `button` does too in button scope. */
-private val SCOPE = setOf("applet", "caption", "html", "table", "td", "th", "marquee", "object", "template")
-
-/** Whether an open element [name] of [namespace] bounds a search for an element in scope. */
-private fun scopeBoundary(
-    name: String,
-    namespace: Int,
-): Boolean =
-    when (namespace) {
-        NS_HTML -> name in SCOPE
-        NS_SVG -> name in SVG_HTML_INTEGRATION
-        else -> name in MATH_TEXT_INTEGRATION || name == "annotation-xml"
-    }
-
-/**
- * Whether an end tag reaches the element it looks for in scope, as `</form>` does, past [inside], the names of the
- * elements open in it from the outside in: none is an HTML `table`, `td`, `template` or their kin, nor an svg or MathML
- * element whose content is HTML. For a reader that keeps names alone, each is taken in the namespace of the `svg` or
- * `math` it stands in, HTML outside any.
- */
-@InternalStreamlordApi
-public fun inScope(inside: List<String>): Boolean {
-    var namespace = NS_HTML
-    for (name in inside) {
-        if (scopeBoundary(name, namespace)) return false
-        if (namespace == NS_HTML) {
-            namespace =
-                when (name) {
-                    "svg" -> NS_SVG
-                    "math" -> NS_MATH
-                    else -> NS_HTML
-                }
-        }
-    }
-    return true
-}
+/** The HTML elements that bound a search for an element in button scope. */
+private val BUTTON_SCOPE = setOf("applet", "caption", "html", "table", "td", "th", "marquee", "object", "template", "button")
 
 /** The HTML elements of the tree builder's special category. */
 internal val SPECIAL =

@@ -13,7 +13,6 @@ import io.github.markusaugust.streamlord.core.domain.ElementsGuard
 import io.github.markusaugust.streamlord.core.domain.MarkupVisitor
 import io.github.markusaugust.streamlord.core.domain.SignalNames
 import io.github.markusaugust.streamlord.core.domain.TextPlace
-import io.github.markusaugust.streamlord.core.domain.inScope
 import io.github.markusaugust.streamlord.core.domain.templateConstructEnd
 import io.github.markusaugust.streamlord.core.domain.walkMarkup
 import io.github.markusaugust.streamlord.core.json.JsonParser
@@ -475,8 +474,8 @@ private fun <T> closeImplied(
 
 /**
  * The start tags of [tags] whose attributes the client applies: not an element with
- * `data-ignore`, nor one inside it, nor one with `data-ignore__self` (shouldIgnore in engine.ts), nor a `<form>` the
- * parser drops. An element that carries the ignore attribute itself keeps that attribute alone, so that what is
+ * `data-ignore`, nor one inside it, nor one with `data-ignore__self` (shouldIgnore in engine.ts).
+ * An element that carries the ignore attribute itself keeps that attribute alone, so that what is
  * wrong with it is still said. [parents] gives each tag's element, as `parents` reads it.
  */
 internal fun appliedTags(
@@ -490,7 +489,7 @@ internal fun appliedTags(
     // Whether each element, by where it starts, has data-ignore or stands in one that has.
     val ignored = HashMap<Int, Boolean>()
     return tags.mapNotNull { tag ->
-        if (tag.closing || tag.start !in parents) return@mapNotNull null
+        if (tag.closing) return@mapNotNull null
         val names = tag.attributes.map { it.name.asciiLowercase() }
         val inIgnored = ignore in names || parents.getValue(tag.start)?.let { ignored.getValue(it.start) } == true
         ignored[tag.start] = inIgnored
@@ -510,36 +509,26 @@ internal fun appliedTags(
     }
 }
 
-/**
- * The element each opening tag of [tags] stands in, by where the tag starts, or null for one at the top; a `<form>` the
- * parser drops has none. The parser's form pointer holds the last `<form>` started outside a `<template>` until a
- * `</form>` outside one, though its parent may have closed it: while it is set, a `<form>` outside a template is
- * dropped, and a `</form>` takes out the pointer's form alone, after the elements whose end it implies, where that form
- * is in scope ([inScope]), and nothing otherwise.
- */
+/** Where the first `<form>` of [tags] starts that opens while another is open, a `</form>` not yet after it. */
+private fun nestedForm(tags: List<Tag>): Int {
+    var open = false
+    for (tag in tags) {
+        if (tag.name != "form") continue
+        if (open && !tag.closing) return tag.start
+        open = !tag.closing
+    }
+    return Int.MAX_VALUE
+}
+
+/** The element each opening tag of [tags] stands in, by where the tag starts, or null for one at the top. */
 internal fun parents(tags: List<Tag>): Map<Int, Tag?> {
     val open = ArrayList<Tag>()
     val out = HashMap<Int, Tag?>()
-    var form: Tag? = null
     for (tag in tags) {
-        val inTemplate = open.any { it.name == "template" }
-        if (tag.closing && tag.name == "form" && !inTemplate) {
-            val at = form?.let { open.lastIndexOf(it) } ?: -1
-            form = null
-            if (at >= 0 && inScope(open.subList(at + 1, open.size).map { it.name })) {
-                while (open.last().name in IMPLIED_END) open.removeAt(open.size - 1)
-                open.removeAt(at)
-            }
-            continue
-        }
         if (tag.closing) {
             val idx = open.indexOfLast { it.name == tag.name }
             if (idx >= 0) while (open.size > idx) open.removeAt(open.size - 1)
             continue
-        }
-        if (tag.name == "form" && !inTemplate) {
-            if (form != null) continue
-            form = tag
         }
         closeImplied(open, tag.name) { it.name }
         out[tag.start] = open.lastOrNull()
@@ -547,9 +536,6 @@ internal fun parents(tags: List<Tag>): Map<Int, Tag?> {
     }
     return out
 }
-
-/** The elements whose end tag the parser implies before an end tag such as `</form>` closes what is open around them. */
-private val IMPLIED_END = setOf("dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc")
 
 /**
  * A template's mark in the text of a page besides the constructs of [TEMPLATE_SYNTAX]: an `@` that starts any word,
@@ -1434,7 +1420,9 @@ public class MarkupValidator(
      * The checks that read the whole document [src] of [tags], of which the client applies [applied]: a
      * signal two indicators write, an indicator beside a form that may never end its request, and a
      * `<meta>` policy Datastar cannot run under. [parents] gives each tag's element, as `parents` reads it. The fix that
-     * adds the nonce is offered where the text is [movable], as in [validateAttributes].
+     * adds the nonce is offered where the text is [movable], as in [validateAttributes]. The indicator checks judge
+     * no element from the first `<form>` inside a form ([nestedForm]) on: the parser drops one of the two and ends
+     * the other where [parents] does not follow it.
      */
     internal fun documentIssues(
         src: String,
@@ -1445,7 +1433,9 @@ public class MarkupValidator(
         movable: Boolean,
     ): List<Issue> {
         val around = { tag: Tag -> generateSequence(tag) { parents.getValue(it.start) } }
-        return sharedIndicators(src, tags, applied, prefix) + indicatorsWithInvalidForm(src, tags, applied, prefix, around) +
+        val nested = nestedForm(tags)
+        val known = applied.takeWhile { it.start < nested }
+        return sharedIndicators(src, tags, known, prefix) + indicatorsWithInvalidForm(src, tags, known, prefix, around) +
             metaPolicy(src, tags, applied, prefix, movable)
     }
 

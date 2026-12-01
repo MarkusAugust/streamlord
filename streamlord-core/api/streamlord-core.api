@@ -421,7 +421,6 @@ public final class io/github/markusaugust/streamlord/core/domain/InterpolationSc
 }
 
 public final class io/github/markusaugust/streamlord/core/domain/MarkupScanKt {
-	public static final fun inScope (Ljava/util/List;)Z
 	public static final fun templateConstructEnd (Ljava/lang/String;I)I
 	public static final fun walkMarkup (Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/MarkupVisitor;Z)V
 	public static synthetic fun walkMarkup$default (Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/MarkupVisitor;ZILjava/lang/Object;)V
