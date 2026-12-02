@@ -42,8 +42,8 @@ import kotlinx.serialization.json.jsonObject
  * page when the site is built, so a reader whose request does not get through still sees it.
  *
  * A run answers with the frames open: the reader who pressed Run asked to see what went over the
- * wire. The recording keeps them folded where the code rendered something, so the page shows the
- * result first.
+ * wire. The recording keeps them folded where the report shows the rendered elements above them,
+ * so the page shows the result first.
  */
 
 /** The longest value a box takes. The page's `maxlength` says the same; a longer one is refused. */
@@ -117,7 +117,7 @@ public enum class Shows {
     /** The elements it patched, in a block. */
     BLOCK,
 
-    /** Nothing but the frames, which are the point, so they are shown open. */
+    /** Nothing but the frames, which are the point, so even the recording shows them open. */
     WIRE,
 
     /** The modes' wall, which the browser then patches with the example's own events. */
@@ -154,7 +154,8 @@ public class Runnable<V : Any> internal constructor(
 
     /**
      * The events the route sends for the reader's [given] values: the report, and on [Shows.WALL]
-     * the example's own. The [recorded] report is the one the page is built with.
+     * the example's own. The [recorded] report is the one the page is built with, and the only
+     * one that may fold the frames.
      */
     internal suspend fun answer(
         given: JsonObject?,
@@ -318,7 +319,7 @@ public val RUNNABLES: List<Runnable<*>> =
     )
 
 /**
- * What the route sends for [runnable]'s defaults: the report the page is built with, and for the
- * wall the patch the browser applies to it.
+ * The report the page is built with, for [runnable]'s defaults, and for the wall the patch the
+ * browser applies to it. The route sends the same for the defaults, with the frames open.
  */
 public suspend fun recordedEvents(runnable: Runnable<*>): List<DatastarEvent> = runnable.answer(null, recorded = true)

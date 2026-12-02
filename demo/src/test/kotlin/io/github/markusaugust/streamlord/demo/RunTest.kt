@@ -129,22 +129,42 @@ class RunTest {
         }
 
     @Test
-    fun `patchSignals writes the reader's value as JSON, with the wire open`() =
+    fun `patchSignals writes the reader's value as JSON`() =
         testApplication {
             application { live() }
 
             val report = report("signals", run("signals", """{"run":{"signals":{"hero":"Gorvek \"the\" Red"}}}""").bodyAsText())
 
-            assertTrue(report.contains("<details class=\"runnable__wire\" open"), report)
             assertTrue(report.contains("datastar-patch-signals"), report)
             assertTrue(report.contains("""Gorvek \&quot;the\&quot; Red"""), report)
         }
 
     @Test
-    fun `where the code rendered something, the recording starts with the frames folded`() {
-        val recorded = runBlocking { recordedEvents(RUNNABLES.single { it.id == "escape" }) }.first() as PatchElements
+    fun `the recording folds the frames under rendered elements, and shows the others open`() {
+        val wire =
+            RUNNABLES.associate { runnable ->
+                val recorded = runBlocking { recordedEvents(runnable) }.first() as PatchElements
+                val elements = checkNotNull(recorded.elements)
+                runnable.id to
+                    when {
+                        elements.contains(FOLDED) -> "folded"
+                        elements.contains(OPEN) -> "open"
+                        else -> "none"
+                    }
+            }
 
-        assertTrue(recorded.elements!!.contains("<details class=\"runnable__wire\"><summary>"), recorded.elements)
+        assertEquals(
+            mapOf(
+                "feed" to "folded",
+                "escape" to "folded",
+                "trusted" to "folded",
+                "onclick" to "none",
+                "signals" to "open",
+                "redirect" to "open",
+                "modes" to "open",
+            ),
+            wire,
+        )
     }
 
     @Test
@@ -154,8 +174,9 @@ class RunTest {
 
             for (runnable in RUNNABLES) {
                 val report = report(runnable.id, run(runnable.id, "{}").bodyAsText())
-                if (report.contains("runnable__refused")) continue
-                assertTrue(report.contains(OPEN), "${runnable.id}: $report")
+                // onclick's default is the hostile name, which is refused, and a refusal has no frames.
+                val expected = if (runnable.id == "onclick") "runnable__refused" else OPEN
+                assertTrue(report.contains(expected), "${runnable.id}: $report")
             }
         }
 
