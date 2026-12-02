@@ -46,7 +46,7 @@ subprojects {
      * published and not held to explicit API mode; a warning fails them as it
      * fails the rest.
      */
-    val internal = name in setOf("docs-samples", "demo", "rewrite-probes")
+    val internal = name in setOf("docs-samples", "demo", "rewrite-probes", "streamlord-semantics")
 
     apply(plugin = "org.jetbrains.kotlin.jvm")
     apply(plugin = "java-library")
