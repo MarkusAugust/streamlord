@@ -43,7 +43,10 @@
     padding-block-start: calc(var(--lt-spacing-4) + 1.75rem);
   }
   .prose pre[data-language]:not(.wire__frame, [data-language="plaintext"], [data-language="text"])::before {
+    /* Shown, not read: the code follows, and a screen reader spells "SH" out letter by letter.
+       A browser without the alternative-text form keeps the first declaration. */
     content: attr(data-language);
+    content: attr(data-language) / "";
     position: absolute;
     inset: 0 0 auto;
     padding: var(--lt-spacing-1) var(--lt-spacing-4);
@@ -152,6 +155,23 @@
   pre:hover .copy,
   .copy:focus-visible {
     opacity: 1;
+  }
+  /* Where the block has the language strip, the button sits in the strip at its height, in the
+     strip's own lettering, on the block's ground. A full-size button hung across the strip's
+     hairline and over the first line of code. */
+  .prose pre[data-language]:not(.wire__frame, [data-language="plaintext"], [data-language="text"]) > .copy {
+    top: 0;
+    inset-inline-end: 0;
+    block-size: 1.75rem;
+    min-block-size: 0;
+    padding: 0 var(--lt-spacing-4);
+    border: 0;
+    border-radius: 0;
+    background-color: inherit;
+    font-family: var(--sl-font-data);
+    font-size: var(--lt-font-size-xxs);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
   }
 </style>
 

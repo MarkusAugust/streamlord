@@ -7,12 +7,14 @@
  */
 
 /*
- * The faces are served from the site itself, the Latin subsets LO-TEK's documentation uses,
- * under the SIL Open Font License next to the files. A font service would hold up the first
- * paint on another origin and tell it who is reading. Michroma waits for its file rather than
- * swapping, because it is far wider than any fallback and a title that grows by half when it
- * arrives moves the whole page; Page.astro preloads it. The mono face swaps: its fallbacks are
- * close enough in width.
+ * The faces are served from the site itself: Google Fonts' Latin subsets of Michroma 1.100 and
+ * IBM Plex Mono 2.3, unchanged, copied from LO-TEK's documentation. They are under the SIL Open
+ * Font License, whose texts the site serves beside them from public/fonts/, as the licence asks
+ * of every copy. A font service would hold up the first paint on another origin and tell it
+ * who is reading. Michroma waits for its file rather than swapping, because it is far wider
+ * than any fallback and a title that grows by half when it arrives moves the whole page;
+ * FontPreload.astro fetches it early. The mono face swaps: its fallbacks are close enough in
+ * width.
  */
 @font-face {
   font-family: "Michroma";
@@ -70,9 +72,16 @@
   --sl-font-text: "Helvetica Neue", Helvetica, Arial, sans-serif;
 
   --sl-gold: #8a6914;
-
-  /* The register: a short gold mark that runs on as a hairline, under the page title. */
   --sl-register-mark: 3.5rem;
+}
+
+/*
+ * The register: a short gold mark that runs on as a hairline, under the page title. A custom
+ * property resolves its var() where it is declared, so it is declared again on every element
+ * that sets a theme; declared on :root alone, a dark island would draw it in the light colours.
+ */
+:root,
+[data-theme] {
   --sl-register: linear-gradient(
     to right,
     var(--sl-gold) 0 var(--sl-register-mark),

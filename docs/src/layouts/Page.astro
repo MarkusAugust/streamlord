@@ -314,8 +314,9 @@ const { title, description, slug, headings } = Astro.props
         font-weight: 400;
         font-synthesis: none;
         /* Wide letters: 32px at full width, down to 22px on a phone, and a long word may break
-           rather than push the column wider. */
-        font-size: clamp(1.375rem, 4vw, 2rem);
+           rather than push the column wider. The rem in the middle lets browser zoom grow the
+           title as far as the text; viewport units alone held it at 1.6 times at 200 %. */
+        font-size: clamp(1.375rem, 1rem + 2vw, 2rem);
         line-height: 1.15;
         text-transform: uppercase;
         overflow-wrap: anywhere;

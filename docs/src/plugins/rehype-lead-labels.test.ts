@@ -1,132 +1,88 @@
 import { describe, expect, test } from "bun:test"
+import { createMarkdownProcessor } from "@astrojs/markdown-remark"
 import { rehypeLeadLabels } from "./rehype-lead-labels.mjs"
 
-const text = (value: string) => ({ type: "text", value })
-const el = (tagName: string, ...children: object[]) => ({
-  type: "element",
-  tagName,
-  properties: {},
-  children,
-})
-const strong = (...children: object[]) => el("strong", ...children)
-
-/** The first <strong> of the one block in the tree, after the plugin has run. */
-const lead = (block: ReturnType<typeof el>) => {
-  rehypeLeadLabels()({ type: "root", children: [block] })
-  return block.children[0] as ReturnType<typeof el>
+/** The markdown as the site renders it, through Astro's own pipeline with the plugin in it. */
+const render = async (markdown: string) => {
+  const processor = await createMarkdownProcessor({
+    syntaxHighlight: false,
+    rehypePlugins: [rehypeLeadLabels],
+  })
+  return (await processor.render(markdown)).code
 }
 
+const label = (words: string) => `<strong class="lead-label">${words}</strong>`
+const warning = (words: string) =>
+  `<strong class="lead-label" data-tone="warning">${words}</strong>`
+
 describe("rehypeLeadLabels", () => {
-  test("a lead-in that runs on into the sentence becomes a label", () => {
-    const label = lead(
-      el("p", strong(text("Use it when")), text(" you build the entity.")),
-    )
-
-    expect(label.properties).toEqual({ className: ["lead-label"] })
+  test("a lead-in ending in a colon becomes a label", async () => {
+    expect(await render("**Form:** Ktor and Spring.")).toContain(label("Form:"))
   })
 
-  test("a lead-in followed by a name becomes a label", () => {
-    const label = lead(
-      el("p", strong(text("Use it when")), text(" Datastar should wait.")),
+  test("the two lead-ins that run on into the sentence become labels", async () => {
+    expect(await render("**Use it when** you build the entity.")).toContain(
+      label("Use it when"),
     )
-
-    expect(label.properties).toEqual({ className: ["lead-label"] })
+    expect(await render("**Fails when** `heartbeat` is zero.")).toContain(
+      warning("Fails when"),
+    )
   })
 
-  test("a lead-in ending in a colon becomes a label", () => {
-    const label = lead(
-      el("p", strong(text("Form:")), text(" Ktor and Spring.")),
-    )
-
-    expect(label.properties).toEqual({ className: ["lead-label"] })
+  test("a lead-in at the end of a wrapped line becomes a label", async () => {
+    expect(
+      await render("The call.\n\n**Use it when**\nyou build it."),
+    ).toContain(label("Use it when"))
   })
 
-  test("a warning lead-in is marked as one", () => {
-    for (const words of ["Watch out:", "If you get it wrong:", "Fails when"]) {
-      const label = lead(
-        el("p", strong(text(words)), text(" the stream closes.")),
+  test("a warning lead-in is marked as one", async () => {
+    for (const words of ["Watch out:", "If you get it wrong:"]) {
+      expect(await render(`**${words}** the stream closes.`)).toContain(
+        warning(words),
       )
-
-      expect(label.properties).toEqual({
-        className: ["lead-label"],
-        dataTone: "warning",
-      })
     }
   })
 
-  test("a lead-in in a list item becomes a label", () => {
-    const label = lead(el("li", strong(text("More:")), text(" Spring.")))
-
-    expect(label.properties).toEqual({ className: ["lead-label"] })
+  test("a lead-in in a list item becomes a label", async () => {
+    expect(await render("- **More:** Spring.")).toContain(label("More:"))
   })
 
-  test("a lead-in followed by code becomes a label", () => {
-    const label = lead(
-      el(
-        "p",
-        strong(text("Fails when")),
-        text(" "),
-        el("code", text("heartbeat")),
-        text(" is zero."),
-      ),
+  test("a lead-in that starts a later sentence becomes a label", async () => {
+    expect(await render("It is zero. **More:** Spring.")).toContain(
+      label("More:"),
+    )
+  })
+
+  test("a bold term that is the subject of its sentence stays bold", async () => {
+    const html = await render(
+      "- **The DSL** suits small pieces.\n- **Completes** signals.",
     )
 
-    expect(label.properties).toEqual({
-      className: ["lead-label"],
-      dataTone: "warning",
-    })
+    expect(html).not.toContain("lead-label")
   })
 
-  test("a lead-in that starts a later sentence becomes a label", () => {
-    const block = el(
-      "p",
-      text("It is zero. "),
-      strong(text("More:")),
-      text(" Spring."),
+  test("a bold sentence stays bold", async () => {
+    expect(await render("**Versions.** The plugin reads them.")).not.toContain(
+      "lead-label",
     )
-    rehypeLeadLabels()({ type: "root", children: [block] })
-
-    expect((block.children[1] as ReturnType<typeof el>).properties).toEqual({
-      className: ["lead-label"],
-    })
   })
 
-  test("a bold sentence stays bold", () => {
-    const label = lead(
-      el("p", strong(text("Versions.")), text(" The plugin reads them.")),
+  test("a bold name in code stays bold", async () => {
+    expect(await render("**`asSse()` is gone:** use it.")).not.toContain(
+      "lead-label",
     )
-
-    expect(label.properties).toEqual({})
   })
 
-  test("a bold name in code stays bold", () => {
-    const label = lead(
-      el(
-        "p",
-        strong(el("code", text("asSse()")), text(" is gone:")),
-        text(" use it."),
-      ),
+  test("bold text inside a sentence stays bold", async () => {
+    expect(await render("Build **this:** now.")).not.toContain("lead-label")
+    expect(await render("See e.g. **Spring:** for it.")).not.toContain(
+      "lead-label",
     )
-
-    expect(label.properties).toEqual({})
   })
 
-  test("bold text after the start of the paragraph stays bold", () => {
-    const block = el("p", text("Build "), strong(text("this:")), text(" now."))
-    rehypeLeadLabels()({ type: "root", children: [block] })
-
-    expect((block.children[1] as ReturnType<typeof el>).properties).toEqual({})
-  })
-
-  test("a long bold opening stays bold", () => {
-    const label = lead(
-      el(
-        "p",
-        strong(text("With the guard on, two more mistakes throw:")),
-        text(" x."),
-      ),
-    )
-
-    expect(label.properties).toEqual({})
+  test("a long bold opening stays bold", async () => {
+    expect(
+      await render("**With the guard on, two more mistakes throw:** x."),
+    ).not.toContain("lead-label")
   })
 })
