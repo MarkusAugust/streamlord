@@ -4,6 +4,7 @@ import type { ShikiConfig } from "astro"
 import { defineConfig } from "astro/config"
 import { loadEnv } from "vite"
 import { rehypeCodeBreaks } from "./src/plugins/rehype-code-breaks.mjs"
+import { rehypeLeadLabels } from "./src/plugins/rehype-lead-labels.mjs"
 import { rehypeTables } from "./src/plugins/rehype-tables.mjs"
 import { remarkRun } from "./src/plugins/remark-run.mjs"
 import { remarkTabs } from "./src/plugins/remark-tabs.mjs"
@@ -43,7 +44,7 @@ export default defineConfig({
   site: "https://streamlord.sobernetics.no",
   markdown: {
     remarkPlugins: [remarkTabs, [remarkRun, { service, panels, shown, pages }]],
-    rehypePlugins: [rehypeTables, rehypeCodeBreaks],
+    rehypePlugins: [rehypeTables, rehypeCodeBreaks, rehypeLeadLabels],
     shikiConfig: {
       themes: shikiThemes,
       // Lines carry the depth they were written at, so a phone can wrap them

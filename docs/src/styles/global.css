@@ -2,15 +2,15 @@
    so it wins over the package defaults regardless of import order. */
 @import "@lo-tek/interfaces/lotek.css";
 @import "./theme.css";
+@import "./profile.css";
 
 /* LO-TEK deliberately sets nothing on body: it is a design system, not a
-   reset. The font stack is the one from the design-system-architecture deck,
-   no webfont, no extra request. */
+   reset. The faces are in profile.css. */
 body {
   margin: 0;
   background: var(--lt-color-neutral-canvas);
   color: var(--lt-color-neutral-text-strong);
-  font-family: Helvetica, Arial, sans-serif;
+  font-family: var(--sl-font-text);
   line-height: var(--lt-line-height-default);
 }
 
@@ -257,7 +257,7 @@ body {
   padding: var(--lt-spacing-0-5) var(--lt-spacing-2);
   border: 1px solid var(--lt-color-neutral-border-subtle);
   border-radius: 999px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--sl-font-data);
   font-size: var(--lt-font-size-xs);
   font-weight: var(--lt-font-weight-medium);
   line-height: 1.4;
@@ -291,7 +291,7 @@ body {
   overflow-x: auto;
   background: var(--lt-color-neutral-surface);
   border-radius: var(--lt-spacing-1);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--sl-font-data);
   font-size: var(--lt-font-size-xs);
   line-height: var(--lt-line-height-compact);
   white-space: pre-wrap;
@@ -323,7 +323,7 @@ body {
 .runnable__field .lt-select {
   inline-size: 100%;
   box-sizing: border-box;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--sl-font-data);
 }
 .runnable__row {
   display: flex;

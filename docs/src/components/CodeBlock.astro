@@ -16,9 +16,44 @@
     padding: var(--lt-spacing-4);
     overflow-x: auto;
     border: 1px solid var(--lt-color-neutral-border-subtle);
-    border-radius: var(--lt-spacing-1);
+    border-radius: 0;
     font-size: var(--lt-font-size-s);
     line-height: var(--lt-line-height-compact);
+    /* Gold corner marks, top left and bottom right, as on a plate in a manual. Images on top
+       of the background colour Shiki writes inline, so both themes keep their ground. */
+    --corner: linear-gradient(var(--sl-gold), var(--sl-gold));
+    background-image: var(--corner), var(--corner), var(--corner), var(--corner);
+    background-repeat: no-repeat;
+    background-size:
+      0.75rem 2px,
+      2px 0.75rem,
+      0.75rem 2px,
+      2px 0.75rem;
+    background-position:
+      left top,
+      left top,
+      right bottom,
+      right bottom;
+  }
+  /*
+   * The language, in a strip across the top: KOTLIN, HTML. Shiki writes it as data-language.
+   * Plain text has nothing to name, so it gets no strip.
+   */
+  .prose pre[data-language]:not(.wire__frame, [data-language="plaintext"], [data-language="text"]) {
+    padding-block-start: calc(var(--lt-spacing-4) + 1.75rem);
+  }
+  .prose pre[data-language]:not(.wire__frame, [data-language="plaintext"], [data-language="text"])::before {
+    content: attr(data-language);
+    position: absolute;
+    inset: 0 0 auto;
+    padding: var(--lt-spacing-1) var(--lt-spacing-4);
+    border-block-end: 1px solid var(--lt-color-neutral-border-subtle);
+    font-family: var(--sl-font-data);
+    font-size: var(--lt-font-size-xxs);
+    line-height: 1.25rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--lt-color-neutral-text-subtle);
   }
   .prose :not(pre) > code {
     padding: 0.15em 0.4em;
@@ -36,7 +71,7 @@
     max-width: 100%;
   }
   .prose code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-family: var(--sl-font-data);
   }
   /*
    * Code wraps instead of scrolling sideways, at every width.

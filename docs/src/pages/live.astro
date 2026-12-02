@@ -1,5 +1,6 @@
 ---
 import { lt } from "@lo-tek/interfaces"
+import FontPreload from "../components/FontPreload.astro"
 import Logo from "../components/Logo.astro"
 import SiteLinks from "../components/SiteLinks.astro"
 import ThemeRestore from "../components/ThemeRestore.astro"
@@ -55,6 +56,7 @@ const TOGGLES = [
     <script type="module" src="https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js"
     ></script>
 
+    <FontPreload />
     <ThemeRestore />
   </head>
 
@@ -474,6 +476,9 @@ const TOGGLES = [
          each one is written out over .masthead in Page.astro. */
       .masthead {
         display: flex;
+        /* On a phone the tools take a row of their own; on one row they ran 8px past a
+           390px screen. */
+        flex-wrap: wrap;
         align-items: center;
         gap: var(--lt-spacing-3);
         padding: var(--lt-spacing-3) var(--lt-spacing-5);
@@ -503,15 +508,19 @@ const TOGGLES = [
       .masthead__brand {
         display: flex;
         align-items: center;
-        gap: var(--lt-spacing-2);
-        font-weight: var(--lt-font-weight-bold);
-        font-size: var(--lt-font-size-l);
+        gap: var(--lt-spacing-3);
+        font-family: var(--sl-font-name);
+        font-weight: 400;
+        font-synthesis: none;
+        font-size: var(--lt-font-size-m);
+        text-transform: uppercase;
         color: var(--lt-color-neutral-text-strong);
         text-decoration: none;
       }
       .masthead__where {
-        color: var(--lt-color-accent-fill);
-        font-size: var(--lt-font-size-s);
+        color: var(--sl-gold);
+        font-family: var(--sl-font-data);
+        font-size: var(--lt-font-size-xs);
         letter-spacing: 0.12em;
         text-transform: uppercase;
       }
@@ -624,7 +633,7 @@ const TOGGLES = [
       }
       .gallery :global(.gallery__wire) {
         color: var(--lt-color-accent-fill);
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: var(--sl-font-data);
       }
       .gallery :global(.gallery__chisel) {
         inline-size: 100%;
@@ -730,7 +739,7 @@ const TOGGLES = [
         list-style: none;
         display: grid;
         gap: var(--lt-spacing-1);
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: var(--sl-font-data);
         font-size: var(--lt-font-size-xs);
       }
       .orders__side :global(.orders__lines li) {
@@ -748,7 +757,7 @@ const TOGGLES = [
         overflow-x: auto;
         background: var(--lt-color-neutral-surface);
         border-radius: var(--lt-spacing-1);
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: var(--sl-font-data);
         font-size: var(--lt-font-size-xs);
         line-height: var(--lt-line-height-compact);
         white-space: pre-wrap;
