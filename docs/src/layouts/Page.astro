@@ -1,6 +1,7 @@
 ---
 import type { MarkdownHeading } from "astro"
 import CodeBlock from "../components/CodeBlock.astro"
+import FontPreload from "../components/FontPreload.astro"
 import Logo from "../components/Logo.astro"
 import Pager from "../components/Pager.astro"
 import Search from "../components/Search.astro"
@@ -34,6 +35,7 @@ const { title, description, slug, headings } = Astro.props
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
     <link rel="icon" href={FAVICON} type="image/svg+xml" />
     <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
+    <FontPreload />
     <!--
       Datastar, on every page, because the search in the masthead is on every page. It is the
       only script the documentation loads that is not its own, and it is the library this
@@ -247,12 +249,14 @@ const { title, description, slug, headings } = Astro.props
       .masthead__brand {
         display: flex;
         align-items: center;
-        gap: var(--lt-spacing-2);
-        font-weight: var(--lt-font-weight-bold);
-        font-size: var(--lt-font-size-l);
+        gap: var(--lt-spacing-3);
+        font-family: var(--sl-font-name);
+        font-weight: 400;
+        font-synthesis: none;
+        font-size: var(--lt-font-size-m);
+        text-transform: uppercase;
         color: var(--lt-color-neutral-text-strong);
         text-decoration: none;
-        letter-spacing: -0.01em;
       }
       .masthead__tools {
         display: flex;
@@ -295,17 +299,50 @@ const { title, description, slug, headings } = Astro.props
     </style>
 
     <style is:global>
+      /*
+       * Four steps a skimming eye can tell apart, on LO-TEK's scale: the title at 32px in the
+       * name face, h2 at 22px in bold text over a rule, h3 at 18px in the mono face behind a
+       * gold edge (on the reference pages they are the names of calls and messages), and the
+       * running text at 16px. The sizes sit close together; the faces and the rules tell the
+       * steps apart. A 17px trial with larger headings made every page look oversized.
+       */
       .prose h1 {
-        margin-block-end: var(--lt-spacing-2);
+        margin-block: 0 var(--lt-spacing-4);
+        padding-block-end: var(--lt-spacing-4);
+        background: var(--sl-register) no-repeat bottom / 100% var(--lt-spacing-0-5);
+        font-family: var(--sl-font-name);
+        font-weight: 400;
+        font-synthesis: none;
+        /* Wide letters: 32px at full width, down to 22px on a phone, and a long word may break
+           rather than push the column wider. The rem in the middle lets browser zoom grow the
+           title as far as the text; viewport units alone held it at 1.6 times at 200 %. */
+        font-size: clamp(1.375rem, 1rem + 2vw, 2rem);
+        line-height: 1.15;
+        text-transform: uppercase;
+        overflow-wrap: anywhere;
       }
       .prose h2 {
-        margin-block-start: var(--lt-spacing-8);
-        font-size: var(--lt-font-size-l);
+        margin-block: var(--lt-spacing-10) var(--lt-spacing-4);
+        padding-block-end: var(--lt-spacing-2);
+        border-block-end: 1px solid var(--lt-color-neutral-border-subtle);
+        font-size: var(--lt-font-size-xl);
+        font-weight: var(--lt-font-weight-bold);
         line-height: var(--lt-line-height-heading);
+        letter-spacing: -0.015em;
       }
       .prose h3 {
-        margin-block-start: var(--lt-spacing-6);
-        font-size: var(--lt-font-size-m);
+        margin-block: var(--lt-spacing-8) var(--lt-spacing-3);
+        padding-inline-start: var(--lt-spacing-3);
+        border-inline-start: 3px solid var(--sl-gold);
+        font-family: var(--sl-font-data);
+        font-size: var(--lt-font-size-l);
+        font-weight: 600;
+        line-height: var(--lt-line-height-heading);
+        overflow-wrap: anywhere;
+      }
+      /* A heading straight under another needs no second gap. */
+      .prose h2 + h3 {
+        margin-block-start: var(--lt-spacing-5);
       }
       .prose p,
       .prose li {

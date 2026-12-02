@@ -815,8 +815,14 @@ const TOOLS = [
         justify-items: start;
         min-inline-size: 0;
       }
+      /* The section headings stand over the register, as the page titles do inside. */
       .block > .lt-heading {
-        margin: 0;
+        justify-self: stretch;
+        margin: 0 0 var(--lt-spacing-2);
+        padding-block-end: var(--lt-spacing-3);
+        background: var(--sl-register) no-repeat bottom / 100% var(--lt-spacing-0-5);
+        font-size: var(--lt-font-size-xl);
+        letter-spacing: -0.015em;
       }
       .block__lead {
         margin: 0;
@@ -825,7 +831,7 @@ const TOOLS = [
         line-height: var(--lt-line-height-article);
       }
       .block__lead code {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: var(--sl-font-data);
       }
 
       /*
@@ -854,7 +860,7 @@ const TOOLS = [
         font-size: clamp(0.7rem, 2.9vw, var(--lt-font-size-s));
       }
       .sample :global(code) {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: var(--sl-font-data);
       }
       /* The same hanging indent the articles use, for a screen narrower than this sample. */
       .sample :global(pre code) {
@@ -896,16 +902,19 @@ const TOOLS = [
         gap: var(--lt-spacing-3);
         min-inline-size: 0;
       }
+      /* Card titles in the mono face and the crown's gold, like the entries on the reference pages. */
       .problem .lt-card__title {
         margin: 0;
-        color: var(--lt-color-accent-fill);
+        font-family: var(--sl-font-data);
+        font-weight: 600;
+        color: var(--sl-gold);
       }
       .problem__what {
         margin: 0;
         color: var(--lt-color-neutral-text-subtle);
       }
       .problem__what code {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: var(--sl-font-data);
       }
       .problem__caught {
         margin: 0;
@@ -927,7 +936,9 @@ const TOOLS = [
         color: inherit;
       }
       .tool .lt-card__title {
-        color: var(--lt-color-accent-fill);
+        font-family: var(--sl-font-data);
+        font-weight: 600;
+        color: var(--sl-gold);
       }
       .tool p {
         color: var(--lt-color-neutral-text-subtle);
@@ -979,7 +990,7 @@ const TOOLS = [
       }
       .run__heads code,
       .run__label code {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: var(--sl-font-data);
         text-transform: none;
         letter-spacing: 0;
       }
@@ -1040,7 +1051,7 @@ const TOOLS = [
         overflow-x: auto;
         background: var(--lt-color-neutral-surface);
         border-radius: var(--lt-spacing-1);
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: var(--sl-font-data);
         font-size: var(--lt-font-size-xs);
         line-height: var(--lt-line-height-compact);
         white-space: pre-wrap;
@@ -1069,7 +1080,7 @@ const TOOLS = [
       /* The reader's failure, as it prints it: the message, a blank line, and the stream event by event. */
       .assert__box :global(.assertion__said) {
         margin: 0;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: var(--sl-font-data);
         font-size: var(--lt-font-size-xs);
         line-height: var(--lt-line-height-compact);
         white-space: pre-wrap;
@@ -1084,7 +1095,7 @@ const TOOLS = [
         inline-size: 100%;
         max-inline-size: 48rem;
         box-sizing: border-box;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: var(--sl-font-data);
         font-size: var(--lt-font-size-s);
       }
       .judge__tries {
@@ -1094,7 +1105,7 @@ const TOOLS = [
         gap: var(--lt-spacing-2);
       }
       .judge__tries code {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: var(--sl-font-data);
         font-size: var(--lt-font-size-s);
       }
       .judge__or {
@@ -1133,7 +1144,7 @@ const TOOLS = [
         text-transform: uppercase;
       }
       .judge__box :global(.judge__code) {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: var(--sl-font-data);
         font-size: var(--lt-font-size-xs);
         color: var(--lt-color-neutral-text-subtle);
       }
@@ -1151,7 +1162,7 @@ const TOOLS = [
         border-radius: var(--lt-spacing-1);
         background: #1e1e1e;
         color: #d4d4d4;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-family: var(--sl-font-data);
         font-size: clamp(0.75rem, 2.9vw, var(--lt-font-size-s));
       }
       .ed__bar {
@@ -1299,6 +1310,13 @@ const TOOLS = [
         padding: var(--lt-spacing-12) var(--lt-spacing-5) 0;
         columns: 13rem 3;
         column-gap: var(--lt-spacing-8);
+      }
+      .section h2 {
+        font-family: var(--sl-font-data);
+        font-size: var(--lt-font-size-xs);
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
       }
       .section {
         display: grid;
