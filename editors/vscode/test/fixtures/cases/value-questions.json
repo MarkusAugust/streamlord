@@ -1285,6 +1285,30 @@
         "Trusted(name as String) warning",
         "Trusted(x) warning"
       ]
+    },
+    {
+      "name": "a member two supertypes both declare is declared by neither, whichever is written first",
+      "kotlin": "import org.intellij.lang.annotations.Language\ninterface I1 { @Language(\"HTML\") val x: String }\ninterface I2 { val x: String }\nabstract class Both : I1, I2\nabstract class BothRev : I2, I1\nfun page(b: Both, r: BothRev) = \"<div>${b.x} ${r.x}</div>\"\n",
+      "questions": [
+        {
+          "text": "${b.x}",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${r.x}",
+          "type": "kotlin.String",
+          "fact": "string"
+        }
+      ],
+      "issues": [
+        "${b.x} warning",
+        "${r.x} warning"
+      ],
+      "unanswered": [
+        "${b.x} hint",
+        "${r.x} hint"
+      ]
     }
   ]
 }

@@ -19,6 +19,7 @@ include(
     "rewrite-probes",
     "streamlord-core",
     "streamlord-analysis",
+    "streamlord-semantics",
     "streamlord-html",
     "streamlord-html-pro",
     "streamlord-json-kotlinx",

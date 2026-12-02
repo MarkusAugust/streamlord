@@ -62,6 +62,9 @@ kotlin {
     }
 }
 
+// The answers of Kotlin's Analysis API the analysis asks for: streamlord-semantics' source, compiled here against the IDE's.
+kotlin.sourceSets["main"].kotlin.srcDir("../../streamlord-semantics/src/main/kotlin")
+
 intellijPlatform {
     pluginConfiguration {
         id = "io.github.markusaugust.streamlord"
