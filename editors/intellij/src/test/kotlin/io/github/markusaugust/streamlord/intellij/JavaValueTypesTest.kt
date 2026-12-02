@@ -34,7 +34,7 @@ class JavaValueTypesTest : StreamlordTestCase() {
                                 .getInstance(project)
                                 .valueAnswers(file)
                                 .entries
-                                .associate { (range, answer) -> range.substring(file.text) to answer.type }
+                                .associate { (range, answer) -> file.text.substring(range.first, range.second) to answer.type }
                         }.executeSynchronously()
                 }.get()
         val html = "io.github.markusaugust.streamlord.core.domain.Html"

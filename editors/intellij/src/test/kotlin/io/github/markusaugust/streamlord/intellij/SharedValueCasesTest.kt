@@ -3,7 +3,6 @@ package io.github.markusaugust.streamlord.intellij
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ReadAction
-import com.intellij.openapi.util.TextRange
 import io.github.markusaugust.streamlord.analysis.SourceLanguage
 import io.github.markusaugust.streamlord.core.json.JsonArray
 import io.github.markusaugust.streamlord.core.json.JsonParser
@@ -50,7 +49,7 @@ class SharedValueCasesTest : StreamlordTestCase() {
             val answers = background { analysis.valueAnswers(file) }
             val given =
                 asked.map {
-                    val answer = answers[TextRange(it.start, it.end)]
+                    val answer = answers[it.start to it.end]
                     listOf(file.text.substring(it.start, it.end), answer?.type, answer?.constant == true)
                 }
             val answered =
