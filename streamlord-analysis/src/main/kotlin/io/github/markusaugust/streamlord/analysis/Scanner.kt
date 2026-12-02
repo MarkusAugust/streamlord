@@ -267,6 +267,49 @@ internal class ParsedArgs(
     val trailingLambda: Boolean,
 )
 
+/**
+ * Just past the type arguments that open at [open], `<String, Int>`, read as Kotlin reads them after a name: names, dots,
+ * commas, `?`, `*`, `in` and `out`, and type arguments of their own, closed by a `>` followed by a call, a reference, a member
+ * or a lambda. -1 where anything else stands in them, which makes the `<` a comparison: what stops Kotlin's reading of a type,
+ * a number, `this`, `null`, `as`, `is`, `?.`, `?:` or a bracket, and the function types that bring brackets too.
+ */
+internal fun typeArgumentsEnd(
+    src: String,
+    open: Int,
+): Int {
+    var depth = 0
+    var k = open
+    while (k < src.length) {
+        val c = src[k]
+        if (c == '<') {
+            depth++
+        } else if (c == '>') {
+            if (--depth == 0) break
+        } else if (c == '?' && (src.getOrNull(k + 1) == '.' || src.getOrNull(k + 1) == ':')) {
+            return -1
+        } else if (c.isDigit() && !isWordPart(src.getOrNull(k - 1))) {
+            return -1
+        } else if (c.isLetter() && !isWordPart(src.getOrNull(k - 1))) {
+            var end = k
+            while (isWordPart(src.getOrNull(end))) end++
+            if (src.substring(k, end) in COMPARED_WORDS) return -1
+            k = end
+            continue
+        } else if (!isWordPart(c) && !c.isWhitespace() && c !in ".,?*`") {
+            return -1
+        }
+        k++
+    }
+    if (k >= src.length) return -1
+    val after = skipTrivia(src, k + 1, src.length)
+    val next = src.getOrNull(after)
+    val followed = next == '(' || next == '{' || next == '.' || src.startsWith("::", after) || src.startsWith("?.", after)
+    return if (followed) k + 1 else -1
+}
+
+/** The words that stop Kotlin's reading of a type, so a `<` before them is a comparison. */
+private val COMPARED_WORDS = setOf("this", "null", "as", "is", "true", "false", "super")
+
 internal fun parseArgs(
     src: String,
     openParen: Int,
@@ -302,6 +345,14 @@ internal fun parseArgs(
             val close = src.indexOf("*/", i + 2)
             i = if (close < 0) src.length else close + 2
             continue
+        }
+        // `mapOf<String, Int>()`: a comma between type arguments separates no arguments.
+        if (c == '<' && isWordPart(src.getOrNull(i - 1))) {
+            val close = typeArgumentsEnd(src, i)
+            if (close > 0) {
+                i = close
+                continue
+            }
         }
         when {
             c == '(' || c == '[' || c == '{' -> {

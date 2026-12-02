@@ -35,7 +35,7 @@ class P50K(@Language("HTML") html: String = "h17 <p>k</p>", n: String = "h18 n")
 fun p50use() {
     p50a("h21 <p>call</p>", "h22 css")
     p50a(css = "h23 css", html = "h24 <p>named</p>")
-    p50d("h25 <p>v1</p>", "h26 <p>v2</p>") // missed: #347
+    p50d("h25 <p>v1</p>", "h26 <p>v2</p>")
     p50e("h27 a", "h28 <p>b</p>", "h29 c")
     P50K("h30 <p>k</p>") // missed: #347
     p50b("h31 <p>b</p>")
