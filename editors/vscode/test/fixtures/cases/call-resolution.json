@@ -1,0 +1,2392 @@
+{
+  "$comment": "Calls of a function `show` without a receiver, each a Kotlin file with one call marked /*@*/ and `run()`, which gives what the function Kotlin calls returns: `calls`. Each `show` returns a literal of its own; most rows have a top-level `show` and a member `show` whose parameter is marked @Language(\"HTML\"), some import `show` from another package (`calls` is \"imported\" where Kotlin calls the import) or call a parameter or a local value of that name. `html` is whether the function Kotlin calls marks its parameter. rewrite-probes compiles and runs each row and holds `calls` to what Kotlin calls (CallResolutionTest.kt there); streamlord-analysis holds its reading to the table (CallResolutionTest.kt): whether the literal is HTML, which function the call means, and whether it may mean something other than the imported function. `missed` lists what the analysis reads otherwise, gaps of #394: html, function or file. A mark on a reading that is right fails, so that none is left behind.",
+  "calls": [
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; enum class E { X; fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.E.X.f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nenum class E { X { override fun f() = /*@*/show(\"<b>x</b>\") }; ; fun show(@Language(\"HTML\") h: String) = \"member\"; abstract fun f(): String }\nfun run(): String = E.X.f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nsealed class S { fun show(@Language(\"HTML\") h: String) = \"member\"; class X : S() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = S.X().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nsealed class S { fun show(@Language(\"HTML\") h: String) = \"member\"; data object Y : S() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = S.Y.f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; data class D(val a: Int) : java.io.Serializable { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.D(1).f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B<T : Any> { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B<Int>().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B<T> where T : Any { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B<Int>().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; fun interface I { fun g(): String; fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.I { \"\" }.f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B @JvmOverloads constructor(val x: Int = 0) { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B /* : A() */ { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A {\n fun show(@Language(\"HTML\") h: String) = \"member\"\n class B // : A()\n { fun f() = /*@*/show(\"<b>x</b>\") }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A {\n fun show(@Language(\"HTML\") h: String) = \"member\"\n class B\n { fun f() = /*@*/show(\"<b>x</b>\") }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; companion object Named { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; companion object : java.io.Serializable { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nobject O { fun show(@Language(\"HTML\") h: String) = \"member\"; fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = O.f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; object O { class B { fun f() = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.O.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nfun g(): String { class L { fun show(@Language(\"HTML\") h: String) = \"member\"; inner class N { fun f() = /*@*/show(\"<b>x</b>\") } }; return L().N().f() }\nfun run(): String = g()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B(val n: Int = if (1 < 2) 1 else 0) : A() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B(val c: Boolean = 2 > 1) : A() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B(val g: (Int) -> Int = { x -> x }) : A() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A {\n fun show(@Language(\"HTML\") h: String) = \"member\"\n inner\n class B { fun f() = /*@*/show(\"<b>x</b>\") }\n}\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; @Suppress(\"x\") inner class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; open inner class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; private inner class B { fun f() = /*@*/show(\"<b>x</b>\") }; fun g() = B().f() }\nfun run(): String = A().g()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\ninterface I { fun show(@Language(\"HTML\") h: String) = \"member\"; interface J { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = (object : I.J {}).f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\ninterface I { fun show(@Language(\"HTML\") h: String) = \"member\"; class K { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = I.K().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; private val o = object : Runnable { override fun run() {}; fun f() = /*@*/show(\"<b>x</b>\") }; fun g() = o.f() }\nfun run(): String = A().g()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; enum class E : Runnable { X; override fun run() {}; fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.E.X.f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; @JvmInline value class V(val x: Int) { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.V(1).f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A<T> { fun show(@Language(\"HTML\") h: String) = \"member\"; class B : A<Int>() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; data object D { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.D.f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; annotation class N; class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B\n    : A() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B(val c: Char = '<') : A() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; val v = 1; inner class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { companion object { fun f() = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B.f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { class B { fun show(@Language(\"HTML\") h: String) = \"member\"; inner class C { inner class D { fun f() = /*@*/show(\"<b>x</b>\") } } } }\nfun run(): String = A.B().C().D().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = object { fun g() = /*@*/show(\"<b>x</b>\") }.g() } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    @Suppress(\n        \"unused\",\n    ) inner class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; val x = 1; inner class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    /** Doc. */\n    inner class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    inner class B\n    { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    class B\n    { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B private constructor() : A() { fun f() = /*@*/show(\"<b>x</b>\"); companion object { fun make() = B() } } }\nfun run(): String = A.B.make().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B : A()\n    { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    @JvmInline\n    value class V(val s: String) { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.V(\"v\").f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    class B(val l: List<Int> = listOf(1).filter { it > 0 }) : A() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    class B<T : Any>(val t: T? = null) : A() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B<Int>().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; val x = 1 }\nclass B { fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = B().f()\n",
+      "calls": "top",
+      "html": false
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A {\n    fun show(@Language(\"HTML\") h: String) = \"member\"\n    fun outer() = /*@*/show(\"<b>x</b>\")\n    class B\n}\nfun run(): String = A().outer()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    @Suppress(\"unused\")\n    inner class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    inner\n    class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; @Suppress(\"unused\") inner class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; inner @Suppress(\"unused\") class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; private inner class B { fun f() = /*@*/show(\"<b>x</b>\") }; fun r() = B().f() }\nfun run(): String = A().r()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; /* c */ inner class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; inner /* c */ class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; internal inner open class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nenum class E { X { override fun f() = /*@*/show(\"<b>x</b>\") }; open fun f() = \"\"; fun show(@Language(\"HTML\") h: String) = \"member\" }\nfun run(): String = E.X.f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    class B\n    fun g() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().g()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    class B(val x: Int)\n    fun g(): String { return /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().g()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    data class B(val x: Int)\n    fun g() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().g()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    object O\n    fun g() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().g()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    class B : A()\n    fun g() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().g()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B; fun g() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().g()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B(val s: String = \")\") : A() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B(val c: Char = '(') : A() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B @Deprecated(\")\") constructor() : A() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B : A { constructor() : super(); fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\ninterface I { fun show(@Language(\"HTML\") h: String) = \"member\"; class B : I { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = I.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B<T : Comparable<T>>(val t: T) : A() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B(1).f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B<T>(val t: T) : A() where T : Any { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B(1).f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B<T : () -> Unit> : A() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B<() -> Unit>().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B(\n        val x: Int = 0,\n    ) :\n        A() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nobject O { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { class C { fun f() = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = O.B.C().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { companion object { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.Companion.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { companion object Named { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.Named.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B /* ( */ : A() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun v(a: A) = a.run { /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B().v(A())\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = object : A() { fun g() = /*@*/show(\"<b>x</b>\") }.g() } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f(): String { class L { fun g() = /*@*/show(\"<b>x</b>\") }; return L().g() } } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { val A.p: String get() = /*@*/show(\"<b>x</b>\"); fun f() = A().p } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun A.e() = \"e\"\n        fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; interface I { fun A.e(): String\n        fun f() = /*@*/show(\"<b>x</b>\") }; class J : I { override fun A.e() = \"\" } }\nfun run(): String = A.J().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { val A.p: String get() = \"p\"\n        fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = listOf(1).map { /*@*/show(\"<b>x</b>\") }.first() } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B(val s: String = \"a\") { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B<T>(val t: T) { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B(1).f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; abstract class B : A(), Runnable { fun f() = /*@*/show(\"<b>x</b>\") }; class D : B() { override fun run() {} } }\nfun run(): String = A.D().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nsealed class A { fun show(@Language(\"HTML\") h: String) = \"member\"; data object X : A() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.X.f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; data object X { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.X.f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { inner class C { fun f() = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B().C().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { companion object { fun show(h: String) = \"comp\" }; fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "comp",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "comp",
+      "html": true,
+      "missed": [
+        "function"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; companion object { fun show(h: String) = \"comp\" }; class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "comp",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; companion object { fun show(@Language(\"HTML\") h: String) = \"comp\"; fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.f()\n",
+      "calls": "comp",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(h: String) = \"member\"; companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "comp",
+      "html": true,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "import other.show\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "imported",
+      "html": false,
+      "missed": [
+        "file",
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "import other.show\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; companion object { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.f()\n",
+      "calls": "imported",
+      "html": false,
+      "missed": [
+        "file",
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "import other.show\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; inner class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(@Language(\"HTML\") h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": true,
+      "missed": [
+        "function"
+      ]
+    },
+    {
+      "source": "fun show(@Language(\"HTML\") h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; companion object { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.f()\n",
+      "calls": "top",
+      "html": true,
+      "missed": [
+        "function"
+      ]
+    },
+    {
+      "source": "fun show(@Language(\"HTML\") h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; object O { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.O.f()\n",
+      "calls": "top",
+      "html": true,
+      "missed": [
+        "function"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nclass Z { fun show(h: String) = \"z\" }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun show(h: String) = \"b\"; class C { fun f() = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B.C().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun show(h: String) = \"b\"; inner class C { fun f() = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B().C().f()\n",
+      "calls": "b",
+      "html": false
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun g() = listOf(1).map { /*@*/show(\"<b>x</b>\") }.first() } }\nfun run(): String = A.B().g()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun String.e() = /*@*/show(\"<b>x</b>\"); fun g() = \"s\".e() } }\nfun run(): String = A.B().g()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; interface I { fun A.e(): String\n    fun f() = /*@*/show(\"<b>x</b>\") }; class J : I { override fun A.e() = \"\" } }\nfun run(): String = A.J().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { abstract class K { abstract fun String.e(): String }\n    fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { val g: String.() -> String = { \"\" }\n    fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = run { object { fun g() = /*@*/show(\"<b>x</b>\") }.g() } } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun h(x: Int) {}\n    fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B : Runnable { override fun run() {}; fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = object : Runnable { override fun run() {}; fun g() = /*@*/show(\"<b>x</b>\") }.g() } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; companion object : A() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; companion object : Runnable { override fun run() {}; fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; enum class E { X { override fun f() = /*@*/show(\"<b>x</b>\") }; abstract fun f(): String } }\nfun run(): String = A.E.X.f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun k(b: A.() -> String) = A().b(); fun f() = k { /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { val A.p: String get() { return /*@*/show(\"<b>x</b>\") }; fun f() = A().p } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { val String.p: String get() = /*@*/show(\"<b>x</b>\"); fun f() = \"s\".p } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { var A.p: String\n        get() = /*@*/show(\"<b>x</b>\")\n        set(v) {}\n    fun f() = A().p } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "comp",
+      "html": true,
+      "missed": [
+        "function"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = A().run { /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { val p: String get() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().p\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; interface I { val A.p: String\n    fun f() = /*@*/show(\"<b>x</b>\") }; class J : I { override val A.p get() = \"\" } }\nfun run(): String = A.J().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun A.e(): String { fun g() = /*@*/show(\"<b>x</b>\")\n        return g() }; fun f() = A().e() } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun g(x: String = /*@*/show(\"<b>x</b>\")) = x } }\nfun run(): String = A.B().g()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { val v = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().v\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { companion object : A(); fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; companion object : A(); class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B(val v: String = /*@*/show(\"<b>x</b>\")) }\nfun run(): String = A.B().v\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { val v: String; init { v = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B().v\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { val <T> T.p: String get() = /*@*/show(\"<b>x</b>\"); fun f() = 1.p } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { companion object Named : A(); fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass X { fun show(h: String) = \"member\"; companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = X().f()\n",
+      "calls": "member",
+      "html": false
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass X { fun show(@Language(\"HTML\") h: String) = \"member\"; companion object { fun show(h: String) = \"comp\"; fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = X.f()\n",
+      "calls": "comp",
+      "html": false
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass X { fun show(@Language(\"HTML\") h: String) = \"member\"; companion object { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = X.f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "comp",
+      "html": true,
+      "missed": [
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = run { /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; companion object { class C { fun f() = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.Companion.C().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nobject O { fun show(@Language(\"HTML\") h: String) = \"member\"; object P { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = O.P.f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class Base { fun show(h: String) = \"base\" }\nclass A : Base() { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().f()\n",
+      "calls": "base",
+      "html": false
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\ninterface I { fun show(h: String) = \"iface\" }\nclass A : I { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().f()\n",
+      "calls": "iface",
+      "html": false
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { companion object { fun show(@Language(\"HTML\") h: String, n: Int) = \"comp\" }; fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().f()\n",
+      "calls": "top",
+      "html": false
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { companion object { fun show(@Language(\"HTML\") h: Int) = \"comp\" }; fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().f()\n",
+      "calls": "top",
+      "html": false
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass Other { fun show(h: String) = \"other\" }\nclass A { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; fun f() = with(Other()) { /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().f()\n",
+      "calls": "other",
+      "html": false
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class Base { fun show(h: String) = \"base\" }\nclass A { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; class B : Base() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "base",
+      "html": false
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; fun f(show: (String) -> String) = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().f { \"param\" }\n",
+      "calls": "param",
+      "html": false
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; fun f(): String { fun show(h: String) = \"local\"\n        return /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().f()\n",
+      "calls": "local",
+      "html": false
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; fun f() = /*@*/show(\"<b>x</b>\") }\nfun A.show(h: String) = \"ext\"\nfun run(): String = A().f()\n",
+      "calls": "ext",
+      "html": false
+    },
+    {
+      "source": "import other.show\nclass A { companion object { fun show(@Language(\"HTML\") h: String, n: Int) = \"comp\" }; fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().f()\n",
+      "calls": "imported",
+      "html": false
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class Base { fun show(h: String) = \"base\" }\nclass A : Base() { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; inner class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B().f()\n",
+      "calls": "base",
+      "html": false
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nsealed class S { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; class X : S() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = S.X().f()\n",
+      "calls": "comp",
+      "html": true,
+      "missed": [
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\ninterface I { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = I.B().f()\n",
+      "calls": "comp",
+      "html": true,
+      "missed": [
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; fun f() = listOf(1).map { /*@*/show(\"<b>x</b>\") }.first() }\nfun run(): String = A().f()\n",
+      "calls": "comp",
+      "html": true,
+      "missed": [
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; val v = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().v\n",
+      "calls": "comp",
+      "html": true,
+      "missed": [
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { companion object Factory { fun show(@Language(\"HTML\") h: String) = \"comp\" }; fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().f()\n",
+      "calls": "comp",
+      "html": true,
+      "missed": [
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { private companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().f()\n",
+      "calls": "comp",
+      "html": true,
+      "missed": [
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nenum class E { X, Y; companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = E.X.f()\n",
+      "calls": "comp",
+      "html": true,
+      "missed": [
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; class B { fun show(h: String) = \"b\"; fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "b",
+      "html": false
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; object O { fun show(h: String) = \"o\"; fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.O.f()\n",
+      "calls": "o",
+      "html": false
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; class B : A() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "comp",
+      "html": true,
+      "missed": [
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { companion object { fun show(@Language(\"HTML\") vararg h: String) = \"comp\" }; fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().f()\n",
+      "calls": "comp",
+      "html": true,
+      "missed": [
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { companion object { fun show(@Language(\"HTML\") h: String, n: Int = 0) = \"comp\" }; fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().f()\n",
+      "calls": "comp",
+      "html": true,
+      "missed": [
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A : java.util.ArrayList<String>() { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().f()\n",
+      "calls": "comp",
+      "html": true,
+      "missed": [
+        "html"
+      ]
+    },
+    {
+      "source": "import other.show\nclass A { companion object { fun show(@Language(\"HTML\") h: Int) = \"comp\" }; fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().f()\n",
+      "calls": "imported",
+      "html": false
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass Other { fun show(h: String) = \"other\" }\nclass A { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; fun f() = Other().run { /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().f()\n",
+      "calls": "other",
+      "html": false
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A {\n    fun f() = /*@*/show(\"<b>x</b>\")\n\n    companion object {\n        fun show(@Language(\"HTML\") h: String) = \"comp\"\n    }\n}\nfun run(): String = A().f()\n",
+      "calls": "comp",
+      "html": true,
+      "missed": [
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class Base { open fun show(h: String) = \"base\" }\nclass A : Base() { override fun show(h: String) = \"over\"; companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().f()\n",
+      "calls": "over",
+      "html": false
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = A().run(fun A.(): String = /*@*/show(\"<b>x</b>\")) } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = A().run(fun A.(): String { return /*@*/show(\"<b>x</b>\") }) } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun <T : A> T.e() = /*@*/show(\"<b>x</b>\"); fun f() = A().e() } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = with(A()) { /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; private companion object { fun g() = /*@*/show(\"<b>x</b>\") }; fun f() = g() }\nfun run(): String = A().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A {\n    fun show(@Language(\"HTML\") h: String) = \"member\"\n    companion\n    object {\n        fun g() = /*@*/show(\"<b>x</b>\")\n    }\n}\nfun run(): String = A.g()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; abstract class B { fun f() = /*@*/show(\"<b>x</b>\") }; class D : B() }\nfun run(): String = A.D().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; open class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; sealed class B { fun f() = /*@*/show(\"<b>x</b>\"); class X : B() } }\nfun run(): String = A.B.X().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; private class B { fun f() = /*@*/show(\"<b>x</b>\") }; fun g() = B().f() }\nfun run(): String = A().g()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; enum class E(val s: String) { X(\"x\") { override fun f() = /*@*/show(\"<b>x</b>\") }; abstract fun f(): String } }\nfun run(): String = A.E.X.f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; enum class E(val s: String) { X(\"x\"); fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.E.X.f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    class B\n        @Deprecated(\"d\") constructor(\n            val x: Int,\n        ) : A() {\n        fun f() = /*@*/show(\"<b>x</b>\")\n    }\n}\nfun run(): String = A.B(1).f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B(val s: String = \"a:b\") { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B(val c: Char = ':') { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B(@field:JvmField val x: Int = 0) { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; @Suppress(\"a:b\") class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nsealed class S { fun show(@Language(\"HTML\") h: String) = \"member\"\n    object X\n        : S() { fun f() = /*@*/show(\"<b>x</b>\") }\n}\nfun run(): String = S.X.f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B : A() { class C { fun f() = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B.C().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { inner class C : A() { fun f() = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B().C().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B : A() { companion object { fun f() = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B.f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { class B { fun show(@Language(\"HTML\") h: String) = \"member\"; companion object { fun f() = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B.f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A<T> { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A<T> { fun show(@Language(\"HTML\") h: String) = \"member\"; inner class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A<Int>().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\ninterface I { fun show(@Language(\"HTML\") h: String) = \"member\"; @JvmInline value class V(val x: Int) : I { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = I.V(1).f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nsealed interface S { fun show(@Language(\"HTML\") h: String) = \"member\"; data class D(val x: Int) : S { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = S.D(1).f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B : Any() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class NotFound(m: String) : RuntimeException(m) { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.NotFound(\"m\").f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { val p get() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().p\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nobject Routes { fun show(@Language(\"HTML\") h: String) = \"member\"; class Handler { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = Routes.Handler().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; object O { object P { fun f() = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.O.P.f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nobject O { class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = O.A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nobject O { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { companion object { fun f() = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = O.B.f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f(): String { fun g() = /*@*/show(\"<b>x</b>\")\n        return g() } } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; companion object { fun A.e() = /*@*/show(\"<b>x</b>\") }; fun f() = e() }\nfun run(): String = A().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B constructor(val x: Int) { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B(1).f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B internal constructor() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B(val g: (Int) -> Int = { x: Int -> x }) { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B<out T : Any>(val t: T) : A() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B(1).f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B<T>(val t: T) where T : CharSequence, T : Comparable<T> { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B(\"s\").f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass Page { fun show(@Language(\"HTML\") h: String) = \"member\"\n    data class Model(val title: String) {\n        fun render() = /*@*/show(\"<b>x</b>\")\n    }\n}\nfun run(): String = Page.Model(\"t\").render()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nsealed class R { fun show(@Language(\"HTML\") h: String) = \"member\"; data class Ok(val v: String) : R() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = R.Ok(\"v\").f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = buildString { append(/*@*/show(\"<b>x</b>\")) } } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { private val g = { /*@*/show(\"<b>x</b>\") }; fun f() = g() } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = A().let { a -> a.run { /*@*/show(\"<b>x</b>\") } } } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; companion object : A() { class C { fun f() = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.Companion.C().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { context(a: A) fun e() = /*@*/show(\"<b>x</b>\"); fun f() = with(A()) { e() } } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { class C { } }\n    fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "import other.show\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = A().run(fun A.(): String = /*@*/show(\"<b>x</b>\")) } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "import other.show\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun <T : A> T.e() = /*@*/show(\"<b>x</b>\"); fun f() = A().e() } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun A.B.g() = \"g\"\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    class B {\n        fun f(): String {\n            val x = 1\n            return when (x) {\n                1 -> /*@*/show(\"<b>x</b>\")\n                else -> \"\"\n            }\n        }\n    }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nabstract class A { fun show(@Language(\"HTML\") h: String) = \"member\"; abstract fun f(): String; class Impl : A() { override fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.Impl().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "import other.show\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = run { /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B().f()\n",
+      "calls": "imported",
+      "html": false,
+      "missed": [
+        "file",
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; companion object { fun String.e() = /*@*/show(\"<b>x</b>\") }; fun f() = \"s\".e() }\nfun run(): String = A().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; data class D(val x: Int) { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.D(1).f()\n",
+      "calls": "comp",
+      "html": true,
+      "missed": [
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; protected open inner class B { fun f() = /*@*/show(\"<b>x</b>\") }; fun g() = B().f() }\nfun run(): String = A().g()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; inner class B<T>(val t: T) { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B(1).f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; companion object { private val o = object : A() { fun g() = /*@*/show(\"<b>x</b>\") }; fun f() = o.g() } }\nfun run(): String = A.f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; companion object { private val o = object { fun g() = /*@*/show(\"<b>x</b>\") }; fun f() = o.g() } }\nfun run(): String = A.f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class P { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" } }\nclass K : P() { fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = K().f()\n",
+      "calls": "comp",
+      "html": true,
+      "missed": [
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\ninterface I { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" } }\nclass K : I { fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = K().f()\n",
+      "calls": "top",
+      "html": false
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { val v: String; constructor(x: Int) { v = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B(1).v\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; val inner = 0\n    class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class Base { open fun show(h: String) = \"base\" }\nclass A : Base() { override fun show(@Language(\"HTML\") h: String) = \"member\"; fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(h: String) = \"member\"; companion object { fun show(@Language(\"HTML\") h: String, n: Int) = \"comp\" }; fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().f()\n",
+      "calls": "member",
+      "html": false
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass Routes { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }\n    fun install() = listOf(\"a\").joinToString { /*@*/show(\"<b>x</b>\") } }\nfun run(): String = Routes().install()\n",
+      "calls": "comp",
+      "html": true,
+      "missed": [
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; fun f() = /*@*/show(\"<b>x</b>\") }\nclass Z { fun show(h: String) = \"z\" }\nfun run(): String = A().f()\n",
+      "calls": "comp",
+      "html": true,
+      "missed": [
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; enum class E { X; fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.E.X.f()\n",
+      "calls": "comp",
+      "html": true,
+      "missed": [
+        "html"
+      ]
+    },
+    {
+      "source": "import other.show\nopen class Base { fun show(h: String) = \"base\" }\nclass A : Base() { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().f()\n",
+      "calls": "base",
+      "html": false,
+      "missed": [
+        "file"
+      ]
+    },
+    {
+      "source": "import other.show\nclass A { companion object { fun show(@Language(\"HTML\") h: String) = \"comp\" }; fun f() = /*@*/show(\"<b>x</b>\") }\nfun run(): String = A().f()\n",
+      "calls": "comp",
+      "html": true,
+      "missed": [
+        "file",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nenum class E { X; fun show(@Language(\"HTML\") h: String) = \"member\"; companion object { fun g() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = E.g()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { class B { fun show(@Language(\"HTML\") h: String) = \"member\"; object O { fun f() = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B.O.f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { inline fun <reified T : A> T.e() = /*@*/show(\"<b>x</b>\"); fun f() = A().e() } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; object O { val v = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.O.v\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; data class D(val x: Int) { override fun toString() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.D(1).toString()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { private val o = object\n        : A() { fun g() = /*@*/show(\"<b>x</b>\") }\n    fun f() = o.g() } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f(): String { val g: A.() -> String = { /*@*/show(\"<b>x</b>\") }; return A().g() } } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    class B<T>(val t: T)\n        where T : Any {\n        fun f() = /*@*/show(\"<b>x</b>\")\n    }\n}\nfun run(): String = A.B(1).f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; inner @Suppress(\"x\") class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    inner\n    class B { fun f() = /*@*/show(\"<b>x</b>\") }\n}\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    inner // c\n    class B { fun f() = /*@*/show(\"<b>x</b>\") }\n}\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; open inner class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; inner open class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; inner class B { inner class C { fun f() = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A().B().C().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; inner class B<T> where T : Any { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B<Int>().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; internal inner class B(val x: Int = 1) { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    @Suppress(\"a\")\n    inner\n    class B {\n        fun f() = /*@*/show(\"<b>x</b>\")\n    }\n}\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; inner abstract class B { fun f() = /*@*/show(\"<b>x</b>\") }; inner class D : B() }\nfun run(): String = A().D().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    companion object\n        : A()\n    class B { fun f() = /*@*/show(\"<b>x</b>\") }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    companion object\n        : A() {\n    }\n    class B { fun f() = /*@*/show(\"<b>x</b>\") }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    companion object Factory\n        : A()\n    class B { fun f() = /*@*/show(\"<b>x</b>\") }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    companion object // the base\n        : A()\n    class B { fun f() = /*@*/show(\"<b>x</b>\") }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    companion object :\n        A()\n    class B { fun f() = /*@*/show(\"<b>x</b>\") }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    class B { fun f() = /*@*/show(\"<b>x</b>\") }\n    companion object\n        : A()\n}\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    class B {\n        class C { fun f() = /*@*/show(\"<b>x</b>\") }\n        companion object\n            : A()\n    }\n}\nfun run(): String = A.B.C().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { companion object : A() // c\n    class C { fun f() = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B.C().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\ninterface I { fun show(@Language(\"HTML\") h: String) = \"iface\" }\nclass A {\n    companion object\n        : I\n    class B { fun f() = /*@*/show(\"<b>x</b>\") }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "iface",
+      "html": true,
+      "missed": [
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A<X, Y> { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { val A<Int, String>.p: String get() = /*@*/show(\"<b>x</b>\"); fun f() = A<Int, String>().p } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A<X> { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { val A<List<Map<String, Int>>>.p: String get() = /*@*/show(\"<b>x</b>\"); fun f() = A<List<Map<String, Int>>>().p } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { val (A).p: String get() = /*@*/show(\"<b>x</b>\"); fun f() = A().p } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\n@Target(AnnotationTarget.TYPE) annotation class Ty\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { val @Ty A.p: String get() = /*@*/show(\"<b>x</b>\"); fun f() = A().p } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    class B {\n        val\n            A.p: String\n            get() = /*@*/show(\"<b>x</b>\")\n        fun f() = A().p\n    }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { val /* r */ A.p: String get() = /*@*/show(\"<b>x</b>\"); fun f() = A().p } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { var A.p: String get() = /*@*/show(\"<b>x</b>\")\n        set(v) {}\n        fun f() = A().p } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\ntypealias AA = A\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { private val AA.p get() = /*@*/show(\"<b>x</b>\"); fun f() = A().p } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { val A . p: String get() = /*@*/show(\"<b>x</b>\"); fun f() = A().p } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    object O {\n        val A.p: String\n            get() {\n                return /*@*/show(\"<b>x</b>\")\n            }\n        fun f() = A().p\n    }\n}\nfun run(): String = A.O.f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A<X, Y> { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun A<Int, String>.g() = /*@*/show(\"<b>x</b>\"); fun f() = A<Int, String>().g() } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun (A).g() = /*@*/show(\"<b>x</b>\"); fun f() = A().g() } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\n@Target(AnnotationTarget.TYPE) annotation class Ty\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun @Ty A.g() = /*@*/show(\"<b>x</b>\"); fun f() = A().g() } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun A .g() = /*@*/show(\"<b>x</b>\"); fun f() = A().g() } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    class B {\n        fun A\n            .g() = /*@*/show(\"<b>x</b>\")\n        fun f() = A().g()\n    }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    class B {\n        fun A.g() =\n            /*@*/show(\"<b>x</b>\")\n        fun f() = A().g()\n    }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    class B {\n        fun A.g(c: Boolean) =\n            if (c) \"\"\n            else /*@*/show(\"<b>x</b>\")\n        fun f() = A().g(false)\n    }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    class B {\n        fun A.g() = \"\" +\n            /*@*/show(\"<b>x</b>\")\n        fun f() = A().g()\n    }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun A.g(x: () -> Int = { 1 }) = /*@*/show(\"<b>x</b>\"); fun f() = A().g() } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun <T> T.g() where T : A = /*@*/show(\"<b>x</b>\"); fun f() = A().g() } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun A./* c */g() = /*@*/show(\"<b>x</b>\"); fun f() = A().g() } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun A?.g() = if (this != null) /*@*/show(\"<b>x</b>\") else \"\"; fun f() = A().g() } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    class B {\n        fun A.g()\n            = /*@*/show(\"<b>x</b>\")\n        fun f() = A().g()\n    }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A<X, Y> { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { val g = fun A<Int, String>.(): String = /*@*/show(\"<b>x</b>\"); fun f() = A<Int, String>().g() } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    class B {\n        fun A.g(): String = when {\n            true -> /*@*/show(\"<b>x</b>\")\n            else -> \"\"\n        }\n        fun f() = A().g()\n    }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\ntypealias AA = A\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun AA.g() = /*@*/show(\"<b>x</b>\"); fun f() = A().g() } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    val k = A::class\n    val v = listOf(1).map { /*@*/show(\"<b>x</b>\") }.first()\n}\nfun run(): String = A().v\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    val k = A::class\n    inner class B { fun f() = /*@*/show(\"<b>x</b>\") }\n}\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { val c = A::class; fun f() = with(A()) { /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; fun k() = A::class.simpleName; fun f() = run { /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; val o: Any = object {}; inner class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; var r = \"\"; init { class L { fun f() = /*@*/show(\"<b>x</b>\") }; r = L().f() } }\nfun run(): String = A().r\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; val r: String get() { class L { fun f() = /*@*/show(\"<b>x</b>\") }; return L().f() } }\nfun run(): String = A().r\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; val r: String; constructor() { class L { fun f() = /*@*/show(\"<b>x</b>\") }; r = L().f() } }\nfun run(): String = A().r\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; val r = run { class L { fun f() = /*@*/show(\"<b>x</b>\") }; L().f() } }\nfun run(): String = A().r\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; val r = object : Any() { override fun toString() = /*@*/show(\"<b>x</b>\") }.toString() }\nfun run(): String = A().r\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = A().run { object { fun g() = /*@*/show(\"<b>x</b>\") }.g() } } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; interface I { fun f() = /*@*/show(\"<b>x</b>\") }; class Impl : I }\nfun run(): String = A.Impl().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; object O { class C { fun f() = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.O.C().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; fun interface F { fun g(): String; fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.F { \"x\" }.f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; data object O { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.O.f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { inner class C { inner class D { fun f() = /*@*/show(\"<b>x</b>\") } } } }\nfun run(): String = A.B().C().D().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = A().run { C().g() }; class C { fun g() = /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    class B /* : A() */ {\n        fun f() = /*@*/show(\"<b>x</b>\")\n    }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B(val s: String = \"{\") { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B(val x: Int = if (1 < 2) 1 else 0) { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B<T : (Int) -> Unit>(val t: T) { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B({ _: Int -> }).f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; sealed interface S { fun f() = /*@*/show(\"<b>x</b>\") }; class X : S }\nfun run(): String = A.X().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(@Language(\"HTML\") h: String, n: Int) = \"top2\"\nfun show(h: String) = \"top\"\nclass A { fun show(h: String) = \"member\"; class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function"
+      ]
+    },
+    {
+      "source": "class Z\nfun Z.show(@Language(\"HTML\") h: String) = \"zext\"\nfun show(h: String) = \"top\"\nclass A { fun show(h: String) = \"member\"; class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function"
+      ]
+    },
+    {
+      "source": "fun g(): String {\n    fun show(@Language(\"HTML\") h: String) = \"loc\"\n    return show(\"\")\n}\nfun show(h: String) = \"top\"\nclass A { fun show(h: String) = \"member\"; class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false
+    },
+    {
+      "source": "class Z\nfun Z.show(h: String) = \"zext\"\nfun show(@Language(\"HTML\") h: String) = \"tophtml\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "tophtml",
+      "html": true,
+      "missed": [
+        "function"
+      ]
+    },
+    {
+      "source": "import other.show\nfun show(@Language(\"HTML\") h: String, n: Int) = \"top2\"\nclass A { fun show(h: String) = \"member\"; class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "imported",
+      "html": false,
+      "missed": [
+        "file",
+        "function"
+      ]
+    },
+    {
+      "source": "import other.show\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f(show: (String) -> String) = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f { \"param\" }\n",
+      "calls": "param",
+      "html": false,
+      "missed": [
+        "html"
+      ]
+    },
+    {
+      "source": "import other.show\nclass A { fun show(h: String) = \"member\"; class B { fun f(): String { val show = { h: String -> \"lval\" }; return /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B().f()\n",
+      "calls": "lval",
+      "html": false
+    },
+    {
+      "source": "import other.show\nclass Z\nfun Z.show(h: String) = \"zext\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "imported",
+      "html": false,
+      "missed": [
+        "file",
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun show(h: Int) = \"b\"; fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; inner class B { fun show(h: Int) = \"b\"; fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A().B().f()\n",
+      "calls": "member",
+      "html": true,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class Base { fun show(@Language(\"HTML\") h: String) = \"base\" }\nclass A { fun show(h: Int) = \"m\"; class B : Base() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "base",
+      "html": true,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String, n: Int) = \"member\"; class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "top",
+      "html": false,
+      "missed": [
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { class C : A() { inner class D { fun f() = /*@*/show(\"<b>x</b>\") } } } }\nfun run(): String = A.B.C().D().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { inner class C { fun f() = with(A()) { /*@*/show(\"<b>x</b>\") } } } }\nfun run(): String = A.B().C().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { inner class C { fun A.g() = /*@*/show(\"<b>x</b>\"); fun f() = A().g() } } }\nfun run(): String = A.B().C().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = A().run { listOf(1).map { /*@*/show(\"<b>x</b>\") }.first() } } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { val g: A.() -> String get() = { /*@*/show(\"<b>x</b>\") }; fun f() = A().g() } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = A().run lbl@{ /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = A().run<A, String> { /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = with(A(), { /*@*/show(\"<b>x</b>\") }) } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = A().run(block = { /*@*/show(\"<b>x</b>\") }) } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f(): String { if (true) { return A().run { /*@*/show(\"<b>x</b>\") } }; return \"\" } } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; companion object { fun g() = A().run { /*@*/show(\"<b>x</b>\") } } }\nfun run(): String = A.g()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    class B // nested\n        : A() {\n        fun f() = /*@*/show(\"<b>x</b>\")\n    }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    @Suppress(\"x\")\n    class B(\n        val x: Int = 0, // c\n    ) : A() { fun f() = /*@*/show(\"<b>x</b>\") }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B(val m: Map<String, Int> = mapOf(\"a\" to 1)) : A() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B(val g: (Int) -> Int = { it }) : A() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A<T> { fun show(@Language(\"HTML\") h: String) = \"member\"; class B<T : Comparable<T>> : A<T>() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B<Int>().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B(val x: Int = if (1 < 2) 1 else 0) : A() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B(val x: Boolean = 2 > 1) : A() { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\ninterface I { fun g() = \"g\" }\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B(i: I) : A(), I by i { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B(object : I {}).f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    class B\n        : /* base */ A() {\n        fun f() = /*@*/show(\"<b>x</b>\")\n    }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    class B(\n        val s: String = \"):{\",\n    ) : A() { fun f() = /*@*/show(\"<b>x</b>\") }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A<X> { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun A<*>.g() = /*@*/show(\"<b>x</b>\"); fun f() = A<Int>().g() } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A<X> { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun A<in Int>.g() = /*@*/show(\"<b>x</b>\"); fun f() = A<Int>().g() } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A<X, Y> { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun A<Int,String>.g() = /*@*/show(\"<b>x</b>\"); fun f() = A<Int, String>().g() } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A<X, Y> { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun A<Int, String>.g(): String {\n            return /*@*/show(\"<b>x</b>\")\n        }\n        fun f() = A<Int, String>().g() } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A<X> { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { val A<in Int>.p: String get() = /*@*/show(\"<b>x</b>\"); fun f() = A<Int>().p } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    companion\n    object\n        : A()\n    class B { fun f() = /*@*/show(\"<b>x</b>\") }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    companion object\n        : A() { fun g() = 1 }\n    class B { fun f() = /*@*/show(\"<b>x</b>\") }\n}\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nopen class A { fun show(@Language(\"HTML\") h: String) = \"member\"\n    companion object\n        : A()\n    class B { class C { fun f() = /*@*/show(\"<b>x</b>\") } }\n}\nfun run(): String = A.B.C().f()\n",
+      "calls": "member",
+      "html": true
+    },
+    {
+      "source": "fun show(h: String, n: Int) = \"top2\"\nfun show(@Language(\"HTML\") h: String) = \"tophtml\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "tophtml",
+      "html": true,
+      "missed": [
+        "function"
+      ]
+    },
+    {
+      "source": "import other.show\nfun show(h: String, n: Int) = \"top2\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.B().f()\n",
+      "calls": "imported",
+      "html": false,
+      "missed": [
+        "file",
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "import other.show\nclass Z\nfun Z.show(h: String) = \"zext\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; object O { fun f() = /*@*/show(\"<b>x</b>\") } }\nfun run(): String = A.O.f()\n",
+      "calls": "imported",
+      "html": false,
+      "missed": [
+        "file",
+        "function",
+        "html"
+      ]
+    },
+    {
+      "source": "fun show(h: String) = \"top\"\nclass A { fun show(@Language(\"HTML\") h: String) = \"member\"; class B { fun f() = A().apply {\n        }.let { a -> with(a) { /*@*/show(\"<b>x</b>\") } } } }\nfun run(): String = A.B().f()\n",
+      "calls": "member",
+      "html": true
+    }
+  ]
+}

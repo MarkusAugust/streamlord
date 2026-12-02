@@ -18,7 +18,8 @@ kotlin.compilerOptions.optIn.add("io.github.markusaugust.streamlord.core.Interna
  * and after each as Kotlin, which the test source set compiles against core. A fix that leaves code
  * the compiler refuses fails the build there, with the case named in the file. Each value of
  * nullable-values.json is written as a function the compiler types, so the test can ask whether it
- * may be null.
+ * may be null. Each call of call-resolution.json is a file of its own, run, so the test can ask which
+ * function Kotlin calls.
  */
 val cases = rootProject.layout.projectDirectory.dir("editors/vscode/test/fixtures/cases")
 val probes = layout.buildDirectory.dir("generated/probes")
@@ -29,7 +30,12 @@ val generateProbes =
         classpath = generator.runtimeClasspath
         mainClass.set("io.github.markusaugust.streamlord.probes.GenerateKt")
         inputs
-            .files(cases.file("rewrite-probes.json"), cases.file("value-matrix.json"), cases.file("nullable-values.json"))
+            .files(
+                cases.file("rewrite-probes.json"),
+                cases.file("value-matrix.json"),
+                cases.file("nullable-values.json"),
+                cases.file("call-resolution.json"),
+            )
             .withPathSensitivity(PathSensitivity.RELATIVE)
         outputs.dir(probes)
         args(cases.asFile.path, probes.get().asFile.path)
