@@ -78,6 +78,17 @@ class ValueStructureTest {
     }
 
     @Test
+    fun `a when's subject is in sight in its branches alone, not after the when`() {
+        val shadowed = "    when (val x = a) {\n        else -> println(x)\n    }\n"
+        val inBlock = "fun f(a: String): String {\n    val x = \"<b>A</b>\"\n$shadowed    return \"<p>\${x}</p>\"\n}"
+        assertEquals(emptyList(), told(inBlock))
+        val inClass =
+            "class C(a: String) {\n    val x = \"<b>A</b>\"\n    val y = when (val x = a) {\n        else -> x\n    }\n" +
+                "    fun page() = \"<p>\${x}</p>\"\n}"
+        assertEquals(emptyList(), told(inClass))
+    }
+
+    @Test
     fun `a function is markup only when every function of its name is read and is`() {
         val use = "\nfun f(q: String) = \"<p>\${row(q)}</p>\""
         assertEquals(

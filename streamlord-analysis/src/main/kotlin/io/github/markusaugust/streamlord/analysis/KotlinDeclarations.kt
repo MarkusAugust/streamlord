@@ -2550,6 +2550,7 @@ private fun declarations(
                     // In sight through the block, to the end of the file where it is still being typed.
                     caught.end = Int.MAX_VALUE
                     g.ends += caught
+                    whenBlock(f, g)
                 } else if (p != null && p.state == "after" && f.kind != "for") {
                     // A lambda in a loop's own brackets is no body of it.
                     // The body of the function or the loop whose parameters just closed.
@@ -2645,6 +2646,8 @@ private fun declarations(
                     outer.caught = add(name, Declaration(g.open + 1, g.open, type).also { it.end = i + 1 })
                 }
             }
+            // `when (val x = ...)`: the subject is in sight through the branches, as a catch's variable is.
+            if (c == ')') whenSubject(src, g, outer, names)
             i++
             continue
         }
@@ -2812,6 +2815,39 @@ internal fun declarationOf(
 ): Declaration? {
     val list = fileFacts(src).names[name] ?: return null
     return nearestDeclaration(list, at)
+}
+
+/** Where [g] opens after the brackets of a `when` [f] reads, which hand it their subject: the block is the `when`'s. */
+private fun whenBlock(
+    f: ScopeFrame,
+    g: ScopeFrame,
+) {
+    if (!f.whenBlock) return
+    f.whenBlock = false
+    g.kind = "when"
+}
+
+/**
+ * Where the brackets [g] close in [outer]: those of a `when` that declare its subject, `when (val x = ...)`, hand the `val` as
+ * [names] holds it to the block after them, as a catch's do its variable.
+ */
+private fun whenSubject(
+    src: String,
+    g: ScopeFrame,
+    outer: ScopeFrame,
+    names: Map<String, List<Declaration>>,
+) {
+    if (!outer.whenBlock) return
+    val at = pastWhiteSpace(src, g.open + 1)
+    if (!src.startsWith("val", at) || isWordPart(src.getOrNull(at + 3))) return
+    val nameAt = pastWhiteSpace(src, at + 3)
+    var end = nameAt
+    while (isWordPart(src.getOrNull(end))) end++
+    // The block, not the frame around the `when`, ends it.
+    val subject = names[src.substring(nameAt, end)]?.lastOrNull { it.at == nameAt } ?: return
+    outer.ends.remove(subject)
+    subject.end = g.closeAt
+    outer.caught = subject
 }
 
 /** For the parameters [g] of a function on a receiver, what `this` is in it, which the text does not show, noted in [receivers]. */

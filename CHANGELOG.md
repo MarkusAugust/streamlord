@@ -8,6 +8,10 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis
 
+- A `val` declared as the subject of a `when`, `when (val x = ...) { ... }`, is in sight in the
+  branches and ends with them, as in Kotlin. It was taken to be in sight to the end of the block
+  or file around the `when`, so a name read after the `when` could be taken for it. Eleven such
+  readings in Streamlord's own code, measured against Kotlin's parser, are now right.
 - A Kotlin file of over 4 Mi characters is no longer lexed again for each `interpolate` call in it
   when the whole file is checked or coloured, a cost that grew with the square of the file. Its
   lexing is kept while the file is read and let go after (#419).
