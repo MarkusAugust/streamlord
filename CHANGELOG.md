@@ -8,6 +8,11 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis
 
+- A literal handed to one of the file's functions is read by the parameter Kotlin gives it, so a
+  mark of `@Language("HTML")` reaches the literals the Kotlin plugin's does: an argument after a
+  named one takes its own place, those from a `vararg` on are the vararg's, all of them where the
+  vararg is marked, and a comma between type arguments, `mapOf<String, Int>()`, separates no
+  arguments. A constructor's arguments are still not read (#424, #347).
 - A `val` declared as the subject of a `when`, `when (val x = ...) { ... }`, is in sight in the
   branches and ends with them, as in Kotlin. It was taken to be in sight to the end of the block
   or file around the `when`, so a name read after the `when` could be taken for it. Eleven such

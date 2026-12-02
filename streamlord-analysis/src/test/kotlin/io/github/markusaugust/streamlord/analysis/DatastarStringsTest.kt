@@ -216,4 +216,21 @@ class DatastarStringsTest {
         assertEquals(emptyList(), other.valueTokens("anything"))
         assertEquals(null, other.prose("anything"))
     }
+
+    @Test
+    fun `an argument is markup by the parameter Kotlin gives it, after a named one, from a vararg on and past type arguments`() {
+        val decls =
+            "import org.intellij.lang.annotations.Language\n" +
+                "fun named(@Language(\"HTML\") cell: String, note: String = \"\") = cell + note\n" +
+                "fun va(vararg rest: String, @Language(\"HTML\") tail: String = \"\") = tail\n" +
+                "fun all(@Language(\"HTML\") vararg parts: String) = parts.size\n" +
+                "fun t(m: Map<String, Int>, text: String, @Language(\"HTML\") html: String = \"\") = text + html\n"
+
+        fun html(call: String) = roles(decls + "val a = $call").any { it == ("Html" to "Hi <b>x</b>") }
+        assertEquals(false, html("named(cell = \"c\", \"Hi <b>x</b>\")"))
+        assertEquals(false, html("va(\"a\", \"Hi <b>x</b>\")"))
+        assertEquals(true, html("all(\"a\", \"Hi <b>x</b>\")"))
+        assertEquals(false, html("t(mapOf<String, Int>(), \"Hi <b>x</b>\")"))
+        assertEquals(true, html("t(mapOf<String, Int>(), \"t\", \"Hi <b>x</b>\")"))
+    }
 }

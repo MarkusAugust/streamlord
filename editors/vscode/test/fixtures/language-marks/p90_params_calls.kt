@@ -9,7 +9,7 @@ fun p90use(sse: P90Sse, n: Int) {
     p90html("Q119 <p>$n</p>")
     p90two("P900 first", "P901 <b>second</b>")
     p90two(b = "P902 <i>named</i>", a = "P903 a")
-    p90vararg("P904 <a>", "P905 </a>") // missed: #347
+    p90vararg("P904 <a>", "P905 </a>")
     sse.patchElements("P906 <div id=\"c\">$n</div>") // missed: #347
     sse.patchElements(
         """

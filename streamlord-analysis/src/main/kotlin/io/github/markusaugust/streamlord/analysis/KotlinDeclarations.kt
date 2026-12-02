@@ -132,7 +132,11 @@ internal class FileFacts(
                 candidates.filter { f -> f.owner?.let { site.nameStart in it } == true }.minByOrNull { it.owner!!.last - it.owner.first }
                     ?: candidates.firstOrNull { it.owner == null }
                     ?: continue
-            site.positional.forEachIndexed { k, a -> if (k in meant.html) a.string?.let { out += it.start } }
+            // An argument without a name stands at its parameter's place, those after a named one too, which Kotlin lets stand
+            // only at its own; from a `vararg` on, each is the vararg's.
+            site.args.forEachIndexed { k, a ->
+                if (a.named == null && (if (meant.vararg in 0..k) meant.vararg else k) in meant.html) a.string?.let { out += it.start }
+            }
             for (a in site.args) if (a.named != null && a.named in meant.html) a.string?.let { out += it.start }
         }
         out
@@ -499,6 +503,8 @@ internal class FileFacts(
  */
 internal class FunctionDeclaration(
     val owner: IntRange?,
+    /** Which of its parameters is a `vararg`, or -1: an unnamed argument from it on is the vararg's. */
+    val vararg: Int,
     val html: Set<Any>,
     val open: Int,
     val local: Boolean,
@@ -1218,6 +1224,9 @@ private class ScopeFrame(
     /** For a function's parameters: whether the function is declared inside another. */
     var local = false
 
+    /** For a function's parameters: which of them is a `vararg`, or -1. */
+    var vararg = -1
+
     /** For a function's parameters: whether it is declared on a receiver, `fun Other.g()`, which `this` is in it. */
     var receiver = false
 
@@ -1879,7 +1888,16 @@ private fun functionAt(
     val results = if (body != null && src[body.start - 1] == '{') g.returns else listOfNotNull(body)
     val values = if (type == null || html.isNotEmpty()) emptyList() else results
     return name to
-        FunctionDeclaration(owner, html, g.open, g.local, type != null && g.funModifiers and HTML != 0, type?.ifEmpty { null }, values)
+        FunctionDeclaration(
+            owner,
+            g.vararg,
+            html,
+            g.open,
+            g.local,
+            type != null && g.funModifiers and HTML != 0,
+            type?.ifEmpty { null },
+            values,
+        )
 }
 
 /**
@@ -2178,6 +2196,7 @@ private fun declarations(
             }
             val modifiers = m.groupValues[1].split(' ', '\t', '\n', '\r').fold(0) { all, word -> all or (MODIFIER_WORDS[word] ?: 0) }
             val vararg = VARARG.containsMatchIn(m.groupValues[1])
+            if (vararg && f.vararg < 0) f.vararg = k
             val type = if (vararg) null else m.groups[3]?.value
             val arguments =
                 if (vararg ||
