@@ -40,6 +40,10 @@ import kotlinx.serialization.json.jsonObject
  * The route patches one report into `#run-<id>`: what the code rendered, the frames it put on the
  * wire, or what Streamlord refused. The same report, run with the defaults, is recorded into the
  * page when the site is built, so a reader whose request does not get through still sees it.
+ *
+ * A run answers with the frames open: the reader who pressed Run asked to see what went over the
+ * wire. The recording keeps them folded where the code rendered something, so the page shows the
+ * result first.
  */
 
 /** The longest value a box takes. The page's `maxlength` says the same; a longer one is refused. */
@@ -148,8 +152,14 @@ public class Runnable<V : Any> internal constructor(
             RunInput(name, default, OPTIONS[name].orEmpty(), RANGES[name])
         }
 
-    /** The events the route sends for the reader's [given] values: the report, and on [Shows.WALL] the example's own. */
-    internal suspend fun answer(given: JsonObject?): List<DatastarEvent> {
+    /**
+     * The events the route sends for the reader's [given] values: the report, and on [Shows.WALL]
+     * the example's own. The [recorded] report is the one the page is built with.
+     */
+    internal suspend fun answer(
+        given: JsonObject?,
+        recorded: Boolean = false,
+    ): List<DatastarEvent> {
         val values = read(given) ?: return listOf(report { refused("That is not a value this example takes.") })
 
         val captured = Captured()
@@ -162,7 +172,7 @@ public class Runnable<V : Any> internal constructor(
         }
 
         val events = captured.events
-        val shown = report { output(values, events) }
+        val shown = report { output(values, events, recorded) }
         return if (shows == Shows.WALL) listOf(shown) + events else listOf(shown)
     }
 
@@ -189,6 +199,7 @@ public class Runnable<V : Any> internal constructor(
     private fun TagConsumer<*>.output(
         values: JsonObject,
         events: List<DatastarEvent>,
+        recorded: Boolean,
     ) {
         val rendered = events.filterIsInstance<PatchElements>().mapNotNull { it.elements }
         when (shows) {
@@ -211,7 +222,7 @@ public class Runnable<V : Any> internal constructor(
             }
         }
         details("runnable__wire") {
-            if (shows == Shows.WIRE || shows == Shows.WALL) attributes["open"] = ""
+            if (!recorded || shows == Shows.WIRE || shows == Shows.WALL) attributes["open"] = ""
             summary { +"On the wire" }
             // The blank line that ends a frame is the protocol's, and only space on a page.
             frames(events.map { SseEncoder.encode(it).trimEnd('\n') })
@@ -310,4 +321,4 @@ public val RUNNABLES: List<Runnable<*>> =
  * What the route sends for [runnable]'s defaults: the report the page is built with, and for the
  * wall the patch the browser applies to it.
  */
-public suspend fun recordedEvents(runnable: Runnable<*>): List<DatastarEvent> = runnable.answer(null)
+public suspend fun recordedEvents(runnable: Runnable<*>): List<DatastarEvent> = runnable.answer(null, recorded = true)

@@ -22,6 +22,11 @@ import kotlin.test.assertTrue
  * or what Streamlord refused.
  */
 class RunTest {
+    private companion object {
+        const val FOLDED = "<details class=\"runnable__wire\"><summary>"
+        const val OPEN = "<details class=\"runnable__wire\" open=\"\"><summary>"
+    }
+
     private suspend fun ApplicationTestBuilder.run(
         id: String,
         signals: String,
@@ -136,13 +141,22 @@ class RunTest {
         }
 
     @Test
-    fun `where the code rendered something, the frames start folded`() =
+    fun `where the code rendered something, the recording starts with the frames folded`() {
+        val recorded = runBlocking { recordedEvents(RUNNABLES.single { it.id == "escape" }) }.first() as PatchElements
+
+        assertTrue(recorded.elements!!.contains("<details class=\"runnable__wire\"><summary>"), recorded.elements)
+    }
+
+    @Test
+    fun `a run answers with the frames open`() =
         testApplication {
             application { live() }
 
-            val report = report("escape", run("escape", "{}").bodyAsText())
-
-            assertTrue(report.contains("<details class=\"runnable__wire\"><summary>"), report)
+            for (runnable in RUNNABLES) {
+                val report = report(runnable.id, run(runnable.id, "{}").bodyAsText())
+                if (report.contains("runnable__refused")) continue
+                assertTrue(report.contains(OPEN), "${runnable.id}: $report")
+            }
         }
 
     @Test
@@ -232,14 +246,14 @@ class RunTest {
         }
 
     @Test
-    fun `the recording is what the route sends for the defaults`() =
+    fun `the recording is what the route sends for the defaults, but for the frames being open`() =
         testApplication {
             application { live() }
 
             for (runnable in RUNNABLES) {
                 val report = report(runnable.id, run(runnable.id, "{}").bodyAsText())
                 val recorded = runBlocking { recordedEvents(runnable) }.first() as PatchElements
-                assertEquals(recorded.elements, report, runnable.id)
+                assertEquals(recorded.elements!!.replace(FOLDED, OPEN), report.replace(FOLDED, OPEN), runnable.id)
             }
         }
 
