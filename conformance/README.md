@@ -196,7 +196,9 @@ The cases, the same for every adapter:
 
 The tests are `KtorCioWireTranscriptTest` and `KtorNettyWireTranscriptTest` in `streamlord-ktor`,
 which `testOldestKtor` runs on Ktor 3.0.0 as well, and `SpringMvcWireTranscriptTest` and
-`SpringWebFluxWireTranscriptTest` in `streamlord-spring`. The request set lives once, in
+`SpringWebFluxWireTranscriptTest` in `streamlord-spring`. The files hold what the newest Ktor
+answers; `KtorWireTranscriptTest` states the one line that differs on 3.0.0, a `Content-Length: 0`
+that CIO sent with a 204 until Ktor 3.6.2. The request set lives once, in
 `conformance/wire/kotlin/WireTranscripts.kt`, which both modules' tests compile. After an intended
 change, re-record and review the diff
 with the rest of it:

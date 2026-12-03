@@ -65,9 +65,19 @@ abstract class KtorWireTranscriptTest<E : ApplicationEngine, C : ApplicationEngi
         WireCases.all.map { case ->
             DynamicTest.dynamicTest(case.name) {
                 val port = (if (case.compressed) compressing else plain).second
-                WireTranscript.verify(adapter, case, port, "streamlord-ktor", "KtorWireTranscriptTest")
+                WireTranscript.verify(adapter, case, port, "streamlord-ktor", "KtorWireTranscriptTest") { approved ->
+                    if (onOldestKtor && adapter == "ktor-cio" && case.name == "response-no-content") {
+                        // CIO sent the header with a 204 until Ktor 3.6.2 (KTOR-10111).
+                        approved.replace("HTTP/1.1 204 No Content\n", "HTTP/1.1 204 No Content\nContent-Length: 0\n")
+                    } else {
+                        approved
+                    }
+                }
             }
         }
+
+    /** Set by testOldestKtor. */
+    private val onOldestKtor = System.getProperty("streamlord.ktorOldest") != null
 }
 
 /** The handlers behind the cases, the same on every adapter; the error block is the Security page's. */

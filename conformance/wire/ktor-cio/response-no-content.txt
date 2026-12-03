@@ -9,5 +9,4 @@ Accept: text/event-stream, text/html, application/json
 Datastar-Request: true
 
 HTTP/1.1 204 No Content
-Content-Length: 0
 

@@ -167,6 +167,8 @@ object WireTranscript {
         port: Int,
         module: String,
         testClass: String,
+        /** What the server under test answers where the approved one, of the newest version, says otherwise. */
+        olderAnswer: (approved: String) -> String = { it },
     ) {
         val (exchange, bodyNote) = exchange(case, port)
         val transcript =
@@ -189,7 +191,7 @@ object WireTranscript {
             return
         }
         if (!Files.exists(file)) fail("No approved transcript at $file; run ./gradlew :$module:updateTranscripts")
-        val approved = Files.readString(file)
+        val approved = olderAnswer(Files.readString(file))
         assertEquals(
             approved,
             transcript,
