@@ -28,6 +28,10 @@ All notable changes to Streamlord are recorded here. The format follows
   hint, and `interpolate-template` warns where `interpolate` would print the markup of such a
   function in the same file as text. A strict `checkProject` can fail on either.
 - A declaration in a package named by a keyword, ``com.acme.`fun` ``, is read as any other.
+- streamlord-analysis: an editor says which literals are marked as HTML in `Source.markedHtml`, and
+  what a value is marked with in `ValueAnswer.language`. A mark in the text of
+  `ValueAnswer.declaration` is no longer read. Code compiled against the constructor or `copy` of
+  either class needs to be compiled again.
 
 ### The IntelliJ plugin
 
@@ -44,6 +48,13 @@ All notable changes to Streamlord are recorded here. The format follows
   another file, Java's included. Completion, hover and colours follow, and so does renaming a signal.
   Where the plugin injects another language, for `// language=JSON`, it is not HTML. The marks the
   file's own text shows count as before, and are all that VS Code and `checkProject` read (#347).
+- `@Language("HTML")` on what gives a value is now read as Kotlin resolves it, not as the file's text
+  shows it. `unescaped-interpolation` no longer warns where the mark is written with a constant or on
+  a getter, where it is on an extension function or an operator such as `get`, used as `${cells[0]}`, or
+  where the value is used with `!!`. It now warns where the mark is on a setter alone, or on a property
+  that holds a function which is then called: neither says what the value is. `interpolate-template`
+  warns where `interpolate` would print the markup of a marked function, property or constant in
+  another file, Java's included, as text (#435).
 
 ## [0.24.0] - 2026-12-01
 

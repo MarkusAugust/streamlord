@@ -60,7 +60,8 @@ class SharedValueCasesTest : StreamlordTestCase() {
                 asked.map {
                     val answer = answers[it.start to it.end]
                     val at = answer?.declaredAt?.let { d -> file.text.substring(d).substringBefore('\n') }
-                    listOf(file.text.substring(it.start, it.end), answer?.type, answer?.constant == true, answer?.declaration, at)
+                    val text = file.text.substring(it.start, it.end)
+                    listOf(text, answer?.type, answer?.constant == true, answer?.declaration, at, answer?.language)
                 }
             val answered =
                 (case["questions"] as JsonArray).objects().map {
@@ -70,6 +71,7 @@ class SharedValueCasesTest : StreamlordTestCase() {
                         it.boolean("constant") == true,
                         it.string("declaration"),
                         it.string("declaredAt"),
+                        it.string("language"),
                     )
                 }
             if (given != answered) failed += "${case.string("name")}: expected the answers $answered but they were $given"

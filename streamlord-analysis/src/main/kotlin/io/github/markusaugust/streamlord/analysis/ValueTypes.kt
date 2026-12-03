@@ -70,6 +70,10 @@ private val MARGIN_START = regex("""^\s*\|""")
 /** The fact of what an editor answered of a value: a constant is one whatever its type, and any other value is what its type says. */
 internal fun ValueAnswer.fact(): ValueFact? = if (constant) ValueFact.CONSTANT else type?.let(::resolvedFact)
 
+/** Whether an editor found what gives the value marked as HTML. A number or a boolean is no markup, marked or not. */
+internal fun ValueAnswer?.markedHtml(): Boolean =
+    this != null && language.equals("HTML", ignoreCase = true) && !copy(constant = false).fact().scalar()
+
 /**
  * The fact of a type an editor resolved, [ValueAnswer.type]: as [ofTypeName] reads one a declaration writes, a collection
  * by its class, and [ValueFact.OTHER] for an `Html` or a `Trusted` that is not Streamlord's, of another package or of

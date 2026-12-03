@@ -1,5 +1,5 @@
 {
-  "$comment": "Kotlin files with values written into markup: the values the analysis asks an editor about, in the order it asks (see valueQuestions), each by its text with what an editor that resolves types answers of it: the type, with every class by its qualified name (null where it resolves to none), and constant where it is one; the declaration it names in another file, as the package alone where that is compiled, or declaredAt, the line of this file from the name on, where it is declared here; then the fact the analysis makes of that answer alone, before it reads how the value is written. A name asked about by itself is what a value is built on, the rows of rows.joinToString(\"\"), whose type says whether the value is markup. Of an argument of interpolate(...) the analysis takes only that its class is somebody else's, whatever the fact. After them what is shown, the text of each issue and its severity in the order of the file, with those answers (issues) and with none (unanswered), as VS Code reads the file. The file's module has Streamlord's core and DSL. The analysis reads each case with the answers (ValueQuestionsTest.kt). The IntelliJ plugin reads the same file with the Kotlin plugin's own types, and must answer and show the same (SharedValueCasesTest.kt).",
+  "$comment": "Kotlin files with values written into markup: the values the analysis asks an editor about, in the order it asks (see valueQuestions), each by its text with what an editor that resolves types answers of it: the type, with every class by its qualified name (null where it resolves to none), and constant where it is one; the declaration it names in another file, as the package alone where that is compiled, or declaredAt, the line of this file from the name on, where it is declared here; the language of the mark on what gives the value; then the fact the analysis makes of that answer alone, before it reads how the value is written. A name asked about by itself is what a value is built on, the rows of rows.joinToString(\"\"), whose type says whether the value is markup. Of an argument of interpolate(...) the analysis takes only its mark and that its class is somebody else's, whatever the fact. After them what is shown, the text of each issue and its severity in the order of the file, with those answers (issues) and with none (unanswered), as VS Code reads the file. The file's module has Streamlord's core and DSL. The analysis reads each case with the answers (ValueQuestionsTest.kt). The IntelliJ plugin reads the same file with the Kotlin plugin's own types, and must answer and show the same (SharedValueCasesTest.kt).",
   "cases": [
     {
       "name": "a string in a template is a warning, a number silent",
@@ -298,12 +298,14 @@
           "text": "${annotated()}",
           "type": "kotlin.String",
           "fact": "string",
-          "declaredAt": "annotated(): String = load()"
+          "declaredAt": "annotated(): String = load()",
+          "language": "HTML"
         },
         {
           "text": "$frag",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "language": "HTML"
         },
         {
           "text": "$h",

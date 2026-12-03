@@ -339,7 +339,23 @@ internal class Editor(
     val answer: (part: String) -> ValueAnswer?,
     /** The same editor for what is written elsewhere in the file, a `val`'s value or a function's result. */
     val elsewhere: (from: Int, to: Int) -> Editor,
-)
+) {
+    /**
+     * The same editor, of which no more is taken than the language a value is marked with, and that of an Html or a Trusted
+     * not either, which is no text: the rest is read from the text.
+     */
+    fun marksOnly(): Editor =
+        Editor(
+            { null },
+            { part ->
+                answer(part)?.let {
+                    val language = if (it.fact().isMarkup()) null else it.language
+                    it.copy(constant = false, declaration = null, declaredAt = null, language = language)
+                }
+            },
+            { from, to -> elsewhere(from, to).marksOnly() },
+        )
+}
 
 private val HTML_DSL_PACKAGE = regex("""(?:^|\n)[ \t]*package[ \t]+io\.github\.markusaugust\.streamlord\.html(?![\p{L}\p{Nd}_.])""")
 
@@ -819,7 +835,8 @@ private fun namedLambda(
 /**
  * Whether a placeholder's whole result is markup the author built, which escaping would print as tags:
  * an HTML literal, trimmed or not; a sum that holds markup, beside an HTML literal or with plain literals around it; a
- * call to `interpolate` or `Trusted`, or the text of an `Html`; a name declared `Html` or marked `@Language("HTML")`;
+ * call to `interpolate` or `Trusted`, or the text of an `Html`; a name declared `Html`; what the [editor] finds marked
+ * `@Language("HTML")`, or the text where it finds nothing;
  * kotlinx.html's `createHTML()`, `appendHTML()` and nothing else in `buildString`, or Streamlord's `elements { }`;
  * `joinToString` of markup or of a collection declared one of Html; a `val` set to markup, or a function every result of
  * which is; or an `if`, a `when` or an `?:` every one of whose results is markup.
@@ -858,9 +875,10 @@ internal fun markupValue(
         return ips.map { markupValue(src, it.text, at, depth, sdk, editor) }.all { it }
     }
     // A literal is what it says, and an editor is asked nothing of it.
-    val asked = editor.takeUnless { QUOTE_OPENING.containsMatchIn(t.trimStart()) }
+    val asked = editor.takeUnless { stringLiteral(t) != null }
     val told = asked?.fact(t)
-    if (told.isMarkup()) return true
+    val answer = asked?.answer(t)
+    if (told.isMarkup() || answer.markedHtml()) return true
     // A type that is no String is no markup, whatever the text reads the value as.
     if (told != null && told != ValueFact.STRING && told != ValueFact.NULLABLE_STRING) return false
     if (sdk.core && (coreCall(src, t, "interpolate") || coreCall(src, t, "Trusted"))) return true
@@ -879,14 +897,17 @@ internal fun markupValue(
             return true
         }
     }
+    // A mark the text shows counts only where the editor found nothing: it resolves what the text has to guess.
+    val unresolved = answer?.type == null
     // What the editor found the value to name is read where it is declared, and the file's own of that name is not.
-    val found = asked?.answer(t)?.takeIf { it.declaredAt != null || it.declaration != null }
+    val found = answer?.takeIf { it.declaredAt != null || it.declaration != null }
     if (found != null && depth < CALL_DEPTH && declaresMarkup(src, found, sdk, depth, editor)) return true
     if (KOTLIN_NAME.matchEntire(t) != null) {
         if (found != null) return false
-        if ((told == null && declaredKind(src, t, at, core = sdk.core).isMarkup()) || declarationOf(src, t, at)?.html == true) return true
+        if (told == null && declaredKind(src, t, at, core = sdk.core).isMarkup()) return true
         // `val e = elements { }`: the name stands for what it is set to.
         val d = declarationOf(src, t, at) ?: return false
+        if (unresolved && d.html) return true
         val init = d.setTo?.let { valueText(src, it) } ?: return false
         return depth < VALUE_DEPTH && markupValue(src, init.text, d.at, depth + 1, sdk, editor?.elsewhere(init.start, init.end))
     }
@@ -910,7 +931,7 @@ internal fun markupValue(
     }
     if (found == null && call.receiver == null && lambda == null && depth < CALL_DEPTH) {
         val declared = functionsNamed(src, call.name, at) ?: return false
-        if (declared.isNotEmpty()) return declared.all { functionMarkup(src, it, depth, sdk, editor) }
+        if (declared.isNotEmpty()) return declared.all { (unresolved && it.marked) || functionMarkup(src, it, depth, sdk, editor) }
     }
     val elements = call.name == "elements" && call.receiver == null && lambda != null
     if (elements) return sdk.htmlDsl != false && USES_ELEMENTS.containsMatchIn(src)
@@ -923,7 +944,7 @@ internal fun markupValue(
 /** How many calls deep a function is followed to what it returns. */
 private const val CALL_DEPTH = 3
 
-/** Whether a function is marked `@Language("HTML")`, declared to return core's `Html`, or gives markup whatever it returns. */
+/** Whether a function is declared to return core's `Html`, or gives markup whatever it returns. */
 private fun functionMarkup(
     src: String,
     f: FunctionDeclaration,
@@ -931,7 +952,6 @@ private fun functionMarkup(
     sdk: FileModules,
     editor: Editor?,
 ): Boolean {
-    if (f.marked) return true
     if (f.type != null && sdk.core && !markupTypeShadowed(src, f.type) &&
         declaredFact(coreType(src, f.type), false, true).isMarkup()
     ) {
@@ -1053,7 +1073,7 @@ internal fun declaresMarkup(
     }
 }
 
-/** Whether the function or the `val` whose name is written at [at] of [text] gives markup. */
+/** Whether the function or the `val` whose name is written at [at] of [text] gives markup, its mark apart, which the editor told of. */
 private fun namedMarkup(
     text: String,
     at: Int,
@@ -1067,7 +1087,6 @@ private fun namedMarkup(
         return functionMarkup(text, it, depth, sdk, editor)
     }
     val d = declarationOf(text, name, at) ?: return false
-    if (d.html) return true
     val init = d.setTo?.let { valueText(text, it) } ?: return false
     return markupValue(text, init.text, d.at, depth + 1, sdk, editor?.elsewhere(init.start, init.end))
 }
@@ -1288,13 +1307,14 @@ private fun heldAsMarkup(
 
 /**
  * Whether a value handed to `interpolate` is markup held as a String: `h.text`, an HTML literal,
- * `elements { }`, a `joinToString` of markup. In element text `interpolate` escapes it, so the
+ * `elements { }`, a `joinToString` of markup, what the [editor] finds marked as HTML. In element text `interpolate` escapes it, so the
  * tags are printed; an `Html` or a `Trusted` it writes as it stands.
  */
 internal fun markupHeldAsString(
     src: String,
     value: String,
     at: Int,
+    editor: Editor,
 ): Boolean {
     // A literal is text the author chose to have escaped, `"<the oath>"`, whatever it looks like.
     if (templateValues(value).all {
@@ -1304,7 +1324,7 @@ internal fun markupHeldAsString(
     ) {
         return false
     }
-    return (markupValue(src, value, at) && !heldAsMarkup(src, value, at)) || markupTextValue(src, value, at)
+    return (markupValue(src, value, at, editor = editor.marksOnly()) && !heldAsMarkup(src, value, at)) || markupTextValue(src, value, at)
 }
 
 /**
