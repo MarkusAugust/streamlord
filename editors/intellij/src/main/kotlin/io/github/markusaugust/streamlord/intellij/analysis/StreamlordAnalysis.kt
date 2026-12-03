@@ -8,7 +8,6 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectRootManager
-import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
@@ -82,9 +81,8 @@ class StreamlordAnalysis(
         resolved.issues?.takeIf { it.first === judged && it.second == foreign }?.let { return it.third }
         val read = judged.source.copy(foreign = { _, at -> at in foreign })
         // The string of a call that is somebody else's is a free one, read anew: what it asks about may not have been asked before.
-        val asked = analyzer.valueQuestions(read).filter { TextRange(it.start, it.end) !in judged.answers }
-        val answers = followed(file, read, judged.answers + ValueAnswers.of(file, asked))
-        val kept = analyzer.analyzeKotlinSites(read.copy(valueAnswer = { start, end -> answers[TextRange(start, end)] }))
+        val answers = analyzer.answered(read, known = judged.answers) { ValueAnswers.of(file, it) }
+        val kept = analyzer.analyzeKotlinSites(read.copy(valueAnswer = { start, end -> answers[start to end] }))
         resolved.issues = Triple(judged, foreign, kept)
         return kept
     }
@@ -102,7 +100,7 @@ class StreamlordAnalysis(
             Judged(
                 answers,
                 source,
-                analyzer.analyzeKotlinSites(source.copy(valueAnswer = { start, end -> answers[TextRange(start, end)] })),
+                analyzer.analyzeKotlinSites(source.copy(valueAnswer = { start, end -> answers[start to end] })),
             )
         memo.set(judged)
         return judged
@@ -270,37 +268,14 @@ class StreamlordAnalysis(
     internal val resolves = AtomicInteger()
 
     /** What is answered of the values the analysis asks about in a file; a value's type can change with any file in the project. Nothing while the IDE indexes. */
-    internal fun valueAnswers(file: KtFile): Map<TextRange, ValueAnswer> =
+    internal fun valueAnswers(file: KtFile): Map<Pair<Int, Int>, ValueAnswer> =
         CachedValuesManager.getCachedValue(file) {
             val dumb = DumbService.getInstance(project)
             val read = source(file.text, SourceLanguage.KOTLIN, file)
-            val answers = if (dumb.isDumb) emptyMap() else followed(file, read, ValueAnswers.of(file, valueQuestions(file)))
+            val answers =
+                if (dumb.isDumb) emptyMap() else analyzer.answered(read, asked = valueQuestions(file)) { ValueAnswers.of(file, it) }
             CachedValueProvider.Result.create(answers, PsiModificationTracker.getInstance(project), dumb.modificationTracker)
         }
-
-    /**
-     * [answers] with those to what they lead on to in [read]: a declaration an answer places in the file has values of
-     * its own, asked about until nothing new is, a few calls deep at most.
-     */
-    private fun followed(
-        file: KtFile,
-        read: Source,
-        answers: Map<TextRange, ValueAnswer>,
-    ): Map<TextRange, ValueAnswer> {
-        var known = answers
-        for (round in 1..FOLLOWED) {
-            if (known.values.none { it.declaredAt != null }) break
-            val so = known
-            val more =
-                analyzer.valueQuestions(read.copy(valueAnswer = { start, end -> so[TextRange(start, end)] })).filter {
-                    TextRange(it.start, it.end) !in
-                        so
-                }
-            if (more.isEmpty()) break
-            known = so + ValueAnswers.of(file, more)
-        }
-        return known
-    }
 
     /** The values of [file] the analysis asks about, found once for each reading of its text: an edit elsewhere asks nothing new. */
     private fun valueQuestions(file: KtFile): List<ValueQuestion> {
@@ -315,7 +290,7 @@ class StreamlordAnalysis(
 
     /** A first pass: the answers and the file as it was read, and the issues they gave. */
     private class Judged(
-        val answers: Map<TextRange, ValueAnswer>,
+        val answers: Map<Pair<Int, Int>, ValueAnswer>,
         val source: Source,
         val issues: List<SiteIssues>,
     )
@@ -370,9 +345,6 @@ class StreamlordAnalysis(
         }
 
     companion object {
-        /** How many times the analysis is asked what the answers given so far lead on to: as deep as it follows a call. */
-        private const val FOLLOWED = 3
-
         /** The name of a function declared: `fun dataText(`, `fun HTMLTag.dataText(`, `fun <T> T.dataText(`. */
         private val FUNCTION_NAME = Regex("""\bfun\s[^(\n]*?`?\b(\w+)`?\s*\(""")
 

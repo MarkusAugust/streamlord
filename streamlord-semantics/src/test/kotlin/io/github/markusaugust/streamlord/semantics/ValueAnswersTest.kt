@@ -50,7 +50,12 @@ class ValueAnswersTest {
                     val case = table[k]
                     val source = Source(file.text, SourceLanguage.KOTLIN, modules = Modules.known(core = true, htmlDsl = true))
                     val asked = analyzer.valueQuestions(source)
-                    val answers = analyze(file) { contextOf<KaSession>().valueAnswers(file, asked) }
+                    // In the analysis's rounds, as every host is asked: what the answers lead on to among them.
+                    val answers =
+                        analyzer.answered(
+                            source,
+                            asked = asked,
+                        ) { analyze(file) { contextOf<KaSession>().valueAnswers(file, it) } }
                     val given =
                         asked.map {
                             val answer = answers[it.start to it.end]

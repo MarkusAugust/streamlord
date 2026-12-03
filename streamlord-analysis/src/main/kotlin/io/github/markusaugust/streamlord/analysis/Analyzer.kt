@@ -252,6 +252,9 @@ private fun assignBefore(
     return end - k
 }
 
+/** How many declarations deep [Analyzer.answered] follows what an answer places in the file. */
+private const val FOLLOWED = 3
+
 /** What `\s` matches in java.util.regex. */
 private const val JAVA_SPACE = " \t\n\u000B\u000C\r"
 
@@ -481,7 +484,7 @@ public class Analyzer(
      * The values of the Kotlin file [source] the analysis asks the editor about through [Source.valueAnswer], in the order it
      * asks: an editor answers for each of these and for nothing else, by the very range it is asked by. An answer that
      * places a declaration in the file ([ValueAnswer.declaredAt]) leads on to what that declaration is set to, so an
-     * editor that gave one asks again with its answers in [source], until nothing new is listed.
+     * editor that gave one asks again with its answers in [source], until nothing new is listed: [answered] does so.
      * The file is read as [analyzeKotlinSites] reads it, and costs as much. A call [Source.foreign] names is read as that
      * reading reads it, so its string may ask what it did not ask as Streamlord's.
      */
@@ -489,6 +492,37 @@ public class Analyzer(
         val asked = LinkedHashMap<Pair<Int, Int>, ValueQuestion>()
         holding(source.text) { kotlinSites(Reading(source, settle(source), asked)) }
         return asked.values.toList()
+    }
+
+    /**
+     * Every answer the analysis wants of the Kotlin file [source], gathered from an editor that answers through [answer]: it
+     * is asked about the values of [asked] it has not answered in [known], then about what those answers lead on to
+     * ([ValueAnswer.declaredAt]), round by round until nothing new is listed, a few declarations deep at most; a value is
+     * asked about once, whether the editor answered it or not. [asked] is what [valueQuestions] lists of [source], given
+     * where the editor has it already. The answers are what [Source.valueAnswer] gives back, by the range each was asked
+     * by; an editor answers only what it can.
+     */
+    public fun answered(
+        source: Source,
+        known: Map<Pair<Int, Int>, ValueAnswer> = emptyMap(),
+        asked: List<ValueQuestion> = valueQuestions(source),
+        answer: (List<ValueQuestion>) -> Map<Pair<Int, Int>, ValueAnswer>,
+    ): Map<Pair<Int, Int>, ValueAnswer> {
+        var answers = known
+        // What was asked once is not asked again, answered or not.
+        val done = HashSet(known.keys)
+        var open = asked.filter { (it.start to it.end) !in done }
+        for (round in 0..FOLLOWED) {
+            if (open.isNotEmpty()) {
+                open.mapTo(done) { it.start to it.end }
+                answers = answers + answer(open)
+            }
+            if (round == FOLLOWED || answers.values.none { it.declaredAt != null }) break
+            val so = answers
+            open = valueQuestions(source.copy(valueAnswer = { start, end -> so[start to end] })).filter { (it.start to it.end) !in done }
+            if (open.isEmpty()) break
+        }
+        return answers
     }
 
     private fun kotlinSites(opts: Reading): List<SiteIssues> {
