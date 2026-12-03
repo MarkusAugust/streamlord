@@ -146,10 +146,13 @@ internal fun coreNameUsable(
 ): Boolean {
     if (!sdk.core) return false
     val facts = fileFacts(src)
-    if (sdk.foreign !== NOT_FOREIGN &&
-        facts.coreCalls.getOrPut(name) { findCallSites(src, setOf(name)).map { it.nameStart } }.any { sdk.foreign(name, it) }
-    ) {
-        return false
+    if (sdk.foreign !== NOT_FOREIGN) {
+        // One on a receiver is that object's own, and leaves the name to core.
+        val calls =
+            facts.coreCalls.getOrPut(name) {
+                findCallSites(src, setOf(name)).map { it.nameStart }.filter { src.getOrNull(codeBefore(src, facts.code, it)) != '.' }
+            }
+        if (calls.any { sdk.foreign(name, it) }) return false
     }
     return !facts.shadowed.getOrPut(name) { shadowedInFile(src, facts.code, facts.types, name) }
 }

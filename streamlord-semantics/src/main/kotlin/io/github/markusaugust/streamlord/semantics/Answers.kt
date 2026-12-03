@@ -1,6 +1,5 @@
 package io.github.markusaugust.streamlord.semantics
 
-import com.intellij.psi.PsiClassOwner
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiNameIdentifierOwner
@@ -8,7 +7,10 @@ import com.intellij.psi.util.PsiTreeUtil
 import io.github.markusaugust.streamlord.analysis.ValueAnswer
 import io.github.markusaugust.streamlord.analysis.ValueQuestion
 import org.jetbrains.kotlin.analysis.api.KaSession
+import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaEnumEntrySymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaNamedFunctionSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaPropertySymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolOrigin
 import org.jetbrains.kotlin.analysis.api.symbols.KaSyntheticJavaPropertySymbol
@@ -49,9 +51,16 @@ fun KaSession.valueAnswers(
             val constant = e.evaluate() != null || enumEntry(e) || enumProperty(e)
             // The analysis reads a declaration only of a value its type leaves open.
             val target = if (!constant && (type == null || type == "kotlin.String" || type == "kotlin.String?")) declared(e) else null
-            val here = target?.takeIf { it.containingFile.originalFile == file.originalFile }
+            val source = target?.psi?.takeIf { (it.containingFile as? KtFile)?.isCompiled == false } as? KtDeclaration
+            val here = source?.takeIf { it.containingFile.originalFile == file.originalFile }
+            val declaration =
+                when {
+                    here != null || target == null -> null
+                    source != null -> elsewhere(source)
+                    else -> packageOf(target)
+                }
             val name = (here as? PsiNameIdentifierOwner)?.nameIdentifier?.textRange?.startOffset
-            (q.start to q.end) to ValueAnswer(type, constant, if (here == null) target?.let(::elsewhere) else null, name)
+            (q.start to q.end) to ValueAnswer(type, constant, declaration, name)
         }
 
 /**
@@ -100,16 +109,37 @@ private fun KaSession.symbol(ref: KtNameReferenceExpression): KaSymbol? =
         .firstOrNull()
         ?.resolveToSymbol()
 
+/** The declaration [ref] names, where it names one. */
+private fun KaSession.named(ref: KtNameReferenceExpression): KaSymbol? = symbol(ref)?.let { original(it) }
+
 /**
- * The declaration [ref] names, as its source: Kotlin's, or a method of another language. A Java getter read as a property
- * is a symbol with no source of its own; the getter is its declaration. A member two supertypes both declare has none:
- * its source would be whichever supertype is written first.
+ * The declaration [symbol] is written as: a Java getter read as a property is the getter, and a member a class inherits by
+ * delegation, or from a generic class, is that of the type it comes from. One two supertypes declare is that of the one that
+ * overrides the other, and none where neither does: it would be whichever is written first.
  */
-private fun KaSession.resolved(ref: KtNameReferenceExpression): PsiElement? {
-    val named = symbol(ref) ?: return null
-    if (named.origin == KaSymbolOrigin.INTERSECTION_OVERRIDE) return null
-    return (named as? KaSyntheticJavaPropertySymbol)?.javaGetterSymbol?.psi ?: named.psi
-}
+private fun KaSession.original(symbol: KaSymbol): KaSymbol? =
+    when {
+        symbol is KaSyntheticJavaPropertySymbol -> {
+            original(symbol.javaGetterSymbol)
+        }
+
+        symbol !is KaCallableSymbol -> {
+            symbol
+        }
+
+        symbol.origin == KaSymbolOrigin.INTERSECTION_OVERRIDE -> {
+            val inherited = symbol.directlyOverriddenSymbols.toList()
+            inherited.singleOrNull { one -> inherited.all { it == one || it in one.allOverriddenSymbols } }?.let { original(it) }
+        }
+
+        symbol.origin == KaSymbolOrigin.DELEGATED || symbol.origin == KaSymbolOrigin.SUBSTITUTION_OVERRIDE -> {
+            symbol.fakeOverrideOriginal
+        }
+
+        else -> {
+            symbol
+        }
+    }
 
 /** `Tab.HOME`, or its `name`: an entry of a Kotlin enum, which K2 folds into no constant. */
 private fun KaSession.enumEntry(expr: KtExpression): Boolean {
@@ -136,7 +166,7 @@ private fun KaSession.enumEntry(expr: KtExpression): Boolean {
  */
 private fun KaSession.enumProperty(expr: KtExpression): Boolean {
     val e = KtPsiUtil.safeDeparenthesize(expr) as? KtQualifiedExpression ?: return false
-    val parameter = (e.selectorExpression as? KtNameReferenceExpression)?.let { resolved(it) } as? KtParameter ?: return false
+    val parameter = (e.selectorExpression as? KtNameReferenceExpression)?.let { named(it) }?.psi as? KtParameter ?: return false
     if (!parameter.hasValOrVar() || parameter.isMutable || parameter.hasModifier(KtTokens.OPEN_KEYWORD) ||
         parameter.hasModifier(KtTokens.OVERRIDE_KEYWORD)
     ) {
@@ -171,25 +201,34 @@ private fun reference(expr: KtExpression?): KtNameReferenceExpression? =
         else -> null
     }
 
-/** The property or the function that the whole of [expr] names: one of Kotlin, or a method of another language. */
-private fun KaSession.declared(expr: KtExpression): PsiElement? {
-    val target = reference(expr)?.let { resolved(it) } ?: return null
-    val declares = target is KtProperty || target is KtNamedFunction || (target is KtParameter && target.hasValOrVar())
-    return target.takeIf { (declares && it.containingFile is KtFile) || it is PsiMethod }
+/**
+ * The property or the function that the whole of [expr] names: one of Kotlin, or a method of another language. A compiled
+ * one has source in an IDE, which decompiles it, and none in a standalone session, so it is told by what kind it is.
+ */
+private fun KaSession.declared(expr: KtExpression): KaSymbol? {
+    val target = reference(expr)?.let { named(it) } ?: return null
+    return target.takeIf {
+        when (val psi = it.psi) {
+            null -> it.origin == KaSymbolOrigin.LIBRARY && (it is KaNamedFunctionSymbol || it is KaPropertySymbol)
+            is KtParameter -> psi.hasValOrVar()
+            else -> psi is KtProperty || psi is KtNamedFunction || psi is PsiMethod
+        }
+    }
 }
+
+/** Of a declaration that is compiled or not Kotlin, the package alone, which says whose it is. */
+private fun packageOf(target: KaSymbol): String? =
+    (target as? KaCallableSymbol)?.callableId?.let { "package ${it.packageName.asString()}\n" }
 
 /**
  * A declaration of another file as the analysis reads one: after its file's package and imports, which say what its
  * names mean, and in the head of the class that holds it, which says whether another may stand in for it. A property
- * of a constructor is written without its default, which is no value of it. Of a declaration that is compiled or not
- * Kotlin the package alone, which says whose it is.
+ * of a constructor is written without its default, which is no value of it.
  */
-private fun elsewhere(target: PsiElement): String? {
-    val holder = target.containingFile
-    if (holder !is KtFile) return "package ${(holder as? PsiClassOwner)?.packageName.orEmpty()}\n"
+private fun elsewhere(target: KtDeclaration): String? {
+    val holder = target.containingKtFile
     val pkg = holder.packageDirective?.text.orEmpty()
-    if (holder.isCompiled) return "$pkg\n"
-    val owner = (target as KtDeclaration).containingClassOrObject
+    val owner = target.containingClassOrObject
     val head =
         owner?.let { c ->
             val open = listOf(KtTokens.OPEN_KEYWORD, KtTokens.ABSTRACT_KEYWORD, KtTokens.SEALED_KEYWORD).filter(c::hasModifier)

@@ -31,17 +31,6 @@ class AnswerRoundsTest {
     }
 
     @Test
-    fun `what is answered already is not asked again`() {
-        val first = analyzer.valueQuestions(source).single()
-        val rounds = ArrayList<List<String>>()
-        analyzer.answered(source, known = mapOf((first.start to first.end) to answer(first))) { asked ->
-            rounds += asked.map { src.substring(it.start, it.end) }
-            asked.associate { (it.start to it.end) to answer(it) }
-        }
-        assertEquals(listOf(listOf("loose()")), rounds)
-    }
-
-    @Test
     fun `an editor that answers nothing is asked once`() {
         var rounds = 0
         val answers =

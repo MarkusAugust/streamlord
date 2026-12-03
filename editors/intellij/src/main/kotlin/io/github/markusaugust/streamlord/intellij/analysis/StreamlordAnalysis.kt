@@ -13,7 +13,6 @@ import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
 import io.github.markusaugust.streamlord.analysis.Analyzer
-import io.github.markusaugust.streamlord.analysis.CallSite
 import io.github.markusaugust.streamlord.analysis.Catalog
 import io.github.markusaugust.streamlord.analysis.DatastarString
 import io.github.markusaugust.streamlord.analysis.Issue
@@ -27,7 +26,6 @@ import io.github.markusaugust.streamlord.analysis.TemplateEngine
 import io.github.markusaugust.streamlord.analysis.ValueAnswer
 import io.github.markusaugust.streamlord.analysis.ValueQuestion
 import io.github.markusaugust.streamlord.analysis.datastarStrings
-import io.github.markusaugust.streamlord.analysis.findCallSites
 import io.github.markusaugust.streamlord.intellij.settings.StreamlordSettings
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
@@ -65,6 +63,9 @@ class StreamlordAnalysis(
         return Modules.known(core, html, ProjectLibraries.coreHtml(file) != false)
     }
 
+    /** A Kotlin file as the analysis reads it, with each call it asks about resolved by the Kotlin plugin. */
+    private fun source(file: KtFile): Source = source(file.text, SourceLanguage.KOTLIN, file).copy(foreign = resolving(file))
+
     /**
      * The issues of a Kotlin file, by call site or HTML string, each value joined into an HTML string judged by what the Kotlin
      * plugin knows of its type. A call that resolves to something other than Streamlord is read as any call is, its HTML string
@@ -73,117 +74,47 @@ class StreamlordAnalysis(
      * answer comes out different.
      */
     fun kotlinIssues(file: KtFile): List<SiteIssues> {
-        val judged = judgedText(file)
-        if (judged.issues.none { it.site != null }) return judged.issues
-        val resolved = resolved(file)
-        val foreign = foreignCalls(file, resolved, judged.issues.mapNotNull { it.site })
-        if (foreign.isEmpty()) return judged.issues
-        resolved.issues?.takeIf { it.first === judged && it.second == foreign }?.let { return it.third }
-        val read = judged.source.copy(foreign = { _, at -> at in foreign })
-        // The string of a call that is somebody else's is a free one, read anew: what it asks about may not have been asked before.
-        val answers = analyzer.answered(read, known = judged.answers) { ValueAnswers.of(file, it) }
-        val kept = analyzer.analyzeKotlinSites(read.copy(valueAnswer = { start, end -> answers[start to end] }))
-        resolved.issues = Triple(judged, foreign, kept)
-        return kept
-    }
-
-    /** The issues of the text alone, as the editor's answers and the modules the file can use give them. */
-    private fun judgedText(file: KtFile): Judged {
         val answers = valueAnswers(file)
-        val source = source(file.text, SourceLanguage.KOTLIN, file)
+        val source = source(file)
         val memo =
             CachedValuesManager.getCachedValue(
                 file,
             ) { CachedValueProvider.Result.create(AtomicReference<Judged>(), file, settings.tracker) }
-        memo.get()?.takeIf { it.answers == answers && it.source == source }?.let { return it }
-        val judged =
-            Judged(
-                answers,
-                source,
-                analyzer.analyzeKotlinSites(source.copy(valueAnswer = { start, end -> answers[start to end] })),
-            )
-        memo.set(judged)
-        return judged
+        memo.get()?.takeIf { it.answers == answers && it.source == source }?.let { return it.issues }
+        val issues = analyzer.analyzeKotlinSites(source.copy(valueAnswer = { start, end -> answers[start to end] }))
+        memo.set(Judged(answers, source, issues))
+        return issues
     }
 
     /**
-     * What resolving the calls of [file] found, and the second pass each verdict led to. A call comes to resolve elsewhere
-     * through this file's own text, its imports among it, or through a change of the project's libraries, so the verdicts are
-     * kept until one of those changes; a declaration moved in another file is seen at this file's next edit, as before.
-     * Indexing starting or ending does not touch the libraries' tracker, so it counts too.
+     * Whether the call whose name starts at an offset of [file] resolves to something other than Streamlord, each call resolved
+     * once. A call comes to resolve elsewhere through this file's own text, its imports among it, or through a change of the
+     * project's libraries, so the verdicts, and this function with them, are kept until one of those changes; a declaration
+     * moved in another file is seen at this file's next edit. While the IDE indexes, every call is taken by its name.
      */
-    private fun resolved(file: KtFile): Resolved =
+    private fun resolving(file: KtFile): (name: String, nameStart: Int) -> Boolean =
         CachedValuesManager.getCachedValue(file) {
-            CachedValueProvider.Result.create(
-                Resolved(),
-                file,
-                settings.tracker,
-                ProjectRootManager.getInstance(project),
-                DumbService.getInstance(project).modificationTracker,
-            )
+            val verdicts = ConcurrentHashMap<Int, Boolean>()
+            val dumb = DumbService.getInstance(project)
+            val foreign = { _: String, at: Int ->
+                // Two highlighting passes may resolve the same call at once; the first verdict kept is the one that counts.
+                !dumb.isDumb &&
+                    (
+                        verdicts[at] ?: (!StreamlordResolve.mayBeStreamlord(file, at)).let {
+                            UiThreadWork.note()
+                            verdicts.putIfAbsent(at, it) ?: it.also { resolves.incrementAndGet() }
+                        }
+                    )
+            }
+            CachedValueProvider.Result.create(foreign, file, ProjectRootManager.getInstance(project), dumb.modificationTracker)
         }
 
-    /** The verdicts of [resolved], and the second passes that follow from them. */
-    private class Resolved {
-        /** Whether the call whose name starts at an offset resolves to something other than Streamlord. */
-        val foreign = ConcurrentHashMap<Int, Boolean>()
-
-        /** The issues of a first pass, the calls found foreign in it, and the issues with those named. */
-        @Volatile
-        var issues: Triple<Judged, Set<Int>, List<SiteIssues>>? = null
-
-        /** The same for the signal references. */
-        @Volatile
-        var references: Triple<List<SignalReference>, Set<Int>, List<SignalReference>>? = null
-    }
-
     /**
-     * Where the name of each of [sites] starts that the Kotlin plugin resolves to something other than Streamlord. Each call
-     * has one verdict in [resolved], the first kept where two passes resolve it at once; while the IDE indexes, none is.
+     * Whether a call of [file] resolves to something other than Streamlord, for colouring, spelling, completion and hover, by the
+     * verdicts the issues are found by. Nothing is resolved on the UI thread, should something ask from it: there the names decide.
      */
-    private fun foreignCalls(
-        file: KtFile,
-        resolved: Resolved,
-        sites: List<CallSite>,
-    ): Set<Int> {
-        if (DumbService.isDumb(project)) return emptySet()
-        val out = HashSet<Int>()
-        for (site in sites) {
-            // Two highlighting passes may resolve the same call at once; the first verdict kept is the one that counts.
-            val foreign =
-                resolved.foreign[site.nameStart] ?: (!StreamlordResolve.mayBeStreamlord(file, site)).let {
-                    UiThreadWork.note()
-                    resolved.foreign.putIfAbsent(site.nameStart, it) ?: it.also { resolves.incrementAndGet() }
-                }
-            if (foreign) out += site.nameStart
-        }
-        return out
-    }
-
-    /**
-     * Where the name starts of each of [sites] that the Kotlin plugin resolves to something other than Streamlord, for colouring,
-     * spelling, completion and hover, which pass over every call and not only those with an issue. A call is resolved only when
-     * there is a reason to doubt it: it is made on a receiver, or the file declares its name or imports it from another package.
-     * Any other is taken by its name unless the diagnostics resolved it already, and a star import is no reason, since
-     * kotlinx.html's own is in nearly every file.
-     */
-    fun foreignAmong(
-        file: KtFile,
-        sites: List<CallSite>,
-    ): Set<Int> {
-        // Nothing is resolved on the UI thread, should something ask from it: there the names decide.
-        if (sites.isEmpty() || ApplicationManager.getApplication().isDispatchThread) return emptySet()
-        val src = file.text
-        val elsewhere = namesFromElsewhere(file)
-        // A call the diagnostics resolve keeps their verdict, so the two never disagree on it; they are cached, and
-        // highlighting runs them anyway.
-        kotlinIssues(file)
-        val resolved = resolved(file)
-        val known = sites.filter { resolved.foreign[it.nameStart] == true }.mapTo(HashSet()) { it.nameStart }
-        val doubted = sites.filter { it.nameStart !in known && (it.name in elsewhere || onReceiver(src, it.nameStart)) }
-        if (doubted.isEmpty()) return known
-        return known + foreignCalls(file, resolved, doubted)
-    }
+    fun foreignIn(file: KtFile): (name: String, nameStart: Int) -> Boolean =
+        if (ApplicationManager.getApplication().isDispatchThread) { _, _ -> false } else resolving(file)
 
     /**
      * The strings of [file] that are Datastar's, by where each starts and where each ends: what colouring and spelling ask of a
@@ -218,50 +149,6 @@ class StreamlordAnalysis(
     }
 
     /**
-     * Whether the call of a name, its name starting at an offset of [file], resolves to something other than Streamlord: what
-     * the analysis asks through [Source.foreign]. The calls of one name are found once, however many of them it asks about.
-     */
-    fun foreignIn(file: KtFile): (name: String, nameStart: Int) -> Boolean {
-        val src = file.text
-        val sites = ConcurrentHashMap<String, Map<Int, CallSite>>()
-        return { name, at ->
-            val site = sites.computeIfAbsent(name) { findCallSites(src, setOf(it), analyzer.lex(src)).associateBy { s -> s.nameStart } }[at]
-            site != null && foreignAmong(file, listOf(site)).isNotEmpty()
-        }
-    }
-
-    /** Whether the call named [name], its name starting at [nameStart], resolves to something other than Streamlord. */
-    fun isForeign(
-        file: KtFile,
-        name: String,
-        nameStart: Int,
-    ): Boolean = foreignIn(file)(name, nameStart)
-
-    /** Whether the call whose name starts at [nameStart] is made on a receiver: `tag.dataText(...)`. */
-    private fun onReceiver(
-        src: String,
-        nameStart: Int,
-    ): Boolean {
-        var i = nameStart - 1
-        while (i >= 0 && src[i].isWhitespace()) i--
-        return i >= 0 && src[i] == '.'
-    }
-
-    /** The names [file] declares as functions or imports from outside Streamlord, by an import of its own or an alias. */
-    private fun namesFromElsewhere(file: KtFile): Set<String> =
-        CachedValuesManager.getCachedValue(file) {
-            val src = file.text
-            val names = HashSet<String>()
-            FUNCTION_NAME.findAll(src).mapTo(names) { it.groupValues[1] }
-            for (m in IMPORT.findAll(src)) {
-                val path = m.groupValues[1].replace("`", "")
-                if (path.startsWith(StreamlordResolve.PACKAGE)) continue
-                names += m.groupValues[2].ifEmpty { path.substringAfterLast('.') }
-            }
-            CachedValueProvider.Result.create(names, file)
-        }
-
-    /**
      * How many verdicts have been kept, one for each call each time the verdicts are found anew, for a test to see that an
      * edit elsewhere resolves none again; a call two passes resolve at once counts once.
      */
@@ -271,7 +158,7 @@ class StreamlordAnalysis(
     internal fun valueAnswers(file: KtFile): Map<Pair<Int, Int>, ValueAnswer> =
         CachedValuesManager.getCachedValue(file) {
             val dumb = DumbService.getInstance(project)
-            val read = source(file.text, SourceLanguage.KOTLIN, file)
+            val read = source(file)
             val answers =
                 if (dumb.isDumb) emptyMap() else analyzer.answered(read, asked = valueQuestions(file)) { ValueAnswers.of(file, it) }
             CachedValueProvider.Result.create(answers, PsiModificationTracker.getInstance(project), dumb.modificationTracker)
@@ -279,7 +166,7 @@ class StreamlordAnalysis(
 
     /** The values of [file] the analysis asks about, found once for each reading of its text: an edit elsewhere asks nothing new. */
     private fun valueQuestions(file: KtFile): List<ValueQuestion> {
-        val source = source(file.text, SourceLanguage.KOTLIN, file)
+        val source = source(file)
         val memo =
             CachedValuesManager.getCachedValue(file) {
                 CachedValueProvider.Result.create(AtomicReference<Pair<Source, List<ValueQuestion>>>(), file, settings.tracker)
@@ -288,7 +175,7 @@ class StreamlordAnalysis(
         return analyzer.valueQuestions(source).also { memo.set(source to it) }
     }
 
-    /** A first pass: the answers and the file as it was read, and the issues they gave. */
+    /** The answers and the file as it was read, and the issues they gave. */
     private class Judged(
         val answers: Map<Pair<Int, Int>, ValueAnswer>,
         val source: Source,
@@ -305,33 +192,18 @@ class StreamlordAnalysis(
             )
         }
 
-    /** How a Kotlin file's text is read, and the signals its expressions read, by the text alone. */
-    private fun kotlinSignalReferences(file: KtFile): Pair<Source, List<SignalReference>> {
-        val source = source(file.text, SourceLanguage.KOTLIN, file)
+    /**
+     * The signals the expressions of a Kotlin file read, with the calls the Kotlin plugin resolves elsewhere named: an
+     * expression handed to one is no Datastar, and its HTML string is a free one.
+     */
+    fun streamlordSignalReferences(file: KtFile): List<SignalReference> {
+        val source = source(file)
         val memo =
             CachedValuesManager.getCachedValue(file) {
                 CachedValueProvider.Result.create(AtomicReference<Pair<Source, List<SignalReference>>>(), file, settings.tracker)
             }
-        memo.get()?.takeIf { it.first == source }?.let { return it }
-        val read = source to analyzer.signalReferences(source)
-        memo.set(read)
-        return read
-    }
-
-    /**
-     * The signals the expressions of a Kotlin file read, with the calls the Kotlin plugin resolves elsewhere named: an
-     * expression handed to one is no Datastar, and its HTML string is a free one. Only a call that holds a read is resolved.
-     */
-    fun streamlordSignalReferences(file: KtFile): List<SignalReference> {
-        val (source, refs) = kotlinSignalReferences(file)
-        if (refs.none { it.site != null }) return refs
-        val resolved = resolved(file)
-        val foreign = foreignCalls(file, resolved, refs.mapNotNull { it.site })
-        if (foreign.isEmpty()) return refs
-        resolved.references?.takeIf { it.first === refs && it.second == foreign }?.let { return it.third }
-        val kept = analyzer.signalReferences(source.copy(foreign = { _, at -> at in foreign }))
-        resolved.references = Triple(refs, foreign, kept)
-        return kept
+        memo.get()?.takeIf { it.first == source }?.let { return it.second }
+        return analyzer.signalReferences(source).also { memo.set(source to it) }
     }
 
     /** The signals the expressions of an HTML document or template read. */
@@ -345,13 +217,6 @@ class StreamlordAnalysis(
         }
 
     companion object {
-        /** The name of a function declared: `fun dataText(`, `fun HTMLTag.dataText(`, `fun <T> T.dataText(`. */
-        private val FUNCTION_NAME = Regex("""\bfun\s[^(\n]*?`?\b(\w+)`?\s*\(""")
-
-        /** An import of one name, with its alias: `import a.b.dataText` or `import a.b.c as dataText`. */
-        private val IMPORT =
-            Regex("""^[ \t]*import\s+([\w.`]+?)(?:\s+as\s+`?(\w+)`?)?[ \t]*;?[ \t]*(?://.*)?$""", RegexOption.MULTILINE)
-
         fun getInstance(project: Project): StreamlordAnalysis = project.service()
 
         /** The HTML side applies to HTML and XHTML files, and to the HTML view of a template file, but not to HTML injected into Kotlin. */

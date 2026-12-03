@@ -20,6 +20,15 @@ All notable changes to Streamlord are recorded here. The format follows
 - A Kotlin file of over 4 Mi characters is no longer lexed again for each `interpolate` call in it
   when the whole file is checked or coloured, a cost that grew with the square of the file. Its
   lexing is kept while the file is read and let go after (#419).
+- `signal-kebab` no longer warns about `$my-value` in a file without Streamlord's DSL that declares
+  `my-value` itself, with the official SDK's `patchSignals` or a `dataSignals` of the project's own.
+
+### The IntelliJ plugin
+
+- The plugin now checks, for each call that has the name of one of Streamlord's, whether it really
+  is Streamlord's. Before, it checked only calls that already had a message. So HTML handed to
+  another library's `executeScript` is now checked as any HTML string is, and a name that another
+  library's `set` is given no longer counts as a signal of the file.
 
 ## [0.24.0] - 2026-12-01
 

@@ -4,8 +4,6 @@ import com.intellij.codeInsight.lookup.LookupElement
 import com.intellij.injected.editor.DocumentWindow
 import com.intellij.lang.documentation.ide.IdeDocumentationTargetProvider
 import com.intellij.lang.injection.InjectedLanguageManager
-import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.ReadAction
 import com.intellij.platform.backend.documentation.DocumentationTarget
 import com.intellij.psi.PsiDocumentManager
 import io.github.markusaugust.streamlord.intellij.documentation.StreamlordDocumentationTarget
@@ -13,12 +11,6 @@ import io.github.markusaugust.streamlord.intellij.documentation.StreamlordDocume
 
 /** Quick documentation as the platform asks for it: by a place in a file, and by an item of the completion list. */
 class DocumentationTargetTest : StreamlordTestCase() {
-    private fun <T> inBackground(block: () -> T): T =
-        ApplicationManager
-            .getApplication()
-            .executeOnPooledThread<T> { ReadAction.nonBlocking<T>(block).executeSynchronously() }
-            .get()
-
     /** What the platform would show at [offset] of the open file, with Streamlord's own told from the rest. */
     private fun at(offset: Int): List<DocumentationTarget> {
         val provider = IdeDocumentationTargetProvider.getInstance(project)

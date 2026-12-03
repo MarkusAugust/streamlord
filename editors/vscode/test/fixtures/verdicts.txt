@@ -12908,10 +12908,7 @@ signal-name-hyphen 64-73 error: A signal name holds no hyphen: Datastar's client
 == corpus/kotlin-sdk.json: the DSL's helper inside a template is checked for a hyphen
 signal-name-hyphen 67-76 error: A signal name holds no hyphen: Datastar's client reads one as a capital in an attribute key and as a hyphen in an expression or a patch, so Streamlord refuses "is-open" at runtime. Write isOpen, or ['is-open'] for a key with a hyphen in it.
   fix "Change to isOpen" 68-75 "isOpen"
-== corpus/kotlin-sdk.json: a foreign dataSignals declares no hyphenated signal for the hyphen check
-signal-kebab 104-110 warning: Datastar reads $my-x as one signal named my-x, and nothing here declares it: a key my-x is the signal $myX. For a subtraction write $my - x, with spaces.
-  fix "Change to $myX" 104-110 "\\$myX"
-  fix "Write $my - x" 104-110 "\\$my - x"
+== corpus/kotlin-sdk.json: a dataSignals of the project's own declares its hyphenated signal for the hyphen check
 == corpus/kotlin-sdk.json: the DSL's dataSignals declares the hyphenated signal, and is refused for it
 signal-name-hyphen 77-83 error: A signal name holds no hyphen: Datastar's client reads one as a capital in an attribute key and as a hyphen in an expression or a patch, so Streamlord refuses "my-x" at runtime. Write myX.
   fix "Change to myX" 78-82 "myX"
