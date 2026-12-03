@@ -119,6 +119,7 @@ internal fun Analyzer.expressionAtCaret(
     offset: Int,
     kotlin: Boolean,
     prefix: String,
+    marked: (literalStart: Int) -> Boolean? = NO_MARK_TOLD,
 ): ExpressionAtCaret? {
     if (offset !in 0..src.length) return null
     if (!kotlin) return expressionInMarkup(src, offset, prefix)
@@ -138,7 +139,7 @@ internal fun Analyzer.expressionAtCaret(
             after = s.text.substring(before.length),
         )
     }
-    htmlStringAt(src, offset)?.let { html ->
+    htmlStringAt(src, offset, marked)?.let { html ->
         if (offset <= html.contentStart || offset > html.contentEnd) return null
         return expressionInMarkup(html.text, decodedIndex(html, offset), prefix, templates = false, kotlinEscapes = !html.raw)
     }

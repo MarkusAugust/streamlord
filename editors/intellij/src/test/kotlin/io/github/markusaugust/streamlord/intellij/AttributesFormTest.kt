@@ -153,8 +153,8 @@ class ForeignDslCallTest : StreamlordTestCase() {
         val file = myFixture.configureByText("Other.kt", onReceiver) as KtFile
         val analysis = StreamlordAnalysis.getInstance(project)
         val at = file.text.indexOf("dataOnClick(\"@post")
-        assertFalse(analysis.foreignIn(file)("dataOnClick", at))
-        assertTrue(inBackground { analysis.foreignIn(file)("dataOnClick", at) })
+        assertFalse(analysis.sourceIn(file).foreign("dataOnClick", at))
+        assertTrue(inBackground { analysis.sourceIn(file).foreign("dataOnClick", at) })
     }
 
     // The string of a call that is somebody else's is a free one, and its values are judged by their types as any free string's.

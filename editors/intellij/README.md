@@ -64,8 +64,9 @@ function that returns HTML, a `val` holding a fragment), and in HTML and templat
   whose value is sure to be no function, and a `;` inside brackets in a value that is read, where
   the client splits it and loses the value.
 
-A string counts as HTML when it opens with a tag, a comment or a doctype, or when it carries
-`@Language("HTML")` or a `// language=HTML` comment. Multi-dollar literals (`$$"""..."""`,
+A string counts as HTML when it opens with a tag, a comment or a doctype, or when IntelliJ injects
+HTML into it: for `@Language("HTML")` on what it is or is given to, in this file or another, or for a
+`// language=HTML` comment. Multi-dollar literals (`$$"""..."""`,
 Kotlin 2.2+) are read as Kotlin reads them: a single `$` is text, so `$count` there is a signal.
 A call the Kotlin plugin resolves to something other than Streamlord is left alone.
 

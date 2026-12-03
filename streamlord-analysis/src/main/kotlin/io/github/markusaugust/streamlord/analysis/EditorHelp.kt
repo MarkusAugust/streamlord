@@ -32,6 +32,12 @@ public data class Source(
     val prefixSetting: String = PREFIX_SETTING,
     /** The engine that writes into the file before the browser reads it, where its rules are its own, as the editor knows it from the file's type. */
     val engine: TemplateEngine? = null,
+    /**
+     * Whether the literal that starts there is marked as HTML, true, or as another language, false, by `@Language("HTML")` or
+     * `// language=HTML`, as a host that resolves the code says. A literal starts at the first of its dollars, and each of a sum
+     * is asked of. Null where the host finds no mark, or resolves nothing: then the text decides, as far as it tells.
+     */
+    val markedHtml: (literalStart: Int) -> Boolean? = NO_MARK_TOLD,
 )
 
 /**
@@ -69,6 +75,9 @@ public data class ValueAnswer(
 
 /** No call is somebody else's: what a host that resolves nothing says. */
 internal val NOT_FOREIGN: (name: String, nameStart: Int) -> Boolean = { _, _ -> false }
+
+/** No mark is told of: what a host that resolves nothing says. */
+internal val NO_MARK_TOLD: (literalStart: Int) -> Boolean? = { null }
 
 /** What the rest of the workspace defines: signals, ids and classes, this file's among them or not. */
 public class Workspace(

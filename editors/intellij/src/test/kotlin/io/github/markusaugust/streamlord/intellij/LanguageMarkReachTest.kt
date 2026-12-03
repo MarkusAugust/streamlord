@@ -4,19 +4,20 @@ import com.intellij.lang.injection.general.LanguageInjectionContributor
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
 import io.github.markusaugust.streamlord.analysis.isHtmlString
+import io.github.markusaugust.streamlord.intellij.analysis.InjectedHtml
 import io.github.markusaugust.streamlord.intellij.analysis.StreamlordAnalysis
 import org.intellij.plugins.intelliLang.inject.InjectedLanguage
 import org.jetbrains.kotlin.idea.KotlinLanguage
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtBinaryExpression
+import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import java.io.File
 
 /**
- * Which literals `@Language("HTML")` and `// language=HTML` reach, as the analysis reads them, held to what the Kotlin
- * plugin injects HTML into: the editor shows the plugin's reading, and the analysis judges by its own. Each literal of
- * the cases is asked of both, but one whose text opens with a tag, which is HTML whatever marks it. A line that ends in
- * `// missed: #N` holds one or more the plugin injects and the analysis is known not to read, an issue of its own; one
+ * Which literals `@Language("HTML")` and `// language=HTML` reach, as the analysis reads the text where no host tells it,
+ * held to what the Kotlin plugin injects HTML into. Each literal of the cases is asked of both, but one whose text opens
+ * with a tag, which is HTML whatever marks it. A line that ends in `// missed: #N` holds one or more the plugin injects and the analysis is known not to read, an issue of its own; one
  * the analysis reads that the plugin does not is never let pass, and a marked line with no such miss is told.
  */
 private val MISSED = Regex("""// missed: #\d+$""")
@@ -36,6 +37,7 @@ class LanguageMarkReachTest : StreamlordTestCase() {
         for (case in dir.listFiles { f -> f.extension == "kt" }!!.sortedBy { it.name }) {
             val src = case.readText()
             myFixture.configureByText(case.name, src)
+            val injected = InjectedHtml(myFixture.file as KtFile)
             val strings = analyzer.lex(src).strings.associateBy { it.start }
             val lines = src.lines()
             val marked = (1..lines.size).filter { MISSED.containsMatchIn(lines[it - 1]) }.toSet()
@@ -53,6 +55,9 @@ class LanguageMarkReachTest : StreamlordTestCase() {
                                 "HTML"
                         }
                     }
+                if ((injected(s.start) == true) != plugin) {
+                    differences += "${case.name} ${src.substring(s.start, s.end)}: the answer is not what the plugin injects"
+                }
                 val analysis = isHtmlString(src, s)
                 if (plugin != analysis) {
                     val line = src.substring(0, s.end).count { it == '\n' } + 1
