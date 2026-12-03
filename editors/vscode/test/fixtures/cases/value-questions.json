@@ -1,5 +1,5 @@
 {
-  "$comment": "Kotlin files with values written into markup: the values the analysis asks an editor about, in the order it asks (see valueQuestions), each by its text with what an editor that resolves types answers of it: the type, with every class by its qualified name (null where it resolves to none), and constant where it is one; then the fact the analysis makes of that answer alone, before it reads how the value is written. A name asked about by itself is what a value is built on, the rows of rows.joinToString(\"\"), whose type says whether the value is markup. Of an argument of interpolate(...) the analysis takes only that its class is somebody else's, whatever the fact. After them what is shown, the text of each issue and its severity in the order of the file, with those answers (issues) and with none (unanswered), as VS Code reads the file. The file's module has Streamlord's core and DSL. The analysis reads each case with the answers (ValueQuestionsTest.kt). The IntelliJ plugin reads the same file with the Kotlin plugin's own types, and must answer and show the same (SharedValueCasesTest.kt).",
+  "$comment": "Kotlin files with values written into markup: the values the analysis asks an editor about, in the order it asks (see valueQuestions), each by its text with what an editor that resolves types answers of it: the type, with every class by its qualified name (null where it resolves to none), and constant where it is one; the declaration it names in another file, as the package alone where that is compiled, or declaredAt, the line of this file from the name on, where it is declared here; then the fact the analysis makes of that answer alone, before it reads how the value is written. A name asked about by itself is what a value is built on, the rows of rows.joinToString(\"\"), whose type says whether the value is markup. Of an argument of interpolate(...) the analysis takes only that its class is somebody else's, whatever the fact. After them what is shown, the text of each issue and its severity in the order of the file, with those answers (issues) and with none (unanswered), as VS Code reads the file. The file's module has Streamlord's core and DSL. The analysis reads each case with the answers (ValueQuestionsTest.kt). The IntelliJ plugin reads the same file with the Kotlin plugin's own types, and must answer and show the same (SharedValueCasesTest.kt).",
   "cases": [
     {
       "name": "a string in a template is a warning, a number silent",
@@ -261,37 +261,44 @@
         {
           "text": "${bold(q)}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaredAt": "bold(q: String) = \"<b>\" + q"
         },
         {
           "text": "${badge()}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaredAt": "badge(): String = \"<span>new</span>\""
         },
         {
           "text": "${deep2()}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaredAt": "deep2() = deep3()"
         },
         {
           "text": "${deep1()}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaredAt": "deep1() = deep2()"
         },
         {
           "text": "${either(c)}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaredAt": "either(c: Boolean): String {"
         },
         {
           "text": "${mixed(c, q)}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaredAt": "mixed(c: Boolean, q: String): String {"
         },
         {
           "text": "${annotated()}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaredAt": "annotated(): String = load()"
         },
         {
           "text": "$frag",
@@ -306,7 +313,8 @@
         {
           "text": "${h.text}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package io.github.markusaugust.streamlord.core.domain\n"
         },
         {
           "text": "$built",
@@ -316,7 +324,8 @@
         {
           "text": "$fragment",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaredAt": "fragment = \"<b>$q</b>\""
         },
         {
           "text": "${Trusted(q)}",
@@ -326,27 +335,32 @@
         {
           "text": "${\"<li>$q</li>\".trimIndent()}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package kotlin.text\n"
         },
         {
           "text": "${items.joinToString(\"\") { \"<li>$it</li>\" }}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package kotlin.collections\n"
         },
         {
           "text": "${items.map { \"<li>$it</li>\" }.joinToString(\"\")}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package kotlin.collections\n"
         },
         {
           "text": "${items.joinToString(\"\")}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package kotlin.collections\n"
         },
         {
           "text": "${listOf(\"<b>a</b>\", q).joinToString()}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package kotlin.collections\n"
         },
         {
           "text": "${if (c) \"<b>a</b>\" else q}",
@@ -361,32 +375,38 @@
         {
           "text": "${createHTML().div { +q }}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package kotlinx.html\n"
         },
         {
           "text": "${elements { span { +q } }}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package io.github.markusaugust.streamlord.html\n"
         },
         {
           "text": "${buildString { appendHTML().div { +q } }}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package kotlin.text\n"
         },
         {
           "text": "${post(\"/save\")}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package io.github.markusaugust.streamlord.html\n"
         },
         {
           "text": "${signal(\"count\")}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package io.github.markusaugust.streamlord.html\n"
         },
         {
           "text": "${increment(\"n\")}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package io.github.markusaugust.streamlord.html\n"
         },
         {
           "text": "${n}",
@@ -411,17 +431,20 @@
         {
           "text": "deep3()",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaredAt": "deep3() = deep4()"
         },
         {
           "text": "deep4()",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaredAt": "deep4() = \"<i>x</i>\""
         },
         {
           "text": "deep2()",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaredAt": "deep2() = deep3()"
         },
         {
           "text": "q",
@@ -550,12 +573,14 @@
         {
           "text": "${t.html}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package io.github.markusaugust.streamlord.core.domain\n"
         },
         {
           "text": "${p.html}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaredAt": "html: String)"
         },
         {
           "text": "t",
@@ -625,7 +650,8 @@
         {
           "text": "${(\"\"\"|<b>x</b>\"\"\").trimMargin()}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package kotlin.text\n"
         },
         {
           "text": "${\"|<u>\" + q}",
@@ -652,52 +678,62 @@
         {
           "text": "${signal(\"count\")}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package io.github.markusaugust.streamlord.html\n"
         },
         {
           "text": "${signal(KEY)}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package io.github.markusaugust.streamlord.html\n"
         },
         {
           "text": "${signal(q)}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package io.github.markusaugust.streamlord.html\n"
         },
         {
           "text": "${signal(\"a\" + q)}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package io.github.markusaugust.streamlord.html\n"
         },
         {
           "text": "${statements(increment(\"a\"), toggle(\"b\"))}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package io.github.markusaugust.streamlord.html\n"
         },
         {
           "text": "${statements(increment(\"a\"), signal(q))}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package io.github.markusaugust.streamlord.html\n"
         },
         {
           "text": "${post(\"/save\") { contentType = ContentType.FORM }}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package io.github.markusaugust.streamlord.html\n"
         },
         {
           "text": "${post(\"/save\") { selector = q }}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package io.github.markusaugust.streamlord.html\n"
         },
         {
           "text": "${post(url)}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package io.github.markusaugust.streamlord.html\n"
         },
         {
           "text": "${signal(Tab.HOME.name)}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package io.github.markusaugust.streamlord.html\n"
         },
         {
           "text": "${Tab.HOME}",
@@ -730,7 +766,8 @@
         {
           "text": "${set(\"n\", n)}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package io.github.markusaugust.streamlord.html\n"
         },
         {
           "text": "KEY",
@@ -751,22 +788,26 @@
         {
           "text": "increment(\"a\")",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package io.github.markusaugust.streamlord.html\n"
         },
         {
           "text": "toggle(\"b\")",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package io.github.markusaugust.streamlord.html\n"
         },
         {
           "text": "increment(\"a\")",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package io.github.markusaugust.streamlord.html\n"
         },
         {
           "text": "signal(q)",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package io.github.markusaugust.streamlord.html\n"
         },
         {
           "text": "q",
@@ -852,22 +893,26 @@
         {
           "text": "${rows.joinToString(\"\")}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package kotlin.collections\n"
         },
         {
           "text": "${built.joinToString(\"\")}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package kotlin.collections\n"
         },
         {
           "text": "${trusted.joinToString(\"\")}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package kotlin.sequences\n"
         },
         {
           "text": "${names.joinToString(\"\")}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package kotlin.collections\n"
         },
         {
           "text": "u.toULong()",
@@ -942,7 +987,8 @@
         {
           "text": "${maybe.joinToString(\"\")}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package kotlin.collections\n"
         },
         {
           "text": "$maybe",
@@ -976,37 +1022,44 @@
         {
           "text": "$joined",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaredAt": "joined = h.text + q"
         },
         {
           "text": "$signed",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaredAt": "signed = \"by \" + h"
         },
         {
           "text": "$greeted",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaredAt": "greeted = \"by $q \" + h"
         },
         {
           "text": "$plain",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaredAt": "plain = \"<b>x</b>\""
         },
         {
           "text": "${buildString { append(q); appendHTML().div { +q } }}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package kotlin.text\n"
         },
         {
           "text": "${buildString { appendHTML().div { +q }; appendHTML().div { +q } }}",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package kotlin.text\n"
         },
         {
           "text": "h.text",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package io.github.markusaugust.streamlord.core.domain\n"
         },
         {
           "text": "h",
@@ -1047,12 +1100,14 @@
         {
           "text": "$v",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaredAt": "v = (/* all */ page.rows).joinToString(\"\")"
         },
         {
           "text": "(/* all */ page.rows).joinToString(\"\")",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package kotlin.collections\n"
         },
         {
           "text": "(/* all */ page.rows)",
@@ -1072,7 +1127,8 @@
         {
           "text": "${ (/* c */ rows).joinToString(\"\") }",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package kotlin.collections\n"
         },
         {
           "text": "(/* c */ rows)",
@@ -1092,7 +1148,8 @@
         {
           "text": "$v",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaredAt": "v = \"${a /* \" */}\" + q.trim() /* x */"
         },
         {
           "text": "a",
@@ -1107,7 +1164,8 @@
         {
           "text": "q.trim()",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package kotlin.text\n"
         }
       ],
       "issues": [
@@ -1129,7 +1187,8 @@
         {
           "text": "(/* c */ rows).joinToString(\"\")",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package kotlin.collections\n"
         },
         {
           "text": "(/* c */ rows)",
@@ -1154,7 +1213,8 @@
         {
           "text": "(rows).joinToString(\"\")",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package kotlin.collections\n"
         },
         {
           "text": "(rows)",
@@ -1179,7 +1239,8 @@
         {
           "text": "this.title",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaredAt": "title: String) {"
         },
         {
           "text": "Trusted(r.user.name)",
@@ -1189,7 +1250,8 @@
         {
           "text": "r.user.name",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaredAt": "name: String)"
         },
         {
           "text": "Trusted(m[\"q\"]!!)",
@@ -1254,12 +1316,14 @@
         {
           "text": "x",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaredAt": "x = name.trim()"
         },
         {
           "text": "name.trim()",
           "type": "kotlin.String",
-          "fact": "string"
+          "fact": "string",
+          "declaration": "package kotlin.text\n"
         },
         {
           "text": "name",
@@ -1308,6 +1372,58 @@
       "unanswered": [
         "${b.x} hint",
         "${r.x} hint"
+      ]
+    },
+    {
+      "name": "a member of a library a class of the file inherits, by delegation or from a generic class, is the library's",
+      "kotlin": "class Entry(val to: Map.Entry<String, String>) : Map.Entry<String, String> by to\nabstract class Names : AbstractList<String>()\nfun f(e: Entry, n: Names) = \"<p>${e.value} ${n.get(0)}</p>\"\n",
+      "questions": [
+        {
+          "text": "${e.value}",
+          "type": "kotlin.String",
+          "fact": "string",
+          "declaration": "package kotlin.collections\n"
+        },
+        {
+          "text": "${n.get(0)}",
+          "type": "kotlin.String",
+          "fact": "string",
+          "declaration": "package kotlin.collections\n"
+        }
+      ],
+      "issues": [
+        "${e.value} warning",
+        "${n.get(0)} warning"
+      ],
+      "unanswered": [
+        "${e.value} hint",
+        "${n.get(0)} hint"
+      ]
+    },
+    {
+      "name": "a member inherited twice is declared where the one overrides the other, and a generic class's where it is written",
+      "kotlin": "interface Feed { val x: String }\ninterface A : Feed\ninterface B : Feed {\n    override val x: String get() = \"b\"\n}\ninterface C : A, B\nopen class Box<T>(val held: T)\nclass Texts : Box<String>(\"x\")\nfun f(c: C, t: Texts) = \"<p>${c.x} ${t.held}</p>\"\n",
+      "questions": [
+        {
+          "text": "${c.x}",
+          "type": "kotlin.String",
+          "fact": "string",
+          "declaredAt": "x: String get() = \"b\""
+        },
+        {
+          "text": "${t.held}",
+          "type": "kotlin.String",
+          "fact": "string",
+          "declaredAt": "held: T)"
+        }
+      ],
+      "issues": [
+        "${c.x} warning",
+        "${t.held} warning"
+      ],
+      "unanswered": [
+        "${c.x} hint",
+        "${t.held} hint"
       ]
     }
   ]

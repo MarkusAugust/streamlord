@@ -7,7 +7,7 @@ import io.github.markusaugust.streamlord.intellij.analysis.StreamlordAnalysis
 import io.github.markusaugust.streamlord.intellij.completion.DatastarCompletionConfidence
 import org.jetbrains.kotlin.psi.KtFile
 
-/** The veto resolves a file's calls once for each version of the file, not again for each edit elsewhere. */
+/** A file's calls are resolved once for each version of the file, not again for each edit elsewhere. */
 class ResolveCacheTest : StreamlordTestCase() {
     fun `test an edit in another file resolves no call again`() {
         myFixture.addFileToProject(
@@ -51,18 +51,18 @@ class ResolveCacheTest : StreamlordTestCase() {
             PsiDocumentManager.getInstance(project).commitDocument(myFixture.editor.document)
         }
         analysis.kotlinIssues(file)
-        assertEquals("the patchElements calls again", resolved + 50, analysis.resolves.get())
+        assertEquals("each call again", resolved + 100, analysis.resolves.get())
     }
 
-    // Colours and spelling pass over every call, with an issue or not: the DSL's own, called as written, are taken by their names.
-    fun `test highlighting resolves only a call with a reason to doubt it`() {
+    // Colours and spelling ask of the same calls as the issues, and by the same verdicts.
+    fun `test highlighting resolves each call once`() {
         val calls = (0 until 50).joinToString("\n") { "fun FlowContent.f$it() { span { dataText(\"$it + 1\") } }" }
         myFixture.addFileToProject("Other.kt", "class Other { fun dataText(s: String) {} }")
         myFixture.configureByText("View.kt", "fun g(o: Other) { o.dataText(\"\\\$m\") }\n$calls")
         val analysis = StreamlordAnalysis.getInstance(project)
         val before = analysis.resolves.get()
         myFixture.doHighlighting()
-        assertEquals("the call on a receiver only", 1, analysis.resolves.get() - before)
+        assertEquals(51, analysis.resolves.get() - before)
     }
 
     fun `test the autopopup opens in the string of a dsl call`() {

@@ -477,7 +477,7 @@ public class Analyzer(
 
     public fun analyzeKotlin(source: Source): List<Issue> = analyzeKotlinSites(source).flatMap { it.issues }
 
-    /** The issues of a Kotlin file grouped by the string or call they belong to, so a host can veto a call it knows is not Streamlord's. */
+    /** The issues of a Kotlin file grouped by the string or call they belong to. */
     public fun analyzeKotlinSites(source: Source): List<SiteIssues> = holding(source.text) { kotlinSites(Reading(source, settle(source))) }
 
     /**
@@ -485,8 +485,7 @@ public class Analyzer(
      * asks: an editor answers for each of these and for nothing else, by the very range it is asked by. An answer that
      * places a declaration in the file ([ValueAnswer.declaredAt]) leads on to what that declaration is set to, so an
      * editor that gave one asks again with its answers in [source], until nothing new is listed: [answered] does so.
-     * The file is read as [analyzeKotlinSites] reads it, and costs as much. A call [Source.foreign] names is read as that
-     * reading reads it, so its string may ask what it did not ask as Streamlord's.
+     * The file is read as [analyzeKotlinSites] reads it, and costs as much.
      */
     public fun valueQuestions(source: Source): List<ValueQuestion> {
         val asked = LinkedHashMap<Pair<Int, Int>, ValueQuestion>()
@@ -496,7 +495,7 @@ public class Analyzer(
 
     /**
      * Every answer the analysis wants of the Kotlin file [source], gathered from an editor that answers through [answer]: it
-     * is asked about the values of [asked] it has not answered in [known], then about what those answers lead on to
+     * is asked about the values of [asked], then about what those answers lead on to
      * ([ValueAnswer.declaredAt]), round by round until nothing new is listed, a few declarations deep at most; a value is
      * asked about once, whether the editor answered it or not. [asked] is what [valueQuestions] lists of [source], given
      * where the editor has it already. The answers are what [Source.valueAnswer] gives back, by the range each was asked
@@ -504,14 +503,13 @@ public class Analyzer(
      */
     public fun answered(
         source: Source,
-        known: Map<Pair<Int, Int>, ValueAnswer> = emptyMap(),
         asked: List<ValueQuestion> = valueQuestions(source),
         answer: (List<ValueQuestion>) -> Map<Pair<Int, Int>, ValueAnswer>,
     ): Map<Pair<Int, Int>, ValueAnswer> {
-        var answers = known
+        var answers = emptyMap<Pair<Int, Int>, ValueAnswer>()
         // What was asked once is not asked again, answered or not.
-        val done = HashSet(known.keys)
-        var open = asked.filter { (it.start to it.end) !in done }
+        val done = HashSet<Pair<Int, Int>>()
+        var open = asked
         for (round in 0..FOLLOWED) {
             if (open.isNotEmpty()) {
                 open.mapTo(done) { it.start to it.end }
@@ -525,6 +523,16 @@ public class Analyzer(
         return answers
     }
 
+    /**
+     * The calls that only share a name with one that declares signals or ignores an element. One named `patchSignals` or
+     * `dataSignals` is taken to send what it is given whoever's it is, and a `dataIgnore` to ignore its element where the file
+     * may call the DSL. Other APIs have a `set`, a `toggle` and a `signal` of their own.
+     */
+    private fun namesakes(opts: Reading): (name: String, nameStart: Int) -> Boolean {
+        val foreign = foreignCalls(opts)
+        return { name, at -> if (name == "dataIgnore") !opts.modules.dsl else name in catalog.signalNameHelpers && foreign(name, at) }
+    }
+
     private fun kotlinSites(opts: Reading): List<SiteIssues> {
         val source = opts.source
         val src = source.text
@@ -533,7 +541,7 @@ public class Analyzer(
         val lex = lex(src)
         val facts = fileFacts(src, lex)
         val foreign = foreignCalls(opts)
-        val hyphenated = hyphenatedSignals(src, SourceLanguage.KOTLIN, opts.prefix, foreign, lex)
+        val hyphenated = hyphenatedSignals(src, SourceLanguage.KOTLIN, opts.prefix, namesakes(opts), lex)
         val dsl = opts.modules.htmlDsl
         val eventCalls = EventCalls(src, lex.mask)
         // At a DSL call the DSL is there; an import from elsewhere may still take a helper's name.
@@ -680,7 +688,7 @@ public class Analyzer(
             // The chain's own literals are read with it; one in a value it joins, or in a template, is a string of its own.
             if (whole !== s) for (l in whole.literals) chained += l.start
             // The innermost block a literal stands in reads it, where it is markup or marks a value: its call is the
-            // issues' site, so a host that resolves calls can say it is somebody else's.
+            // issues' site.
             val trusted = facts.trustedAt(s.start)
             val html = innermost?.let { b -> htmls.firstOrNull { it.block === b && it.holds(trusted) } }
             val block = innermost?.takeUnless { html == null && inMarkedValue(src, outerOf, s, it.braces, trusted) }
@@ -721,7 +729,7 @@ public class Analyzer(
             if (judged.issues.isNotEmpty() || judged.rewrite != null) out += SiteIssues(null, whole, judged.issues, judged.rewrite)
         }
         resiteTrusted(src, opts, facts, blocks, foreign, out)
-        val ignored = dslIgnored(src, lex, foreign, opts.prefix)
+        val ignored = dslIgnored(src, lex, namesakes(opts), opts.prefix)
         return out.mapNotNull { s ->
             val kept = s.issues.filter { !ignored(it.start) || ownIssue(it) }
             if (kept.size == s.issues.size) s else s.copy(issues = kept).takeIf { kept.isNotEmpty() || it.rewrite != null }
@@ -730,7 +738,7 @@ public class Analyzer(
 
     /**
      * A `Trusted` of text from outside is said by the string it is a value of, where it lands, or else on its own: each issue
-     * under the call as its site, so a host that resolves calls can say the `Trusted` is not core's.
+     * under the call as its site.
      */
     private fun resiteTrusted(
         src: String,
@@ -1489,7 +1497,7 @@ public class Analyzer(
             if (s.start in claimed || s.unterminated || !isHtmlString(src, s)) continue
             add(s, markupSignalReferences(s.text, catalog, opts.prefix, templates = false), null)
         }
-        val ignored = dslIgnored(src, lex, foreign, opts.prefix)
+        val ignored = dslIgnored(src, lex, namesakes(opts), opts.prefix)
         return out.filter { !ignored(it.start) }
     }
 

@@ -21,7 +21,7 @@ class ValueAnswersTest {
      * on a literal into a constant, as the value is. What the analysis shows of it is the same.
      */
     private fun asIntelliJ(answer: List<Any?>): List<Any?> =
-        if ((answer[0] as String).endsWith(".trimMargin()}")) listOf(answer[0], answer[1], false) else answer
+        if ((answer[0] as String).endsWith(".trimMargin()}")) listOf(answer[0], answer[1], false, "package kotlin.text\n", null) else answer
 
     @Test
     fun `each value is answered as IntelliJ answers it`() {
@@ -59,11 +59,23 @@ class ValueAnswersTest {
                     val given =
                         asked.map {
                             val answer = answers[it.start to it.end]
-                            listOf(file.text.substring(it.start, it.end), answer?.type?.replace("case$k.", ""), answer?.constant == true)
+                            listOf(
+                                file.text.substring(it.start, it.end),
+                                answer?.type?.replace("case$k.", ""),
+                                answer?.constant == true,
+                                answer?.declaration,
+                                answer?.declaredAt?.let { at -> file.text.substring(at).substringBefore('\n') },
+                            )
                         }
                     val answered =
                         case.array("questions")!!.objects().map {
-                            listOf(it.string("text"), it.string("type"), it.boolean("constant") == true)
+                            listOf(
+                                it.string("text"),
+                                it.string("type"),
+                                it.boolean("constant") == true,
+                                it.string("declaration"),
+                                it.string("declaredAt"),
+                            )
                         }
                     // What the analysis then shows, which is what the answers are for: the same as in IntelliJ.
                     val shown =
