@@ -48,6 +48,8 @@ internal class FileModules(
     val coreHtml: Boolean,
     /** Whether a call found by its name is somebody else's, as [Source.foreign] says. */
     val foreign: (name: String, nameStart: Int) -> Boolean,
+    /** Whether a literal is marked as HTML, as [Source.markedHtml] says. */
+    val markedHtml: (literalStart: Int) -> Boolean?,
 ) {
     /** Whether the file may call the DSL: so it may unless something says it cannot. */
     val dsl: Boolean get() = htmlDsl != false
@@ -61,7 +63,7 @@ internal class FileModules(
         }
 
     companion object {
-        val DEFAULT = FileModules(true, null, true, NOT_FOREIGN)
+        val DEFAULT = FileModules(true, null, true, NOT_FOREIGN, NO_MARK_TOLD)
     }
 }
 
@@ -98,7 +100,7 @@ internal fun settle(
             m.fromImports && source.language == SourceLanguage.KOTLIN -> importsDsl(text, lex)
             else -> null
         }
-    return FileModules(core, htmlDsl, m.coreHtml, source.foreign)
+    return FileModules(core, htmlDsl, m.coreHtml, source.foreign, source.markedHtml)
 }
 
 internal fun Analyzer.settle(source: Source): FileModules = settle(source, ::lex)
@@ -130,7 +132,7 @@ internal fun Analyzer.htmlStringAt(
     src: String,
     offset: Int,
     modules: FileModules,
-): KotlinString? = htmlStringAt(src, offset)?.takeIf { modules.core || isHtmlString(src, it) }
+): KotlinString? = htmlStringAt(src, offset, modules.markedHtml)?.takeIf { modules.core || isHtmlString(src, it, modules.markedHtml) }
 
 /**
  * The markup of the `+` chain whose literals [offset] stands in, read as one string, when it opens
@@ -176,7 +178,7 @@ internal fun Analyzer.expressionAtCaret(
     prefix: String,
     modules: FileModules,
 ): ExpressionAtCaret? {
-    val expression = expressionAtCaret(src, offset, kotlin = true, prefix = prefix) ?: return null
+    val expression = expressionAtCaret(src, offset, kotlin = true, prefix = prefix, marked = modules.markedHtml) ?: return null
     if (inAttributesIndex(src, offset) || htmlStringAt(src, offset, modules) != null) return expression
     if (!modules.dsl) return null
     val call = callAround(src, offset, catalog.expressionCallSites.keys)

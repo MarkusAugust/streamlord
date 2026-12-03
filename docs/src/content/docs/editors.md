@@ -99,8 +99,8 @@ The same check runs as a test, so CI catches what no editor saw.
 It works in Kotlin, HTML and template files of every common engine, from JTE and Thymeleaf to Twig,
 Razor and PHP, with the engine's tags left unchecked; in Razor, write Datastar's actions as
 `@@post(...)`. VS Code reads a Kotlin string as HTML when it opens with a tag or carries
-`@Language("HTML")` or `// language=HTML`. Each message links to its entry in [Editor
-messages](/messages/).
+`@Language("HTML")` or `// language=HTML`. IntelliJ also follows a mark written in another file.
+Each message links to its entry in [Editor messages](/messages/).
 
 ## Check the same in CI
 

@@ -107,7 +107,8 @@ class ForeignCallTest : StreamlordTestCase() {
                     declared + "fun f(s: $type) { s.patchElements(\"plain text\", \"#\") }\n",
                 ) as KtFile
             val at = file.text.lastIndexOf("patchElements")
-            assertEquals(type, foreign, inBackground { StreamlordAnalysis.getInstance(project).foreignIn(file)("patchElements", at) })
+            val read = inBackground { StreamlordAnalysis.getInstance(project).sourceIn(file).foreign("patchElements", at) }
+            assertEquals(type, foreign, read)
         }
     }
 

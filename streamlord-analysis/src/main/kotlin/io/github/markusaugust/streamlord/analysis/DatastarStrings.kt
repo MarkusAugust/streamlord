@@ -68,7 +68,7 @@ private fun Analyzer.readDatastarStrings(source: Source): List<DatastarString> {
     val keys = indexes.associateBy { it.nameStart }
     val modules = settle(source)
     val dsl = modules.dsl
-    val html = htmlStrings(src, lex)
+    val html = htmlStrings(src, lex, source.markedHtml)
     val names = signalNameStrings(source).mapTo(HashSet()) { it.start }
     val options = if (dsl) expressionOptions(src, lex).mapTo(HashSet()) { it.value.start } else emptySet()
     // A string is the expression of the call it is an argument of, so of the innermost: `dataOnClick(getExpr("..."))` is getExpr's.
@@ -104,7 +104,7 @@ private fun Analyzer.readDatastarStrings(source: Source): List<DatastarString> {
                 }
 
                 // Markup that only a call makes HTML is that where the file has core: elsewhere the call is somebody else's.
-                html(s) && (modules.core || isHtmlString(src, s)) -> {
+                html(s) && (modules.core || isHtmlString(src, s, source.markedHtml)) -> {
                     DatastarString.Html(s) { paintedHtml(src, s, source.prefix) }
                 }
 

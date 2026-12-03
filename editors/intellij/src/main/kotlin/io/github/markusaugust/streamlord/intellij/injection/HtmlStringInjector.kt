@@ -3,15 +3,12 @@ package io.github.markusaugust.streamlord.intellij.injection
 import com.intellij.lang.html.HTMLLanguage
 import com.intellij.lang.injection.MultiHostInjector
 import com.intellij.lang.injection.MultiHostRegistrar
-import com.intellij.lang.injection.general.LanguageInjectionContributor
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import io.github.markusaugust.streamlord.analysis.isHtmlString
 import io.github.markusaugust.streamlord.intellij.analysis.StreamlordAnalysis
+import io.github.markusaugust.streamlord.intellij.analysis.injectedLanguages
 import io.github.markusaugust.streamlord.intellij.settings.StreamlordSettings
-import org.jetbrains.kotlin.idea.KotlinLanguage
-import org.jetbrains.kotlin.lexer.KtTokens
-import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtEscapeStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtLiteralStringTemplateEntry
@@ -43,14 +40,8 @@ class HtmlStringInjector : MultiHostInjector {
         val s = analyzer.lex(src).strings.firstOrNull { it.start == host.textRange.startOffset } ?: return
         if (s.unterminated || !isHtmlString(src, s)) return
         // A string the Kotlin plugin injects into itself, by a mark on what it is or on the parameter it is handed to,
-        // keeps that injection and its prefix: ours would win over it. A sum is injected whole, and asked of as one; a literal
-        // in parentheses is no literal of it.
-        var whole: PsiElement = host
-        while (whole.parent.let { it is KtBinaryExpression && it.operationToken == KtTokens.PLUS }) {
-            whole = whole.parent
-        }
-        val contributors = LanguageInjectionContributor.INJECTOR_EXTENSION.allForLanguageOrAny(KotlinLanguage.INSTANCE)
-        if (contributors.any { it.getInjection(host) != null || (whole !== host && it.getInjection(whole) != null) }) return
+        // keeps that injection and its prefix: ours would win over it.
+        if (injectedLanguages(host).any()) return
         val entries = host.entries
         val ranges = ArrayList<TextRange>()
         var current: TextRange? = null

@@ -484,15 +484,17 @@ internal const val HTML_LANGUAGE =
  * reaches it as the Kotlin plugin reads one ([FileFacts.languageMarks]): `@Language("HTML")` on what it is the value of
  * or a `// language=HTML` comment before what it stands in. A literal handed straight to a parameter of the file's own
  * function that carries the mark is HTML too, and so is one that is markup by where it stands, in the block of
- * `interpolate` or handed to `Trusted`. No literal of an annotation's arguments is.
+ * `interpolate` or handed to `Trusted`. No literal of an annotation's arguments is. Of a literal the host tells a mark of,
+ * [marked] ([Source.markedHtml]), its answer comes before what the text tells of marks.
  */
 public fun isHtmlString(
     src: String,
     s: KotlinString,
+    marked: (literalStart: Int) -> Boolean? = { null },
 ): Boolean {
     val facts = fileFacts(src)
     // An annotation's arguments say something of the code: no literal of them is markup.
     if (facts.inAnnotation(s.start)) return false
-    return textOpensWithTag(markupView(src, s)) || s.start in facts.htmlArguments || s.start in facts.markupLiterals ||
-        s.start in facts.languageMarks
+    return textOpensWithTag(markupView(src, s)) || s.start in facts.markupLiterals ||
+        (marked(s.start) ?: (s.start in facts.htmlArguments || s.start in facts.languageMarks))
 }

@@ -12,7 +12,7 @@ All notable changes to Streamlord are recorded here. The format follows
   mark of `@Language("HTML")` reaches the literals the Kotlin plugin's does: an argument after a
   named one takes its own place, those from a `vararg` on are the vararg's, all of them where the
   vararg is marked, and a comma between type arguments, `mapOf<String, Int>()`, separates no
-  arguments. A constructor's arguments are still not read (#424, #347).
+  arguments. A constructor's arguments are still not read, but in IntelliJ, below (#424, #347).
 - A `val` declared as the subject of a `when`, `when (val x = ...) { ... }`, is in sight in the
   branches and ends with them, as in Kotlin. It was taken to be in sight to the end of the block
   or file around the `when`, so a name read after the `when` could be taken for it. Eleven such
@@ -39,6 +39,11 @@ All notable changes to Streamlord are recorded here. The format follows
   a Kotlin library, is read as it is in the project's Kotlin, so `unescaped-interpolation` and
   `trusted-outside-text` no longer warn about its value in HTML text. A property of a library's
   constructor still gets the warning where the compiler left the mark on the parameter alone (#430).
+- A string literal is checked as HTML wherever the Kotlin plugin injects HTML into it, also where it is
+  assigned to a marked `var`, handed to a marked parameter of a constructor, or to one declared in
+  another file, Java's included. Completion, hover and colours follow, and so does renaming a signal.
+  Where the plugin injects another language, for `// language=JSON`, it is not HTML. The marks the
+  file's own text shows count as before, and are all that VS Code and `checkProject` read (#347).
 
 ## [0.24.0] - 2026-12-01
 

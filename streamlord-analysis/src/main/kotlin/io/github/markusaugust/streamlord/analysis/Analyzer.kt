@@ -692,8 +692,9 @@ public class Analyzer(
             val trusted = facts.trustedAt(s.start)
             val html = innermost?.let { b -> htmls.firstOrNull { it.block === b && it.holds(trusted) } }
             val block = innermost?.takeUnless { html == null && inMarkedValue(src, outerOf, s, it.braces, trusted) }
+            val asHtml = isHtmlString(src, s, source.markedHtml)
             // A `val` that cannot reach the block's markup is a string as anywhere else, its marks aside.
-            val markup = block != null && (isHtmlString(src, s) || '<' in whole.text) && !facts.offMarkup(s.start, block.braces)
+            val markup = block != null && (asHtml || '<' in whole.text) && !facts.offMarkup(s.start, block.braces)
             if (block != null && (markup || whole.interpolations.any { markedValue(it) != null })) {
                 // The literal of the chain an offset is written in; a list joined with literals is one string, read whole.
                 fun literalOf(at: Int) = whole.literals.firstOrNull { at in it.start until it.end && joinedAround(it) == null } ?: first
@@ -724,7 +725,7 @@ public class Analyzer(
                 if (issues.isNotEmpty()) out += SiteIssues(block.site, whole, issues)
                 continue
             }
-            if (!isHtmlString(src, s) && !(chain != null && textOpensWithTag(chain.text))) continue
+            if (!asHtml && !(chain != null && textOpensWithTag(chain.text))) continue
             val judged = checkFreeHtmlString(whole, opts, src, hyphenated, s.start !in topLevel)
             if (judged.issues.isNotEmpty() || judged.rewrite != null) out += SiteIssues(null, whole, judged.issues, judged.rewrite)
         }
@@ -1321,22 +1322,24 @@ public class Analyzer(
     internal fun htmlStringAt(
         src: String,
         offset: Int,
+        marked: (literalStart: Int) -> Boolean? = NO_MARK_TOLD,
     ): KotlinString? {
         val lex = lex(src)
-        return lex.stringAt(offset)?.takeIf(htmlStrings(src, lex))
+        return lex.stringAt(offset)?.takeIf(htmlStrings(src, lex, marked))
     }
 
     /** Whether a string literal of [src] holds HTML, as [htmlStringAt] has it, with the calls of the file found once for them all. */
     internal fun htmlStrings(
         src: String,
         lex: KotlinLex,
+        marked: (literalStart: Int) -> Boolean?,
     ): (KotlinString) -> Boolean {
         val formats by lazy(LazyThreadSafetyMode.NONE) {
             outermost(placeholderCallSites(src, lex))
         }
         val calls by lazy(LazyThreadSafetyMode.NONE) { outermost(interpolateCallSites(src, htmlSiteNames, lex)) }
         return { s ->
-            isHtmlString(src, s) ||
+            isHtmlString(src, s, marked) ||
                 around(formats, s)?.let { interpolateFormat(it, src) }?.second?.start == s.start ||
                 around(calls, s)?.let { site -> catalog.htmlCallSites[site.name]?.let { markupString(site, it) } }?.start == s.start
         }
@@ -1494,7 +1497,7 @@ public class Analyzer(
             if (!o.value.unterminated) add(o.value, expressionSignalReferences(o.value.text), null)
         }
         for (s in lex.strings) {
-            if (s.start in claimed || s.unterminated || !isHtmlString(src, s)) continue
+            if (s.start in claimed || s.unterminated || !isHtmlString(src, s, source.markedHtml)) continue
             add(s, markupSignalReferences(s.text, catalog, opts.prefix, templates = false), null)
         }
         val ignored = dslIgnored(src, lex, namesakes(opts), opts.prefix)

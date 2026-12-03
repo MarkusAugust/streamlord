@@ -211,7 +211,8 @@ trap](/values/#the-dollar-trap).
 
 ### `@Language("HTML")`
 
-**Form:** `@org.intellij.lang.annotations.Language("HTML")` on a function or a parameter.
+**Form:** `@org.intellij.lang.annotations.Language("HTML")` on a function, a property or a
+parameter.
 
 **Use it when** a function returns markup and the editor should treat it as HTML: highlighting,
 tag completion, `data-*` completion.

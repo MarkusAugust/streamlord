@@ -8,7 +8,9 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectRootManager
+import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiFile
+import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
@@ -32,6 +34,13 @@ import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+
+/** What was last read in a file, by the source it was read in. */
+private typealias LastRead<T> = CachedValue<AtomicReference<Pair<Source, T>>>
+
+private typealias StringsByStartAndEnd = Pair<Map<Int, DatastarString>, Map<Int, DatastarString>>
+
+private val NOTHING_INJECTED: (Int) -> Boolean? = { null }
 
 /**
  * The analysis, bound to the project's settings and cached per file: every inspection, the
@@ -63,8 +72,64 @@ class StreamlordAnalysis(
         return Modules.known(core, html, ProjectLibraries.coreHtml(file) != false)
     }
 
-    /** A Kotlin file as the analysis reads it, with each call it asks about resolved by the Kotlin plugin. */
-    private fun source(file: KtFile): Source = source(file.text, SourceLanguage.KOTLIN, file).copy(foreign = resolving(file))
+    /** A Kotlin file as the analysis reads it, with each call and each literal it asks about resolved by the Kotlin plugin. */
+    private fun source(file: KtFile): Source =
+        source(file.text, SourceLanguage.KOTLIN, file).copy(foreign = resolving(file), markedHtml = injected(file))
+
+    /**
+     * [file] as the analysis reads it for colouring, spelling, completion and hover, by the verdicts the issues are found by.
+     * Nothing is resolved on the UI thread, should something ask from it: there the names and the text decide.
+     */
+    fun sourceIn(file: KtFile): Source =
+        if (ApplicationManager.getApplication().isDispatchThread) source(file.text, SourceLanguage.KOTLIN, file) else source(file)
+
+    /**
+     * What the Kotlin plugin injects into the literals of [file], each asked of once. A mark may be written in another file, so an
+     * edit anywhere asks of those again, and the same function is kept while the answers are the same: the file is then not
+     * judged again. Nothing is told while the IDE indexes. On the UI thread the Kotlin plugin answers what it last knew, so what
+     * is told there is kept apart: it must not answer for a highlighting pass.
+     */
+    private fun injected(file: KtFile): (literalStart: Int) -> Boolean? =
+        if (ApplicationManager.getApplication().isDispatchThread) {
+            CachedValuesManager.getCachedValue(file) {
+                askInjected(file, CachedValuesManager.getCachedValue(file) { CachedValueProvider.Result.create(AtomicReference(), file) })
+            }
+        } else {
+            CachedValuesManager.getCachedValue(file) {
+                askInjected(file, CachedValuesManager.getCachedValue(file) { CachedValueProvider.Result.create(AtomicReference(), file) })
+            }
+        }
+
+    private fun askInjected(
+        file: KtFile,
+        kept: AtomicReference<InjectedHtml>,
+    ): CachedValueProvider.Result<(Int) -> Boolean?> {
+        val dumb = DumbService.getInstance(project)
+        return CachedValueProvider.Result.create(
+            if (dumb.isDumb) NOTHING_INJECTED else kept.get()?.takeIf { it.holds() } ?: InjectedHtml(file).also(kept::set),
+            PsiModificationTracker.getInstance(project),
+            ProjectRootManager.getInstance(project),
+            dumb.modificationTracker,
+        )
+    }
+
+    /** What [find] reads in [file], read again only when [source] comes out different: an edit elsewhere may change an answer in it. */
+    private fun <T> bySource(
+        file: KtFile,
+        key: Key<LastRead<T>>,
+        source: Source,
+        find: (Source) -> T,
+    ): T {
+        val memo =
+            CachedValuesManager.getManager(project).getCachedValue(
+                file,
+                key,
+                { CachedValueProvider.Result.create(AtomicReference<Pair<Source, T>>(), file, settings.tracker) },
+                false,
+            )
+        memo.get()?.takeIf { it.first == source }?.let { return it.second }
+        return find(source).also { memo.set(source to it) }
+    }
 
     /**
      * The issues of a Kotlin file, by call site or HTML string, each value joined into an HTML string judged by what the Kotlin
@@ -110,29 +175,26 @@ class StreamlordAnalysis(
         }
 
     /**
-     * Whether a call of [file] resolves to something other than Streamlord, for colouring, spelling, completion and hover, by the
-     * verdicts the issues are found by. Nothing is resolved on the UI thread, should something ask from it: there the names decide.
-     */
-    fun foreignIn(file: KtFile): (name: String, nameStart: Int) -> Boolean =
-        if (ApplicationManager.getApplication().isDispatchThread) { _, _ -> false } else resolving(file)
-
-    /**
      * The strings of [file] that are Datastar's, by where each starts and where each ends: what colouring and spelling ask of a
-     * string. Found once for each version of the file, of the settings and of the project's modules, as the calls are resolved.
+     * string. Found once for each reading of the file, which is made again after an edit anywhere.
      * What the UI thread finds is kept apart: nothing is resolved there, so it must not answer for a highlighting pass.
      */
-    private fun datastarStrings(file: KtFile): Pair<Map<Int, DatastarString>, Map<Int, DatastarString>> =
+    private fun datastarStrings(file: KtFile): StringsByStartAndEnd =
         if (ApplicationManager.getApplication().isDispatchThread) {
             CachedValuesManager.getCachedValue(file) { findDatastarStrings(file) }
         } else {
             CachedValuesManager.getCachedValue(file) { findDatastarStrings(file) }
         }
 
-    private fun findDatastarStrings(file: KtFile): CachedValueProvider.Result<Pair<Map<Int, DatastarString>, Map<Int, DatastarString>>> {
-        val found = analyzer.datastarStrings(source(file.text, SourceLanguage.KOTLIN, file).copy(foreign = foreignIn(file)))
+    private fun findDatastarStrings(file: KtFile): CachedValueProvider.Result<StringsByStartAndEnd> {
+        val found =
+            bySource(file, STRINGS, sourceIn(file)) { source ->
+                val strings = analyzer.datastarStrings(source)
+                strings.associateBy { it.string.start } to strings.associateBy { it.string.end }
+            }
         return CachedValueProvider.Result.create(
-            found.associateBy { it.string.start } to found.associateBy { it.string.end },
-            file,
+            found,
+            PsiModificationTracker.getInstance(project),
             settings.tracker,
             ProjectRootManager.getInstance(project),
             DumbService.getInstance(project).modificationTracker,
@@ -165,15 +227,7 @@ class StreamlordAnalysis(
         }
 
     /** The values of [file] the analysis asks about, found once for each reading of its text: an edit elsewhere asks nothing new. */
-    private fun valueQuestions(file: KtFile): List<ValueQuestion> {
-        val source = source(file)
-        val memo =
-            CachedValuesManager.getCachedValue(file) {
-                CachedValueProvider.Result.create(AtomicReference<Pair<Source, List<ValueQuestion>>>(), file, settings.tracker)
-            }
-        memo.get()?.takeIf { it.first == source }?.let { return it.second }
-        return analyzer.valueQuestions(source).also { memo.set(source to it) }
-    }
+    private fun valueQuestions(file: KtFile): List<ValueQuestion> = bySource(file, QUESTIONS, source(file), analyzer::valueQuestions)
 
     /** The answers and the file as it was read, and the issues they gave. */
     private class Judged(
@@ -196,15 +250,8 @@ class StreamlordAnalysis(
      * The signals the expressions of a Kotlin file read, with the calls the Kotlin plugin resolves elsewhere named: an
      * expression handed to one is no Datastar, and its HTML string is a free one.
      */
-    fun streamlordSignalReferences(file: KtFile): List<SignalReference> {
-        val source = source(file)
-        val memo =
-            CachedValuesManager.getCachedValue(file) {
-                CachedValueProvider.Result.create(AtomicReference<Pair<Source, List<SignalReference>>>(), file, settings.tracker)
-            }
-        memo.get()?.takeIf { it.first == source }?.let { return it.second }
-        return analyzer.signalReferences(source).also { memo.set(source to it) }
-    }
+    fun streamlordSignalReferences(file: KtFile): List<SignalReference> =
+        bySource(file, REFERENCES, source(file), analyzer::signalReferences)
 
     /** The signals the expressions of an HTML document or template read. */
     fun htmlSignalReferences(file: PsiFile): List<SignalReference> =
@@ -217,6 +264,10 @@ class StreamlordAnalysis(
         }
 
     companion object {
+        private val STRINGS = Key.create<LastRead<StringsByStartAndEnd>>("streamlord.datastarStrings")
+        private val QUESTIONS = Key.create<LastRead<List<ValueQuestion>>>("streamlord.valueQuestions")
+        private val REFERENCES = Key.create<LastRead<List<SignalReference>>>("streamlord.signalReferences")
+
         fun getInstance(project: Project): StreamlordAnalysis = project.service()
 
         /** The HTML side applies to HTML and XHTML files, and to the HTML view of a template file, but not to HTML injected into Kotlin. */
