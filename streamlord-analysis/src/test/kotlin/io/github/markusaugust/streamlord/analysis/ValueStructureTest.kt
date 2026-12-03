@@ -619,6 +619,58 @@ class ValueStructureTest {
     }
 
     @Test
+    fun `a package or an import by the name of a keyword is no declaration`() {
+        val src = "fun f() = \"<p>\${badge()}</p>\""
+        for (head in listOf("package a.`fun`", "package a.fun", "package val", "package a\n\nimport b.`var`.C")) {
+            val badge = ValueAnswer("kotlin.String", declaration = "$head\n\nfun badge() = \"<b>x</b>\"")
+            assertEquals(emptyList(), told(src, mapOf("badge()" to badge)), head)
+        }
+    }
+
+    @Test
+    fun `a function's mark says what it gives, whatever may stand in for it`() {
+        val mark = "@org.intellij.lang.annotations.Language(\"HTML\")"
+        val src = "fun f(c: Card) = \"<p>\${c.badge()}</p>\""
+        val shown = { head: String, member: String ->
+            told(src, mapOf("c.badge()" to ValueAnswer("kotlin.String", declaration = "package parts\n\n$head {\n$member\n}")))
+        }
+        assertEquals(emptyList(), shown("interface Card", "$mark fun badge(): String"))
+        assertEquals(emptyList(), shown("abstract class Card", "$mark abstract fun badge(): String"))
+        assertEquals(emptyList(), shown("open class Card", "$mark open fun badge(): String = load()"))
+        assertEquals(listOf("\${c.badge()}"), shown("interface Card", "fun badge(): String"))
+        assertEquals(listOf("\${c.badge()}"), shown("interface Card", "${mark.replace("HTML", "JSON")} fun badge(): String"))
+        // Without an editor too, where the call means the file's own.
+        val here = { member: String -> "abstract class Card {\n$member\nfun all() = \"<p>\${badge()}</p>\"\n}" }
+        assertEquals(emptyList(), told(here("$mark abstract fun badge(): String"), emptyMap()))
+        assertEquals(listOf("\${badge()}"), told(here("abstract fun badge(): String"), emptyMap()))
+    }
+
+    @Test
+    fun `a marked function that may be overridden is judged as any marked one wherever its value is written`() {
+        val mark = "@org.intellij.lang.annotations.Language(\"HTML\")"
+        val imports = "import io.github.markusaugust.streamlord.core.domain.*\n"
+        val shown = { member: String, page: String ->
+            val src = "${imports}abstract class Card {\n$member\nfun all() = $page\n}"
+            analyzer
+                .analyzeKotlin(Source(src, SourceLanguage.KOTLIN, modules = known))
+                .map { "${it.code.id} ${it.severity} ${src.substring(it.start, it.end)}" }
+        }
+        val pages =
+            mapOf(
+                "\"<p>\${badge()}</p>\"" to emptyList(),
+                "\"<p title=\\\"\${badge()}\\\">x</p>\"" to listOf("unescaped-interpolation WARNING \${badge()}"),
+                "interpolate(\"<p>%s</p>\", badge())" to listOf("interpolate-template WARNING %s"),
+                "interpolate { \"<p>\${+badge()}</p>\" }" to listOf("interpolate-template WARNING \${+badge()}"),
+                "interpolate(\"<p>%s</p>\", Trusted(badge()))" to emptyList(),
+            )
+        for ((page, issues) in pages) {
+            assertEquals(issues, shown("$mark fun badge(): String = load()", page), page)
+            assertEquals(issues, shown("$mark abstract fun badge(): String", page), page)
+            assertEquals(issues, shown("$mark open fun badge(): String = load()", page), page)
+        }
+    }
+
+    @Test
     fun `a member of another file is read in the class the editor shows it in`() {
         val src = "fun f(c: Card) = \"<p>\${c.badge()}</p>\""
         val within = { head: String, member: String ->

@@ -22,6 +22,12 @@ All notable changes to Streamlord are recorded here. The format follows
   lexing is kept while the file is read and let go after (#419).
 - `signal-kebab` no longer warns about `$my-value` in a file without Streamlord's DSL that declares
   `my-value` itself, with the official SDK's `patchSignals` or a `dataSignals` of the project's own.
+- `@Language("HTML")` on a function that is abstract, `open` or an interface's says it gives markup,
+  as on any other function. `unescaped-interpolation` and `trusted-outside-text` no longer ask about
+  its value in HTML text. In an attribute, `unescaped-interpolation` is now a warning instead of a
+  hint, and `interpolate-template` warns where `interpolate` would print the markup of such a
+  function in the same file as text. A strict `checkProject` can fail on either.
+- A declaration in a package named by a keyword, ``com.acme.`fun` ``, is read as any other.
 
 ### The IntelliJ plugin
 
@@ -29,6 +35,10 @@ All notable changes to Streamlord are recorded here. The format follows
   is Streamlord's. Before, it checked only calls that already had a message. So HTML handed to
   another library's `executeScript` is now checked as any HTML string is, and a name that another
   library's `set` is given no longer counts as a signal of the file.
+- `@Language("HTML")` on a Java method, field or record component, and on a function or property of
+  a Kotlin library, is read as it is in the project's Kotlin, so `unescaped-interpolation` and
+  `trusted-outside-text` no longer warn about its value in HTML text. A property of a library's
+  constructor still gets the warning where the compiler left the mark on the parameter alone (#430).
 
 ## [0.24.0] - 2026-12-01
 
