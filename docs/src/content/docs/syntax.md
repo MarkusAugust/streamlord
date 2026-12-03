@@ -218,12 +218,14 @@ tag completion, `data-*` completion.
 
 ```kotlin sample=declarations
 @org.intellij.lang.annotations.Language("HTML")
-fun gate(keeper: String): String = $$"""<p id="gate">$$keeper bars the gate</p>"""
+fun gate(guards: Int): String = $$"""<p id="gate">$$guards guards bar the gate</p>"""
 ```
 
-**If you get it wrong:** nothing breaks without it; you only lose the editor's help. A string
-passed straight to `patchElements`, `respondElements` or `datastarElements` needs no annotation,
-since their parameters carry it.
+**If you get it wrong:** nothing breaks without it; you only lose the editor's help. Put it only on
+a function whose result is safe HTML: the mark escapes nothing, and the editor takes the result as
+markup you built, so between tags it does not ask you to escape it. A string passed straight to
+`patchElements`, `respondElements` or `datastarElements` needs no annotation, since their parameters
+carry it.
 
 ## Signals in expressions
 

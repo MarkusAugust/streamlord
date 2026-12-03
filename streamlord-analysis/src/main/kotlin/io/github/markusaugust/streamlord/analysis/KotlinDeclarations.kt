@@ -496,10 +496,11 @@ internal class FileFacts(
 /**
  * A function the file declares: the body of the class it is a member of, its parameters marked `@Language("HTML")`, by
  * place and by name, where its parameters open, whether it is declared inside a function, where no other can call it,
- * whether it is marked `@Language("HTML")`, the type it is declared to return, and where each value it can give is
- * written: its expression, or what each `return` of its block gives. One that has no body the text shows, returns to a
- * label, or that another may stand in for ([overridable]), shows none of the three, and one that takes markup by a
- * marked parameter no values: what is handed to it is written as it is, and nothing judges it there.
+ * whether it is marked `@Language("HTML")`, which says what it gives whatever body it has, the type it is declared to
+ * return, and where each value it can give is written: its expression, or what each `return` of its block gives. One that
+ * has no body the text shows, returns to a label, or that another may stand in for ([overridable]), shows neither of the
+ * last two, and one that takes markup by a marked parameter no values: what is handed to it is written as it is, and
+ * nothing judges it there.
  */
 internal class FunctionDeclaration(
     val owner: IntRange?,
@@ -1894,7 +1895,7 @@ private fun functionAt(
             html,
             g.open,
             g.local,
-            type != null && g.funModifiers and HTML != 0,
+            g.funModifiers and HTML != 0,
             type?.ifEmpty { null },
             values,
         )

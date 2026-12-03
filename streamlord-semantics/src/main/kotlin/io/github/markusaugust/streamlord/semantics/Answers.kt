@@ -7,8 +7,10 @@ import com.intellij.psi.util.PsiTreeUtil
 import io.github.markusaugust.streamlord.analysis.ValueAnswer
 import io.github.markusaugust.streamlord.analysis.ValueQuestion
 import org.jetbrains.kotlin.analysis.api.KaSession
+import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotationValue
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaEnumEntrySymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaJavaFieldSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedFunctionSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaPropertySymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
@@ -19,6 +21,7 @@ import org.jetbrains.kotlin.analysis.api.types.KaFlexibleType
 import org.jetbrains.kotlin.analysis.api.types.KaType
 import org.jetbrains.kotlin.idea.references.KtReference
 import org.jetbrains.kotlin.lexer.KtTokens
+import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtDeclaration
@@ -57,7 +60,7 @@ fun KaSession.valueAnswers(
                 when {
                     here != null || target == null -> null
                     source != null -> elsewhere(source)
-                    else -> packageOf(target)
+                    else -> packageAndMark(target, held = callsHeld(e))
                 }
             val name = (here as? PsiNameIdentifierOwner)?.nameIdentifier?.textRange?.startOffset
             (q.start to q.end) to ValueAnswer(type, constant, declaration, name)
@@ -202,8 +205,9 @@ private fun reference(expr: KtExpression?): KtNameReferenceExpression? =
     }
 
 /**
- * The property or the function that the whole of [expr] names: one of Kotlin, or a method of another language. A compiled
- * one has source in an IDE, which decompiles it, and none in a standalone session, so it is told by what kind it is.
+ * The property or the function that the whole of [expr] names: one of Kotlin, or a method or a field of another language.
+ * A compiled one has source in an IDE, which decompiles it, and none in a standalone session, so it is told by what kind
+ * it is.
  */
 private fun KaSession.declared(expr: KtExpression): KaSymbol? {
     val target = reference(expr)?.let { named(it) } ?: return null
@@ -211,14 +215,48 @@ private fun KaSession.declared(expr: KtExpression): KaSymbol? {
         when (val psi = it.psi) {
             null -> it.origin == KaSymbolOrigin.LIBRARY && (it is KaNamedFunctionSymbol || it is KaPropertySymbol)
             is KtParameter -> psi.hasValOrVar()
-            else -> psi is KtProperty || psi is KtNamedFunction || psi is PsiMethod
+            else -> psi is KtProperty || psi is KtNamedFunction || psi is PsiMethod || it is KaJavaFieldSymbol
         }
     }
 }
 
-/** Of a declaration that is compiled or not Kotlin, the package alone, which says whose it is. */
-private fun packageOf(target: KaSymbol): String? =
-    (target as? KaCallableSymbol)?.callableId?.let { "package ${it.packageName.asString()}\n" }
+/** Whether [expr] calls what a property or a field holds, `c.render()` of a `val render: () -> String`. */
+private fun KaSession.callsHeld(expr: KtExpression): Boolean {
+    val name = reference(expr) ?: return false
+    return (name.parent as? KtCallExpression)?.calleeExpression == name && symbol(name) !is KaNamedFunctionSymbol
+}
+
+/**
+ * Of a declaration that is compiled or not Kotlin, the package, which says whose it is, and after it, where the declaration
+ * is marked with a language, a function that carries the mark. What the mark means is the analysis's to say. A mark that
+ * Kotlin compiled to a constructor's parameter alone is not read: nothing compiled says which property that declares. Nor is
+ * that of a declaration whose value is [held] and called: it says nothing of what the call gives.
+ */
+private fun packageAndMark(
+    target: KaSymbol,
+    held: Boolean,
+): String? {
+    val pkg = (target as? KaCallableSymbol)?.callableId?.let { "package ${it.packageName.asString()}\n" } ?: return null
+    if (held) return pkg
+    // Kotlin compiles the mark of a property to its field or its getter.
+    val marked = if (target is KaPropertySymbol) listOf(target.backingFieldSymbol, target.getter) else listOf(target)
+    val language =
+        marked.firstNotNullOfOrNull { on ->
+            val value =
+                on
+                    ?.annotations
+                    ?.get(LANGUAGE)
+                    ?.firstOrNull()
+                    ?.arguments
+                    ?.firstOrNull { it.name.asString() == "value" }
+            (value?.expression as? KaAnnotationValue.ConstantValue)?.value?.value as? String
+        }
+    // It is written into code, which any other text could add to.
+    if (language == null || !language.all(Char::isLetterOrDigit)) return pkg
+    return "$pkg@${LANGUAGE.asFqNameString()}(\"$language\")\nfun marked(): String\n"
+}
+
+private val LANGUAGE = ClassId.fromString("org/intellij/lang/annotations/Language")
 
 /**
  * A declaration of another file as the analysis reads one: after its file's package and imports, which say what its

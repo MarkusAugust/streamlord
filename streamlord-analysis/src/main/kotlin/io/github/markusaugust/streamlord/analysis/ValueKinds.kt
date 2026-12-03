@@ -1018,7 +1018,8 @@ private fun hidesAlias(
 /** A `val` or a `var` declared in a lambda, by its name. */
 private val LOCAL_NAME = regex("""\bva[lr]\s+([\p{L}_][\p{L}\p{Nd}_]*)""")
 
-private val KEYWORD = regex("""\b(?:fun|va[lr])\b""")
+/** Where a function or a `val` is declared. A package may have such a name, in backticks or by Java's rules without them. */
+private val KEYWORD = regex("""(?<![`.]|package )\b(?:fun|va[lr])\b""")
 private val DECLARED =
     regex(
         """(fun|va[lr])\s+(?:<(?:[^<>]|<[^<>]*>)*>\s*)?(?:$RECEIVER)?([\p{L}_][\p{L}\p{Nd}_]*)(?![\p{L}\p{Nd}_]|\s*[.<])""",
