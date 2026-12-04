@@ -22,6 +22,12 @@ All notable changes to Streamlord are recorded here. The format follows
 
   It belongs on no application's class path. `checkProject` in a test is as it was.
 
+### SDK
+
+- `interpolate` takes a tag's attributes as a `Map`, `interpolate { "<button ${+button}>Pay</button>" }`,
+  which threw before. Each value is escaped or refused as the attribute it belongs to. A component
+  library's set of attributes goes in as it is, without `Trusted`.
+
 ### The analysis
 
 - A literal handed to one of the file's functions is read by the parameter Kotlin gives it, so a
@@ -48,6 +54,18 @@ All notable changes to Streamlord are recorded here. The format follows
   is still a warning: a parameter, a property, or a change of one. It is now a warning, and not a hint or
   nothing, also where it is joined with what a call gives, and for changes such as `substringBefore` and a
   safe call, `name?.trim()`. A strict `checkProject` can fail on those.
+- A page that writes the attributes a component library gives is no longer full of messages. Nothing is
+  said of `<button ${button.toHtml()}>`, where a function in another file or a library gives a tag's
+  attributes, nor of each value after `<button ${+Trusted(button.toHtml())}>`, which was said to throw if
+  the attributes were something else; `interpolate` reads them when it runs, and throws then. Text from
+  outside, changed by one of Kotlin's own functions or not, and what a function in the same file makes,
+  are told of as before, and so are a tag's name, an attribute's name and a value without quotes. The fix "Mark the values with + in interpolate { }" is offered for
+  the other values of such a string, and leaves the attributes as they are.
+- A `Map` marked alone among a tag's attributes is let in, as `interpolate` now writes it. A mark inside
+  the map, `mapOf("title" to +name)`, whose value would be lost, is an error with a fix.
+- A `val` that is always one of your own words, `if (late) "row late" else "row"`, gets no message.
+- `Trusted(held)` warns where `held` is a `val` set to a sum or a `format` with text from outside in it,
+  as `Trusted` of the same expression does. A strict `checkProject` can fail on it.
 - A Kotlin file in a package named `out`, `build`, `dist` or `target`, such as `adapter/out`, is
   checked. The folder was taken for build output, so `checkProject` passed on a file it never read, and
   the editors did not know the signals it defines. Such a folder is now a package below
@@ -58,12 +76,13 @@ All notable changes to Streamlord are recorded here. The format follows
   host knows of it, as `Source` has it for an editor. Code compiled against `analyzeProject` of a
   `ProjectTree` needs to be compiled again.
 - streamlord-analysis: an editor says which literals are marked as HTML in `Source.markedHtml`, and
-  what a value is marked with in `ValueAnswer.language`. A mark in the text of
-  `ValueAnswer.declaration` is no longer read. Code compiled against the constructor or `copy` of
-  either class needs to be compiled again.
+  what a value is marked with in `ValueAnswer.language` and whether it is a Map in `ValueAnswer.map`. A
+  mark in the text of `ValueAnswer.declaration` is no longer read. Code compiled against the constructor
+  or `copy` of either class needs to be compiled again.
 
 ### The IntelliJ plugin
 
+- The name of an enum, `${order.status.name.lowercase()}`, gets no message: it is one of your own words.
 - `@Suppress("KotlinInterpolationInspection")` on a declaration or a statement silences the messages in
   it, and so do the names of the other inspections, and `<!--suppress ... -->` in HTML. It had no effect,
   since each message stood on the whole file (#442).

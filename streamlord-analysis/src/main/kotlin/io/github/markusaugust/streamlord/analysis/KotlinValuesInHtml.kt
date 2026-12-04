@@ -4,6 +4,7 @@ import io.github.markusaugust.streamlord.core.catalog.CatalogNames
 import io.github.markusaugust.streamlord.core.client.DecodedValue
 import io.github.markusaugust.streamlord.core.client.asciiLowercase
 import io.github.markusaugust.streamlord.core.client.decodeEntities
+import io.github.markusaugust.streamlord.core.client.isHtmlSpace
 import io.github.markusaugust.streamlord.core.client.regex
 import io.github.markusaugust.streamlord.core.domain.Position
 import io.github.markusaugust.streamlord.core.domain.ValueLanding
@@ -598,6 +599,8 @@ private fun valueKind(
     at: Int,
 ): ArgKind? {
     val fact = opts.fact(start, start + value.length)
+    // A constant is a String by its type alone.
+    if (fact.isConstant() && opts.answer(start, start + value.length)?.type == "kotlin.String") return ArgKind.STRING
     return if (fact.isOther()) null else fact.argKind() ?: argKind(src, value, value.startsWith("\""), at)
 }
 
@@ -816,8 +819,12 @@ private fun Analyzer.judgeInterpolated(
                 continue
             }
         }
+        // A Map, which handed over as one interpolate writes as the tag's attributes.
+        val set = landing.attributes && opts.map(ip.start, ip.end) == true
         // Kotlin fills in the digits of an unsigned number before interpolate sees the markup, so it is a number here.
         if (fact.writesItself()) continue
+        // Into the placeholder form's format Kotlin writes a %s the attributes hold, which is then a placeholder.
+        if (block && ownAttributes(src, opts, landing, ip)) continue
         // In a block, a template of the placeholder form's format that marks its value is the block's, which may stand in
         // element text alone there. A number's + is Kotlin's own and marks nothing.
         val mark = if (!block && inHtml != null) markedValue(ip) else null
@@ -857,7 +864,7 @@ private fun Analyzer.judgeInterpolated(
         val loadsAnywhere = hostUnfixed(reading, starts, k) { j -> j == k || percentAt(j) }
         val markRefused = block && inHtml != null && landing.position != Position.TEXT
         val fixable =
-            landing.position in ESCAPED_POSITIONS && !loadsAnywhere && mapped && !markRefused && ip !in holdsOwn &&
+            (landing.position in ESCAPED_POSITIONS || set) && !loadsAnywhere && mapped && !markRefused && ip !in holdsOwn &&
                 (ip.kind != InterpolationKind.OPERAND || (block && !ip.unread)) &&
                 percents % 2 == 0 && keeps && runningScheme(reading, starts, k) == null
         // Under trimIndent the trim now runs before the value goes in, so a line break in it is no longer trimmed.
@@ -911,6 +918,10 @@ private fun Analyzer.judgeInterpolated(
                     "Kotlin fills in $shown before interpolate reads the markup, so interpolate reads what it holds as markup too: " +
                         "a %s in it is a placeholder and a %% a per cent sign, and interpolate throws or changes the markup. " +
                         "Make it a %s placeholder and pass the Html: interpolate writes an Html or a Trusted there as it is."
+                }
+
+                set && !markRefused -> {
+                    "$base Where it stands, $handOver, and interpolate writes the Map as the tag's attributes, each escaped."
                 }
 
                 landing.position in ESCAPED_POSITIONS && markRefused -> {
@@ -1094,10 +1105,12 @@ private fun Analyzer.judgeInterpolated(
             }
             if (lost.isNotEmpty() || html != null || further != null) continue
         }
-        // After a Trusted of text the source does not show in the markup's structure, a tag name or an attribute name, the
-        // value may land where interpolate refuses it.
+        // After a Trusted of text the source does not show as a tag name or an attribute name, the value may land where
+        // interpolate refuses it. One that stands as attributes is taken for them: interpolate reads its text when it runs.
         if (uncertain && landing.position in ESCAPED_POSITIONS &&
-            unread.any { j -> at[j] < d && landings[base + j].position == Position.STRUCTURE }
+            unread.any { j ->
+                at[j] < d && landings[base + j].position == Position.STRUCTURE && !landings[base + j].attributes
+            }
         ) {
             issues +=
                 refused(
@@ -1128,6 +1141,12 @@ private fun Analyzer.judgeInterpolated(
                 else -> emptySet<ArgKind>()
             }
         if (kind == ArgKind.TRUSTED || kind in allowed) continue
+        if (landing.attributes && kind == null && arg != null &&
+            mayBeMap(src, opts, arg.text.trim(), src.indexOf(arg.text.trim(), arg.start))
+        ) {
+            if (block || inHtml != null) markInMap(src, opts, arg, s.start)?.let { issues += it }
+            continue
+        }
         // In a block `</h${+n}>` names the element `<h${+n}>` opened, as the same value: the opening one is judged, as in a
         // string of its own.
         if (block && landing.position == Position.STRUCTURE && arg != null &&
@@ -1154,7 +1173,7 @@ private fun Analyzer.judgeInterpolated(
                 built = kind == null && !nullable,
                 quotable = unquotedValueBefore(view, d),
             )
-        val letIn = letIn(landing.position)
+        val letIn = letIn(landing.position) + if (landing.attributes) " or a Map of attributes" else ""
         val message =
             when {
                 uncertain && kind != null -> {
@@ -2218,7 +2237,8 @@ internal fun Analyzer.judgeValues(
     }
     val keeps by lazy(LazyThreadSafetyMode.NONE) {
         placeholders.map { k ->
-            trusted[k] || (!loose[k] && interpolateKeeps(src, s, s.interpolations[k], told[k], landings[k].position, opts))
+            trusted[k] || (landings[k].attributes && opts.map(s.interpolations[k].start, s.interpolations[k].end) == true) ||
+                (!loose[k] && interpolateKeeps(src, s, s.interpolations[k], told[k], landings[k].position, opts))
         }
     }
     // A value interpolate would not take as it is, though it is safe where it lands, stays unmarked, and Kotlin fills
@@ -2231,7 +2251,8 @@ internal fun Analyzer.judgeValues(
             val scalar = told[k].scalar() && verdict(told[k], landings[k].position) == Verdict.SAFE
             // In the body of a <style> interpolate refuses every marked value: it stays a template, and its warning with it.
             val style = rawElement(view, landings[k], starts[k]) == "style"
-            !keeps[k] && ip.kind != InterpolationKind.OPERAND && (own || scalar || style)
+            !keeps[k] && ip.kind != InterpolationKind.OPERAND &&
+                (own || scalar || style || ownAttributes(src, opts, landings[k], ip))
         }
     }
     val trim = trimAfter(src, s)
@@ -2277,8 +2298,8 @@ internal fun Analyzer.judgeValues(
     // break changed what was trimmed.
     val nullable by lazy(LazyThreadSafetyMode.NONE) {
         placeholders.firstOrNull {
-            told[it].isNullable() || told[it].isNullableString() ||
-                mayBeNull(src, s.interpolations[it].text, s.start)
+            it !in kept &&
+                (told[it].isNullable() || told[it].isNullableString() || mayBeNull(src, s.interpolations[it].text, s.start))
         }
     }
     val same by lazy(LazyThreadSafetyMode.NONE) { (trim == null || trim.margin != null) && nullable == null }
@@ -2313,6 +2334,7 @@ internal fun Analyzer.judgeValues(
         }
         // In a Datastar expression `$name` may be meant as a signal, whatever the value is.
         if (factSays == Verdict.SAFE && landing.position != Position.DATASTAR) continue
+        if (ownAttributes(src, opts, landing, ip)) continue
         val severity = if (fact.knownCharacters()) Severity.WARNING else Severity.HINT
 
         // The rewrite escapes nothing of a Trusted, so the issue of one does not offer it.
@@ -2549,6 +2571,55 @@ internal fun Analyzer.judgeValues(
         }
     return Judged(titled, rewrite.copy(title = title))
 }
+
+/** A mark among the values of a map, `"title" to +name`. */
+private val MARK_IN_MAP = regex("""\bto\s+\+(?!\+)\s*""")
+
+/** What interpolate throws for a mark in the map [arg], whose value would be lost. A number's + is Kotlin's own and marks nothing. */
+private fun Analyzer.markInMap(
+    src: String,
+    opts: Reading,
+    arg: Arg,
+    at: Int,
+): Issue? {
+    val code = fileFacts(src).code
+    for (m in MARK_IN_MAP.findAll(arg.text)) {
+        val from = arg.start + m.range.last + 1
+        if (!code[arg.start + m.range.first]) continue
+        val value = src.substring(from, from + operandEnd(src.substring(from, arg.end), 0))
+        val plus = src.lastIndexOf('+', from)
+        val kind = markKind(src, opts, plus, value, at)
+        if (kind == ArgKind.NUMBER) continue
+        val shown = shortened(value)
+        val message =
+            "interpolate ${if (kind != null) "throws" else "may throw"} here: a mark stands for its value only in the markup, so in " +
+                "the map the value of $shown would be lost. Write $shown without the +: interpolate escapes each value of the map."
+        val fix = Fix("Write $shown without +", plus, from, "")
+        return Issue(
+            plus,
+            from + value.length,
+            message,
+            if (kind !=
+                null
+            ) {
+                Severity.ERROR
+            } else {
+                Severity.WARNING
+            },
+            IssueCode.INTERPOLATE_PLACEHOLDERS,
+            listOf(fix),
+        )
+    }
+    return null
+}
+
+/** Whether [ip] stands in a tag as the attributes a call gives, `<button ${button.toHtml()}>`: the author's own. */
+private fun Analyzer.ownAttributes(
+    src: String,
+    opts: Reading,
+    landing: ValueLanding,
+    ip: Interpolation,
+): Boolean = landing.attributes && givenByCall(src, opts, ip.text.trim(), codeSpan(src, ip, ip.text.trim())?.first ?: ip.start)
 
 /** What holds the text at [at] of [view] that is not element text in every reading: a `<textarea>` or `<title>`, or a comment. */
 private fun Analyzer.textHolder(
