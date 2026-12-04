@@ -59,18 +59,25 @@ public data class ValueAnswer(
     public val constant: Boolean = false,
     /**
      * The declaration the value names, where the whole value is a name or a call and the editor finds what it means in
-     * another file: `fun badge(): String = "<b>new</b>"` with its annotations, after that file's `package` and `import`
+     * another file: `fun badge(): String = "<b>new</b>"`, after that file's `package` and `import`
      * lines, which say what its names mean, and in the head of the class that holds it, `open class Card { ... }`, which
      * says whether another may stand in for it; a property of a constructor in the class's brackets, `class Row(val label: String)`,
      * without its default. Of a declaration that is compiled or not Kotlin the `package` line, which tells whether a call is
-     * Streamlord's, and after it, where the declaration is marked `@Language`, a function that carries the mark:
-     * `@org.intellij.lang.annotations.Language("HTML")` and `fun marked(): String`. Without that function where the value
-     * calls what the declaration holds, or the language's name has more than letters and digits. The analysis reads it only
-     * of a value whose type is a String or unknown. Null for any other value.
+     * Streamlord's. The analysis reads it only of a value whose type is a String or unknown. Null for any other value.
      */
     public val declaration: String? = null,
     /** Where the name of the declaration the value names is written, when that is a property or a function of the file being judged. */
     public val declaredAt: Int? = null,
+    /**
+     * The language that what gives the value is marked with by `org.intellij.lang.annotations.Language`, as the mark names it:
+     * `HTML` of `@Language("HTML") fun badge(): String`. What gives the value is the function called, an operator's among them,
+     * `get` of `cells[0]`, or the property, field, parameter or variable read, in parentheses or with `!!` after it too. Of a
+     * property a mark on itself, its field, getter or delegate counts, or on the constructor's parameter that declares it. One
+     * on its setter does not, and none does where what the property holds is called. Told whatever [type] is, and of a
+     * [constant] too; null without a mark. The analysis takes the mark from here, not from the text of [declaration], and from
+     * the file's text only where [type] is null. [Source.markedHtml] asks of a literal's mark.
+     */
+    public val language: String? = null,
 )
 
 /** No call is somebody else's: what a host that resolves nothing says. */

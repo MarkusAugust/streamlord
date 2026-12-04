@@ -264,8 +264,6 @@ class ValueJudgementTest {
         }
         assertEquals(listOf(Severity.WARNING), shown(null))
         assertEquals(emptyList(), shown("fun badge(): String = \"<b>new</b>\""))
-        assertEquals(emptyList(), shown("@Language(\"HTML\") fun badge(): String = load()"))
-        assertEquals(emptyList(), shown("@Language(\"HTML\")\nval badge: String = load()"))
         assertEquals(emptyList(), shown("private val badge = \"<b>new</b>\""))
         assertEquals(emptyList(), shown("fun badge(): String {\n    if (open) return \"<b>a</b>\"\n    return \"<i>b</i>\"\n}"))
         assertEquals(emptyList(), shown("fun <T> List<T>.badge() = \"<p>\" + this + \"</p>\""))

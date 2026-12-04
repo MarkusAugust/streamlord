@@ -268,12 +268,12 @@ class ValueStructureTest {
     @Test
     fun `a declaration of the judged file is read where the editor says it stands, whatever else is spelled the same`() {
         val src =
-            "class B(@Language(\"HTML\") val body: String)\nclass A(val body: String)\n" +
+            "class B { val body = \"<b>x</b>\" }\nclass A { val body = load() }\n" +
                 "fun page(a: A, b: B) = \"<div>\${a.body} \${b.body}</div>\""
         val answers =
             mapOf(
-                "a.body" to ValueAnswer("kotlin.String", declaredAt = src.indexOf("body: String)\nfun")),
-                "b.body" to ValueAnswer("kotlin.String", declaredAt = src.indexOf("body")),
+                "a.body" to ValueAnswer("kotlin.String", declaredAt = src.lastIndexOf("body = ")),
+                "b.body" to ValueAnswer("kotlin.String", declaredAt = src.indexOf("body = ")),
             )
         assertEquals(listOf("\${a.body}"), told(src, answers))
     }
@@ -631,18 +631,20 @@ class ValueStructureTest {
     fun `a function's mark says what it gives, whatever may stand in for it`() {
         val mark = "@org.intellij.lang.annotations.Language(\"HTML\")"
         val src = "fun f(c: Card) = \"<p>\${c.badge()}</p>\""
-        val shown = { head: String, member: String ->
-            told(src, mapOf("c.badge()" to ValueAnswer("kotlin.String", declaration = "package parts\n\n$head {\n$member\n}")))
+        val shown = { language: String?, member: String ->
+            val declaration = "package parts\n\ninterface Card {\n$member fun badge(): String\n}"
+            told(src, mapOf("c.badge()" to ValueAnswer("kotlin.String", declaration = declaration, language = language)))
         }
-        assertEquals(emptyList(), shown("interface Card", "$mark fun badge(): String"))
-        assertEquals(emptyList(), shown("abstract class Card", "$mark abstract fun badge(): String"))
-        assertEquals(emptyList(), shown("open class Card", "$mark open fun badge(): String = load()"))
-        assertEquals(listOf("\${c.badge()}"), shown("interface Card", "fun badge(): String"))
-        assertEquals(listOf("\${c.badge()}"), shown("interface Card", "${mark.replace("HTML", "JSON")} fun badge(): String"))
+        assertEquals(emptyList(), shown("HTML", ""))
+        assertEquals(emptyList(), shown("html", ""))
+        assertEquals(listOf("\${c.badge()}"), shown(null, ""))
+        assertEquals(listOf("\${c.badge()}"), shown("JSON", ""))
+        // The editor's word is taken over what the declaration's text shows of a mark.
+        assertEquals(listOf("\${c.badge()}"), shown(null, mark))
         // Without an editor too, where the call means the file's own.
         val here = { member: String -> "abstract class Card {\n$member\nfun all() = \"<p>\${badge()}</p>\"\n}" }
-        assertEquals(emptyList(), told(here("$mark abstract fun badge(): String"), emptyMap()))
-        assertEquals(listOf("\${badge()}"), told(here("abstract fun badge(): String"), emptyMap()))
+        assertEquals(emptyList(), told(here("$mark abstract fun badge(): String")))
+        assertEquals(listOf("\${badge()}"), told(here("abstract fun badge(): String")))
     }
 
     @Test

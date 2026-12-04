@@ -1111,7 +1111,7 @@ private fun Analyzer.judgeInterpolated(
         if (landing.position in ESCAPED_POSITIONS) {
             // Markup held as a String is text to interpolate: in element text it escapes the tags, which are then printed.
             if (landing.position == Position.TEXT && arg != null && kind != ArgKind.MARKUP && kind != ArgKind.TRUSTED &&
-                markupHeldAsString(src, arg.text, s.start)
+                markupHeldAsString(src, arg.text, s.start, opts.parts(arg.start, arg.end))
             ) {
                 val message =
                     "interpolate escapes ${shortened(arg.text)} here, so the tags it holds are printed as text: it is markup held " +

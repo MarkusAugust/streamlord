@@ -32,7 +32,7 @@ internal class Reading(
 
     /**
      * What the editor knows of the value at [start] to [end]. Of one handed to `interpolate(...)`, an [argument], only that
-     * its class is somebody else's is taken: the rest is read from the text. Asked
+     * its class is somebody else's is taken, and by [Editor.marksOnly] its mark: the rest is read from the text. Asked
      * whatever the answers to the others are, so a reading with no answers notes every value one with answers asks about.
      */
     fun fact(

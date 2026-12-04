@@ -7,7 +7,12 @@ import com.intellij.psi.util.PsiTreeUtil
 import io.github.markusaugust.streamlord.analysis.ValueAnswer
 import io.github.markusaugust.streamlord.analysis.ValueQuestion
 import org.jetbrains.kotlin.analysis.api.KaSession
+import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotated
+import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotation
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotationValue
+import org.jetbrains.kotlin.analysis.api.resolution.KaCallableMemberCall
+import org.jetbrains.kotlin.analysis.api.resolution.singleCallOrNull
+import org.jetbrains.kotlin.analysis.api.resolution.symbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaEnumEntrySymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaJavaFieldSymbol
@@ -19,9 +24,11 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaSyntheticJavaPropertySymbol
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
 import org.jetbrains.kotlin.analysis.api.types.KaFlexibleType
 import org.jetbrains.kotlin.analysis.api.types.KaType
+import org.jetbrains.kotlin.descriptors.annotations.AnnotationUseSiteTarget
 import org.jetbrains.kotlin.idea.references.KtReference
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtDeclaration
@@ -31,6 +38,7 @@ import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtParameter
+import org.jetbrains.kotlin.psi.KtPostfixExpression
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiUtil
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
@@ -60,10 +68,10 @@ fun KaSession.valueAnswers(
                 when {
                     here != null || target == null -> null
                     source != null -> elsewhere(source)
-                    else -> packageAndMark(target, held = callsHeld(e))
+                    else -> (target as? KaCallableSymbol)?.callableId?.let { "package ${it.packageName.asString()}\n" }
                 }
             val name = (here as? PsiNameIdentifierOwner)?.nameIdentifier?.textRange?.startOffset
-            (q.start to q.end) to ValueAnswer(type, constant, declaration, name)
+            (q.start to q.end) to ValueAnswer(type, constant, declaration, name, language(e))
         }
 
 /**
@@ -220,40 +228,42 @@ private fun KaSession.declared(expr: KtExpression): KaSymbol? {
     }
 }
 
-/** Whether [expr] calls what a property or a field holds, `c.render()` of a `val render: () -> String`. */
-private fun KaSession.callsHeld(expr: KtExpression): Boolean {
-    val name = reference(expr) ?: return false
-    return (name.parent as? KtCallExpression)?.calleeExpression == name && symbol(name) !is KaNamedFunctionSymbol
+/**
+ * The language of what gives [expr], the function it calls or what it reads, as Kotlin resolves both the call and the mark:
+ * of `giver()`, which calls what a property holds, not the property [declared] finds. A call with an argument too few, as
+ * while it is typed, is the one it would be. Kotlin compiles the mark of a property to its field or its getter, and one of a
+ * constructor's to the parameter: of a compiled class nothing says which property that declares.
+ */
+private fun KaSession.language(expr: KtExpression): String? {
+    var e = KtPsiUtil.safeDeparenthesize(expr)
+    while (e is KtPostfixExpression && e.operationToken == KtTokens.EXCLEXCL) {
+        e = KtPsiUtil.safeDeparenthesize(e.baseExpression ?: return null)
+    }
+    val called = e.resolveToCall()?.singleCallOrNull<KaCallableMemberCall<*, *>>()?.symbol ?: return null
+    val target = original(called) as? KaCallableSymbol ?: return null
+    // A property of a constructor and the `component1()` a data class has of it are both the parameter.
+    val marked: List<KaAnnotated?> =
+        listOf(target, (target.psi as? KtParameter)?.symbol) +
+            if (target is KaPropertySymbol) listOf(target.backingFieldSymbol, target.getter) else emptyList()
+    return marked.firstNotNullOfOrNull { on -> on?.annotations?.firstNotNullOfOrNull(::languageOf) }
 }
 
 /**
- * Of a declaration that is compiled or not Kotlin, the package, which says whose it is, and after it, where the declaration
- * is marked with a language, a function that carries the mark. What the mark means is the analysis's to say. A mark that
- * Kotlin compiled to a constructor's parameter alone is not read: nothing compiled says which property that declares. Nor is
- * that of a declaration whose value is [held] and called: it says nothing of what the call gives.
+ * The language [mark] names, unless it is the receiver's, which Kotlin has on the function. One that resolves to no class,
+ * as before the project's libraries are in place, is read as it is written.
  */
-private fun packageAndMark(
-    target: KaSymbol,
-    held: Boolean,
-): String? {
-    val pkg = (target as? KaCallableSymbol)?.callableId?.let { "package ${it.packageName.asString()}\n" } ?: return null
-    if (held) return pkg
-    // Kotlin compiles the mark of a property to its field or its getter.
-    val marked = if (target is KaPropertySymbol) listOf(target.backingFieldSymbol, target.getter) else listOf(target)
-    val language =
-        marked.firstNotNullOfOrNull { on ->
-            val value =
-                on
-                    ?.annotations
-                    ?.get(LANGUAGE)
-                    ?.firstOrNull()
-                    ?.arguments
-                    ?.firstOrNull { it.name.asString() == "value" }
-            (value?.expression as? KaAnnotationValue.ConstantValue)?.value?.value as? String
-        }
-    // It is written into code, which any other text could add to.
-    if (language == null || !language.all(Char::isLetterOrDigit)) return pkg
-    return "$pkg@${LANGUAGE.asFqNameString()}(\"$language\")\nfun marked(): String\n"
+private fun languageOf(mark: KaAnnotation): String? {
+    val written = mark.psi as? KtAnnotationEntry
+    if (written?.useSiteTarget?.getAnnotationUseSiteTarget() == AnnotationUseSiteTarget.RECEIVER) return null
+    if (mark.classId == LANGUAGE) {
+        val value = mark.arguments.firstOrNull { it.name.asString() == "value" }?.expression
+        return (value as? KaAnnotationValue.ConstantValue)?.value?.value as? String
+    }
+    // What does not resolve has a class of a special name, `<error>`.
+    if (mark.classId?.shortClassName?.isSpecial == false || written?.shortName != LANGUAGE.shortClassName) return null
+    val arguments = written.valueArguments
+    val value = arguments.firstOrNull { it.getArgumentName()?.asName?.asString() == "value" } ?: arguments.firstOrNull { !it.isNamed() }
+    return (value?.getArgumentExpression() as? KtStringTemplateExpression)?.entries?.singleOrNull()?.text
 }
 
 private val LANGUAGE = ClassId.fromString("org/intellij/lang/annotations/Language")
