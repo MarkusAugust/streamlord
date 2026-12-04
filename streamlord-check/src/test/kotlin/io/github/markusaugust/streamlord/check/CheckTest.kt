@@ -86,6 +86,45 @@ class CheckTest {
     }
 
     @Test
+    fun `Kotlin code the walk of the folders passes over ends the check with 2`() {
+        write("code/app/resources/A.kt", "package app.resources\nfun a() = 1\n")
+        write("code/resources/B.kt", "package resources\nfun b() = 1\n")
+        write("code/out/C.kt", "package out\nfun c() = \"<b data-text='1 +'></b>\"\n")
+        val ran = run("--source", "code", "--classpath", libraries)
+        assertEquals(2, ran.exit, ran.out + ran.err)
+        assertContains(ran.err, "C.kt")
+    }
+
+    @Test
+    fun `an annotation silences the messages of what it stands on, by the name IntelliJ knows them by`() {
+        val suppress = "@Suppress(\"KotlinInterpolationInspection\")"
+        write(
+            "src/main/kotlin/Page.kt",
+            "fun a(q: String) = \"<p>${'$'}q</p>\"\n$suppress\nfun b(q: String) = \"<p>${'$'}q</p>\"\n" +
+                "$suppress\nclass C(val q: String) { fun c() = \"<p>${'$'}q</p>\" }\n" +
+                "fun d(q: String): String {\n    $suppress\n    val one = \"<p>${'$'}q</p>\"\n" +
+                "    val two = \"<b>${'$'}q</b>\"\n    return one + two\n}\n" +
+                "$suppress\nfun e() = \"<b data-text='1 +'></b>\"\n" +
+                "@Suppress(\"unused\", \"DatastarExpressionInspection\")\nfun f() = \"<b data-text='1 +'></b>\"\n",
+        )
+        write("src/main/kotlin/Whole.kt", "@file:Suppress(\"KotlinInterpolationInspection\")\n\nfun g(q: String) = \"<p>${'$'}q</p>\"\n")
+        val ran = check("--strict", "--report", "report.txt")
+        val found =
+            project
+                .resolve("report.txt")
+                .readLines()
+                .map {
+                    it
+                        .substringAfterLast('/')
+                        .split(":")
+                        .take(2)
+                        .joinToString(":")
+                }
+        assertEquals(listOf("Page.kt:1", "Page.kt:9", "Page.kt:13"), found, ran.out + ran.err)
+        assertEquals(1, ran.exit)
+    }
+
+    @Test
     fun `a file with a byte order mark or the line ends of Windows is answered as any other`() {
         write("src/main/kotlin/shop/Rows.kt", rows)
         val page = "package page%s\nimport shop.rows\nfun f() = \"\"\"<p>${'$'}{rows().first().count}</p>\"\"\"\n"

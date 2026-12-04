@@ -12,7 +12,7 @@ them as you type:
 button { dataOnClick("$count++") }
 ```
 
-The same check runs as a test, so CI catches what no editor saw.
+The same check runs in the build, so CI catches what no editor saw.
 
 ## Install the plugin
 
@@ -104,7 +104,57 @@ Each message links to its entry in [Editor messages](/messages/).
 
 ## Check the same in CI
 
-Add the analysis to your test dependencies:
+### With Gradle
+
+Apply the plugin to a Kotlin/JVM project. It needs Gradle 8.8 or newer, run by Java 17 or newer:
+
+```kotlin sample=none
+plugins {
+    id("io.github.markusaugust.streamlord") version "0.24.0"
+}
+```
+
+`./gradlew check` now checks the Kotlin code, pages and templates of the main source set, every folder in
+`src/main` among them. It fails on errors, such as the `$` trap, and on values written where escaping
+cannot make them safe, with one line for each:
+
+```text
+src/main/kotlin/Page.kt:12:40: error: Put the value in a data-* attribute and read it from there. ...
+```
+
+Code generated into the build folder is known and not judged. Among pages and templates, folders named `build`, `dist`, `out` or
+`target` are left out.
+
+It knows the type of every value, as IntelliJ does: a `String` from another file or a library is told
+of, and a number is not. The check runs in a process of its own, and nothing of it reaches your
+application's class paths, so a native image is built as before.
+
+Set `strict` to fail also on every value written into HTML without its `+`, and on a `String` from
+outside handed to `Trusted`:
+
+```kotlin sample=none
+streamlord {
+    strict = true
+}
+```
+
+Where a message is wrong for your Kotlin code, silence it as in IntelliJ, on the declaration or the
+statement:
+
+```kotlin sample=none
+@Suppress("KotlinInterpolationInspection")
+fun banner(css: String) = "<style>$css</style>"
+```
+
+Every finding, those that fail nothing among them, is in `build/reports/streamlord/main.txt`. If the check
+runs out of memory in a large project, raise `maxHeapSize` in `streamlord { }`, which is `512m`. The program
+comes from your project's repositories, so one that lets only some groups through must let through
+`io.github.markusaugust.streamlord` and what it needs from Maven Central.
+
+### As a test
+
+With Maven, or without the plugin, the check runs as a test. It reads the text alone, so it knows no
+types from other files, and `@Suppress` does not silence it. Add the analysis to your test dependencies:
 
 ```kotlin sample=none
 dependencies {
@@ -127,7 +177,7 @@ make them safe. Advice-only warnings and hints do not fail it. It leaves out hid
 `node_modules`, and folders named `build`, `dist`, `out` or `target`, which are read only where they
 are packages, below `src/main/kotlin` or `src/main/java`.
 
-### A stricter check
+#### A stricter check
 
 The strict check also fails on every value written into HTML without its `+`, and on a `String` from
 outside handed to `Trusted`:

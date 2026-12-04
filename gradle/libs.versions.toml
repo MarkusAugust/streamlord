@@ -115,5 +115,6 @@ graalvm-native = { id = "org.graalvm.buildtools.native", version = "0.11.5" }
 # The API reference, generated from the KDoc that is already in the source. Used for the
 # javadoc jar every published module carries, which was empty until now.
 dokka = { id = "org.jetbrains.dokka", version = "2.3.0" }
+gradle-plugin-publish = { id = "com.gradle.plugin-publish", version = "2.2.1" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

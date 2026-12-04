@@ -273,6 +273,8 @@ public val RUNNABLES: List<Runnable<*>> =
             patchElements(interpolate { """<p style="${+banner}">Merigall holds the wall</p>""" }, selector = "#banner")
             // end run
         },
+        // The refusal is what the example shows.
+        @Suppress("KotlinInterpolationInspection")
         Runnable("onclick", OnclickRun(), OnclickRun.serializer(), Shows.BLOCK) { (name) ->
             // run:onclick
             patchElements(

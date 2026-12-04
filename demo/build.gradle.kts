@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.graalvm.native)
+    id("io.github.markusaugust.streamlord")
     application
 }
 
@@ -30,6 +31,17 @@ dependencies {
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.kotlinx.coroutines.test)
 }
+
+// The check of this very build, where a project gets the published one.
+val streamlordCheckProgram =
+    configurations.create("streamlordCheckProgram") {
+        isCanBeConsumed = false
+        attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+    }
+
+dependencies { streamlordCheckProgram(project(":streamlord-check")) }
+
+streamlord { program.setFrom(streamlordCheckProgram) }
 
 application {
     mainClass.set("io.github.markusaugust.streamlord.demo.MainKt")

@@ -27,7 +27,7 @@ fun main(args: Array<String>) {
             try {
                 exit = check(Arguments.read(args.toList()))
             } catch (e: UsageException) {
-                System.err.println("streamlord-check: ${e.message}\n$USAGE")
+                System.err.println("streamlord-check: ${e.message}" + if (e.options) "\n$USAGE" else "")
             } catch (e: Throwable) {
                 System.err.println("streamlord-check could not check all of the code.")
                 e.printStackTrace()
@@ -50,7 +50,8 @@ private fun check(arguments: Arguments): Int {
         Analyzer()
             .analyzeProject(folders, arguments.prefix) { path, source ->
                 if (judged(path)) kotlin.told(folders.file(path), source) else source
-            }.filter { judged(it.path) }
+            }.filter { judged(it.path) && !kotlin.suppresses(folders.file(it.path), it.issue) }
+    kotlin.notePassedOver(arguments.sources)
     val here = File("").absoluteFile
 
     fun shown(issue: ProjectIssue): String {

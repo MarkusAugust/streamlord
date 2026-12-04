@@ -46,7 +46,7 @@ subprojects {
      * published and not held to explicit API mode; a warning fails them as it
      * fails the rest.
      */
-    val internal = name in setOf("docs-samples", "demo", "rewrite-probes", "streamlord-semantics")
+    val internal = name in setOf("docs-samples", "demo", "gradle-plugin-test", "rewrite-probes", "streamlord-semantics")
 
     /*
      * The program a build runs, published to be started and never compiled against: no API to hold
@@ -104,7 +104,7 @@ subprojects {
             freeCompilerArgs.addAll("-Xjdk-release=17", "-Xjsr305=strict")
             // The API the modules share among themselves. The samples and the demo stand for an
             // application's code, so they compile without it, as an application would.
-            if (name !in setOf("docs-samples", "demo", "rewrite-probes")) optIn.add("io.github.markusaugust.streamlord.core.InternalStreamlordApi")
+            if (name !in setOf("docs-samples", "demo", "gradle-plugin-test", "rewrite-probes")) optIn.add("io.github.markusaugust.streamlord.core.InternalStreamlordApi")
             /*
              * A Kotlin compiler reads metadata at most one version ahead of its own, so modules
              * built by this Kotlin at its own level would refuse to compile in a project on the
@@ -154,6 +154,16 @@ subprojects {
     // The javadoc jar is the publish plugin's own task, which the Jar rule above does not reach.
     tasks.withType<com.vanniktech.maven.publish.tasks.JavadocJar>().configureEach {
         from(rootProject.layout.projectDirectory.file("LICENSE")) { into("META-INF") }
+    }
+
+    // Where the tests of the Gradle plugin get the published program from.
+    if (name in setOf("streamlord-core", "streamlord-analysis", "streamlord-check")) {
+        extensions.configure<PublishingExtension> {
+            repositories.maven {
+                name = "tested"
+                url = uri(rootProject.layout.buildDirectory.dir("tested-repository"))
+            }
+        }
     }
 
     /*

@@ -662,6 +662,7 @@ abstract class ApplyProjectVersion : DefaultTask() {
         val group = coordinateGroup.get()
 
         val gradleCoordinate = Regex("""(${Regex.escape(group)}:[\w-]+:)[\w.\-]+""")
+        val gradlePlugin = Regex("""(id\("${Regex.escape(group)}"\) version ")[^"]+""")
         val mavenDependency = Regex(
             """(<groupId>${Regex.escape(group)}</groupId>\s*<artifactId>[\w-]+</artifactId>\s*<version>)[^<]+(</version>)""",
         )
@@ -676,6 +677,7 @@ abstract class ApplyProjectVersion : DefaultTask() {
             val after =
                 before
                     .replace(gradleCoordinate) { "${it.groupValues[1]}$version" }
+                    .replace(gradlePlugin) { "${it.groupValues[1]}$version" }
                     .replace(mavenDependency) { "${it.groupValues[1]}$version${it.groupValues[2]}" }
 
             if (after != before) {

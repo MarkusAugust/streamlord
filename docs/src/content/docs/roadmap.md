@@ -173,8 +173,6 @@ wrong API.
 
 ## Considered, not prioritised
 
-- **A Gradle or Maven plugin for the check.** Two more artifacts to keep in step, to save a test
-  that will be one line.
 - **A package of its own for the command**, a jar or an npm package. The command is quick enough on
   the classpath you have.
 - **An MCP server for agents.** An agent chooses whether to call a tool; a test and CI do not wait
