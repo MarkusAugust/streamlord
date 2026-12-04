@@ -673,6 +673,20 @@ class ValueStructureTest {
     }
 
     @Test
+    fun `a String built of numbers and the author's own text alone is no text from outside`() {
+        val number = mapOf("n" to ValueAnswer("kotlin.Int"), "\$n" to ValueAnswer("kotlin.Int"))
+        for (value in listOf("if (r) \"+\$n\" else \"0\"", "\"+\$n\"", "\"\${n}%\"", "when { r -> \"\$n\"\n else -> \"none\" }")) {
+            val src = "fun f(r: Boolean, n: Int, q: String) = \"\"\"<b>\${$value}</b>\"\"\""
+            assertEquals(emptyList(), told(src), value)
+            assertEquals(emptyList(), told(src, number), value)
+            val text = src.replace("\$n", "\$q").replace("{n}", "{q}")
+            assertEquals(1, told(text, number).size, text)
+        }
+        // A name is what the editor says it is, whatever the file declares by it.
+        assertEquals(listOf("\$n"), told("fun f(n: Int) = \"<b>\$n</b>\"", mapOf("n" to ValueAnswer("kotlin.String"))))
+    }
+
+    @Test
     fun `a member of another file is read in the class the editor shows it in`() {
         val src = "fun f(c: Card) = \"<p>\${c.badge()}</p>\""
         val within = { head: String, member: String ->

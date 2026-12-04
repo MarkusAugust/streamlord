@@ -248,4 +248,22 @@ class ProjectTreeTest {
         val found = project().failures().map { Triple(it.name, it.line, it.column) }
         assertEquals(listOf(Triple("A.kt", 1, 24), Triple("B.kt", 3, 24)), found)
     }
+
+    @Test
+    fun `a host that resolves the code tells of each file by its path, and a file it knows nothing of is read as before`() {
+        val page = "fun f(q: Row) = \"\"\"<p>\${q.label}</p>\"\"\"\n"
+        val files = MemoryTree(mapOf("a/Page.kt" to page, "b/Page.kt" to page, "c/Page.kt" to page, "d.html" to "<p></p>"))
+        val asked = ArrayList<String>()
+        val found =
+            analyzer.analyzeProject(files) { path, source ->
+                asked += path
+                when (path) {
+                    "a/Page.kt" -> source.copy(valueAnswer = { _, _ -> ValueAnswer("kotlin.Int") })
+                    "b/Page.kt" -> source.copy(valueAnswer = { _, _ -> ValueAnswer("kotlin.String") })
+                    else -> source
+                }
+            }
+        assertEquals(listOf("b/Page.kt" to Severity.WARNING, "c/Page.kt" to Severity.HINT), found.map { it.path to it.issue.severity })
+        assertEquals(listOf("a/Page.kt", "b/Page.kt", "c/Page.kt"), asked)
+    }
 }

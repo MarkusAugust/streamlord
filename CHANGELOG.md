@@ -6,6 +6,22 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ## [Unreleased]
 
+### The check in a build
+
+- A new module, `streamlord-check`, is the check of `checkProject` as a program of its own, which
+  knows the type of every value from Kotlin's Analysis API, as IntelliJ does. A value from another file
+  or a library is judged by what it is: a hint becomes a warning where it is a `String`, and goes where
+  it is a number. A call that only shares a name with one of Streamlord's is left alone.
+
+  Start `io.github.markusaugust.streamlord.check.Check` with `--source` for each folder to check,
+  `--classpath` for what the code is compiled against, and `--strict` to fail on each value without its
+  mark. It prints what should fail the build, as a compiler does. It ends with 0 when nothing should,
+  with 1 when something should, and with 2 when it could not check the code as it should: an import of a
+  file names nothing on the class path, say, or Kotlin's analysis failed on one. It reads code of Kotlin
+  2.0 to 2.5, against the JDK it runs on.
+
+  It belongs on no application's class path. `checkProject` in a test is as it was.
+
 ### The analysis
 
 - A literal handed to one of the file's functions is read by the parameter Kotlin gives it, so a
@@ -38,6 +54,9 @@ All notable changes to Streamlord are recorded here. The format follows
   `src/main/kotlin`, `src/main/java` and the same folders of any other source set, and build output
   everywhere else. A build that was green may now fail on mistakes in such files (#440).
 - A declaration in a package named by a keyword, ``com.acme.`fun` ``, is read as any other.
+- streamlord-analysis: `analyzeProject` takes a function that gives each Kotlin file back with what a
+  host knows of it, as `Source` has it for an editor. Code compiled against `analyzeProject` of a
+  `ProjectTree` needs to be compiled again.
 - streamlord-analysis: an editor says which literals are marked as HTML in `Source.markedHtml`, and
   what a value is marked with in `ValueAnswer.language`. A mark in the text of
   `ValueAnswer.declaration` is no longer read. Code compiled against the constructor or `copy` of
@@ -48,6 +67,8 @@ All notable changes to Streamlord are recorded here. The format follows
 - `@Suppress("KotlinInterpolationInspection")` on a declaration or a statement silences the messages in
   it, and so do the names of the other inspections, and `<!--suppress ... -->` in HTML. It had no effect,
   since each message stood on the whole file (#442).
+- `unescaped-interpolation` no longer warns about a string built of numbers and the author's own text,
+  `${if (up) "+$n" else "0"}` of an `Int`. VS Code never did.
 - The plugin now checks, for each call that has the name of one of Streamlord's, whether it really
   is Streamlord's. Before, it checked only calls that already had a message. So HTML handed to
   another library's `executeScript` is now checked as any HTML string is, and a name that another
