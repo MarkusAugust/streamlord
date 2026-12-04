@@ -5,6 +5,7 @@ description =
 dependencies {
     implementation(project(":streamlord-analysis"))
     implementation(libs.kotlin.analysis.api)
+    compileOnly(libs.maven.core)
 
     testImplementation(kotlin("test"))
 }
@@ -19,6 +20,13 @@ val checked =
 dependencies {
     checked(project(":streamlord-html"))
     checked(libs.jetbrains.annotations)
+}
+
+// The jar is a Maven plugin too, whose descriptor names its own version.
+tasks.processResources {
+    val own = version.toString()
+    inputs.property("version", own)
+    filesMatching("META-INF/maven/plugin.xml") { filter { it.replace("@version@", own) } }
 }
 
 // The program is started on the class path its POM gives it, not on the tests' own.
