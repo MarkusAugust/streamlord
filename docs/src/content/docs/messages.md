@@ -29,7 +29,8 @@ Severity: Warning. A hint where the editor cannot tell what the value holds. Saf
 for a value you wrote yourself.
 
 Quick fix: write the string as `interpolate { }` with a `+` mark. HTML you built yourself is
-declared `Html`.
+declared `Html`. There is no fix where another value in the string is one `interpolate` refuses, or may be
+markup it would escape; the message names that value.
 
 ```kotlin sample=none
 // wrong
@@ -43,6 +44,9 @@ More: [Values from outside](/values/#markup-you-built-yourself).
 ### `kotlin-interpolation`
 
 Kotlin fills in `$count` itself, so the browser never gets a signal named `count`.
+
+If you mean the server's value, only a number or a boolean is safe in an expression. Put text in an
+attribute of its own, `data-label`, and read it with `el.dataset.label`.
 
 Severity: Error. A warning in a Datastar attribute of an HTML string, where it may be meant as
 the server's value, and a hint for a number or a boolean, which is safe there.
@@ -86,6 +90,17 @@ Datastar expression, a script or style, an end tag, a list of attributes, or a t
 name. Also an unquoted attribute value, an unsigned number, and a marked value in an `Html` outside
 element text. Attributes that a function in another file or a library gives, `<button
 ${button.toHtml()}>`, get no message: the function answers for them.
+
+What to write instead:
+
+- In a script or an event handler: put the value in a `data-*` attribute and read it from there. In a
+  Datastar expression that is `el.dataset.label`.
+- In `style`: a number, or a choice between classes. In a `<style>`: CSS you wrote into the markup. Your own
+  CSS from elsewhere goes in as `Trusted` in `interpolate`.
+- In a URL that loads code: the start of it written into the markup, since an `https://` URL from outside
+  can load code from anywhere.
+- As the name of a tag or an attribute: a literal. `<h$level>` is fine when your code chose `level`.
+- A number that may be `null`: a default with `?:`. Kotlin writes a number that cannot be `null` itself.
 
 Severity: Error where `interpolate` certainly throws. Warning otherwise, which `checkProject`
 fails on too. Hint where an attribute value only lacks quotes, an unsigned number needs `toLong()`,
@@ -135,6 +150,8 @@ Severity: Warning. A hint where `x` is an element of a collection the editor can
 message where `x` is what a call gives, `Trusted(markdownToHtml(md))`: wrapping it is your word that
 it is safe. Only `checkProject(strict = true)` fails on the warning, so markup you vouch for still
 builds.
+
+If `x` is markup you built, declare it `Html` where it is built, or leave `Trusted` as it is.
 
 Quick fix: `Drop Trusted around x` where `interpolate` would escape `x` itself, in element text, a
 quoted attribute or a URL. Elsewhere the message says what the place needs, such as a

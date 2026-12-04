@@ -14,7 +14,7 @@
     "end": 876,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query at the start of href, so the value decides the scheme, and a javascript: URL runs. Escaping does not help: start the value with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs."
+    "message": "Start href with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. A javascript: URL in $query would run, escaped or not."
    },
    {
     "line": 27,
@@ -23,7 +23,7 @@
     "end": 1139,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $name into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
+    "message": "Mark $name with + in interpolate { }, or declare it Html if it is markup. It is not escaped."
    },
    {
     "line": 27,
@@ -32,7 +32,7 @@
     "end": 1164,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
+    "message": "Mark $query with + in interpolate { }, or declare it Html if it is markup. It is not escaped."
    },
    {
     "line": 34,
@@ -41,7 +41,7 @@
     "end": 1432,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${query.trim()} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it."
+    "message": "Mark ${query.trim()} with + in interpolate { }. It is not escaped."
    },
    {
     "line": 34,
@@ -50,7 +50,7 @@
     "end": 1466,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes ${applicant.email} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
+    "message": "Mark ${applicant.email} with + in interpolate { }, or declare it Html if it is markup. It is not escaped."
    },
    {
     "line": 41,
@@ -59,7 +59,7 @@
     "end": 1734,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
+    "message": "Mark $count with + in interpolate { }, or declare it Html if it is markup. It is not escaped."
    },
    {
     "line": 41,
@@ -68,7 +68,7 @@
     "end": 1824,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${if (query.isBlank()) \"nothing…} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
+    "message": "Mark ${if (query.isBlank()) \"nothing…} with + in interpolate { }, or declare it Html if it is markup. It is not escaped."
    },
    {
     "line": 50,
@@ -77,7 +77,7 @@
     "end": 2203,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it."
+    "message": "Mark $query with + in interpolate { }. It is not escaped."
    },
    {
     "line": 58,
@@ -86,7 +86,7 @@
     "end": 2493,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it."
+    "message": "Mark $query with + in interpolate { }. It is not escaped."
    },
    {
     "line": 65,
@@ -95,7 +95,7 @@
     "end": 2869,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into an attribute value without quotes, where a space starts a new attribute. Quote the value. Quoting alone leaves the value as it is: escape it once it is quoted."
+    "message": "Quote the value, and then escape it. Without quotes a space in $query starts a new attribute."
    },
    {
     "line": 72,
@@ -104,7 +104,7 @@
     "end": 3125,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $query, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 81,
@@ -113,7 +113,7 @@
     "end": 3509,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $error into data-on:click, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on:click as code or as a signal's path, so text in $error could run: only a number or a boolean is safe there."
    },
    {
     "line": 81,
@@ -122,7 +122,7 @@
     "end": 3519,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $error into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $error stands in data-on:click."
+    "message": "Mark $error with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses $error in data-on:click."
    },
    {
     "line": 90,
@@ -131,7 +131,7 @@
     "end": 3901,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into data-on:click, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on:click as code or as a signal's path, so text in $query could run: only a number or a boolean is safe there."
    },
    {
     "line": 100,
@@ -140,7 +140,7 @@
     "end": 4312,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes ${applicant.name} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it."
+    "message": "Mark ${applicant.name} with + in interpolate { }. It is not escaped."
    },
    {
     "line": 101,
@@ -149,7 +149,7 @@
     "end": 4346,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query at the start of src, so the value decides the scheme, and a javascript: URL runs. Escaping does not help: start the value with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs."
+    "message": "Start src with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. A javascript: URL in $query would run, escaped or not."
    },
    {
     "line": 110,
@@ -158,7 +158,7 @@
     "end": 4671,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes the value `applicant.name` into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while the value `query` stands in style."
+    "message": "Mark the value `applicant.name` with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses the value `query` in style."
    },
    {
     "line": 110,
@@ -167,7 +167,7 @@
     "end": 4734,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes the value `query` into style, where it is read as CSS, so escaping does not help. Choose between classes, or write a number."
+    "message": "Choose between classes, or write a number. The browser reads style as CSS, so escaping the value `query` does not help."
    },
    {
     "line": 110,
@@ -176,7 +176,7 @@
     "end": 4747,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while the value `query` stands in style."
+    "message": "Mark $count with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses the value `query` in style."
    },
    {
     "line": 120,
@@ -185,7 +185,7 @@
     "end": 5196,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes ${applicant.name} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $query stands in a <script>."
+    "message": "Mark ${applicant.name} with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses $query in a <script>."
    },
    {
     "line": 121,
@@ -194,7 +194,7 @@
     "end": 5247,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $query stands in a <script>."
+    "message": "Mark $count with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses $query in a <script>."
    },
    {
     "line": 122,
@@ -203,7 +203,7 @@
     "end": 5296,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into a script, which the browser runs, so escaping does not help. Put the value in a data-* attribute and read it from there."
+    "message": "Put the value in a data-* attribute and read it from there. The browser runs a script, so escaping $query does not help."
    },
    {
     "line": 133,
@@ -212,7 +212,7 @@
     "end": 5771,
     "code": "kotlin-interpolation",
     "severity": "warning",
-    "message": "Kotlin interpolates $open here, as the whole Datastar expression. Meant as a server value, only a number or a boolean is safe there; meant as the signal $open, make the whole literal $$\"\"\"...\"\"\" (Kotlin 2.2+), or escape as ${'$'}open."
+    "message": "If you mean the signal $open, write ${'$'}open or make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+). Kotlin writes its own open here, where only a number or a boolean is safe: put text in an attribute such as data-label."
    },
    {
     "line": 133,
@@ -221,7 +221,7 @@
     "end": 5824,
     "code": "kotlin-interpolation",
     "severity": "warning",
-    "message": "Kotlin interpolates $query here, as the whole Datastar expression. Meant as a server value, only a number or a boolean is safe there; meant as the signal $query, make the whole literal $$\"\"\"...\"\"\" (Kotlin 2.2+), or escape as ${'$'}query."
+    "message": "If you mean the signal $query, write ${'$'}query or make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+). Kotlin writes its own query here, where only a number or a boolean is safe: put text in an attribute such as data-label."
    }
   ],
   "B_LanguageAnnotation.kt": [
@@ -232,7 +232,7 @@
     "end": 804,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${applicant.email} at the start of href, so the value decides the scheme, and a javascript: URL runs. Escaping does not help: start the value with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs."
+    "message": "Start href with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. A javascript: URL in ${applicant.email} would run, escaped or not."
    },
    {
     "line": 24,
@@ -241,7 +241,7 @@
     "end": 1026,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes ${applicant.name} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
+    "message": "Mark ${applicant.name} with + in interpolate { }, or declare it Html if it is markup. It is not escaped."
    },
    {
     "line": 24,
@@ -250,7 +250,7 @@
     "end": 1051,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
+    "message": "Mark $query with + in interpolate { }, or declare it Html if it is markup. It is not escaped."
    },
    {
     "line": 30,
@@ -259,7 +259,7 @@
     "end": 1374,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into onclick, which the browser runs, so escaping does not help. Put the value in a data-* attribute and read it from there."
+    "message": "Put the value in a data-* attribute and read it from there. The browser runs onclick, so escaping $query does not help."
    },
    {
     "line": 36,
@@ -268,7 +268,7 @@
     "end": 1705,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query at the start of href, so the value decides the scheme, and a javascript: URL runs. Escaping does not help: start the value with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs."
+    "message": "Start href with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. A javascript: URL in $query would run, escaped or not."
    },
    {
     "line": 45,
@@ -277,7 +277,7 @@
     "end": 1993,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $name into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
+    "message": "Mark $name with + in interpolate { }, or declare it Html if it is markup. It is not escaped."
    },
    {
     "line": 45,
@@ -286,7 +286,7 @@
     "end": 2018,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
+    "message": "Mark $query with + in interpolate { }, or declare it Html if it is markup. It is not escaped."
    },
    {
     "line": 53,
@@ -295,7 +295,7 @@
     "end": 2311,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${query.trim()} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it."
+    "message": "Mark ${query.trim()} with + in interpolate { }. It is not escaped."
    },
    {
     "line": 53,
@@ -304,7 +304,7 @@
     "end": 2345,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes ${applicant.email} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
+    "message": "Mark ${applicant.email} with + in interpolate { }, or declare it Html if it is markup. It is not escaped."
    },
    {
     "line": 61,
@@ -313,7 +313,7 @@
     "end": 2638,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
+    "message": "Mark $count with + in interpolate { }, or declare it Html if it is markup. It is not escaped."
    },
    {
     "line": 61,
@@ -322,7 +322,7 @@
     "end": 2728,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${if (query.isBlank()) \"nothing…} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
+    "message": "Mark ${if (query.isBlank()) \"nothing…} with + in interpolate { }, or declare it Html if it is markup. It is not escaped."
    },
    {
     "line": 71,
@@ -331,7 +331,7 @@
     "end": 3095,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it."
+    "message": "Mark $query with + in interpolate { }. It is not escaped."
    },
    {
     "line": 80,
@@ -340,7 +340,7 @@
     "end": 3384,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it."
+    "message": "Mark $query with + in interpolate { }. It is not escaped."
    },
    {
     "line": 88,
@@ -349,7 +349,7 @@
     "end": 3772,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into an attribute value without quotes, where a space starts a new attribute. Quote the value. Quoting alone leaves the value as it is: escape it once it is quoted."
+    "message": "Quote the value, and then escape it. Without quotes a space in $query starts a new attribute."
    },
    {
     "line": 96,
@@ -358,7 +358,7 @@
     "end": 4053,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $query, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 106,
@@ -367,7 +367,7 @@
     "end": 4434,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $error into data-on:click, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on:click as code or as a signal's path, so text in $error could run: only a number or a boolean is safe there."
    },
    {
     "line": 106,
@@ -376,7 +376,7 @@
     "end": 4444,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $error into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $error stands in data-on:click."
+    "message": "Mark $error with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses $error in data-on:click."
    },
    {
     "line": 116,
@@ -385,7 +385,7 @@
     "end": 4832,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into data-on:click, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on:click as code or as a signal's path, so text in $query could run: only a number or a boolean is safe there."
    },
    {
     "line": 127,
@@ -394,7 +394,7 @@
     "end": 5268,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes ${applicant.name} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it."
+    "message": "Mark ${applicant.name} with + in interpolate { }. It is not escaped."
    },
    {
     "line": 128,
@@ -403,7 +403,7 @@
     "end": 5302,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query at the start of src, so the value decides the scheme, and a javascript: URL runs. Escaping does not help: start the value with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs."
+    "message": "Start src with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. A javascript: URL in $query would run, escaped or not."
    },
    {
     "line": 138,
@@ -412,7 +412,7 @@
     "end": 5627,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes the value `applicant.name` into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while the value `query` stands in style."
+    "message": "Mark the value `applicant.name` with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses the value `query` in style."
    },
    {
     "line": 138,
@@ -421,7 +421,7 @@
     "end": 5690,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes the value `query` into style, where it is read as CSS, so escaping does not help. Choose between classes, or write a number."
+    "message": "Choose between classes, or write a number. The browser reads style as CSS, so escaping the value `query` does not help."
    },
    {
     "line": 138,
@@ -430,7 +430,7 @@
     "end": 5703,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while the value `query` stands in style."
+    "message": "Mark $count with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses the value `query` in style."
    },
    {
     "line": 148,
@@ -439,7 +439,7 @@
     "end": 6087,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes ${applicant.name} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $query stands in a <script>."
+    "message": "Mark ${applicant.name} with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses $query in a <script>."
    },
    {
     "line": 149,
@@ -448,7 +448,7 @@
     "end": 6138,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $query stands in a <script>."
+    "message": "Mark $count with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses $query in a <script>."
    },
    {
     "line": 150,
@@ -457,7 +457,7 @@
     "end": 6187,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into a script, which the browser runs, so escaping does not help. Put the value in a data-* attribute and read it from there."
+    "message": "Put the value in a data-* attribute and read it from there. The browser runs a script, so escaping $query does not help."
    },
    {
     "line": 160,
@@ -466,7 +466,7 @@
     "end": 6537,
     "code": "kotlin-interpolation",
     "severity": "warning",
-    "message": "Kotlin interpolates $open here, as the whole Datastar expression. Meant as a server value, only a number or a boolean is safe there; meant as the signal $open, make the whole literal $$\"\"\"...\"\"\" (Kotlin 2.2+), or escape as ${'$'}open."
+    "message": "If you mean the signal $open, write ${'$'}open or make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+). Kotlin writes its own open here, where only a number or a boolean is safe: put text in an attribute such as data-label."
    },
    {
     "line": 160,
@@ -475,7 +475,7 @@
     "end": 6590,
     "code": "kotlin-interpolation",
     "severity": "warning",
-    "message": "Kotlin interpolates $query here, as the whole Datastar expression. Meant as a server value, only a number or a boolean is safe there; meant as the signal $query, make the whole literal $$\"\"\"...\"\"\" (Kotlin 2.2+), or escape as ${'$'}query."
+    "message": "If you mean the signal $query, write ${'$'}query or make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+). Kotlin writes its own query here, where only a number or a boolean is safe: put text in an attribute such as data-label."
    }
   ],
   "C_Streamlord.kt": [
@@ -486,7 +486,7 @@
     "end": 969,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query at the start of href, so the value decides the scheme, and a javascript: URL runs. Escaping does not help: start the value with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs."
+    "message": "Start href with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. A javascript: URL in $query would run, escaped or not."
    },
    {
     "line": 26,
@@ -495,7 +495,7 @@
     "end": 1191,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $name into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
+    "message": "Mark $name with + in interpolate { }, or declare it Html if it is markup. It is not escaped."
    },
    {
     "line": 26,
@@ -504,7 +504,7 @@
     "end": 1216,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
+    "message": "Mark $query with + in interpolate { }, or declare it Html if it is markup. It is not escaped."
    },
    {
     "line": 30,
@@ -513,7 +513,7 @@
     "end": 1437,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${query.trim()} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it."
+    "message": "Mark ${query.trim()} with + in interpolate { }. It is not escaped."
    },
    {
     "line": 30,
@@ -522,7 +522,7 @@
     "end": 1471,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes ${applicant.email} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
+    "message": "Mark ${applicant.email} with + in interpolate { }, or declare it Html if it is markup. It is not escaped."
    },
    {
     "line": 34,
@@ -531,7 +531,7 @@
     "end": 1685,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
+    "message": "Mark $count with + in interpolate { }, or declare it Html if it is markup. It is not escaped."
    },
    {
     "line": 34,
@@ -540,7 +540,7 @@
     "end": 1775,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${if (query.isBlank()) \"nothing…} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
+    "message": "Mark ${if (query.isBlank()) \"nothing…} with + in interpolate { }, or declare it Html if it is markup. It is not escaped."
    },
    {
     "line": 42,
@@ -549,7 +549,7 @@
     "end": 2100,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it."
+    "message": "Mark $query with + in interpolate { }. It is not escaped."
    },
    {
     "line": 49,
@@ -558,7 +558,7 @@
     "end": 2347,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it."
+    "message": "Mark $query with + in interpolate { }. It is not escaped."
    },
    {
     "line": 53,
@@ -567,7 +567,7 @@
     "end": 2666,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into an attribute value without quotes, where a space starts a new attribute. Quote the value. Quoting alone leaves the value as it is: escape it once it is quoted."
+    "message": "Quote the value, and then escape it. Without quotes a space in $query starts a new attribute."
    },
    {
     "line": 57,
@@ -576,7 +576,7 @@
     "end": 2879,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $query, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 62,
@@ -585,7 +585,7 @@
     "end": 3188,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $error into data-on:click, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on:click as code or as a signal's path, so text in $error could run: only a number or a boolean is safe there."
    },
    {
     "line": 62,
@@ -594,7 +594,7 @@
     "end": 3198,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $error into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $error stands in data-on:click."
+    "message": "Mark $error with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses $error in data-on:click."
    },
    {
     "line": 69,
@@ -603,7 +603,7 @@
     "end": 3552,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into data-on:click, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on:click as code or as a signal's path, so text in $query could run: only a number or a boolean is safe there."
    },
    {
     "line": 77,
@@ -612,7 +612,7 @@
     "end": 3930,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes ${applicant.name} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it."
+    "message": "Mark ${applicant.name} with + in interpolate { }. It is not escaped."
    },
    {
     "line": 78,
@@ -621,7 +621,7 @@
     "end": 3964,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query at the start of src, so the value decides the scheme, and a javascript: URL runs. Escaping does not help: start the value with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs."
+    "message": "Start src with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. A javascript: URL in $query would run, escaped or not."
    },
    {
     "line": 85,
@@ -630,7 +630,7 @@
     "end": 4237,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes the value `query` into style, where it is read as CSS, so escaping does not help. Choose between classes, or write a number."
+    "message": "Choose between classes, or write a number. The browser reads style as CSS, so escaping the value `query` does not help."
    },
    {
     "line": 85,
@@ -639,7 +639,7 @@
     "end": 4262,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes the value `applicant.name` into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while the value `query` stands in style."
+    "message": "Mark the value `applicant.name` with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses the value `query` in style."
    },
    {
     "line": 93,
@@ -648,7 +648,7 @@
     "end": 4600,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes ${applicant.name} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $query stands in a <script>."
+    "message": "Mark ${applicant.name} with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses $query in a <script>."
    },
    {
     "line": 94,
@@ -657,7 +657,7 @@
     "end": 4653,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $count into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $query stands in a <script>."
+    "message": "Mark $count with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses $query in a <script>."
    },
    {
     "line": 95,
@@ -666,7 +666,7 @@
     "end": 4704,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into a script, which the browser runs, so escaping does not help. Put the value in a data-* attribute and read it from there."
+    "message": "Put the value in a data-* attribute and read it from there. The browser runs a script, so escaping $query does not help."
    },
    {
     "line": 103,
@@ -675,7 +675,7 @@
     "end": 4999,
     "code": "kotlin-interpolation",
     "severity": "warning",
-    "message": "Kotlin interpolates $open here, as the whole Datastar expression. Meant as a server value, only a number or a boolean is safe there; meant as the signal $open, make the whole literal $$\"\"\"...\"\"\" (Kotlin 2.2+), or escape as ${'$'}open."
+    "message": "If you mean the signal $open, write ${'$'}open or make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+). Kotlin writes its own open here, where only a number or a boolean is safe: put text in an attribute such as data-label."
    },
    {
     "line": 103,
@@ -684,7 +684,7 @@
     "end": 5046,
     "code": "kotlin-interpolation",
     "severity": "warning",
-    "message": "Kotlin interpolates $query here, as the whole Datastar expression. Meant as a server value, only a number or a boolean is safe there; meant as the signal $query, make the whole literal $$\"\"\"...\"\"\" (Kotlin 2.2+), or escape as ${'$'}query."
+    "message": "If you mean the signal $query, write ${'$'}query or make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+). Kotlin writes its own query here, where only a number or a boolean is safe: put text in an attribute such as data-label."
    }
   ],
   "Data.kt": [],
@@ -696,7 +696,7 @@
     "end": 1994,
     "code": "unescaped-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes ${everything(query)} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $query stands in data-init."
+    "message": "Mark ${everything(query)} with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses $query in data-init."
    },
    {
     "line": 41,
@@ -705,7 +705,7 @@
     "end": 2130,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into data-init, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-init as code or as a signal's path, so text in $query could run: only a number or a boolean is safe there."
    }
   ],
   "D_EveryPosition.kt": [
@@ -716,7 +716,7 @@
     "end": 1548,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Mark $query with + in interpolate { }, or declare it Html if it is markup. It is not escaped. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 55,
@@ -725,7 +725,7 @@
     "end": 2198,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Mark $query with + in interpolate { }. It is not escaped. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 59,
@@ -734,7 +734,7 @@
     "end": 2332,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into the HTML as it is, and it is markup: inside an attribute its quotes and tags are only characters, and a quote ends the value. Write text there rather than markup. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Write text here, not markup. Inside an attribute a quote in $html ends the value, since it is not escaped. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 75,
@@ -743,7 +743,7 @@
     "end": 2855,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Mark $query with + in interpolate { }. It is not escaped. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 79,
@@ -752,7 +752,7 @@
     "end": 2989,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into the HTML as it is, and it is markup: inside an attribute its quotes and tags are only characters, and a quote ends the value. Write text there rather than markup. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Write text here, not markup. Inside an attribute a quote in $html ends the value, since it is not escaped. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 95,
@@ -761,7 +761,7 @@
     "end": 3519,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Mark $query with + in interpolate { }. It is not escaped. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 99,
@@ -770,7 +770,7 @@
     "end": 3716,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into the HTML as it is, and it is markup: inside an attribute its quotes and tags are only characters, and a quote ends the value. Write text there rather than markup. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Write text here, not markup. Inside an attribute a quote in $html ends the value, since it is not escaped. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 115,
@@ -779,7 +779,7 @@
     "end": 4285,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Mark $query with + in interpolate { }. It is not escaped. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 119,
@@ -788,7 +788,7 @@
     "end": 4431,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into the HTML as it is, and it is markup: inside an attribute its quotes and tags are only characters, and a quote ends the value. Write text there rather than markup. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Write text here, not markup. Inside an attribute a quote in $html ends the value, since it is not escaped. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 135,
@@ -797,7 +797,7 @@
     "end": 4983,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Mark $query with + in interpolate { }. It is not escaped. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 139,
@@ -806,7 +806,7 @@
     "end": 5121,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into the HTML as it is, and it is markup: inside an attribute its quotes and tags are only characters, and a quote ends the value. Write text there rather than markup. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Write text here, not markup. Inside an attribute a quote in $html ends the value, since it is not escaped. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 155,
@@ -815,7 +815,7 @@
     "end": 5668,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Mark $query with + in interpolate { }. It is not escaped. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 159,
@@ -824,7 +824,7 @@
     "end": 5814,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into the HTML as it is, and it is markup: inside an attribute its quotes and tags are only characters, and a quote ends the value. Write text there rather than markup. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Write text here, not markup. Inside an attribute a quote in $html ends the value, since it is not escaped. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 175,
@@ -833,7 +833,7 @@
     "end": 6383,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Mark $query with + in interpolate { }. It is not escaped. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 179,
@@ -842,7 +842,7 @@
     "end": 6597,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into the HTML as it is, and it is markup: inside an attribute its quotes and tags are only characters, and a quote ends the value. Write text there rather than markup. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Write text here, not markup. Inside an attribute a quote in $html ends the value, since it is not escaped. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 195,
@@ -851,7 +851,7 @@
     "end": 7232,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query at the start of href, so the value decides the scheme, and a javascript: URL runs. Escaping does not help: start the value with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Start href with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. A javascript: URL in $query would run, escaped or not. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 199,
@@ -860,7 +860,7 @@
     "end": 7366,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html at the start of href, so the value decides the scheme, and a javascript: URL runs. Escaping does not help: start the value with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Start href with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. A javascript: URL in $html would run, escaped or not. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 215,
@@ -869,7 +869,7 @@
     "end": 7910,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query at the start of href, so the value decides the scheme, and a javascript: URL runs. Escaping does not help: start the value with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Start href with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. A javascript: URL in $query would run, escaped or not. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 219,
@@ -878,7 +878,7 @@
     "end": 8060,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html at the start of href, so the value decides the scheme, and a javascript: URL runs. Escaping does not help: start the value with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Start href with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. A javascript: URL in $html would run, escaped or not. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 235,
@@ -887,7 +887,7 @@
     "end": 8616,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query at the start of href, so the value decides the scheme, and a javascript: URL runs. Escaping does not help: start the value with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Start href with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. A javascript: URL in $query would run, escaped or not. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 239,
@@ -896,7 +896,7 @@
     "end": 8754,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html at the start of href, so the value decides the scheme, and a javascript: URL runs. Escaping does not help: start the value with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Start href with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. A javascript: URL in $html would run, escaped or not. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 255,
@@ -905,7 +905,7 @@
     "end": 9317,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query at the start of href, so the value decides the scheme, and a javascript: URL runs. Escaping does not help: start the value with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Start href with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. A javascript: URL in $query would run, escaped or not. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 259,
@@ -914,7 +914,7 @@
     "end": 9475,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html at the start of href, so the value decides the scheme, and a javascript: URL runs. Escaping does not help: start the value with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Start href with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. A javascript: URL in $html would run, escaped or not. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 276,
@@ -923,7 +923,7 @@
     "end": 10166,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query at the start of values, so the value decides the scheme, and a javascript: URL runs. Escaping does not help: start the value with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Start values with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. A javascript: URL in $query would run, escaped or not. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 280,
@@ -932,7 +932,7 @@
     "end": 10400,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html at the start of values, so the value decides the scheme, and a javascript: URL runs. Escaping does not help: start the value with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Start values with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. A javascript: URL in $html would run, escaped or not. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 283,
@@ -941,7 +941,7 @@
     "end": 10587,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query at the start of values, so the value decides the scheme, and a javascript: URL runs. Escaping does not help: start the value with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Start values with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. A javascript: URL in $query would run, escaped or not. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 297,
@@ -950,7 +950,7 @@
     "end": 11045,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query at the start of to, so the value decides the scheme, and a javascript: URL runs. Escaping does not help: start the value with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Start to with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. A javascript: URL in $query would run, escaped or not. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 301,
@@ -959,7 +959,7 @@
     "end": 11247,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html at the start of to, so the value decides the scheme, and a javascript: URL runs. Escaping does not help: start the value with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Start to with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. A javascript: URL in $html would run, escaped or not. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 317,
@@ -968,7 +968,7 @@
     "end": 11821,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query at the start of from, so the value decides the scheme, and a javascript: URL runs. Escaping does not help: start the value with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Start from with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. A javascript: URL in $query would run, escaped or not. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 321,
@@ -977,7 +977,7 @@
     "end": 12075,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html at the start of from, so the value decides the scheme, and a javascript: URL runs. Escaping does not help: start the value with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Start from with /, # or https://, or mark the value with + in interpolate { }, which refuses a scheme that runs. A javascript: URL in $html would run, escaped or not. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 337,
@@ -986,7 +986,7 @@
     "end": 12776,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into style, where it is read as CSS, so escaping does not help. Choose between classes, or write a number."
+    "message": "Choose between classes, or write a number. The browser reads style as CSS, so escaping $query does not help."
    },
    {
     "line": 339,
@@ -995,7 +995,7 @@
     "end": 12862,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${maybe} into style, where it is read as CSS, so escaping does not help. It is a number that may be null, which Kotlin writes as null: give it a value with ?:, or choose between classes."
+    "message": "Use ?: to give ${maybe} a default, or choose between classes. It may be null, and the browser reads style as CSS."
    },
    {
     "line": 341,
@@ -1004,7 +1004,7 @@
     "end": 12946,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into style, where it is read as CSS, so escaping does not help. Choose between classes, or write a number."
+    "message": "Choose between classes, or write a number. The browser reads style as CSS, so escaping $html does not help."
    },
    {
     "line": 357,
@@ -1013,7 +1013,7 @@
     "end": 13727,
     "code": "kotlin-interpolation",
     "severity": "warning",
-    "message": "Kotlin interpolates $query here, as the whole Datastar expression. Meant as a server value, only a number or a boolean is safe there; meant as the signal $query, make the whole literal $$\"\"\"...\"\"\" (Kotlin 2.2+), or escape as ${'$'}query."
+    "message": "If you mean the signal $query, write ${'$'}query or make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+). Kotlin writes its own query here, where only a number or a boolean is safe: put text in an attribute such as data-label."
    },
    {
     "line": 358,
@@ -1022,7 +1022,7 @@
     "end": 13762,
     "code": "kotlin-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $n here, a number from the server, which is safe in a Datastar expression. Meant as the signal $n, make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+), or escape as ${'$'}n."
+    "message": "If you mean the signal $n, write ${'$'}n or make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+). Kotlin writes its own n here, a number, which is safe."
    },
    {
     "line": 359,
@@ -1031,7 +1031,7 @@
     "end": 13801,
     "code": "kotlin-interpolation",
     "severity": "warning",
-    "message": "Kotlin interpolates $maybe here, as the whole Datastar expression. Meant as a server value, only a number or a boolean is safe there; meant as the signal $maybe, make the whole literal $$\"\"\"...\"\"\" (Kotlin 2.2+), or escape as ${'$'}maybe."
+    "message": "If you mean the signal $maybe, write ${'$'}maybe or make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+). Kotlin writes its own maybe here, where only a number or a boolean is safe: put text in an attribute such as data-label."
    },
    {
     "line": 360,
@@ -1040,7 +1040,7 @@
     "end": 13839,
     "code": "kotlin-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $flag here, a boolean from the server, which is safe in a Datastar expression. Meant as the signal $flag, make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+), or escape as ${'$'}flag."
+    "message": "If you mean the signal $flag, write ${'$'}flag or make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+). Kotlin writes its own flag here, a boolean, which is safe."
    },
    {
     "line": 361,
@@ -1049,7 +1049,7 @@
     "end": 13877,
     "code": "kotlin-interpolation",
     "severity": "warning",
-    "message": "Kotlin interpolates $html here, as the whole Datastar expression. Meant as a server value, only a number or a boolean is safe there; meant as the signal $html, make the whole literal $$\"\"\"...\"\"\" (Kotlin 2.2+), or escape as ${'$'}html."
+    "message": "If you mean the signal $html, write ${'$'}html or make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+). Kotlin writes its own html here, where only a number or a boolean is safe: put text in an attribute such as data-label."
    },
    {
     "line": 362,
@@ -1058,7 +1058,7 @@
     "end": 13918,
     "code": "kotlin-interpolation",
     "severity": "warning",
-    "message": "Kotlin interpolates $variant here, as the whole Datastar expression. Meant as a server value, only a number or a boolean is safe there; meant as the signal $variant, make the whole literal $$\"\"\"...\"\"\" (Kotlin 2.2+), or escape as ${'$'}variant."
+    "message": "If you mean the signal $variant, write ${'$'}variant or make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+). Kotlin writes its own variant here, where only a number or a boolean is safe: put text in an attribute such as data-label."
    },
    {
     "line": 377,
@@ -1067,7 +1067,7 @@
     "end": 14652,
     "code": "kotlin-interpolation",
     "severity": "warning",
-    "message": "Kotlin interpolates $query inside a Datastar expression. Meant as a server value, only a number or a boolean is safe there; meant as the signal $query, make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+) or escape as ${'$'}query."
+    "message": "If you mean the signal $query, write ${'$'}query or make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+). Kotlin writes its own query here, where only a number or a boolean is safe: put text in an attribute such as data-label."
    },
    {
     "line": 378,
@@ -1076,7 +1076,7 @@
     "end": 14693,
     "code": "kotlin-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $n here, a number from the server, which is safe in a Datastar expression. Meant as the signal $n, make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+), or escape as ${'$'}n."
+    "message": "If you mean the signal $n, write ${'$'}n or make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+). Kotlin writes its own n here, a number, which is safe."
    },
    {
     "line": 379,
@@ -1085,7 +1085,7 @@
     "end": 14736,
     "code": "kotlin-interpolation",
     "severity": "warning",
-    "message": "Kotlin interpolates $maybe inside a Datastar expression. Meant as a server value, only a number or a boolean is safe there; meant as the signal $maybe, make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+) or escape as ${'$'}maybe."
+    "message": "If you mean the signal $maybe, write ${'$'}maybe or make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+). Kotlin writes its own maybe here, where only a number or a boolean is safe: put text in an attribute such as data-label."
    },
    {
     "line": 380,
@@ -1094,7 +1094,7 @@
     "end": 14779,
     "code": "kotlin-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $flag here, a boolean from the server, which is safe in a Datastar expression. Meant as the signal $flag, make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+), or escape as ${'$'}flag."
+    "message": "If you mean the signal $flag, write ${'$'}flag or make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+). Kotlin writes its own flag here, a boolean, which is safe."
    },
    {
     "line": 381,
@@ -1103,7 +1103,7 @@
     "end": 14817,
     "code": "kotlin-interpolation",
     "severity": "warning",
-    "message": "Kotlin interpolates $html inside a Datastar expression. Meant as a server value, only a number or a boolean is safe there; meant as the signal $html, make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+) or escape as ${'$'}html."
+    "message": "If you mean the signal $html, write ${'$'}html or make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+). Kotlin writes its own html here, where only a number or a boolean is safe: put text in an attribute such as data-label."
    },
    {
     "line": 382,
@@ -1112,7 +1112,7 @@
     "end": 14864,
     "code": "kotlin-interpolation",
     "severity": "warning",
-    "message": "Kotlin interpolates $variant inside a Datastar expression. Meant as a server value, only a number or a boolean is safe there; meant as the signal $variant, make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+) or escape as ${'$'}variant."
+    "message": "If you mean the signal $variant, write ${'$'}variant or make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+). Kotlin writes its own variant here, where only a number or a boolean is safe: put text in an attribute such as data-label."
    },
    {
     "line": 397,
@@ -1121,7 +1121,7 @@
     "end": 15460,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into data-on:click, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on:click as code or as a signal's path, so text in $query could run: only a number or a boolean is safe there."
    },
    {
     "line": 399,
@@ -1130,7 +1130,7 @@
     "end": 15582,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $maybe into data-on:click, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on:click as code or as a signal's path, so text in $maybe could run: only a number or a boolean is safe there."
    },
    {
     "line": 401,
@@ -1139,7 +1139,7 @@
     "end": 15706,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into data-on:click, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on:click as code or as a signal's path, so text in $html could run: only a number or a boolean is safe there."
    },
    {
     "line": 417,
@@ -1148,7 +1148,7 @@
     "end": 16320,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${query} into data-text, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-text as code or as a signal's path, so text in ${query} could run: only a number or a boolean is safe there."
    },
    {
     "line": 419,
@@ -1157,7 +1157,7 @@
     "end": 16398,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${maybe} into data-text, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-text as code or as a signal's path, so text in ${maybe} could run: only a number or a boolean is safe there."
    },
    {
     "line": 421,
@@ -1166,7 +1166,7 @@
     "end": 16478,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${html} into data-text, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-text as code or as a signal's path, so text in ${html} could run: only a number or a boolean is safe there."
    },
    {
     "line": 437,
@@ -1175,7 +1175,7 @@
     "end": 17076,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into data-bind, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-bind as code or as a signal's path, so text in $query could run: only a number or a boolean is safe there."
    },
    {
     "line": 439,
@@ -1184,7 +1184,7 @@
     "end": 17150,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $maybe into data-bind, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-bind as code or as a signal's path, so text in $maybe could run: only a number or a boolean is safe there."
    },
    {
     "line": 441,
@@ -1193,7 +1193,7 @@
     "end": 17226,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into data-bind, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-bind as code or as a signal's path, so text in $html could run: only a number or a boolean is safe there."
    },
    {
     "line": 457,
@@ -1202,7 +1202,7 @@
     "end": 17764,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into data-ref, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-ref as code or as a signal's path, so text in $query could run: only a number or a boolean is safe there."
    },
    {
     "line": 459,
@@ -1211,7 +1211,7 @@
     "end": 17836,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $maybe into data-ref, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-ref as code or as a signal's path, so text in $maybe could run: only a number or a boolean is safe there."
    },
    {
     "line": 461,
@@ -1220,7 +1220,7 @@
     "end": 17910,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into data-ref, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-ref as code or as a signal's path, so text in $html could run: only a number or a boolean is safe there."
    },
    {
     "line": 477,
@@ -1229,7 +1229,7 @@
     "end": 18462,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into data-indicator, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-indicator as code or as a signal's path, so text in $query could run: only a number or a boolean is safe there."
    },
    {
     "line": 479,
@@ -1238,7 +1238,7 @@
     "end": 18546,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $maybe into data-indicator, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-indicator as code or as a signal's path, so text in $maybe could run: only a number or a boolean is safe there."
    },
    {
     "line": 481,
@@ -1247,7 +1247,7 @@
     "end": 18632,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into data-indicator, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-indicator as code or as a signal's path, so text in $html could run: only a number or a boolean is safe there."
    },
    {
     "line": 498,
@@ -1256,7 +1256,7 @@
     "end": 19339,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${query} into data-signals, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-signals as code or as a signal's path, so text in ${query} could run: only a number or a boolean is safe there."
    },
    {
     "line": 500,
@@ -1265,7 +1265,7 @@
     "end": 19433,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${maybe} into data-signals, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-signals as code or as a signal's path, so text in ${maybe} could run: only a number or a boolean is safe there."
    },
    {
     "line": 502,
@@ -1274,7 +1274,7 @@
     "end": 19529,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${html} into data-signals, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-signals as code or as a signal's path, so text in ${html} could run: only a number or a boolean is safe there."
    },
    {
     "line": 505,
@@ -1283,7 +1283,7 @@
     "end": 19672,
     "code": "kotlin-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $n here, a number from the server, which is safe in a Datastar expression. Meant as the signal $n, make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+), or escape as ${'$'}n."
+    "message": "If you mean the signal $n, write ${'$'}n or make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+). Kotlin writes its own n here, a number, which is safe."
    },
    {
     "line": 519,
@@ -1292,7 +1292,7 @@
     "end": 20208,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into data-json-signals, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-json-signals as code or as a signal's path, so text in $query could run: only a number or a boolean is safe there."
    },
    {
     "line": 521,
@@ -1301,7 +1301,7 @@
     "end": 20332,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $maybe into data-json-signals, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-json-signals as code or as a signal's path, so text in $maybe could run: only a number or a boolean is safe there."
    },
    {
     "line": 523,
@@ -1310,7 +1310,7 @@
     "end": 20458,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into data-json-signals, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-json-signals as code or as a signal's path, so text in $html could run: only a number or a boolean is safe there."
    },
    {
     "line": 539,
@@ -1319,7 +1319,7 @@
     "end": 21183,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $query, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 540,
@@ -1328,7 +1328,7 @@
     "end": 21241,
     "code": "unsafe-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $n into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $n, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 541,
@@ -1337,7 +1337,7 @@
     "end": 21303,
     "code": "unsafe-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $maybe into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $maybe, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 542,
@@ -1346,7 +1346,7 @@
     "end": 21364,
     "code": "unsafe-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $flag into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $flag, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 543,
@@ -1355,7 +1355,7 @@
     "end": 21422,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $html, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 559,
@@ -1364,7 +1364,7 @@
     "end": 22027,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into a script, which the browser runs, so escaping does not help. Put the value in a data-* attribute and read it from there. interpolate cannot take this string while $html stands in a <script>."
+    "message": "Put the value in a data-* attribute and read it from there. The browser runs a script, so escaping $query does not help. No quick fix: interpolate refuses $html in a <script>."
    },
    {
     "line": 563,
@@ -1373,7 +1373,7 @@
     "end": 22143,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into a script, which the browser runs, so escaping does not help. Put the value in a data-* attribute and read it from there. interpolate cannot take this string while $query stands in a <script>."
+    "message": "Put the value in a data-* attribute and read it from there. The browser runs a script, so escaping $html does not help. No quick fix: interpolate refuses $query in a <script>."
    },
    {
     "line": 579,
@@ -1382,7 +1382,7 @@
     "end": 22673,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into a <style>, where it is read as CSS, so escaping does not help, and interpolate refuses every value marked there but a Trusted, which it writes unchecked. Choose between classes, or write a Kotlin Int, Long or Double, which Kotlin writes itself."
+    "message": "Write the CSS into the markup, or choose between classes. The browser reads a <style> as CSS, so escaping $query does not help, and interpolate lets in a Trusted alone."
    },
    {
     "line": 583,
@@ -1391,7 +1391,7 @@
     "end": 22810,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into a <style>, where it is read as CSS, so escaping does not help, and interpolate refuses every value marked there but a Trusted, which it writes unchecked. Choose between classes, or write a Kotlin Int, Long or Double, which Kotlin writes itself."
+    "message": "Write the CSS into the markup, or choose between classes. The browser reads a <style> as CSS, so escaping $html does not help, and interpolate lets in a Trusted alone."
    },
    {
     "line": 599,
@@ -1400,7 +1400,7 @@
     "end": 23364,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into onclick, which the browser runs, so escaping does not help. Put the value in a data-* attribute and read it from there. interpolate cannot take this string while $html stands in onclick."
+    "message": "Put the value in a data-* attribute and read it from there. The browser runs onclick, so escaping $query does not help. No quick fix: interpolate refuses $html in onclick."
    },
    {
     "line": 603,
@@ -1409,7 +1409,7 @@
     "end": 23580,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into onclick, which the browser runs, so escaping does not help. Put the value in a data-* attribute and read it from there. interpolate cannot take this string while $query stands in onclick."
+    "message": "Put the value in a data-* attribute and read it from there. The browser runs onclick, so escaping $html does not help. No quick fix: interpolate refuses $query in onclick."
    },
    {
     "line": 619,
@@ -1418,7 +1418,7 @@
     "end": 24242,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into srcdoc, which the browser runs, so escaping does not help. Put the value in a data-* attribute and read it from there. interpolate cannot take this string while $html stands in srcdoc."
+    "message": "Put the value in a data-* attribute and read it from there. The browser runs srcdoc, so escaping $query does not help. No quick fix: interpolate refuses $html in srcdoc."
    },
    {
     "line": 623,
@@ -1427,7 +1427,7 @@
     "end": 24445,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into srcdoc, which the browser runs, so escaping does not help. Put the value in a data-* attribute and read it from there. interpolate cannot take this string while $query stands in srcdoc."
+    "message": "Put the value in a data-* attribute and read it from there. The browser runs srcdoc, so escaping $html does not help. No quick fix: interpolate refuses $query in srcdoc."
    },
    {
     "line": 639,
@@ -1436,7 +1436,7 @@
     "end": 25208,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into an attribute value without quotes, where a space starts a new attribute. Quote the value. Quoting alone leaves the value as it is: escape it once it is quoted."
+    "message": "Quote the value, and then escape it. Without quotes a space in $query starts a new attribute."
    },
    {
     "line": 640,
@@ -1445,7 +1445,7 @@
     "end": 25237,
     "code": "unsafe-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $n into an attribute value without quotes, where a space starts a new attribute. Quote the value."
+    "message": "Quote the value. Without quotes a space in $n starts a new attribute."
    },
    {
     "line": 641,
@@ -1454,7 +1454,7 @@
     "end": 25270,
     "code": "unsafe-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $maybe into an attribute value without quotes, where a space starts a new attribute. Quote the value."
+    "message": "Quote the value. Without quotes a space in $maybe starts a new attribute."
    },
    {
     "line": 642,
@@ -1463,7 +1463,7 @@
     "end": 25302,
     "code": "unsafe-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $flag into an attribute value without quotes, where a space starts a new attribute. Quote the value."
+    "message": "Quote the value. Without quotes a space in $flag starts a new attribute."
    },
    {
     "line": 643,
@@ -1472,7 +1472,7 @@
     "end": 25334,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into an attribute value without quotes, where a space starts a new attribute. Quote the value. Quoting alone leaves the value as it is: escape it once it is quoted."
+    "message": "Quote the value, and then escape it. Without quotes a space in $html starts a new attribute."
    },
    {
     "line": 659,
@@ -1481,7 +1481,7 @@
     "end": 25964,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $query, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 660,
@@ -1490,7 +1490,7 @@
     "end": 25992,
     "code": "unsafe-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $n into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $n, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 661,
@@ -1499,7 +1499,7 @@
     "end": 26021,
     "code": "unsafe-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $maybe into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $maybe, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 662,
@@ -1508,7 +1508,7 @@
     "end": 26054,
     "code": "unsafe-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $flag into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $flag, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 663,
@@ -1517,7 +1517,7 @@
     "end": 26085,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $html, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 679,
@@ -1526,7 +1526,7 @@
     "end": 26672,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $query, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 680,
@@ -1535,7 +1535,7 @@
     "end": 26695,
     "code": "unsafe-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $n into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $n, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 681,
@@ -1544,7 +1544,7 @@
     "end": 26722,
     "code": "unsafe-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $maybe into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $maybe, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 682,
@@ -1553,7 +1553,7 @@
     "end": 26749,
     "code": "unsafe-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $flag into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $flag, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 683,
@@ -1562,7 +1562,7 @@
     "end": 26774,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $html, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 699,
@@ -1571,7 +1571,7 @@
     "end": 27310,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $query, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 700,
@@ -1580,7 +1580,7 @@
     "end": 27338,
     "code": "unsafe-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $n into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $n, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 701,
@@ -1589,7 +1589,7 @@
     "end": 27370,
     "code": "unsafe-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $maybe into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $maybe, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 702,
@@ -1598,7 +1598,7 @@
     "end": 27401,
     "code": "unsafe-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $flag into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $flag, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 703,
@@ -1607,7 +1607,7 @@
     "end": 27431,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $html, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 719,
@@ -1616,7 +1616,7 @@
     "end": 27996,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $query, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 720,
@@ -1625,7 +1625,7 @@
     "end": 28029,
     "code": "unsafe-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $n into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $n, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 721,
@@ -1634,7 +1634,7 @@
     "end": 28066,
     "code": "unsafe-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $maybe into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $maybe, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 722,
@@ -1643,7 +1643,7 @@
     "end": 28102,
     "code": "unsafe-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $flag into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $flag, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 723,
@@ -1652,7 +1652,7 @@
     "end": 28137,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $html, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 739,
@@ -1661,7 +1661,7 @@
     "end": 28701,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $query, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 740,
@@ -1670,7 +1670,7 @@
     "end": 28724,
     "code": "unsafe-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $n into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $n, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 741,
@@ -1679,7 +1679,7 @@
     "end": 28751,
     "code": "unsafe-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $maybe into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $maybe, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 742,
@@ -1688,7 +1688,7 @@
     "end": 28777,
     "code": "unsafe-interpolation",
     "severity": "hint",
-    "message": "Kotlin writes $flag into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $flag, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 743,
@@ -1697,7 +1697,7 @@
     "end": 28803,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
+    "message": "Let your own code choose $html, never text from outside. It is a part of the tag itself, where escaping does not help."
    },
    {
     "line": 759,
@@ -1706,7 +1706,7 @@
     "end": 29368,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Mark $query with + in interpolate { }, or declare it Html if it is markup. It is not escaped. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 779,
@@ -1715,7 +1715,7 @@
     "end": 29943,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Mark $query with + in interpolate { }, or declare it Html if it is markup. It is not escaped. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 799,
@@ -1724,7 +1724,7 @@
     "end": 30592,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
+    "message": "Mark $query with + in interpolate { }, or declare it Html if it is markup. It is not escaped. interpolate writes nothing for $maybe where it is null, and Kotlin writes null."
    },
    {
     "line": 822,
@@ -1733,7 +1733,7 @@
     "end": 31513,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while ${query} stands in data-text."
+    "message": "Mark $query with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses ${query} in data-text."
    },
    {
     "line": 823,
@@ -1742,7 +1742,7 @@
     "end": 31561,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it. interpolate cannot take this string while ${query} stands in data-text."
+    "message": "Mark $query with + in interpolate { }. It is not escaped. No quick fix: interpolate refuses ${query} in data-text."
    },
    {
     "line": 824,
@@ -1751,7 +1751,7 @@
     "end": 31626,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${query} into data-text, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-text as code or as a signal's path, so text in ${query} could run: only a number or a boolean is safe there."
    },
    {
     "line": 826,
@@ -1760,7 +1760,7 @@
     "end": 31752,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${maybe} into data-text, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-text as code or as a signal's path, so text in ${maybe} could run: only a number or a boolean is safe there."
    },
    {
     "line": 828,
@@ -1769,7 +1769,7 @@
     "end": 31874,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $html into the HTML as it is, and it is markup: inside an attribute its quotes and tags are only characters, and a quote ends the value. Write text there rather than markup. interpolate cannot take this string while ${query} stands in data-text."
+    "message": "Write text here, not markup. Inside an attribute a quote in $html ends the value, since it is not escaped. No quick fix: interpolate refuses ${query} in data-text."
    },
    {
     "line": 847,
@@ -1778,7 +1778,7 @@
     "end": 32637,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $$query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while $$query stands in data-text."
+    "message": "Mark $$query with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses $$query in data-text."
    },
    {
     "line": 854,
@@ -1787,7 +1787,7 @@
     "end": 32844,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $$query into data-text, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-text as code or as a signal's path, so text in $$query could run: only a number or a boolean is safe there."
    },
    {
     "line": 870,
@@ -1796,7 +1796,7 @@
     "end": 33377,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes the value `query` into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
+    "message": "Mark the value `query` with + in interpolate { }, or declare it Html if it is markup. It is not escaped."
    },
    {
     "line": 877,
@@ -1805,7 +1805,7 @@
     "end": 33640,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes the value `query` into style, where it is read as CSS, so escaping does not help. Choose between classes, or write a number."
+    "message": "Choose between classes, or write a number. The browser reads style as CSS, so escaping the value `query` does not help."
    },
    {
     "line": 878,
@@ -1814,7 +1814,7 @@
     "end": 33694,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes the value `maybe` into style, where it is read as CSS, so escaping does not help. It is a number that may be null, which Kotlin writes as null: give it a value with ?:, or choose between classes."
+    "message": "Use ?: to give the value `maybe` a default, or choose between classes. It may be null, and the browser reads style as CSS."
    },
    {
     "line": 894,
@@ -1823,7 +1823,7 @@
     "end": 34428,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
+    "message": "Mark $query with + in interpolate { }, or declare it Html if it is markup. It is not escaped."
    },
    {
     "line": 901,
@@ -1832,7 +1832,7 @@
     "end": 34793,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${if (flag) \"<b>$query</b>\" els…} into the HTML as it is, and it is markup: inside an attribute its quotes and tags are only characters, and a quote ends the value. Write text there rather than markup. Marking the values is not offered here: it would escape ${if (flag) \"<b>$query</b>\" els…}, which may be markup you built."
+    "message": "Write text here, not markup. Inside an attribute a quote in ${if (flag) \"<b>$query</b>\" els…} ends the value, since it is not escaped. No quick fix: it would escape ${if (flag) \"<b>$query</b>\" els…}, which may be markup."
    },
    {
     "line": 901,
@@ -1841,7 +1841,7 @@
     "end": 34779,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html."
+    "message": "Mark $query with + in interpolate { }, or declare it Html if it is markup. It is not escaped."
    },
    {
     "line": 918,
@@ -1850,7 +1850,7 @@
     "end": 35734,
     "code": "trusted-outside-text",
     "severity": "warning",
-    "message": "Trusted(query) writes query unescaped and unchecked wherever it lands. If query can hold text from outside, mark query itself with + in interpolate { } instead; Trusted is for markup you built."
+    "message": "Mark query itself with + in interpolate { } instead, unless it is markup you built. Trusted(query) does not escape it."
    },
    {
     "line": 922,
@@ -1859,7 +1859,7 @@
     "end": 35890,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${Trusted(query)} into the HTML as it is, and it is markup: inside an attribute its quotes and tags are only characters, and a quote ends the value. Write text there rather than markup."
+    "message": "Write text here, not markup. Inside an attribute a quote in ${Trusted(query)} ends the value, since it is not escaped."
    },
    {
     "line": 922,
@@ -1868,7 +1868,7 @@
     "end": 35889,
     "code": "trusted-outside-text",
     "severity": "warning",
-    "message": "Trusted(query) writes query unescaped and unchecked wherever it lands. If query can hold text from outside, mark query itself with + in interpolate { } instead; Trusted is for markup you built."
+    "message": "Mark query itself with + in interpolate { } instead, unless it is markup you built. Trusted(query) does not escape it."
    },
    {
     "line": 923,
@@ -1877,7 +1877,7 @@
     "end": 35953,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${interpolate(\"<b>%s</b>\", quer…} into the HTML as it is, and it is markup: inside an attribute its quotes and tags are only characters, and a quote ends the value. Write text there rather than markup. Marking the values is not offered here: it would escape ${html.text}, which may be markup you built."
+    "message": "Write text here, not markup. Inside an attribute a quote in ${interpolate(\"<b>%s</b>\", quer…} ends the value, since it is not escaped. No quick fix: it would escape ${html.text}, which may be markup."
    },
    {
     "line": 924,
@@ -1886,7 +1886,7 @@
     "end": 35994,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${html.text} into the HTML as it is, and it is markup: inside an attribute its quotes and tags are only characters, and a quote ends the value. Write text there rather than markup. Marking the values is not offered here: it would escape ${html.text}, which may be markup you built."
+    "message": "Write text here, not markup. Inside an attribute a quote in ${html.text} ends the value, since it is not escaped. No quick fix: it would escape ${html.text}, which may be markup."
    },
    {
     "line": 925,
@@ -1895,7 +1895,7 @@
     "end": 36044,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${Trusted(query)} into data-text, which Datastar runs as an expression or follows as a signal path. Text from outside becomes code there, even inside quotes. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; only a number or a boolean is safe to write in."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-text as code or as a signal's path, so text in ${Trusted(query)} could run: only a number or a boolean is safe there."
    },
    {
     "line": 925,
@@ -1904,7 +1904,7 @@
     "end": 36043,
     "code": "trusted-outside-text",
     "severity": "warning",
-    "message": "Trusted(query) writes query unescaped and unchecked wherever it lands. If query can hold text from outside, put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label; Trusted is for markup you built."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Trusted(query) writes query as it is, and escaping is not enough in data-text, which Datastar reads as code or as a signal's path."
    },
    {
     "line": 926,
@@ -1913,7 +1913,7 @@
     "end": 36112,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${interpolate(\"<b>%s</b>\", n)} into a script, which the browser runs, so escaping does not help. Put the value in a data-* attribute and read it from there. Marking the values is not offered here: it would escape ${html.text}, which may be markup you built."
+    "message": "Put the value in a data-* attribute and read it from there. The browser runs a script, so escaping ${interpolate(\"<b>%s</b>\", n)} does not help. No quick fix: it would escape ${html.text}, which may be markup."
    },
    {
     "line": 940,
@@ -1922,7 +1922,7 @@
     "end": 36884,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${if (flag) \"nothing\" else query} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while ${if (flag) \"red\" else query} stands in style."
+    "message": "Mark ${if (flag) \"nothing\" else query} with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses ${if (flag) \"red\" else query} in style."
    },
    {
     "line": 941,
@@ -1931,7 +1931,7 @@
     "end": 36947,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${if (flag) \"red\" else query} into style, where it is read as CSS, so escaping does not help. Choose between classes, or write a number."
+    "message": "Choose between classes, or write a number. The browser reads style as CSS, so escaping ${if (flag) \"red\" else query} does not help."
    },
    {
     "line": 945,
@@ -1940,7 +1940,7 @@
     "end": 37153,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${if (flag) maybe else 0} into style, where it is read as CSS, so escaping does not help. It is a number that may be null, which Kotlin writes as null: give it a value with ?:, or choose between classes."
+    "message": "Use ?: to give ${if (flag) maybe else 0} a default, or choose between classes. It may be null, and the browser reads style as CSS."
    },
    {
     "line": 947,
@@ -1949,7 +1949,7 @@
     "end": 37254,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${if (flag) html else \"\"} into the HTML as it is, and it is markup: inside an attribute its quotes and tags are only characters, and a quote ends the value. Write text there rather than markup. interpolate cannot take this string while ${if (flag) \"red\" else query} stands in style."
+    "message": "Write text here, not markup. Inside an attribute a quote in ${if (flag) html else \"\"} ends the value, since it is not escaped. No quick fix: interpolate refuses ${if (flag) \"red\" else query} in style."
    },
    {
     "line": 960,
@@ -1958,7 +1958,7 @@
     "end": 37939,
     "code": "unescaped-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${when (n) { 0 -> \"none\"; else …} into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it; if it is markup you built, declare it Html. interpolate cannot take this string while ${when (n) { 0 -> \"red\"; else -…} stands in style."
+    "message": "Mark ${when (n) { 0 -> \"none\"; else …} with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses ${when (n) { 0 -> \"red\"; else -…} in style."
    },
    {
     "line": 961,
@@ -1967,7 +1967,7 @@
     "end": 38014,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${when (n) { 0 -> \"red\"; else -…} into style, where it is read as CSS, so escaping does not help. Choose between classes, or write a number."
+    "message": "Choose between classes, or write a number. The browser reads style as CSS, so escaping ${when (n) { 0 -> \"red\"; else -…} does not help."
    },
    {
     "line": 963,
@@ -1976,7 +1976,7 @@
     "end": 38158,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "Kotlin writes ${when (n) { 0 -> 1; else -> ma…} into style, where it is read as CSS, so escaping does not help. It is a number that may be null, which Kotlin writes as null: give it a value with ?:, or choose between classes."
+    "message": "Use ?: to give ${when (n) { 0 -> 1; else -> ma…} a default, or choose between classes. It may be null, and the browser reads style as CSS."
    }
   ],
   "E_Interpolate.kt": [
@@ -1987,7 +1987,7 @@
     "end": 839,
     "code": "interpolate-template",
     "severity": "warning",
-    "message": "Kotlin fills in $query before interpolate sees the markup, so interpolate neither escapes nor refuses it. Make it a %s placeholder and pass the value to interpolate."
+    "message": "Make $query a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped."
    },
    {
     "line": 23,
@@ -1996,7 +1996,7 @@
     "end": 1190,
     "code": "interpolate-template",
     "severity": "warning",
-    "message": "Kotlin fills in ${applicant.name} before interpolate sees the markup, so interpolate neither escapes nor refuses it. Make it a %s placeholder and pass the value to interpolate."
+    "message": "Make ${applicant.name} a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped."
    },
    {
     "line": 28,
@@ -2005,7 +2005,7 @@
     "end": 1512,
     "code": "interpolate-template",
     "severity": "warning",
-    "message": "Kotlin fills in ${query} before interpolate sees the markup, so interpolate neither escapes nor refuses it. It lands in data-on:click, which Datastar runs as an expression or follows as a signal path. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Kotlin fills in ${query} before interpolate reads the markup, and it lands in data-on:click, which Datastar reads as code or as a signal's path."
    },
    {
     "line": 33,
@@ -2014,7 +2014,7 @@
     "end": 1802,
     "code": "kotlin-interpolation",
     "severity": "warning",
-    "message": "Kotlin interpolates $count here, as the whole Datastar expression. Meant as a server value, only a number or a boolean is safe there; meant as the signal $count, make the whole literal $$\"\"\"...\"\"\" (Kotlin 2.2+), or escape as ${'$'}count."
+    "message": "If you mean the signal $count, write ${'$'}count or make the literal $$\"\"\"...\"\"\" (Kotlin 2.2+). Kotlin writes its own count here, where only a number or a boolean is safe: put text in an attribute such as data-label."
    },
    {
     "line": 37,
@@ -2050,7 +2050,7 @@
     "end": 2767,
     "code": "unsafe-interpolation",
     "severity": "error",
-    "message": "interpolate always throws here: query lands in data-text, which Datastar runs as an expression or follows as a signal path, and only a number or a boolean is let in there. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. interpolate throws here: query lands in data-text, which Datastar reads as code or as a signal's path."
    },
    {
     "line": 53,
@@ -2059,7 +2059,7 @@
     "end": 3024,
     "code": "unsafe-interpolation",
     "severity": "warning",
-    "message": "interpolate throws here unless applicant.name is a number or a boolean: it lands in data-text, which Datastar runs as an expression or follows as a signal path. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. interpolate throws here unless applicant.name is a number or a boolean: it lands in data-text, which Datastar reads as code or as a signal's path."
    },
    {
     "line": 59,
@@ -2068,7 +2068,7 @@
     "end": 3306,
     "code": "unsafe-interpolation",
     "severity": "error",
-    "message": "interpolate always throws here: hidden lands in style, which is read as CSS, and only a number is let in there. Pass a number and write the unit in the markup, or choose between classes."
+    "message": "Pass a number and write the unit in the markup, or choose between classes. interpolate throws here: hidden lands in style, which is read as CSS."
    },
    {
     "line": 64,
@@ -2077,7 +2077,7 @@
     "end": 3514,
     "code": "unsafe-interpolation",
     "severity": "error",
-    "message": "interpolate always throws here: query lands in the markup's own structure, a tag name, an attribute name or an unquoted value, and only Trusted(...) is let in there. Build that part of the markup from literals."
+    "message": "Write the tag's or the attribute's name as a literal. interpolate throws here: query lands in a tag's or an attribute's name."
    },
    {
     "line": 64,
@@ -2086,7 +2086,7 @@
     "end": 3523,
     "code": "unsafe-interpolation",
     "severity": "error",
-    "message": "interpolate always throws here: query lands in the markup's own structure, a tag name, an attribute name or an unquoted value, and only Trusted(...) is let in there. Build that part of the markup from literals."
+    "message": "Write the tag's or the attribute's name as a literal. interpolate throws here: query lands in a tag's or an attribute's name."
    },
    {
     "line": 68,
@@ -2095,7 +2095,7 @@
     "end": 3727,
     "code": "unsafe-interpolation",
     "severity": "error",
-    "message": "interpolate always throws here: query lands in a script, which the browser runs, and only Trusted(...) is let in there. Put the value in a data-* attribute and read it from there."
+    "message": "Put the value in a data-* attribute and read it from there. interpolate throws here: query lands in a script, which the browser runs."
    },
    {
     "line": 72,
@@ -2104,7 +2104,7 @@
     "end": 3969,
     "code": "unsafe-interpolation",
     "severity": "error",
-    "message": "interpolate always throws here: interpolate(\"<b>%s</b>\", quer… lands in data-text, which Datastar runs as an expression or follows as a signal path, and only a number or a boolean is let in there. Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label."
+    "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. interpolate throws here: interpolate(\"<b>%s</b>\", quer… lands in data-text, which Datastar reads as code or as a signal's path."
    },
    {
     "line": 86,
@@ -2113,7 +2113,7 @@
     "end": 4798,
     "code": "interpolate-template",
     "severity": "warning",
-    "message": "Kotlin fills in ${applicant.errors.joinToString…} before interpolate sees the markup, so interpolate neither escapes nor refuses it. Make it a %s placeholder and pass the value to interpolate."
+    "message": "Make ${applicant.errors.joinToString…} a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped."
    },
    {
     "line": 98,
@@ -2122,7 +2122,7 @@
     "end": 5368,
     "code": "interpolate-template",
     "severity": "warning",
-    "message": "Kotlin fills in $inner before interpolate reads the markup, so interpolate reads what it holds as markup too: a %s in it is a placeholder and a %% a per cent sign, and interpolate throws or changes the markup. Make it a %s placeholder and pass the Html: interpolate writes an Html or a Trusted there as it is."
+    "message": "Make $inner a %s placeholder and pass an Html, not its text. Kotlin fills it in before interpolate reads the markup, and interpolate reads a %s or %% in it as its own."
    }
   ]
  }

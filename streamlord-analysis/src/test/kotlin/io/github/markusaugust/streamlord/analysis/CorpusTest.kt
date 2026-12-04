@@ -62,11 +62,9 @@ class CorpusTest {
             if (corpus.string("kind") != "kotlin") continue
             for (case in corpus.array("cases")!!.objects()) {
                 for (issue in run("kotlin", case)) {
-                    val advises = "build the string with interpolate(...)" in issue.message
+                    val advises = "with + in interpolate { }" in issue.message && issue.code != IssueCode.TRUSTED_OUTSIDE_TEXT
                     val offered = issue.fixes.any { it.title.startsWith("Mark the values with + in interpolate { }") }
-                    val why =
-                        "Marking the values is not offered here" in issue.message ||
-                            "interpolate(...) cannot take this string" in issue.message
+                    val why = "No quick fix: " in issue.message
                     if (advises && !offered && !why) failures += "$file: ${case.string("name")}: ${issue.message}"
                 }
             }
