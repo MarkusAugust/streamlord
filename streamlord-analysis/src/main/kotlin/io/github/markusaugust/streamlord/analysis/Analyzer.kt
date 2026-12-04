@@ -41,8 +41,14 @@ internal class Reading(
         argument: Boolean = false,
     ): ValueFact? = answer(start, end)?.fact()?.takeIf { !argument || it == ValueFact.OTHER }
 
+    /** Whether the value at [start] to [end] is a Map, or null where the editor knows no type of it. */
+    fun map(
+        start: Int,
+        end: Int,
+    ): Boolean? = answer(start, end)?.let { if (it.map || it.type != null) it.map else null }
+
     /** All the editor answered of the value at [start] to [end], which is noted as asked about. */
-    private fun answer(
+    fun answer(
         start: Int,
         end: Int,
     ): ValueAnswer? {

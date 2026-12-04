@@ -28,6 +28,7 @@ import org.jetbrains.kotlin.descriptors.annotations.AnnotationUseSiteTarget
 import org.jetbrains.kotlin.idea.references.KtReference
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtClass
@@ -59,7 +60,7 @@ fun KaSession.valueAnswers(
         .mapNotNull { q -> expressionAt(file, q.start, q.end)?.let { q to it } }
         .associate { (q, e) ->
             val type = written(e.expressionType)
-            val constant = e.evaluate() != null || enumEntry(e) || enumProperty(e)
+            val constant = e.evaluate() != null || enumEntry(e) || enumName(e) || enumProperty(e)
             // The analysis reads a declaration only of a value its type leaves open.
             val target = if (!constant && (type == null || type == "kotlin.String" || type == "kotlin.String?")) declared(e) else null
             val source = target?.psi?.takeIf { (it.containingFile as? KtFile)?.isCompiled == false } as? KtDeclaration
@@ -71,7 +72,7 @@ fun KaSession.valueAnswers(
                     else -> (target as? KaCallableSymbol)?.callableId?.let { "package ${it.packageName.asString()}\n" }
                 }
             val name = (here as? PsiNameIdentifierOwner)?.nameIdentifier?.textRange?.startOffset
-            (q.start to q.end) to ValueAnswer(type, constant, declaration, name, language(e))
+            (q.start to q.end) to ValueAnswer(type, constant, declaration, name, language(e), map = isMap(e.expressionType))
         }
 
 /**
@@ -112,6 +113,12 @@ private fun KaSession.written(
     val nullable = if (type is KaFlexibleType) !argument else type.isMarkedNullable
     return cls.classId.asFqNameString() + arguments.orEmpty() + if (nullable) "?" else ""
 }
+
+private val MAP = StandardClassIds.Map
+
+/** Whether [type] is a Map, or a class that is one, and not null. */
+private fun KaSession.isMap(type: KaType?): Boolean =
+    type != null && type.isSubtypeOf(MAP) && (type is KaFlexibleType || !type.isMarkedNullable)
 
 /** The declaration [ref] names, compiled or not. */
 private fun KaSession.symbol(ref: KtNameReferenceExpression): KaSymbol? =
@@ -168,6 +175,13 @@ private fun KaSession.enumEntry(expr: KtExpression): Boolean {
     // enum's toString is the enum's own to write.
     val named = (name as? KtNameReferenceExpression)?.let { symbol(it) } as? KaEnumEntrySymbol ?: return false
     return named.origin == KaSymbolOrigin.SOURCE || named.origin == KaSymbolOrigin.LIBRARY
+}
+
+/** `order.status.name` of any enum: one of the words its entries are named by, which no enum can write otherwise. */
+private fun KaSession.enumName(expr: KtExpression): Boolean {
+    val e = KtPsiUtil.safeDeparenthesize(expr) as? KtQualifiedExpression ?: return false
+    if (e.selectorExpression?.text != "name") return false
+    return (reference(e)?.let { symbol(it) } as? KaCallableSymbol)?.callableId?.asSingleFqName()?.asString() == "kotlin.Enum.name"
 }
 
 /**

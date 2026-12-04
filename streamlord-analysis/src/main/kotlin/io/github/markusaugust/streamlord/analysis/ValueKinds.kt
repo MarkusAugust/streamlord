@@ -543,7 +543,7 @@ internal fun valueKind(
         )
     }
     val told = editor?.fact(t)
-    if (told.isConstant()) return ValueFact.CONSTANT
+    if (told.isConstant() || oneOfOwnWords(src, t, at, editor)) return ValueFact.CONSTANT
     // A name the editor resolved is what it says, whatever the file or the workspace declares by that name.
     // Left of `?:` a number that may be null is one, which the declaration says and the fact alone does not.
     if (told != null && PROPERTY_CHAIN.matchEntire(t) != null && !(nonNull && told == ValueFact.NULLABLE)) {
@@ -569,11 +569,36 @@ internal fun valueKind(
     return declaredKind(src, t, at, nonNull, sdk.core)
 }
 
+/**
+ * Whether [name] is a `val` of the file that is always one of the author's own words, `if (late) "row late" else "row"`, none of
+ * them markup or with a quote or a per cent sign, which the placeholder form reads. Where the [editor] typed it, it is the one the editor finds declared there.
+ */
+private fun oneOfOwnWords(
+    src: String,
+    name: String,
+    at: Int,
+    editor: Editor?,
+): Boolean {
+    if (KOTLIN_NAME.matchEntire(name) == null) return false
+    val set = declarationOf(src, name, at)?.takeUnless { it.mutable }?.setTo ?: return false
+    if (editor?.fact(name) != null) {
+        val declared = editor.answer(name)?.declaredAt ?: return false
+        if (declared >= set.start || SET_TO.matchEntire(src.substring(declared, set.start)) == null) return false
+    }
+    val value = valueText(src, set) ?: return false
+    return templateValues(value.text).all { v ->
+        LITERAL.matchEntire(v.text) != null || plainText(v.text)?.none { it in "<&\"%" } == true
+    }
+}
+
+/** A name and what stands between it and the value it is set to. */
+private val SET_TO = regex("""[^\s=:]+\s*(?::[^=]*)?=\s*""")
+
 /** The conversions whose result is a `kotlin.Number` whatever they are called on. */
 private val NUMBER_CONVERSIONS = setOf("toLong", "toInt", "toDouble", "toFloat", "toShort", "toByte")
 
 /** The calls on a String whose result is a String, whatever their arguments. */
-private val STRING_CHANGES =
+internal val STRING_CHANGES =
     setOf(
         "trim",
         "trimStart",

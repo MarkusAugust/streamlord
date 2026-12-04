@@ -32,6 +32,7 @@ the finished markup, finds each mark, and decides by the kind of value and where
 | The value | What `interpolate` does with it |
 |---|---|
 | A `String`, or any other object, written as its text (`null` is empty, a list or an array in brackets) | Escapes it in element text, an ordinary attribute and a link. Throws `UnsafeInterpolationException` where escaping cannot make it safe: an unsafe link such as `javascript:`, `style`, a Datastar attribute, `onclick`, `<script>`, a tag or attribute name, an unquoted value. A `Number` is let into `style`, and a `Number` or `Boolean` into a Datastar attribute. |
+| A `Map` alone among a tag's attributes, `<button ${+button}>` | Writes each entry as an attribute, and judges its value as one of that name. An entry that is `null` is left out. Anywhere else it is any other object. |
 | An `Html`, from `interpolate` or `joinToHtml()` | Writes it as markup in element text, when it closes every tag it opens and ends none it did not open. Anywhere else it is judged like a `String`. |
 | A `Trusted` | Writes its text as markup, unescaped and not refused. The values beside it are judged with its text in place, and a link holding other values is checked whole. |
 

@@ -112,7 +112,7 @@
     {"name":"an attribute ending in _ before the modifiers of a lambda","source":"div { dataAnimate(\"stroke_\", \"1\") { loop = true } }","issues":[{"code":"key-refused","start":18,"end":27}]},
     {"name":"a key ending in _ with no modifier after it","source":"div { dataSignals(\"b_\", \"1\"); dataClass(\"b_\", \"true\") }","issues":[]},
     {"name":"a null in a string and a null patched away","source":"div { dataSignals(\"label\" to \"go to null\") }\nsuspend fun s(stream: DatastarStream) { stream.patchSignals(\"selected\" to null) }","issues":[]},
-    {"name":"a null pair in dataSignals inside a string template","source":"val s = \"\"\"<div ${dataSignals(\"a\" to null)}></div>\"\"\"","issues":[{"code":"unsafe-interpolation","start":16,"end":43},{"code":"signal-null","start":37,"end":41}]},
+    {"name":"a null pair in dataSignals inside a string template","source":"val s = \"\"\"<div ${dataSignals(\"a\" to null)}></div>\"\"\"","issues":[{"code":"signal-null","start":37,"end":41}]},
     {"name":"a case set in the lambda, counted once","source":"div { dataOn(\"b_\", \"x()\") { case = Case.CAMEL } }","issues":[{"code":"key-refused","start":13,"end":17,"severity":"error","message":"Streamlord refuses \"b_\" at runtime: it ends in _, which runs into the __ of the modifiers after it, so Datastar's client would read the key as b."}]},
     {"name":"a modifier set to false writes none","source":"div { dataOn(\"b_\", \"x()\") { once = false }; dataAnimate(\"c_\", \"1\") { loop = false } }","issues":[]},
     {"name":"a variable of the lambda is no modifier","source":"div { dataOn(\"b_\", \"x()\") { val once = 1 } }","issues":[]},

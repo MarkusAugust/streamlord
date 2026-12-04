@@ -97,7 +97,11 @@ private fun Analyzer.trustedText(
     // `name.substringBefore(",")` is the text it was, with less of it.
     val changed = call?.receiver?.takeIf { call.name in TEXT_TRANSFORMS }?.trim()
     if (changed != null && partOf(changed) == TrustedText.OUTSIDE) return TrustedText.OUTSIDE
-    if (unseenCall(src, opts, text, start) || setToCall(src, opts, text, start)) return TrustedText.UNKNOWN
+    if (unseenCall(src, opts, text, start)) return TrustedText.UNKNOWN
+    // A `val` set to what a call gives is a String by its type, and what it is set to tells whose.
+    if (KOTLIN_NAME.matchEntire(text) != null && setBy(src, text, start)?.let { callResult(it.text) } == true) {
+        standsFor(src, opts, text, start, links)?.let { return it }
+    }
     if (fact.plain().isString()) return TrustedText.OUTSIDE
     return propertyShown(src, opts, text, start, links) ?: elementShown(src, text, start) ?: indexShown(src, text, start)
         ?: standsFor(src, opts, text, start, links)?.takeIf { it == TrustedText.OUTSIDE }
@@ -119,21 +123,150 @@ private fun Analyzer.standsFor(
         return trustedText(src, opts, text.substring(0, it.range.first).trim(), at, links)
     }
     if (KOTLIN_NAME.matchEntire(text) == null || links >= VALUE_DEPTH) return null
-    val set = declarationOf(src, text, at)?.takeUnless { it.mutable }?.setTo?.let { valueText(src, it) } ?: return null
+    val set = setBy(src, text, at) ?: return null
     return trustedText(src, opts, set.text, src.indexOf(set.text, set.start).coerceAtLeast(set.start), links + 1)
 }
 
-/** Whether [text] names a `val` set to what a call gives whose body the source does not show. */
-private fun setToCall(
+/**
+ * Whether [text], a value written at [start], is what another file's or a library's function gives, or a `val` set to that: the
+ * author's own to answer for, whose making this file does not show. Not what Kotlin's or Java's own functions make of a text,
+ * `name.trim()`: the editor tells whose the function is, and where it does not, its name does.
+ */
+internal fun Analyzer.givenByCall(
     src: String,
     opts: Reading,
     text: String,
+    start: Int,
+): Boolean {
+    if (KOTLIN_NAME.matchEntire(text) != null) {
+        val set = setBy(src, text, start) ?: return false
+        return KOTLIN_NAME.matchEntire(set.text) == null &&
+            givenByCall(src, opts, set.text, src.indexOf(set.text, set.start).coerceAtLeast(set.start))
+    }
+    // A call the text does know, a helper of Streamlord's handed a name, is what it writes.
+    if (valueKind(src, text, start, opts.constants, sdk = opts.modules) != null) return false
+    return templateValues(text).all { v ->
+        val call = lastCall(v.text) ?: return false
+        if (!wholeOperand(v.text)) return false
+        val from = src.indexOf(v.text, start).coerceAtLeast(start)
+        val told = opts.answer(from, from + v.text.length)?.takeIf { it.type != null }
+        when {
+            told == null -> {
+                call.lambda == null && !MAKES_COLLECTION.containsMatchIn(call.name) && !madeHere(src, call, from) &&
+                    !ofShownText(src, call, from)
+            }
+
+            told.declaredAt != null || told.type!!.substringBefore('<').removeSuffix("?") in fileFacts(src).classes -> {
+                false
+            }
+
+            // A class of Kotlin's or Java's own, a String or a Map, writes no attributes.
+            else -> {
+                !KOTLINS_PACKAGE.containsMatchIn(told.declaration ?: "package ${told.type}")
+            }
+        }
+    }
+}
+
+/**
+ * Whether the value [text] at [start], marked alone among a tag's attributes, may be a Map, which interpolate writes as them: as
+ * the editor tells of its type, and where it tells none, as far as the text does not show it to be something else.
+ */
+internal fun Analyzer.mayBeMap(
+    src: String,
+    opts: Reading,
+    text: String,
+    start: Int,
+): Boolean {
+    opts.map(start, start + text.length)?.let { return it }
+    val operands = splitTop(if (text.startsWith("(") && text.endsWith(")")) text.drop(1).dropLast(1) else text, "+").map { it.trim() }
+    if (operands.size > 1) return mayBeMap(src, opts, operands[0], src.indexOf(operands[0], start))
+    if (KOTLIN_NAME.matchEntire(text) != null) {
+        val d = declarationOf(src, text, start) ?: return false
+        val type =
+            d.type?.trim()
+                ?: return setBy(
+                    src,
+                    text,
+                    start,
+                )?.let { mayBeMap(src, opts, it.text, src.indexOf(it.text, it.start).coerceAtLeast(it.start)) } ==
+                    true
+        return MAP_TYPE.containsMatchIn(type) ||
+            (
+                KOTLIN_NAME.matchEntire(type) != null && type != "Any" && COLLECTION.matchEntire(type) == null &&
+                    ValueFact.ofTypeName(type) == null
+            )
+    }
+    if (valueKind(src, text, start, opts.constants, sdk = opts.modules) != null) return false
+    return templateValues(text).all { v ->
+        val call = lastCall(v.text.replace(CALLS_TYPES, ""))
+        if (call == null) {
+            KOTLIN_NAME.matchEntire(v.text) != null && v.text != text &&
+                mayBeMap(src, opts, v.text, src.indexOf(v.text, start).coerceAtLeast(start))
+        } else {
+            val from = src.indexOf(v.text, start).coerceAtLeast(start)
+            (call.name == "orEmpty" || call.name !in KOTLINS_OWN) && !callsFileFunction(src, call.name, from) &&
+                !holdsText(src, rootOf(call), from)
+        }
+    }
+}
+
+/** The type arguments of a call, `<String, Any?>` of `mutableMapOf<String, Any?>()`. */
+private val CALLS_TYPES = regex("""<[\p{L}\p{Nd}_.,?<>* ]*>(?=\()""")
+
+/** The declaration of Kotlin's or Java's own, by its package. */
+private val KOTLINS_PACKAGE = regex("""^package (?:kotlin|java|javax)(?:\.|\s|$)""")
+
+/** The functions of Kotlin's own that give a text they are handed, or one made of it, beside [TEXT_TRANSFORMS] and [STRING_CHANGES]. */
+private val KOTLINS_OWN =
+    TEXT_TRANSFORMS + STRING_CHANGES + setOf("first", "format", "get", "joinToString", "last", "plus", "single", "toString")
+
+/** A function of Kotlin's that makes a collection of what it is handed, which no template writes as attributes: `mapOf`, `mutableListOf`. */
+private val MAKES_COLLECTION = regex("""(?:[mM]ap|[lL]ist|[sS]et)Of$""")
+
+/** The name [call] starts with, `names` of `names.sorted().first()`. */
+private fun rootOf(call: Call): String = KOTLIN_NAME.matchAt(call.receiver.orEmpty().trim(), 0)?.value.orEmpty()
+
+/** Whether the file shows the making of what [call], written at [at], gives: by a function or a class of its own, or a name it holds one in. */
+private fun madeHere(
+    src: String,
+    call: Call,
+    at: Int,
+): Boolean =
+    call.name in KOTLINS_OWN || callsFileFunction(src, call.name, at) || call.name in fileFacts(src).classes ||
+        rootOf(call) in fileFacts(src).classes ||
+        (call.receiver == null && declarationOf(src, call.name, at) != null)
+
+/** Whether [call], written at [at], is of a text or of texts the file declares, or is handed one. */
+private fun ofShownText(
+    src: String,
+    call: Call,
     at: Int,
 ): Boolean {
-    if (KOTLIN_NAME.matchEntire(text) == null) return false
-    val set = declarationOf(src, text, at)?.takeUnless { it.mutable }?.setTo?.let { valueText(src, it) } ?: return false
-    return unseenCall(src, opts, set.text, set.start) && lastCall(set.text)?.name !in TEXT_TRANSFORMS
+    if (holdsText(src, rootOf(call), at)) return true
+    val code = lexKotlin(call.args).mask
+    return KOTLIN_NAME.findAll(call.args).any { code[it.range.first] && holdsText(src, it.value, at) }
 }
+
+private fun holdsText(
+    src: String,
+    name: String,
+    at: Int,
+): Boolean {
+    val d = declarationOf(src, name, at) ?: return false
+    return holdsStrings(d, map = true) ||
+        d.type
+            ?.let { ValueFact.ofTypeName(it) }
+            .plain()
+            .isString()
+}
+
+/** What the `val` [name] means at [at] is set to, where it can be nothing else. */
+private fun setBy(
+    src: String,
+    name: String,
+    at: Int,
+): ValueText? = declarationOf(src, name, at)?.takeUnless { it.mutable }?.setTo?.let { valueText(src, it) }
 
 /**
  * Whether every value [text] may give, read at [at], is what a call gives whose body the source does not show it: no change

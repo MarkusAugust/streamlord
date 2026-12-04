@@ -11557,8 +11557,6 @@ interpolate-placeholders 302-304 error: interpolate throws here: s holds a mark 
 interpolate-template 271-301 warning: Kotlin fills in ${interpolate { "<p>$m</p>" }} before interpolate sees the markup, so interpolate neither escapes nor refuses it. Mark it with +, and interpolate escapes it.
 == corpus/kotlin-interpolate-block.json: a name a block inside declares again is that block's own
 interpolate-template 274-317 warning: Kotlin fills in ${interpolate { val m = "x"; "<…} before interpolate sees the markup, so interpolate neither escapes nor refuses it. Mark it with +, and interpolate escapes it.
-interpolate-template 307-309 warning: Kotlin fills in $m before interpolate sees the markup, so interpolate neither escapes nor refuses it. Mark it with +, and interpolate escapes it.
-  fix "Mark $m with +, which interpolate escapes" 307-309 "${+m}"
 == corpus/kotlin-interpolate-block.json: a mark kept in a val is refused where the placeholder form escapes it
 interpolate-placeholders 299-300 error: interpolate throws here: m holds a mark of the block, +name, which interpolate escapes as text, so the value it stands for would be lost. Hand name itself to interpolate, without +, or mark it where it stands in the block's markup.
 == corpus/kotlin-interpolate-block.json: a string holding a mark kept in a val is refused where the placeholder form escapes it
@@ -13654,7 +13652,6 @@ key-refused 18-27 error: Streamlord refuses "stroke_" at runtime: it ends in _, 
 == corpus/kotlin.json: a null in a string and a null patched away
 == corpus/kotlin.json: a null pair in dataSignals inside a string template
 signal-null 37-41 warning: Datastar's client holds no null: a null among the signals removes the key, so "a" is not declared, and an expression that reads it gets "". Declare it with the value it starts as, such as "".
-unsafe-interpolation 16-43 hint: Kotlin writes ${dataSignals("a" to null)} into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that.
 == corpus/kotlin.json: a case set in the lambda, counted once
 key-refused 13-17 error: Streamlord refuses "b_" at runtime: it ends in _, which runs into the __ of the modifiers after it, so Datastar's client would read the key as b.
 == corpus/kotlin.json: a modifier set to false writes none

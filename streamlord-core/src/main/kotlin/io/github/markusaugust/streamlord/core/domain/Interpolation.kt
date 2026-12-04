@@ -193,6 +193,21 @@ public class UnsafeInterpolationException private constructor(
                     "judges it where it lands.",
             )
 
+        /** A map written as a tag's attributes with the key [key], which is no name of one. */
+        fun attributeName(
+            index: Int,
+            marked: Boolean,
+            key: Any?,
+        ): UnsafeInterpolationException =
+            UnsafeInterpolationException(
+                Position.STRUCTURE,
+                index,
+                null,
+                false,
+                "${nameOf(index, marked)} is a Map written as a tag's attributes, and its key \"$key\" is no name interpolate lets in: " +
+                    "letters, digits, _, :, . and -, with a letter, _ or : first. Write an attribute of another name into the markup.",
+            )
+
         private fun message(
             position: Position,
             name: String,
@@ -257,7 +272,7 @@ public class UnsafeInterpolationException private constructor(
                     }
 
                     else -> {
-                        "Build this part of the markup from literals."
+                        "Build this part of the markup from literals. A tag's attributes may be a Map, alone between spaces in the tag."
                     }
                 }
             return "$name would land $where, so escaping it would not make it safe. $fix " +
@@ -300,6 +315,10 @@ public class UnsafeInterpolationException private constructor(
  * A [Trusted] value is not judged, and is read as the markup it is: the other values are judged
  * where its text puts them, a tag or attribute name among it, and in a URL it counts as the
  * markup around it does and vouches for nothing else there.
+ *
+ * A [Map] alone among a tag's attributes, `<button %s>`, is written as attributes, each value escaped or refused as the
+ * attribute its key names, and one that is null left out. A key of anything but letters, digits, `_`, `:`, `.` and `-`, or
+ * that starts with a digit, `.` or `-`, is refused. Anywhere else a map is the text Kotlin writes it as.
  *
  * The markup is read the way the browser's tokenizer reads it: as HTML, as the inside of an
  * `<svg>` or `<math>`, where a `title` or a `textarea` holds elements rather than text, by the
@@ -449,7 +468,7 @@ public class InterpolationScope
                 val r = b.reading.lastOrNull()
                 if (r == null) {
                     // Read to its end, a piece is built, and is the value its mark stands for in the piece it was marked in.
-                    val html = interpolated(b.format.toString(), b.values, prefixes, b.numbers, b.textOnly)
+                    val html = interpolated(b.format.toString(), b.values, prefixes, b.numbers, b.textOnly, marked = true)
                     building.removeLast()
                     if (building.isEmpty()) {
                         if (lost) throw InterpolationMismatchException(LOST_IN_ANOTHER_BLOCK)
@@ -652,12 +671,12 @@ private fun interpolated(
     format: String,
     values: List<Any?>,
     prefixes: List<String>,
-    // In the block form, each value's place among the block's marks, which a refusal counts it by; null, it is its
-    // place among the values.
+    // The place a refusal counts each value by, among the block's marks in the block form; null, it is its place among the values.
     numbers: List<Int>? = null,
     // The values that may land in element text alone: the marks the placeholder form wrote into an Html, whose prefixes
     // the block form cannot know.
     textOnly: Set<Int> = emptySet(),
+    marked: Boolean = false,
 ): Html {
     val placeholders = placeholders(format)
     if (placeholders.size != values.size) {
@@ -682,7 +701,7 @@ private fun interpolated(
         position: Position,
         attribute: String?,
         loadsCode: Boolean = false,
-    ) = UnsafeInterpolationException(position, counted(value), numbers != null, attribute, loadsCode)
+    ) = UnsafeInterpolationException(position, counted(value), marked, attribute, loadsCode)
 
     // A Trusted value is markup: it is read in place, and the other values are judged where its text puts them.
     val known = HashMap<Int, String>()
@@ -690,6 +709,66 @@ private fun interpolated(
     val written = Written(format, placeholders.map { it until it + 2 }, known, percents = true)
     val text = written.text
     val landscapes = landscapes(text, written.open, prefixes)
+
+    val sets =
+        values.indices.filterTo(HashSet()) {
+            values[it] is Map<*, *> && it !in textOnly &&
+                written.starts[it].let { at -> amongAttributes(text, at, at + 2, landingOf(landscapes, at)) }
+        }
+    if (sets.isNotEmpty()) {
+        // The markup with each map's names written into it, where every value is judged as any other.
+        val spelled = StringBuilder(format.length + sets.size * 32)
+        val each = ArrayList<Any?>()
+        val places = ArrayList<Int>()
+        val inText = HashSet<Int>()
+        var from = 0
+        for ((index, value) in values.withIndex()) {
+            spelled.append(format, from, placeholders[index])
+            from = placeholders[index] + 2
+            if (index !in sets) {
+                if (index in textOnly) inText += each.size
+                spelled.append("%s")
+                each += value
+                places += counted(index)
+                continue
+            }
+            var between = ""
+            for ((name, given) in value as Map<*, *>) {
+                if (given == null) continue
+                if (name !is String || ATTRIBUTE_NAME.matchEntire(name) == null) {
+                    throw UnsafeInterpolationException.attributeName(counted(index), marked, name)
+                }
+                if (marked && given is Trusted && holdsMarkBeingBuilt(given.html)) {
+                    throw InterpolationMismatchException(lostMark(UnsafeInterpolationException.nameOf(counted(index), true)))
+                }
+                spelled.append(between).append(name).append("=\"%s\"")
+                between = " "
+                // A mark of a block already built stands for nothing, as in a Trusted the block reads itself.
+                each +=
+                    if (marked &&
+                        given is Trusted
+                    ) {
+                        Trusted(
+                            given.html
+                                .map {
+                                    if (it in
+                                        MARK_CHARACTERS
+                                    ) {
+                                        REPLACEMENT
+                                    } else {
+                                        it
+                                    }
+                                }.joinToString(""),
+                        )
+                    } else {
+                        given
+                    }
+                places += counted(index)
+            }
+        }
+        spelled.append(format, from, format.length)
+        return interpolated(spelled.toString(), each, prefixes, places, inText, marked)
+    }
 
     val out = StringBuilder(text.length + values.size * 16)
     var cut = 0
@@ -723,8 +802,25 @@ private fun interpolated(
             refused(value, Position.URL, attribute, loadsCode)
         }
     }
-    if (lost >= 0) throw InterpolationMismatchException(lostMark(UnsafeInterpolationException.nameOf(counted(lost), numbers != null)))
+    if (lost >= 0) throw InterpolationMismatchException(lostMark(UnsafeInterpolationException.nameOf(counted(lost), marked)))
     return built(out.toString())
+}
+
+/** A name an [interpolate]d map may write: what HTML, SVG, ARIA and Datastar name their attributes with, and no character a tag is read by. */
+private val ATTRIBUTE_NAME = regex("[A-Za-z_:][A-Za-z0-9_:.-]*")
+
+/** Whether the placeholder from [at] to [end] in [text] stands alone where a tag's attributes do, so that attributes may be written there. */
+private fun amongAttributes(
+    text: String,
+    at: Int,
+    end: Int,
+    landing: ValueLanding,
+): Boolean {
+    if (landing.position != Position.STRUCTURE || landing.nameStart != at || !text[at - 1].isHtmlSpace()) return false
+    var next = end
+    while (next < text.length && text[next].isHtmlSpace()) next++
+    if (next == text.length || text[next] == '=') return false
+    return next > end || text[next] == '>' || text[next] == '/'
 }
 
 private fun lostMark(name: String): String =
@@ -912,6 +1008,7 @@ private fun StringBuilder.escaped(text: String) {
  * @property markupInPlace Whether an [Html] that closes what it opens is written there as it
  *   stands: in element text that is text in every reading, and not the body of a `textarea` or a
  *   `title`, where interpolate escapes it as it does anywhere else.
+ * @property attributes Whether it stands alone among a tag's attributes, where interpolate writes a [Map] as them.
  */
 @InternalStreamlordApi
 public class ValueLanding(
@@ -922,6 +1019,7 @@ public class ValueLanding(
     public val tagStart: Int = -1,
     public val nameStart: Int = -1,
     public val markupInPlace: Boolean = false,
+    public val attributes: Boolean = false,
 )
 
 /**
@@ -948,7 +1046,9 @@ public fun valueLandings(
         if (index in known) {
             ValueLanding(Position.TEXT, null, -1, false)
         } else {
-            landingOf(landscapes, written.starts[index]).inSource(written)
+            val at = written.starts[index]
+            val landing = landingOf(landscapes, at)
+            landing.inSource(written, amongAttributes(written.text, at, at + placeholders[index].count(), landing))
         }
     }
 }
@@ -1007,7 +1107,10 @@ public fun landingAsParsed(
 }
 
 /** The landing with its offsets into the markup as written. */
-private fun ValueLanding.inSource(written: Written): ValueLanding =
+private fun ValueLanding.inSource(
+    written: Written,
+    attributes: Boolean = false,
+): ValueLanding =
     ValueLanding(
         position,
         attribute,
@@ -1016,6 +1119,7 @@ private fun ValueLanding.inSource(written: Written): ValueLanding =
         if (tagStart < 0) tagStart else written.sourceOf(tagStart),
         if (nameStart < 0) nameStart else written.sourceOf(nameStart),
         markupInPlace,
+        attributes,
     )
 
 /**

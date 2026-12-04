@@ -79,6 +79,8 @@ public data class ValueAnswer(
      * the file's text only where [type] is null. [Source.markedHtml] asks of a literal's mark.
      */
     public val language: String? = null,
+    /** Whether [type] is a Map, or a class that is one, and not null: `interpolate` writes it as a tag's attributes. */
+    public val map: Boolean = false,
 )
 
 /** No call is somebody else's: what a host that resolves nothing says. */

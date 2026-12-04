@@ -90,15 +90,6 @@
    },
    {
     "line": 65,
-    "placeholder": "${buttonAttributes()}",
-    "start": 2785,
-    "end": 2806,
-    "code": "unsafe-interpolation",
-    "severity": "hint",
-    "message": "Kotlin writes ${buttonAttributes()} into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
-   },
-   {
-    "line": 65,
     "placeholder": "$query",
     "start": 2863,
     "end": 2869,
@@ -353,15 +344,6 @@
    },
    {
     "line": 88,
-    "placeholder": "${buttonAttributes()}",
-    "start": 3688,
-    "end": 3709,
-    "code": "unsafe-interpolation",
-    "severity": "hint",
-    "message": "Kotlin writes ${buttonAttributes()} into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
-   },
-   {
-    "line": 88,
     "placeholder": "$query",
     "start": 3766,
     "end": 3772,
@@ -577,15 +559,6 @@
     "code": "unescaped-interpolation",
     "severity": "warning",
     "message": "Kotlin writes $query into the HTML as it is. If it can hold text from outside, mark it with + in interpolate { }, which escapes it."
-   },
-   {
-    "line": 53,
-    "placeholder": "${buttonAttributes()}",
-    "start": 2582,
-    "end": 2603,
-    "code": "unsafe-interpolation",
-    "severity": "hint",
-    "message": "Kotlin writes ${buttonAttributes()} into the markup's own structure: a tag name, an attribute name or a list of attributes. Fine for one chosen in code; a value from outside decides the markup itself, and escaping cannot prevent that."
    },
    {
     "line": 53,

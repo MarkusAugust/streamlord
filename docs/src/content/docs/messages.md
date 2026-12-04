@@ -84,7 +84,8 @@ The value goes where escaping cannot make it safe: a URL that loads code, as in 
 src="https://$host/a.js">`, or starts with a scheme that runs, as in `href="javascript:$x"`; a
 Datastar expression, a script or style, an end tag, a list of attributes, or a tag or attribute
 name. Also an unquoted attribute value, an unsigned number, and a marked value in an `Html` outside
-element text.
+element text. Attributes that a function in another file or a library gives, `<button
+${button.toHtml()}>`, get no message: the function answers for them.
 
 Severity: Error where `interpolate` certainly throws. Warning otherwise, which `checkProject`
 fails on too. Hint where an attribute value only lacks quotes, an unsigned number needs `toLong()`,
