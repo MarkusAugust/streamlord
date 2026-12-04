@@ -130,8 +130,9 @@ More: [Values from outside](/values/#markup-you-built-yourself).
 from outside: a parameter, a property, an element of a list, or a change of one such as
 `name.trim()`. A literal, a constant, `interpolate(...).text` and a number's text say nothing.
 
-Severity: Warning. A hint where `x` comes from a call whose body the editor cannot see, such as
-`markdownToHtml(md)`. Only `checkProject(strict = true)` fails on it, so markup you vouch for still
+Severity: Warning. A hint where `x` is an element of a collection the editor cannot see. There is no
+message where `x` is what a call gives, `Trusted(markdownToHtml(md))`: wrapping it is your word that
+it is safe. Only `checkProject(strict = true)` fails on the warning, so markup you vouch for still
 builds.
 
 Quick fix: `Drop Trusted around x` where `interpolate` would escape `x` itself, in element text, a

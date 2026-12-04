@@ -9,18 +9,21 @@ import io.github.markusaugust.streamlord.core.client.regex
 
 /** What the source shows the argument of a `Trusted(...)` to be. */
 internal enum class TrustedText {
-    /** The author's own: a literal, a constant, markup built here or held as a String, or a number's or a boolean's text. */
-    OWN,
-
     /** A String the source names: a parameter, a property, a lambda's or a loop's, or a change of one. */
     OUTSIDE,
 
-    /** What a call gives whose body is not seen, or a value of a lambda or a loop over what the source does not show. */
+    /** A value of a lambda or a loop over what the source does not show. */
     UNSEEN,
 
-    /** Nothing the source shows. */
+    /** Nothing the source shows, or what a call gives whose body is not seen: `Trusted` is the author's word for that. */
     UNKNOWN,
+
+    /** The author's own: a literal, a constant, markup built here or held as a String, or a number's or a boolean's text. */
+    OWN,
 }
+
+/** What a text of [parts], or one of them, is: what says most of the parts, which the entries are in order of. */
+private fun together(parts: List<TrustedText>): TrustedText = parts.minOrNull() ?: TrustedText.OWN
 
 /** A mark of the block in code, `listOf(+name)`: a unary plus before a name, a call or a bracket. */
 private val MARK_IN_CODE = regex("""(?:^|[(\[{,=])\s*\+(?!\+)\s*[\p{L}_("]""")
@@ -56,20 +59,22 @@ private fun Analyzer.trustedText(
     links: Int,
 ): TrustedText {
     if (text.endsWith("!!")) return trustedText(src, opts, text.dropLast(2).trimEnd(), start, links)
+
+    fun partOf(part: String) = trustedText(src, opts, part, src.indexOf(part, start).coerceAtLeast(start), links)
+    // `if (b) a else c` and `a ?: c` give one of their values.
+    templateValues(text).takeIf { it.size > 1 }?.let { values -> return together(values.map { partOf(it.text.trim()) }) }
     FORMAT.matchEntire(text)?.let { m ->
         val given = splitTop(m.groupValues[2], ",").map { it.trim() }
-        val read = given.map { trustedText(src, opts, it, src.indexOf(it, start).coerceAtLeast(start), links) }
-        return read.firstOrNull { it != TrustedText.OWN } ?: TrustedText.OWN
+        return together(given.map(::partOf))
     }
     // Values marked in it are the block's, each judged where it lands.
     if (MARK_IN_CODE.containsMatchIn(text)) return TrustedText.OWN
-    // A `+` chain is what its operands are: the first that is not the author's own. One of markup, `"<b>" + name + "</b>"`,
+    // A `+` chain is what its operands are together. One of markup, `"<b>" + name + "</b>"`,
     // is Trusted's own text as its literal twin is, its values judged as the markup it vouches for.
     val operands = splitTop(text, "+").map { it.trim() }
     if (operands.size > 1) {
         if (operands.any { stringLiteral(it)?.text?.contains('<') == true }) return TrustedText.OWN
-        val read = operands.map { trustedText(src, opts, it, src.indexOf(it, start).coerceAtLeast(start), links) }
-        return read.firstOrNull { it != TrustedText.OWN } ?: TrustedText.OWN
+        return together(operands.map(::partOf))
     }
     // A literal that is one template is that value; any other, or one a call changes, `"<b>$x</b>".trim()`, is Trusted's own
     // text, whose templates are judged as the markup it vouches for.
@@ -89,7 +94,10 @@ private fun Analyzer.trustedText(
     }
     val fact = factOf(src, opts, start, start + text.length, text, false, start)
     if (fact.isConstant() || fact.isMarkup() || fact.digitsOrBoolean()) return TrustedText.OWN
-    if (unseenCall(src, opts, text, start)) return TrustedText.UNSEEN
+    // `name.substringBefore(",")` is the text it was, with less of it.
+    val changed = call?.receiver?.takeIf { call.name in TEXT_TRANSFORMS }?.trim()
+    if (changed != null && partOf(changed) == TrustedText.OUTSIDE) return TrustedText.OUTSIDE
+    if (unseenCall(src, opts, text, start) || setToCall(src, opts, text, start)) return TrustedText.UNKNOWN
     if (fact.plain().isString()) return TrustedText.OUTSIDE
     return propertyShown(src, opts, text, start, links) ?: elementShown(src, text, start) ?: indexShown(src, text, start)
         ?: standsFor(src, opts, text, start, links)?.takeIf { it == TrustedText.OUTSIDE }
@@ -113,6 +121,18 @@ private fun Analyzer.standsFor(
     if (KOTLIN_NAME.matchEntire(text) == null || links >= VALUE_DEPTH) return null
     val set = declarationOf(src, text, at)?.takeUnless { it.mutable }?.setTo?.let { valueText(src, it) } ?: return null
     return trustedText(src, opts, set.text, src.indexOf(set.text, set.start).coerceAtLeast(set.start), links + 1)
+}
+
+/** Whether [text] names a `val` set to what a call gives whose body the source does not show. */
+private fun setToCall(
+    src: String,
+    opts: Reading,
+    text: String,
+    at: Int,
+): Boolean {
+    if (KOTLIN_NAME.matchEntire(text) == null) return false
+    val set = declarationOf(src, text, at)?.takeUnless { it.mutable }?.setTo?.let { valueText(src, it) } ?: return false
+    return unseenCall(src, opts, set.text, set.start) && lastCall(set.text)?.name !in TEXT_TRANSFORMS
 }
 
 /**

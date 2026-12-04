@@ -218,7 +218,7 @@ class ProjectTreeTest {
     }
 
     @Test
-    fun `strict fails on a Trusted of a String from outside, which a plain check lets through, and a hint fails neither`() {
+    fun `strict fails on a Trusted of a String from outside, which a plain check lets through, and what a call gives says nothing`() {
         val domain = "io.github.markusaugust.streamlord.core.domain"
         val head = "import $domain.Trusted\nimport $domain.interpolate\n\n"
         write("Vouched.kt", head + "fun card(name: String) = interpolate { \"<p>\${+Trusted(name)}</p>\" }\n")
@@ -229,12 +229,7 @@ class ProjectTreeTest {
             listOf(Triple("Vouched.kt", IssueCode.TRUSTED_OUTSIDE_TEXT, Severity.WARNING)),
             all.failures(strict = true).map { Triple(it.name, it.issue.code, it.issue.severity) },
         )
-        assertTrue(
-            all.any {
-                it.name == "Rendered.kt" && it.issue.code == IssueCode.TRUSTED_OUTSIDE_TEXT &&
-                    it.issue.severity == Severity.HINT
-            },
-        )
+        assertEquals(emptyList(), all.filter { it.name == "Rendered.kt" })
     }
 
     @Test

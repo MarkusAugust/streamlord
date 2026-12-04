@@ -27,6 +27,11 @@ All notable changes to Streamlord are recorded here. The format follows
   its value in HTML text. In an attribute, `unescaped-interpolation` is now a warning instead of a
   hint, and `interpolate-template` warns where `interpolate` would print the markup of such a
   function in the same file as text. A strict `checkProject` can fail on either.
+- `Trusted(attributes.toHtml())` gets no hint any more. `trusted-outside-text` hinted of every call whose
+  body it could not see, though `Trusted` is the author's word for what it wraps. A `String` from outside
+  is still a warning: a parameter, a property, or a change of one. It is now a warning, and not a hint or
+  nothing, also where it is joined with what a call gives, and for changes such as `substringBefore` and a
+  safe call, `name?.trim()`. A strict `checkProject` can fail on those.
 - A Kotlin file in a package named `out`, `build`, `dist` or `target`, such as `adapter/out`, is
   checked. The folder was taken for build output, so `checkProject` passed on a file it never read, and
   the editors did not know the signals it defines. Such a folder is now a package below
@@ -40,6 +45,9 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The IntelliJ plugin
 
+- `@Suppress("KotlinInterpolationInspection")` on a declaration or a statement silences the messages in
+  it, and so do the names of the other inspections, and `<!--suppress ... -->` in HTML. It had no effect,
+  since each message stood on the whole file (#442).
 - The plugin now checks, for each call that has the name of one of Streamlord's, whether it really
   is Streamlord's. Before, it checked only calls that already had a message. So HTML handed to
   another library's `executeScript` is now checked as any HTML string is, and a name that another

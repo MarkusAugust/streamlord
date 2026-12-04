@@ -13106,9 +13106,7 @@ trusted-outside-text 102-115 warning: Trusted(name) writes name unescaped and un
   fix "Drop Trusted around name" 102-115 "name" (not preferred)
 trusted-outside-text 130-143 warning: Trusted(name) writes name unescaped and unchecked wherever it lands. If name can hold text from outside, mark name itself with + in interpolate { } instead; Trusted is for markup you built.
   fix "Drop Trusted around name" 130-143 "name" (not preferred)
-== corpus/kotlin-trusted.json: Trusted of what a call gives, whose body is not seen, is a hint (#391)
-trusted-outside-text 102-129 hint: Trusted(markdownToHtml(md)) writes markdownToHtml(md) unescaped and unchecked wherever it lands. If markdownToHtml(md) can hold text from outside, mark markdownToHtml(md) itself with + instead; Trusted is for markup you built.
-  fix "Drop Trusted around markdownToHtml(md)" 102-129 "markdownToHtml(md)" (not preferred)
+== corpus/kotlin-trusted.json: Trusted of what a call gives, whose body is not seen, says nothing: Trusted is the author's word
 == corpus/kotlin-trusted.json: Trusted of markup held as a String, an Html's text, a join of literals, says nothing (#391)
 == corpus/kotlin-trusted.json: a String change of a parameter in a Trusted is warned (#391)
 trusted-outside-text 98-123 warning: Trusted(name.uppercase()) writes name.uppercase() unescaped and unchecked wherever it lands. If name.uppercase() can hold text from outside, mark name.uppercase() itself with + instead; Trusted is for markup you built.
@@ -13164,9 +13162,8 @@ unsafe-interpolation 182-190 warning: Kotlin writes ${c.css} into a <style>, whe
 unsafe-interpolation 178-186 warning: Kotlin writes ${c.css} into a <style>, where it is read as CSS, so escaping does not help, and interpolate refuses every value marked there but a Trusted, which it writes unchecked. Choose between classes, or write a Kotlin Int, Long or Double, which Kotlin writes itself.
 == corpus/kotlin-trusted.json: a value declared Trusted in a tag name may put the value after it where only Trusted is let in (#391)
 unsafe-interpolation 108-113 warning: interpolate throws here if the Trusted text before v puts it where only Trusted is let in: a <script> or <style>, an event handler, a URL whose scheme runs. Write that part of the markup from literals, choosing between them in code.
-== corpus/kotlin-trusted.json: a val set to Trusted of what a call gives is a hint, and the value after it in a tag name may land where only Trusted is let in (#391)
+== corpus/kotlin-trusted.json: a val set to Trusted of what a call gives says nothing, and the value after it in a tag name may land where only Trusted is let in (#391)
 unsafe-interpolation 146-151 warning: interpolate throws here if the Trusted text before v puts it where only Trusted is let in: a <script> or <style>, an event handler, a URL whose scheme runs. Write that part of the markup from literals, choosing between them in code.
-trusted-outside-text 94-112 hint: Trusted(tagName()) writes tagName() unescaped and unchecked wherever it lands. If tagName() can hold text from outside, build that part of the markup from literals; Trusted is for markup you built.
 == corpus/kotlin-trusted.json: a number that may be null is not known checked by a check in the other branch: interpolate throws in a tag name (#391)
 unsafe-interpolation 193-198 warning: interpolate throws here unless Kotlin knows n is not null: marked, a value that may be null is never Trusted(...), and it lands in the markup's own structure, a tag name, an attribute name or an unquoted value, where only Trusted(...) is let in. Give it a value with ?: or check it for null first: then its + is Kotlin's own, which writes the value.
 == corpus/kotlin-trusted.json: a number that may be null is not known checked by a check inside a lambda: interpolate throws in a tag name (#391)

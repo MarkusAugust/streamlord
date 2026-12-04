@@ -13,6 +13,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
 import com.intellij.profile.codeInspection.InspectionProjectProfileManager
 import com.intellij.psi.PsiDocumentManager
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import io.github.markusaugust.streamlord.analysis.Fix
 import io.github.markusaugust.streamlord.analysis.Issue
@@ -65,9 +66,10 @@ abstract class StreamlordInspection internal constructor(
                     } else {
                         issues.filter { it !== issue && it.severity != Severity.ERROR && it.start < length && range.contains(range(it)) }
                     }
+                val on = elementOf(file, range)
                 manager.createProblemDescriptor(
-                    file,
-                    range,
+                    on,
+                    range.shiftLeft(on.textRange.startOffset),
                     described(issue) + covered.joinToString("") { " Also: ${described(it)}" },
                     type,
                     isOnTheFly,
@@ -75,6 +77,17 @@ abstract class StreamlordInspection internal constructor(
                 )
             }.toTypedArray()
     }
+
+    /**
+     * The smallest element that holds [range]: the platform looks for a `@Suppress` or a comment outwards from it. Of [file]'s
+     * own tree, since a template has one of its engine's beside its HTML.
+     */
+    private fun elementOf(
+        file: PsiFile,
+        range: TextRange,
+    ): PsiElement =
+        generateSequence(file.viewProvider.findElementAt(range.startOffset, file.language)) { it.parent.takeIf { _ -> it !is PsiFile } }
+            .firstOrNull { it.textRange.contains(range) } ?: file
 
     /**
      * The level the user has given this inspection in the profile, beside the one plugin.xml declares, or null when it is
