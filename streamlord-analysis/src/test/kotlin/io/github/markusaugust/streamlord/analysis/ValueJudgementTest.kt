@@ -409,6 +409,48 @@ class ValueJudgementTest {
             )
         }
     }
+
+    @Test
+    fun `Trusted of what a call gives is the author's word, and of a text from outside is warned about`() {
+        val text = { s: Int, e: Int -> ValueAnswer("kotlin.String") }
+        for (answer in listOf(null, text)) {
+            val told = { argument: String ->
+                val src =
+                    "import io.github.markusaugust.streamlord.core.domain.*\n" +
+                        "fun f(a: Attributes, name: String, maybe: String?, b: Boolean, rows: Rows): Any {\n    val held = a.toHtml()\n" +
+                        "    val named: String = a.toHtml()\n    val mixed = a.toHtml() + name\n" +
+                        "    return rows.map { interpolate { \"<p>\${+Trusted($argument)}</p>\" } }\n}"
+                analyzer
+                    .analyzeKotlin(Source(src, SourceLanguage.KOTLIN, valueAnswer = answer))
+                    .filter { it.code == IssueCode.TRUSTED_OUTSIDE_TEXT }
+                    .map { it.severity }
+            }
+            val calls =
+                listOf("a.toHtml()", "Lt.table().toHtml()", "render(name)", "\" \" + a.toHtml()", "held", "named") +
+                    listOf("if (b) a.toHtml() else \"\"", "a?.toHtml() ?: \"\"", "a.toHtml().trim()", "name.markdownToHtml()")
+            for (call in calls) assertEquals(emptyList(), told(call), call)
+            val outside =
+                listOf("name", "name.trim()", "a.toHtml() + name", "\"%s %s\".format(a.toHtml(), name)", "mixed") +
+                    listOf("if (b) a.toHtml() else name", "maybe ?: a.toHtml()", "name.substringBefore(\",\")", "name.reversed()") +
+                    listOf("maybe?.trim()", "maybe?.trim().orEmpty()", "maybe?.trim()!!")
+            for (text in outside) assertEquals(listOf(Severity.WARNING), told(text), text)
+        }
+        // An element of what the source does not show is a hint, on either side of what a call gives.
+        for (hinted in listOf("it", "it + a.toHtml()", "a.toHtml() + it", "\"%s%s\".format(a.toHtml(), it)")) {
+            val src =
+                "import io.github.markusaugust.streamlord.core.domain.*\n" +
+                    "fun f(a: Attributes, rows: Rows) = rows.map { interpolate { \"<p>\${+Trusted($hinted)}</p>\" } }"
+            assertEquals(
+                listOf(Severity.HINT),
+                analyzer
+                    .analyzeKotlin(src)
+                    .filter {
+                        it.code == IssueCode.TRUSTED_OUTSIDE_TEXT
+                    }.map { it.severity },
+                hinted,
+            )
+        }
+    }
 }
 
 private const val CORE_HTML = "io.github.markusaugust.streamlord.core.domain.Html"

@@ -1092,7 +1092,7 @@ private fun namedMarkup(
 }
 
 /** The calls whose result is the text they were given, changed but no more markup than it was. */
-private val TEXT_TRANSFORMS =
+internal val TEXT_TRANSFORMS =
     setOf(
         "trim",
         "trimStart",

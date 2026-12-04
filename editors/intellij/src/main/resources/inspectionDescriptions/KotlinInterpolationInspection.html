@@ -36,7 +36,8 @@ no advice to mark it.
 <p>
 <code>Trusted(x)</code> writes <code>x</code> unescaped and unchecked wherever it lands. Where <code>x</code> is a
 <code>String</code> the source names, a parameter, a property, a lambda's or a loop's, or a change of one, it is a warning,
-and where it is what a call gives whose body the IDE cannot see, a hint. Where <code>interpolate</code> would escape
+and where it is an element of a collection the IDE cannot see, a hint. What a call gives says nothing: wrapping it is your word
+that it is safe. Where <code>interpolate</code> would escape
 <code>x</code> itself, mark it with <code>+</code>, or pass it to the placeholder form: the fix "Drop Trusted around x" does so.
 Where it would refuse it, the message says what that place needs. A literal, a constant, markup you built, an
 <code>Html</code>'s text or a number's text says nothing.

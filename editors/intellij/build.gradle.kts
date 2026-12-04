@@ -26,6 +26,8 @@ dependencies {
         bundledPlugin("com.intellij.modules.json")
         // The spellchecker, which ships inside Grazie; optional at run time (streamlord-spellchecker.xml).
         bundledPlugin("tanvd.grazi")
+        // For the tests alone: a template file it gives an HTML tree beside its own.
+        testBundledPlugin("com.intellij.velocity")
         testFramework(TestFrameworkType.Platform)
     }
 
