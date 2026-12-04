@@ -323,6 +323,9 @@ internal fun interpolateBlocks(
         )
     }
 
+/** The codes of what is wrong with markup only as a patch. */
+private val OF_A_PATCH = setOf(IssueCode.MISSING_ID, IssueCode.UNCLOSED, IssueCode.STRAY_CLOSE, IssueCode.TOP_LEVEL_TEXT)
+
 private val INDICATOR_ORDER_CALLS = setOf("dataInit", "dataIndicator")
 
 /** The codes of what Kotlin writes into a string, whatever the client then makes of it. */
@@ -553,6 +556,13 @@ public class Analyzer(
         // At a DSL call the DSL is there; an import from elsewhere may still take a helper's name.
         val siteHelpers by lazy(LazyThreadSafetyMode.NONE) { unshadowed(src, EXPRESSION_HELPERS) }
         for (site in interpolateCallSites(src, allSiteNames, lex)) {
+            // The official SDK's: the same client takes its markup, whose values are judged as any HTML string's, below.
+            if (site.name == "patchElements" && opts.modules.officialSdk) {
+                val own = opts.modules.foreign(site.name, site.nameStart) || callsFileFunction(src, site.name, site.nameStart)
+                val issues = if (own) emptyList() else patchIssues(site, opts, src, lex)
+                if (issues.isNotEmpty()) out += SiteIssues(site, null, issues)
+                continue
+            }
             // Somebody else's call: its strings are judged as any string handed to an unknown function.
             if (foreign(site.name, site.nameStart)) continue
             val issues = ArrayList<Issue>()
@@ -1690,6 +1700,23 @@ public class Analyzer(
             out += datastarIssue(ip, attribute)
         }
         return out
+    }
+
+    /**
+     * What the client passes over or closes wrongly in the markup [site] hands the official SDK's `patchElements`, which sends it as it
+     * is. With options beside it, a selector may be among them, and an element then needs no id.
+     */
+    private fun patchIssues(
+        site: CallSite,
+        opts: Reading,
+        src: String,
+        lex: KotlinLex,
+    ): List<Issue> {
+        val s =
+            markupString(site, catalog.htmlCallSites.getValue(site.name), src, lex)?.takeUnless { it.unterminated } ?: return emptyList()
+        val options =
+            MarkupOptions(site.args.size == 1, opts.prefix, true, emptySet(), templates = false, prefixSetting = opts.prefixSetting)
+        return mapIssues(s, src, markup.validateMarkup(markupView(src, s), options).filter { it.code in OF_A_PATCH })
     }
 
     private fun checkHtmlSite(

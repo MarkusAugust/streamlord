@@ -1185,7 +1185,7 @@ More: [Patch modes and the wire](/protocol/).
 
 ### `top-level-text`
 
-Datastar patches whole elements, and this patch starts with text that is not in one.
+Without a `selector` Datastar patches whole elements, and this patch holds text that is not in one.
 
 Severity: Warning.
 

@@ -9,6 +9,12 @@ import io.github.markusaugust.streamlord.core.client.regex
  * text can prove: a parent pom, a published catalog or a platform names it out of sight.
  */
 
+/** Whether [src] imports Datastar's official SDK for Kotlin. */
+internal fun importsOfficialSdk(src: String): Boolean = OFFICIAL_SDK_IMPORT.containsMatchIn(src.removePrefix("\uFEFF"))
+
+/** Whether [src] imports anything of Streamlord's. */
+internal fun importsStreamlord(src: String): Boolean = STREAMLORD_IMPORT.containsMatchIn(src.removePrefix("\uFEFF"))
+
 private val OFFICIAL_SDK_IMPORT = regex("""^[ \t]*import[ \t]+dev\.datastar\.kotlin\.sdk\b""", RegexOption.MULTILINE)
 private val STREAMLORD_IMPORT = regex("""^[ \t]*import[ \t]+io\.github\.markusaugust\.streamlord\.""", RegexOption.MULTILINE)
 private val IMPORT_OR_PACKAGE = regex("import|package")
@@ -25,10 +31,15 @@ public class Modules private constructor(
     internal val htmlDsl: Boolean?,
     internal val coreHtml: Boolean,
     internal val fromImports: Boolean,
+    internal val officialSdk: Boolean = false,
 ) {
     public companion object {
         public val UNKNOWN: Modules = Modules(null, null, true, false)
         public val FROM_IMPORTS: Modules = Modules(null, null, true, true)
+
+        /** Datastar's official SDK and nothing of Streamlord, as the imports of the whole project say: see [ProjectIndex.withoutStreamlord]. */
+        public val OFFICIAL_SDK: Modules = Modules(false, false, true, false, officialSdk = true)
+
         private val KNOWN = List(8) { Modules(it and 4 != 0, it and 2 != 0, it and 1 != 0, false) }
 
         /** Whether the module has streamlord-core, streamlord-html, and a core with `Html`, which came in 0.16.0. */
@@ -50,6 +61,8 @@ internal class FileModules(
     val foreign: (name: String, nameStart: Int) -> Boolean,
     /** Whether a literal is marked as HTML, as [Source.markedHtml] says. */
     val markedHtml: (literalStart: Int) -> Boolean?,
+    /** Whether a `patchElements` here that is nobody else's is the official SDK's, as the project's imports say or the file's own. */
+    val officialSdk: Boolean = false,
 ) {
     /** Whether the file may call the DSL: so it may unless something says it cannot. */
     val dsl: Boolean get() = htmlDsl != false
@@ -79,14 +92,15 @@ internal fun settle(
 ): FileModules {
     val m = source.modules
     val text = source.text
+    val officialAlone = source.language == SourceLanguage.KOTLIN && importsOfficialSdk(text) && !importsStreamlord(text)
     val core =
         when {
             m.core != null -> {
                 m.core
             }
 
-            m.fromImports && source.language == SourceLanguage.KOTLIN -> {
-                !(OFFICIAL_SDK_IMPORT.containsMatchIn(text) && !STREAMLORD_IMPORT.containsMatchIn(text))
+            m.fromImports -> {
+                !officialAlone
             }
 
             else -> {
@@ -100,7 +114,7 @@ internal fun settle(
             m.fromImports && source.language == SourceLanguage.KOTLIN -> importsDsl(text, lex)
             else -> null
         }
-    return FileModules(core, htmlDsl, m.coreHtml, source.foreign, source.markedHtml)
+    return FileModules(core, htmlDsl, m.coreHtml, source.foreign, source.markedHtml, m.officialSdk || officialAlone)
 }
 
 internal fun Analyzer.settle(source: Source): FileModules = settle(source, ::lex)

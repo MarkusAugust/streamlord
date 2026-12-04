@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { Lint } from "../src/lint.ts";
+import { rewriteAt, WorkspaceIndex } from "../src/analysis.ts";
 
 describe("what the analysis finds in the open documents", () => {
   // Templates nested deeper than the stack: the analysis throws a RangeError on it.
@@ -57,4 +58,16 @@ describe("what the analysis finds in the open documents", () => {
         "Open the folder that holds both, or turn the setting streamlord.diagnostics.unknownSignals off.",
     );
   });
+});
+
+it("a workspace with the official SDK and nothing of Streamlord gets no advice it cannot follow", () => {
+  const index = new WorkspaceIndex("data-");
+  const view = 'fun view(q: String) = "<p>$q</p>"\n';
+  const said = () => new Lint(() => {}).issues("file:///View.kt", view, true, "data-", [], null, null, "kotlin", index.withoutStreamlord())[0]!.message;
+  assert.match(said(), /interpolate/);
+  assert.equal(index.put("Sse.kt", "import dev.datastar.kotlin.sdk.blocking.ServerSentEventGenerator\n", "kotlin", true), true);
+  assert.doesNotMatch(said(), /interpolate/);
+  assert.equal(rewriteAt(view, 24, 24, "data-", [], index.withoutStreamlord()) ?? null, null);
+  assert.equal(index.put("Ours.kt", "import io.github.markusaugust.streamlord.core.domain.Html\n", "kotlin", true), true);
+  assert.match(said(), /interpolate/);
 });

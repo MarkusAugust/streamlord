@@ -215,6 +215,11 @@ export class SignalIndex implements vscode.Disposable {
     return this.index.constants();
   }
 
+  /** Whether the workspace has Datastar's official SDK and nothing of Streamlord, as its imports say. */
+  withoutStreamlord(): boolean {
+    return this.built && this.index.withoutStreamlord();
+  }
+
   /** What every file but `uri` tells it about the signals the server reads. */
   driftExcept(uri: vscode.Uri): DriftFacts[] {
     return this.index.driftExcept(uri.toString());

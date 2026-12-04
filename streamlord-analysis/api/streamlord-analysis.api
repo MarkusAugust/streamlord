@@ -663,6 +663,7 @@ public final class io/github/markusaugust/streamlord/analysis/Modules {
 
 public final class io/github/markusaugust/streamlord/analysis/Modules$Companion {
 	public final fun getFROM_IMPORTS ()Lio/github/markusaugust/streamlord/analysis/Modules;
+	public final fun getOFFICIAL_SDK ()Lio/github/markusaugust/streamlord/analysis/Modules;
 	public final fun getUNKNOWN ()Lio/github/markusaugust/streamlord/analysis/Modules;
 	public final fun known (ZZZ)Lio/github/markusaugust/streamlord/analysis/Modules;
 	public static synthetic fun known$default (Lio/github/markusaugust/streamlord/analysis/Modules$Companion;ZZZILjava/lang/Object;)Lio/github/markusaugust/streamlord/analysis/Modules;
@@ -788,6 +789,7 @@ public final class io/github/markusaugust/streamlord/analysis/ProjectIndex {
 	public final fun signalsFor (Ljava/lang/String;)Lio/github/markusaugust/streamlord/analysis/ProjectSignals;
 	public final fun signalsOf (Ljava/lang/String;)Ljava/util/Set;
 	public final fun waiting ()Ljava/util/List;
+	public final fun withoutStreamlord ()Z
 }
 
 public final class io/github/markusaugust/streamlord/analysis/ProjectIssue {

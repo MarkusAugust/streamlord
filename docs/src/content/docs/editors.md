@@ -14,6 +14,9 @@ button { dataOnClick("$count++") }
 
 The same check runs in the build, so CI catches what no editor saw.
 
+Both work in a project with Datastar's official SDK for Kotlin too, without the rest of Streamlord. The
+advice is then to escape a value or to use kotlinx.html, since `interpolate` is not there.
+
 ## Install the plugin
 
 - **VS Code** 1.105 or newer: open Extensions, search for `Streamlord`, and install the one by

@@ -169,14 +169,15 @@ class InspectionTest : StreamlordTestCase() {
         )
     }
 
-    // The official Datastar SDK's patchElements is not Streamlord's: its HTML is judged as any HTML string, not as a patch.
-    fun `test html handed to the official sdk is judged as a free string`() {
+    // The official Datastar SDK's patchElements is not Streamlord's, and the same client takes what it sends.
+    fun `test html handed to the official sdk is judged as a patch, and what a function of one's own is handed is not`() {
         myFixture.addFileToProject(
             "dev/datastar/kotlin/sdk/ServerSentEventGenerator.kt",
             """
             package dev.datastar.kotlin.sdk
+            class PatchElementsOptions(val selector: String? = null)
             class ServerSentEventGenerator {
-                fun patchElements(elements: String, selector: String? = null) {}
+                fun patchElements(elements: String, options: PatchElementsOptions = PatchElementsOptions()) {}
             }
             """.trimIndent(),
         )
@@ -189,7 +190,13 @@ class InspectionTest : StreamlordTestCase() {
         )
         val shown = myFixture.doHighlighting().mapNotNull { it.description }
         assertTrue(shown.toString(), shown.any { it.contains("Unknown Datastar attribute data-onn.") })
-        assertTrue(shown.toString(), shown.none { it.contains("has no id") })
+        assertEquals(shown.toString(), 1, shown.count { it.contains("has no id") })
+        myFixture.addFileToProject("feed/Feed.kt", "package feed\nclass Feed { fun patchElements(html: String) {} }")
+        myFixture.configureByText(
+            "Own.kt",
+            "import dev.datastar.kotlin.sdk.*\nimport feed.Feed\nfun f(feed: Feed, o: PatchElementsOptions) = feed.patchElements(\"<li>x</li>\")",
+        )
+        assertTrue(myFixture.doHighlighting().mapNotNull { it.description }.none { it.contains("has no id") })
     }
 
     fun `test a dsl name of another library reads no signal`() {

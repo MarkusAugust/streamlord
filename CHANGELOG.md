@@ -40,6 +40,12 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis
 
+- A project with Datastar's official SDK for Kotlin and nothing of Streamlord gets advice it can follow:
+  escape the value, or use kotlinx.html. VS Code and `checkProject` sent it to `interpolate`, which it does
+  not have. The imports of all its Kotlin files decide.
+- The markup handed to the official SDK's `patchElements` is judged as a patch wherever the call is known to
+  be the SDK's: an element without an `id` that Datastar would pass over, and tags left open or closed twice.
+- `top-level-text` is no longer said of a patch with a `selector`, where Datastar patches text as well.
 - The messages about values in HTML say first what to do and then why, and are shorter: on the cases of
   the analysis's own tests 137 characters on average, where they were 216. `Mark ${name} with + in
   interpolate { }, or declare it Html if it is markup. It is not escaped.` The codes, the severities and
