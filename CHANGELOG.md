@@ -27,6 +27,11 @@ All notable changes to Streamlord are recorded here. The format follows
   its value in HTML text. In an attribute, `unescaped-interpolation` is now a warning instead of a
   hint, and `interpolate-template` warns where `interpolate` would print the markup of such a
   function in the same file as text. A strict `checkProject` can fail on either.
+- A Kotlin file in a package named `out`, `build`, `dist` or `target`, such as `adapter/out`, is
+  checked. The folder was taken for build output, so `checkProject` passed on a file it never read, and
+  the editors did not know the signals it defines. Such a folder is now a package below
+  `src/main/kotlin`, `src/main/java` and the same folders of any other source set, and build output
+  everywhere else. A build that was green may now fail on mistakes in such files (#440).
 - A declaration in a package named by a keyword, ``com.acme.`fun` ``, is read as any other.
 - streamlord-analysis: an editor says which literals are marked as HTML in `Source.markedHtml`, and
   what a value is marked with in `ValueAnswer.language`. A mark in the text of

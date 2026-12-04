@@ -40,6 +40,24 @@ class AnalyzeProjectTest {
     }
 
     @Test
+    fun `reads a package named as build output where the root is a source folder or stands above one`() {
+        write("src/main/kotlin/com/acme/adapter/out/Page.kt", swallowed)
+        for (from in listOf("", "src", "src/main", "src/main/kotlin", "src/main/kotlin/com/acme/adapter")) {
+            assertEquals(listOf("Page.kt"), analyzer.analyzeProject(root.resolve(from)).map { it.name }, from)
+        }
+        assertFailsWith<AssertionError> { analyzer.checkProject(root.resolve("src/main")) }
+    }
+
+    @Test
+    fun `takes a project's own build output for that wherever the project lies`() {
+        write("src/kotlin/app/build/resources/Page.kt", swallowed)
+        write("src/kotlin/app/src/main/kotlin/Page.kt", swallowed)
+        val app = root.resolve("src/kotlin/app")
+        val files = analyzer.analyzeProject(app).map { File(it.path).relativeTo(app).invariantSeparatorsPath }
+        assertEquals(listOf("src/main/kotlin/Page.kt"), files)
+    }
+
+    @Test
     fun `formats each issue as a compiler would`() {
         write("src/Click.kt", "package p\n\n$swallowed")
         val found = analyzer.analyzeProject(root).failures().single()

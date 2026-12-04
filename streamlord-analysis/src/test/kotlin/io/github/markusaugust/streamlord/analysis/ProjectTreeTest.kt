@@ -66,6 +66,31 @@ class ProjectTreeTest {
     }
 
     @Test
+    fun `reads a package named as build output below a source folder, and no build output there`() {
+        val read =
+            listOf(
+                "app/src/main/kotlin/com/acme/adapter/out/A.kt",
+                "src/jvmMain/kotlin/build/B.kt",
+                "src/main/java/target/dist/C.kt",
+            )
+        // A module's own name may be kotlin; what it builds is still output, and so are a generated source folder and a hidden one.
+        val left =
+            listOf(
+                "kotlin/build/D.kt",
+                "build/generated/src/main/kotlin/out/E.kt",
+                "src/main/kotlin/.cache/F.kt",
+                "src/main/resources/static/dist/g.html",
+                "node_modules/x/src/main/java/H.kt",
+                "src/main/kotlin/com/acme/web/node_modules/y/I.kt",
+                "src/java/svc/target/classes/J.kt",
+                "src/kotlin/app/build/generated/ksp/K.kt",
+                "src/main/resources/kotlin/demo/build/l.html",
+            )
+        val files = (read + left).associateWith { if (it.endsWith(".kt")) swallowed else "<b data-text=\"1 +\"></b>" }
+        assertEquals(read.sorted(), found(*files.toList().toTypedArray()).map { it.first })
+    }
+
+    @Test
     fun `reads no file that is neither Kotlin nor markup`() {
         assertEquals(
             emptyList(),
