@@ -2722,7 +2722,10 @@ internal fun Analyzer.factOf(
     val kinds = values.map { valueKind(src, it.text, at, opts.constants, it.nonNull, sdk, editor) }
     if (kinds.all { it.isConstant() }) return ValueFact.CONSTANT
     if (markupValue(src, text, at, sdk = sdk, editor = editor) || markupCollection(src, text, at, sdk)) return ValueFact.MARKUP
-    return told ?: weakest(kinds)
+    val shown = weakest(kinds)
+    // `"+$n"` is a String of digits: its type says no more of it than its parts, which the editor has typed too.
+    if (shown.digitsOrBoolean() && values.all { LITERAL.matchEntire(it.text) != null || stringLiteral(it.text) != null }) return shown
+    return told ?: shown
 }
 
 /**

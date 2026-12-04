@@ -121,14 +121,14 @@ private fun KaSession.symbol(ref: KtNameReferenceExpression): KaSymbol? =
         ?.resolveToSymbol()
 
 /** The declaration [ref] names, where it names one. */
-private fun KaSession.named(ref: KtNameReferenceExpression): KaSymbol? = symbol(ref)?.let { original(it) }
+internal fun KaSession.named(ref: KtNameReferenceExpression): KaSymbol? = symbol(ref)?.let { original(it) }
 
 /**
  * The declaration [symbol] is written as: a Java getter read as a property is the getter, and a member a class inherits by
  * delegation, or from a generic class, is that of the type it comes from. One two supertypes declare is that of the one that
  * overrides the other, and none where neither does: it would be whichever is written first.
  */
-private fun KaSession.original(symbol: KaSymbol): KaSymbol? =
+internal fun KaSession.original(symbol: KaSymbol): KaSymbol? =
     when {
         symbol is KaSyntheticJavaPropertySymbol -> {
             original(symbol.javaGetterSymbol)
@@ -204,7 +204,7 @@ private fun KaSession.enumProperty(expr: KtExpression): Boolean {
 }
 
 /** The name an expression's value comes from: `x`, `a.x`, `f()`, `a.f()`. */
-private fun reference(expr: KtExpression?): KtNameReferenceExpression? =
+internal fun reference(expr: KtExpression?): KtNameReferenceExpression? =
     when (val e = expr?.let { KtPsiUtil.safeDeparenthesize(it) }) {
         is KtNameReferenceExpression -> e
         is KtCallExpression -> e.calleeExpression as? KtNameReferenceExpression
@@ -240,7 +240,11 @@ private fun KaSession.language(expr: KtExpression): String? {
         e = KtPsiUtil.safeDeparenthesize(e.baseExpression ?: return null)
     }
     val called = e.resolveToCall()?.singleCallOrNull<KaCallableMemberCall<*, *>>()?.symbol ?: return null
-    val target = original(called) as? KaCallableSymbol ?: return null
+    return (original(called) as? KaCallableSymbol)?.let { languageOn(it) }
+}
+
+/** The language [target] is marked with, a function, a parameter, a variable or a property. */
+internal fun KaSession.languageOn(target: KaCallableSymbol): String? {
     // A property of a constructor and the `component1()` a data class has of it are both the parameter.
     val marked: List<KaAnnotated?> =
         listOf(target, (target.psi as? KtParameter)?.symbol) +

@@ -48,6 +48,13 @@ subprojects {
      */
     val internal = name in setOf("docs-samples", "demo", "rewrite-probes", "streamlord-semantics")
 
+    /*
+     * The program a build runs, published to be started and never compiled against: no API to hold
+     * still, and the standard library its own dependencies ask for, not the oldest a consumer has.
+     */
+    val program = name == "streamlord-check"
+    val library = !internal && !program
+
     apply(plugin = "org.jetbrains.kotlin.jvm")
     apply(plugin = "java-library")
     if (!internal) apply(plugin = "com.vanniktech.maven.publish")
@@ -85,7 +92,7 @@ subprojects {
          * the dump with the code and turns that into a red build; after an intended change,
          * `./gradlew updateKotlinAbi` rewrites the dump, and the diff is reviewed with the rest.
          */
-        if (!internal) {
+        if (library) {
             explicitApi()
             @OptIn(ExperimentalAbiValidation::class)
             abiValidation()
@@ -107,7 +114,7 @@ subprojects {
              * The demo is never published, but that floor compile reads it too: the front page's
              * transcript is made by the service's own handler. So it is built to the same level.
              */
-            if (!internal || name == "demo") {
+            if (library || name == "demo") {
                 val floor = KotlinVersion.fromVersion(kotlinFloor.substringBeforeLast('.'))
                 languageVersion.set(floor)
                 apiVersion.set(floor)
@@ -116,7 +123,7 @@ subprojects {
                 freeCompilerArgs.add("-Xannotation-default-target=param-property")
             }
         }
-        if (!internal) coreLibrariesVersion = kotlinFloor
+        if (library) coreLibrariesVersion = kotlinFloor
     }
 
     extensions.configure<JavaPluginExtension> {

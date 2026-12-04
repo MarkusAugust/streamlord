@@ -33,9 +33,10 @@ public data class Source(
     /** The engine that writes into the file before the browser reads it, where its rules are its own, as the editor knows it from the file's type. */
     val engine: TemplateEngine? = null,
     /**
-     * Whether the literal that starts there is marked as HTML, true, or as another language, false, by `@Language("HTML")` or
-     * `// language=HTML`, as a host that resolves the code says. A literal starts at the first of its dollars, and each of a sum
-     * is asked of. Null where the host finds no mark, or resolves nothing: then the text decides, as far as it tells.
+     * Whether the literal that starts there is marked as HTML, by `@Language("HTML")` or `// language=HTML`, as a host that
+     * resolves the code says: false where it is marked as another language, or the host knows that what it is handed to has no
+     * mark. A literal starts at the first of its dollars, and each of a sum is asked of. Null where the host cannot say: then
+     * the text decides, as far as it tells.
      */
     val markedHtml: (literalStart: Int) -> Boolean? = NO_MARK_TOLD,
 )

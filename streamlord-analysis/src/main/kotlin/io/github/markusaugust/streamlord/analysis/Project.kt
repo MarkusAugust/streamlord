@@ -74,17 +74,25 @@ public fun List<ProjectIssue>.failures(strict: Boolean): List<ProjectIssue> = fi
  * others declare: their constants that another file can see, so no private one, and the signals
  * they define and read. Which files are read is [ProjectFiles]' to say. The issues come in path
  * order, then by offset; [failures] keeps those that should fail a build.
+ *
+ * A host that resolves Kotlin says what it knows in [resolved], which is called once for each Kotlin file, in path order, after
+ * all files are read. It gives the source back with [Source.modules], [Source.foreign], [Source.markedHtml] and
+ * [Source.valueAnswer], the last gathered with [Analyzer.answered], or as it was where it knows nothing. The text must stay as
+ * it is: every answer is asked for by its place in what [ProjectTree.read] gave. The signals a file defines are found by its
+ * text alone.
  */
 public fun Analyzer.analyzeProject(
     tree: ProjectTree,
     prefix: String = CatalogNames.PREFIX,
-): List<ProjectIssue> = analyzeProject(tree, prefix, above = "")
+    resolved: (path: String, source: Source) -> Source = { _, source -> source },
+): List<ProjectIssue> = analyzeProject(tree, prefix, above = "", resolved)
 
 /** [analyzeProject] of a tree whose root stands at [above], `src/main`, where a folder named `out` may be a package. */
 internal fun Analyzer.analyzeProject(
     tree: ProjectTree,
     prefix: String,
     above: String,
+    resolved: (path: String, source: Source) -> Source = { _, source -> source },
 ): List<ProjectIssue> {
     val sources =
         ProjectFiles.under(tree, above).mapNotNull { path ->
@@ -95,15 +103,15 @@ internal fun Analyzer.analyzeProject(
     for ((path, source) in sources) index.put(path, source.text, source.language)
     val constants = index.constants()
     return sources.flatMap { (path, file) ->
-        val source = file.copy(constants = constants)
+        val source = file.copy(constants = constants).let { if (it.language == SourceLanguage.KOTLIN) resolved(path, it) else it }
         val own =
             when (source.language) {
                 SourceLanguage.KOTLIN -> analyzeKotlin(source)
                 SourceLanguage.HTML -> analyzeHtml(source)
                 SourceLanguage.SETTINGS -> emptyList()
             }
-        val told = projectSignalIssues(source.language, signalReferences(source), index.signalsFor(path))
-        (own + told).sortedWith(compareBy({ it.start }, { it.end })).map { issue ->
+        val signals = projectSignalIssues(source.language, signalReferences(source), index.signalsFor(path))
+        (own + signals).sortedWith(compareBy({ it.start }, { it.end })).map { issue ->
             val (line, column) = issue.position(source.text)
             ProjectIssue(path, line, column, issue)
         }

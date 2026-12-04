@@ -20,6 +20,7 @@ include(
     "streamlord-core",
     "streamlord-analysis",
     "streamlord-semantics",
+    "streamlord-check",
     "streamlord-html",
     "streamlord-html-pro",
     "streamlord-json-kotlinx",

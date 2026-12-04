@@ -2,6 +2,8 @@
 kotlin = "2.4.21"
 # Kotlin's Analysis API, which answers what the code means; on Maven Central from 2.5.0.
 analysisApi = "2.5.0"
+# The standard library kotlin-analysis-api asks for; raise the two together.
+analysisApiStdlib = "2.3.21"
 # The oldest Kotlin a consumer may compile with: what Spring Boot 4.0 manages. The published
 # modules are built to its language and API level, and docs-samples compiles with it.
 kotlinFloor = "2.2.21"
