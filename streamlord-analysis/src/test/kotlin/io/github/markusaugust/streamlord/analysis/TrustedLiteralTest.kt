@@ -25,9 +25,7 @@ class TrustedLiteralTest {
             val found = issues(src).filter { src.substring(it.start, it.end) == "\$name" }
             assertEquals(1, found.size, call)
             assertEquals(
-                "Kotlin writes \$name into the markup Trusted(...) vouches for, as it is: Trusted escapes none of its text, \$name " +
-                    "included. If \$name can hold text from outside, build this markup with interpolate { } and mark \$name with +, " +
-                    "which escapes it.",
+                "Build this markup with interpolate { } and mark \$name with +, unless \$name is markup you built. Trusted does not escape it.",
                 found.single().message,
                 call,
             )
@@ -55,7 +53,7 @@ class TrustedLiteralTest {
                 src,
             )
             assertTrue(
-                issues(src).single { it.code == IssueCode.UNESCAPED_INTERPOLATION }.message.contains("Trusted(...) vouches for"),
+                issues(src).single { it.code == IssueCode.UNESCAPED_INTERPOLATION }.message.contains("Trusted does not escape it"),
                 src,
             )
         }
@@ -101,7 +99,7 @@ class TrustedLiteralTest {
                 "fun page(x: String) = interpolate {\n    val err = \"warn: <b>\$x</b>\"\n    log.warn(err)\n    \"<p>\$err</p>\"\n}\n"
         val told = issues(log).single { log.substring(it.start, it.end) == "\$x" }
         assertEquals(IssueCode.INTERPOLATE_TEMPLATE, told.code)
-        assertTrue(told.message.contains("where it goes elsewhere, a log, it is no markup, and a + would be written there"), told.message)
+        assertTrue(told.message.contains("but not if it goes to a log"), told.message)
         assertEquals(listOf(false), told.fixes.map { it.preferred })
         // A string the block writes itself, its result, is told to mark the value, and the fix is preferred as ever.
         val result = imports + "fun page(x: String) = interpolate { \"<p>\$x</p>\" }\n"

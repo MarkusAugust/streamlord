@@ -9,8 +9,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 private const val REWRITE = "Mark the values with + in interpolate { }"
-private const val ADVICE = "mark it with + in interpolate { }"
-private val UNOFFERED = listOf("Marking the values is not offered here", "interpolate cannot take this string")
+private const val ADVICE = "with + in interpolate { }"
+private val UNOFFERED = listOf("No quick fix: ")
 
 /** The fix of a value left unmarked in a block, and the one that drops Trusted around a value so that it is escaped. */
 private val MARK = Regex("""^Mark .* with \+, |^Drop Trusted around """)
@@ -228,7 +228,7 @@ class RewriteProbesTest {
             // A message that sends the author to interpolate offers the rewrite, or says why it does not.
             if (rewrites.isEmpty()) {
                 for (said in probe.issues) {
-                    if (ADVICE in said.message && UNOFFERED.none { it in said.message }) {
+                    if (ADVICE in said.message && "itself with +" !in said.message && UNOFFERED.none { it in said.message }) {
                         failures +=
                             "${probe.name}: ${said.text} is sent to interpolate, which is not offered, and not told why: ${said.message}"
                     }

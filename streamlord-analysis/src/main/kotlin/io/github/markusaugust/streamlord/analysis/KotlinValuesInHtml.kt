@@ -86,13 +86,13 @@ private const val UNQUOTED_STOP = " \t\n\u000C\r\u000B\"'=<>`"
 private val ESCAPED_POSITIONS = setOf(Position.TEXT, Position.ATTRIBUTE, Position.URL)
 
 /** Why no rewrite is offered where the value alone stands in its way. */
-private const val OWN_MARKUP_NOTE = " Marking the values is not offered here: it would escape this value, which may be markup you built."
+private const val OWN_MARKUP_NOTE = " No quick fix: it would escape this value, which may be markup."
 
 /** What interpolate does with a URL whose value decides the scheme. */
 private const val REFUSES_SCHEME = "interpolate { }, which refuses a scheme that runs"
 
 private const val CODE_URL_ADVICE =
-    "Start the value with a path such as /js/ or a whole origin such as https://cdn.example/, so that the value only picks a file there"
+    "Write the start of the URL into the markup, a path such as /js/ or an origin such as https://cdn.example/"
 
 /** Where a markup's placeholders land, read with the text of the known ones in place. */
 private class ValueReading(
@@ -322,8 +322,7 @@ internal class MarksInHtml(
     val judgedHere: Boolean = true,
 )
 
-private const val TEXT_ONLY_ADVICE =
-    "Hand the value to that placeholder form as one of its own values, at a %s placeholder, which judges it where it lands."
+private const val TEXT_ONLY_ADVICE = "Write %s there and pass the value to that interpolate(...), without a +."
 
 /**
  * The block form, `interpolate { "<p>${+name}</p>" }`: a template that opens with `+` is a value interpolate takes where it
@@ -482,9 +481,10 @@ private fun Analyzer.trustedSaid(
     val text = trustedText(src, opts, arg).takeIf { it.said() } ?: return null
     val x = uncommented(src, arg).text.trim()
     val escaped = escapedAt(reading, starts, j)
+    val refused = if (escaped) null else refusedPlaceOf(view, reading, starts, j, d, form)
     val advice =
         when {
-            !escaped -> refusedAdvice(view, reading, starts, j, d)
+            refused != null -> refused.second
             form == TrustedForm.BLOCK -> MARK_IT
             form == TrustedForm.STRING -> MARK_IT_IN_INTERPOLATE
             else -> PASS_IT
@@ -513,7 +513,7 @@ private fun Analyzer.trustedSaid(
                 dropTrusted(src, shortened(x), from, to, x)
             }
         }
-    return trustedOutsideIssue(src, site, arg, text, advice, fix)
+    return trustedOutsideIssue(src, site, arg, text, advice, fix, refused?.first)
 }
 
 /**
@@ -528,22 +528,32 @@ private fun Analyzer.escapedAt(
     reading.landings[j].position in ESCAPED_POSITIONS && !hostUnfixed(reading, starts, j) { true } &&
         runningScheme(reading, starts, j) == null
 
-/** What the place where interpolate refuses the value at [j] of [reading], at [d] of [view], needs, as words after "If x can hold text from outside,". */
-private fun Analyzer.refusedAdvice(
+/** The place where interpolate refuses the value at [j] of [reading], at [d] of [view], and what to write there, in a sentence. */
+private fun Analyzer.refusedPlaceOf(
     view: String,
     reading: ValueReading,
     starts: List<Int>,
     j: Int,
     d: Int,
-): String {
+    form: TrustedForm,
+): Pair<String, String> {
     val landing = reading.landings[j]
-    val sentence =
-        when {
-            runningScheme(reading, starts, j) != null -> NAVIGATING_START
-            landing.loadsCode -> "$CODE_URL_ADVICE."
-            else -> landingWords(landing, endTagAt(view, d), rawElement(view, landing, d), quotable = unquotedValueBefore(view, d)).second
+    val attribute = landing.attribute ?: "a URL"
+    val map =
+        if (form ==
+            TrustedForm.STRING
+        ) {
+            "$MARK_A_MAP in interpolate { }"
+        } else if (form == TrustedForm.BLOCK) {
+            MARK_A_MAP
+        } else {
+            "pass a Map of them"
         }
-    return adviceAfter(sentence)
+    return when {
+        runningScheme(reading, starts, j) != null -> attribute to NAVIGATING_START
+        landing.loadsCode -> attribute to "$CODE_URL_ADVICE."
+        else -> landingWords(landing, endTagAt(view, d), rawElement(view, landing, d), unquotedValueBefore(view, d), map)
+    }
 }
 
 /** What interpolate throws for. */
@@ -551,10 +561,9 @@ private val THROWS = setOf(IssueCode.UNSAFE_INTERPOLATION, IssueCode.INTERPOLATE
 
 /**
  * [message] of a refusal, said of a string that may never go into the block's markup: interpolate throws only where it
- * does, so never always.
+ * does.
  */
-private fun whereInMarkup(message: String): String =
-    "Where this string goes into the block's markup: ${message.replaceFirst("interpolate always throws", "interpolate throws")}"
+private fun whereInMarkup(message: String): String = "$message It throws only if this string goes into the block's markup."
 
 /** What the value a template or an argument from [from] on marks with `+`, [value], is as far as is known: null where it may be anything. */
 internal fun Analyzer.markKind(
@@ -795,16 +804,15 @@ private fun Analyzer.judgeInterpolated(
         range: IntRange,
         certain: Boolean,
     ): Issue {
-        val where =
+        val (where, instead) =
             if (landing.position in ESCAPED_POSITIONS) {
-                landing.attribute ?: "the markup"
+                (landing.attribute ?: "the markup") to TEXT_ONLY_ADVICE
             } else {
-                landingWords(landing, endTagAt(view, d), rawElement(view, landing, d)).first
+                landingWords(landing, endTagAt(view, d), rawElement(view, landing, d), unquotedValueBefore(view, d))
             }
         val message =
-            "interpolate ${if (certain) "throws" else "may throw"} here: $shown is marked in an Html the placeholder form " +
-                "builds, and lands in $where, outside element text. The block cannot know the data-* prefixes that Html is " +
-                "built with, so a value marked in it may stand in element text alone. $TEXT_ONLY_ADVICE"
+            "$instead interpolate ${if (certain) "throws" else "may throw"} here: a value marked in an inner interpolate may stand " +
+                "in element text alone, and $shown lands in $where."
         val severity = if (certain) Severity.ERROR else Severity.WARNING
         return Issue(range.first, range.last + 1, message, severity, IssueCode.UNSAFE_INTERPOLATION)
     }
@@ -898,51 +906,53 @@ private fun Analyzer.judgeInterpolated(
                     listOf(placeholderFix(ip, shown, at, values, formatArg, asIs, opensUrl, !nullable && !indentTrimmed))
                 }
             }
-        val base = "Kotlin fills in $shown before interpolate sees the markup, so interpolate neither escapes nor refuses it."
+        val why = "Kotlin fills it in before interpolate reads the markup, so it is not escaped."
         // What to do about it: the value handed to interpolate, as each form hands one over.
-        val handOver = if (block) "mark it with +" else "make it a %s placeholder"
+        val handOver = if (block) "Mark $shown with +" else "Make $shown a %s placeholder"
         val message =
             when {
                 marksIn -> {
-                    "$base A + on it changes nothing: interpolate writes a Trusted as markup, marked or not, and judges the " +
-                        "values marked in its text where they land."
+                    "Take the marks out of $shown, or write its text into the markup. interpolate writes a Trusted as markup, and " +
+                        "judges the values marked in it where they land."
+                }
+
+                runningScheme(reading, starts, k) != null -> {
+                    "$NAVIGATING_START interpolate refuses every value after ${runningScheme(reading, starts, k)}:, and Kotlin fills in " +
+                        "$shown before interpolate sees it."
                 }
 
                 loadsAnywhere -> {
-                    "$base It lands in ${landing.attribute ?: "the URL"}, which loads code from wherever the value points, and the " +
-                        "markup before it does not fix the host. $CODE_URL_ADVICE, and $handOver."
+                    "$CODE_URL_ADVICE. $handOver too: the browser loads code from ${landing.attribute ?: "the URL"}, and the " +
+                        "value decides from where."
                 }
 
                 // Markup a Kotlin template writes into the format, which interpolate then reads as format.
                 markupText -> {
-                    "Kotlin fills in $shown before interpolate reads the markup, so interpolate reads what it holds as markup too: " +
-                        "a %s in it is a placeholder and a %% a per cent sign, and interpolate throws or changes the markup. " +
-                        "Make it a %s placeholder and pass the Html: interpolate writes an Html or a Trusted there as it is."
+                    "$handOver and pass an Html, not its text. Kotlin fills it in before interpolate reads the markup, and interpolate " +
+                        "reads a %s or %% in it as its own."
                 }
 
                 set && !markRefused -> {
-                    "$base Where it stands, $handOver, and interpolate writes the Map as the tag's attributes, each escaped."
+                    "$handOver, and interpolate writes the Map as the tag's attributes. $why"
                 }
 
                 landing.position in ESCAPED_POSITIONS && markRefused -> {
-                    "$base Marked, it would stand in an Html the placeholder form builds, outside element text, where " +
-                        "interpolate refuses a marked value. $TEXT_ONLY_ADVICE"
+                    "$TEXT_ONLY_ADVICE $why A + on $shown would be refused outside element text."
                 }
 
                 landing.position in ESCAPED_POSITIONS && ip in holdsOwn -> {
-                    "$base It holds a mark of this block as text, so marked with + it would be escaped and the marked value " +
-                        "lost. Mark each value where it is written in the markup."
+                    "Write the text of $shown into the markup itself, with its + marks. A + on $shown would lose the value marked in it."
                 }
 
                 landing.position in ESCAPED_POSITIONS -> {
-                    val escapes = if (opensUrl) "interpolate $ESCAPES_URL (javascript:)" else "interpolate escapes it"
+                    val refuses = if (opensUrl) " interpolate refuses it where it starts a URL that runs, such as javascript:." else ""
                     if (block && valueOfVal) {
-                        "$base Where this string goes into the block's markup, mark it with +, and $escapes; where " +
-                            "it goes elsewhere, a log, it is no markup, and a + would be written there."
+                        "$handOver if this string goes into the block's markup, but not if it goes to a log. $why$refuses"
                     } else if (block) {
-                        "$base Mark it with +, and $escapes."
+                        val markup = if (landing.position == Position.TEXT) ", or declare it Html if it is markup" else ""
+                        "$handOver$markup. $why$refuses"
                     } else {
-                        "$base Make it a %s placeholder and pass the value to interpolate."
+                        "$handOver and pass the value to interpolate. $why$refuses"
                     }
                 }
 
@@ -954,8 +964,9 @@ private fun Analyzer.judgeInterpolated(
                             rawElement(view, landing, ip.decodedStart),
                             built = fact == null && !trusted,
                             quotable = unquotedValueBefore(view, ip.decodedStart),
+                            map = if (block) MARK_A_MAP else "pass a Map of them",
                         )
-                    "$base It lands in $where. $instead"
+                    "$instead Kotlin fills in $shown before interpolate reads the markup, and it lands in $where."
                 }
             } + if (fixable && nullable) " Where $shown is null, interpolate writes nothing, and Kotlin writes null." else ""
         // An Html written unmarked takes the marks in its own markup along, and the block reads them where it lands.
@@ -964,11 +975,15 @@ private fun Analyzer.judgeInterpolated(
         if (holds != null) {
             val where =
                 landing.attribute
-                    ?: landingWords(landing, endTagAt(view, ip.decodedStart), rawElement(view, landing, ip.decodedStart)).first
+                    ?: landingWords(
+                        landing,
+                        endTagAt(view, ip.decodedStart),
+                        rawElement(view, landing, ip.decodedStart),
+                        unquotedValueBefore(view, ip.decodedStart),
+                    ).first
             val heldMessage =
-                "interpolate ${if (holds) "throws" else "may throw"} here: $shown is an Html that holds a value marked in it, which " +
-                    "may stand in element text alone, and it lands in $where. Mark it with +, and interpolate writes the Html " +
-                    "as any Html, its marked values in its own element text."
+                "Mark $shown with +. interpolate ${if (holds) "throws" else "may throw"} here: it is an Html with a value marked in it, " +
+                    "which may stand in element text alone, and it lands in $where."
             val severity = if (holds) Severity.ERROR else Severity.WARNING
             issues += Issue(ip.start, ip.end, heldMessage, severity, IssueCode.UNSAFE_INTERPOLATION, fixes)
             continue
@@ -1022,23 +1037,21 @@ private fun Analyzer.judgeInterpolated(
                 // A template before the placeholder is filled in first, so what the literal fixes is known only without one.
                 val templated = format.interpolations.any { it.decodedStart >= landing.valueStart && it.decodedStart < d }
                 val certain = !templated && vouched == null && !uncertain && kind != null
-                val where = "$attribute, which loads code from wherever the value points"
                 val instead = "$CODE_URL_ADVICE, or wrap a URL you chose yourself in Trusted(...)."
                 val message =
                     when {
                         vouched != null || uncertain -> {
-                            "interpolate throws here unless the Trusted text before $shown fixes the host or $shown is " +
-                                "Trusted(...): it lands in $where. $instead"
+                            "$instead interpolate throws here unless the Trusted text before $shown fixes the host or $shown is " +
+                                "Trusted(...): $attribute loads code."
                         }
 
                         certain -> {
-                            "interpolate always throws here: $shown lands in $where, and the markup before it does not fix the host. " +
-                                "Only Trusted(...) is let in there. $instead"
+                            "$instead interpolate throws here: $attribute loads code, and the markup before $shown does not say from which host."
                         }
 
                         else -> {
-                            "interpolate throws here unless $shown is Trusted(...): it lands in $where, " +
-                                "and the markup before it does not fix the host. $instead"
+                            "$instead interpolate throws here unless $shown is Trusted(...): $attribute loads code, and the markup " +
+                                "before it does not say from which host."
                         }
                     }
                 issues += refused(message, certain)
@@ -1051,9 +1064,8 @@ private fun Analyzer.judgeInterpolated(
             val templated = format.interpolations.any { it.decodedStart >= landing.valueStart && it.decodedStart < d }
             val certain = !templated && !uncertain
             val message =
-                "interpolate throws here ${if (certain) "for every value" else "unless the text before it moves it"}: " +
-                    "the markup starts $attribute with $scheme:, which is not a scheme that only navigates. " +
-                    NAVIGATING_START
+                "$NAVIGATING_START interpolate throws here ${if (certain) "for every value" else "unless the text before it moves it"}: " +
+                    "the markup starts $attribute with $scheme:."
             issues += refused(message, certain)
             continue
         }
@@ -1085,7 +1097,12 @@ private fun Analyzer.judgeInterpolated(
                         }
 
                         landing.position != Position.TEXT -> {
-                            "it lands in ${landingWords(landing, endTagAt(view, d), rawElement(view, landing, d)).first}, where"
+                            "it lands in ${landingWords(
+                                landing,
+                                endTagAt(view, d),
+                                rawElement(view, landing, d),
+                                unquotedValueBefore(view, d),
+                            ).first}, where"
                         }
 
                         landing.markupInPlace -> {
@@ -1114,9 +1131,8 @@ private fun Analyzer.judgeInterpolated(
         ) {
             issues +=
                 refused(
-                    "interpolate throws here if the Trusted text before $shown puts it where only Trusted is let in: a <script> " +
-                        "or <style>, an event handler, a URL whose scheme runs. Write that part of the markup from literals, " +
-                        "choosing between them in code.",
+                    "Write the names of the tag and the attribute before $shown from literals. interpolate throws here if the Trusted " +
+                        "text there puts it in a script, a style, an event handler or a URL that runs.",
                     false,
                 )
             continue
@@ -1127,9 +1143,8 @@ private fun Analyzer.judgeInterpolated(
                 markupHeldAsString(src, arg.text, s.start, opts.parts(arg.start, arg.end))
             ) {
                 val message =
-                    "interpolate escapes ${shortened(arg.text)} here, so the tags it holds are printed as text: it is markup held " +
-                        "as a String. Pass the Html itself, join a list of Html with joinToHtml(), or declare markup you built " +
-                        "as one Html."
+                    "Pass the Html itself, join a list of Html with joinToHtml(), or declare markup you built as one Html. interpolate " +
+                        "escapes ${shortened(arg.text)} here, so its tags are printed as text."
                 issues += Issue(r.first, r.last + 1, message, Severity.WARNING, IssueCode.INTERPOLATE_TEMPLATE)
             }
             continue
@@ -1165,44 +1180,50 @@ private fun Analyzer.judgeInterpolated(
                 (allowed.isEmpty() || (boolean && landing.position == Position.STYLE))
         val unsigned =
             kind == ArgKind.UNSIGNED && arg != null && (landing.position == Position.DATASTAR || landing.position == Position.STYLE)
-        val (where, instead) =
+        val (where, place) =
             landingWords(
                 landing,
                 endTagAt(view, d),
                 rawElement(view, landing, d),
                 built = kind == null && !nullable,
                 quotable = unquotedValueBefore(view, d),
+                map = if (block) MARK_A_MAP else "pass a Map of them",
             )
+        // Kotlin writes the digits itself, which is safe in a script, a style and a tag's name.
+        val instead =
+            if (kind == ArgKind.NUMBER && !block &&
+                !endTagAt(view, d)
+            ) {
+                "Write the number into the markup as a Kotlin template, not at a %s."
+            } else {
+                place
+            }
         val letIn = letIn(landing.position) + if (landing.attributes) " or a Map of attributes" else ""
+        val notNull = "Use ?: to give $shown a default, or check it for null first"
         val message =
             when {
                 uncertain && kind != null -> {
-                    "interpolate throws here unless the Trusted text before $shown moves it: it lands in $where, " +
-                        "where only $letIn is let in. $instead"
+                    "$instead interpolate throws here unless the Trusted text before $shown moves it: it lands in $where."
                 }
 
                 unsigned -> {
-                    "interpolate always throws here: $shown is an unsigned number, which is not a kotlin.Number, and it lands in " +
-                        "$where, where only $letIn is let in. Convert it with toLong() first."
+                    "Convert $shown with toLong(). interpolate throws here: an unsigned number is no kotlin.Number, and it lands in $where."
                 }
 
                 kind != null || never -> {
-                    "interpolate always throws here: $shown lands in $where, and only $letIn is let in there. " +
-                        if (never && !boolean && block) NOT_NULL_ADVICE else instead
+                    (if (never && !boolean && block) "$notNull." else instead) + " interpolate throws here: $shown lands in $where."
                 }
 
                 nullable && allowed.isEmpty() -> {
-                    "interpolate throws here unless Kotlin knows $shown is not null: marked, a value that may be null is never " +
-                        "$letIn, and it lands in $where, where only $letIn is let in. $NOT_NULL_ADVICE"
+                    "$notNull. interpolate throws here unless Kotlin knows it is not null: it lands in $where."
                 }
 
                 nullable -> {
-                    "interpolate throws here when $shown is null: it lands in $where, where only $letIn is let in. " +
-                        if (block && !boolean) NOT_NULL_ADVICE else "Give it a value with ?: or check it for null first."
+                    "$notNull. interpolate throws here where it is null: it lands in $where."
                 }
 
                 else -> {
-                    "interpolate throws here unless $shown is $letIn: it lands in $where. $instead"
+                    "$instead interpolate throws here unless $shown is $letIn: it lands in $where."
                 }
             }
         issues += refused(message, (kind != null || never) && !uncertain, if (unsigned) listOf(toLongFix(arg!!)) else emptyList())
@@ -1826,15 +1847,7 @@ private fun Analyzer.endTagAt(
     return lt >= 0 && END_TAG_ATTRIBUTES.matchEntire(view.substring(lt, at)) != null
 }
 
-/** What interpolate does with a value marked in the body of a `<style>`. */
-private const val STYLE_REFUSES = ", and interpolate refuses every value marked there but a Trusted, which it writes unchecked"
-
-/** What makes the + on a value that may be null Kotlin's own, which writes the value. */
-private const val NOT_NULL_ADVICE =
-    "Give it a value with ?: or check it for null first: then its + is Kotlin's own, which writes the value."
-
-/** What interpolate does with a value that starts a URL, said in a message and in a fix's title. */
-private const val ESCAPES_URL = "escapes it and refuses a URL whose scheme runs"
+/** What interpolate does with a value that starts a URL, said in a fix's title. */
 private const val ESCAPES_URL_TITLE = "escapes, refusing a URL whose scheme runs"
 
 /**
@@ -1910,37 +1923,36 @@ private fun Analyzer.placeholderFix(
 }
 
 /**
- * What to write instead of a value in a Datastar attribute, ended by [end]: one in Pro's media query
+ * What to write instead of a value in a Datastar attribute: one in Pro's media query
  * is the query, which belongs in the markup or in the DSL's call; any other is read from an attribute of its own.
  */
-private fun Analyzer.datastarAdvice(
-    attribute: String?,
-    end: String,
-): String =
+private fun Analyzer.datastarAdvice(attribute: String?): String =
     if (catalog.parseAttributeName(attribute.orEmpty().asciiLowercase(), CatalogNames.PREFIX)?.spec?.name == "match-media" ||
         attribute?.substringBefore(':')?.endsWith("match-media") == true
     ) {
-        "Write the query into the markup, where a constant of yours may stand as a Kotlin template, or set it with the DSL's dataMatchMedia$end"
+        "Write the query into the markup, or set it with the DSL's dataMatchMedia."
     } else {
-        "Put the value in an attribute of its own, such as data-label, and read it in the expression with el.dataset.label$end"
+        "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label."
     }
 
 /**
  * Where a placeholder that is not escaped lands, said for a message, and what to write instead. [built] where the value may
  * be markup the author built, its type not known, which Trusted may then vouch for: never a String, a number or a Trusted.
+ * [quotable] where it is a value without quotes, and [map] says how a Map of attributes is handed over.
  */
 private fun Analyzer.landingWords(
     landing: ValueLanding,
     endTag: Boolean,
-    element: String? = null,
+    element: String?,
+    quotable: Boolean,
+    map: String = MARK_A_MAP,
     built: Boolean = false,
-    quotable: Boolean = true,
 ): Pair<String, String> {
-    val end = if (built) "; wrap markup you built yourself in Trusted(...)." else "."
+    val end = if (built) ", or wrap what you built yourself in Trusted(...)." else "."
     return when (landing.position) {
         Position.DATASTAR -> {
-            "${landing.attribute ?: "a Datastar attribute"}, which Datastar runs as an expression or follows as a signal path" to
-                datastarAdvice(landing.attribute, ".")
+            "${landing.attribute ?: "a Datastar attribute"}, which Datastar reads as code or as a signal's path" to
+                datastarAdvice(landing.attribute)
         }
 
         Position.STYLE -> {
@@ -1950,7 +1962,7 @@ private fun Analyzer.landingWords(
 
         Position.CODE if landing.attribute == null && element == "style" -> {
             "a <style>, where it is read as CSS" to
-                "Choose between classes, or write a Kotlin Int, Long or Double, which Kotlin writes itself."
+                "Write the CSS into the markup, or choose between classes."
         }
 
         Position.CODE -> {
@@ -1959,11 +1971,11 @@ private fun Analyzer.landingWords(
         }
 
         else -> {
-            if (endTag) {
-                "an end tag, which takes no attributes" to "Write the end tag from literals alone."
-            } else {
-                "the markup's own structure, a tag name, an attribute name or an unquoted value" to
-                    "Build that part of the markup from literals" + (if (quotable) ", or quote the attribute value" else "") + end
+            when {
+                endTag -> "an end tag, which takes no attributes" to "Write the end tag from literals alone."
+                landing.attributes -> "a tag's attributes" to "Write the attributes into the markup, or $map$end"
+                quotable -> "an attribute value without quotes" to "Quote the attribute value$end"
+                else -> "a tag's or an attribute's name" to "Write the tag's or the attribute's name as a literal$end"
             }
         }
     }
@@ -1971,6 +1983,9 @@ private fun Analyzer.landingWords(
 
 /** The advice for a URL whose scheme runs: a start that only navigates. */
 private const val NAVIGATING_START = "Start the URL with /, # or https://."
+
+/** What to do with a tag's attributes in a block. */
+private const val MARK_A_MAP = "mark a Map of them with +"
 
 /** What interpolate lets in where escaping is not enough. */
 private fun Analyzer.letIn(position: Position): String =
@@ -2343,7 +2358,7 @@ internal fun Analyzer.judgeValues(
         // What the rewrite does with another value, or why none is offered: the first value in the way.
         fun rewriteNote(): String {
             if (!canInterpolate || trusted[k]) return ""
-            if (!unfit.isNullOrEmpty()) return " Marking the values is not offered here: $unfit."
+            if (!unfit.isNullOrEmpty()) return " No quick fix: $unfit."
             // A value that may be null, which a template writes as null and the rewrite as nothing.
             val nothing =
                 nullable?.takeIf { fixable }?.let {
@@ -2357,9 +2372,9 @@ internal fun Analyzer.judgeValues(
             val named = valueShown(s.interpolations[other])
             val place = refusedPlace(view, landings[other], starts[other])
             return if (loose[other] || landings[other].position !in ESCAPED_POSITIONS) {
-                " interpolate cannot take this string while $named stands in $place."
+                " No quick fix: interpolate refuses $named in $place."
             } else {
-                " Marking the values is not offered here: it would escape $named, which may be markup you built."
+                " No quick fix: it would escape $named, which may be markup."
             }
         }
 
@@ -2385,9 +2400,8 @@ internal fun Analyzer.judgeValues(
             // A `+` in Trusted's text marks a value of the block Trusted stands in, which reads its text as markup.
             if (vouches && !fact.isMarkup() && markedValue(ip) == null) {
                 val message =
-                    "Kotlin writes $shown into the markup Trusted(...) vouches for, as it is: Trusted escapes none of its text, " +
-                        "$shown included. If $shown can hold text from outside, build this markup with " +
-                        (if (canInterpolate) "interpolate { } and mark $shown with +" else "kotlinx.html") + ", which escapes it."
+                    "Build this markup with " + (if (canInterpolate) "interpolate { } and mark $shown with +" else "kotlinx.html") +
+                        ", unless $shown is markup you built. Trusted does not escape it."
                 // In element text the author vouched for the text as markup, which the rewrite would escape: not preferred.
                 return issue(message + rewriteNote(), severity, IssueCode.UNESCAPED_INTERPOLATION, rewritten(!trust && !text))
             }
@@ -2402,9 +2416,9 @@ internal fun Analyzer.judgeValues(
             val fixes = rewritten()
             urlAsked = urlAsked || fixes.isNotEmpty()
             return issue(
-                "Kotlin writes $shown at the start of $attribute, so the value decides the scheme, " +
-                    "and a javascript: URL runs. Escaping does not help: start the value with /, # or https://" +
-                    (if (fixes.isNotEmpty()) ", or mark the value with + in $REFUSES_SCHEME." else ".") + rewriteNote(),
+                "Start $attribute with /, # or https://" +
+                    (if (fixes.isNotEmpty()) ", or mark the value with + in $REFUSES_SCHEME" else "") +
+                    ". A javascript: URL in $shown would run, escaped or not." + rewriteNote(),
                 fixes = fixes,
             )
         }
@@ -2415,8 +2429,8 @@ internal fun Analyzer.judgeValues(
                 null
             } else {
                 issue(
-                    "Kotlin writes $shown into $where as digits, which is safe there, but it is an unsigned number, which " +
-                        "interpolate refuses there: it is not a kotlin.Number. Convert it with toLong() if you build this with interpolate.",
+                    "Convert $shown with toLong() if you build this with interpolate, which refuses an unsigned number in $where. " +
+                        "Its digits are safe as they stand.",
                     Severity.HINT,
                 )
             }
@@ -2439,17 +2453,14 @@ internal fun Analyzer.judgeValues(
                     when {
                         scheme != null -> {
                             issue(
-                                "The markup starts $attribute with $scheme:, which is not a scheme that only navigates: the URL can " +
-                                    "run whatever $shown holds, and escaping does not help, nor would interpolate, which refuses " +
-                                    "every value there. $NAVIGATING_START" + rewriteNote(),
+                                "$NAVIGATING_START After $scheme: the URL can run whatever $shown holds, escaped or not, and interpolate " +
+                                    "refuses every value there." + rewriteNote(),
                             )
                         }
 
                         landing.loadsCode && !urlHostFixedBy(attribute, prefix) -> {
                             issue(
-                                "Kotlin writes $shown into $attribute, which loads code from wherever the value points, and the " +
-                                    "markup before it does not fix the host: even an https:// URL can load code from another " +
-                                    "origin. Escaping does not help. $CODE_URL_ADVICE.",
+                                "$CODE_URL_ADVICE. The browser loads code from $attribute, and $shown decides from where.",
                             )
                         }
 
@@ -2467,14 +2478,14 @@ internal fun Analyzer.judgeValues(
                     val where = landing.attribute ?: "style"
                     val advice =
                         if (fact.isNullable()) {
-                            "It is a number that may be null, which Kotlin writes as null: give it a value with ?:, or choose between classes."
+                            "Use ?: to give $shown a default, or choose between classes. It may be null, and the browser reads $where as CSS."
                         } else {
-                            "Choose between classes, or write a number."
+                            "Choose between classes, or write a number. The browser reads $where as CSS, so escaping $shown does not help."
                         }
                     if (factSays == Verdict.DIGITS) {
                         unsigned(where)
                     } else {
-                        issue("Kotlin writes $shown into $where, where it is read as CSS, so escaping does not help. $advice")
+                        issue(advice)
                     }
                 }
 
@@ -2494,12 +2505,12 @@ internal fun Analyzer.judgeValues(
                     val style = rawElement(view, landing, starts[k]) == "style"
                     val message =
                         if (style) {
-                            "Kotlin writes $shown into a <style>, where it is read as CSS, so escaping does not help" +
-                                (if (canInterpolate) STYLE_REFUSES else "") +
-                                ". Choose between classes, or write a Kotlin Int, Long or Double, which Kotlin writes itself."
+                            "Write the CSS into the markup, or choose between classes. The browser reads a <style> as CSS, so " +
+                                "escaping $shown does not help" +
+                                (if (canInterpolate) ", and interpolate lets in a Trusted alone." else ".")
                         } else {
-                            "Kotlin writes $shown into ${landing.attribute ?: "a script"}, which the browser runs, " +
-                                "so escaping does not help. Put the value in a data-* attribute and read it from there."
+                            "Put the value in a data-* attribute and read it from there. The browser runs " +
+                                "${landing.attribute ?: "a script"}, so escaping $shown does not help."
                         }
                     issue(if (style) message else message + rewriteNote())
                 }
@@ -2518,8 +2529,7 @@ internal fun Analyzer.judgeValues(
 
                         endTagAt(view, ip.decodedStart) -> {
                             issue(
-                                "Kotlin writes $shown into an end tag, which takes no attributes: the browser drops them, " +
-                                    "and a value from outside can still end the tag and write markup. Write the end tag from literals alone.",
+                                "Write the end tag from literals alone. It takes no attributes, and $shown can end it and write markup.",
                                 severity,
                             )
                         }
@@ -2528,9 +2538,8 @@ internal fun Analyzer.judgeValues(
                             // Digits and words need the quotes alone; anything else is then a quoted value written as it is.
                             val enough = fact.scalar()
                             issue(
-                                "Kotlin writes $shown into an attribute value without quotes, where a space starts a new attribute. " +
-                                    "Quote the value." +
-                                    if (enough) "" else " Quoting alone leaves the value as it is: escape it once it is quoted.",
+                                "Quote the value" + (if (enough) "." else ", and then escape it.") +
+                                    " Without quotes a space in $shown starts a new attribute.",
                                 if (enough) Severity.HINT else Severity.WARNING,
                                 fixes =
                                     listOfNotNull(
@@ -2541,9 +2550,8 @@ internal fun Analyzer.judgeValues(
 
                         else -> {
                             issue(
-                                "Kotlin writes $shown into the markup's own structure: a tag name, an attribute name " +
-                                    "or a list of attributes. Fine for one chosen in code; a value from outside decides " +
-                                    "the markup itself, and escaping cannot prevent that.",
+                                "Let your own code choose $shown, never text from outside. It is a part of the tag itself, where " +
+                                    "escaping does not help.",
                                 severity,
                             )
                         }
@@ -2813,20 +2821,18 @@ private fun Analyzer.unescapedMessage(
     html: Boolean,
 ): String {
     // Markup an attribute holds is only characters, whose quotes end the value: that it is markup is the problem.
-    if (markup) {
-        return "Kotlin writes $shown into the HTML as it is, and it is markup: inside an attribute its quotes and tags " +
-            "are only characters, and a quote ends the value. Write text there rather than markup."
+    if (markup) return "Write text here, not markup. Inside an attribute a quote in $shown ends the value, since it is not escaped."
+    val built =
+        when {
+            !text -> ""
+            html -> ", or declare it Html if it is markup"
+            else -> ", unless it is markup you built"
+        }
+    return if (interpolate) {
+        "Mark $shown with + in interpolate { }$built. It is not escaped."
+    } else {
+        "Escape $shown or build this with kotlinx.html$built. It is not escaped."
     }
-    val base =
-        "Kotlin writes $shown into the HTML as it is. If it can hold text from outside, " +
-            if (interpolate) {
-                "mark it with + in interpolate { }, which escapes it"
-            } else {
-                "escape it before it goes in, or build this part with kotlinx.html, which escapes " +
-                    if (text) "text" else "attribute values"
-            }
-    if (!text) return "$base."
-    return "$base; if it is markup you built, ${if (html) "declare it Html" else "this is fine"}."
 }
 
 /** A Kotlin value written into [attribute], which Datastar runs: an attribute of the markup, or the one a DSL call writes. */
@@ -2837,10 +2843,8 @@ internal fun Analyzer.datastarIssue(
     Issue(
         ip.start,
         ip.end,
-        "Kotlin writes ${valueShown(ip)} into $attribute, which Datastar runs as an expression or follows as a signal path. " +
-            "Text from outside becomes code there, even inside quotes. " +
-            datastarAdvice(attribute, "; ") +
-            "only a number or a boolean is safe to write in.",
+        "${datastarAdvice(attribute)} Datastar reads $attribute as code or as a signal's path, so text in ${valueShown(ip)} could run: " +
+            "only a number or a boolean is safe there.",
         Severity.WARNING,
         IssueCode.UNSAFE_INTERPOLATION,
     )
@@ -2866,8 +2870,9 @@ private fun Analyzer.datastarTrap(
     if (values.inString(landing.valueStart, ip.decodedStart - landing.valueStart)) return null
     val name = ip.text
     val fixes = trap.fixes.filter { it.title.startsWith("Make it") || it.title.startsWith("Escape") }
-    // data-signals:count="$initial" seeds a signal from the server, like the object form does.
-    val whole = spec.name != "signals" && value.trim() == PLACEHOLDER
+    val meant =
+        "If you mean the signal \$$name, write \${'$'}$name or make the literal \$\$\"\"\"...\"\"\" (Kotlin 2.2+). " +
+            "Kotlin writes its own $name here"
     // A number or a boolean is safe written in: what is left to ask is whether a signal was meant.
     if (fact != null && fact.digitsOrBoolean()) {
         val what = fact.described()
@@ -2875,23 +2880,14 @@ private fun Analyzer.datastarTrap(
             severity = Severity.HINT,
             fixes = fixes,
             message =
-                "Kotlin writes \$$name here, $what from the server, which is safe in a Datastar expression. " +
-                    "Meant as the signal \$$name, make the literal \$\$\"\"\"...\"\"\" (Kotlin 2.2+), or escape as \${'$'}$name.",
+                "$meant, $what, which is safe.",
         )
     }
     return trap.copy(
         severity = Severity.WARNING,
         fixes = fixes,
         message =
-            if (whole) {
-                "Kotlin interpolates \$$name here, as the whole Datastar expression. " +
-                    "Meant as a server value, only a number or a boolean is safe there; " +
-                    "meant as the signal \$$name, make the whole literal \$\$\"\"\"...\"\"\" (Kotlin 2.2+), or escape as \${'$'}$name."
-            } else {
-                "Kotlin interpolates \$$name inside a Datastar expression. " +
-                    "Meant as a server value, only a number or a boolean is safe there; " +
-                    "meant as the signal \$$name, make the literal \$\$\"\"\"...\"\"\" (Kotlin 2.2+) or escape as \${'$'}$name."
-            },
+            "$meant, where only a number or a boolean is safe: put text in an attribute such as data-label.",
     )
 }
 

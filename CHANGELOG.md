@@ -30,6 +30,10 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis
 
+- The messages about values in HTML say first what to do and then why, and are shorter: on the cases of
+  the analysis's own tests 137 characters on average, where they were 216. `Mark ${name} with + in
+  interpolate { }, or declare it Html if it is markup. It is not escaped.` The codes, the severities and
+  the fixes are the same, and each message's page has the rest.
 - A literal handed to one of the file's functions is read by the parameter Kotlin gives it, so a
   mark of `@Language("HTML")` reaches the literals the Kotlin plugin's does: an argument after a
   named one takes its own place, those from a `vararg` on are the vararg's, all of them where the

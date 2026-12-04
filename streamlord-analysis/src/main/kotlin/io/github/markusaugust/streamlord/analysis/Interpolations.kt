@@ -41,7 +41,7 @@ internal val Interpolation.dollars: Int
 /** How a placeholder is named in a message, as it is written: `$name`, `${expr}` shortened, or an operand of `+` as the value it is. */
 internal fun valueShown(ip: Interpolation): String {
     if (ip.kind == InterpolationKind.SIMPLE) return "$".repeat(ip.dollars) + ip.text
-    if (ip.unread) return "a value joined with + that cannot be read as a whole"
+    if (ip.unread) return "the joined value"
     if (ip.kind == InterpolationKind.OPERAND) return "the value `${shortened(ip.text)}`"
     return "$".repeat(ip.dollars) + "{" + shortened(ip.text) + "}"
 }

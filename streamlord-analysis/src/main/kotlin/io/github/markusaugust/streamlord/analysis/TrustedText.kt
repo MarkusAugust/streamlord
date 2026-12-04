@@ -349,8 +349,7 @@ private fun elementShown(
 
 /**
  * The issue of `Trusted(x)`, the call at [site] with the argument [arg], where the source shows x may hold text from outside:
- * a warning for a String it names, a hint for what it cannot see. [advice] says what to do with x instead, written after
- * "If x can hold text from outside,", with [VALUE] where it names x.
+ * a warning for a String it names, a hint for what it cannot see. [advice] says what to do with x instead, with [VALUE] where it names x, and [place] where x lands if escaping is not enough there.
  */
 internal fun trustedOutsideIssue(
     src: String,
@@ -359,24 +358,29 @@ internal fun trustedOutsideIssue(
     text: TrustedText,
     advice: String,
     fix: Fix? = null,
+    place: String? = null,
 ): Issue {
     val end = site.closeParen + 1
-    // `it` is named as a value, as a message names it among words.
-    val value = shortened(uncommented(src, arg).text.trim()).let { if (it == "it") "the value `it`" else it }
+    // A name is written as it is, and anything else, `it` too, as code among words.
+    val value = shortened(uncommented(src, arg).text.trim()).let { if (it != "it" && PLAIN_NAMES.matchEntire(it) != null) it else "`$it`" }
+    val call = shortened(src.substring(site.nameStart, end))
     val message =
-        "${shortened(src.substring(site.nameStart, end))} writes $value unescaped and unchecked wherever it lands. If $value can " +
-            "hold text from outside, ${advice.replace(VALUE, value)}; Trusted is for markup you built."
+        advice.replace(VALUE, value) +
+            if (place == null) " $call does not escape it." else " $call writes $value as it is, and escaping is not enough in $place."
     val severity = if (text == TrustedText.OUTSIDE) Severity.WARNING else Severity.HINT
     return Issue(site.nameStart, end, message, severity, IssueCode.TRUSTED_OUTSIDE_TEXT, listOfNotNull(fix))
 }
+
+/** A name, or names read one of the other: `order.note`. */
+private val PLAIN_NAMES = regex("""[\p{L}_][\p{L}\p{Nd}_.]*""")
 
 /** Where [trustedOutsideIssue]'s advice names the value. */
 internal const val VALUE = "\u0000"
 
 /** What to do with x where interpolate escapes x itself: mark it in a block, pass it to the placeholder form, mark it in one. */
-internal const val MARK_IT = "mark $VALUE itself with + instead"
-internal const val PASS_IT = "pass $VALUE itself to interpolate instead"
-internal const val MARK_IT_IN_INTERPOLATE = "mark $VALUE itself with + in interpolate { } instead"
+internal const val MARK_IT = "Mark $VALUE itself with + instead, unless it is markup you built."
+internal const val PASS_IT = "Pass $VALUE itself to interpolate instead, unless it is markup you built."
+internal const val MARK_IT_IN_INTERPOLATE = "Mark $VALUE itself with + in interpolate { } instead, unless it is markup you built."
 
 /** Whether the source warns or hints of a `Trusted` given [text]: a String it names, or what it cannot see. */
 internal fun TrustedText.said(): Boolean = this == TrustedText.OUTSIDE || this == TrustedText.UNSEEN
@@ -455,6 +459,3 @@ internal fun dropTrusted(
     to: Int,
     text: String,
 ): Fix = Fix("Drop Trusted around $value", from, to, text, importRemoval(src, DOMAIN, "Trusted", from until to), preferred = false)
-
-/** A sentence of advice, [landingWords]'s, as words that go on after "If x can hold text from outside,". */
-internal fun adviceAfter(sentence: String): String = sentence.removeSuffix(".").replaceFirstChar { it.lowercase() }

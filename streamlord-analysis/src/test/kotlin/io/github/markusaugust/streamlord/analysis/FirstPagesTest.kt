@@ -256,7 +256,7 @@ class FirstPagesTest {
         val refused = source("    return interpolate { \"<p \${+a.toHtml()}>x</p>\" }", types = true)
         val issue = analyzer.analyzeKotlin(refused).single()
         assertEquals(Severity.ERROR, issue.severity)
-        assertContains(issue.message, "only Trusted(...) or a Map of attributes is let in there")
+        assertContains(issue.message, "mark a Map of them with +")
         // In a string Kotlin writes the map itself: a library's class may write attributes, and Kotlin's own map writes {id=x}.
         for ((type, count) in listOf("com.acme.Attributes" to 0, "kotlin.collections.Map<kotlin.String,kotlin.String>" to 1)) {
             val source = source("    return \"<p \${a.b()}>x</p>\"", types = false)
