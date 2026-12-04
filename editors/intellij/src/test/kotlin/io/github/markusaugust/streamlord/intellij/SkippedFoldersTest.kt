@@ -21,6 +21,15 @@ class SkippedFoldersTest : StreamlordTestCase() {
         assertEquals(listOf("\$total"), unknown())
     }
 
+    fun `test a signal defined in a package named as build output is known`() {
+        myFixture.addFileToProject(
+            "src/main/kotlin/com/acme/adapter/out/Page.kt",
+            "package com.acme.adapter.out\nfun page() = \"<div data-signals:total='0'></div>\"\n",
+        )
+        myFixture.configureByText("cart.html", "<p data-text=\"\$total\"></p>")
+        assertEquals(emptyList<String>(), unknown())
+    }
+
     fun `test a project that lies under a folder named build is read`() {
         val dir = FileUtil.createTempDirectory("streamlord", null).resolve("build/app").apply { mkdirs() }
         dir.resolve("page.html").writeText("<div data-signals:total=\"0\"></div>")

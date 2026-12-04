@@ -78,10 +78,17 @@ public fun List<ProjectIssue>.failures(strict: Boolean): List<ProjectIssue> = fi
 public fun Analyzer.analyzeProject(
     tree: ProjectTree,
     prefix: String = CatalogNames.PREFIX,
+): List<ProjectIssue> = analyzeProject(tree, prefix, above = "")
+
+/** [analyzeProject] of a tree whose root stands at [above], `src/main`, where a folder named `out` may be a package. */
+internal fun Analyzer.analyzeProject(
+    tree: ProjectTree,
+    prefix: String,
+    above: String,
 ): List<ProjectIssue> {
     val sources =
-        ProjectFiles.under(tree).mapNotNull { path ->
-            val language = ProjectFiles.languageOf(path) ?: return@mapNotNull null
+        ProjectFiles.under(tree, above).mapNotNull { path ->
+            val language = ProjectFiles.kindOf(path.substringAfterLast('/')) ?: return@mapNotNull null
             tree.read(path)?.let { path to Source(it, language, prefix, engine = ProjectFiles.engineOf(path)) }
         }
     val index = ProjectIndex(prefix)

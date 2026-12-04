@@ -123,7 +123,9 @@ fun `markup holds`() = Analyzer().checkProject()
 
 `checkProject` reads every Kotlin, HTML and template file under `src/main`, and fails with one line
 per mistake. It fails on errors, such as the `$` trap, and on values written where escaping cannot
-make them safe. Advice-only warnings and hints do not fail it.
+make them safe. Advice-only warnings and hints do not fail it. It leaves out hidden folders,
+`node_modules`, and folders named `build`, `dist`, `out` or `target`, which are read only where they
+are packages, below `src/main/kotlin` or `src/main/java`.
 
 ### A stricter check
 
