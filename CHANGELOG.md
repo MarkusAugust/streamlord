@@ -40,6 +40,9 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis
 
+- A script written with `String.format`, `executeScript("say('%s')".format(name))`, has each value judged where
+  its specifier stands, as one written with a template is. So is a script held in a `val` with `trimIndent()` or
+  `trimMargin()` after it. Neither was told of (#453).
 - In IntelliJ and the check in a build, more of your own words get no message: a `var` of a function given only
   literals, `by lazy { "a" }`, a `val` in the body of an enum, and an element of a part of your own list,
   `pages.filter { }` or `pages.sorted()`. They were warned of in a script, which could fail a build (#453).

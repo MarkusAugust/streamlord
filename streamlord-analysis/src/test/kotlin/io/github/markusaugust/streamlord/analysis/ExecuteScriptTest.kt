@@ -225,4 +225,33 @@ class ExecuteScriptTest {
             assertEquals(listOf(IssueCode.UNSAFE_INTERPOLATION), typed(src).map { it.code }, read)
         }
     }
+
+    @Test
+    fun `a value a script is formatted with is judged where it lands, and a trimmed literal held in a val is read`() {
+        val told =
+            listOf(
+                "\"say('%s')\".format(q)" to "q",
+                "\"say('%2\\\$s %1\\\$s')\".format(\"a\", hero.name)" to "hero.name",
+            )
+        for ((script, value) in told) {
+            for (read in listOf<(String) -> List<Issue>>(::found, ::typed)) {
+                val src = page(script)
+                val issue = read(src).singleOrNull() ?: error("one issue on $script, not ${read(src).map { it.message }}")
+                assertEquals(
+                    listOf(IssueCode.UNSAFE_INTERPOLATION, value),
+                    listOf(issue.code, src.substring(issue.start, issue.end)),
+                    script,
+                )
+            }
+        }
+        val quoted = found(page("\"say('%s')\".format(JsonWriter.writeString(q))")).single()
+        assertContains(quoted.message, "quotes")
+        for (script in listOf("\"say(%s)\".format(JsonWriter.writeString(q))", "\"say(%d)\".format(n)", "\"say('%s')\".format(\"a\")")) {
+            assertEquals(emptyList(), found(page(script)).map { it.message }, script)
+        }
+        for (read in listOf<(String) -> List<Issue>>(::found, ::typed)) {
+            val held = read(after("val part = \"\"\"say('\$q')\"\"\".trimIndent()", "\"if (x) { \$part }\""))
+            assertEquals(listOf(IssueCode.UNSAFE_INTERPOLATION), held.map { it.code })
+        }
+    }
 }
