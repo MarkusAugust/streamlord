@@ -40,6 +40,8 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis
 
+- Many calls in a row on a text, `q.trim().lowercase()...`, no longer take twice the time for each call: 20 took
+  4.5 seconds.
 - Completing an attribute or an event in HTML in a Kotlin string writes its quotes as the string needs them:
   `data-on:click=\"\"` in `"..."`. It wrote them bare, which ended the string. In both editors.
 - Text from outside in a script you send, `executeScript("say('$name')")`, is an `unsafe-interpolation`
