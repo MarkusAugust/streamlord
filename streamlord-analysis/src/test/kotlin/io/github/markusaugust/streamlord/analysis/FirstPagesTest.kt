@@ -293,6 +293,14 @@ class FirstPagesTest {
             val source = source(body, types = false)
             assertEquals(1, analyzer.analyzeKotlin(source.copy(valueAnswer = map)).size, set)
         }
+        // The mark is named as it is written, without the bracket of the map or the pair after it.
+        for ((set, value) in listOf("mapOf(\"title\" to +q)" to "q", "mapOf(\"title\" to +a.b(q), \"id\" to n)" to "a.b(q)")) {
+            val source = source("    return interpolate { \"\"\"<p \${+$set}>x</p>\"\"\" }", types = true)
+            val issue = analyzer.analyzeKotlin(source.copy(valueAnswer = null)).single()
+            assertEquals("+$value", source.text.substring(issue.start, issue.end))
+            assertContains(issue.message, "the value of $value would be lost")
+            assertEquals(if (value == "q") Severity.ERROR else Severity.WARNING, issue.severity)
+        }
         // In a comment interpolate refuses it, as it does anywhere that is no tag.
         val comment = source("    return interpolate { \"<!-- <p \${+a.b()}>x</p> -->\" }", types = false)
         assertEquals(1, analyzer.analyzeKotlin(comment.copy(valueAnswer = map)).size)
