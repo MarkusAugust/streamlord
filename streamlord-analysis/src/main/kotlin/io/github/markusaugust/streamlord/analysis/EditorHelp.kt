@@ -55,8 +55,9 @@ public data class ValueAnswer(
     public val type: String?,
     /**
      * Whether what the value writes is the author's own word: the compiler folds it into a constant, it is an entry of an
-     * enum or the `name` of one, a `val` that is no property of an instance, set to a literal that is no markup, or an
-     * element of a `listOf`, `setOf` or `mapOf` of such literals.
+     * enum or the `name` of one, a final `val` that is no property of an instance, what `by lazy { }` gives, or a `var` of a
+     * function, given only literals that are no markup, or an element of a `listOf`, `setOf` or `mapOf` of such literals or of
+     * a part of one.
      */
     public val constant: Boolean = false,
     /**

@@ -36,7 +36,7 @@ class SentScriptTest {
         )
         write(
             "Shop.kt",
-            "package shop\nenum class Tab { HOME }\nclass Hero(val id: Int, val name: String, val tab: Tab)\n" +
+            "package shop\nenum class Tab { HOME; val w = \"home\" }\nclass Hero(val id: Int, val name: String, val tab: Tab)\n" +
                 "class Driver { fun executeScript(script: String) = script }\nfun json(text: String) = text\n" +
                 "val TOP = \"top\"\nobject Conf { val mode = \"dark\"; var changed = \"a\"; val read get() = \"x\" + changed }\n" +
                 "open class Theme { open val name = \"a\"; val fixed = \"b\"; val tabs = listOf(\"a\")\n" +
@@ -85,6 +85,14 @@ class SentScriptTest {
             Lists.pages.forEach { s.executeScript("go('${'$'}it')") }
             Lists.pages.forEachIndexed { i, p -> s.executeScript("go(${'$'}i, '${'$'}p')") }
             s.executeScript("go('${'$'}{Lists.pages[0]}', '${'$'}{Lists.m["a"]}')")
+            var w = "a"
+            if (late && w == "a") w = "b"
+            val z by lazy { "a" }
+            s.executeScript("go('${'$'}w', '${'$'}z', '${'$'}{hero.tab.w}')")
+            Lists.pages.filter { it != q }.forEach { s.executeScript("go('${'$'}it')") }
+            Lists.pages.sorted().reversed().forEach { s.executeScript("go('${'$'}it')") }
+            val few = Lists.pages.filter { it == q }
+            s.executeScript("go('${'$'}{few[0]}')")
             driver.executeScript("say('${'$'}q')")
             """.trimIndent(),
         )
@@ -103,16 +111,26 @@ class SentScriptTest {
             Theme().tabs.forEach { s.executeScript("go('${'$'}it')") }
             mapOf(q to "b").forEach { (k, v) -> s.executeScript("go('${'$'}k')") }
             listOf("a").map { it + q }.forEach { s.executeScript("go('${'$'}it')") }
+            var u = "a"
+            if (late) u = q
+            var t = "a"
+            t += q
+            val y by lazy { q }
+            s.executeScript("go('${'$'}u', '${'$'}t', '${'$'}y')")
+            listOf(q).filter { it != "" }.forEach { s.executeScript("go('${'$'}it')") }
             """.trimIndent(),
         )
         // Functions of the code's own that only share a name with Kotlin's, or take it by an alias.
         File(dir, "Mine.kt").writeText(
             "package pMine\n$ours\nimport kotlin.collections.fold as forEach\n" +
                 "var said = \"\"\ninfix fun String.to(o: String) = Pair(said, said)\noperator fun List<String>.get(key: String) = key\n" +
+                "operator fun Lazy<String>.getValue(t: Any?, p: kotlin.reflect.KProperty<*>): String = said\n" +
+                "val lazily by lazy { \"a\" }\n" +
                 "fun f(s: DatastarStream, q: String) {\n" +
                 "    s.executeScript(\"go('\${listOf(\"a\")[q]}')\")\n" +
                 "    said = q; val m = mapOf(\"k\" to \"v\"); for ((k, v) in m) s.executeScript(\"go('\$k')\")\n" +
-                "    listOf(\"a\").forEach(q) { acc, _ -> s.executeScript(\"go('\$acc')\"); acc }\n}\n",
+                "    listOf(\"a\").forEach(q) { acc, _ -> s.executeScript(\"go('\$acc')\"); acc }\n" +
+                "    s.executeScript(\"go('\$lazily')\")\n}\n",
         )
         val sent =
             """
@@ -131,12 +149,13 @@ class SentScriptTest {
         assertEquals(
             listOf("$unsafe \$label", "$unsafe \${hero.name}", "$unsafe \$q") +
                 listOf("Conf.changed", "Conf.read", "Theme().name", "Theme().fixed").map { "$unsafe \${$it}" } +
-                listOf("it", "it", "it", "k", "it").map { "$unsafe \$$it" },
+                listOf("it", "it", "it", "k", "it", "u", "t", "y", "it").map { "$unsafe \$$it" },
             told["Outside"],
         )
         assertEquals(listOf("$unsafe \$q"), told["Official"])
         assertEquals(emptyList(), told["Both"])
-        assertEquals(listOf("\${listOf(\"a\")[q]}", "\$k", "\$acc").map { "$unsafe $it" }, told["Mine"])
+        val mine = listOf("\${listOf(\"a\")[q]}", "\$k", "\$acc", "\$lazily")
+        assertEquals(mine.map { "$unsafe $it" }, told["Mine"])
     }
 
     /** The codes of what is said of [file], each with the text it stands on. */
