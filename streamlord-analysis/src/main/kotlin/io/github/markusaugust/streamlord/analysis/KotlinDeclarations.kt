@@ -1770,6 +1770,9 @@ internal fun withoutComments(
 /** The words a name may follow in a type's brackets, `<out T>`, `<reified T>`, `<suspend () -> Unit>`. */
 private val PROJECTION_WORDS = setOf("in", "out", "reified", "suspend")
 
+/** Words only an expression has, which no type holds. */
+private val NOT_IN_TYPE = setOf("this", "null", "true", "false", "super")
+
 /** The words whose type parameters may be bounded right after them, `fun <T : Any>`, and those after the name they declare, `class Box<T : Any>`. */
 private val BOUNDED_AFTER = setOf("fun", "val", "var")
 private val BOUNDED_NAMED = setOf("class", "interface")
@@ -1822,8 +1825,8 @@ internal fun typeBrackets(
             var end = i + 1
             if (c == '`') end = src.indexOf('`', end).takeIf { it > 0 && '\n' !in src.substring(i, it) }?.plus(1) ?: end
             while (c != '`' && end < src.length && code[end] && isWordPart(src[end])) end++
-            // A name after a name, `n<m and`, or a number, `x<1`, stands in no type.
-            if (own && (c.isDigit() || (last == 'w' && !among(word, PROJECTION_WORDS)))) drop(parens)
+            // A name after a name, `n<m and`, a number, `x<1`, or a word only an expression has, `x<this`, stands in no type.
+            if (own && (c.isDigit() || among(i until end, NOT_IN_TYPE) || (last == 'w' && !among(word, PROJECTION_WORDS)))) drop(parens)
             previous = word
             word = i until end
             last = 'w'
@@ -1835,11 +1838,20 @@ internal fun typeBrackets(
             val fits =
                 when (c) {
                     '<' -> open.add(Triple(i, parens, among(word, BOUNDED_AFTER) || (last == 'w' && among(previous, BOUNDED_NAMED))))
-                    '(', ',', '.', '?' -> true
+
+                    '(', ',', '.' -> true
+
+                    // A nullable type's `?`, not a safe call's `?.` nor an elvis.
+                    '?' -> src.getOrNull(i + 1) != '.' && src.getOrNull(i + 1) != ':'
+
                     '*' -> last == '<'
+
                     '&' -> src.getOrNull(i + 1) != '&' && src.getOrNull(i - 1) != '&'
+
                     ':' -> open.lastOrNull()?.third == true
+
                     '-' -> src.getOrNull(i + 1) == '>' && last == ')'
+
                     else -> c.isWhitespace() || c in ">){};"
                 }
             if (own && !fits) drop(parens)

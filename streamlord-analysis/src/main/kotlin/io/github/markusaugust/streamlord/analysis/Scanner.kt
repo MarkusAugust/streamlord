@@ -233,6 +233,7 @@ public fun findCallSites(
 ): List<CallSite> {
     val sites = ArrayList<CallSite>()
     val mask = lex.mask
+    val types by lazy(LazyThreadSafetyMode.NONE) { typeBrackets(src, mask, lex.comments) }
     var i = 0
     while (i < src.length) {
         val c = src[i]
@@ -253,7 +254,7 @@ public fun findCallSites(
             i = j
             continue
         }
-        val parsed = parseArgs(src, k)
+        val parsed = parseArgs(src, k, mask) { types }
         if (parsed == null) {
             i = j
             continue
@@ -270,52 +271,78 @@ internal class ParsedArgs(
     val trailingLambda: Boolean,
 )
 
-/**
- * Just past the type arguments that open at [open], `<String, Int>`, read as Kotlin reads them after a name: names, dots,
- * commas, `?`, `*`, `in` and `out`, and type arguments of their own, closed by a `>` followed by a call, a reference, a member
- * or a lambda. -1 where anything else stands in them, which makes the `<` a comparison: what stops Kotlin's reading of a type,
- * a number, `this`, `null`, `as`, `is`, `?.`, `?:` or a bracket, and the function types that bring brackets too.
- */
-internal fun typeArgumentsEnd(
+/** Whether what follows the `>` at [close] makes the brackets a call's type arguments: a call, a reference, a member or a lambda. */
+private fun typeArgumentsFollowed(
     src: String,
-    open: Int,
-): Int {
-    var depth = 0
-    var k = open
-    while (k < src.length) {
-        val c = src[k]
-        if (c == '<') {
-            depth++
-        } else if (c == '>') {
-            if (--depth == 0) break
-        } else if (c == '?' && (src.getOrNull(k + 1) == '.' || src.getOrNull(k + 1) == ':')) {
-            return -1
-        } else if (c.isDigit() && !isWordPart(src.getOrNull(k - 1))) {
-            return -1
-        } else if (c.isLetter() && !isWordPart(src.getOrNull(k - 1))) {
-            var end = k
-            while (isWordPart(src.getOrNull(end))) end++
-            if (src.substring(k, end) in COMPARED_WORDS) return -1
-            k = end
-            continue
-        } else if (!isWordPart(c) && !c.isWhitespace() && c !in ".,?*`") {
-            return -1
-        }
-        k++
-    }
-    if (k >= src.length) return -1
-    val after = skipTrivia(src, k + 1, src.length)
+    close: Int,
+): Boolean {
+    val after = skipTrivia(src, close + 1, src.length)
     val next = src.getOrNull(after)
-    val followed = next == '(' || next == '{' || next == '.' || src.startsWith("::", after) || src.startsWith("?.", after)
-    return if (followed) k + 1 else -1
+    return next == '(' || next == '{' || next == '.' || src.startsWith("::", after) || src.startsWith("?.", after)
 }
 
-/** The words that stop Kotlin's reading of a type, so a `<` before them is a comparison. */
-private val COMPARED_WORDS = setOf("this", "null", "as", "is", "true", "false", "super")
+/**
+ * Whether the name that ends just before [at] is a type after `as`, `as?`, `is` or `!is`, where Kotlin reads only a type: the
+ * keyword is code, as [code] says, and comments and annotations may stand between it and the type.
+ */
+private fun afterTypeWord(
+    src: String,
+    at: Int,
+    code: BooleanArray,
+): Boolean {
+    var k = at - 1
+    while (k >= 0 && (isWordPart(src[k]) || src[k] == '.')) k--
+    while (true) {
+        while (k >= 0 && (src[k].isWhitespace() || !code.getOrElse(k) { true })) k--
+        // An annotation before the type, `@Ann` or `@Ann(...)`, is passed over to the word before it.
+        if (src.getOrNull(k) == ')') {
+            val open = src.lastIndexOf('(', k)
+            val name = open - 1
+            if (open > 0 && isWordPart(src.getOrNull(name)) && annotationNameStart(src, name) >= 0) {
+                k = annotationNameStart(src, name) - 1
+                continue
+            }
+        }
+        if (isWordPart(src.getOrNull(k))) {
+            val start = wordStart(src, k)
+            if (src.getOrNull(start - 1) == '@') {
+                k = start - 2
+                continue
+            }
+        }
+        break
+    }
+    if (src.getOrNull(k) == '?') k--
+    if (k < 1 || isWordPart(src.getOrNull(k - 2)) || !code.getOrElse(k) { true }) return false
+    val word = src.substring(k - 1, k + 1)
+    return word == "as" || word == "is"
+}
+
+/** Where the word that ends at [end] starts. */
+private fun wordStart(
+    src: String,
+    end: Int,
+): Int {
+    var k = end
+    while (k > 0 && isWordPart(src[k - 1])) k--
+    return k
+}
+
+/** Where the `@` of an annotation whose name ends at [end] stands, or -1 where that name is no annotation's. */
+private fun annotationNameStart(
+    src: String,
+    end: Int,
+): Int {
+    val start = wordStart(src, end)
+    return if (src.getOrNull(start - 1) == '@') start - 1 else -1
+}
 
 internal fun parseArgs(
     src: String,
     openParen: Int,
+    // Where the source is code, and each type's brackets as typeBrackets reads them: asked for only where a `<` follows a name.
+    code: BooleanArray,
+    types: () -> IntArray,
 ): ParsedArgs? {
     val args = ArrayList<Arg>()
     var depth = 0
@@ -349,11 +376,12 @@ internal fun parseArgs(
             i = if (close < 0) src.length else close + 2
             continue
         }
-        // `mapOf<String, Int>()`: a comma between type arguments separates no arguments.
+        // `mapOf<String, Int>()` and `any as Map<String, Int>`: a comma between type arguments separates no arguments. A `>` that
+        // closes type arguments of a call is followed by the call; after `as` or `is` only a type can stand.
         if (c == '<' && isWordPart(src.getOrNull(i - 1))) {
-            val close = typeArgumentsEnd(src, i)
-            if (close > 0) {
-                i = close
+            val close = types()[i]
+            if (close > i && (afterTypeWord(src, i, code) || typeArgumentsFollowed(src, close))) {
+                i = close + 1
                 continue
             }
         }

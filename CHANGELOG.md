@@ -46,6 +46,9 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis
 
+- A comma in the type after `as`, `as?`, `is` or `!is` separates the arguments of no call: `interpolate("<b %s>",
+  any as Map<String, String>)` is one value, not "1 placeholder and 2 values" (#445). So is one in a function
+  type or after an annotation among a call's type arguments, `mapOf<String, () -> Unit>()`.
 - By text alone, in VS Code and `checkProject` in a test, a value is what the file shows it to be: a property of a
   class the file declares, `t.id` of `class T(val id: Long)`, the size of a list or a String, and an element
   of a list of your own words in the file. They were warned of.
