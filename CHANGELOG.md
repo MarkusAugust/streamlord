@@ -40,6 +40,16 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis
 
+- Text from outside in a script you send, `executeScript("say('$name')")`, is an `unsafe-interpolation`
+  warning, as it is in a `<script>`. Nothing was said of it, and the browser runs it. So is
+  `JsonWriter.writeString(name)` inside the script's own quotes, which a `'` in the text ends; beside them it
+  is right. Numbers, your own words and what a function of yours or a library's gives get no message. The
+  official SDK's `executeScript` is judged too. `checkProject` can fail on it (#447).
+- `Trusted(id)` gets no message where `id` is a `val` made of numbers and your own words, `"hero-${hero.id}"`,
+  nor an element of a `listOf`, `setOf` or `mapOf` of them. IntelliJ took both for text from outside.
+- In IntelliJ and the check in a build a `val` set to a word of yours, at top level, in an object or in a
+  companion object, gets no message in any file, as a `const val` gets none. A property of a class instance does:
+  a JSON library can fill it from a request.
 - A project with Datastar's official SDK for Kotlin and nothing of Streamlord gets advice it can follow:
   escape the value, or use kotlinx.html. VS Code and `checkProject` sent it to `interpolate`, which it does
   not have. The imports of all its Kotlin files decide.

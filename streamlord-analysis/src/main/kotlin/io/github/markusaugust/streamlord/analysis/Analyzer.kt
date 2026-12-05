@@ -323,6 +323,15 @@ internal fun interpolateBlocks(
         )
     }
 
+/** A value Streamlord writes as JSON. */
+private val WRITES_JSON = regex("""^(?:[\w.]+\.)?JsonWriter\.writeString\(""")
+
+private const val RUNS_SCRIPT = "The browser runs the script, so text in"
+
+/** The calls of the official SDK that are judged as Streamlord's of the same names, by what the client does. */
+private val OFFICIAL_CALLS = setOf("patchElements", "executeScript")
+private const val OFFICIAL_STREAM = "ServerSentEventGenerator"
+
 /** The codes of what is wrong with markup only as a patch. */
 private val OF_A_PATCH = setOf(IssueCode.MISSING_ID, IssueCode.UNCLOSED, IssueCode.STRAY_CLOSE, IssueCode.TOP_LEVEL_TEXT)
 
@@ -555,11 +564,30 @@ public class Analyzer(
         val eventCalls = EventCalls(src, lex.mask)
         // At a DSL call the DSL is there; an import from elsewhere may still take a helper's name.
         val siteHelpers by lazy(LazyThreadSafetyMode.NONE) { unshadowed(src, EXPRESSION_HELPERS) }
+
+        // Other libraries have an executeScript too, a browser's driver and a database's among them, and a host says nothing of a
+        // call it cannot resolve. So the file imports the library, and the text goes by the receiver where no host resolves.
+        val resolved = opts.modules.foreign !== NOT_FOREIGN
+
+        fun sends(site: CallSite) = if (resolved) eventCalls.named(site) else eventCalls.ours(site)
+
+        fun officialSends(site: CallSite) =
+            importsOfficialSdk(src) && (resolved || eventCalls.receiverType(site).let { it == null || it == OFFICIAL_STREAM })
+
+        fun claim(judged: KotlinString) {
+            for (x in lex.stringsIn(judged.start, judged.end)) claimed += x.start
+        }
         for (site in interpolateCallSites(src, allSiteNames, lex)) {
             // The official SDK's: the same client takes its markup, whose values are judged as any HTML string's, below.
-            if (site.name == "patchElements" && opts.modules.officialSdk) {
+            if (site.name in OFFICIAL_CALLS && opts.modules.officialSdk && (site.name == "patchElements" || officialSends(site))) {
                 val own = opts.modules.foreign(site.name, site.nameStart) || callsFileFunction(src, site.name, site.nameStart)
-                val issues = if (own) emptyList() else patchIssues(site, opts, src, lex)
+                val issues =
+                    when {
+                        own -> emptyList()
+                        site.name == "patchElements" -> patchIssues(site, opts, src, lex)
+                        else -> scriptValues(site, opts, src, lex)
+                    }
+                if (!own && site.name == "executeScript") judgedStrings(site, src, lex).forEach { claim(it) }
                 if (issues.isNotEmpty()) out += SiteIssues(site, null, issues)
                 continue
             }
@@ -569,6 +597,7 @@ public class Analyzer(
             catalog.expressionCallSites[site.name]?.let { issues += checkExpressionSite(site, it, src, lex, hyphenated, opts, siteHelpers) }
             val html = catalog.htmlCallSites[site.name]?.let { checkHtmlSite(site, it, opts, src, lex, hyphenated, eventCalls) }
             html?.let { issues += it.issues }
+            if (site.name in catalog.scriptCallSites && sends(site)) issues += scriptValues(site, opts, src, lex)
             // An answer sends its script as it is, and the client sets it as the element's text: only a stream escapes a script end.
             if (catalog.eventCalls[site.name]?.response !=
                 true
@@ -583,9 +612,7 @@ public class Analyzer(
             issues += checkKeyCaseSite(site, src, lex, opts.prefix)
             issues += modifierLambdaIssues(site, src, lex)
             // The literals of a `+` chain handed to the site are judged there, as one string; the arguments it does not read are free.
-            for (judged in judgedStrings(site, src, lex)) {
-                for (x in lex.stringsIn(judged.start, judged.end)) claimed += x.start
-            }
+            judgedStrings(site, src, lex).forEach { claim(it) }
             if (issues.isNotEmpty() || html?.rewrite != null) out += SiteIssues(site, null, issues, html?.rewrite)
         }
         // The calls whose arguments core alone judges, those the loop above has not read.
@@ -801,7 +828,7 @@ public class Analyzer(
                 out += site.moreStrings(spec)
             }
         }
-        catalog.scriptCallSites[site.name]?.let { spec -> site.selectString(spec)?.let { out += it } }
+        catalog.scriptCallSites[site.name]?.let { spec -> markupString(site, spec, src, lex)?.let { out += it } }
         catalog.selectorCallSites[site.name]?.let { spec -> site.selectString(spec)?.let { out += it } }
         if (site.name in keyOnlyHelpers) {
             (KEY_PARAMETERS.firstNotNullOfOrNull { site.named(it) } ?: site.positional.firstOrNull())?.string?.let { out += it }
@@ -2084,6 +2111,42 @@ public class Analyzer(
                     },
             ),
         )
+    }
+
+    /** The values in the script [site] sends that the source shows to be text from outside: the browser runs what they hold. */
+    private fun scriptValues(
+        site: CallSite,
+        opts: Reading,
+        src: String,
+        lex: KotlinLex,
+    ): List<Issue> {
+        val s =
+            markupString(site, catalog.scriptCallSites.getValue(site.name), src, lex)?.takeUnless { it.unterminated } ?: return emptyList()
+        val regions = jsRegions(markupView(src, s))
+        return s.interpolations.mapNotNull { ip ->
+            val text = ip.text.trim()
+            val shown = valueShown(ip)
+            val message =
+                when {
+                    WRITES_JSON.containsMatchIn(text) -> {
+                        if (regions[ip.decodedStart] != Region.STRING && regions[ip.decodedStart] != Region.TEMPLATE) return@mapNotNull null
+                        "Take $shown out of the script's quotes, as in 'Hi ' + it. JSON brings quotes of its own, and a ' in the text ends the script's."
+                    }
+
+                    !outsideInCode(src, opts, text, codeSpan(src, ip, text)?.first ?: ip.start) -> {
+                        return@mapNotNull null
+                    }
+
+                    opts.modules.officialSdk -> {
+                        "Put $shown in a signal or a data-* attribute, and read it from there. $RUNS_SCRIPT $shown could be code."
+                    }
+
+                    else -> {
+                        "Write $shown with JsonWriter.writeString, outside the script's own quotes, as in 'Hi ' + it. $RUNS_SCRIPT $shown could be code."
+                    }
+                }
+            Issue(ip.start, ip.end, message, Severity.WARNING, IssueCode.UNSAFE_INTERPOLATION)
+        }
     }
 
     private fun checkScriptSite(

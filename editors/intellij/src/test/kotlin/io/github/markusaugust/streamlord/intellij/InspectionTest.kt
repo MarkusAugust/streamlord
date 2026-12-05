@@ -178,6 +178,7 @@ class InspectionTest : StreamlordTestCase() {
             class PatchElementsOptions(val selector: String? = null)
             class ServerSentEventGenerator {
                 fun patchElements(elements: String, options: PatchElementsOptions = PatchElementsOptions()) {}
+                fun executeScript(script: String) {}
             }
             """.trimIndent(),
         )
@@ -191,6 +192,11 @@ class InspectionTest : StreamlordTestCase() {
         val shown = myFixture.doHighlighting().mapNotNull { it.description }
         assertTrue(shown.toString(), shown.any { it.contains("Unknown Datastar attribute data-onn.") })
         assertEquals(shown.toString(), 1, shown.count { it.contains("has no id") })
+        myFixture.configureByText(
+            "Script.kt",
+            "import dev.datastar.kotlin.sdk.*\nfun f(sse: ServerSentEventGenerator, q: String) = sse.executeScript(\"say('\$q')\")",
+        )
+        assertEquals(1, myFixture.doHighlighting().count { it.description?.contains("The browser runs the script") == true })
         myFixture.addFileToProject("feed/Feed.kt", "package feed\nclass Feed { fun patchElements(html: String) {} }")
         myFixture.configureByText(
             "Own.kt",

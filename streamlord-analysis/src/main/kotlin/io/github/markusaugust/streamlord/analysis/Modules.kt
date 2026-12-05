@@ -61,7 +61,7 @@ internal class FileModules(
     val foreign: (name: String, nameStart: Int) -> Boolean,
     /** Whether a literal is marked as HTML, as [Source.markedHtml] says. */
     val markedHtml: (literalStart: Int) -> Boolean?,
-    /** Whether a `patchElements` here that is nobody else's is the official SDK's, as the project's imports say or the file's own. */
+    /** Whether a `patchElements` or an `executeScript` here that is nobody else's is the official SDK's, as the project's imports say or the file's own. */
     val officialSdk: Boolean = false,
 ) {
     /** Whether the file may call the DSL: so it may unless something says it cannot. */

@@ -114,7 +114,7 @@ class OfficialSdkTest {
         fun codes(call: String) =
             analyzer
                 .analyzeKotlin(
-                    "import io.github.markusaugust.streamlord.core.domain.*\nsuspend fun Streamlord.f() = $call\n",
+                    "import io.github.markusaugust.streamlord.core.domain.*\nsuspend fun DatastarStream.f() = $call\n",
                 ).map { it.code }
         assertEquals(emptyList(), codes("patchElements(\"3 new\", selector = \"#count\", mode = ElementPatchMode.INNER)"))
         assertEquals(listOf(IssueCode.TOP_LEVEL_TEXT), codes("patchElements(\"3 new\")"))

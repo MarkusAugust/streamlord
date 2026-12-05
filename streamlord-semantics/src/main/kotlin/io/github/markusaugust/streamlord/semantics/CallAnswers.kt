@@ -23,8 +23,25 @@ import org.jetbrains.kotlin.psi.psiUtil.startOffset
 
 private const val STREAMLORD = "io.github.markusaugust.streamlord."
 
-/** The official SDK, whose `patchElements` sends what Streamlord's does to the same client. */
+/** The official SDK, and the calls of it that send what Streamlord's do to the same client. */
 private const val OFFICIAL_SDK = "dev.datastar.kotlin."
+private val OFFICIAL_CALLS = setOf("patchElements", "executeScript")
+
+/**
+ * Whether a call named [name] in [file] is judged as the official SDK's where it resolves to that: not in a file that imports Streamlord
+ * as well, where what Streamlord refuses and escapes would be said of it.
+ */
+internal fun judgedAsOfficial(
+    file: KtFile,
+    name: String,
+): Boolean =
+    name in OFFICIAL_CALLS &&
+        file.importDirectives.none {
+            it.importPath
+                ?.pathStr
+                .orEmpty()
+                .startsWith(STREAMLORD)
+        }
 
 /** A mark on a literal itself, or on what it stands in: `// language=HTML` or `@Language("HTML")`. */
 private val MARK = Regex("""language\s*=|@(?:\w+:)?(?:[\w.]+\.)?Language\b""")
@@ -33,7 +50,7 @@ private val TRIMS = setOf("trimIndent", "trimMargin")
 
 /**
  * Whether the call in [file] whose name starts at [nameStart] is of something else than Streamlord's: false where it does not
- * resolve, for a function that overrides one of Streamlord's, and for the official SDK's `patchElements`.
+ * resolve, for a function that overrides one of Streamlord's, and for a call of the official SDK's that is [judgedAsOfficial].
  */
 fun KaSession.foreign(
     file: KtFile,
@@ -46,7 +63,7 @@ fun KaSession.foreign(
     val declared = original(called) as? KaCallableSymbol ?: return false
     return (sequenceOf(declared) + declared.allOverriddenSymbols).all { symbol ->
         packageOf(symbol)?.let {
-            !"$it.".startsWith(STREAMLORD) && !(name.text == "patchElements" && "$it.".startsWith(OFFICIAL_SDK))
+            !"$it.".startsWith(STREAMLORD) && !("$it.".startsWith(OFFICIAL_SDK) && judgedAsOfficial(file, name.text))
         } == true
     }
 }

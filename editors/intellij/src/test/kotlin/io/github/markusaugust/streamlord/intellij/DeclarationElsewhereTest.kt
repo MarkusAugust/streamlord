@@ -47,7 +47,8 @@ class DeclarationElsewhereTest : StreamlordTestCase() {
     }
 
     fun `test what another file's declaration does not show to be markup is a String`() {
-        assertEquals(listOf("\${plain(q)}", "\${load()}", "\${Marks.word}"), shown("\${plain(q)} \${load()} \${Marks.word}"))
+        // A word of the author's own is as safe as a const val.
+        assertEquals(listOf("\${plain(q)}", "\${load()}"), shown("\${plain(q)} \${load()} \${Marks.word}"))
     }
 
     fun `test a declaration of another file is read inside a larger value, and no further than itself`() {
