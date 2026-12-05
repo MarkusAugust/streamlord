@@ -26,6 +26,8 @@ All notable changes to Streamlord are recorded here. The format follows
   program finds in the main source set, pages and templates among it, and `streamlord { strict = true }`
   sets the strict check. Generated code, kapt's and KSP's too, is known and not judged. Nothing of it is on
   the project's class paths.
+- The same for Maven: `streamlord-check` is a Maven plugin too, with the goal `check`, run in `verify`, for
+  Maven 3.9 and newer. It takes `strict`, `prefix`, `maxHeapSize` and `skip`.
 - `@Suppress("KotlinInterpolationInspection")`, and the names of IntelliJ's five other Streamlord
   inspections, silence a message about Kotlin code in the build as in the IDE. IntelliJ's comment for HTML,
   `<!--suppress ... -->`, silences it in the IDE alone.

@@ -151,9 +151,31 @@ runs out of memory in a large project, raise `maxHeapSize` in `streamlord { }`, 
 comes from your project's repositories, so one that lets only some groups through must let through
 `io.github.markusaugust.streamlord` and what it needs from Maven Central.
 
+### With Maven
+
+Add the check to the build of a Kotlin project. It needs Maven 3.9 or newer, run by Java 17 or newer:
+
+```xml
+<plugin>
+  <groupId>io.github.markusaugust.streamlord</groupId>
+  <artifactId>streamlord-check</artifactId>
+  <version>0.24.0</version>
+  <executions>
+    <execution>
+      <goals><goal>check</goal></goals>
+    </execution>
+  </executions>
+</plugin>
+```
+
+`mvn verify` now runs the same check as [the Gradle plugin](#with-gradle), by type and in a process of its
+own, after the code is compiled. `<strict>true</strict>` in the plugin's `<configuration>` sets the strict
+check, `<maxHeapSize>` the memory, and `-Dstreamlord.skip` leaves it out of one run. Every finding is in
+`target/streamlord/main.txt`. A resource folder is checked whole, whatever its `<excludes>` leave out.
+
 ### As a test
 
-With Maven, or without the plugin, the check runs as a test. It reads the text alone, so it knows no
+Without a plugin, the check runs as a test. It reads the text alone, so it knows no
 types from other files, and `@Suppress` does not silence it. Add the analysis to your test dependencies:
 
 ```kotlin sample=none

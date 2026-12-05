@@ -18,7 +18,7 @@ rootProject.name = "streamlord"
 include(
     "demo",
     "docs-samples",
-    "gradle-plugin-test",
+    "build-plugin-tests",
     "rewrite-probes",
     "streamlord-core",
     "streamlord-analysis",

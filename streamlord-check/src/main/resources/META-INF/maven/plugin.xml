@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What makes this jar a Maven plugin. Written by hand, since Maven's own tool for it runs in a Maven build. -->
+<plugin>
+  <name>Streamlord Check</name>
+  <description>Checks the HTML and the Datastar attributes in Kotlin code, with the type of every value.</description>
+  <groupId>io.github.markusaugust.streamlord</groupId>
+  <artifactId>streamlord-check</artifactId>
+  <version>@version@</version>
+  <goalPrefix>streamlord</goalPrefix>
+  <isolatedRealm>false</isolatedRealm>
+  <inheritedByDefault>true</inheritedByDefault>
+  <mojos>
+    <mojo>
+      <goal>check</goal>
+      <description>Fails the build on what is found in the main code, its resources and its templates.</description>
+      <requiresDependencyResolution>compile</requiresDependencyResolution>
+      <requiresProject>true</requiresProject>
+      <phase>verify</phase>
+      <implementation>io.github.markusaugust.streamlord.check.CheckMojo</implementation>
+      <language>java</language>
+      <instantiationStrategy>per-lookup</instantiationStrategy>
+      <executionStrategy>once-per-session</executionStrategy>
+      <threadSafe>true</threadSafe>
+      <parameters>
+        <parameter>
+          <name>project</name>
+          <type>org.apache.maven.project.MavenProject</type>
+          <required>true</required>
+          <editable>false</editable>
+          <description>The project that is built.</description>
+        </parameter>
+        <parameter>
+          <name>artifacts</name>
+          <type>java.util.List</type>
+          <required>true</required>
+          <editable>false</editable>
+          <description>The jars of the program that checks.</description>
+        </parameter>
+        <parameter>
+          <name>root</name>
+          <type>java.io.File</type>
+          <required>true</required>
+          <editable>false</editable>
+          <description>The folder the findings' paths are written from.</description>
+        </parameter>
+        <parameter>
+          <name>strict</name>
+          <type>boolean</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Whether each value written into HTML without its mark fails the build too.</description>
+        </parameter>
+        <parameter>
+          <name>prefix</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The prefix of Datastar's attributes.</description>
+        </parameter>
+        <parameter>
+          <name>maxHeapSize</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The most heap the check may take.</description>
+        </parameter>
+        <parameter>
+          <name>skip</name>
+          <type>boolean</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Whether to leave the check out.</description>
+        </parameter>
+      </parameters>
+      <configuration>
+        <project implementation="org.apache.maven.project.MavenProject" default-value="${project}"/>
+        <artifacts implementation="java.util.List" default-value="${plugin.artifacts}"/>
+        <root implementation="java.io.File" default-value="${session.executionRootDirectory}"/>
+        <strict implementation="boolean" default-value="false">${streamlord.strict}</strict>
+        <prefix implementation="java.lang.String" default-value="data-">${streamlord.prefix}</prefix>
+        <maxHeapSize implementation="java.lang.String" default-value="512m">${streamlord.maxHeapSize}</maxHeapSize>
+        <skip implementation="boolean" default-value="false">${streamlord.skip}</skip>
+      </configuration>
+    </mojo>
+  </mojos>
+</plugin>
