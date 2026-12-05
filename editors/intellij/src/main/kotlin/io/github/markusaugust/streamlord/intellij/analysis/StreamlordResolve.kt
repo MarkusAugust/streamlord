@@ -2,6 +2,7 @@ package io.github.markusaugust.streamlord.intellij.analysis
 
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.PsiTreeUtil
+import io.github.markusaugust.streamlord.semantics.judgedAsOfficial
 import org.jetbrains.kotlin.idea.references.mainReference
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtFile
@@ -24,7 +25,7 @@ object StreamlordResolve {
     ): Boolean {
         val callee = calleeAt(file, nameStart) ?: return true
         val target = callee.mainReference.resolve() ?: return true
-        return isStreamlord(target) || (callee.text == "patchElements" && isOfficialSdk(target))
+        return isStreamlord(target) || (isOfficialSdk(target) && judgedAsOfficial(file, callee.text))
     }
 
     /** The reference expression of the call whose name starts at [nameStart], if the PSI agrees with the scanner. */

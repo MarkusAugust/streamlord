@@ -326,10 +326,13 @@ internal class EventCalls(
      * with: a stream, or Ktor's call for its `respond*`; null where the file declares none.
      */
     private fun streamReceiver(site: CallSite): Boolean? {
-        val receiver = receiver(src, code, site)?.takeIf { it.isNotEmpty() && it != "this" } ?: return null
-        val type = declarations.typeOf(receiver, site.nameStart) ?: return null
+        val type = receiverType(site) ?: return null
         return type in streamTypes || (site.name.startsWith("respond") && type in KTOR_CALLS)
     }
+
+    /** The type the file declares the receiver of [site] with; null where it declares none. */
+    fun receiverType(site: CallSite): String? =
+        receiver(src, code, site)?.takeIf { it.isNotEmpty() && it != "this" }?.let { declarations.typeOf(it, site.nameStart) }
 
     /** Whether [site] is core's call as far as the text shows: [named], and on a receiver that is a stream's or a companion's. */
     fun ours(site: CallSite): Boolean {

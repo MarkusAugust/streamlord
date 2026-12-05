@@ -102,6 +102,8 @@ private fun Analyzer.trustedText(
     if (KOTLIN_NAME.matchEntire(text) != null && setBy(src, text, start)?.let { callResult(it.text) } == true) {
         standsFor(src, opts, text, start, links)?.let { return it }
     }
+    // A String by its type, of nothing but the author's own words and numbers.
+    if (ownWords(src, opts, text, start)) return TrustedText.OWN
     if (fact.plain().isString()) return TrustedText.OUTSIDE
     return propertyShown(src, opts, text, start, links) ?: elementShown(src, text, start) ?: indexShown(src, text, start)
         ?: standsFor(src, opts, text, start, links)?.takeIf { it == TrustedText.OUTSIDE }
@@ -260,6 +262,75 @@ private fun holdsText(
             .plain()
             .isString()
 }
+
+/**
+ * Whether every part of the value [text], written at [at], is the author's own or a number: a literal of such parts, a sum of them, a
+ * `val` set to one or an element of a collection of them. What is not shown to be so is not.
+ */
+private fun Analyzer.ownWords(
+    src: String,
+    opts: Reading,
+    text: String,
+    at: Int,
+    links: Int = 0,
+): Boolean =
+    partsOf(text).all { part ->
+        val start = src.indexOf(part, at).coerceAtLeast(at)
+        val fact = factOf(src, opts, start, start + part.length, part, false, start)
+        val set = if (links < VALUE_DEPTH) setBy(src, part, start) else null
+        plainString(part) || fact.isConstant() || fact.digitsOrBoolean() || elementOfOwn(src, part, start) ||
+            (set != null && ownWords(src, opts, set.text, set.start, links + 1))
+    }
+
+/**
+ * Whether text from outside is in the value [text], written at [at], where no markup is: in a script that is sent. A literal is what its
+ * templates are and a `val` what it is set to; what a call gives is let be, unless it only changes the text.
+ */
+internal fun Analyzer.outsideInCode(
+    src: String,
+    opts: Reading,
+    text: String,
+    at: Int,
+    links: Int = 0,
+): Boolean =
+    partsOf(text).any { part ->
+        val start = src.indexOf(part, at).coerceAtLeast(at)
+        val fact = factOf(src, opts, start, start + part.length, part, false, start)
+        val set = if (links < VALUE_DEPTH) setBy(src, part, start) else null
+        val changed = lastCall(part)?.takeIf { it.name in TEXT_TRANSFORMS }?.receiver
+        when {
+            fact.isConstant() || fact.digitsOrBoolean() || ownWords(src, opts, part, start) -> false
+            set != null -> outsideInCode(src, opts, set.text, set.start, links + 1)
+            changed != null -> outsideInCode(src, opts, changed, start, links)
+            else -> trustedText(src, opts, part, start, 0) == TrustedText.OUTSIDE
+        }
+    }
+
+/** What the value [text] is made of: each value an `if` or an `?:` may give, each operand of a sum and each template of a literal. */
+private fun partsOf(text: String): List<String> {
+    val values = templateValues(text).map { it.text.trim() }
+    val parts = if (values.size > 1) values else splitTop(values[0], "+").map { it.trim() }
+    if (parts.size > 1) return parts.flatMap(::partsOf)
+    val literal = stringLiteral(parts[0]) ?: return parts.map { it.removeSuffix("!!") }
+    return literal.interpolations.flatMap { partsOf(it.text.trim()) }
+}
+
+/** Whether [text] is an element of a list or a map the file makes of literals alone, indexed or given to a lambda or a loop. */
+private fun elementOfOwn(
+    src: String,
+    text: String,
+    at: Int,
+): Boolean {
+    val lookup = MAP_LOOKUP.matchEntire(text)?.groupValues?.get(1)
+    val name = lookup ?: declarationOf(src, text, at)?.elementOf ?: return false
+    // One that can be changed may hold what is put into it.
+    val made = setBy(src, name, at)?.text?.takeIf { FIXED_COLLECTION.containsMatchIn(it) } ?: return false
+    val elements = collectionElements(made.replaceFirst("mapOf", "listOf"))
+    // A lookup gives a value of a map, and a loop its keys as well.
+    return elements?.all { e -> splitTop(e, " to ").takeLast(if (lookup == null) 2 else 1).all { plainString(it.trim()) } } == true
+}
+
+private val FIXED_COLLECTION = regex("""^(?:listOf|setOf|mapOf)\s*[(<]""")
 
 /** What the `val` [name] means at [at] is set to, where it can be nothing else. */
 private fun setBy(

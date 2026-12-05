@@ -95,6 +95,9 @@ What to write instead:
 
 - In a script or an event handler: put the value in a `data-*` attribute and read it from there. In a
   Datastar expression that is `el.dataset.label`.
+- In a script you send with `executeScript` and its like: `JsonWriter.writeString`, outside the script's own
+  quotes, as in `executeScript("say('Hi ' + ${JsonWriter.writeString(name)})")`. With Datastar's own Kotlin
+  library, put the value in a signal or a `data-*` attribute: it does not escape a `</script>` in the text.
 - In `style`: a number, or a choice between classes. In a `<style>`: CSS you wrote into the markup. Your own
   CSS from elsewhere goes in as `Trusted` in `interpolate`.
 - In a URL that loads code: the start of it written into the markup, since an `https://` URL from outside

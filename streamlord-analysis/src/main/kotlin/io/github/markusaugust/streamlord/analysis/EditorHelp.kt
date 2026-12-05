@@ -54,8 +54,8 @@ public data class ValueAnswer(
      */
     public val type: String?,
     /**
-     * Whether what the value writes is fixed where it is written: the compiler folds it into a constant, or it is an
-     * entry of an enum, or the `name` of one.
+     * Whether what the value writes is the author's own word: the compiler folds it into a constant, it is an entry of an
+     * enum or the `name` of one, or a `val` that is no property of an instance, set to a literal that is no markup.
      */
     public val constant: Boolean = false,
     /**

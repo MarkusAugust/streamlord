@@ -18363,6 +18363,7 @@ blank-selector 1534-1536 error: removeElements throws: selector must not be blan
 selector-newline 1557-1565 error: removeElements throws: selector must not contain line breaks or NUL characters.
 selector-newline 1617-1623 error: patchElements throws: selector must not contain line breaks or NUL characters.
 script-close 1660-1668 warning: `</script` inside a script body. Streamlord escapes it to `<\\/script`, which only works inside a JavaScript string or regex.
+unsafe-interpolation 1709-1714 warning: Write $name with JsonWriter.writeString, outside the script's own quotes, as in 'Hi ' + it. The browser runs the script, so text in $name could be code.
 == real/kotlin/Values.kt
 action-argument 639-640 warning: @get takes a string as uri, and 1 is a number, so Datastar throws FetchNoUrlProvided and sends nothing.
 option-value 692-704 warning: retry takes 'auto' | 'error' | 'always' | 'never', and with function(){} Datastar retries as with 'auto'.

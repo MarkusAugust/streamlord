@@ -38,6 +38,7 @@ import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
+import org.jetbrains.kotlin.psi.KtObjectDeclaration
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtPostfixExpression
 import org.jetbrains.kotlin.psi.KtProperty
@@ -60,7 +61,7 @@ fun KaSession.valueAnswers(
         .mapNotNull { q -> expressionAt(file, q.start, q.end)?.let { q to it } }
         .associate { (q, e) ->
             val type = written(e.expressionType)
-            val constant = e.evaluate() != null || enumEntry(e) || enumName(e) || enumProperty(e)
+            val constant = e.evaluate() != null || enumEntry(e) || enumName(e) || enumProperty(e) || fixedText(e)
             // The analysis reads a declaration only of a value its type leaves open.
             val target = if (!constant && (type == null || type == "kotlin.String" || type == "kotlin.String?")) declared(e) else null
             val source = target?.psi?.takeIf { (it.containingFile as? KtFile)?.isCompiled == false } as? KtDeclaration
@@ -182,6 +183,21 @@ private fun KaSession.enumName(expr: KtExpression): Boolean {
     val e = KtPsiUtil.safeDeparenthesize(expr) as? KtQualifiedExpression ?: return false
     if (e.selectorExpression?.text != "name") return false
     return (reference(e)?.let { symbol(it) } as? KaCallableSymbol)?.callableId?.asSingleFqName()?.asString() == "kotlin.Enum.name"
+}
+
+/**
+ * `Conf.mode` or `TOP`: a `val` at top level, in an object or in a function, set to a word of the author's, a literal without a
+ * template. Not one with a tag or an entity in it, which is markup, nor a property of an instance, which a JSON library fills from a
+ * request though it is a `val`.
+ */
+private fun KaSession.fixedText(expr: KtExpression): Boolean {
+    val e = KtPsiUtil.safeDeparenthesize(expr)
+    val name = (e as? KtQualifiedExpression)?.selectorExpression ?: e
+    val property = (name as? KtNameReferenceExpression)?.let { named(it) }?.psi as? KtProperty ?: return false
+    val text = property.initializer as? KtStringTemplateExpression ?: return false
+    val instance = !property.isLocal && !property.isTopLevel && property.containingClassOrObject !is KtObjectDeclaration
+    return !property.isVar && property.getter == null && !instance && !text.hasInterpolation() &&
+        text.entries.none { '<' in it.text || '&' in it.text }
 }
 
 /**

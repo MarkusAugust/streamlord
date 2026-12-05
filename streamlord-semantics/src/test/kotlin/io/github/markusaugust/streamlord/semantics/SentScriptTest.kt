@@ -1,0 +1,132 @@
+package io.github.markusaugust.streamlord.semantics
+
+import io.github.markusaugust.streamlord.analysis.Analyzer
+import io.github.markusaugust.streamlord.analysis.IssueCode
+import io.github.markusaugust.streamlord.analysis.Modules
+import io.github.markusaugust.streamlord.analysis.Source
+import io.github.markusaugust.streamlord.analysis.SourceLanguage
+import org.jetbrains.kotlin.analysis.api.KaSession
+import org.jetbrains.kotlin.analysis.api.session.analyze
+import org.jetbrains.kotlin.psi.KtFile
+import java.io.File
+import kotlin.io.path.createTempDirectory
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** The values of a script that is sent, with the types Kotlin gives them and the calls it resolves: Streamlord's, the official SDK's and others'. */
+class SentScriptTest {
+    private val dir = createTempDirectory("scripts").toFile()
+
+    init {
+        fun write(
+            name: String,
+            text: String,
+        ) = File(dir, name).writeText(text)
+        write(
+            "Core.kt",
+            "package io.github.markusaugust.streamlord.core.domain\ninterface DatastarStream { fun executeScript(script: String) }\n",
+        )
+        write(
+            "Json.kt",
+            "package io.github.markusaugust.streamlord.core.json\nobject JsonWriter { fun writeString(text: String) = text }\n",
+        )
+        write(
+            "Sdk.kt",
+            "package dev.datastar.kotlin.sdk.blocking\ninterface ServerSentEventGenerator { fun executeScript(script: String) }\n",
+        )
+        write(
+            "Shop.kt",
+            "package shop\nenum class Tab { HOME }\nclass Hero(val id: Int, val name: String, val tab: Tab)\n" +
+                "class Driver { fun executeScript(script: String) = script }\nfun json(text: String) = text\n" +
+                "val TOP = \"top\"\nobject Conf { val mode = \"dark\"; var changed = \"a\"; val read get() = \"x\" + changed }\n" +
+                "open class Theme { open val name = \"a\"; val fixed = \"b\"; companion object { val PRE = \"pre\" } }\n",
+        )
+    }
+
+    private val ours =
+        "import io.github.markusaugust.streamlord.core.domain.DatastarStream\nimport io.github.markusaugust.streamlord.core.json.JsonWriter"
+    private val official = "import dev.datastar.kotlin.sdk.blocking.ServerSentEventGenerator"
+    private val unsafe = IssueCode.UNSAFE_INTERPOLATION.id
+
+    private fun page(
+        name: String,
+        imports: String,
+        stream: String,
+        body: String,
+    ) = File(dir, "$name.kt").writeText(
+        "package p$name\n$imports\nimport shop.*\n" +
+            "fun f(s: $stream, q: String, n: Int, hero: Hero, driver: Driver, late: Boolean) {\n$body\n}\n",
+    )
+
+    // `Theme().fixed` is a property of an instance, which Jackson fills from a request though it is a val.
+    // One session for all: Kotlin's analysis takes no second one in a process.
+    @Test
+    fun `only text from outside is told of, in Streamlord's scripts and the official SDK's`() {
+        page(
+            "Own",
+            ours,
+            "DatastarStream",
+            """
+            val id = "hero-${'$'}{hero.id}"
+            val call = "say(${'$'}{JsonWriter.writeString(q)})"
+            val tab = hero.tab.name
+            val pages = listOf("a", "b")
+            val word = if (late) "a" else "b-${'$'}n"
+            s.executeScript("run('${'$'}id', '${'$'}{pages[0]}', '${'$'}word', '${'$'}tab', ${'$'}n, ${'$'}{json(q)})")
+            s.executeScript("if (x) { ${'$'}call }")
+            pages.forEach { s.executeScript("open('${'$'}it')") }
+            s.executeScript("set('${'$'}TOP', '${'$'}{Conf.mode}', '${'$'}{Theme.PRE}')")
+            driver.executeScript("say('${'$'}q')")
+            """.trimIndent(),
+        )
+        page(
+            "Outside",
+            ours,
+            "DatastarStream",
+            """
+            val label = "hero-${'$'}{hero.name}"
+            s.executeScript("run('${'$'}label')")
+            s.executeScript("run('${'$'}{hero.name}')")
+            s.executeScript("run('${'$'}q')")
+            s.executeScript("run('${'$'}{Conf.changed}', '${'$'}{Conf.read}', '${'$'}{Theme().name}', '${'$'}{Theme().fixed}')")
+            """.trimIndent(),
+        )
+        val sent =
+            """
+            s.executeScript("run('${'$'}q')")
+            s.executeScript("x = '</script>'")
+            driver.executeScript("say('${'$'}q')")
+            """.trimIndent()
+        page("Official", official, "ServerSentEventGenerator", sent)
+        // What Streamlord refuses and escapes is not said of the SDK's call.
+        page("Both", "$official\n$ours", "ServerSentEventGenerator", sent)
+        val told =
+            inSession(dir, classPath("kotlin-stdlib")) { _, files ->
+                listOf("Own", "Outside", "Official", "Both").associateWith { name -> told(files.single { it.name == "$name.kt" }) }
+            }
+        assertEquals(emptyList(), told["Own"])
+        assertEquals(
+            listOf("$unsafe \$label", "$unsafe \${hero.name}", "$unsafe \$q") +
+                listOf("Conf.changed", "Conf.read", "Theme().name", "Theme().fixed").map { "$unsafe \${$it}" },
+            told["Outside"],
+        )
+        assertEquals(listOf("$unsafe \$q"), told["Official"])
+        assertEquals(emptyList(), told["Both"])
+    }
+
+    /** The codes of what is said of [file], each with the text it stands on. */
+    private fun told(file: KtFile): List<String> {
+        val source =
+            Source(
+                file.text,
+                SourceLanguage.KOTLIN,
+                modules = Modules.known(core = true, htmlDsl = false),
+                foreign = { _, at -> analyze(file) { contextOf<KaSession>().foreign(file, at) } },
+            )
+        val answers = Analyzer().answered(source) { asked -> analyze(file) { contextOf<KaSession>().valueAnswers(file, asked) } }
+        return Analyzer()
+            .analyzeKotlin(source.copy(valueAnswer = { start, end -> answers[start to end] }))
+            .sortedBy { it.start }
+            .map { "${it.code.id} ${file.text.substring(it.start, it.end)}" }
+    }
+}
