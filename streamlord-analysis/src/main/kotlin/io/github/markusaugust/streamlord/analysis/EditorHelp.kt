@@ -595,6 +595,9 @@ private class Asked(
             if (kotlin && analyzer.lex(text).stringAt(offset)?.raw == false) "\\\"" else "\""
         }
 
+        /** Whether a value is to be written after the name at the caret: none follows it yet. */
+        private val valueMissing: Boolean by lazy(LazyThreadSafetyMode.NONE) { !text.substring(offset).trimStart().startsWith("=") }
+
         /** In a tag named [tag]; with none, in the key of the attributes form, where no value follows the name and no tag is known. */
         fun at(
             typed: String,
@@ -611,7 +614,7 @@ private class Asked(
                     val snippet = Snip().text(name)
                     if (it.keyRequired) snippet.text(":").place("key")
                     // In the key of the attributes form the name stands alone: the value is Kotlin's.
-                    if (tag != null && it.valueKind != ValueKind.NONE) snippet.text("=$quote").place().text(quote)
+                    if (tag != null && valueMissing && it.valueKind != ValueKind.NONE) snippet.text("=$quote").place().text(quote)
                     val written = snippet.done().takeIf { s -> tag != null || s.places.isNotEmpty() }
                     val detail = (if (it.pro) "Datastar Pro · " else "Datastar · ") + it.forms.firstOrNull().orEmpty()
                     val doc = attributeDoc(it, prefix, withKotlin = true)
@@ -681,7 +684,7 @@ private class Asked(
             typed: String,
             value: Boolean,
         ): Completions {
-            val opens = value && !text.substring(offset).trimStart().startsWith("=")
+            val opens = value && valueMissing
             val from = offset - typed.length
 
             fun event(

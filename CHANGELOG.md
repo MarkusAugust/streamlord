@@ -44,6 +44,8 @@ All notable changes to Streamlord are recorded here. The format follows
   4.5 seconds.
 - Completing an attribute or an event in HTML in a Kotlin string writes its quotes as the string needs them:
   `data-on:click=\"\"` in `"..."`. It wrote them bare, which ended the string. In both editors.
+- Completing a name at the end of a literal with more joined after it, `"<b " + "data-te" + ">"`, no longer leaves
+  its first letter, `ddata-text`. One with a value after it, `data-te="x"`, gets no second value.
 - Text from outside in a script you send, `executeScript("say('$name')")`, is an `unsafe-interpolation`
   warning, as it is in a `<script>`. Nothing was said of it, and the browser runs it. So is
   `JsonWriter.writeString(name)` inside the script's own quotes, which a `'` in the text ends; beside them it

@@ -2605,6 +2605,8 @@ private fun Analyzer.markInMap(
                 }
             } ?: arg.end
         val value = src.substring(from, from + operandEnd(src.substring(from, closed), 0))
+        // Half typed, `mapOf("title" to +)`.
+        if (value.isBlank()) continue
         val plus = src.lastIndexOf('+', from)
         val kind = markKind(src, opts, plus, value, at)
         if (kind == ArgKind.NUMBER) continue

@@ -556,10 +556,12 @@ internal fun valueKind(
     // `"ab".repeat(3)`: a plain change to text the author wrote, made with what the author wrote.
     val call = lastCall(t)
     // What it is called on is read once: read again for each question, the time would double with each call of a chain.
-    var on: Pair<String, ValueFact?>? = null
+    val kinds = HashMap<String, ValueFact?>()
 
-    fun kindOn(receiver: String): ValueFact? =
-        (on?.takeIf { it.first == receiver } ?: (receiver to valueKind(src, receiver, at, constants, sdk = sdk, editor = editor)).also { on = it }).second
+    fun kindOn(receiver: String): ValueFact? {
+        if (receiver !in kinds) kinds[receiver] = valueKind(src, receiver, at, constants, sdk = sdk, editor = editor)
+        return kinds[receiver]
+    }
     if (call?.receiver != null && call.lambda == null && call.name in TEXT_TRANSFORMS && kindOn(call.receiver).isConstant() &&
         (call.args.isBlank() || splitTop(call.args, ",").all { ownArgument(src, it, at, constants, sdk, editor) })
     ) {

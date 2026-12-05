@@ -196,13 +196,17 @@ private fun Analyzer.expressionInMarkup(
     )
 }
 
-/** The decoded index of a source offset in a Kotlin string: the last character that starts at or before it. */
+/**
+ * The decoded index of a source offset in a Kotlin string: the last character that starts at or before it, or the next where the offset
+ * is the end of a literal of a sum, whose next character stands in another.
+ */
 internal fun decodedIndex(
     s: KotlinString,
     offset: Int,
 ): Int {
     var i = 0
     while (i + 1 < s.map.size && s.map[i + 1] <= offset) i++
+    if (s.map[i] < offset && s.literals.any { it.contentEnd == offset }) i++
     return minOf(i, s.text.length)
 }
 

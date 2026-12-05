@@ -301,6 +301,9 @@ class FirstPagesTest {
             assertContains(issue.message, "the value of $value would be lost")
             assertEquals(if (value == "q") Severity.ERROR else Severity.WARNING, issue.severity)
         }
+        // Half typed there is no value to name yet.
+        val typing = source("    return interpolate { \"\"\"<p \${+mapOf(\"title\" to +)}>x</p>\"\"\" }", types = true)
+        assertEquals(emptyList(), analyzer.analyzeKotlin(typing.copy(valueAnswer = null)).filter { "would be lost" in it.message })
         // In a comment interpolate refuses it, as it does anywhere that is no tag.
         val comment = source("    return interpolate { \"<!-- <p \${+a.b()}>x</p> -->\" }", types = false)
         assertEquals(1, analyzer.analyzeKotlin(comment.copy(valueAnswer = map)).size)

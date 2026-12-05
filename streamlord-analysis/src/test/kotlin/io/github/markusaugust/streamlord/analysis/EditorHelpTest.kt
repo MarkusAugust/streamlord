@@ -194,6 +194,53 @@ class EditorHelpTest {
             assertEquals("click=$value", written(src.replace("data-|", "data-on:cli|"), "click"), src)
         }
     }
+
+    @Test
+    fun `a name at the end of any literal of a sum is replaced whole`() {
+        fun replaced(src: String): List<String> {
+            val offset = src.indexOf('|')
+            val source = Source(src.removeRange(offset, offset + 1), SourceLanguage.KOTLIN)
+            val items = Analyzer().complete(source, offset, Workspace(emptyList(), emptyList(), emptyList(), "project")).items
+            return items
+                .filter {
+                    it.label in
+                        setOf(
+                            "data-text",
+                            "click",
+                            "debounce",
+                        )
+                }.map { source.text.substring(it.replaceFrom, offset) }
+        }
+        val sums =
+            listOf(
+                "fun f() = \"<b @|\" + \" x\" + \">\"",
+                "fun f() = \"<b \" + \"@|\" + \">\"",
+                "fun f() = \"<b \" + \"x \" + \"@|\"",
+                "fun f(q: String) = \"<b \" + \"@|\" + q + \">\"",
+            )
+        for (src in sums) {
+            for (typed in listOf("data-te" to "data-te", "data-on:cli" to "cli", "data-on:click__deb" to "deb")) {
+                assertEquals(listOf(typed.second), replaced(src.replace("@", typed.first)), src)
+            }
+        }
+    }
+
+    @Test
+    fun `a name before a value gets no second one`() {
+        for ((src, language) in listOf(
+            "<b data-te|=\"x\">" to SourceLanguage.HTML,
+            "fun f() = \"<b data-te| = 'x'>\"" to SourceLanguage.KOTLIN,
+        )) {
+            val offset = src.indexOf('|')
+            val source = Source(src.removeRange(offset, offset + 1), language)
+            val item =
+                Analyzer().complete(source, offset, Workspace(emptyList(), emptyList(), emptyList(), "project")).items.single {
+                    it.label ==
+                        "data-text"
+                }
+            assertEquals("data-text", item.snippet?.text ?: item.label, src)
+        }
+    }
 }
 
 private const val CARET = '¦'
