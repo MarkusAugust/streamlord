@@ -105,6 +105,15 @@ class SentScriptTest {
             listOf("a").map { it + q }.forEach { s.executeScript("go('${'$'}it')") }
             """.trimIndent(),
         )
+        // Functions of the code's own that only share a name with Kotlin's, or take it by an alias.
+        File(dir, "Mine.kt").writeText(
+            "package pMine\n$ours\nimport kotlin.collections.fold as forEach\n" +
+                "var said = \"\"\ninfix fun String.to(o: String) = Pair(said, said)\noperator fun List<String>.get(key: String) = key\n" +
+                "fun f(s: DatastarStream, q: String) {\n" +
+                "    s.executeScript(\"go('\${listOf(\"a\")[q]}')\")\n" +
+                "    said = q; val m = mapOf(\"k\" to \"v\"); for ((k, v) in m) s.executeScript(\"go('\$k')\")\n" +
+                "    listOf(\"a\").forEach(q) { acc, _ -> s.executeScript(\"go('\$acc')\"); acc }\n}\n",
+        )
         val sent =
             """
             s.executeScript("run('${'$'}q')")
@@ -116,7 +125,7 @@ class SentScriptTest {
         page("Both", "$official\n$ours", "ServerSentEventGenerator", sent)
         val told =
             inSession(dir, classPath("kotlin-stdlib")) { _, files ->
-                listOf("Own", "Outside", "Official", "Both").associateWith { name -> told(files.single { it.name == "$name.kt" }) }
+                listOf("Own", "Outside", "Official", "Both", "Mine").associateWith { name -> told(files.single { it.name == "$name.kt" }) }
             }
         assertEquals(emptyList(), told["Own"])
         assertEquals(
@@ -127,6 +136,7 @@ class SentScriptTest {
         )
         assertEquals(listOf("$unsafe \$q"), told["Official"])
         assertEquals(emptyList(), told["Both"])
+        assertEquals(listOf("\${listOf(\"a\")[q]}", "\$k", "\$acc").map { "$unsafe $it" }, told["Mine"])
     }
 
     /** The codes of what is said of [file], each with the text it stands on. */

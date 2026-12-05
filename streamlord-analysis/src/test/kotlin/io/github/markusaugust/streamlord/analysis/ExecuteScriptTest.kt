@@ -192,6 +192,7 @@ class ExecuteScriptTest {
                 "val m = mutableMapOf(\"a\" to \"b\"); m[\"a\"] = q; val v = m[\"a\"]",
                 "val m = arrayOf(\"a\"); m[0] = q; val v = m[0]",
                 "val m = listOf(\"a\", q); val v = m[0]",
+                "val m = listOf(\"<b>\", \"a\"); val v = m[0]",
             )
         for (set in outside) assertEquals(1, told(set), set)
         val own =
