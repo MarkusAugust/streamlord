@@ -16,12 +16,15 @@ internal const val USAGE: String = """
 /** What the program was asked in a way it cannot follow. */
 internal class UsageException(
     message: String,
+    /** Whether the options are what helps. */
+    val options: Boolean = false,
 ) : RuntimeException(message)
 
 /** What to check, and how. */
 internal class Arguments(
     val sources: List<File>,
     val resolved: List<File>,
+    /** By the path each is read at, and not by what a link leads to: that may be a file to check. */
     val excluded: Set<File>,
     val classPath: List<File>,
     val strict: Boolean,
@@ -42,9 +45,9 @@ internal class Arguments(
                     strict = true
                     continue
                 }
-                if (option !in VALUED) throw UsageException("$option is no option")
+                if (option !in VALUED) throw UsageException("$option is no option", options = true)
                 val value = if (rest.hasNext()) rest.next() else ""
-                if (value.isEmpty() || value.startsWith("--")) throw UsageException("$option is given nothing")
+                if (value.isEmpty() || value.startsWith("--")) throw UsageException("$option is given nothing", options = true)
                 values.getOrPut(option, ::ArrayList) += value
             }
             val sources = folders(values["--source"].orEmpty())
@@ -56,7 +59,7 @@ internal class Arguments(
             return Arguments(
                 sources,
                 resolved,
-                values["--exclude"].orEmpty().mapTo(HashSet()) { File(it).canonicalFile },
+                values["--exclude"].orEmpty().mapTo(HashSet()) { File(it).absoluteFile.normalize() },
                 classPath(values["--classpath"].orEmpty()),
                 strict,
                 prefix,
@@ -82,7 +85,7 @@ internal class Arguments(
         }
 
         private fun classPath(named: List<String>): List<File> {
-            if (named.isEmpty()) throw UsageException("--classpath is needed: without it no type is known")
+            if (named.isEmpty()) throw UsageException("--classpath is needed: without it no type is known", options = true)
             val entries = named.flatMap { it.split(File.pathSeparator) }.filter(String::isNotEmpty).map(::File)
             // A jar that is missing would turn each type from it into an unknown one, and the check into a weaker one. A build
             // does name folders of classes that were never made.

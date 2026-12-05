@@ -58,7 +58,7 @@ internal class SourceFolders(
         when {
             file.isDirectory -> file.name + "/"
 
-            file.isFile -> file.name.takeIf { file.canonicalFile !in excluded }
+            file.isFile -> file.name.takeIf { file.absoluteFile.normalize() !in excluded }
 
             Files.isSymbolicLink(file.toPath()) -> null
 

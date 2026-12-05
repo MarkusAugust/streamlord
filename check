@@ -104,6 +104,10 @@ parts_for() {
                 streamlord-analysis/*) kotlin=true image=true intellij=true vscode=true ;;
                 streamlord-test/*) kotlin=true image=true ;;
                 streamlord-html/* | streamlord-ktor/* | streamlord-json-kotlinx/*) kotlin=true image=true ;;
+                # The demo applies the Gradle plugin, so the image is built with it.
+                # Every build of this repository is configured with it.
+                gradle-plugin/*) kotlin=true image=true intellij=true vscode=true ;;
+                gradle-plugin-test/*) kotlin=true ;;
                 # The IntelliJ plugin compiles the answers of Kotlin's Analysis API from this source.
                 streamlord-semantics/*) kotlin=true intellij=true ;;
                 streamlord-*/* | docs-samples/* | rewrite-probes/*) kotlin=true ;;

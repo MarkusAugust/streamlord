@@ -21,6 +21,14 @@ All notable changes to Streamlord are recorded here. The format follows
   2.0 to 2.5, against the JDK it runs on.
 
   It belongs on no application's class path. `checkProject` in a test is as it was.
+- A Gradle plugin starts it: `id("io.github.markusaugust.streamlord")`, on the Gradle Plugin Portal, for
+  Kotlin/JVM projects on Gradle 8.8 or newer, run by Java 17 or newer. `./gradlew check` fails on what the
+  program finds in the main source set, pages and templates among it, and `streamlord { strict = true }`
+  sets the strict check. Generated code, kapt's and KSP's too, is known and not judged. Nothing of it is on
+  the project's class paths.
+- `@Suppress("KotlinInterpolationInspection")`, and the names of IntelliJ's five other Streamlord
+  inspections, silence a message about Kotlin code in the build as in the IDE. IntelliJ's comment for HTML,
+  `<!--suppress ... -->`, silences it in the IDE alone.
 
 ### SDK
 

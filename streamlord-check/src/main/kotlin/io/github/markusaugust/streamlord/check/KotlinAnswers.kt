@@ -2,6 +2,7 @@ package io.github.markusaugust.streamlord.check
 
 import com.intellij.openapi.util.Disposer
 import io.github.markusaugust.streamlord.analysis.Analyzer
+import io.github.markusaugust.streamlord.analysis.Issue
 import io.github.markusaugust.streamlord.analysis.Modules
 import io.github.markusaugust.streamlord.analysis.Source
 import io.github.markusaugust.streamlord.semantics.LanguageMarks
@@ -36,7 +37,7 @@ private fun rootsOf(
 ): List<Path> {
     val folders = sources.map { it.canonicalFile }
     if (excluded.isEmpty()) return folders.map(File::toPath)
-    return folders.flatMap { it.walkTopDown() }.filter { it.isFile && it.canonicalFile !in excluded }.map(File::toPath)
+    return folders.flatMap { it.walkTopDown() }.filter { it.isFile && it !in excluded }.map(File::toPath)
 }
 
 /** What Kotlin knows of the code in [sources], compiled against [classPath] and the JDK this runs on. */
@@ -113,14 +114,38 @@ internal class KotlinAnswers(
 
     private val failed = LinkedHashSet<File>()
 
+    private val asked = HashSet<File>()
+
     /** The files of which Kotlin told nothing, or not all that was asked: the text decided there, as it does in `checkProject`. */
     val unanswered: Set<File> get() = failed
+
+    /**
+     * Notes each Kotlin file in [folders] that was never told of: the walk passed over the folder it is in, as one of build output. A
+     * script Kotlin's parser reads too, and it is no code of the module.
+     */
+    fun notePassedOver(folders: List<File>) {
+        for ((path, _) in files) {
+            val file = File(path)
+            if (file.extension == "kt" && file !in asked &&
+                folders.any(file::startsWith)
+            ) {
+                failed(file, "it lies in a folder that is taken for build output, and was not read")
+            }
+        }
+    }
+
+    /** Whether the code of [at] silences [issue] where it stands. */
+    fun suppresses(
+        at: File,
+        issue: Issue,
+    ): Boolean = files[at.canonicalPath]?.let { suppressed(it, issue) } == true
 
     /** [source], the text of [at], with what Kotlin knows of it. */
     fun told(
         at: File,
         source: Source,
     ): Source {
+        asked += at.canonicalFile
         val file = files[at.canonicalPath] ?: return source.also { failed(at, "Kotlin's parser did not read it") }
         // An answer is asked for by where a value stands.
         if (file.text != source.text) return source.also { failed(at, "Kotlin's parser read another text") }
