@@ -1427,6 +1427,71 @@
         "${c.x} hint",
         "${t.held} hint"
       ]
+    },
+    {
+      "name": "an element of a list, a set or a map of the author's words is the author's own, and one of a list with text from outside is not",
+      "kotlin": "package page\nobject Lists { val pages = listOf(\"a\", \"b\") }\nfun rows(q: String): String {\n    var out = \"\"\n    listOf(\"a\", \"b\").forEach { out += \"<p>$it</p>\" }\n    for ((k, v) in mapOf(\"a\" to \"b\")) out += \"<p>$k $v</p>\"\n    Lists.pages.forEach { p -> out += \"<p>$p ${Lists.pages[0]}</p>\" }\n    listOf(q, \"b\").forEach { out += \"<p>$it</p>\" }\n    out += \"<p>${listOf(q to \"b\")[0]} ${mapOf(q to \"b\")[\"a\"]}</p>\"\n    return out\n}",
+      "questions": [
+        {
+          "text": "$it",
+          "type": "kotlin.String",
+          "constant": true,
+          "fact": "constant"
+        },
+        {
+          "text": "$k",
+          "type": "kotlin.String",
+          "constant": true,
+          "fact": "constant"
+        },
+        {
+          "text": "$v",
+          "type": "kotlin.String",
+          "constant": true,
+          "fact": "constant"
+        },
+        {
+          "text": "$p",
+          "type": "kotlin.String",
+          "constant": true,
+          "fact": "constant"
+        },
+        {
+          "text": "${Lists.pages[0]}",
+          "type": "kotlin.String",
+          "constant": true,
+          "fact": "constant"
+        },
+        {
+          "text": "$it",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "${listOf(q to \"b\")[0]}",
+          "type": "kotlin.Pair<kotlin.String,kotlin.String>"
+        },
+        {
+          "text": "${mapOf(q to \"b\")[\"a\"]}",
+          "type": "kotlin.String?",
+          "constant": true,
+          "fact": "constant"
+        }
+      ],
+      "issues": [
+        "$it warning",
+        "${listOf(q to \"b\")[0]} hint"
+      ],
+      "unanswered": [
+        "$it hint",
+        "$k hint",
+        "$v hint",
+        "$p hint",
+        "${Lists.pages[0]} hint",
+        "$it hint",
+        "${listOf(q to \"b\")[0]} hint",
+        "${mapOf(q to \"b\")[\"a\"]} hint"
+      ]
     }
   ]
 }

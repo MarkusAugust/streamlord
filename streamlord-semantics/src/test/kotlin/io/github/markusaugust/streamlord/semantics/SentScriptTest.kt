@@ -39,7 +39,9 @@ class SentScriptTest {
             "package shop\nenum class Tab { HOME }\nclass Hero(val id: Int, val name: String, val tab: Tab)\n" +
                 "class Driver { fun executeScript(script: String) = script }\nfun json(text: String) = text\n" +
                 "val TOP = \"top\"\nobject Conf { val mode = \"dark\"; var changed = \"a\"; val read get() = \"x\" + changed }\n" +
-                "open class Theme { open val name = \"a\"; val fixed = \"b\"; companion object { val PRE = \"pre\" } }\n",
+                "open class Theme { open val name = \"a\"; val fixed = \"b\"; val tabs = listOf(\"a\")\n" +
+                "    companion object { val PRE = \"pre\" } }\n" +
+                "object Lists { val pages = listOf(\"a\", \"b\"); val m = mapOf(\"a\" to \"b\"); val open = mutableListOf(\"a\") }\n",
         )
     }
 
@@ -76,6 +78,13 @@ class SentScriptTest {
             s.executeScript("if (x) { ${'$'}call }")
             pages.forEach { s.executeScript("open('${'$'}it')") }
             s.executeScript("set('${'$'}TOP', '${'$'}{Conf.mode}', '${'$'}{Theme.PRE}')")
+            listOf("a", "b").forEach { s.executeScript("go('${'$'}it')") }
+            for (p in setOf("a", "b")) s.executeScript("go('${'$'}p')")
+            mapOf("a" to "b").forEach { (k, v) -> s.executeScript("go('${'$'}k', '${'$'}v')") }
+            for ((k, v) in Lists.m) s.executeScript("go('${'$'}k', '${'$'}v')")
+            Lists.pages.forEach { s.executeScript("go('${'$'}it')") }
+            Lists.pages.forEachIndexed { i, p -> s.executeScript("go(${'$'}i, '${'$'}p')") }
+            s.executeScript("go('${'$'}{Lists.pages[0]}', '${'$'}{Lists.m["a"]}')")
             driver.executeScript("say('${'$'}q')")
             """.trimIndent(),
         )
@@ -89,7 +98,21 @@ class SentScriptTest {
             s.executeScript("run('${'$'}{hero.name}')")
             s.executeScript("run('${'$'}q')")
             s.executeScript("run('${'$'}{Conf.changed}', '${'$'}{Conf.read}', '${'$'}{Theme().name}', '${'$'}{Theme().fixed}')")
+            listOf(q, "b").forEach { s.executeScript("go('${'$'}it')") }
+            Lists.open.forEach { s.executeScript("go('${'$'}it')") }
+            Theme().tabs.forEach { s.executeScript("go('${'$'}it')") }
+            mapOf(q to "b").forEach { (k, v) -> s.executeScript("go('${'$'}k')") }
+            listOf("a").map { it + q }.forEach { s.executeScript("go('${'$'}it')") }
             """.trimIndent(),
+        )
+        // Functions of the code's own that only share a name with Kotlin's, or take it by an alias.
+        File(dir, "Mine.kt").writeText(
+            "package pMine\n$ours\nimport kotlin.collections.fold as forEach\n" +
+                "var said = \"\"\ninfix fun String.to(o: String) = Pair(said, said)\noperator fun List<String>.get(key: String) = key\n" +
+                "fun f(s: DatastarStream, q: String) {\n" +
+                "    s.executeScript(\"go('\${listOf(\"a\")[q]}')\")\n" +
+                "    said = q; val m = mapOf(\"k\" to \"v\"); for ((k, v) in m) s.executeScript(\"go('\$k')\")\n" +
+                "    listOf(\"a\").forEach(q) { acc, _ -> s.executeScript(\"go('\$acc')\"); acc }\n}\n",
         )
         val sent =
             """
@@ -102,16 +125,18 @@ class SentScriptTest {
         page("Both", "$official\n$ours", "ServerSentEventGenerator", sent)
         val told =
             inSession(dir, classPath("kotlin-stdlib")) { _, files ->
-                listOf("Own", "Outside", "Official", "Both").associateWith { name -> told(files.single { it.name == "$name.kt" }) }
+                listOf("Own", "Outside", "Official", "Both", "Mine").associateWith { name -> told(files.single { it.name == "$name.kt" }) }
             }
         assertEquals(emptyList(), told["Own"])
         assertEquals(
             listOf("$unsafe \$label", "$unsafe \${hero.name}", "$unsafe \$q") +
-                listOf("Conf.changed", "Conf.read", "Theme().name", "Theme().fixed").map { "$unsafe \${$it}" },
+                listOf("Conf.changed", "Conf.read", "Theme().name", "Theme().fixed").map { "$unsafe \${$it}" } +
+                listOf("it", "it", "it", "k", "it").map { "$unsafe \$$it" },
             told["Outside"],
         )
         assertEquals(listOf("$unsafe \$q"), told["Official"])
         assertEquals(emptyList(), told["Both"])
+        assertEquals(listOf("\${listOf(\"a\")[q]}", "\$k", "\$acc").map { "$unsafe $it" }, told["Mine"])
     }
 
     /** The codes of what is said of [file], each with the text it stands on. */

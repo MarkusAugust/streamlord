@@ -326,9 +326,12 @@ private fun elementOfOwn(
     // One that can be changed may hold what is put into it.
     val made = setBy(src, name, at)?.text?.takeIf { FIXED_COLLECTION.containsMatchIn(it) } ?: return false
     val elements = collectionElements(made.replaceFirst("mapOf", "listOf"))
-    // A lookup gives a value of a map, and a loop its keys as well.
-    return elements?.all { e -> splitTop(e, " to ").takeLast(if (lookup == null) 2 else 1).all { plainString(it.trim()) } } == true
+    // A lookup gives a value of a map, and a loop its keys as well. A word with a tag or an entity in it is markup.
+    return elements?.all { e -> splitTop(e, " to ").takeLast(if (lookup == null) 2 else 1).all { word(it.trim()) } } == true
 }
+
+/** A literal without a template, a tag or an entity in it, as the host with types reads one. */
+private fun word(t: String): Boolean = plainText(t)?.none { it == '<' || it == '&' } == true
 
 private val FIXED_COLLECTION = regex("""^(?:listOf|setOf|mapOf)\s*[(<]""")
 
