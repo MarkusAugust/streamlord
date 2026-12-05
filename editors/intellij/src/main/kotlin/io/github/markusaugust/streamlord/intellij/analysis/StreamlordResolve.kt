@@ -29,7 +29,9 @@ object StreamlordResolve {
     ): Boolean? {
         val callee = calleeAt(file, nameStart) ?: return null
         val target = callee.mainReference.resolve() ?: return null
-        return !(isStreamlord(target) || (isOfficialSdk(target) && judgedAsOfficial(file, callee.text)))
+        // A declaration whose package cannot be told is nobody's this can name.
+        val streamlord = inPackage(target, PACKAGE) ?: return null
+        return !(streamlord || (isOfficialSdk(target) && judgedAsOfficial(file, callee.text)))
     }
 
     /** The reference expression of the call whose name starts at [nameStart], if the PSI agrees with the scanner. */

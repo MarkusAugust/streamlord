@@ -92,7 +92,7 @@ public data class ValueAnswer(
 /** No call is somebody else's: what a host that resolves nothing says. */
 internal val NOT_FOREIGN: (name: String, nameStart: Int) -> Boolean = { _, _ -> false }
 
-/** No host that resolves calls: [Source.foreign] of a source read by its text alone. */
+/** No host that resolves calls: [Source.foreign] of a source read by its text alone, told apart by being this very function. */
 internal val NO_HOST: (name: String, nameStart: Int) -> Boolean? = { _, _ -> null }
 
 /** No mark is told of: what a host that resolves nothing says. */

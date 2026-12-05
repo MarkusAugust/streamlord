@@ -64,7 +64,7 @@ internal class FileModules(
     /** Whether a `patchElements` or an `executeScript` here that is nobody else's is the official SDK's, as the project's imports say or the file's own. */
     val officialSdk: Boolean = false,
     /** Whether a host resolved the call found by its name to Streamlord's, as [Source.foreign] says. */
-    val streamlord: (name: String, nameStart: Int) -> Boolean = NOT_FOREIGN,
+    val streamlord: (name: String, nameStart: Int) -> Boolean = NONE_RESOLVED,
 ) {
     /** Whether the file may call the DSL: so it may unless something says it cannot. */
     val dsl: Boolean get() = htmlDsl != false
@@ -118,11 +118,14 @@ internal fun settle(
         }
     val whose = source.foreign
     val foreign: (String, Int) -> Boolean = if (whose === NO_HOST) NOT_FOREIGN else { name, at -> whose(name, at) == true }
-    val streamlord: (String, Int) -> Boolean = if (whose === NO_HOST) NOT_FOREIGN else { name, at -> whose(name, at) == false }
+    val streamlord: (String, Int) -> Boolean = if (whose === NO_HOST) NONE_RESOLVED else { name, at -> whose(name, at) == false }
     return FileModules(core, htmlDsl, m.coreHtml, foreign, source.markedHtml, m.officialSdk || officialAlone, streamlord)
 }
 
 internal fun Analyzer.settle(source: Source): FileModules = settle(source, ::lex)
+
+/** No call resolved to Streamlord's: what a source read by its text alone has. */
+private val NONE_RESOLVED: (name: String, nameStart: Int) -> Boolean = { _, _ -> false }
 
 /**
  * The calls of a Kotlin file that are somebody else's and define no signal there: where the file
