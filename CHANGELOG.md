@@ -40,6 +40,8 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis
 
+- Completing an attribute or an event in HTML in a Kotlin string writes its quotes as the string needs them:
+  `data-on:click=\"\"` in `"..."`. It wrote them bare, which ended the string. In both editors.
 - Text from outside in a script you send, `executeScript("say('$name')")`, is an `unsafe-interpolation`
   warning, as it is in a `<script>`. Nothing was said of it, and the browser runs it. So is
   `JsonWriter.writeString(name)` inside the script's own quotes, which a `'` in the text ends; beside them it
@@ -112,6 +114,7 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The IntelliJ plugin
 
+- Completion lists what starts with the letters you typed first: `click` before `auxclick` for `data-on:cli`.
 - The name of an enum, `${order.status.name.lowercase()}`, gets no message: it is one of your own words.
 - `@Suppress("KotlinInterpolationInspection")` on a declaration or a statement silences the messages in
   it, and so do the names of the other inspections, and `<!--suppress ... -->` in HTML. It had no effect,

@@ -13,6 +13,7 @@ import com.intellij.codeInsight.lookup.LookupElement
 import com.intellij.codeInsight.lookup.LookupElementBuilder
 import com.intellij.codeInsight.lookup.LookupElementDecorator
 import com.intellij.codeInsight.lookup.LookupElementWeigher
+import com.intellij.codeInsight.lookup.WeighingContext
 import com.intellij.codeInsight.template.TemplateManager
 import com.intellij.codeInsight.template.impl.ConstantNode
 import com.intellij.icons.AllIcons
@@ -60,7 +61,7 @@ class StreamlordCompletionContributor : CompletionContributor() {
                 .complete(asked.source, asked.offset, workspace, attributeNames = !yieldNames, domEvents = !yieldNames)
         // Where only Datastar has names, the Kotlin plugin's list and the file's words would bury them or say them again.
         if (found.alone) result.stopHere()
-        val sorter = CompletionSorter.emptySorter().weigh(ByRank)
+        val sorter = CompletionSorter.emptySorter().weigh(StartFirst).weigh(ByRank)
         for ((from, items) in found.items.withIndex().groupBy { it.value.replaceFrom }) {
             val typed = asked.source.text.substring(from, asked.offset)
             val set = result.withPrefixMatcher(PlainPrefixMatcher(typed)).withRelevanceSorter(sorter)
@@ -163,6 +164,14 @@ private fun write(
     }
     template.addTextSegment(snippet.text.substring(at))
     manager.startTemplate(context.editor, template)
+}
+
+/** What starts with the letters typed before what only holds them: `click` before `auxclick`. Asked again for each letter. */
+private object StartFirst : LookupElementWeigher("streamlordStart", false, true) {
+    override fun weigh(
+        element: LookupElement,
+        context: WeighingContext,
+    ): Comparable<*> = !element.lookupString.startsWith(context.itemPattern(element), ignoreCase = true)
 }
 
 /** The order the analysis gave the items. */

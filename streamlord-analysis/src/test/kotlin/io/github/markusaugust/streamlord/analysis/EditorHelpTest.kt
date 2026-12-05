@@ -164,6 +164,36 @@ class EditorHelpTest {
             assertTrue(docs.none { it.isBlank() || it.endsWith(".").not() }, action.name)
         }
     }
+
+    @Test
+    fun `the quotes of a value are escaped where the Kotlin string needs it`() {
+        val quoted = "\\\"\\\""
+
+        fun written(
+            src: String,
+            item: String,
+        ): String? {
+            val offset = src.indexOf('|')
+            val source = Source(src.removeRange(offset, offset + 1), if ("fun" in src) SourceLanguage.KOTLIN else SourceLanguage.HTML)
+            return Analyzer()
+                .complete(source, offset, Workspace(emptyList(), emptyList(), emptyList(), "project"))
+                .items
+                .single { it.label == item }
+                .snippet
+                ?.text
+        }
+        val quotes =
+            mapOf(
+                "fun f() = \"<b data-|" to quoted,
+                "fun f() = interpolate { \"<b \${+a} data-|\" }" to quoted,
+                "fun f() = \"\"\"<b data-|" to "\"\"",
+                "<b data-|" to "\"\"",
+            )
+        for ((src, value) in quotes) {
+            assertEquals("data-text=$value", written(src, "data-text"), src)
+            assertEquals("click=$value", written(src.replace("data-|", "data-on:cli|"), "click"), src)
+        }
+    }
 }
 
 private const val CARET = '¦'
