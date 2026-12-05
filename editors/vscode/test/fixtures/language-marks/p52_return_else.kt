@@ -4,7 +4,7 @@ fun p52sink(s: String) = s
 
 @Language("HTML")
 fun p52a(c: Boolean): String {
-    var z = "k01 a"
+    var z = "k01 a" // not followed: #436
     z = if (c) return "k02 <p>a</p>" else "k03 b"
     return z
 }
@@ -61,7 +61,7 @@ fun p52g(c: Boolean): String {
 
 @Language("HTML")
 fun p52h(c: Boolean): String {
-    var z = "k33 a"
+    var z = "k33 a" // not followed: #436
     z = if (c) "k34 b" else return "k35 <p>r</p>"
     z = (if (c) return "k36 <p>r</p>" else "k37 b")
     return z
@@ -69,7 +69,7 @@ fun p52h(c: Boolean): String {
 
 @Language("HTML")
 fun p52i(c: Boolean): String {
-    var z = "k38 a"
+    var z = "k38 a" // not followed: #436
     z = if (c)
         return "k39 <p>r</p>"
     else
@@ -79,14 +79,14 @@ fun p52i(c: Boolean): String {
 
 @Language("HTML")
 fun p52j(c: Boolean): String {
-    var z = "k41 a"
+    var z = "k41 a" // not followed: #436
     z = if (c) return "k42 <p>r</p>" else if (!c) "k43 b" else "k44 c"
     return z
 }
 
 @Language("HTML")
 fun p52k(n: Int): String {
-    var z = "k45 a"
+    var z = "k45 a" // not followed: #436
     z = when (n) {
         1 -> return "k46 <p>1</p>"
         2 -> "k47 two"

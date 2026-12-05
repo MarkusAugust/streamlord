@@ -28,7 +28,7 @@ fun p18a(c: Boolean) {
 
 @Language("HTML")
 fun p18b(): String {
-    var s = "P3 <b>x</b>"
+    var s = "P3 <b>x</b>" // not followed: #436
     s = "P4 <b>x</b>"
     return s
 }

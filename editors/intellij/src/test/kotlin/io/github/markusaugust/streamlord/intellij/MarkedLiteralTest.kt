@@ -64,6 +64,31 @@ class MarkedLiteralTest : StreamlordTestCase() {
         assertEquals(listOf("a", "b", "e", "f", "g"), warned())
     }
 
+    // The Kotlin plugin injects into what a local is first given where the local is later handed to a mark, though it is given
+    // another value on the way (#436).
+    fun `test the first value of a local var given another value is not taken as HTML by where the var goes`() {
+        myFixture.enableInspections(KotlinInterpolationInspection())
+        myFixture.configureByText(
+            "P.kt",
+            """
+            package p
+            $language
+            fun own(@Language("HTML") s: String) = s.length
+            fun esc(s: String) = s.replace("<", "&lt;")
+            fun f(q: String) {
+                var a = "a <b>${'$'}q</b>"
+                a = esc(a)
+                own(a)
+                var b = "b <b>${'$'}q</b>"
+                own(b)
+                val c = "c <b>${'$'}q</b>"
+                own(c)
+            }
+            """.trimIndent(),
+        )
+        assertEquals(listOf("b", "c"), warned())
+    }
+
     fun `test a mark written or removed in another file is seen without an edit here`() {
         myFixture.enableInspections(KotlinInterpolationInspection())
         val plain = "package o\n" + language + "fun show(s: String) {}\n"

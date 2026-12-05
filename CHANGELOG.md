@@ -46,6 +46,11 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis
 
+- A `var` given another value by `=` is not followed to where it goes: what it is first set to is not
+  HTML by the mark of a function that returns the var or a parameter it is handed to. `var t = "Hi <b>$q</b>";
+  t = esc(t); own(t)` no longer warns of `$q` in IntelliJ, and both editors read it alike. The Kotlin
+  plugin still injects HTML there. A `var` marked itself is HTML by its own mark, and one only added to by `+=`
+  is followed as before (#436).
 - A comma in the type after `as`, `as?`, `is` or `!is` separates the arguments of no call: `interpolate("<b %s>",
   any as Map<String, String>)` is one value, not "1 placeholder and 2 values" (#445). So is one in a function
   type or after an annotation among a call's type arguments, `mapOf<String, () -> Unit>()`.

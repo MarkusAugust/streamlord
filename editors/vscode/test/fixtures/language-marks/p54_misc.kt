@@ -97,7 +97,7 @@ class P54Handler {
     }
 
     fun m(c: Boolean): String {
-        var out = "" // missed: #347
+        var out = "" // not followed: #436
         if (c) {
             // language=HTML
             out = "n37 <p>c</p>"

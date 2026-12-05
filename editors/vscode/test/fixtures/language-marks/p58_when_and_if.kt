@@ -36,7 +36,7 @@ fun p58c(n: Int, c: Boolean): String {
 
 @Language("HTML")
 fun p58d(n: Int, c: Boolean): String {
-    var z = "C17 a"
+    var z = "C17 a" // not followed: #436
     z = when (n) {
         1 -> {
             if (c) return "C18 <p>a</p>"
