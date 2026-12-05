@@ -223,6 +223,7 @@ private fun word(expr: KtExpression): Boolean {
 private fun KaSession.ownElement(expr: KtExpression): Boolean {
     val e = KtPsiUtil.safeDeparenthesize(expr)
     if (e is KtArrayAccessExpression) {
+        // `List.get` or `Map.get`: the name leaves the class out, and both are Kotlin's.
         if (resolvedName(e) != "$KOTLIN_COLLECTIONS.get") return false
         return e.arrayExpression?.let { ownCollection(it, valuesOnly = true) } == true
     }
@@ -266,8 +267,8 @@ private val ELEMENT_CALLS =
         "none",
         "find",
         "first",
-    ) +
-        "joinToString"
+        "joinToString",
+    )
 
 private const val KOTLIN_COLLECTIONS = "kotlin.collections"
 
@@ -301,7 +302,7 @@ private fun KaSession.ownCollection(
     return call.valueArguments.all { argument ->
         val value = argument.getArgumentExpression() ?: return@all false
         val pair = (value as? KtBinaryExpression)?.takeIf { kotlinTo(it) } ?: return@all made != "mapOf" && word(value)
-        listOfNotNull(pair.right, pair.left.takeUnless { valuesOnly }).all(::word) && pair.left != null
+        listOfNotNull(pair.right, pair.left.takeUnless { valuesOnly && made == "mapOf" }).all(::word) && pair.left != null
     }
 }
 
