@@ -42,6 +42,8 @@ public class ProjectIndex(
         /** What the file says about the signals the server reads, and with [stale] what an earlier text of it said. */
         var facts: SignalFacts,
         var stale: Boolean,
+        val officialSdk: Boolean,
+        val streamlord: Boolean,
     ) {
         /** The names the file may read on the server: a name declared elsewhere or no more changes its verdict only when it is one. */
         val serverReads: Set<String> get() =
@@ -97,8 +99,13 @@ public class ProjectIndex(
                 if (language == SourceLanguage.KOTLIN) declaredNames(text) else null,
                 if (facts) collectSignalFacts(source) else previous?.facts ?: NO_FACTS,
                 stale = !facts,
+                officialSdk = language == SourceLanguage.KOTLIN && importsOfficialSdk(text),
+                streamlord = language == SourceLanguage.KOTLIN && importsStreamlord(text),
             )
+        val without = withoutStreamlord()
         entries[path] = next
+        previous?.let { count(it, -1) }
+        count(next)
         factsRead++
         val defines =
             previous?.names?.definitions.orEmpty() != next.names.definitions ||
@@ -108,7 +115,8 @@ public class ProjectIndex(
                 previous?.declared?.others.orEmpty() != next.declared?.others.orEmpty()
         if (defines) definitionsUnion = null
         if (declares) constantsUnion = null
-        return defines || declares || (facts && factsMatter(path, previous?.facts ?: NO_FACTS, next.facts))
+        return defines || declares || without != withoutStreamlord() ||
+            (facts && factsMatter(path, previous?.facts ?: NO_FACTS, next.facts))
     }
 
     /**
@@ -135,22 +143,41 @@ public class ProjectIndex(
     public fun remove(path: String): Boolean {
         val folder = if (path.endsWith("/")) path else "$path/"
         var told = false
+        val without = withoutStreamlord()
         val each = entries.entries.iterator()
         while (each.hasNext()) {
             val (key, e) = each.next()
             if (key != path && !key.startsWith(folder)) continue
             each.remove()
+            count(e, -1)
             factsRead++
             told = told || tells(e) || factsMatter(key, e.facts, NO_FACTS)
         }
         if (told) dropUnions()
-        return told
+        return told || without != withoutStreamlord()
     }
 
     /** Forgets every file. */
     public fun clear() {
         entries.clear()
+        officialSdkFiles = 0
+        streamlordFiles = 0
         dropUnions()
+    }
+
+    /** Whether the project has the official SDK and nothing of Streamlord, as its imports say: a host that sees no classpath knows no more. */
+    public fun withoutStreamlord(): Boolean = officialSdkFiles > 0 && streamlordFiles == 0
+
+    private var officialSdkFiles = 0
+    private var streamlordFiles = 0
+
+    /** Counts [e] as held, or with [by] -1 as held no more. */
+    private fun count(
+        e: Entry,
+        by: Int = 1,
+    ) {
+        if (e.officialSdk) officialSdkFiles += by
+        if (e.streamlord) streamlordFiles += by
     }
 
     /** Every signal some file names: what it defines, and what it only reads. */

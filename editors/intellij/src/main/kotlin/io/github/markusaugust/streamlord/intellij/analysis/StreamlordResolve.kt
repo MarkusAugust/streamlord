@@ -12,8 +12,8 @@ import org.jetbrains.kotlin.psi.KtNameReferenceExpression
  * the indexes are ready and in a file that does not compile. When the Kotlin plugin can resolve
  * the call and it is not Streamlord's, the analysis is told so through
  * [Source.foreign][io.github.markusaugust.streamlord.analysis.Source.foreign]:
- * the strings of a `patchElements` of the user's own, or of the official SDK's, are then judged as
- * any string handed to an unknown function.
+ * the strings of a `patchElements` of the user's own are then judged as any string handed to an
+ * unknown function. The official SDK's is not one of those: the same client takes its markup.
  */
 object StreamlordResolve {
     private const val PACKAGE = "io.github.markusaugust.streamlord"
@@ -24,7 +24,7 @@ object StreamlordResolve {
     ): Boolean {
         val callee = calleeAt(file, nameStart) ?: return true
         val target = callee.mainReference.resolve() ?: return true
-        return isStreamlord(target)
+        return isStreamlord(target) || (callee.text == "patchElements" && isOfficialSdk(target))
     }
 
     /** The reference expression of the call whose name starts at [nameStart], if the PSI agrees with the scanner. */

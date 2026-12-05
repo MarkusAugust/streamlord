@@ -126,12 +126,13 @@ private fun source(
     prefix: String = CatalogNames.PREFIX,
     constants: Array<String> = emptyArray(),
     engine: TemplateEngine? = null,
+    withoutStreamlord: Boolean = false,
 ): Source =
     Source(
         src,
         if (kotlin) SourceLanguage.KOTLIN else SourceLanguage.HTML,
         prefix,
-        Modules.FROM_IMPORTS,
+        if (withoutStreamlord) Modules.OFFICIAL_SDK else Modules.FROM_IMPORTS,
         constants.toHashSet(),
         prefixSetting = PREFIX_SETTING,
         engine = engine,
@@ -171,7 +172,7 @@ private fun setOf(names: Array<String>): Set<String> {
  * a signal that is none of them is reported too; with [others], what the workspace's other files
  * say about signals, so is a signal the server reads that no page declares. [languageId] is VS
  * Code's for the document, which names the template engine that writes into it; where it names
- * none, the file's [path] does, as in IntelliJ and a build.
+ * none, the file's [path] does, as in IntelliJ and a build. [withoutStreamlord] is what [WorkspaceIndex.withoutStreamlord] says.
  */
 @JsExport
 fun diagnose(
@@ -183,8 +184,9 @@ fun diagnose(
     others: Array<DriftFacts>?,
     languageId: String? = null,
     path: String? = null,
+    withoutStreamlord: Boolean = false,
 ): Array<Issue> {
-    val file = source(src, kotlin, prefix, constants, engineOf(languageId) ?: path?.let(ProjectFiles::engineOf))
+    val file = source(src, kotlin, prefix, constants, engineOf(languageId) ?: path?.let(ProjectFiles::engineOf), withoutStreamlord)
     val found = if (kotlin) sites(file).flatMap { it.issues } else analyzer.analyzeHtml(file)
     val workspace =
         object : ProjectSignals {
@@ -263,7 +265,8 @@ fun rewriteAt(
     end: Int,
     prefix: String,
     constants: Array<String>,
-): Fix? = analysedRewriteAt(sites(source(src, true, prefix, constants)), start, end)?.let(::plain)
+    withoutStreamlord: Boolean = false,
+): Fix? = analysedRewriteAt(sites(source(src, true, prefix, constants, withoutStreamlord = withoutStreamlord)), start, end)?.let(::plain)
 
 // ---- The workspace's signals -------------------------------------------------------------------
 
@@ -452,6 +455,9 @@ class WorkspaceIndex(
     fun definitions(): Array<String> = same(definitions, index.definitions()).also { definitions = it }.second
 
     fun constants(): Array<String> = same(constants, index.constants()).also { constants = it }.second
+
+    /** Whether the workspace has the official SDK and nothing of Streamlord, as its imports say. */
+    fun withoutStreamlord(): Boolean = index.withoutStreamlord()
 
     fun ids(): Array<String> = index.selectors().ids.plain()
 

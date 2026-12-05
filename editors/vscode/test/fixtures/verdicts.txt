@@ -13979,8 +13979,9 @@ missing-id 19-25 warning: <span> has no id. Without a selector, Datastar matches
 unclosed 12-18 error: <span> is never closed.
 == corpus/markup.json: a stray closing tag
 stray-close 0-6 error: Stray closing tag </div>.
-== corpus/markup.json: top-level text
+== corpus/markup.json: top-level text in a patch without a selector
 top-level-text 0-5 warning: Datastar patches complete elements, not text fragments. Wrap this in an element.
+== corpus/markup.json: top-level text in a patch with a selector, which the client patches too
 == corpus/markup.json: list items without end tags
 == corpus/markup.json: table cells without end tags
 == corpus/markup.json: options without end tags

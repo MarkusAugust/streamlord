@@ -102,8 +102,10 @@ internal fun Analyzer.analyzeProject(
     val index = ProjectIndex(prefix)
     for ((path, source) in sources) index.put(path, source.text, source.language)
     val constants = index.constants()
+    val modules = if (index.withoutStreamlord()) Modules.OFFICIAL_SDK else Modules.UNKNOWN
     return sources.flatMap { (path, file) ->
-        val source = file.copy(constants = constants).let { if (it.language == SourceLanguage.KOTLIN) resolved(path, it) else it }
+        val told = file.copy(constants = constants, modules = modules)
+        val source = if (file.language == SourceLanguage.KOTLIN) resolved(path, told) else told
         val own =
             when (source.language) {
                 SourceLanguage.KOTLIN -> analyzeKotlin(source)

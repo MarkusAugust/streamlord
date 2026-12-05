@@ -23,6 +23,9 @@ import org.jetbrains.kotlin.psi.psiUtil.startOffset
 
 private const val STREAMLORD = "io.github.markusaugust.streamlord."
 
+/** The official SDK, whose `patchElements` sends what Streamlord's does to the same client. */
+private const val OFFICIAL_SDK = "dev.datastar.kotlin."
+
 /** A mark on a literal itself, or on what it stands in: `// language=HTML` or `@Language("HTML")`. */
 private val MARK = Regex("""language\s*=|@(?:\w+:)?(?:[\w.]+\.)?Language\b""")
 
@@ -30,7 +33,7 @@ private val TRIMS = setOf("trimIndent", "trimMargin")
 
 /**
  * Whether the call in [file] whose name starts at [nameStart] is of something else than Streamlord's: false where it does not
- * resolve, and for a function that overrides one of Streamlord's.
+ * resolve, for a function that overrides one of Streamlord's, and for the official SDK's `patchElements`.
  */
 fun KaSession.foreign(
     file: KtFile,
@@ -42,7 +45,9 @@ fun KaSession.foreign(
     val called = call.resolveToCall()?.successfulCallOrNull<KaCallableMemberCall<*, *>>()?.symbol ?: return false
     val declared = original(called) as? KaCallableSymbol ?: return false
     return (sequenceOf(declared) + declared.allOverriddenSymbols).all { symbol ->
-        packageOf(symbol)?.let { !"$it.".startsWith(STREAMLORD) } == true
+        packageOf(symbol)?.let {
+            !"$it.".startsWith(STREAMLORD) && !(name.text == "patchElements" && "$it.".startsWith(OFFICIAL_SDK))
+        } == true
     }
 }
 

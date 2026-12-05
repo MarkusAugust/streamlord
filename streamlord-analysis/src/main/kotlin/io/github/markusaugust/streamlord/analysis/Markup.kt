@@ -887,7 +887,8 @@ public class MarkupValidator(
             if (unclosed.name in OPTIONAL_END) continue
             issues += Issue(unclosed.start, unclosed.end, "<${unclosed.name}> is never closed.", Severity.ERROR, IssueCode.UNCLOSED)
         }
-        for (t in topLevelText) {
+        // Into a selector the client patches text as it patches elements.
+        for (t in if (opts.requireIds) topLevelText else emptyList()) {
             if (TEMPLATE_SYNTAX.containsMatchIn(html.substring(t.start, t.end))) continue
             issues +=
                 Issue(
