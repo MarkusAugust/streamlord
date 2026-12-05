@@ -11277,7 +11277,7 @@ unescaped-interpolation 49-51 warning: Mark $q with + in interpolate { }, or dec
 == corpus/kotlin-constants.json: a workspace const val reached through its object
 == corpus/kotlin-constants.json: a const val of the file in camel case, reached through its object
 == corpus/kotlin-constants.json: a val of an object that is not const is not the author's own
-unsafe-interpolation 131-145 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${Routes.save} could run: only a number or a boolean is safe there.
+unsafe-interpolation 131-145 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${Routes.save} could run: only a number or a boolean is safe there.
 == corpus/kotlin-constants.json: an enum entry is the author's own
 kotlin-interpolation 109-113 error: Kotlin interpolates $tab here; the browser will never see a signal. Write signal("tab"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}tab.
   fix "Make it a $$ literal, where $tab is a signal" 108-132 "$$\"$tab === '$${Tab.HOME}'\""
@@ -11285,7 +11285,7 @@ kotlin-interpolation 109-113 error: Kotlin interpolates $tab here; the browser w
   fix "Escape as \\$tab" 109-109 "\\"
 == corpus/kotlin-constants.json: an enum entry of Streamlord's is the author's own, as in HtmlDslTest
 == corpus/kotlin-constants.json: a property of a parameter in capitals is not a constant
-unsafe-interpolation 101-112 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${req.SAVE} could run: only a number or a boolean is safe there.
+unsafe-interpolation 101-112 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${req.SAVE} could run: only a number or a boolean is safe there.
 == corpus/kotlin-constants.json: a literal repeated a number of times is the author's own
 == corpus/kotlin-constants.json: a String repeated is not the author's own
 unsafe-interpolation 41-55 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-text as code or as a signal's path, so text in ${q.repeat(2)} could run: only a number or a boolean is safe there.
@@ -11953,15 +11953,15 @@ interpolate-template 334-355 warning: Mark ${l.joinToString("")} with +, or decl
 == corpus/kotlin-interpolate-block.json: an array a val holds, its mark written over, is not read joined
 == corpus/kotlin-interpolate-block.json: a mutable list a val holds, joined and handed to the placeholder form, is not read
 == corpus/kotlin-interpolate.json: a template in the format is filled before interpolate sees it
-interpolate-template 16-22 warning: Make $query a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 16-22 hint: Make $query a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
   fix "Make $query a %s placeholder, which interpolate escapes" 16-22 "%s"
     edit 27-27 ", query"
 == corpus/kotlin-interpolate.json: a template after a placeholder goes after its value
-interpolate-template 29-35 warning: Make $query a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 29-35 hint: Make $query a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
   fix "Make $query a %s placeholder, which interpolate escapes" 29-35 "%s"
     edit 43-43 ", query"
 == corpus/kotlin-interpolate.json: a template before a placeholder goes before its value
-interpolate-template 16-22 warning: Make $query a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 16-22 hint: Make $query a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
   fix "Make $query a %s placeholder, which interpolate escapes" 16-22 "%s"
     edit 32-32 "query, "
 == corpus/kotlin-interpolate.json: a braced template
@@ -11969,19 +11969,19 @@ interpolate-template 16-35 warning: Make ${user.name.trim()} a %s placeholder an
   fix "Make ${user.name.trim()} a %s placeholder, which interpolate escapes" 16-35 "%s"
     edit 40-40 ", user.name.trim()"
 == corpus/kotlin-interpolate.json: a template in a trimmed raw format
-interpolate-template 28-30 warning: Make $q a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 28-30 hint: Make $q a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
   fix "Make $q a %s placeholder, which interpolate escapes" 28-30 "%s" (not preferred)
     edit 55-55 ", q"
 == corpus/kotlin-interpolate.json: a template after a per cent sign cannot become a placeholder
-interpolate-template 19-21 warning: Make $x a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 19-21 hint: Make $x a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
 == corpus/kotlin-interpolate.json: a template in a format given by name is made a placeholder, its value after the format
-interpolate-template 25-27 warning: Make $q a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 25-27 hint: Make $q a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
   fix "Make $q a %s placeholder, which interpolate escapes" 25-27 "%s"
     edit 32-32 ", q"
 == corpus/kotlin-interpolate.json: a template where interpolate would refuse a String has no fix
-interpolate-template 28-40 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Kotlin fills in ${user.name} before interpolate reads the markup, and it lands in data-text, which Datastar reads as code or as a signal's path.
+interpolate-template 28-40 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Kotlin fills in ${user.name} before interpolate reads the markup, and it lands in data-text, which Datastar reads as code or as a signal's path.
 == corpus/kotlin-interpolate.json: a value joined to the format with + is filled before interpolate sees it
-interpolate-template 20-21 warning: Make the value `q` a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 20-21 hint: Make the value `q` a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
 == corpus/kotlin-interpolate.json: a signal Kotlin fills in a Datastar expression of the format is the trap
 kotlin-interpolation 28-34 warning: If you mean the signal $count, write ${'$'}count or make the literal $$"""...""" (Kotlin 2.2+). Kotlin writes its own count here, where only a number or a boolean is safe: put text in an attribute such as data-label.
   fix "Make it a $$ literal, where $count is a signal" 12-42 "$$\"<p data-text=\\\"$count\\\"></p>\""
@@ -12383,7 +12383,7 @@ unescaped-interpolation 26-40 warning: Mark ${name.trim()} with + in interpolate
   fix "Mark the values with + in interpolate { }, which escapes the values" 22-45 "interpolate { \"<p>${+name.trim()}</p>\" }.text" (not preferred)
     edit 0-0 "import io.github.markusaugust.streamlord.core.domain.interpolate\n\n"
 == corpus/kotlin-review.json: the placeholder fix for a value that may be null says what interpolate writes for null
-interpolate-template 37-50 warning: Make ${user?.name} a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped. Where ${user?.name} is null, interpolate writes nothing, and Kotlin writes null.
+interpolate-template 37-50 hint: Make ${user?.name} a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped. Where ${user?.name} is null, interpolate writes nothing, and Kotlin writes null.
   fix "Make ${user?.name} a %s placeholder, which interpolate escapes" 37-50 "%s" (not preferred)
     edit 55-55 ", user?.name"
 == corpus/kotlin-review.json: no %s placeholder fix for a call that may give markup
@@ -13576,7 +13576,7 @@ script-close 19-27 warning: `</script` inside a script body. Streamlord escapes 
 mode-needs-selector 113-126 error: patchElements throws: Patch mode 'append' requires a selector.
   fix "Add selector = \"\"" 127-127 "selector = \"\", "
 == corpus/kotlin.json: a template inside a JavaScript string of the expression
-unsafe-interpolation 23-26 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in $id could run: only a number or a boolean is safe there.
+unsafe-interpolation 23-26 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in $id could run: only a number or a boolean is safe there.
 == corpus/kotlin.json: the kotlinx attributes form with an interpolated signal
 kotlin-interpolation 31-37 error: Kotlin interpolates $count here; the browser will never see a signal. Make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
   fix "Make it a $$ literal, where $count is a signal" 30-40 "$$\"$count++\""
@@ -13711,16 +13711,12 @@ kotlin-interpolation 31-33 error: Kotlin interpolates $x here; the browser will 
   fix "Escape as \\$x" 31-31 "\\"
 == corpus/kotlin.json: an html string with a signal and kotlin templates in it
 unescaped-interpolation 37-39 warning: Mark $t with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses $d in data-text.
-unescaped-interpolation 48-59 hint: Mark ${t.length} with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses $d in data-text.
 kotlin-interpolation 81-83 warning: If you mean the signal $d, write ${'$'}d or make the literal $$"""...""" (Kotlin 2.2+). Kotlin writes its own d here, where only a number or a boolean is safe: put text in an attribute such as data-label.
   fix "Make it a $$ literal, where $d is a signal" 30-95 "$$\"\"\"<h2>$$t $x $${t.length}</h2><span data-text=\"$d\"></span>\"\"\""
   fix "Escape as ${'$'}d" 81-82 "${'$'}"
 == corpus/kotlin.json: an html string made a $$ literal, keeping the kotlin templates kotlin
 unescaped-interpolation 39-42 warning: Mark $$t with + in interpolate { }, or declare it Html if it is markup. It is not escaped.
   fix "Mark the values with + in interpolate { }, which escapes the values" 30-94 "interpolate { $$\"\"\"<h2>$${+t} $x $${+t.length}</h2><span data-text=\"$d\"></span>\"\"\" }.text" (not preferred)
-    edit 0-0 "import io.github.markusaugust.streamlord.core.domain.interpolate\n\n"
-unescaped-interpolation 46-58 hint: Mark $${t.length} with + in interpolate { }, or declare it Html if it is markup. It is not escaped.
-  fix "Mark the values with + in interpolate { }, which escapes the values" 30-94 "interpolate { $$\"\"\"<h2>$${+t} $x $${+t.length}</h2><span data-text=\"$d\"></span>\"\"\" }.text"
     edit 0-0 "import io.github.markusaugust.streamlord.core.domain.interpolate\n\n"
 == corpus/kotlin.json: two interpolated signals
 kotlin-interpolation 13-15 error: Kotlin interpolates $a here; the browser will never see a signal. Write signal("a"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}a.
@@ -13858,7 +13854,7 @@ unknown-modifier 109-122 warning: Unknown modifier __debunce on data-on, which D
 unknown-attribute 256-270 warning: Unknown Datastar attribute data-onn. Did you mean data-on?
   fix "Change to data-on" 256-264 "data-on"
 == corpus/kotlin.json: a multi-dollar html string
-unsafe-interpolation 60-63 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-signals as code or as a signal's path, so text in $$n could run: only a number or a boolean is safe there.
+unsafe-interpolation 60-63 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-signals as code or as a signal's path, so text in $$n could run: only a number or a boolean is safe there.
 unknown-attribute 66-76 warning: Unknown Datastar attribute data-onn. Did you mean data-on?
   fix "Change to data-on" 66-74 "data-on"
 == corpus/kotlin.json: a syntax error in a multi-dollar html string
@@ -15843,7 +15839,6 @@ kotlin-interpolation 31-33 error: Kotlin interpolates $x here; the browser will 
   fix "Escape as \\$x" 31-31 "\\"
 == fixes.json: an html string with a signal and kotlin templates in it
 unescaped-interpolation 37-39 warning: Mark $t with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses $d in data-text.
-unescaped-interpolation 48-59 hint: Mark ${t.length} with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: interpolate refuses $d in data-text.
 kotlin-interpolation 81-83 warning: If you mean the signal $d, write ${'$'}d or make the literal $$"""...""" (Kotlin 2.2+). Kotlin writes its own d here, where only a number or a boolean is safe: put text in an attribute such as data-label.
   fix "Make it a $$ literal, where $d is a signal" 30-95 "$$\"\"\"<h2>$$t $x $${t.length}</h2><span data-text=\"$d\"></span>\"\"\""
   fix "Escape as ${'$'}d" 81-82 "${'$'}"
@@ -17716,7 +17711,7 @@ interpolate-placeholders 16-27 error: interpolate throws InterpolationMismatchEx
 == real/drawn/kotlin/interpolate-placeholders-3.kt
 interpolate-placeholders 0-11 error: interpolate throws InterpolationMismatchException here: the markup has 0 %s placeholders and 1 value is given. Write %% for a per cent sign that is not a placeholder.
 == real/drawn/kotlin/interpolate-template-1.kt
-interpolate-template 16-22 warning: Make $query a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 16-22 hint: Make $query a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
   fix "Make $query a %s placeholder, which interpolate escapes" 16-22 "%s"
     edit 27-27 ", query"
 == real/drawn/kotlin/interpolate-template-2.kt
@@ -18323,14 +18318,14 @@ unescaped-interpolation 1297-1299 warning: Mark $a with + in interpolate { }. It
 unsafe-interpolation 1357-1359 warning: Let your own code choose $v, never text from outside. It is a part of the tag itself, where escaping does not help.
 unescaped-interpolation 1368-1370 warning: Mark $a with + in interpolate { }. It is not escaped. No quick fix: interpolate refuses $v in the markup's structure.
 == real/kotlin/RewriteWidget.kt
-unescaped-interpolation 446-457 hint: Mark ${k.pageId} with + in interpolate { }. It is not escaped.
+unescaped-interpolation 446-457 warning: Mark ${k.pageId} with + in interpolate { }. It is not escaped.
   fix "Mark the values with + in interpolate { }, which escapes the values" 429-693 "interpolate { \"\"\"\n    <div id=\"${+k.pageId}\" data-theme=\"light\" data-ui-boundary=\"\">\n        <style>${pageStyle.orEmpty()}</style>\n        <div id=\"${+k.sectionId}\">\n            ${+mainHtml}\n        </div>\n        <div id=\"${+k.streamId}\" hidden></div>\n    </div>\n    \"\"\".trimIndent() }.text" (not preferred)
 unsafe-interpolation 514-536 warning: Write the CSS into the markup, or choose between classes. The browser reads a <style> as CSS, so escaping ${pageStyle.orEmpty()} does not help, and interpolate lets in a Trusted alone.
-unescaped-interpolation 562-576 hint: Mark ${k.sectionId} with + in interpolate { }. It is not escaped.
+unescaped-interpolation 562-576 warning: Mark ${k.sectionId} with + in interpolate { }. It is not escaped.
   fix "Mark the values with + in interpolate { }, which escapes the values" 429-693 "interpolate { \"\"\"\n    <div id=\"${+k.pageId}\" data-theme=\"light\" data-ui-boundary=\"\">\n        <style>${pageStyle.orEmpty()}</style>\n        <div id=\"${+k.sectionId}\">\n            ${+mainHtml}\n        </div>\n        <div id=\"${+k.streamId}\" hidden></div>\n    </div>\n    \"\"\".trimIndent() }.text" (not preferred)
 unescaped-interpolation 591-600 warning: Mark $mainHtml with + in interpolate { }, or declare it Html if it is markup. It is not escaped.
   fix "Mark the values with + in interpolate { }, which escapes the values" 429-693 "interpolate { \"\"\"\n    <div id=\"${+k.pageId}\" data-theme=\"light\" data-ui-boundary=\"\">\n        <style>${pageStyle.orEmpty()}</style>\n        <div id=\"${+k.sectionId}\">\n            ${+mainHtml}\n        </div>\n        <div id=\"${+k.streamId}\" hidden></div>\n    </div>\n    \"\"\".trimIndent() }.text" (not preferred)
-unescaped-interpolation 633-646 hint: Mark ${k.streamId} with + in interpolate { }. It is not escaped.
+unescaped-interpolation 633-646 warning: Mark ${k.streamId} with + in interpolate { }. It is not escaped.
   fix "Mark the values with + in interpolate { }, which escapes the values" 429-693 "interpolate { \"\"\"\n    <div id=\"${+k.pageId}\" data-theme=\"light\" data-ui-boundary=\"\">\n        <style>${pageStyle.orEmpty()}</style>\n        <div id=\"${+k.sectionId}\">\n            ${+mainHtml}\n        </div>\n        <div id=\"${+k.streamId}\" hidden></div>\n    </div>\n    \"\"\".trimIndent() }.text" (not preferred)
 == real/kotlin/SpringRoutes.kt
 == real/kotlin/SseRefusals.kt

@@ -339,6 +339,8 @@ internal class Editor(
     val answer: (part: String) -> ValueAnswer?,
     /** The same editor for what is written elsewhere in the file, a `val`'s value or a function's result. */
     val elsewhere: (from: Int, to: Int) -> Editor,
+    /** Whether a host with types answers: what the text alone reads must then never stand in for it. */
+    val typed: Boolean = false,
 ) {
     /**
      * The same editor, of which no more is taken than the language a value is marked with, and that of an Html or a Trusted
@@ -354,6 +356,7 @@ internal class Editor(
                 }
             },
             { from, to -> elsewhere(from, to).marksOnly() },
+            typed,
         )
 }
 
@@ -543,7 +546,9 @@ internal fun valueKind(
         )
     }
     val told = editor?.fact(t)
-    if (told.isConstant() || oneOfOwnWords(src, t, at, editor)) return ValueFact.CONSTANT
+    // What the text alone reads of a declaration stands in for no host's answer.
+    val alone = editor?.typed != true && !sdk.typed
+    if (told.isConstant() || oneOfOwnWords(src, t, at, editor) || (alone && elementOfOwn(src, t, at))) return ValueFact.CONSTANT
     // A name the editor resolved is what it says, whatever the file or the workspace declares by that name.
     // Left of `?:` a number that may be null is one, which the declaration says and the fact alone does not.
     if (told != null && PROPERTY_CHAIN.matchEntire(t) != null && !(nonNull && told == ValueFact.NULLABLE)) {
@@ -570,6 +575,7 @@ internal fun valueKind(
     callKind(src, t, at, constants, sdk, editor, ::kindOn)?.let { return it }
     if (qualifiedConstant(src, t, at, constants) || enumPropertyShown(src, t, at)) return ValueFact.CONSTANT
     shapeKind(src, t, at, constants, sdk, editor)?.let { return it }
+    if (alone) memberKind(src, t, at, sdk)?.let { return it }
     if (KOTLIN_NAME.matchEntire(t) == null) return null
     if (constantAt(src, t, at, constants)) return ValueFact.CONSTANT
     return declaredKind(src, t, at, nonNull, sdk.core)
@@ -1231,6 +1237,61 @@ private fun shapeKind(
         }
     }
 }
+
+/**
+ * `t.id` and `xs.size`, where the file declares what `t` or `xs` is: the type of a property of a class the file declares, or the
+ * size of a collection, an array or a String. A String property set to a literal without a template is left to that literal. Null for anything
+ * the file does not show.
+ */
+private fun memberKind(
+    src: String,
+    t: String,
+    at: Int,
+    sdk: FileModules,
+): ValueFact? {
+    val m = MEMBER_READ.matchEntire(t) ?: return null
+    val (owner, member) = m.destructured
+    val type = declarationOf(src, owner, at)?.type?.filterNot { it.isWhitespace() } ?: return null
+    if (type.endsWith("?")) return null
+    val bare = type.substringBefore('<')
+    val facts = fileFacts(src)
+    // A class of the file's own is what the name means, the one Kotlin's library has by that name only where the file has none.
+    val own = facts.classes[bare]
+    if (own == null && member in SIZES && SIZED_NAME.matchEntire(bare) != null) return ValueFact.NUMBER
+    if (own == null || KOTLIN_NAME.matchEntire(bare) == null) return null
+    // Only a class at the top level of the file, and one the file imports none of by that name.
+    val opens = if (own.ctor >= 0) own.ctor else own.body
+    // The block around what opens it, not the class's own body.
+    if (opens <= 0 || facts.blockAround(opens - 1) != null || importsName(src, bare)) return null
+    val property = facts.property(bare, member)?.takeUnless { it.overridable || it.mutable } ?: return null
+    val fact = property.type?.let { declaredFact(it, nonNull = false, core = sdk.core) } ?: return null
+    // A String set to a literal without a template is read by that literal, as the other readers read it: the author's own words.
+    val set =
+        property.setTo
+            ?.let { valueText(src, it) }
+            ?.text
+            ?.trim()
+    return fact.takeUnless { it.isString() && set != null && plainString(set) }
+}
+
+private val MEMBER_READ = regex("""([\p{L}_][\p{L}\p{Nd}_]*)\s*\.\s*([\p{L}_][\p{L}\p{Nd}_]*)""")
+private val SIZES = setOf("size", "length", "lastIndex")
+
+/** Whether [src] imports something by the simple name [name], which a class of the file of that name would not be. */
+private fun importsName(
+    src: String,
+    name: String,
+): Boolean =
+    fileFacts(src).importLines.any {
+        val line = src.substring(it.start, it.end).substringBefore("//").trim()
+        line.endsWith(".$name") || line.endsWith(" as $name")
+    }
+
+/** A collection, an array or a String of Kotlin's or Java's, bare or by its package: what `size` and `length` are numbers of. */
+private val SIZED_NAME =
+    regex(
+        """(?:kotlin\.(?:collections\.)?|java\.util\.|java\.lang\.)?(?:List|MutableList|ArrayList|Set|MutableSet|HashSet|Map|MutableMap|HashMap|Collection|Array|String|CharSequence)""",
+    )
 
 /**
  * Whether the shape of [value] says it is a number or a boolean, whatever its type: arithmetic, a

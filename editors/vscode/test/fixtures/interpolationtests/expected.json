@@ -112,7 +112,7 @@
     "start": 3503,
     "end": 3509,
     "code": "unsafe-interpolation",
-    "severity": "warning",
+    "severity": "hint",
     "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on:click as code or as a signal's path, so text in $error could run: only a number or a boolean is safe there."
    },
    {
@@ -366,7 +366,7 @@
     "start": 4428,
     "end": 4434,
     "code": "unsafe-interpolation",
-    "severity": "warning",
+    "severity": "hint",
     "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on:click as code or as a signal's path, so text in $error could run: only a number or a boolean is safe there."
    },
    {
@@ -584,7 +584,7 @@
     "start": 3182,
     "end": 3188,
     "code": "unsafe-interpolation",
-    "severity": "warning",
+    "severity": "hint",
     "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on:click as code or as a signal's path, so text in $error could run: only a number or a boolean is safe there."
    },
    {
@@ -1995,7 +1995,7 @@
     "start": 1173,
     "end": 1190,
     "code": "interpolate-template",
-    "severity": "warning",
+    "severity": "hint",
     "message": "Make ${applicant.name} a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped."
    },
    {

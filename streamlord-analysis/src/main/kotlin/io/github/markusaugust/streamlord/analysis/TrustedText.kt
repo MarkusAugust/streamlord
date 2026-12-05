@@ -316,13 +316,16 @@ private fun partsOf(text: String): List<String> {
 }
 
 /** Whether [text] is an element of a list or a map the file makes of literals alone, indexed or given to a lambda or a loop. */
-private fun elementOfOwn(
+internal fun elementOfOwn(
     src: String,
     text: String,
     at: Int,
 ): Boolean {
     val lookup = MAP_LOOKUP.matchEntire(text)?.groupValues?.get(1)
-    val name = lookup ?: declarationOf(src, text, at)?.elementOf ?: return false
+    val declared = if (lookup == null) declarationOf(src, text, at) else null
+    // An `it` is the element only in the lambda that was handed it: an inner lambda's own `it` the scan does not declare.
+    if (text == "it" && declared != null && fileFacts(src).blockAround(at)?.first != declared.start) return false
+    val name = lookup ?: declared?.elementOf ?: return false
     // One that can be changed may hold what is put into it.
     val made = setBy(src, name, at)?.text?.takeIf { FIXED_COLLECTION.containsMatchIn(it) } ?: return false
     val elements = collectionElements(made.replaceFirst("mapOf", "listOf"))
@@ -533,3 +536,36 @@ internal fun dropTrusted(
     to: Int,
     text: String,
 ): Fix = Fix("Drop Trusted around $value", from, to, text, importRemoval(src, DOMAIN, "Trusted", from until to), preferred = false)
+
+/**
+ * Whether the value of [ip], of a type the text cannot tell, may be a hint rather than a warning: a plain name or a chain of
+ * properties, `ticket.id`, which Trusted's reading does not show to be a String the source names. A call or an operator is
+ * warned of as it was.
+ */
+internal fun Analyzer.mayHint(
+    src: String,
+    opts: Reading,
+    ip: Interpolation,
+): Boolean {
+    val text = ip.text.trim()
+    return !opts.typed && unknownChain(src, opts, text, codeSpan(src, ip, text)?.first ?: ip.start, 0)
+}
+
+/**
+ * Whether [text], written at [at], is a name or a chain of properties whose type the text cannot tell: not a String Trusted's
+ * reading shows, nor a `var`, nor one set to anything but such a chain itself.
+ */
+private fun Analyzer.unknownChain(
+    src: String,
+    opts: Reading,
+    text: String,
+    at: Int,
+    links: Int,
+): Boolean {
+    if (PROPERTY_CHAIN.matchEntire(text) == null || text.endsWith("!!") || links >= VALUE_DEPTH) return false
+    if (trustedText(src, opts, text, at, 0) == TrustedText.OUTSIDE) return false
+    val root = declarationOf(src, text.substringBefore('.').trim(), at) ?: return true
+    if (root.mutable) return false
+    val set = root.setTo?.let { valueText(src, it) } ?: return root.value == null
+    return unknownChain(src, opts, set.text.trim(), set.start, links + 1)
+}

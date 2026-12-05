@@ -31,6 +31,13 @@ internal class Reading(
     val constants: Set<String> get() = source.constants
 
     /**
+     * Whether a host with types answers the values: without one the text alone reads them, and an unknown type is a hint. The
+     * reading that gathers the questions is a host's too, so it takes the branches the reading with answers takes. While IntelliJ
+     * indexes a host is there with no answers yet, and an unknown type is then a warning.
+     */
+    val typed: Boolean get() = source.valueAnswer != null || asked != null
+
+    /**
      * What the editor knows of the value at [start] to [end]. Of one handed to `interpolate(...)`, an [argument], only that
      * its class is somebody else's is taken, and by [Editor.marksOnly] its mark: the rest is read from the text. Asked
      * whatever the answers to the others are, so a reading with no answers notes every value one with answers asks about.
@@ -121,6 +128,7 @@ internal class Reading(
             { part -> agreed(part) { from, to -> fact(from, to) } },
             { part -> agreed(part) { from, to -> answer(from, to) } },
             { from, to -> parts(from, to) },
+            typed,
         )
     }
 }
@@ -1355,7 +1363,7 @@ public class Analyzer(
                     )
                 continue
             }
-            out += datastarIssue(ip, attribute)
+            out += datastarIssue(ip, attribute, fact != null || !mayHint(src, opts, ip))
         }
         return out
     }
@@ -1727,7 +1735,7 @@ public class Analyzer(
             val fact = factOf(s, src, opts, ip).plain()
             // Kotlin writes the digits of an unsigned number; it is interpolate that would refuse it.
             if (fact.writesItself()) continue
-            out += datastarIssue(ip, attribute)
+            out += datastarIssue(ip, attribute, fact != null || !mayHint(src, opts, ip))
         }
         return out
     }

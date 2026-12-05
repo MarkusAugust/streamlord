@@ -288,8 +288,6 @@ class ValueJudgementTest {
             listOf(
                 "n.dec()",
                 "n.inc()",
-                "xs.size",
-                "s.length",
                 "xs.count()",
                 "xs.count { it.isEmpty() }",
                 "x * 7 % 13",
@@ -310,8 +308,9 @@ class ValueJudgementTest {
             assertTrue(titles.any { it.startsWith("Mark the values with +") }, "$value: $titles")
             assertTrue(titles.none { it.endsWith(" as markup") }, "$value: $titles")
         }
-        // A comparison or a test is a Boolean whatever it compares, and arithmetic of numbers the text shows is a number.
-        for (value in listOf("a == b", "a < b", "s in xs", "n * 7 % 13", "a - b", "n.toInt() / 2")) {
+        // A comparison or a test is a Boolean whatever it compares, arithmetic of numbers the text shows is a number, and so is the
+        // size of a collection or a String the file declares.
+        for (value in listOf("a == b", "a < b", "s in xs", "n * 7 % 13", "a - b", "n.toInt() / 2", "xs.size", "s.length")) {
             assertEquals(emptyList(), analyzer.analyzeKotlin("fun f($declared) = \"<td>\${$value}</td>\""), value)
         }
         // A generic call is no comparison, and a call of the author's may still give markup.

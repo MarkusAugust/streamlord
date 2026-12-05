@@ -599,7 +599,7 @@
         "${p.html} warning"
       ],
       "unanswered": [
-        "${p.html} hint"
+        "${p.html} warning"
       ]
     },
     {
