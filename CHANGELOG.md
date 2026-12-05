@@ -46,7 +46,7 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis
 
-- By text alone, in VS Code and `checkProject`, a value is what the file shows it to be: a property of a
+- By text alone, in VS Code and `checkProject` in a test, a value is what the file shows it to be: a property of a
   class the file declares, `t.id` of `class T(val id: Long)`, the size of a list or a String, and an element
   of a list of your own words in the file. They were warned of.
 - By text alone, a value of a type the file does not show is a hint, not a warning, also unmarked in

@@ -74,4 +74,16 @@ class TextProvesTest {
         val found = Analyzer().analyzeKotlin(Source(src, SourceLanguage.KOTLIN, modules = Modules.FROM_IMPORTS, valueAnswer = typed))
         assertEquals(listOf(Severity.WARNING, Severity.WARNING), found.map { it.severity }, found.map { it.message }.toString())
     }
+
+    @Test
+    fun `the questions gathered without answers are all a host is asked`() {
+        val body =
+            "private val pages = listOf(\"a\", \"b\")\n" +
+                "fun f(q: String) = \"<ul>\${pages.joinToString(\"\") { \"<li>\$it</li>\" }}</ul>\"\n"
+        val source = Source(ours + body, SourceLanguage.KOTLIN, modules = Modules.FROM_IMPORTS)
+        val gathered = Analyzer().valueQuestions(source).map { it.start to it.end }.toSet()
+        val asked = HashSet<Pair<Int, Int>>()
+        Analyzer().analyzeKotlin(source.copy(valueAnswer = { start, end -> null.also { asked += start to end } }))
+        assertEquals(emptySet(), asked - gathered)
+    }
 }

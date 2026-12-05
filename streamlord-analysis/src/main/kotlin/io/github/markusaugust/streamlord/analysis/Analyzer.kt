@@ -30,8 +30,12 @@ internal class Reading(
     val prefixSetting: String get() = source.prefixSetting
     val constants: Set<String> get() = source.constants
 
-    /** Whether a host with types answers the values: without one the text alone reads them, and an unknown type is a hint. */
-    val typed: Boolean get() = source.valueAnswer != null
+    /**
+     * Whether a host with types answers the values: without one the text alone reads them, and an unknown type is a hint. The
+     * reading that gathers the questions is a host's too, so it takes the branches the reading with answers takes. While IntelliJ
+     * indexes a host is there with no answers yet, and an unknown type is then a warning.
+     */
+    val typed: Boolean get() = source.valueAnswer != null || asked != null
 
     /**
      * What the editor knows of the value at [start] to [end]. Of one handed to `interpolate(...)`, an [argument], only that
