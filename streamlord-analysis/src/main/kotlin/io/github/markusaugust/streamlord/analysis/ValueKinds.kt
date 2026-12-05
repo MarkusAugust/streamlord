@@ -1240,8 +1240,8 @@ private fun shapeKind(
 
 /**
  * `t.id` and `xs.size`, where the file declares what `t` or `xs` is: the type of a property of a class the file declares, or the
- * size of a collection, an array or a String. A String a property is set to is left to what it is set to. Null for anything the
- * file does not show.
+ * size of a collection, an array or a String. A String property set to a literal is left to that literal. Null for anything
+ * the file does not show.
  */
 private fun memberKind(
     src: String,
@@ -1263,9 +1263,14 @@ private fun memberKind(
     val opens = if (own.ctor >= 0) own.ctor else own.body
     if (opens < 0 || facts.blockAround(opens) != null || importsName(src, bare)) return null
     val property = facts.property(bare, member)?.takeUnless { it.overridable || it.mutable } ?: return null
-    // One set to a value is read by that value, as the other readers read it.
     val fact = property.type?.let { declaredFact(it, nonNull = false, core = sdk.core) } ?: return null
-    return fact.takeUnless { property.value != null && it.isString() }
+    // A String set to a literal is read by that literal, as the other readers read it: the author's own words.
+    val set =
+        property.setTo
+            ?.let { valueText(src, it) }
+            ?.text
+            ?.trim()
+    return fact.takeUnless { it.isString() && set != null && (plainString(set) || stringLiteral(set) != null) }
 }
 
 private val MEMBER_READ = regex("""([\p{L}_][\p{L}\p{Nd}_]*)\s*\.\s*([\p{L}_][\p{L}\p{Nd}_]*)""")

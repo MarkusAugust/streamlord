@@ -977,7 +977,7 @@
       "unanswered": [
         "Trusted(q) warning",
         "${u} hint",
-        "${w} hint",
+        "${w} warning",
         "${maybe} warning",
         "${names.joinToString(\"\")} hint"
       ]

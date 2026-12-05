@@ -548,6 +548,24 @@ internal fun Analyzer.mayHint(
     ip: Interpolation,
 ): Boolean {
     val text = ip.text.trim()
-    if (opts.typed || PROPERTY_CHAIN.matchEntire(text) == null || text.endsWith("!!")) return false
-    return trustedText(src, opts, text, codeSpan(src, ip, text)?.first ?: ip.start, 0) != TrustedText.OUTSIDE
+    return !opts.typed && unknownChain(src, opts, text, codeSpan(src, ip, text)?.first ?: ip.start, 0)
+}
+
+/**
+ * Whether [text], written at [at], is a name or a chain of properties whose type the text cannot tell: not a String Trusted's
+ * reading shows, nor a `var`, nor one set to anything but such a chain itself.
+ */
+private fun Analyzer.unknownChain(
+    src: String,
+    opts: Reading,
+    text: String,
+    at: Int,
+    links: Int,
+): Boolean {
+    if (PROPERTY_CHAIN.matchEntire(text) == null || text.endsWith("!!") || links >= VALUE_DEPTH) return false
+    if (trustedText(src, opts, text, at, 0) == TrustedText.OUTSIDE) return false
+    val root = declarationOf(src, text.substringBefore('.').trim(), at) ?: return true
+    if (root.mutable) return false
+    val set = root.setTo?.let { valueText(src, it) } ?: return root.value == null
+    return unknownChain(src, opts, set.text.trim(), set.start, links + 1)
 }

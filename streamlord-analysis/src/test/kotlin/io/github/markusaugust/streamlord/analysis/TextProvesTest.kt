@@ -131,4 +131,15 @@ class TextProvesTest {
         val qualified = "fun c(xs: com.acme.List<String>) = \"\"\"<p data-on:click=\"go('\${xs.size}')\">x</p>\"\"\"\n"
         assertEquals(1, severities(qualified).size, "qualified")
     }
+
+    @Test
+    fun `a name or a property the file shows is a String stays a warning`() {
+        val shown =
+            listOf(
+                "class R(val q: String) { val name: String = q.trim() }\nfun f(r: R) = \"\"\"<p data-on:click=\"go('\${r.name}')\">x</p>\"\"\"\n",
+                "fun f(xs: List<String>): String {\n    val s = xs.first()\n    return \"\"\"<p data-on:click=\"go('\${s}')\">x</p>\"\"\"\n}\n",
+                "fun f(q: String): String {\n    var m = \"\"\n    m = q\n    return \"\"\"<p data-on:click=\"go('\${m}')\">x</p>\"\"\"\n}\n",
+            )
+        for (body in shown) assertEquals(1, severities(body).count { it.startsWith("warning") }, body)
+    }
 }

@@ -704,7 +704,7 @@
     "start": 2124,
     "end": 2130,
     "code": "unsafe-interpolation",
-    "severity": "hint",
+    "severity": "warning",
     "message": "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-init as code or as a signal's path, so text in $query could run: only a number or a boolean is safe there."
    }
   ],
