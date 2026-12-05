@@ -1,0 +1,61 @@
+package io.github.markusaugust.streamlord.analysis
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** By text alone a value is what the file shows it to be, and one of a type the file does not show is a hint, never a warning. */
+class TextProvesTest {
+    private val ours = "import io.github.markusaugust.streamlord.core.domain.*\nclass T(val id: Long, val name: String)\n"
+
+    private fun told(body: String): List<String> {
+        val src = ours + body
+        return Analyzer().analyzeKotlin(Source(src, SourceLanguage.KOTLIN, modules = Modules.FROM_IMPORTS)).map {
+            "${it.code.id} ${it.severity.name.lowercase()} ${src.substring(it.start, it.end)}"
+        }
+    }
+
+    @Test
+    fun `a value of a type the file declares is what that type is`() {
+        assertEquals(emptyList(), told("fun a(xs: List<String>, s: String): Html = interpolate { \"<p>\${xs.size} \${s.length}</p>\" }\n"))
+        assertEquals(emptyList(), told("fun b(t: T): Html = interpolate { \"<p id=\\\"r-\${t.id}\\\">x</p>\" }\n"))
+        val tabs = "private val tabs = listOf(\"a\", \"b\")\n"
+        assertEquals(
+            emptyList(),
+            told(tabs + "fun h() = \"<nav>\${tabs.joinToString(\"\") { \"<a href=\\\"#\${it.lowercase()}\\\">\$it</a>\" }}</nav>\"\n"),
+        )
+        assertEquals(emptyList(), told("fun c(t: T) = \"\"\"<button data-on:click=\"@delete('/x/\${t.id}')\">x</button>\"\"\"\n"))
+    }
+
+    @Test
+    fun `a String the file shows is warned of as before`() {
+        assertEquals(
+            listOf("interpolate-template warning \${t.name}"),
+            told("fun d(t: T): Html = interpolate { \"<p>\${t.name}</p>\" }\n"),
+        )
+        assertEquals(
+            listOf("unsafe-interpolation warning \${t.name}"),
+            told("fun e(t: T) = \"\"\"<button data-on:click=\"@get('/x/\${t.name}')\">x</button>\"\"\"\n"),
+        )
+    }
+
+    @Test
+    fun `a value of a type the file does not show is a hint`() {
+        assertEquals(
+            listOf("interpolate-template hint \${o.id}"),
+            told("fun f(o: Other): Html = interpolate { \"<p id=\\\"r-\${o.id}\\\">x</p>\" }\n"),
+        )
+        assertEquals(
+            listOf("unsafe-interpolation hint \${o.id}"),
+            told("fun g(o: Other) = \"\"\"<button data-on:click=\"@delete('/x/\${o.id}')\">x</button>\"\"\"\n"),
+        )
+    }
+
+    @Test
+    fun `an element of a list that holds anything but words is not the author's own`() {
+        val tabs = "private val tabs = listOf(\"a\", \"<b>\")\n"
+        assertEquals(
+            listOf("unescaped-interpolation hint \$it"),
+            told(tabs + "fun h() = \"<nav>\${tabs.joinToString(\"\") { \"<i>\$it</i>\" }}</nav>\"\n"),
+        )
+    }
+}

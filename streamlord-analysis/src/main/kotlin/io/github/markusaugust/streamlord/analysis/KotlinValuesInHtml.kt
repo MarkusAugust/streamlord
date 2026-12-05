@@ -988,7 +988,9 @@ private fun Analyzer.judgeInterpolated(
             issues += Issue(ip.start, ip.end, heldMessage, severity, IssueCode.UNSAFE_INTERPOLATION, fixes)
             continue
         }
-        issues += Issue(ip.start, ip.end, message, Severity.WARNING, IssueCode.INTERPOLATE_TEMPLATE, fixes)
+        // A value of a type the source does not show is a hint, as an unescaped one is.
+        val severity = if (fact == null) Severity.HINT else Severity.WARNING
+        issues += Issue(ip.start, ip.end, message, severity, IssueCode.INTERPOLATE_TEMPLATE, fixes)
     }
     for ((k, d) in at.withIndex()) {
         val landing = landings[format.interpolations.size + k]
@@ -2495,7 +2497,7 @@ internal fun Analyzer.judgeValues(
                     when {
                         trap != null -> trap
                         factSays == Verdict.DIGITS -> unsigned(attribute)
-                        factSays == Verdict.UNSAFE -> datastarIssue(ip, attribute)
+                        factSays == Verdict.UNSAFE -> datastarIssue(ip, attribute, fact != null)
                         else -> null
                     }
                 }
@@ -2845,13 +2847,15 @@ private fun Analyzer.unescapedMessage(
 internal fun Analyzer.datastarIssue(
     ip: Interpolation,
     attribute: String,
+    // Whether the value's type is known: one the source does not show is a hint, as everywhere a value's type decides.
+    known: Boolean,
 ): Issue =
     Issue(
         ip.start,
         ip.end,
         "${datastarAdvice(attribute)} Datastar reads $attribute as code or as a signal's path, so text in ${valueShown(ip)} could run: " +
             "only a number or a boolean is safe there.",
-        Severity.WARNING,
+        if (known) Severity.WARNING else Severity.HINT,
         IssueCode.UNSAFE_INTERPOLATION,
     )
 

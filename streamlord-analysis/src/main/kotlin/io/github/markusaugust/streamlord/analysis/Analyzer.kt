@@ -1355,7 +1355,7 @@ public class Analyzer(
                     )
                 continue
             }
-            out += datastarIssue(ip, attribute)
+            out += datastarIssue(ip, attribute, fact != null)
         }
         return out
     }
@@ -1727,7 +1727,7 @@ public class Analyzer(
             val fact = factOf(s, src, opts, ip).plain()
             // Kotlin writes the digits of an unsigned number; it is interpolate that would refuse it.
             if (fact.writesItself()) continue
-            out += datastarIssue(ip, attribute)
+            out += datastarIssue(ip, attribute, fact != null)
         }
         return out
     }

@@ -316,7 +316,7 @@ private fun partsOf(text: String): List<String> {
 }
 
 /** Whether [text] is an element of a list or a map the file makes of literals alone, indexed or given to a lambda or a loop. */
-private fun elementOfOwn(
+internal fun elementOfOwn(
     src: String,
     text: String,
     at: Int,

@@ -543,7 +543,7 @@ internal fun valueKind(
         )
     }
     val told = editor?.fact(t)
-    if (told.isConstant() || oneOfOwnWords(src, t, at, editor)) return ValueFact.CONSTANT
+    if (told.isConstant() || oneOfOwnWords(src, t, at, editor) || (told == null && elementOfOwn(src, t, at))) return ValueFact.CONSTANT
     // A name the editor resolved is what it says, whatever the file or the workspace declares by that name.
     // Left of `?:` a number that may be null is one, which the declaration says and the fact alone does not.
     if (told != null && PROPERTY_CHAIN.matchEntire(t) != null && !(nonNull && told == ValueFact.NULLABLE)) {
@@ -570,6 +570,7 @@ internal fun valueKind(
     callKind(src, t, at, constants, sdk, editor, ::kindOn)?.let { return it }
     if (qualifiedConstant(src, t, at, constants) || enumPropertyShown(src, t, at)) return ValueFact.CONSTANT
     shapeKind(src, t, at, constants, sdk, editor)?.let { return it }
+    memberKind(src, t, at, sdk)?.let { return it }
     if (KOTLIN_NAME.matchEntire(t) == null) return null
     if (constantAt(src, t, at, constants)) return ValueFact.CONSTANT
     return declaredKind(src, t, at, nonNull, sdk.core)
@@ -1231,6 +1232,49 @@ private fun shapeKind(
         }
     }
 }
+
+/**
+ * `t.id` and `xs.size`, where the file declares what `t` or `xs` is: the type of a property of a class the file declares, or the
+ * size of a collection, an array or a String. A String a property is set to is left to what it is set to. Null for anything the
+ * file does not show.
+ */
+private fun memberKind(
+    src: String,
+    t: String,
+    at: Int,
+    sdk: FileModules,
+): ValueFact? {
+    val m = MEMBER_READ.matchEntire(t) ?: return null
+    val (owner, member) = m.destructured
+    val type = declarationOf(src, owner, at)?.type?.filterNot { it.isWhitespace() } ?: return null
+    if (type.endsWith("?")) return null
+    val bare = type.substringBefore('<')
+    if (member in SIZES && bare.substringAfterLast('.') in SIZED) return ValueFact.NUMBER
+    if (KOTLIN_NAME.matchEntire(bare) == null) return null
+    val property = fileFacts(src).property(bare, member)?.takeUnless { it.overridable || it.mutable } ?: return null
+    // One set to a value is read by that value, as the other readers read it.
+    val fact = property.type?.let { declaredFact(it, nonNull = false, core = sdk.core) } ?: return null
+    return fact.takeUnless { property.value != null && it.isString() }
+}
+
+private val MEMBER_READ = regex("""([\p{L}_][\p{L}\p{Nd}_]*)\s*\.\s*([\p{L}_][\p{L}\p{Nd}_]*)""")
+private val SIZES = setOf("size", "length", "lastIndex")
+private val SIZED =
+    setOf(
+        "List",
+        "MutableList",
+        "ArrayList",
+        "Set",
+        "MutableSet",
+        "HashSet",
+        "Map",
+        "MutableMap",
+        "HashMap",
+        "Collection",
+        "Array",
+        "String",
+        "CharSequence",
+    )
 
 /**
  * Whether the shape of [value] says it is a number or a boolean, whatever its type: arithmetic, a

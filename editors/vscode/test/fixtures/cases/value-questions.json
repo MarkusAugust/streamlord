@@ -599,7 +599,7 @@
         "${p.html} warning"
       ],
       "unanswered": [
-        "${p.html} hint"
+        "${p.html} warning"
       ]
     },
     {
@@ -977,7 +977,7 @@
       "unanswered": [
         "Trusted(q) warning",
         "${u} hint",
-        "${w} warning",
+        "${w} hint",
         "${maybe} warning",
         "${names.joinToString(\"\")} hint"
       ]

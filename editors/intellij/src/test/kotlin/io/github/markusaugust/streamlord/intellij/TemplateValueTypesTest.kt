@@ -45,6 +45,11 @@ class TemplateValueTypesTest : StreamlordTestCase() {
             ("\${applicant.email}" to "unescaped-interpolation") to "warning",
             ("applicant.name" to "unescaped-interpolation") to "warning",
             ("\${buttonAttributes()}" to "unsafe-interpolation") to "warning",
+            // A String the text cannot type, a hint there, in a Datastar attribute and unmarked in interpolate.
+            ("\$error" to "unsafe-interpolation") to "warning",
+            ("\$query" to "unsafe-interpolation") to "warning",
+            ("\${applicant.name}" to "interpolate-template") to "warning",
+            ("\${applicant.errors.joinToString(\", \")}" to "interpolate-template") to "warning",
         )
 
     override fun setUp() {

@@ -100,7 +100,7 @@
       "a Trusted only the editor sees": {"code":"unsafe-interpolation","severity":"warning","fixes":[]},
       "a constant": null,
       "an Html of another package": {"code":"unsafe-interpolation","severity":"warning","fixes":[]},
-      "a value of unknown type": {"code":"unsafe-interpolation","severity":"warning","fixes":[]}
+      "a value of unknown type": {"code":"unsafe-interpolation","severity":"hint","fixes":[]}
     },
     "a style attribute": {
       "a String": {"code":"unsafe-interpolation","severity":"warning","fixes":[]},
