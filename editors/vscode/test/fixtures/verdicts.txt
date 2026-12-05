@@ -14756,19 +14756,19 @@ unsafe-interpolation 183-188 warning: Put the value in an attribute of its own, 
 == value-matrix.json: a Datastar expression, an Html of another package, a value joined to strings written differently
 unsafe-interpolation 187-188 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-show as code or as a signal's path, so text in the value `v` could run: only a number or a boolean is safe there.
 == value-matrix.json: a Datastar expression, a value of unknown type, a string
-unsafe-interpolation 162-166 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-show as code or as a signal's path, so text in ${v} could run: only a number or a boolean is safe there.
+unsafe-interpolation 162-166 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-show as code or as a signal's path, so text in ${v} could run: only a number or a boolean is safe there.
 == value-matrix.json: a Datastar expression, a value of unknown type, a raw string
-unsafe-interpolation 163-167 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-show as code or as a signal's path, so text in ${v} could run: only a number or a boolean is safe there.
+unsafe-interpolation 163-167 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-show as code or as a signal's path, so text in ${v} could run: only a number or a boolean is safe there.
 == value-matrix.json: a Datastar expression, a value of unknown type, a raw string with trimIndent
-unsafe-interpolation 168-172 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-show as code or as a signal's path, so text in ${v} could run: only a number or a boolean is safe there.
+unsafe-interpolation 168-172 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-show as code or as a signal's path, so text in ${v} could run: only a number or a boolean is safe there.
 == value-matrix.json: a Datastar expression, a value of unknown type, a multi-dollar raw string
-unsafe-interpolation 165-170 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-show as code or as a signal's path, so text in $${v} could run: only a number or a boolean is safe there.
+unsafe-interpolation 165-170 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-show as code or as a signal's path, so text in $${v} could run: only a number or a boolean is safe there.
 == value-matrix.json: a Datastar expression, a value of unknown type, strings joined with +
-unsafe-interpolation 166-167 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-show as code or as a signal's path, so text in the value `v` could run: only a number or a boolean is safe there.
+unsafe-interpolation 166-167 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-show as code or as a signal's path, so text in the value `v` could run: only a number or a boolean is safe there.
 == value-matrix.json: a Datastar expression, a value of unknown type, a multi-dollar string joined to another with +
-unsafe-interpolation 164-169 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-show as code or as a signal's path, so text in $${v} could run: only a number or a boolean is safe there.
+unsafe-interpolation 164-169 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-show as code or as a signal's path, so text in $${v} could run: only a number or a boolean is safe there.
 == value-matrix.json: a Datastar expression, a value of unknown type, a value joined to strings written differently
-unsafe-interpolation 168-169 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-show as code or as a signal's path, so text in the value `v` could run: only a number or a boolean is safe there.
+unsafe-interpolation 168-169 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-show as code or as a signal's path, so text in the value `v` could run: only a number or a boolean is safe there.
 == value-matrix.json: a style attribute, a String, a string
 unsafe-interpolation 158-162 warning: Choose between classes, or write a number. The browser reads style as CSS, so escaping ${v} does not help.
 == value-matrix.json: a style attribute, a String, a raw string

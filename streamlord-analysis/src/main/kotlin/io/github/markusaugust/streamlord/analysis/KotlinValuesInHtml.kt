@@ -988,8 +988,8 @@ private fun Analyzer.judgeInterpolated(
             issues += Issue(ip.start, ip.end, heldMessage, severity, IssueCode.UNSAFE_INTERPOLATION, fixes)
             continue
         }
-        // A value of a type the source does not show is a hint, as an unescaped one is.
-        val severity = if (fact == null) Severity.HINT else Severity.WARNING
+        // A value of a type the text alone cannot tell is a hint; with a host, what it typed outside the table stays a warning.
+        val severity = if (fact == null && !opts.typed) Severity.HINT else Severity.WARNING
         issues += Issue(ip.start, ip.end, message, severity, IssueCode.INTERPOLATE_TEMPLATE, fixes)
     }
     for ((k, d) in at.withIndex()) {
@@ -2497,7 +2497,7 @@ internal fun Analyzer.judgeValues(
                     when {
                         trap != null -> trap
                         factSays == Verdict.DIGITS -> unsigned(attribute)
-                        factSays == Verdict.UNSAFE -> datastarIssue(ip, attribute, fact != null)
+                        factSays == Verdict.UNSAFE -> datastarIssue(ip, attribute, fact != null || opts.typed)
                         else -> null
                     }
                 }
@@ -2847,7 +2847,7 @@ private fun Analyzer.unescapedMessage(
 internal fun Analyzer.datastarIssue(
     ip: Interpolation,
     attribute: String,
-    // Whether the value's type is known: one the source does not show is a hint, as everywhere a value's type decides.
+    // Whether the value's type is known, or a host typed it: one the text alone cannot tell is a hint.
     known: Boolean,
 ): Issue =
     Issue(

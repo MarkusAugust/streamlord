@@ -339,6 +339,8 @@ internal class Editor(
     val answer: (part: String) -> ValueAnswer?,
     /** The same editor for what is written elsewhere in the file, a `val`'s value or a function's result. */
     val elsewhere: (from: Int, to: Int) -> Editor,
+    /** Whether a host with types answers: what the text alone reads must then never stand in for it. */
+    val typed: Boolean = false,
 ) {
     /**
      * The same editor, of which no more is taken than the language a value is marked with, and that of an Html or a Trusted
@@ -354,6 +356,7 @@ internal class Editor(
                 }
             },
             { from, to -> elsewhere(from, to).marksOnly() },
+            typed,
         )
 }
 
@@ -543,7 +546,9 @@ internal fun valueKind(
         )
     }
     val told = editor?.fact(t)
-    if (told.isConstant() || oneOfOwnWords(src, t, at, editor) || (told == null && elementOfOwn(src, t, at))) return ValueFact.CONSTANT
+    // What the text alone reads of a declaration stands in for no host's answer.
+    val alone = editor?.typed != true
+    if (told.isConstant() || oneOfOwnWords(src, t, at, editor) || (alone && elementOfOwn(src, t, at))) return ValueFact.CONSTANT
     // A name the editor resolved is what it says, whatever the file or the workspace declares by that name.
     // Left of `?:` a number that may be null is one, which the declaration says and the fact alone does not.
     if (told != null && PROPERTY_CHAIN.matchEntire(t) != null && !(nonNull && told == ValueFact.NULLABLE)) {
@@ -570,7 +575,7 @@ internal fun valueKind(
     callKind(src, t, at, constants, sdk, editor, ::kindOn)?.let { return it }
     if (qualifiedConstant(src, t, at, constants) || enumPropertyShown(src, t, at)) return ValueFact.CONSTANT
     shapeKind(src, t, at, constants, sdk, editor)?.let { return it }
-    memberKind(src, t, at, sdk)?.let { return it }
+    if (alone) memberKind(src, t, at, sdk)?.let { return it }
     if (KOTLIN_NAME.matchEntire(t) == null) return null
     if (constantAt(src, t, at, constants)) return ValueFact.CONSTANT
     return declaredKind(src, t, at, nonNull, sdk.core)

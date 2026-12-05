@@ -30,6 +30,9 @@ internal class Reading(
     val prefixSetting: String get() = source.prefixSetting
     val constants: Set<String> get() = source.constants
 
+    /** Whether a host with types answers the values: without one the text alone reads them, and an unknown type is a hint. */
+    val typed: Boolean get() = source.valueAnswer != null
+
     /**
      * What the editor knows of the value at [start] to [end]. Of one handed to `interpolate(...)`, an [argument], only that
      * its class is somebody else's is taken, and by [Editor.marksOnly] its mark: the rest is read from the text. Asked
@@ -121,6 +124,7 @@ internal class Reading(
             { part -> agreed(part) { from, to -> fact(from, to) } },
             { part -> agreed(part) { from, to -> answer(from, to) } },
             { from, to -> parts(from, to) },
+            typed,
         )
     }
 }
@@ -1355,7 +1359,7 @@ public class Analyzer(
                     )
                 continue
             }
-            out += datastarIssue(ip, attribute, fact != null)
+            out += datastarIssue(ip, attribute, fact != null || opts.typed)
         }
         return out
     }
@@ -1727,7 +1731,7 @@ public class Analyzer(
             val fact = factOf(s, src, opts, ip).plain()
             // Kotlin writes the digits of an unsigned number; it is interpolate that would refuse it.
             if (fact.writesItself()) continue
-            out += datastarIssue(ip, attribute, fact != null)
+            out += datastarIssue(ip, attribute, fact != null || opts.typed)
         }
         return out
     }

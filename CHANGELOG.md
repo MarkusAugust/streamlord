@@ -51,7 +51,7 @@ All notable changes to Streamlord are recorded here. The format follows
   of a list of your own words in the file. They were warned of.
 - By text alone, a value of a type the file does not show is a hint, not a warning, also unmarked in
   `interpolate { }` and in a Datastar attribute, as it was in HTML already. IntelliJ and the check in a build
-  know the type, and warn where it is a String.
+  read the type, and nothing changes there: a `Char`, a `StringBuilder` or a class of your own stays a warning.
 - In IntelliJ and the check in a build, a call on a stream through an alias, an interface of another file
   or a type parameter, `fun <T : DatastarStream> f(s: T)`, is judged as Streamlord's: Kotlin says whose it
   is. Its script went unread (#453).

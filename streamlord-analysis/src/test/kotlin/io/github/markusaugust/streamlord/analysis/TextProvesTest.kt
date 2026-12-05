@@ -58,4 +58,20 @@ class TextProvesTest {
             told(tabs + "fun h() = \"<nav>\${tabs.joinToString(\"\") { \"<i>\$it</i>\" }}</nav>\"\n"),
         )
     }
+
+    @Test
+    fun `with a host a value of a type outside the table stays a warning`() {
+        val src = ours + "fun g(c: Char): Html = interpolate { \"<p id=\\\"r-\${c}\\\" data-on:click=\\\"go('\$c')\\\">x</p>\" }\n"
+        val typed = { start: Int, end: Int ->
+            if (src.substring(start, end).trim('$', '{', '}') ==
+                "c"
+            ) {
+                ValueAnswer("kotlin.Char")
+            } else {
+                null
+            }
+        }
+        val found = Analyzer().analyzeKotlin(Source(src, SourceLanguage.KOTLIN, modules = Modules.FROM_IMPORTS, valueAnswer = typed))
+        assertEquals(listOf(Severity.WARNING, Severity.WARNING), found.map { it.severity }, found.map { it.message }.toString())
+    }
 }
