@@ -151,7 +151,7 @@ internal class KotlinAnswers(
         if (file.text != source.text) return source.also { failed(at, "Kotlin's parser read another text") }
         return try {
             missing(file)?.let { failed(at, "$it is imported, and neither the class path nor a folder has it") }
-            val foreign = answers(at, file, false, KaSession::foreign)
+            val foreign = answers(at, file, null, KaSession::foreign)
             val known =
                 source.copy(
                     modules = modules,

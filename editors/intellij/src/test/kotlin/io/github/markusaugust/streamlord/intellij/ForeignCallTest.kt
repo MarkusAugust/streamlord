@@ -73,6 +73,19 @@ class ForeignCallTest : StreamlordTestCase() {
         assertEquals(emptyList<String>(), codes(kotlin))
     }
 
+    fun `test a script on a stream through an alias, an interface of another file or a type parameter is judged`() {
+        myFixture.addFileToProject(
+            "wrap/Wrap.kt",
+            "package wrap\nimport io.github.markusaugust.streamlord.core.port.driving.DatastarStream\n" +
+                "typealias Ds = DatastarStream\ninterface Mine : DatastarStream\n",
+        )
+        val kotlin =
+            "import io.github.markusaugust.streamlord.core.port.driving.DatastarStream\nimport wrap.*\n" +
+                "suspend fun f(a: Ds, b: Mine, q: String) { a.executeScript(\"go('\$q')\"); b.executeScript(\"go('\$q')\") }\n" +
+                "suspend fun <T : DatastarStream> g(c: T, q: String) = c.executeScript(\"go('\$q')\")\n"
+        assertEquals(List(3) { "unsafe-interpolation \$q" }, codes(kotlin))
+    }
+
     fun `test a call is whose its declaration is, however it is inherited`() {
         val stream = "import io.github.markusaugust.streamlord.core.port.driving.DatastarStream\n"
         val own = "interface Feed { fun patchElements(elements: String, selector: String) }\n"

@@ -6,6 +6,12 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ## [Unreleased]
 
+### Breaking changes
+
+- streamlord-analysis: `Source.foreign` answers `Boolean?`: true where the call is somebody else's, false
+  where a host resolved it to Streamlord's, and null where it cannot say. A host that answered false for a
+  call it could not resolve now answers null. The default is null for every call, as the text alone reads.
+
 ### The check in a build
 
 - A new module, `streamlord-check`, is the check of `checkProject` as a program of its own, which
@@ -40,6 +46,9 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis
 
+- In IntelliJ and the check in a build, a call on a stream through an alias, an interface of another file
+  or a type parameter, `fun <T : DatastarStream> f(s: T)`, is judged as Streamlord's: Kotlin says whose it
+  is. Its script went unread (#453).
 - A script formatted from a literal, `executeScript("say('%s')".format(name))` or `String.format(...)`, has each
   value of `%s` judged where it stands, as one written with a template is. So is a `val` with `trimIndent()` or
   `trimMargin()` after its literal, put into a script. Neither was told of (#453).

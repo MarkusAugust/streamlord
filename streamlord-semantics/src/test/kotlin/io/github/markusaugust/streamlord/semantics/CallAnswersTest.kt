@@ -20,7 +20,7 @@ class CallAnswersTest {
             .array("calls")!!
             .objects()
 
-    /** A call after the mark of a case, and whether it is somebody else's. */
+    /** A call after the mark of a case, and whose it is: somebody else's, Streamlord's, or null where it does not resolve. */
     private val foreign =
         mapOf(
             "fun f(s: DatastarStream) { s./*@*/patchElements(\"x\") }" to false,
@@ -42,9 +42,9 @@ class CallAnswersTest {
                 "namespace: io.github.markusaugust.streamlord.core.domain.ElementNamespace, useViewTransition: Boolean, " +
                 "viewTransitionSelector: String?, eventId: String?, retry: kotlin.time.Duration?) {} }\n" +
                 "suspend fun f(m: M) = m./*@*/patchElements(\"x\")" to false,
-            // What does not resolve is taken by its name, as the text takes it.
-            "fun f(s: Nowhere) { s./*@*/patchElements(\"x\") }" to false,
-            "fun f(s: Feed) { s./*@*/patchElements() }\nclass Feed { fun patchElements(s: String) {} }" to false,
+            // What does not resolve is nobody's the host can tell: the text decides.
+            "fun f(s: Nowhere) { s./*@*/patchElements(\"x\") }" to null,
+            "fun f(s: Feed) { s./*@*/patchElements() }\nclass Feed { fun patchElements(s: String) {} }" to null,
         )
 
     /** A literal after the mark of a case, and what is told of it. */

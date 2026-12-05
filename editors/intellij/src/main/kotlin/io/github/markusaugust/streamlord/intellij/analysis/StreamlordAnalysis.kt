@@ -31,6 +31,7 @@ import io.github.markusaugust.streamlord.analysis.datastarStrings
 import io.github.markusaugust.streamlord.intellij.settings.StreamlordSettings
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
+import java.util.Optional
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -157,19 +158,22 @@ class StreamlordAnalysis(
      * project's libraries, so the verdicts, and this function with them, are kept until one of those changes; a declaration
      * moved in another file is seen at this file's next edit. While the IDE indexes, every call is taken by its name.
      */
-    private fun resolving(file: KtFile): (name: String, nameStart: Int) -> Boolean =
+    private fun resolving(file: KtFile): (name: String, nameStart: Int) -> Boolean? =
         CachedValuesManager.getCachedValue(file) {
-            val verdicts = ConcurrentHashMap<Int, Boolean>()
+            val verdicts = ConcurrentHashMap<Int, Optional<Boolean>>()
             val dumb = DumbService.getInstance(project)
             val foreign = { _: String, at: Int ->
                 // Two highlighting passes may resolve the same call at once; the first verdict kept is the one that counts.
-                !dumb.isDumb &&
+                if (dumb.isDumb) {
+                    null
+                } else {
                     (
-                        verdicts[at] ?: (!StreamlordResolve.mayBeStreamlord(file, at)).let {
+                        verdicts[at] ?: Optional.ofNullable(StreamlordResolve.foreign(file, at)).let {
                             UiThreadWork.note()
                             verdicts.putIfAbsent(at, it) ?: it.also { resolves.incrementAndGet() }
                         }
-                    )
+                    ).orElse(null)
+                }
             }
             CachedValueProvider.Result.create(foreign, file, ProjectRootManager.getInstance(project), dumb.modificationTracker)
         }

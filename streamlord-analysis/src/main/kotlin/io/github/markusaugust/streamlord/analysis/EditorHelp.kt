@@ -24,8 +24,12 @@ public data class Source(
     val modules: Modules = Modules.UNKNOWN,
     /** The `const val` names the workspace declares: a value the author wrote, silent wherever it lands. */
     val constants: Set<String> = emptySet(),
-    /** Whether the call named so, its name starting there, is somebody else's, as an editor that resolves calls can tell. */
-    val foreign: (name: String, nameStart: Int) -> Boolean = NOT_FOREIGN,
+    /**
+     * Whose the call named so is, its name starting there, as a host that resolves calls tells: true where it is somebody else's,
+     * false where it is Streamlord's, or the official SDK's judged as Streamlord's, and null where the host cannot say. Without a
+     * host the text alone decides.
+     */
+    val foreign: (name: String, nameStart: Int) -> Boolean? = NO_HOST,
     /** What the editor knows of a Kotlin value the analysis asks about, which only resolving tells: see [Analyzer.valueQuestions]. */
     val valueAnswer: ((start: Int, end: Int) -> ValueAnswer?)? = null,
     /** How the editor names its attribute prefix setting, where a message sends the reader to it. */
@@ -87,6 +91,9 @@ public data class ValueAnswer(
 
 /** No call is somebody else's: what a host that resolves nothing says. */
 internal val NOT_FOREIGN: (name: String, nameStart: Int) -> Boolean = { _, _ -> false }
+
+/** No host that resolves calls: [Source.foreign] of a source read by its text alone, told apart by being this very function. */
+internal val NO_HOST: (name: String, nameStart: Int) -> Boolean? = { _, _ -> null }
 
 /** No mark is told of: what a host that resolves nothing says. */
 internal val NO_MARK_TOLD: (literalStart: Int) -> Boolean? = { null }
