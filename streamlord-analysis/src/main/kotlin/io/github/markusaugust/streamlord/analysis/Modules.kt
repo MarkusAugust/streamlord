@@ -57,7 +57,7 @@ internal class FileModules(
     /** Null where nothing says. Without core there is no streamlord-html either. */
     val htmlDsl: Boolean?,
     val coreHtml: Boolean,
-    /** Whether a call found by its name is somebody else's, as [Source.foreign] says; [NOT_FOREIGN] where no host resolves. */
+    /** Whether a call found by its name is somebody else's, as [Source.foreign] says: never, where no host reads the file. */
     val foreign: (name: String, nameStart: Int) -> Boolean,
     /** Whether a literal is marked as HTML, as [Source.markedHtml] says. */
     val markedHtml: (literalStart: Int) -> Boolean?,
@@ -65,6 +65,8 @@ internal class FileModules(
     val officialSdk: Boolean = false,
     /** Whether a host resolved the call found by its name to Streamlord's, as [Source.foreign] says. */
     val streamlord: (name: String, nameStart: Int) -> Boolean = NONE_RESOLVED,
+    /** Whether a host that resolves calls reads the file, where the text alone would decide whose a call is. */
+    val hosted: Boolean = false,
 ) {
     /** Whether the file may call the DSL: so it may unless something says it cannot. */
     val dsl: Boolean get() = htmlDsl != false
@@ -117,9 +119,10 @@ internal fun settle(
             else -> null
         }
     val whose = source.foreign
-    val foreign: (String, Int) -> Boolean = if (whose === NO_HOST) NOT_FOREIGN else { name, at -> whose(name, at) == true }
-    val streamlord: (String, Int) -> Boolean = if (whose === NO_HOST) NONE_RESOLVED else { name, at -> whose(name, at) == false }
-    return FileModules(core, htmlDsl, m.coreHtml, foreign, source.markedHtml, m.officialSdk || officialAlone, streamlord)
+    val foreign: (String, Int) -> Boolean = { name, at -> whose(name, at) == true }
+    val streamlord: (String, Int) -> Boolean = { name, at -> whose(name, at) == false }
+    val officialSdk = m.officialSdk || officialAlone
+    return FileModules(core, htmlDsl, m.coreHtml, foreign, source.markedHtml, officialSdk, streamlord, hosted = whose !== NO_HOST)
 }
 
 internal fun Analyzer.settle(source: Source): FileModules = settle(source, ::lex)

@@ -146,7 +146,7 @@ internal fun coreNameUsable(
 ): Boolean {
     if (!sdk.core) return false
     val facts = fileFacts(src)
-    if (sdk.foreign !== NOT_FOREIGN) {
+    if (sdk.hosted) {
         // One on a receiver is that object's own, and leaves the name to core.
         val calls =
             facts.coreCalls.getOrPut(name) {

@@ -568,7 +568,7 @@ public class Analyzer(
 
         // Other libraries have an executeScript too, a browser's driver and a database's among them, and a host says nothing of a
         // call it cannot resolve. So the file imports the library, and the text goes by the receiver where no host resolves.
-        val resolved = opts.modules.foreign !== NOT_FOREIGN
+        val resolved = opts.modules.hosted
 
         // What the host resolved to Streamlord's is; one it could not resolve the file must import Streamlord for.
         fun sends(site: CallSite) =
