@@ -331,9 +331,6 @@ private const val RUNS_SCRIPT = "The browser runs the script, so text in"
 /** The calls of the official SDK that are judged as Streamlord's of the same names, by what the client does. */
 private val OFFICIAL_CALLS = setOf("patchElements", "executeScript")
 
-/** A specifier of `String.format`, its position if it names one, and its conversion. */
-private val FORMAT_SPECIFIER_ANY = regex("""%(?:(\d+)\$)?[-#+ 0,(<]*\d*(?:\.\d+)?([a-zA-Z%])""")
-
 private const val OFFICIAL_STREAM = "ServerSentEventGenerator"
 
 /** The codes of what is wrong with markup only as a patch. */
@@ -2143,29 +2140,17 @@ public class Analyzer(
         opts: Reading,
         src: String,
     ): List<Issue> {
-        val arg =
-            spec.named?.let { site.named(it) }
-                ?: (if (spec.arg == null) site.positional.lastOrNull() else site.positional.getOrNull(spec.arg))
-        val call =
-            arg?.let { lastCall(it.text.trim()) }?.takeIf { it.name == "format" && it.lambda == null && it.receiver != null }
-                ?: return emptyList()
-        val literal = stringLiteral(call.receiver!!.trim())?.takeIf { it.interpolations.isEmpty() } ?: return emptyList()
-        val given = splitTop(call.args, ",").map { it.trim() }
-        val regions = jsRegions(literal.text)
-        val after = src.indexOf(call.receiver, arg.start) + call.receiver.length
-        var next = 0
-        return FORMAT_SPECIFIER_ANY
-            .findAll(literal.text)
-            .mapNotNull { m ->
-                if (m.groupValues[2] == "%" || m.groupValues[2] == "n") return@mapNotNull null
-                val index = m.groupValues[1].toIntOrNull()?.minus(1) ?: next++
-                val value = given.getOrNull(index)?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-                val start = src.indexOf(value, after).takeIf { it >= 0 } ?: return@mapNotNull null
-                scriptMessage("the value `${shortened(value)}`", value, start, regions[m.range.first], opts, src)?.let {
-                    Issue(start, start + value.length, it, Severity.WARNING, IssueCode.UNSAFE_INTERPOLATION)
+        val arg = site.selectArg(spec.arg, spec.named) ?: return emptyList()
+        val format = formatted(arg.text) ?: return emptyList()
+        val regions = jsRegions(format.literal.text)
+        return format
+            .texts()
+            .mapNotNull { (at, value) ->
+                val start = arg.start + value.second
+                scriptMessage("the value `${shortened(value.first)}`", value.first, start, regions[at], opts, src)?.let {
+                    Issue(start, start + value.first.length, it, Severity.WARNING, IssueCode.UNSAFE_INTERPOLATION)
                 }
             }.distinctBy { it.start }
-            .toList()
     }
 
     /** What is said of the value [text], written at [start], that stands in a script where [region] says, as [shown]; null where nothing is. */

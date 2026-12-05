@@ -232,6 +232,9 @@ class ExecuteScriptTest {
             listOf(
                 "\"say('%s')\".format(q)" to "q",
                 "\"say('%2\\\$s %1\\\$s')\".format(\"a\", hero.name)" to "hero.name",
+                "String.format(\"say('%s')\", q)" to "q",
+                "\"say(%s, '%s')\".format(n, q)" to "q",
+                "\"say(%s); go('%<s')\".format(q)" to "q",
             )
         for ((script, value) in told) {
             for (read in listOf<(String) -> List<Issue>>(::found, ::typed)) {
@@ -246,12 +249,25 @@ class ExecuteScriptTest {
         }
         val quoted = found(page("\"say('%s')\".format(JsonWriter.writeString(q))")).single()
         assertContains(quoted.message, "quotes")
-        for (script in listOf("\"say(%s)\".format(JsonWriter.writeString(q))", "\"say(%d)\".format(n)", "\"say('%s')\".format(\"a\")")) {
+        for (script in listOf(
+            "\"say(%s)\".format(JsonWriter.writeString(q))",
+            "\"say(%d)\".format(n)",
+            "\"say('%s')\".format(\"a\")",
+            "\"say(%b)\".format(q)",
+            "\"say(%s, %s)\".format(JsonWriter.writeString(q), JsonWriter.writeString(hero.name))",
+        )) {
             assertEquals(emptyList(), found(page(script)).map { it.message }, script)
         }
         for (read in listOf<(String) -> List<Issue>>(::found, ::typed)) {
             val held = read(after("val part = \"\"\"say('\$q')\"\"\".trimIndent()", "\"if (x) { \$part }\""))
             assertEquals(listOf(IssueCode.UNSAFE_INTERPOLATION), held.map { it.code })
         }
+    }
+
+    @Test
+    fun `a formatted value is marked where its argument stands, not where its name first does`() {
+        val src = page("\"go(%d, '%s')\".format(q.length, q)")
+        val issue = found(src).single()
+        assertEquals(src.indexOf(", q)") + 2, issue.start)
     }
 }

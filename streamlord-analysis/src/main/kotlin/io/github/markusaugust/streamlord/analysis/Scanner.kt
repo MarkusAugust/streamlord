@@ -47,14 +47,17 @@ public data class CallSite(
     public fun selectString(
         arg: Int?,
         named: String?,
-    ): KotlinString? {
-        if (named != null) {
-            val byName = this.named(named)
-            if (byName != null) return byName.string
-        }
+    ): KotlinString? = selectArg(arg, named) { it.string != null }?.string
+
+    /** The argument a call-site spec points at: by its name, at its place, or the last of those [last] takes. */
+    internal fun selectArg(
+        arg: Int?,
+        named: String?,
+        last: (Arg) -> Boolean = { true },
+    ): Arg? {
+        if (named != null) this.named(named)?.let { return it }
         val positional = positional
-        if (arg == null) return positional.lastOrNull { it.string != null }?.string
-        return positional.getOrNull(arg)?.string
+        return if (arg == null) positional.lastOrNull(last) else positional.getOrNull(arg)
     }
 }
 
