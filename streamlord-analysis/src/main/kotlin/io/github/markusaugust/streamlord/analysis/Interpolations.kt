@@ -469,7 +469,7 @@ internal fun joinedString(
             declarationOf(src, h.value, from)?.takeUnless { it.mutable }?.setTo?.takeIf { read.word(it.start) == "listOf" } ?: return null
         }
     val open = COLLECTION_CALL.matchAt(src, held?.start ?: from)?.range?.last ?: return null
-    val list = parseArgs(src, open) ?: return null
+    val list = parseArgs(src, open, fileFacts(src).code) { fileFacts(src).types } ?: return null
     if (held != null && src.substring(list.closeParen + 1, held.end).isNotBlank()) return null
     val values = list.args.map { uncommented(src, it) }
     if (list.trailingLambda || values.isEmpty()) return null
@@ -482,7 +482,7 @@ internal fun joinedString(
     if (src.getOrNull(dot) != '.' || read.word(name) != "joinToString") return null
     val paren = read.skip(name + "joinToString".length, false)
     if (src.getOrNull(paren) != '(') return null
-    val args = parseArgs(src, paren) ?: return null
+    val args = parseArgs(src, paren, fileFacts(src).code) { fileFacts(src).types } ?: return null
     if (args.trailingLambda || args.args.size > JOIN_PARAMETERS.size) return null
     val given = HashMap<String, KotlinString>()
     for ((k, a) in args.args.withIndex()) {
