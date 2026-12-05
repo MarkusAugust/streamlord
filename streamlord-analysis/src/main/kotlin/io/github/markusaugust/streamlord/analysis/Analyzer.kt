@@ -330,6 +330,7 @@ private const val RUNS_SCRIPT = "The browser runs the script, so text in"
 
 /** The calls of the official SDK that are judged as Streamlord's of the same names, by what the client does. */
 private val OFFICIAL_CALLS = setOf("patchElements", "executeScript")
+
 private const val OFFICIAL_STREAM = "ServerSentEventGenerator"
 
 /** The codes of what is wrong with markup only as a patch. */
@@ -2120,33 +2121,58 @@ public class Analyzer(
         src: String,
         lex: KotlinLex,
     ): List<Issue> {
-        val s =
-            markupString(site, catalog.scriptCallSites.getValue(site.name), src, lex)?.takeUnless { it.unterminated } ?: return emptyList()
+        val spec = catalog.scriptCallSites.getValue(site.name)
+        val s = markupString(site, spec, src, lex) ?: return formattedScript(site, spec, opts, src)
+        if (s.unterminated) return emptyList()
         val regions = jsRegions(markupView(src, s))
         return s.interpolations.mapNotNull { ip ->
             val text = ip.text.trim()
-            val shown = valueShown(ip)
             val message =
-                when {
-                    WRITES_JSON.containsMatchIn(text) -> {
-                        if (regions[ip.decodedStart] != Region.STRING && regions[ip.decodedStart] != Region.TEMPLATE) return@mapNotNull null
-                        "Take $shown out of the script's quotes, as in 'Hi ' + it. JSON brings quotes of its own, and a ' in the text ends the script's."
-                    }
-
-                    !outsideInCode(src, opts, text, codeSpan(src, ip, text)?.first ?: ip.start) -> {
-                        return@mapNotNull null
-                    }
-
-                    opts.modules.officialSdk -> {
-                        "Put $shown in a signal or a data-* attribute, and read it from there. $RUNS_SCRIPT $shown could be code."
-                    }
-
-                    else -> {
-                        "Write $shown with JsonWriter.writeString, outside the script's own quotes, as in 'Hi ' + it. $RUNS_SCRIPT $shown could be code."
-                    }
-                }
-            Issue(ip.start, ip.end, message, Severity.WARNING, IssueCode.UNSAFE_INTERPOLATION)
+                scriptMessage(valueShown(ip), text, codeSpan(src, ip, text)?.first ?: ip.start, regions[ip.decodedStart], opts, src)
+            message?.let { Issue(ip.start, ip.end, it, Severity.WARNING, IssueCode.UNSAFE_INTERPOLATION) }
         }
+    }
+
+    /** The values of a script written `"say('%s')".format(name)`, each judged where its specifier stands. */
+    private fun formattedScript(
+        site: CallSite,
+        spec: CallSiteSpec,
+        opts: Reading,
+        src: String,
+    ): List<Issue> {
+        val arg = site.selectArg(spec.arg, spec.named) ?: return emptyList()
+        val format = formatted(arg.text) ?: return emptyList()
+        val regions = jsRegions(format.literal.text)
+        return format
+            .texts()
+            .mapNotNull { (at, value) ->
+                val start = arg.start + value.second
+                scriptMessage("the value `${shortened(value.first)}`", value.first, start, regions[at], opts, src)?.let {
+                    Issue(start, start + value.first.length, it, Severity.WARNING, IssueCode.UNSAFE_INTERPOLATION)
+                }
+            }.distinctBy { it.start }
+    }
+
+    /** What is said of the value [text], written at [start], that stands in a script where [region] says, as [shown]; null where nothing is. */
+    private fun scriptMessage(
+        shown: String,
+        text: String,
+        start: Int,
+        region: Byte,
+        opts: Reading,
+        src: String,
+    ): String? {
+        if (WRITES_JSON.containsMatchIn(text)) {
+            if (region != Region.STRING && region != Region.TEMPLATE) return null
+            return "Take $shown out of the script's quotes, as in 'Hi ' + it. " +
+                "JSON brings quotes of its own, and a ' in the text ends the script's."
+        }
+        if (!outsideInCode(src, opts, text, start)) return null
+        if (opts.modules.officialSdk) {
+            return "Put $shown in a signal or a data-* attribute, and read it from there. $RUNS_SCRIPT $shown could be code."
+        }
+        return "Write $shown with JsonWriter.writeString, outside the script's own quotes, as in 'Hi ' + it. " +
+            "$RUNS_SCRIPT $shown could be code."
     }
 
     private fun checkScriptSite(
