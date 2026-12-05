@@ -141,5 +141,15 @@ class TextProvesTest {
                 "fun f(q: String): String {\n    var m = \"\"\n    m = q\n    return \"\"\"<p data-on:click=\"go('\${m}')\">x</p>\"\"\"\n}\n",
             )
         for (body in shown) assertEquals(1, severities(body).count { it.startsWith("warning") }, body)
+        val bodyOnly =
+            "class B { val label: String = System.getenv(\"X\") }\n" +
+                "fun g(b: B) = \"\"\"<p data-on:click=\"go('\${b.label}')\">x</p>\"\"\"\n"
+        assertEquals(listOf("warning \${b.label}"), severities(bodyOnly), "a class without brackets")
+        val template =
+            "class H(val q: String) { val name: String = \"Hi \$q\" }\n" +
+                "fun h(t: H) = \"\"\"<p data-on:click=\"go('\${t.name}')\">x</p>\"\"\"\n"
+        assertEquals(listOf("warning \${t.name}"), severities(template), "a literal with a template")
+        val number = "class N { val id: Long = 1 }\nfun n(t: N) = \"\"\"<p data-on:click=\"go('\${t.id}')\">x</p>\"\"\"\n"
+        assertEquals(emptyList(), severities(number), "a number of a class without brackets")
     }
 }
