@@ -120,6 +120,16 @@ class SentScriptTest {
             listOf(q).filter { it != "" }.forEach { s.executeScript("go('${'$'}it')") }
             """.trimIndent(),
         )
+        // A stream through an alias, an interface of another file and a type parameter: Kotlin says whose the call is.
+        File(dir, "Wrap.kt").writeText(
+            "package wrap\nimport io.github.markusaugust.streamlord.core.domain.DatastarStream\n" +
+                "typealias Ds = DatastarStream\ninterface Mine : DatastarStream\n",
+        )
+        File(dir, "Wrapped.kt").writeText(
+            "package pWrapped\n$ours\nimport wrap.*\n" +
+                "fun f(a: Ds, b: Mine, q: String) { a.executeScript(\"go('\$q')\"); b.executeScript(\"go('\$q')\") }\n" +
+                "fun <T : DatastarStream> g(c: T, q: String) = c.executeScript(\"go('\$q')\")\n",
+        )
         // Functions of the code's own that only share a name with Kotlin's, or take it by an alias.
         File(dir, "Mine.kt").writeText(
             "package pMine\n$ours\nimport kotlin.collections.fold as forEach\n" +
@@ -143,7 +153,14 @@ class SentScriptTest {
         page("Both", "$official\n$ours", "ServerSentEventGenerator", sent)
         val told =
             inSession(dir, classPath("kotlin-stdlib")) { _, files ->
-                listOf("Own", "Outside", "Official", "Both", "Mine").associateWith { name -> told(files.single { it.name == "$name.kt" }) }
+                listOf("Own", "Outside", "Official", "Both", "Mine", "Wrapped").associateWith { name ->
+                    told(
+                        files.single {
+                            it.name ==
+                                "$name.kt"
+                        },
+                    )
+                }
             }
         assertEquals(emptyList(), told["Own"])
         assertEquals(
@@ -156,6 +173,7 @@ class SentScriptTest {
         assertEquals(emptyList(), told["Both"])
         val mine = listOf("\${listOf(\"a\")[q]}", "\$k", "\$acc", "\$lazily")
         assertEquals(mine.map { "$unsafe $it" }, told["Mine"])
+        assertEquals(List(3) { "$unsafe \$q" }, told["Wrapped"])
     }
 
     /** The codes of what is said of [file], each with the text it stands on. */

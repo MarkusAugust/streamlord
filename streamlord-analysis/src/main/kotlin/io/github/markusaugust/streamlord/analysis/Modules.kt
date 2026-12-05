@@ -57,12 +57,14 @@ internal class FileModules(
     /** Null where nothing says. Without core there is no streamlord-html either. */
     val htmlDsl: Boolean?,
     val coreHtml: Boolean,
-    /** Whether a call found by its name is somebody else's, as [Source.foreign] says. */
+    /** Whether a call found by its name is somebody else's, as [Source.foreign] says; [NOT_FOREIGN] where no host resolves. */
     val foreign: (name: String, nameStart: Int) -> Boolean,
     /** Whether a literal is marked as HTML, as [Source.markedHtml] says. */
     val markedHtml: (literalStart: Int) -> Boolean?,
     /** Whether a `patchElements` or an `executeScript` here that is nobody else's is the official SDK's, as the project's imports say or the file's own. */
     val officialSdk: Boolean = false,
+    /** Whether a host resolved the call found by its name to Streamlord's, as [Source.foreign] says. */
+    val streamlord: (name: String, nameStart: Int) -> Boolean = NOT_FOREIGN,
 ) {
     /** Whether the file may call the DSL: so it may unless something says it cannot. */
     val dsl: Boolean get() = htmlDsl != false
@@ -114,7 +116,10 @@ internal fun settle(
             m.fromImports && source.language == SourceLanguage.KOTLIN -> importsDsl(text, lex)
             else -> null
         }
-    return FileModules(core, htmlDsl, m.coreHtml, source.foreign, source.markedHtml, m.officialSdk || officialAlone)
+    val whose = source.foreign
+    val foreign: (String, Int) -> Boolean = if (whose === NO_HOST) NOT_FOREIGN else { name, at -> whose(name, at) == true }
+    val streamlord: (String, Int) -> Boolean = if (whose === NO_HOST) NOT_FOREIGN else { name, at -> whose(name, at) == false }
+    return FileModules(core, htmlDsl, m.coreHtml, foreign, source.markedHtml, m.officialSdk || officialAlone, streamlord)
 }
 
 internal fun Analyzer.settle(source: Source): FileModules = settle(source, ::lex)

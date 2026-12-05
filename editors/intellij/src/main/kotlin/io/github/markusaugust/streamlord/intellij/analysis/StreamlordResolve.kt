@@ -19,13 +19,17 @@ import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 object StreamlordResolve {
     private const val PACKAGE = "io.github.markusaugust.streamlord"
 
-    fun mayBeStreamlord(
+    /**
+     * Whose the call whose name starts at [nameStart] is: true where it resolves to something else than Streamlord's, false where
+     * it is Streamlord's or the official SDK's judged as Streamlord's, and null where it does not resolve.
+     */
+    fun foreign(
         file: KtFile,
         nameStart: Int,
-    ): Boolean {
-        val callee = calleeAt(file, nameStart) ?: return true
-        val target = callee.mainReference.resolve() ?: return true
-        return isStreamlord(target) || (isOfficialSdk(target) && judgedAsOfficial(file, callee.text))
+    ): Boolean? {
+        val callee = calleeAt(file, nameStart) ?: return null
+        val target = callee.mainReference.resolve() ?: return null
+        return !(isStreamlord(target) || (isOfficialSdk(target) && judgedAsOfficial(file, callee.text)))
     }
 
     /** The reference expression of the call whose name starts at [nameStart], if the PSI agrees with the scanner. */

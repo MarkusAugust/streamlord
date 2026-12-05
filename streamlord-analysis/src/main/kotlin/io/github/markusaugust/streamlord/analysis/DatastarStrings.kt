@@ -117,7 +117,7 @@ private fun Analyzer.readDatastarStrings(source: Source): List<DatastarString> {
                 }
 
                 else -> {
-                    handed[s.start]?.takeUnless { source.foreign(it.name, it.nameStart) }?.let { expression(src, s) }
+                    handed[s.start]?.takeUnless { source.foreign(it.name, it.nameStart) == true }?.let { expression(src, s) }
                 }
             } ?: continue
     }

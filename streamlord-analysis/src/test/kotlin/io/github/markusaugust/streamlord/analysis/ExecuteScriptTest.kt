@@ -167,7 +167,7 @@ class ExecuteScriptTest {
             "import org.openqa.selenium.JavascriptExecutor\n" +
                 "fun f(js: JavascriptExecutor, css: String) = js.executeScript(\"find('\$css')\")\n"
         val modules = Modules.known(core = true, htmlDsl = true)
-        val source = Source(open, SourceLanguage.KOTLIN, modules = modules, foreign = { _, _ -> false })
+        val source = Source(open, SourceLanguage.KOTLIN, modules = modules, foreign = { _, _ -> null })
         assertEquals(emptyList(), analyzer.analyzeKotlin(source).map { it.message })
     }
 
@@ -269,5 +269,15 @@ class ExecuteScriptTest {
         val src = page("\"go(%d, '%s')\".format(q.length, q)")
         val issue = found(src).single()
         assertEquals(src.indexOf(", q)") + 2, issue.start)
+    }
+
+    @Test
+    fun `a call the host resolves to Streamlord's is judged whatever the receiver's type is called`() {
+        val src = "${ours}fun f(s: Wrapped, q: String) = s.executeScript(\"go('\$q')\")\n"
+        val modules = Modules.known(core = true, htmlDsl = true)
+        for ((answer, told) in listOf(false to 1, null to 0, true to 0)) {
+            val source = Source(src, SourceLanguage.KOTLIN, modules = modules, foreign = { _, _ -> answer })
+            assertEquals(told, analyzer.analyzeKotlin(source).count { it.code == IssueCode.UNSAFE_INTERPOLATION }, "$answer")
+        }
     }
 }

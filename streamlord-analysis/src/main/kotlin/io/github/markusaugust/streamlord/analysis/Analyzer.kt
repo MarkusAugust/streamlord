@@ -570,7 +570,9 @@ public class Analyzer(
         // call it cannot resolve. So the file imports the library, and the text goes by the receiver where no host resolves.
         val resolved = opts.modules.foreign !== NOT_FOREIGN
 
-        fun sends(site: CallSite) = if (resolved) eventCalls.named(site) else eventCalls.ours(site)
+        // What the host resolved to Streamlord's is; one it could not resolve the file must import Streamlord for.
+        fun sends(site: CallSite) =
+            if (resolved) opts.modules.streamlord(site.name, site.nameStart) || eventCalls.named(site) else eventCalls.ours(site)
 
         fun officialSends(site: CallSite) =
             importsOfficialSdk(src) && (resolved || eventCalls.receiverType(site).let { it == null || it == OFFICIAL_STREAM })
