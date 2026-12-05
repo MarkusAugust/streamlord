@@ -590,6 +590,14 @@ private class Asked(
         val attributeNames: Boolean,
         val domEvents: Boolean,
     ) {
+        /** A double quote as the text at the caret writes one: a Kotlin literal that is not raw needs it escaped. */
+        private val quote: String by lazy(LazyThreadSafetyMode.NONE) {
+            if (kotlin && analyzer.lex(text).stringAt(offset)?.raw == false) "\\\"" else "\""
+        }
+
+        /** Whether a value is to be written after the name at the caret: none follows it yet. */
+        private val valueMissing: Boolean by lazy(LazyThreadSafetyMode.NONE) { !text.substring(offset).trimStart().startsWith("=") }
+
         /** In a tag named [tag]; with none, in the key of the attributes form, where no value follows the name and no tag is known. */
         fun at(
             typed: String,
@@ -606,7 +614,7 @@ private class Asked(
                     val snippet = Snip().text(name)
                     if (it.keyRequired) snippet.text(":").place("key")
                     // In the key of the attributes form the name stands alone: the value is Kotlin's.
-                    if (tag != null && it.valueKind != ValueKind.NONE) snippet.text("=\"").place().text("\"")
+                    if (tag != null && valueMissing && it.valueKind != ValueKind.NONE) snippet.text("=$quote").place().text(quote)
                     val written = snippet.done().takeIf { s -> tag != null || s.places.isNotEmpty() }
                     val detail = (if (it.pro) "Datastar Pro · " else "Datastar · ") + it.forms.firstOrNull().orEmpty()
                     val doc = attributeDoc(it, prefix, withKotlin = true)
@@ -676,7 +684,7 @@ private class Asked(
             typed: String,
             value: Boolean,
         ): Completions {
-            val opens = value && !text.substring(offset).trimStart().startsWith("=")
+            val opens = value && valueMissing
             val from = offset - typed.length
 
             fun event(
@@ -687,7 +695,7 @@ private class Asked(
             ): Completion {
                 // The browser lowercases the key, so webkitAnimationEnd is written as the key Datastar reads it back from.
                 val key = wireKey(name, KeyCase.KEBAB, null) ?: name
-                val snippet = if (opens) Snip().text("$key=\"").place().text("\"") else Snip().text(key)
+                val snippet = if (opens) Snip().text("$key=$quote").place().text(quote) else Snip().text(key)
                 return Completion(
                     name,
                     CompletionKind.EVENT,

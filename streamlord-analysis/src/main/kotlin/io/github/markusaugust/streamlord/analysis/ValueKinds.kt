@@ -555,13 +555,19 @@ internal fun valueKind(
     }
     // `"ab".repeat(3)`: a plain change to text the author wrote, made with what the author wrote.
     val call = lastCall(t)
-    if (call?.receiver != null && call.lambda == null && call.name in TEXT_TRANSFORMS &&
-        valueKind(src, call.receiver, at, constants, sdk = sdk, editor = editor).isConstant() &&
+    // What it is called on is read once: read again for each question, the time would double with each call of a chain.
+    val kinds = HashMap<String, ValueFact?>()
+
+    fun kindOn(receiver: String): ValueFact? {
+        if (receiver !in kinds) kinds[receiver] = valueKind(src, receiver, at, constants, sdk = sdk, editor = editor)
+        return kinds[receiver]
+    }
+    if (call?.receiver != null && call.lambda == null && call.name in TEXT_TRANSFORMS && kindOn(call.receiver).isConstant() &&
         (call.args.isBlank() || splitTop(call.args, ",").all { ownArgument(src, it, at, constants, sdk, editor) })
     ) {
         return ValueFact.CONSTANT
     }
-    callKind(src, t, at, constants, sdk, editor)?.let { return it }
+    callKind(src, t, at, constants, sdk, editor, ::kindOn)?.let { return it }
     if (qualifiedConstant(src, t, at, constants) || enumPropertyShown(src, t, at)) return ValueFact.CONSTANT
     shapeKind(src, t, at, constants, sdk, editor)?.let { return it }
     if (KOTLIN_NAME.matchEntire(t) == null) return null
@@ -634,6 +640,7 @@ internal fun callKind(
     constants: Set<String>,
     sdk: FileModules = FileModules.DEFAULT,
     editor: Editor? = null,
+    kindOn: (receiver: String) -> ValueFact? = { valueKind(src, it, at, constants, sdk = sdk, editor = editor) },
 ): ValueFact? {
     val call = lastCall(t) ?: return null
     val receiver = call.receiver ?: return null
@@ -644,7 +651,7 @@ internal fun callKind(
     val lambda = call.name == "ifBlank" || call.name == "ifEmpty"
     if (!(call.name in STRING_CHANGES && call.lambda == null) && !(lambda && call.lambda != null && call.args.isBlank())) return null
     // `query!!.trim()`: what `!!` leaves of a `String?` is a String.
-    if (!valueKind(src, receiver.replace(NON_NULL_ASSERTION, ""), at, constants, sdk = sdk, editor = editor).isString()) return null
+    if (!kindOn(receiver.replace(NON_NULL_ASSERTION, "")).isString()) return null
     if (!lambda) return ValueFact.STRING
     val result = valueKind(src, lambdaResult(call.lambda!!), at, constants, sdk = sdk, editor = editor)
     return if (result.isString() || result.isConstant()) ValueFact.STRING else null

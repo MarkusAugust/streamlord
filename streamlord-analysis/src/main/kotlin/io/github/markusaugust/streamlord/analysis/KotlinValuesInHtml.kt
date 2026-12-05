@@ -2594,7 +2594,19 @@ private fun Analyzer.markInMap(
     for (m in MARK_IN_MAP.findAll(arg.text)) {
         val from = arg.start + m.range.last + 1
         if (!code[arg.start + m.range.first]) continue
-        val value = src.substring(from, from + operandEnd(src.substring(from, arg.end), 0))
+        // Up to what closes the map: the operand is read with every bracket in it closed.
+        var open = 0
+        val closed =
+            (from until arg.end).firstOrNull {
+                when (if (code[it]) src[it] else ' ') {
+                    in "([{" -> false.also { open++ }
+                    in ")]}" -> open-- == 0
+                    else -> false
+                }
+            } ?: arg.end
+        val value = src.substring(from, from + operandEnd(src.substring(from, closed), 0))
+        // Half typed, `mapOf("title" to +)`.
+        if (value.isBlank()) continue
         val plus = src.lastIndexOf('+', from)
         val kind = markKind(src, opts, plus, value, at)
         if (kind == ArgKind.NUMBER) continue
@@ -2607,13 +2619,7 @@ private fun Analyzer.markInMap(
             plus,
             from + value.length,
             message,
-            if (kind !=
-                null
-            ) {
-                Severity.ERROR
-            } else {
-                Severity.WARNING
-            },
+            if (kind == null) Severity.WARNING else Severity.ERROR,
             IssueCode.INTERPOLATE_PLACEHOLDERS,
             listOf(fix),
         )

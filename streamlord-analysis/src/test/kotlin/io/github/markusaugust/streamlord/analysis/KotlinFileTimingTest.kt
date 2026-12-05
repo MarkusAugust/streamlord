@@ -2,6 +2,7 @@ package io.github.markusaugust.streamlord.analysis
 
 import io.github.markusaugust.streamlord.fixtures.assertGrowsLinearly
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /**
  * Each of these read the source before a call or a value again for every one there is, and took
@@ -38,6 +39,14 @@ class KotlinFileTimingTest {
                 "fun f$it(ns: List<String>) { for (x in ns) println(interpolate(\"<li>%s</li>\", Trusted(x))) }"
             },
         )
+    }
+
+    // The time doubled with each call: 20 took 4.5 seconds, and 60 would not end.
+    @Test
+    fun `a chain of calls that change a text is read once a call`() {
+        val calls = ".trim()".repeat(60)
+        val found = analyzer.analyzeKotlin("fun f(q: String) = \"<b>\${q$calls}</b>\"")
+        assertEquals(listOf(IssueCode.UNESCAPED_INTERPOLATION), found.map { it.code })
     }
 
     @Test
