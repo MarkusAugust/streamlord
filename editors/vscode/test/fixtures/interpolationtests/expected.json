@@ -2112,7 +2112,7 @@
     "start": 4760,
     "end": 4798,
     "code": "interpolate-template",
-    "severity": "hint",
+    "severity": "warning",
     "message": "Make ${applicant.errors.joinToString…} a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped."
    },
    {

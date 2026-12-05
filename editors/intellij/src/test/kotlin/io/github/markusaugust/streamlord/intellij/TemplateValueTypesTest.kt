@@ -49,7 +49,6 @@ class TemplateValueTypesTest : StreamlordTestCase() {
             ("\$error" to "unsafe-interpolation") to "warning",
             ("\$query" to "unsafe-interpolation") to "warning",
             ("\${applicant.name}" to "interpolate-template") to "warning",
-            ("\${applicant.errors.joinToString(\", \")}" to "interpolate-template") to "warning",
         )
 
     override fun setUp() {

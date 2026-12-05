@@ -86,4 +86,49 @@ class TextProvesTest {
         Analyzer().analyzeKotlin(source.copy(valueAnswer = { start, end -> null.also { asked += start to end } }))
         assertEquals(emptySet(), asked - gathered)
     }
+
+    private fun severities(body: String): List<String> {
+        val src = ours + body
+        return Analyzer().analyzeKotlin(Source(src, SourceLanguage.KOTLIN, modules = Modules.FROM_IMPORTS)).map {
+            "${it.severity.name.lowercase()} ${src.substring(it.start, it.end)}"
+        }
+    }
+
+    @Test
+    fun `an it of an inner lambda is not the element of the outer list`() {
+        val tabs = "private val tabs = listOf(\"a\", \"b\")\n"
+        val inner = tabs + "fun h(q: String) = tabs.joinToString(\"\") { q.let { \"\"\"<a data-on:click=\"go('\${it}')\">x</a>\"\"\" } }\n"
+        // The text cannot tell what that `it` is: a hint, never the silence of the author's own word.
+        assertEquals(listOf("hint \${it}"), severities(inner))
+    }
+
+    @Test
+    fun `a value the text shows is a String stays a warning`() {
+        val shown =
+            listOf(
+                "q + \"x\"",
+                "n!!",
+                "q as String",
+                "xs[0]",
+                "m[\"k\"]",
+                "xs.first()",
+            )
+        val params = "q: String, n: String?, xs: List<String>, m: Map<String, String>"
+        for (value in shown) {
+            val body = "fun f($params) = \"\"\"<p data-on:click=\"go('\${$value}')\">x</p>\"\"\"\n"
+            assertEquals(listOf("warning \${$value}"), severities(body), value)
+        }
+    }
+
+    @Test
+    fun `a property is read only of a class of the file that Kotlin means`() {
+        val nested =
+            "import com.other.Item\nclass Page { class Item(val id: Long) }\n" +
+                "fun a(t: Item) = \"\"\"<p data-on:click=\"go('\${t.id}')\">x</p>\"\"\"\n"
+        assertEquals(1, severities(nested).size, "nested")
+        val list = "class List(val size: String)\nfun b(xs: List) = \"\"\"<p data-on:click=\"go('\${xs.size}')\">x</p>\"\"\"\n"
+        assertEquals(listOf("warning \${xs.size}"), severities(list), "own List")
+        val qualified = "fun c(xs: com.acme.List<String>) = \"\"\"<p data-on:click=\"go('\${xs.size}')\">x</p>\"\"\"\n"
+        assertEquals(1, severities(qualified).size, "qualified")
+    }
 }

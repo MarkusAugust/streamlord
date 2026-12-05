@@ -231,7 +231,7 @@ class ValueJudgementTest {
         fun expected(unescaped: Severity) =
             listOf(
                 "unescaped-interpolation $unescaped \${interpolate { name }.text}",
-                "interpolate-template $unescaped \${interpolate { title }.text}",
+                "interpolate-template WARNING \${interpolate { title }.text}",
                 "unescaped-interpolation $unescaped \${(interpolate { id }).text}",
                 "unescaped-interpolation $unescaped \${interpolate { \"<b>\" + tag }.text}",
                 "interpolate-template WARNING tag",

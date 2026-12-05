@@ -67,6 +67,8 @@ internal class FileModules(
     val streamlord: (name: String, nameStart: Int) -> Boolean = NONE_RESOLVED,
     /** Whether a host that resolves calls reads the file, where the text alone would decide whose a call is. */
     val hosted: Boolean = false,
+    /** Whether a host with types answers the values, as [Reading.typed] says: the text's own readings then stand in for none. */
+    val typed: Boolean = false,
 ) {
     /** Whether the file may call the DSL: so it may unless something says it cannot. */
     val dsl: Boolean get() = htmlDsl != false
@@ -122,7 +124,17 @@ internal fun settle(
     val foreign: (String, Int) -> Boolean = { name, at -> whose(name, at) == true }
     val streamlord: (String, Int) -> Boolean = { name, at -> whose(name, at) == false }
     val officialSdk = m.officialSdk || officialAlone
-    return FileModules(core, htmlDsl, m.coreHtml, foreign, source.markedHtml, officialSdk, streamlord, hosted = whose !== NO_HOST)
+    return FileModules(
+        core,
+        htmlDsl,
+        m.coreHtml,
+        foreign,
+        source.markedHtml,
+        officialSdk,
+        streamlord,
+        hosted = whose !== NO_HOST,
+        typed = source.valueAnswer != null,
+    )
 }
 
 internal fun Analyzer.settle(source: Source): FileModules = settle(source, ::lex)

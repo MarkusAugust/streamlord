@@ -49,8 +49,9 @@ All notable changes to Streamlord are recorded here. The format follows
 - By text alone, in VS Code and `checkProject` in a test, a value is what the file shows it to be: a property of a
   class the file declares, `t.id` of `class T(val id: Long)`, the size of a list or a String, and an element
   of a list of your own words in the file. They were warned of.
-- By text alone, a value of a type the file does not show is a hint, not a warning, also unmarked in
-  `interpolate { }` and in a Datastar attribute, as it was in HTML already. IntelliJ and the check in a build
+- By text alone, a name or a chain of properties of a type the file does not show, `ticket.id`, is a hint,
+  not a warning, also unmarked in `interpolate { }` and in a Datastar attribute, as it was in HTML already. A
+  call or an operator, and a value the file shows is a String, is warned of as before. IntelliJ and the check in a build
   read the type, and nothing changes there: a `Char`, a `StringBuilder` or a class of your own stays a warning.
 - In IntelliJ and the check in a build, a call on a stream through an alias, an interface of another file
   or a type parameter, `fun <T : DatastarStream> f(s: T)`, is judged as Streamlord's: Kotlin says whose it

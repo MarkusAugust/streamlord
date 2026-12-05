@@ -11379,7 +11379,7 @@ interpolate-template 249-256 warning: Mark $$title with +, or declare it Html if
 == corpus/kotlin-interpolate-block.json: a number, a constant and built markup written without the mark
 == corpus/kotlin-interpolate-block.json: a loop in the block, each row's value marked
 == corpus/kotlin-interpolate-block.json: a loop in the block, a row's value not marked
-interpolate-template 267-270 hint: Mark $it with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 267-270 warning: Mark $it with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
   fix "Mark $it with +, which interpolate escapes" 267-270 "${+it}"
 == corpus/kotlin-interpolate-block.json: a percent sign and the letters of a placeholder in a block are markup
 == corpus/kotlin-interpolate-block.json: the prefixes of an aliased bundle before the block
@@ -11395,7 +11395,7 @@ interpolate-template 278-291 warning: Pass the Html itself, join a list of Html 
 interpolate-template 247-253 warning: Mark $title with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped. Where $title is null, interpolate writes nothing, and Kotlin writes null.
   fix "Mark $title with +, which interpolate escapes" 247-253 "${+title}" (not preferred)
 == corpus/kotlin-interpolate-block.json: a template that only looks marked: an increment
-interpolate-template 232-238 hint: Mark ${++i} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 232-238 warning: Mark ${++i} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
 == corpus/kotlin-interpolate-block.json: a + on a number is Kotlin's own: the number is written wherever it stands
 == corpus/kotlin-interpolate-block.json: the fix that makes a multi-dollar literal writes the marked templates too
 kotlin-interpolation 266-271 warning: If you mean the signal $open, write ${'$'}open or make the literal $$"""...""" (Kotlin 2.2+). Kotlin writes its own open here, where only a number or a boolean is safe: put text in an attribute such as data-label.
@@ -11404,14 +11404,14 @@ kotlin-interpolation 266-271 warning: If you mean the signal $open, write ${'$'}
 == corpus/kotlin-interpolate-block.json: the mark of a value in a multi-dollar literal of a chain takes that literal's dollars
 interpolate-template 288-294 warning: Mark $$name with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
   fix "Mark $$name with +, which interpolate escapes" 288-294 "$${+name}"
-interpolate-template 305-311 hint: Mark the value `tail()` with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 305-311 warning: Mark the value `tail()` with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
 == corpus/kotlin-interpolate-block.json: an expression of two operands is marked in parentheses
 interpolate-template 254-268 warning: Mark ${m ?: "none"} with +. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
   fix "Mark ${m ?: \"none\"} with +, which interpolate escapes" 254-268 "${+(m ?: \"none\")}"
-interpolate-template 270-278 hint: Mark ${a + b} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 270-278 warning: Mark ${a + b} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
   fix "Mark ${a + b} with +, which interpolate escapes" 270-278 "${+(a + b)}"
 == corpus/kotlin-interpolate-block.json: without core in the module a block is a string like any other
-unsafe-interpolation 238-246 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-text as code or as a signal's path, so text in ${+name} could run: only a number or a boolean is safe there.
+unsafe-interpolation 238-246 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-text as code or as a signal's path, so text in ${+name} could run: only a number or a boolean is safe there.
 == corpus/kotlin-interpolate-block.json: a member function named interpolate is no block
 unescaped-interpolation 140-145 warning: Mark $name with + in interpolate { }, or declare it Html if it is markup. It is not escaped.
   fix "Mark the values with + in interpolate { }, which escapes the values" 136-150 "interpolate { \"<p>${+name}</p>\" }.text" (not preferred)
@@ -11438,7 +11438,7 @@ interpolate-template 232-236 warning: Mark the value `name` with +, or declare i
 interpolate-template 247-248 warning: Mark the value `a` with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
   fix "Mark the value `a` with +, which interpolate escapes" 247-248 "+a"
 == corpus/kotlin-interpolate-block.json: a string in a value marked as Trusted is markup of the block, which reads Trusted's text, so $it in it is offered the mark
-interpolate-template 268-271 hint: Mark $it with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 268-271 warning: Mark $it with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
   fix "Mark $it with +, which interpolate escapes" 268-271 "${+it}"
 == corpus/kotlin-interpolate-block.json: a string that calls what everything has without a receiver gets no rewrite: in the block it is the block's
 unescaped-interpolation 102-115 hint: Mark ${toString()} with + in interpolate { }. It is not escaped. No quick fix: in the block of interpolate, this and a call without a receiver such as toString() are the block's.
@@ -11539,24 +11539,24 @@ unsafe-interpolation 251-253 error: Put the value in a data-* attribute and read
 interpolate-placeholders 286-291 error: interpolate throws here: m holds a mark of the interpolate { } around this one, +name, and a mark stands for its value only in the markup of the block that made it, so the value would be lost. Mark the value in this block: ${+name}.
   fix "Mark name in this block" 286-291 "${+name}"
 == corpus/kotlin-interpolate-block.json: a mark of an outer block written unmarked in a block inside it is refused
-interpolate-template 274-304 hint: Mark ${interpolate { "<p>$m</p>" }} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 274-304 warning: Mark ${interpolate { "<p>$m</p>" }} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
 interpolate-placeholders 294-296 error: interpolate throws here: m holds a mark of the interpolate { } around this one, +name, and a mark stands for its value only in the markup of the block that made it, so the value would be lost. Mark the value in this block: ${+name}.
   fix "Mark name in this block" 294-296 "${+name}"
 == corpus/kotlin-interpolate-block.json: a mark of an outer block in an attribute of a block inside it is refused
-interpolate-template 274-322 hint: Mark ${interpolate { "<p title=\\"$m\\…} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 274-322 warning: Mark ${interpolate { "<p title=\\"$m\\…} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
 interpolate-placeholders 302-304 error: interpolate throws here: m holds a mark of the interpolate { } around this one, +name, and a mark stands for its value only in the markup of the block that made it, so the value would be lost. Mark the value in this block: ${+name}.
   fix "Mark name in this block" 302-304 "${+name}"
 == corpus/kotlin-interpolate-block.json: a mark of an outer block kept under a second name is refused in a block inside it
-interpolate-template 285-315 hint: Mark ${interpolate { "<p>$k</p>" }} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 285-315 warning: Mark ${interpolate { "<p>$k</p>" }} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
 interpolate-placeholders 305-307 error: interpolate throws here: k holds a mark of the interpolate { } around this one, +name, and a mark stands for its value only in the markup of the block that made it, so the value would be lost. Mark the value in this block: ${+name}.
   fix "Mark name in this block" 305-307 "${+name}"
 == corpus/kotlin-interpolate-block.json: a string holding a mark of an outer block is refused in a block inside it
-interpolate-template 282-312 hint: Mark ${interpolate { "<p>$s</p>" }} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 282-312 warning: Mark ${interpolate { "<p>$s</p>" }} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
 interpolate-placeholders 302-304 error: interpolate throws here: s holds a mark of the interpolate { } around this one, +name, and a mark stands for its value only in the markup of the block that made it, so the value would be lost. Mark the value in this block: ${+name}.
 == corpus/kotlin-interpolate-block.json: a number an outer block marks is Kotlin's own in a block inside it
-interpolate-template 271-301 hint: Mark ${interpolate { "<p>$m</p>" }} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 271-301 warning: Mark ${interpolate { "<p>$m</p>" }} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
 == corpus/kotlin-interpolate-block.json: a name a block inside declares again is that block's own
-interpolate-template 274-317 hint: Mark ${interpolate { val m = "x"; "<…} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 274-317 warning: Mark ${interpolate { val m = "x"; "<…} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
 == corpus/kotlin-interpolate-block.json: a mark kept in a val is refused where the placeholder form escapes it
 interpolate-placeholders 299-300 error: interpolate throws here: m holds a mark of the block, +name, which interpolate escapes as text, so the value it stands for would be lost. Hand name itself to interpolate, without +, or mark it where it stands in the block's markup.
 == corpus/kotlin-interpolate-block.json: a string holding a mark kept in a val is refused where the placeholder form escapes it
@@ -11609,13 +11609,13 @@ interpolate-placeholders 268-281 error: interpolate throws here: listOf(+name) h
 == corpus/kotlin-interpolate-block.json: a string holding the block's own mark written by name offers no + on it
 interpolate-template 282-284 hint: Write the text of $s into the markup itself, with its + marks. A + on $s would lose the value marked in it.
 == corpus/kotlin-interpolate-block.json: a multi-dollar literal in a template of a block inside another writes a name as text
-interpolate-template 274-306 hint: Mark ${interpolate { $$"<p>$m</p>" }} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 274-306 warning: Mark ${interpolate { $$"<p>$m</p>" }} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
 == corpus/kotlin-interpolate-block.json: a mark of an outer block in a block kept in a lambda for later may be refused
 interpolate-placeholders 326-328 warning: interpolate throws here if it runs while the block around it is still being built: m holds a mark of the interpolate { } around this one, +name, and a mark stands for its value only in the markup of the block that made it, so the value would be lost. Mark the value in this block: ${+name}.
   fix "Mark name in this block" 326-328 "${+name}"
 == corpus/kotlin-interpolate-block.json: an Html holding a mark in a branch beside an Html without one is written in element text
 == corpus/kotlin-interpolate-block.json: a mark of an outer block marked again in a block inside it and kept in a val is refused
-interpolate-template 274-316 hint: Mark ${interpolate { val k = +m; "<p…} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 274-316 warning: Mark ${interpolate { val k = +m; "<p…} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
 interpolate-placeholders 306-308 error: interpolate throws here: k holds a mark of the interpolate { } around this one, +name, and a mark stands for its value only in the markup of the block that made it, so the value would be lost. Mark the value in this block: ${+name}.
   fix "Mark name in this block" 306-308 "${+name}"
 == corpus/kotlin-interpolate-block.json: a name set to a mark of the block, written in a script, is judged as the mark
@@ -11796,7 +11796,7 @@ interpolate-template 255-257 warning: Pass the Html itself, join a list of Html 
 == corpus/kotlin-interpolate-block.json: the text of interpolate { } that gives a value, not a literal, is that value as it is
 unescaped-interpolation 243-271 hint: Mark ${interpolate { name }.text} with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: it would escape this value, which may be markup.
 == corpus/kotlin-interpolate-block.json: the text of a block that gives a value, inside another block, is filled in before it
-interpolate-template 257-285 hint: Mark ${interpolate { name }.text} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 257-285 warning: Mark ${interpolate { name }.text} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
 == corpus/kotlin-interpolate-block.json: a member called interpolate takes the name from core's import, and its .text is its own
 unescaped-interpolation 306-334 hint: Mark ${interpolate { name }.text} with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: it would escape this value, which may be markup.
 == corpus/kotlin-interpolate-block.json: a local value called interpolate takes the name from core's import
@@ -11870,7 +11870,7 @@ unsafe-interpolation 260-265 error: Put the value in a data-* attribute and read
 == corpus/kotlin-interpolate-block.json: a joinToString of two literals at the head of a sum is read once
 unsafe-interpolation 260-265 error: Put the value in a data-* attribute and read it from there. interpolate throws here: name lands in a script, which the browser runs.
 == corpus/kotlin-interpolate-block.json: a joinToString in a sum in a template of the block is warned once, as the value Kotlin fills in
-interpolate-template 259-314 hint: Write the text of the value `listOf(+name).joinToString(""…` into the markup itself, with its + marks. A + on the value `listOf(+name).joinToString(""…` would lose the value marked in it.
+interpolate-template 259-314 warning: Write the text of the value `listOf(+name).joinToString(""…` into the markup itself, with its + marks. A + on the value `listOf(+name).joinToString(""…` would lose the value marked in it.
 == corpus/kotlin-interpolate-block.json: a separator a joinToString writes twice is said of once
 missing-value 298-307 error: data-text needs a value; without one Datastar raises ValueRequired.
 == corpus/kotlin-interpolate-block.json: a joinToString in a lambda the block does not give is not read
@@ -11900,7 +11900,7 @@ unescaped-interpolation 155-182 hint: Mark ${page { "<p>x</p>" }.text} with + in
 interpolate-template 329-333 hint: Mark ${s} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
   fix "Mark ${s} with +, which interpolate escapes" 329-333 "${+s}"
 == corpus/kotlin-interpolate-block.json: a block by an alias a lambda's parameter hides is not core's in a template of the block
-interpolate-template 200-257 hint: Mark ${fs.joinToString { page -> pag…} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 200-257 warning: Mark ${fs.joinToString { page -> pag…} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
 == corpus/kotlin-interpolate-block.json: the text of a block by an alias a lambda's own val hides is not core's escaped markup
 == corpus/kotlin-interpolate-block.json: a mark of a val in an if over several lines in a when branch is judged where it lands, as on one line
 unsafe-interpolation 347-349 error: Put the value in a data-* attribute and read it from there. interpolate throws here: m lands in a script, which the browser runs.
@@ -11911,7 +11911,7 @@ unsafe-interpolation 348-350 error: Put the value in a data-* attribute and read
 == corpus/kotlin-interpolate-block.json: a branch of a when commented out on a line of its own is no branch
 unsafe-interpolation 357-359 error: Put the value in a data-* attribute and read it from there. interpolate throws here: m lands in a script, which the browser runs.
 == corpus/kotlin-interpolate-block.json: the fix for an outer block's mark joined with + in an inner block marks it with +, as an operand
-interpolate-template 272-324 hint: Mark ${interpolate { "<script>" + m …} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 272-324 warning: Mark ${interpolate { "<script>" + m …} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
 interpolate-placeholders 301-302 error: interpolate throws here: m holds a mark of the interpolate { } around this one, +name, and a mark stands for its value only in the markup of the block that made it, so the value would be lost. Mark the value in this block: +name.
   fix "Mark name in this block" 301-302 "+name"
 == corpus/kotlin-interpolate-block.json: the fix for an outer block's mark in a list an inner block joins marks it with +, as an element
@@ -11947,7 +11947,7 @@ unsafe-interpolation 311-316 error: Write %s there and pass the value to that in
 unsafe-interpolation 276-281 error: Write %s there and pass the value to that interpolate(...), without a +. interpolate throws here: a value marked in an inner interpolate may stand in element text alone, and name lands in title.
 == corpus/kotlin-interpolate-block.json: a Trusted of a joined list handed to the placeholder form in element text keeps its mark
 == corpus/kotlin-interpolate-block.json: a mutable list a val holds is not read joined, since a call may change it, and a template of it is the value Kotlin fills in
-interpolate-template 334-355 hint: Mark ${l.joinToString("")} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 334-355 warning: Mark ${l.joinToString("")} with +, or declare it Html if it is markup. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
   fix "Mark ${l.joinToString(\"\")} with +, which interpolate escapes" 334-355 "${+l.joinToString(\"\")}"
 == corpus/kotlin-interpolate-block.json: a mutable list a val holds, its mark taken out, is not read joined
 == corpus/kotlin-interpolate-block.json: an array a val holds, its mark written over, is not read joined
@@ -11965,7 +11965,7 @@ interpolate-template 16-22 hint: Make $query a %s placeholder and pass the value
   fix "Make $query a %s placeholder, which interpolate escapes" 16-22 "%s"
     edit 32-32 "query, "
 == corpus/kotlin-interpolate.json: a braced template
-interpolate-template 16-35 hint: Make ${user.name.trim()} a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 16-35 warning: Make ${user.name.trim()} a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
   fix "Make ${user.name.trim()} a %s placeholder, which interpolate escapes" 16-35 "%s"
     edit 40-40 ", user.name.trim()"
 == corpus/kotlin-interpolate.json: a template in a trimmed raw format
@@ -12356,7 +12356,7 @@ unsafe-interpolation 68-70 warning: Put the value in an attribute of its own, su
 == corpus/kotlin-review.json: a Streamlord helper in a Datastar expression is the author's code
 == corpus/kotlin-review.json: a Streamlord helper in a DSL call is the author's code
 == corpus/kotlin-review.json: a helper of that name from elsewhere is not Streamlord's
-unsafe-interpolation 32-52 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-text as code or as a signal's path, so text in ${signal("running")} could run: only a number or a boolean is safe there.
+unsafe-interpolation 32-52 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-text as code or as a signal's path, so text in ${signal("running")} could run: only a number or a boolean is safe there.
 == corpus/kotlin-review.json: kotlinx.html's createHTML joined to a doctype is markup
 == corpus/kotlin-review.json: appendHTML in buildString is markup
 == corpus/kotlin-review.json: Streamlord's elements is markup
@@ -12387,7 +12387,7 @@ interpolate-template 37-50 hint: Make ${user?.name} a %s placeholder and pass th
   fix "Make ${user?.name} a %s placeholder, which interpolate escapes" 37-50 "%s" (not preferred)
     edit 55-55 ", user?.name"
 == corpus/kotlin-review.json: no %s placeholder fix for a call that may give markup
-interpolate-template 43-55 hint: Make ${items(xs)} a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
+interpolate-template 43-55 warning: Make ${items(xs)} a %s placeholder and pass the value to interpolate. Kotlin fills it in before interpolate reads the markup, so it is not escaped.
 == corpus/kotlin-review.json: an operand is named as the value it is
 unescaped-interpolation 27-28 warning: Mark the value `q` with + in interpolate { }, or declare it Html if it is markup. It is not escaped.
   fix "Mark the values with + in interpolate { }, which escapes the values" 19-37 "interpolate { \"<p>${+q}</p>\" }.text" (not preferred)
@@ -12889,7 +12889,7 @@ unescaped-interpolation 76-102 hint: Mark ${elements { p { +"x" } }} with + in i
 == corpus/kotlin-sdk.json: with the DSL elements { } is markup
 == corpus/kotlin-sdk.json: a helper in a placeholder is the author's code when the host knows the DSL is there
 == corpus/kotlin-sdk.json: the same helper in a file that imports nothing of the DSL is somebody else's
-unsafe-interpolation 26-44 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-text as code or as a signal's path, so text in ${signal("count")} could run: only a number or a boolean is safe there.
+unsafe-interpolation 26-44 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-text as code or as a signal's path, so text in ${signal("count")} could run: only a number or a boolean is safe there.
 == corpus/kotlin-sdk.json: dataOnClick is somebody else's when the host knows streamlord-html is missing
 == corpus/kotlin-sdk.json: dataOnClick is the DSL's when the file imports it
 kotlin-interpolation 72-78 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.

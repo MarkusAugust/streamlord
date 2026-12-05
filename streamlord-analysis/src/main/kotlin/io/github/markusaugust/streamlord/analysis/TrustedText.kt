@@ -322,7 +322,10 @@ internal fun elementOfOwn(
     at: Int,
 ): Boolean {
     val lookup = MAP_LOOKUP.matchEntire(text)?.groupValues?.get(1)
-    val name = lookup ?: declarationOf(src, text, at)?.elementOf ?: return false
+    val declared = if (lookup == null) declarationOf(src, text, at) else null
+    // An `it` is the element only in the lambda that was handed it: an inner lambda's own `it` the scan does not declare.
+    if (text == "it" && declared != null && fileFacts(src).blockAround(at)?.first != declared.start) return false
+    val name = lookup ?: declared?.elementOf ?: return false
     // One that can be changed may hold what is put into it.
     val made = setBy(src, name, at)?.text?.takeIf { FIXED_COLLECTION.containsMatchIn(it) } ?: return false
     val elements = collectionElements(made.replaceFirst("mapOf", "listOf"))
@@ -533,3 +536,18 @@ internal fun dropTrusted(
     to: Int,
     text: String,
 ): Fix = Fix("Drop Trusted around $value", from, to, text, importRemoval(src, DOMAIN, "Trusted", from until to), preferred = false)
+
+/**
+ * Whether the value of [ip], of a type the text cannot tell, may be a hint rather than a warning: a plain name or a chain of
+ * properties, `ticket.id`, which Trusted's reading does not show to be a String the source names. A call or an operator is
+ * warned of as it was.
+ */
+internal fun Analyzer.mayHint(
+    src: String,
+    opts: Reading,
+    ip: Interpolation,
+): Boolean {
+    val text = ip.text.trim()
+    if (opts.typed || PROPERTY_CHAIN.matchEntire(text) == null || text.endsWith("!!")) return false
+    return trustedText(src, opts, text, codeSpan(src, ip, text)?.first ?: ip.start, 0) != TrustedText.OUTSIDE
+}

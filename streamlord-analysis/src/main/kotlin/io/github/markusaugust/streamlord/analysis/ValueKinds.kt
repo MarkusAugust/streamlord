@@ -547,7 +547,7 @@ internal fun valueKind(
     }
     val told = editor?.fact(t)
     // What the text alone reads of a declaration stands in for no host's answer.
-    val alone = editor?.typed != true
+    val alone = editor?.typed != true && !sdk.typed
     if (told.isConstant() || oneOfOwnWords(src, t, at, editor) || (alone && elementOfOwn(src, t, at))) return ValueFact.CONSTANT
     // A name the editor resolved is what it says, whatever the file or the workspace declares by that name.
     // Left of `?:` a number that may be null is one, which the declaration says and the fact alone does not.
@@ -1254,9 +1254,15 @@ private fun memberKind(
     val type = declarationOf(src, owner, at)?.type?.filterNot { it.isWhitespace() } ?: return null
     if (type.endsWith("?")) return null
     val bare = type.substringBefore('<')
-    if (member in SIZES && bare.substringAfterLast('.') in SIZED) return ValueFact.NUMBER
-    if (KOTLIN_NAME.matchEntire(bare) == null) return null
-    val property = fileFacts(src).property(bare, member)?.takeUnless { it.overridable || it.mutable } ?: return null
+    val facts = fileFacts(src)
+    // A class of the file's own is what the name means, the one Kotlin's library has by that name only where the file has none.
+    val own = facts.classes[bare]
+    if (own == null && member in SIZES && SIZED_NAME.matchEntire(bare) != null) return ValueFact.NUMBER
+    if (own == null || KOTLIN_NAME.matchEntire(bare) == null) return null
+    // Only a class at the top level of the file, and one the file imports none of by that name.
+    val opens = if (own.ctor >= 0) own.ctor else own.body
+    if (opens < 0 || facts.blockAround(opens) != null || importsName(src, bare)) return null
+    val property = facts.property(bare, member)?.takeUnless { it.overridable || it.mutable } ?: return null
     // One set to a value is read by that value, as the other readers read it.
     val fact = property.type?.let { declaredFact(it, nonNull = false, core = sdk.core) } ?: return null
     return fact.takeUnless { property.value != null && it.isString() }
@@ -1264,21 +1270,21 @@ private fun memberKind(
 
 private val MEMBER_READ = regex("""([\p{L}_][\p{L}\p{Nd}_]*)\s*\.\s*([\p{L}_][\p{L}\p{Nd}_]*)""")
 private val SIZES = setOf("size", "length", "lastIndex")
-private val SIZED =
-    setOf(
-        "List",
-        "MutableList",
-        "ArrayList",
-        "Set",
-        "MutableSet",
-        "HashSet",
-        "Map",
-        "MutableMap",
-        "HashMap",
-        "Collection",
-        "Array",
-        "String",
-        "CharSequence",
+
+/** Whether [src] imports something by the simple name [name], which a class of the file of that name would not be. */
+private fun importsName(
+    src: String,
+    name: String,
+): Boolean =
+    fileFacts(src).importLines.any {
+        val line = src.substring(it.start, it.end).substringBefore("//").trim()
+        line.endsWith(".$name") || line.endsWith(" as $name")
+    }
+
+/** A collection, an array or a String of Kotlin's or Java's, bare or by its package: what `size` and `length` are numbers of. */
+private val SIZED_NAME =
+    regex(
+        """(?:kotlin\.(?:collections\.)?|java\.util\.|java\.lang\.)?(?:List|MutableList|ArrayList|Set|MutableSet|HashSet|Map|MutableMap|HashMap|Collection|Array|String|CharSequence)""",
     )
 
 /**
