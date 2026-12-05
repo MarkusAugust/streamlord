@@ -54,6 +54,7 @@ import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtStringTemplateEntryWithExpression
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry
+import org.jetbrains.kotlin.psi.KtUnaryExpression
 import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
 
 /** A declaration longer than this is not sent: the analysis reads each it is given as a file. */
@@ -197,16 +198,45 @@ private fun KaSession.enumName(expr: KtExpression): Boolean {
  * template. Not one with a tag or an entity in it, which is markup, nor a property of an instance, which a JSON library fills from a
  * request though it is a `val`.
  */
-private fun KaSession.fixedText(expr: KtExpression): Boolean = fixedValue(expr)?.let { word(it) } == true
+private fun KaSession.fixedText(expr: KtExpression): Boolean = fixedValues(expr)?.all(::word) == true
 
-/** What the `val` [expr] names is set to, where nothing can change it and nobody stands in for it: see [fixedText]. */
-private fun KaSession.fixedValue(expr: KtExpression): KtExpression? {
+/**
+ * Each value what [expr] names can have, where nothing else can give it one and nobody stands in for it: what a `val` is set to, or
+ * what `by lazy { }` gives, at top level, in an object, an enum or a function; and what a `var` of a function is set to, here and
+ * in each assignment to it, where none adds to it. See [fixedText].
+ */
+private fun KaSession.fixedValues(expr: KtExpression): List<KtExpression>? {
     val e = KtPsiUtil.safeDeparenthesize(expr)
     val name = (e as? KtQualifiedExpression)?.selectorExpression ?: e
     val property = (name as? KtNameReferenceExpression)?.let { named(it) }?.psi as? KtProperty ?: return null
-    val instance = !property.isLocal && !property.isTopLevel && property.containingClassOrObject !is KtObjectDeclaration
-    if (property.isVar || property.getter != null || instance) return null
-    return property.initializer
+    val holder = property.containingClassOrObject
+    val instance = !property.isLocal && !property.isTopLevel && holder !is KtObjectDeclaration && (holder as? KtClass)?.isEnum() != true
+    if (property.getter != null || instance || property.hasModifier(KtTokens.OPEN_KEYWORD)) return null
+    val first = property.initializer ?: lazyValue(property) ?: return null
+    if (!property.isVar) return listOf(first)
+    if (!property.isLocal) return null
+    val given = ArrayList<KtExpression>().apply { add(first) }
+    for (change in PsiTreeUtil.findChildrenOfAnyType(property.parent, KtBinaryExpression::class.java, KtUnaryExpression::class.java)) {
+        val target = (if (change is KtBinaryExpression) change.left else (change as KtUnaryExpression).baseExpression) ?: continue
+        if ((KtPsiUtil.safeDeparenthesize(target) as? KtNameReferenceExpression)?.let { symbol(it)?.psi } != property) continue
+        // A comparison reads it; an assignment of anything but `=`, `++` and `--` adds to it.
+        val token = (change as? KtBinaryExpression)?.operationToken ?: (change as KtUnaryExpression).operationToken
+        if (token !in KtTokens.ALL_ASSIGNMENTS && token != KtTokens.PLUSPLUS && token != KtTokens.MINUSMINUS) continue
+        given += (change as? KtBinaryExpression)?.takeIf { token == KtTokens.EQ }?.right ?: return null
+    }
+    return given
+}
+
+/** What `by lazy { "a" }` gives, Kotlin's own `lazy`, where its lambda is that one value. */
+private fun KaSession.lazyValue(property: KtProperty): KtExpression? {
+    val call = property.delegateExpression as? KtCallExpression ?: return null
+    if (resolvedName(call.calleeExpression ?: return null) != "kotlin.lazy") return null
+    return call.lambdaArguments
+        .singleOrNull()
+        ?.getLambdaExpression()
+        ?.bodyExpression
+        ?.statements
+        ?.singleOrNull()
 }
 
 /** A literal without a template, a tag or an entity in it: a word of the author's. */
@@ -296,7 +326,15 @@ private fun KaSession.ownCollection(
     val e = KtPsiUtil.safeDeparenthesize(expr)
     val call = e as? KtCallExpression
     val name = call?.calleeExpression as? KtNameReferenceExpression
-    if (call == null || name == null) return links < VALUE_DEPTH && fixedValue(e)?.let { ownCollection(it, valuesOnly, links + 1) } == true
+    // `pages.filter { }` and `pages.sorted()` hold only what `pages` holds.
+    val part =
+        (e as? KtQualifiedExpression)?.takeIf { q ->
+            q.selectorExpression.let { it is KtCallExpression && resolvedName(it) in PARTS }
+        }
+    if (part != null) return links < VALUE_DEPTH && ownCollection(part.receiverExpression, valuesOnly, links + 1)
+    if (call == null || name == null) {
+        return links < VALUE_DEPTH && fixedValues(e)?.all { ownCollection(it, valuesOnly, links + 1) } == true
+    }
     val made = resolvedName(name)?.removePrefix("$KOTLIN_COLLECTIONS.")
     if (made !in FIXED_COLLECTIONS) return false
     return call.valueArguments.all { argument ->
@@ -308,6 +346,31 @@ private fun KaSession.ownCollection(
 
 /** Whether [pair] is `a to b` with Kotlin's own `to`. */
 private fun KaSession.kotlinTo(pair: KtBinaryExpression): Boolean = resolvedName(pair) == "kotlin.to"
+
+/** Kotlin's calls that give some of the elements of what they are called on, in some order, and nothing else. */
+private val PARTS =
+    listOf(
+        "filter",
+        "filterNot",
+        "filterKeys",
+        "filterValues",
+        "sorted",
+        "sortedDescending",
+        "sortedBy",
+        "sortedByDescending",
+        "reversed",
+        "asReversed",
+        "distinct",
+        "distinctBy",
+        "take",
+        "takeLast",
+        "drop",
+        "dropLast",
+        "takeWhile",
+        "dropWhile",
+        "toList",
+        "toSet",
+    ).map { "$KOTLIN_COLLECTIONS.$it" }.toSet()
 
 /** Kotlin's collections that no Kotlin code adds to but by a cast. */
 private val FIXED_COLLECTIONS = setOf("listOf", "setOf", "mapOf")

@@ -1492,6 +1492,67 @@
         "${listOf(q to \"b\")[0]} hint",
         "${mapOf(q to \"b\")[\"a\"]} hint"
       ]
+    },
+    {
+      "name": "a var given only the author's words, what by lazy gives, an enum's val and a part of a list of words are the author's own",
+      "kotlin": "package page\nenum class Tab { HOME; val word = \"home\" }\nobject Lists { val pages = listOf(\"a\", \"b\") }\nfun rows(q: String, late: Boolean, tab: Tab): String {\n    var out = \"\"\n    var w = \"a\"\n    if (late && w == \"a\") w = \"b\"\n    val z by lazy { \"a\" }\n    out += \"<p>$w $z ${tab.word}</p>\"\n    Lists.pages.filter { it != q }.sorted().forEach { out += \"<p>$it</p>\" }\n    var u = \"a\"\n    if (late) u = q\n    val y by lazy { q }\n    out += \"<p>$u $y</p>\"\n    listOf(q).filter { it != \"\" }.forEach { out += \"<p>$it</p>\" }\n    return out\n}",
+      "questions": [
+        {
+          "text": "$w",
+          "type": "kotlin.String",
+          "constant": true,
+          "fact": "constant"
+        },
+        {
+          "text": "$z",
+          "type": "kotlin.String",
+          "constant": true,
+          "fact": "constant"
+        },
+        {
+          "text": "${tab.word}",
+          "type": "kotlin.String",
+          "constant": true,
+          "fact": "constant"
+        },
+        {
+          "text": "$it",
+          "type": "kotlin.String",
+          "constant": true,
+          "fact": "constant"
+        },
+        {
+          "text": "$u",
+          "type": "kotlin.String",
+          "declaredAt": "u = \"a\"",
+          "fact": "string"
+        },
+        {
+          "text": "$y",
+          "type": "kotlin.String",
+          "declaredAt": "y by lazy { q }",
+          "fact": "string"
+        },
+        {
+          "text": "$it",
+          "type": "kotlin.String",
+          "fact": "string"
+        }
+      ],
+      "issues": [
+        "$u warning",
+        "$y warning",
+        "$it warning"
+      ],
+      "unanswered": [
+        "$w hint",
+        "$z hint",
+        "${tab.word} hint",
+        "$it hint",
+        "$u hint",
+        "$y hint",
+        "$it hint"
+      ]
     }
   ]
 }

@@ -40,6 +40,9 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis
 
+- In IntelliJ and the check in a build, more of your own words get no message: a `var` of a function given only
+  literals, `by lazy { "a" }`, a `val` in the body of an enum, and an element of a part of your own list,
+  `pages.filter { }` or `pages.sorted()`. They were warned of in a script, which could fail a build (#453).
 - In IntelliJ and the check in a build, an element of a `listOf`, `setOf` or `mapOf` of your own words gets no
   message, in a loop, in a lambda of `forEach`, `map` and their like, or read by index: `listOf("a", "b").forEach
   { executeScript("go('$it')") }`. The list may be written in place or held in a `val` of an object. It was warned
