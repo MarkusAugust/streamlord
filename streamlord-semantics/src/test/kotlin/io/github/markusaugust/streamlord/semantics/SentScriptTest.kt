@@ -39,7 +39,9 @@ class SentScriptTest {
             "package shop\nenum class Tab { HOME }\nclass Hero(val id: Int, val name: String, val tab: Tab)\n" +
                 "class Driver { fun executeScript(script: String) = script }\nfun json(text: String) = text\n" +
                 "val TOP = \"top\"\nobject Conf { val mode = \"dark\"; var changed = \"a\"; val read get() = \"x\" + changed }\n" +
-                "open class Theme { open val name = \"a\"; val fixed = \"b\"; companion object { val PRE = \"pre\" } }\n",
+                "open class Theme { open val name = \"a\"; val fixed = \"b\"; val tabs = listOf(\"a\")\n" +
+                "    companion object { val PRE = \"pre\" } }\n" +
+                "object Lists { val pages = listOf(\"a\", \"b\"); val m = mapOf(\"a\" to \"b\"); val open = mutableListOf(\"a\") }\n",
         )
     }
 
@@ -76,6 +78,13 @@ class SentScriptTest {
             s.executeScript("if (x) { ${'$'}call }")
             pages.forEach { s.executeScript("open('${'$'}it')") }
             s.executeScript("set('${'$'}TOP', '${'$'}{Conf.mode}', '${'$'}{Theme.PRE}')")
+            listOf("a", "b").forEach { s.executeScript("go('${'$'}it')") }
+            for (p in setOf("a", "b")) s.executeScript("go('${'$'}p')")
+            mapOf("a" to "b").forEach { (k, v) -> s.executeScript("go('${'$'}k', '${'$'}v')") }
+            for ((k, v) in Lists.m) s.executeScript("go('${'$'}k', '${'$'}v')")
+            Lists.pages.forEach { s.executeScript("go('${'$'}it')") }
+            Lists.pages.forEachIndexed { i, p -> s.executeScript("go(${'$'}i, '${'$'}p')") }
+            s.executeScript("go('${'$'}{Lists.pages[0]}', '${'$'}{Lists.m["a"]}')")
             driver.executeScript("say('${'$'}q')")
             """.trimIndent(),
         )
@@ -89,6 +98,11 @@ class SentScriptTest {
             s.executeScript("run('${'$'}{hero.name}')")
             s.executeScript("run('${'$'}q')")
             s.executeScript("run('${'$'}{Conf.changed}', '${'$'}{Conf.read}', '${'$'}{Theme().name}', '${'$'}{Theme().fixed}')")
+            listOf(q, "b").forEach { s.executeScript("go('${'$'}it')") }
+            Lists.open.forEach { s.executeScript("go('${'$'}it')") }
+            Theme().tabs.forEach { s.executeScript("go('${'$'}it')") }
+            mapOf(q to "b").forEach { (k, v) -> s.executeScript("go('${'$'}k')") }
+            listOf("a").map { it + q }.forEach { s.executeScript("go('${'$'}it')") }
             """.trimIndent(),
         )
         val sent =
@@ -107,7 +121,8 @@ class SentScriptTest {
         assertEquals(emptyList(), told["Own"])
         assertEquals(
             listOf("$unsafe \$label", "$unsafe \${hero.name}", "$unsafe \$q") +
-                listOf("Conf.changed", "Conf.read", "Theme().name", "Theme().fixed").map { "$unsafe \${$it}" },
+                listOf("Conf.changed", "Conf.read", "Theme().name", "Theme().fixed").map { "$unsafe \${$it}" } +
+                listOf("it", "it", "it", "k", "it").map { "$unsafe \$$it" },
             told["Outside"],
         )
         assertEquals(listOf("$unsafe \$q"), told["Official"])

@@ -40,6 +40,9 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis
 
+- In IntelliJ and the check in a build, an element of a `listOf`, `setOf` or `mapOf` of your own words gets no
+  message, wherever the list stands: `listOf("a", "b").forEach { executeScript("go('$it')") }`. It was warned of,
+  which could fail a build (#453).
 - Many calls in a row on a text, `q.trim().lowercase()...`, no longer take twice the time for each call: 20 took
   4.5 seconds.
 - Completing an attribute or an event in HTML in a Kotlin string writes its quotes as the string needs them:

@@ -30,12 +30,17 @@ import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
+import org.jetbrains.kotlin.psi.KtArrayAccessExpression
+import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtEnumEntry
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFile
+import org.jetbrains.kotlin.psi.KtForExpression
+import org.jetbrains.kotlin.psi.KtFunctionLiteral
+import org.jetbrains.kotlin.psi.KtLambdaExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtObjectDeclaration
@@ -61,7 +66,7 @@ fun KaSession.valueAnswers(
         .mapNotNull { q -> expressionAt(file, q.start, q.end)?.let { q to it } }
         .associate { (q, e) ->
             val type = written(e.expressionType)
-            val constant = e.evaluate() != null || enumEntry(e) || enumName(e) || enumProperty(e) || fixedText(e)
+            val constant = e.evaluate() != null || enumEntry(e) || enumName(e) || enumProperty(e) || fixedText(e) || ownElement(e)
             // The analysis reads a declaration only of a value its type leaves open.
             val target = if (!constant && (type == null || type == "kotlin.String" || type == "kotlin.String?")) declared(e) else null
             val source = target?.psi?.takeIf { (it.containingFile as? KtFile)?.isCompiled == false } as? KtDeclaration
@@ -190,15 +195,98 @@ private fun KaSession.enumName(expr: KtExpression): Boolean {
  * template. Not one with a tag or an entity in it, which is markup, nor a property of an instance, which a JSON library fills from a
  * request though it is a `val`.
  */
-private fun KaSession.fixedText(expr: KtExpression): Boolean {
+private fun KaSession.fixedText(expr: KtExpression): Boolean = fixedValue(expr)?.let { word(it) } == true
+
+/** What the `val` [expr] names is set to, where nothing can change it and nobody stands in for it: see [fixedText]. */
+private fun KaSession.fixedValue(expr: KtExpression): KtExpression? {
     val e = KtPsiUtil.safeDeparenthesize(expr)
     val name = (e as? KtQualifiedExpression)?.selectorExpression ?: e
-    val property = (name as? KtNameReferenceExpression)?.let { named(it) }?.psi as? KtProperty ?: return false
-    val text = property.initializer as? KtStringTemplateExpression ?: return false
+    val property = (name as? KtNameReferenceExpression)?.let { named(it) }?.psi as? KtProperty ?: return null
     val instance = !property.isLocal && !property.isTopLevel && property.containingClassOrObject !is KtObjectDeclaration
-    return !property.isVar && property.getter == null && !instance && !text.hasInterpolation() &&
-        text.entries.none { '<' in it.text || '&' in it.text }
+    if (property.isVar || property.getter != null || property.hasDelegate() || instance) return null
+    return property.initializer
 }
+
+/** A literal without a template, a tag or an entity in it: a word of the author's. */
+private fun word(expr: KtExpression): Boolean {
+    val text = KtPsiUtil.safeDeparenthesize(expr) as? KtStringTemplateExpression ?: return false
+    return !text.hasInterpolation() && text.entries.none { '<' in it.text || '&' in it.text }
+}
+
+/**
+ * `it` of `listOf("a", "b").forEach { }`, `p` of `for (p in Lists.pages)`, `(k, v)` of a map's entries, and `Lists.pages[0]`:
+ * an element of a list, a set or a map of the author's words, which nothing can add to.
+ */
+private fun KaSession.ownElement(expr: KtExpression): Boolean {
+    val e = KtPsiUtil.safeDeparenthesize(expr)
+    if (e is KtArrayAccessExpression) return e.arrayExpression?.let { ownCollection(it) } == true
+    val ref = e as? KtNameReferenceExpression ?: return false
+    return iteratedBy(ref)?.let { ownCollection(it) } == true
+}
+
+/** What the element [ref] names is taken from: what a `for` goes through, or what a call such as `forEach` is called on. */
+private fun KaSession.iteratedBy(ref: KtNameReferenceExpression): KtExpression? {
+    val declared = symbol(ref)?.psi
+    // `it` is declared by the lambda itself.
+    if (declared is KtFunctionLiteral) return calledOn(declared.parent as? KtLambdaExpression ?: return null)
+    val parameter = declared as? KtParameter ?: PsiTreeUtil.getParentOfType(declared, KtParameter::class.java) ?: return null
+    val loop = PsiTreeUtil.getParentOfType(parameter, KtForExpression::class.java, true, KtLambdaExpression::class.java)
+    if (loop != null && loop.loopParameter == parameter) return loop.loopRange
+    return calledOn((parameter.ownerFunction as? KtFunctionLiteral)?.parent as? KtLambdaExpression ?: return null)
+}
+
+/** What the call [lambda] is handed to is called on, where that is one of Kotlin's that hands it each element. */
+private fun KaSession.calledOn(lambda: KtLambdaExpression): KtExpression? {
+    val call = PsiTreeUtil.getParentOfType(lambda, KtCallExpression::class.java) ?: return null
+    if (call.lambdaArguments.none { it.getLambdaExpression() == lambda }) return null
+    val name = call.calleeExpression as? KtNameReferenceExpression ?: return null
+    if (name.getReferencedName() !in ELEMENT_CALLS || !kotlins(name)) return null
+    return (call.parent as? KtQualifiedExpression)?.takeIf { it.selectorExpression == call }?.receiverExpression
+}
+
+/** Kotlin's calls that hand a lambda each element of what they are called on. */
+private val ELEMENT_CALLS =
+    setOf(
+        "forEach",
+        "forEachIndexed",
+        "onEach",
+        "map",
+        "mapIndexed",
+        "mapNotNull",
+        "filter",
+        "filterNot",
+        "any",
+        "all",
+        "none",
+        "find",
+        "first",
+    )
+
+/** Whether [name] is one of Kotlin's own: of its collections, or a sequence. */
+private fun KaSession.kotlins(name: KtNameReferenceExpression): Boolean {
+    val callable = (symbol(name) as? KaCallableSymbol)?.callableId?.packageName?.asString() ?: return false
+    return callable == "kotlin.collections" || callable == "kotlin.sequences"
+}
+
+/** A `listOf`, `setOf` or `mapOf` of the author's words, written in place or held in a `val` nothing can change. */
+private fun KaSession.ownCollection(
+    expr: KtExpression,
+    links: Int = 0,
+): Boolean {
+    val e = KtPsiUtil.safeDeparenthesize(expr)
+    val call = e as? KtCallExpression
+    val name = call?.calleeExpression as? KtNameReferenceExpression
+    if (call == null || name == null) return links < 4 && fixedValue(e)?.let { ownCollection(it, links + 1) } == true
+    if (name.getReferencedName() !in FIXED_COLLECTIONS || !kotlins(name)) return false
+    return call.valueArguments.all { argument ->
+        val value = argument.getArgumentExpression() ?: return@all false
+        val pair = value as? KtBinaryExpression
+        if (pair?.operationReference?.getReferencedName() == "to") listOfNotNull(pair.left, pair.right).all(::word) else word(value)
+    }
+}
+
+/** Kotlin's collections that nothing can be added to. */
+private val FIXED_COLLECTIONS = setOf("listOf", "setOf", "mapOf")
 
 /**
  * `c.css` of an enum entry: a `val` of the enum's primary constructor, neither open nor overriding, which every entry calls
