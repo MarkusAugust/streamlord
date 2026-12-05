@@ -22,6 +22,12 @@ internal enum class TrustedText {
     OWN,
 }
 
+/**
+ * What `trimIndent()` and `trimMargin()` leave of a script: the text it was, with less around it. Not among [TEXT_TRANSFORMS], where
+ * a trimmed literal is read whole, since its margin tells whether it opens with a tag, and the values it is asked about are its own.
+ */
+private val TRIMS = setOf("trimIndent", "trimMargin")
+
 /** What a text of [parts], or one of them, is: what says most of the parts, which the entries are in order of. */
 private fun together(parts: List<TrustedText>): TrustedText = parts.minOrNull() ?: TrustedText.OWN
 
@@ -291,7 +297,7 @@ internal fun Analyzer.outsideInCode(
         val start = src.indexOf(part, at).coerceAtLeast(at)
         val fact = factOf(src, opts, start, start + part.length, part, false, start)
         val set = if (links < VALUE_DEPTH) setBy(src, part, start) else null
-        val changed = lastCall(part)?.takeIf { it.name in TEXT_TRANSFORMS }?.receiver
+        val changed = lastCall(part)?.takeIf { it.name in TEXT_TRANSFORMS || it.name in TRIMS }?.receiver
         when {
             fact.isConstant() || fact.digitsOrBoolean() || ownWords(src, opts, part, start) -> false
             set != null -> outsideInCode(src, opts, set.text, set.start, links + 1)

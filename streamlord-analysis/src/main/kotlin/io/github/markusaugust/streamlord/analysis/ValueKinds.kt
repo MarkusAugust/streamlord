@@ -1154,8 +1154,6 @@ internal val TEXT_TRANSFORMS =
         "toString",
         "reversed",
         "repeat",
-        "trimIndent",
-        "trimMargin",
     )
 
 /** Whether a string literal in [e] holds `<` or `&`, which markup is made of. */
