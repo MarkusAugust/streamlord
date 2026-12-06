@@ -6,196 +6,135 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ## [Unreleased]
 
+This release checks Kotlin in the build with the types the compiler knows, and makes the messages
+in both editors quieter where the code is right. Read Breaking changes if you use
+`streamlord-analysis` as a library.
+
+- New: the check in a build as a Gradle plugin and a Maven plugin, `streamlord-check`, which knows
+  the type of every value from Kotlin's Analysis API, as IntelliJ does; `@Suppress` that works in
+  the build and in IntelliJ; and `interpolate` that takes a tag's attributes as a `Map`.
+- Quieter: your own words, numbers and what a file shows to be safe get no message; a value of a
+  type the file does not show is a hint, not a warning, by text alone; a component library's
+  attributes are let in; and IntelliJ reads `@Language("HTML")` as Kotlin resolves it.
+- Found: text from outside in a script you send, a Kotlin package named `out` or `build` that was
+  never checked, and patches handed to the official SDK's `patchElements`.
+- Messages say first what to do, and are a third shorter.
+
 ### Breaking changes
 
-- streamlord-analysis: `Source.foreign` answers `Boolean?`: true where the call is somebody else's, false
-  where a host resolved it to Streamlord's, and null where it cannot say. A host that answered false for a
-  call it could not resolve now answers null. The default is null for every call, as the text alone reads.
+- streamlord-analysis: `Source.foreign` answers `Boolean?`: true for a call that is somebody else's,
+  false for Streamlord's, null where the host cannot say. A host that answered false for a call it
+  could not resolve answers null.
+- streamlord-analysis: a host says which literals are marked as HTML in `Source.markedHtml`, and what
+  a value is marked with and whether it is a Map in `ValueAnswer.language` and `ValueAnswer.map`. A
+  mark in the text of `ValueAnswer.declaration` is no longer read. Compile again against the
+  constructor or `copy` of either class.
+- streamlord-analysis: `analyzeProject` takes a function that gives each Kotlin file back with what a
+  host knows of it. Compile again against `analyzeProject` of a `ProjectTree`.
 
 ### The check in a build
 
-- A new module, `streamlord-check`, is the check of `checkProject` as a program of its own, which
-  knows the type of every value from Kotlin's Analysis API, as IntelliJ does. A value from another file
-  or a library is judged by what it is: a hint becomes a warning where it is a `String`, and goes where
-  it is a number. A call that only shares a name with one of Streamlord's is left alone.
-
-  Start `io.github.markusaugust.streamlord.check.Check` with `--source` for each folder to check,
-  `--classpath` for what the code is compiled against, and `--strict` to fail on each value without its
-  mark. It prints what should fail the build, as a compiler does. It ends with 0 when nothing should,
-  with 1 when something should, and with 2 when it could not check the code as it should: an import of a
-  file names nothing on the class path, say, or Kotlin's analysis failed on one. It reads code of Kotlin
-  2.0 to 2.5, against the JDK it runs on.
-
-  It belongs on no application's class path. `checkProject` in a test is as it was.
-- A Gradle plugin starts it: `id("io.github.markusaugust.streamlord")`, on the Gradle Plugin Portal, for
-  Kotlin/JVM projects on Gradle 8.8 or newer, run by Java 17 or newer. `./gradlew check` fails on what the
-  program finds in the main source set, pages and templates among it, and `streamlord { strict = true }`
-  sets the strict check. Generated code, kapt's and KSP's too, is known and not judged. Nothing of it is on
-  the project's class paths.
-- The same for Maven: `streamlord-check` is a Maven plugin too, with the goal `check`, run in `verify`, for
-  Maven 3.9 and newer. It takes `strict`, `prefix`, `maxHeapSize` and `skip`.
-- `@Suppress("KotlinInterpolationInspection")`, and the names of IntelliJ's five other Streamlord
-  inspections, silence a message about Kotlin code in the build as in the IDE. IntelliJ's comment for HTML,
-  `<!--suppress ... -->`, silences it in the IDE alone.
+- `streamlord-check` is the check of `checkProject` as a program of its own, with the type of every
+  value from Kotlin's Analysis API: a `String` from another file or a library is a warning, a number
+  gets no message, and a call that only shares a name with Streamlord's is left alone. It ends with 0,
+  1 when something should fail the build, or 2 when it could not check the code. Start
+  `io.github.markusaugust.streamlord.check.Check` with `--source` for each folder, `--classpath` for what
+  the code is compiled against, and `--strict`. It reads Kotlin 2.0 to 2.5 against the JDK it runs on and
+  belongs on no application's class path; `checkProject` in a test is as it was.
+- The Gradle plugin `id("io.github.markusaugust.streamlord")`, on the Gradle Plugin Portal, runs it on the
+  main source set in `./gradlew check`, for Kotlin/JVM on Gradle 8.8 or newer and Java 17 or newer;
+  `streamlord { strict = true }` sets the strict check. Generated code, kapt's and KSP's too, is not judged.
+- The Maven plugin `streamlord-check`, goal `check` in `verify`, for Maven 3.9 or newer, takes `strict`,
+  `prefix`, `maxHeapSize` and `skip`.
+  See [Check the same in CI](https://streamlord.sobernetics.no/editors/#check-the-same-in-ci).
+- `@Suppress("KotlinInterpolationInspection")`, or the name of another Streamlord inspection, silences
+  a message about Kotlin code in the build as in IntelliJ. `<!--suppress ... -->` in HTML does so in
+  IntelliJ alone.
 
 ### SDK
 
 - `interpolate` takes a tag's attributes as a `Map`, `interpolate { "<button ${+button}>Pay</button>" }`,
-  which threw before. Each value is escaped or refused as the attribute it belongs to. A component
-  library's set of attributes goes in as it is, without `Trusted`.
+  which threw. Each value is escaped or refused as its attribute; a component library's set goes in
+  without `Trusted`.
 
-### The analysis
+### The analysis, in both editors and the build
 
-- The mark of a value is followed where Kotlin says what gives it: through a cast, `f() as String`, Kotlin's
-  `also`, `apply`, `takeIf` and `takeUnless`, which give their receiver, Kotlin's `run`, `let` and `with`,
-  which give their lambda's last value unless a labelled `return` gives another, and a name a destructuring
-  declaration declares, `val (left, _) = pair`, which is what its component gives. A marked `Number`,
-  `BigDecimal` or `BigInteger`, or one that may be null, is no markup and is not told its tags are printed
-  as text. `BigDecimal` and `BigInteger` are read as any `Number` everywhere else too (#438).
-- An argument of `interpolate` that IntelliJ or the check in a build knows to be Streamlord's `Html` is
-  taken as markup: it is not told its tags are printed as text, and where interpolate refuses an Html,
-  such as in `data-text`, it is an error, as it throws there, and no longer a warning (#438).
-- A `var` given another value by `=` is not followed to where it goes: what it is first set to is not
-  HTML by the mark of a function that returns the var or a parameter it is handed to. `var t = "Hi <b>$q</b>";
-  t = esc(t); own(t)` no longer warns of `$q` in IntelliJ, and both editors read it alike. The Kotlin
-  plugin still injects HTML there. A `var` marked itself is HTML by its own mark, and one only added to by `+=`
-  is followed as before (#436).
-- A comma in the type after `as`, `as?`, `is` or `!is` separates the arguments of no call: `interpolate("<b %s>",
-  any as Map<String, String>)` is one value, not "1 placeholder and 2 values" (#445). So is one in a function
-  type or after an annotation among a call's type arguments, `mapOf<String, () -> Unit>()`.
-- By text alone, in VS Code and `checkProject` in a test, a value is what the file shows it to be: a property of a
-  class the file declares, `t.id` of `class T(val id: Long)`, the size of a list or a String, and an element
-  of a list of your own words in the file. They were warned of.
-- By text alone, a name or a chain of properties of a type the file does not show, `ticket.id`, is a hint,
-  not a warning, also unmarked in `interpolate { }` and in a Datastar attribute, as it was in HTML already. A
-  call or an operator, and a value the file shows is a String, is warned of as before. IntelliJ and the check in a build
-  read the type, and nothing changes there: a `Char`, a `StringBuilder` or a class of your own stays a warning.
-- In IntelliJ and the check in a build, a call on a stream through an alias, an interface of another file
-  or a type parameter, `fun <T : DatastarStream> f(s: T)`, is judged as Streamlord's: Kotlin says whose it
-  is. Its script went unread (#453).
-- A script formatted from a literal, `executeScript("say('%s')".format(name))` or `String.format(...)`, has each
-  value of `%s` judged where it stands, as one written with a template is. So is a `val` with `trimIndent()` or
-  `trimMargin()` after its literal, put into a script. Neither was told of (#453).
-- In IntelliJ and the check in a build, more of your own words get no message: a `var` of a function given only
-  literals, `by lazy { "a" }`, a `val` in the body of an enum, and an element of a part of your own list,
-  `pages.filter { }` or `pages.sorted()`. They were warned of in a script, which could fail a build (#453).
-- In IntelliJ and the check in a build, an element of a `listOf`, `setOf` or `mapOf` of your own words gets no
-  message, in a loop, in a lambda of `forEach`, `map` and their like, or read by index: `listOf("a", "b").forEach
-  { executeScript("go('$it')") }`. The list may be written in place or held in a `val` of an object. It was warned
-  of, which could fail a build (#453). A word with a tag or an entity in it is still told of.
-- Many calls in a row on a text, `q.trim().lowercase()...`, no longer take twice the time for each call: 20 took
-  4.5 seconds.
-- Completing an attribute or an event in HTML in a Kotlin string writes its quotes as the string needs them:
-  `data-on:click=\"\"` in `"..."`. It wrote them bare, which ended the string. In both editors.
-- Completing a name at the end of a literal with more joined after it, `"<b " + "data-te" + ">"`, no longer leaves
-  its first letter, `ddata-text`. One with a value after it, `data-te="x"`, gets no second value.
 - Text from outside in a script you send, `executeScript("say('$name')")`, is an `unsafe-interpolation`
-  warning, as it is in a `<script>`. Nothing was said of it, and the browser runs it. So is
-  `JsonWriter.writeString(name)` inside the script's own quotes, which a `'` in the text ends; beside them it
-  is right. Numbers, your own words and what a function of yours or a library's gives get no message. The
-  official SDK's `executeScript` is judged too. `checkProject` can fail on it (#447).
-- `Trusted(id)` gets no message where `id` is a `val` made of numbers and your own words, `"hero-${hero.id}"`,
-  nor an element of a `listOf`, `setOf` or `mapOf` of them. IntelliJ took both for text from outside.
-- In IntelliJ and the check in a build a `val` set to a word of yours, at top level, in an object or in a
-  companion object, gets no message in any file, as a `const val` gets none. A property of a class instance does:
-  a JSON library can fill it from a request.
-- A project with Datastar's official SDK for Kotlin and nothing of Streamlord gets advice it can follow:
-  escape the value, or use kotlinx.html. VS Code and `checkProject` sent it to `interpolate`, which it does
-  not have. The imports of all its Kotlin files decide.
-- The markup handed to the official SDK's `patchElements` is judged as a patch wherever the call is known to
-  be the SDK's: an element without an `id` that Datastar would pass over, and tags left open or closed twice.
-- `top-level-text` is no longer said of a patch with a `selector`, where Datastar patches text as well.
-- The messages about values in HTML say first what to do and then why, and are shorter: on the cases of
-  the analysis's own tests 137 characters on average, where they were 216. `Mark ${name} with + in
-  interpolate { }, or declare it Html if it is markup. It is not escaped.` The codes, the severities and
-  the fixes are the same, and each message's page has the rest.
-- A literal handed to one of the file's functions is read by the parameter Kotlin gives it, so a
-  mark of `@Language("HTML")` reaches the literals the Kotlin plugin's does: an argument after a
-  named one takes its own place, those from a `vararg` on are the vararg's, all of them where the
-  vararg is marked, and a comma between type arguments, `mapOf<String, Int>()`, separates no
-  arguments. A constructor's arguments are still not read, but in IntelliJ, below (#424, #347).
-- A `val` declared as the subject of a `when`, `when (val x = ...) { ... }`, is in sight in the
-  branches and ends with them, as in Kotlin. It was taken to be in sight to the end of the block
-  or file around the `when`, so a name read after the `when` could be taken for it. Eleven such
-  readings in Streamlord's own code, measured against Kotlin's parser, are now right.
-- A Kotlin file of over 4 Mi characters is no longer lexed again for each `interpolate` call in it
-  when the whole file is checked or coloured, a cost that grew with the square of the file. Its
-  lexing is kept while the file is read and let go after (#419).
-- `signal-kebab` no longer warns about `$my-value` in a file without Streamlord's DSL that declares
-  `my-value` itself, with the official SDK's `patchSignals` or a `dataSignals` of the project's own.
-- `@Language("HTML")` on a function that is abstract, `open` or an interface's says it gives markup,
-  as on any other function. `unescaped-interpolation` and `trusted-outside-text` no longer ask about
-  its value in HTML text. In an attribute, `unescaped-interpolation` is now a warning instead of a
-  hint, and `interpolate-template` warns where `interpolate` would print the markup of such a
-  function in the same file as text. A strict `checkProject` can fail on either.
-- `Trusted(attributes.toHtml())` gets no hint any more. `trusted-outside-text` hinted of every call whose
-  body it could not see, though `Trusted` is the author's word for what it wraps. A `String` from outside
-  is still a warning: a parameter, a property, or a change of one. It is now a warning, and not a hint or
-  nothing, also where it is joined with what a call gives, and for changes such as `substringBefore` and a
-  safe call, `name?.trim()`. A strict `checkProject` can fail on those.
-- A page that writes the attributes a component library gives is no longer full of messages. Nothing is
-  said of `<button ${button.toHtml()}>`, where a function in another file or a library gives a tag's
-  attributes, nor of each value after `<button ${+Trusted(button.toHtml())}>`, which was said to throw if
-  the attributes were something else; `interpolate` reads them when it runs, and throws then. Text from
-  outside, changed by one of Kotlin's own functions or not, and what a function in the same file makes,
-  are told of as before, and so are a tag's name, an attribute's name and a value without quotes. The fix "Mark the values with + in interpolate { }" is offered for
-  the other values of such a string, and leaves the attributes as they are.
-- A `Map` marked alone among a tag's attributes is let in, as `interpolate` now writes it. A mark inside
-  the map, `mapOf("title" to +name)`, whose value would be lost, is an error with a fix.
-- A `val` that is always one of your own words, `if (late) "row late" else "row"`, gets no message.
-- `Trusted(held)` warns where `held` is a `val` set to a sum or a `format` with text from outside in it,
-  as `Trusted` of the same expression does. A strict `checkProject` can fail on it.
-- A Kotlin file in a package named `out`, `build`, `dist` or `target`, such as `adapter/out`, is
-  checked. The folder was taken for build output, so `checkProject` passed on a file it never read, and
-  the editors did not know the signals it defines. Such a folder is now a package below
-  `src/main/kotlin`, `src/main/java` and the same folders of any other source set, and build output
-  everywhere else. A build that was green may now fail on mistakes in such files (#440).
+  warning, as in a `<script>`, and so is `JsonWriter.writeString(name)` inside the script's own quotes.
+  Beside those quotes `writeString` is right, and numbers, your own words and what a function gives get
+  no message. A script formatted with `%s`, or a `val` with `trimIndent()` put into one, is judged the
+  same; the official SDK's `executeScript` too. A build can fail on it (#447, #453).
+- In IntelliJ and the build, a call on a stream through an alias, an interface of another file or a type
+  parameter is judged as Streamlord's: Kotlin says whose it is (#453).
+- A Kotlin file in a package named `out`, `build`, `dist` or `target`, such as `adapter/out`, below
+  `src/main/kotlin` or `src/main/java` of any source set, is checked. It was taken for build output, so a
+  build passed on a file it never read, and may now fail on it (#440).
+- The markup handed to the official SDK's `patchElements` is judged as a patch, and `top-level-text` is
+  not said of one with a `selector`.
+- By text alone, in VS Code and `checkProject` in a test, a value is what the file shows: `t.id` of
+  `class T(val id: Long)`, the size of a list, an element of a list of your own words. A name or chain
+  of a type the file does not show, `ticket.id`, is a hint, not a warning; a call, an operator and a
+  value the file shows is a String are warned of as before. IntelliJ and the build read the type.
+- Your own words get no message: `if (late) "row late" else "row"` in a `val`, and `Trusted(id)` of a
+  `val` made of numbers and such words. In IntelliJ and the build also a `val` set to one at top level
+  or in an object, in any file; an element of a `listOf`, `setOf` or `mapOf` of them, in a loop, a
+  `forEach` or read by index, or of `pages.filter { }`; a `var` given only literals; `by lazy { "a" }`;
+  and a `val` of an enum. A word with a tag or an entity in it, and a property of a class instance,
+  which a JSON library can fill from a request, are still told of.
+- A page that writes a component library's attributes, `<button ${button.toHtml()}>`, is no longer full
+  of messages; `Trusted(attributes.toHtml())` gets no hint. A tag's name, an attribute's name and a
+  value without quotes are told of as before.
+- `trusted-outside-text`: `Trusted(held)` warns where `held` is a `val` with text from outside joined
+  in, and a `String` from outside in `Trusted` is a warning, not a hint, also joined with what a call
+  gives or changed by `substringBefore` or `name?.trim()`. A strict check can fail on them.
+- A `Map` marked alone among a tag's attributes is let in; a mark inside it, whose value would be lost,
+  is an error with a fix.
+- The messages about values in HTML say first what to do, then why: 137 characters on average, where
+  they were 216. Codes, severities and fixes are the same.
+- A project with only the official SDK gets advice it can follow: escape the value, or use kotlinx.html.
+- Kotlin is read as its parser reads it in more shapes: a `when (val x = ...)` subject ends with its
+  branches; a literal handed to a function takes the parameter Kotlin gives it; a comma in type
+  arguments or in the type after `as` or `is` separates no arguments (#424, #445).
+- A `var` given another value by `=` is not followed to where it goes: `var t = "Hi <b>$q</b>"; t =
+  esc(t); own(t)` no longer warns of `$q` in IntelliJ, and both editors read it alike (#436).
+- In IntelliJ and the build, the mark of a value is followed through a cast, Kotlin's `also`, `run` and
+  their like, and a destructuring declaration; a marked number, `BigDecimal` too, is no markup; and an
+  argument of `interpolate` that is Streamlord's `Html` is markup: no message that its tags are printed,
+  and an error where interpolate throws on it, such as `data-text` (#438).
+- `@Language("HTML")` on an abstract, `open` or interface function says it gives markup: in an
+  attribute `unescaped-interpolation` is now a warning, not a hint, and `interpolate-template` warns where
+  its markup would be printed as text. A strict check can fail on either.
+- Many calls in a row on a text, and a Kotlin file of over 4 Mi characters, no longer slow the check
+  down (#419).
+- `signal-kebab` no longer warns about `$my-value` that a file without the DSL declares itself.
 - A declaration in a package named by a keyword, ``com.acme.`fun` ``, is read as any other.
-- streamlord-analysis: `analyzeProject` takes a function that gives each Kotlin file back with what a
-  host knows of it, as `Source` has it for an editor. Code compiled against `analyzeProject` of a
-  `ProjectTree` needs to be compiled again.
-- streamlord-analysis: an editor says which literals are marked as HTML in `Source.markedHtml`, and
-  what a value is marked with in `ValueAnswer.language` and whether it is a Map in `ValueAnswer.map`. A
-  mark in the text of `ValueAnswer.declaration` is no longer read. Code compiled against the constructor
-  or `copy` of either class needs to be compiled again.
+- Completion in HTML in a Kotlin string writes quotes as the string needs them, and no longer doubles
+  the first letter of a name with more joined after it.
 
 ### The IntelliJ plugin
 
-- Completion lists what starts with the letters you typed first: `click` before `auxclick` for `data-on:cli`.
-- The name of an enum, `${order.status.name.lowercase()}`, gets no message: it is one of your own words.
-- `@Suppress("KotlinInterpolationInspection")` on a declaration or a statement silences the messages in
-  it, and so do the names of the other inspections, and `<!--suppress ... -->` in HTML. It had no effect,
-  since each message stood on the whole file (#442).
-- `unescaped-interpolation` no longer warns about a string built of numbers and the author's own text,
-  `${if (up) "+$n" else "0"}` of an `Int`. VS Code never did.
-- The plugin now checks, for each call that has the name of one of Streamlord's, whether it really
-  is Streamlord's. Before, it checked only calls that already had a message. So HTML handed to
-  another library's `executeScript` is now checked as any HTML string is, and a name that another
-  library's `set` is given no longer counts as a signal of the file.
-- `@Language("HTML")` on a Java method, field or record component, and on a function or property of
-  a Kotlin library, is read as it is in the project's Kotlin, so `unescaped-interpolation` and
-  `trusted-outside-text` no longer warn about its value in HTML text. A property of a library's
-  constructor still gets the warning where the compiler left the mark on the parameter alone (#430).
-- A string literal is checked as HTML wherever the Kotlin plugin injects HTML into it, also where it is
-  assigned to a marked `var`, handed to a marked parameter of a constructor, or to one declared in
-  another file, Java's included. Completion, hover and colours follow, and so does renaming a signal.
-  Where the plugin injects another language, for `// language=JSON`, it is not HTML. The marks the
-  file's own text shows count as before, and are all that VS Code and `checkProject` read (#347).
-- `@Language("HTML")` on what gives a value is now read as Kotlin resolves it, not as the file's text
-  shows it. `unescaped-interpolation` no longer warns where the mark is written with a constant or on
-  a getter, where it is on an extension function or an operator such as `get`, used as `${cells[0]}`, or
-  where the value is used with `!!`. It now warns where the mark is on a setter alone, or on a property
-  that holds a function which is then called: neither says what the value is. `interpolate-template`
-  warns where `interpolate` would print the markup of a marked function, property or constant in
-  another file, Java's included, as text (#435).
+- `@Language("HTML")` is read as Kotlin resolves it: written with a constant, on a getter, an
+  extension or an operator, with `!!`, on a Java method or a library's function. A mark on a setter
+  alone, or on a property holding a function that is then called, says nothing of the value, which is
+  now warned of. `interpolate-template` warns where interpolate would print a marked value of another
+  file as text (#430, #435).
+- A literal is HTML wherever the Kotlin plugin injects HTML into it, also for a marked `var`, a marked
+  parameter of a constructor or one in another file; completion, colours and renaming a signal follow.
+  Where it injects another language, `// language=JSON`, the literal is not HTML. VS Code and
+  `checkProject` read the marks the file's own text shows (#347).
+- `@Suppress` on a declaration or a statement, and `<!--suppress ... -->` in HTML, silence the
+  messages in it (#442).
+- Whose each call is, is asked for every call with a name of Streamlord's: HTML handed to another
+  library's `executeScript` is checked as any HTML string, and another library's `set` names no signal.
+- A string built of numbers and your own text, `${if (up) "+$n" else "0"}` of an `Int`, gets no message,
+  and neither does the name of an enum, `${order.status.name.lowercase()}`.
+- Completion lists what starts with the letters typed first: `click` before `auxclick`.
 
 ### Security
 
-- streamlord-live, the service behind the documentation site, runs on the distroless Debian 13.8 base,
-  with Debian's `libssl3t64` 3.5.10 for CVE-2026-107494 and CVE-2026-124709, both rated high. It also
-  has `libc6` 2.41-12+deb13u5 and `libzstd1` 1.5.7+dfsg-1+deb13u1, so the advisories the 0.24.0 notes
-  left open, CVE-2026-124851 among them, are gone. What Trivy still lists, 16 advisories, has no fix
-  from Debian yet.
+- streamlord-live, behind the documentation site, runs on distroless Debian 13.8 with `libssl3t64`
+  3.5.10 for CVE-2026-107494 and CVE-2026-124709, both high, and with the fixes for the advisories the
+  0.24.0 notes left open. The 16 advisories Trivy still lists have no fix from Debian yet.
 
 ## [0.24.0] - 2026-12-01
 
