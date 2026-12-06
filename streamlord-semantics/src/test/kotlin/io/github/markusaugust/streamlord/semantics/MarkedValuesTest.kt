@@ -52,6 +52,9 @@ class MarkedValuesTest {
         data class Pair(@Language("HTML") val left: String, val right: String)
         val pair = Pair("", "")
         @receiver:Language("HTML") fun String.received(): String = this
+        @Language("HTML") val price: java.math.BigDecimal = java.math.BigDecimal.ONE
+        @Language("HTML") val count: Number = 3
+        @Language("HTML") val maybeCount: Number? = 3
         """.trimIndent()
 
     private val marked =
@@ -60,7 +63,9 @@ class MarkedValuesTest {
             // A call that is not whole yet, as while it is typed.
             listOf("one", "one()", "one(1, 2)", "one(\"x\")", "one(b = 1)", "pair.component1()", "builder")
     private val text =
-        listOf("setterOnly", "giver()", "json()", "row.plain", "own.bare()", "pair.component2()", "\"x\".received()", "o.other()")
+        // A lambda that returns from elsewhere too gives more than its last value (#438).
+        listOf("run { if (c[0] == \"\") return@run readln(); elsewhere() }") +
+            listOf("setterOnly", "giver()", "json()", "row.plain", "own.bare()", "pair.component2()", "\"x\".received()", "o.other()")
 
     /** Each value in a file of its own, by what it stands in, and the issues of that file. */
     private val pages: Map<String, List<String>> =
@@ -71,6 +76,22 @@ class MarkedValuesTest {
                 put("interpolate(\"<div>%s</div>\", $v)", if (shown) listOf("interpolate-template %s") else emptyList())
                 put("interpolate { \"<div>\${+$v}</div>\" }", if (shown) listOf("interpolate-template \${+$v}") else emptyList())
             }
+            // What Kotlin says the value is of: a cast, or a function that gives its receiver or its lambda's value (#438).
+            for (v in listOf(
+                "elsewhere() as String",
+                "elsewhere() as? String",
+                "elsewhere().also { }",
+                "run { elsewhere() }",
+            )) {
+                put("\"\"\"<div>\${$v}</div>\"\"\"", emptyList())
+                put("interpolate(\"<div>%s</div>\", $v)", listOf("interpolate-template %s"))
+                put("interpolate { \"<div>\${+($v)}</div>\" }", listOf("interpolate-template \${+($v)}"))
+            }
+            // What a destructuring declaration names is what the component it calls gives (#438).
+            put(
+                "pair.let { _ -> val (left, right) = pair; \"\"\"<div>\${left}\${right}</div>\"\"\" }",
+                listOf("unescaped-interpolation \${right}"),
+            )
             // A constant is the author's own, and its tags are printed as text all the same.
             put("\"\"\"<div>\${FIXED}</div>\"\"\"", emptyList())
             put("interpolate(\"<div>%s</div>\", FIXED)", listOf("interpolate-template %s"))
@@ -78,6 +99,15 @@ class MarkedValuesTest {
             put("elsewhere().let { _ -> val v = elsewhere(); interpolate(\"<div>%s</div>\", v) }", listOf("interpolate-template %s"))
             put("json().let { _ -> val v = json(); interpolate(\"<div>%s</div>\", v) }", emptyList())
             put("interpolate(\"<div>%s</div>\", NUMBER)", emptyList())
+            // A number is no markup, marked or not (#438).
+            put("interpolate(\"<div>%s</div>\", price)", emptyList())
+            put("interpolate(\"<div>%s</div>\", count)", emptyList())
+            put("interpolate(\"<div>%s</div>\", maybeCount)", emptyList())
+            // An Html a function of the same file gives is markup however it is made (#438).
+            put(
+                "0\nfun makeHtml() = interpolate(\"<b>%s</b>\", readln())\nfun g() = makeHtml().let { _ -> val uh = makeHtml(); interpolate(\"<div>%s</div>\", uh) }",
+                emptyList(),
+            )
             // An Html and a Trusted are written as the markup they are, marked or not.
             for (v in listOf("html", "noHtml", "noHtml!!", "noHtml ?: \"\"", "if (c[0] == \"\") html else \"\"", "trusted", "parts")) {
                 put("interpolate(\"<div>%s</div>\", $v)", emptyList())

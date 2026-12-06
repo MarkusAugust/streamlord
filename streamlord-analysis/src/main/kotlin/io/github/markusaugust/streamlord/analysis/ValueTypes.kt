@@ -14,8 +14,14 @@ private const val CORE_DOMAIN = """(?:io\.github\.markusaugust\.streamlord\.core
 
 private val NUMBER_TYPE = regex("""(?:kotlin\.)?(?:Int|Long|Short|Byte|Double|Float)""")
 
-/** A Number of no closed type, whose class may write anything; one that may be null is not known. */
-private val OPEN_NUMBER_TYPE = regex("""(?:kotlin\.)?Number""")
+/**
+ * A Number of no closed type, whose class may write anything, Java's `BigDecimal` and `BigInteger` among them; one that may
+ * be null is not known.
+ */
+private val OPEN_NUMBER_TYPE = regex("""(?:kotlin\.)?Number|java\.math\.Big(?:Decimal|Integer)""")
+
+/** Streamlord's Html, by its name in full. */
+internal const val CORE_HTML = CORE_PACKAGE + "Html"
 
 /** Digits, but not a `kotlin.Number`: interpolate refuses one where only a number is let in. */
 private val UNSIGNED_TYPE = regex("""(?:kotlin\.)?(?:UInt|ULong|UShort|UByte)""")
@@ -70,9 +76,13 @@ private val MARGIN_START = regex("""^\s*\|""")
 /** The fact of what an editor answered of a value: a constant is one whatever its type, and any other value is what its type says. */
 internal fun ValueAnswer.fact(): ValueFact? = if (constant) ValueFact.CONSTANT else type?.let(::resolvedFact)
 
-/** Whether an editor found what gives the value marked as HTML. A number or a boolean is no markup, marked or not. */
+/**
+ * Whether an editor found what gives the value marked as HTML. A number or a boolean is no markup, marked or not, and may be
+ * null (#438).
+ */
 internal fun ValueAnswer?.markedHtml(): Boolean =
-    this != null && language.equals("HTML", ignoreCase = true) && !copy(constant = false).fact().scalar()
+    this != null && language.equals("HTML", ignoreCase = true) &&
+        copy(constant = false, type = type?.removeSuffix("?")).fact().let { !it.scalar() && it != ValueFact.OPEN_NUMBER }
 
 /**
  * The fact of a type an editor resolved, [ValueAnswer.type]: as [ofTypeName] reads one a declaration writes, a collection
