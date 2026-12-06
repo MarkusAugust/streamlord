@@ -1,0 +1,10 @@
+---
+/**
+ * The title face waits for its file instead of swapping (see profile.css), so it is fetched
+ * with the stylesheet rather than when the browser first meets a title. The import gives the
+ * same hashed address as the url() in the stylesheet, so the file is fetched once.
+ */
+import michroma from "../fonts/michroma-400.woff2?url"
+---
+
+<link rel="preload" href={michroma} as="font" type="font/woff2" crossorigin />

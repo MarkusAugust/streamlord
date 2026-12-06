@@ -57,9 +57,10 @@ const { current } = Astro.props
   }
   .sidebar__title {
     margin: 0;
+    font-family: var(--sl-font-data);
     font-size: var(--lt-font-size-xxs);
     font-weight: var(--lt-font-weight-semibold);
-    letter-spacing: 0.08em;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--lt-color-neutral-text-subtle);
   }
@@ -73,23 +74,25 @@ const { current } = Astro.props
   .sidebar__link {
     display: block;
     padding: var(--lt-spacing-1) var(--lt-spacing-3);
-    border-radius: var(--lt-spacing-1);
     border-inline-start: 2px solid transparent;
-    color: var(--lt-color-neutral-text-strong);
+    color: var(--lt-color-neutral-text);
     text-decoration: none;
-    font-size: var(--lt-font-size-s);
+    font-family: var(--sl-font-data);
+    font-size: var(--lt-font-size-xs);
+    line-height: 1.4;
   }
+  /* Hover darkens the text only; the surface and the gold edge belong to the current page. */
   .sidebar__link:hover {
-    background: var(--lt-color-neutral-surface);
+    color: var(--lt-color-neutral-text-strong);
   }
   .sidebar__link:focus-visible {
     outline: var(--lt-focus-ring);
     outline-offset: 2px;
   }
   .sidebar__link[aria-current="page"] {
-    border-inline-start-color: var(--lt-color-accent-fill);
-    background: var(--lt-color-accent-surface);
-    color: var(--lt-color-accent-fill);
+    border-inline-start-color: var(--sl-gold);
+    background: var(--lt-color-neutral-surface);
+    color: var(--lt-color-neutral-text-strong);
     font-weight: var(--lt-font-weight-medium);
   }
 

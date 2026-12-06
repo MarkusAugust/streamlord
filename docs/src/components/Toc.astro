@@ -59,9 +59,10 @@ const entries = headings.filter((h) => h.depth === 2 || h.depth === 3)
   }
   .toc__title {
     margin: 0;
+    font-family: var(--sl-font-data);
     font-size: var(--lt-font-size-xxs);
     font-weight: var(--lt-font-weight-semibold);
-    letter-spacing: 0.08em;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--lt-color-neutral-text-subtle);
   }
@@ -83,7 +84,9 @@ const entries = headings.filter((h) => h.depth === 2 || h.depth === 3)
     border-inline-start: 1px solid transparent;
     color: var(--lt-color-neutral-text-subtle);
     text-decoration: none;
-    font-size: var(--lt-font-size-s);
+    font-family: var(--sl-font-data);
+    font-size: var(--lt-font-size-xs);
+    line-height: 1.4;
   }
   .toc__link:hover {
     color: var(--lt-color-neutral-text-strong);
@@ -93,8 +96,8 @@ const entries = headings.filter((h) => h.depth === 2 || h.depth === 3)
     outline-offset: 2px;
   }
   .toc__link[data-active] {
-    border-inline-start-color: var(--lt-color-accent-text);
-    color: var(--lt-color-accent-text);
+    border-inline-start-color: var(--sl-gold);
+    color: var(--lt-color-neutral-text-strong);
   }
 
   @media (max-width: 75rem) {
@@ -118,6 +121,7 @@ const entries = headings.filter((h) => h.depth === 2 || h.depth === 3)
   }
   .toc-compact__summary {
     cursor: pointer;
+    font-family: var(--sl-font-data);
     font-size: var(--lt-font-size-s);
     font-weight: var(--lt-font-weight-semibold);
     color: var(--lt-color-neutral-text-strong);
