@@ -22,6 +22,11 @@ import kotlin.test.assertTrue
  * or what Streamlord refused.
  */
 class RunTest {
+    private companion object {
+        const val FOLDED = "<details class=\"runnable__wire\"><summary>"
+        const val OPEN = "<details class=\"runnable__wire\" open=\"\"><summary>"
+    }
+
     private suspend fun ApplicationTestBuilder.run(
         id: String,
         signals: String,
@@ -124,25 +129,55 @@ class RunTest {
         }
 
     @Test
-    fun `patchSignals writes the reader's value as JSON, with the wire open`() =
+    fun `patchSignals writes the reader's value as JSON`() =
         testApplication {
             application { live() }
 
             val report = report("signals", run("signals", """{"run":{"signals":{"hero":"Gorvek \"the\" Red"}}}""").bodyAsText())
 
-            assertTrue(report.contains("<details class=\"runnable__wire\" open"), report)
             assertTrue(report.contains("datastar-patch-signals"), report)
             assertTrue(report.contains("""Gorvek \&quot;the\&quot; Red"""), report)
         }
 
     @Test
-    fun `where the code rendered something, the frames start folded`() =
+    fun `the recording folds the frames under rendered elements, and shows the others open`() {
+        val wire =
+            RUNNABLES.associate { runnable ->
+                val recorded = runBlocking { recordedEvents(runnable) }.first() as PatchElements
+                val elements = checkNotNull(recorded.elements)
+                runnable.id to
+                    when {
+                        elements.contains(FOLDED) -> "folded"
+                        elements.contains(OPEN) -> "open"
+                        else -> "none"
+                    }
+            }
+
+        assertEquals(
+            mapOf(
+                "feed" to "folded",
+                "escape" to "folded",
+                "trusted" to "folded",
+                "onclick" to "none",
+                "signals" to "open",
+                "redirect" to "open",
+                "modes" to "open",
+            ),
+            wire,
+        )
+    }
+
+    @Test
+    fun `a run answers with the frames open`() =
         testApplication {
             application { live() }
 
-            val report = report("escape", run("escape", "{}").bodyAsText())
-
-            assertTrue(report.contains("<details class=\"runnable__wire\"><summary>"), report)
+            for (runnable in RUNNABLES) {
+                val report = report(runnable.id, run(runnable.id, "{}").bodyAsText())
+                // onclick's default is the hostile name, which is refused, and a refusal has no frames.
+                val expected = if (runnable.id == "onclick") "runnable__refused" else OPEN
+                assertTrue(report.contains(expected), "${runnable.id}: $report")
+            }
         }
 
     @Test
@@ -232,14 +267,14 @@ class RunTest {
         }
 
     @Test
-    fun `the recording is what the route sends for the defaults`() =
+    fun `the recording is what the route sends for the defaults, but for the frames being open`() =
         testApplication {
             application { live() }
 
             for (runnable in RUNNABLES) {
                 val report = report(runnable.id, run(runnable.id, "{}").bodyAsText())
                 val recorded = runBlocking { recordedEvents(runnable) }.first() as PatchElements
-                assertEquals(recorded.elements, report, runnable.id)
+                assertEquals(recorded.elements!!.replace(FOLDED, OPEN), report.replace(FOLDED, OPEN), runnable.id)
             }
         }
 

@@ -16,9 +16,47 @@
     padding: var(--lt-spacing-4);
     overflow-x: auto;
     border: 1px solid var(--lt-color-neutral-border-subtle);
-    border-radius: var(--lt-spacing-1);
+    border-radius: 0;
     font-size: var(--lt-font-size-s);
     line-height: var(--lt-line-height-compact);
+    /* Gold corner marks, top left and bottom right, as on a plate in a manual. Images on top
+       of the background colour Shiki writes inline, so both themes keep their ground. */
+    --corner: linear-gradient(var(--sl-gold), var(--sl-gold));
+    background-image: var(--corner), var(--corner), var(--corner), var(--corner);
+    background-repeat: no-repeat;
+    background-size:
+      0.75rem 2px,
+      2px 0.75rem,
+      0.75rem 2px,
+      2px 0.75rem;
+    background-position:
+      left top,
+      left top,
+      right bottom,
+      right bottom;
+  }
+  /*
+   * The language, in a strip across the top: KOTLIN, HTML. Shiki writes it as data-language.
+   * Plain text has nothing to name, so it gets no strip.
+   */
+  .prose pre[data-language]:not(.wire__frame, [data-language="plaintext"], [data-language="text"]) {
+    padding-block-start: calc(var(--lt-spacing-4) + 1.75rem);
+  }
+  .prose pre[data-language]:not(.wire__frame, [data-language="plaintext"], [data-language="text"])::before {
+    /* Shown, not read: the code follows, and a screen reader spells "SH" out letter by letter.
+       A browser without the alternative-text form keeps the first declaration. */
+    content: attr(data-language);
+    content: attr(data-language) / "";
+    position: absolute;
+    inset: 0 0 auto;
+    padding: var(--lt-spacing-1) var(--lt-spacing-4);
+    border-block-end: 1px solid var(--lt-color-neutral-border-subtle);
+    font-family: var(--sl-font-data);
+    font-size: var(--lt-font-size-xxs);
+    line-height: 1.25rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--lt-color-neutral-text-subtle);
   }
   .prose :not(pre) > code {
     padding: 0.15em 0.4em;
@@ -36,7 +74,7 @@
     max-width: 100%;
   }
   .prose code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-family: var(--sl-font-data);
   }
   /*
    * Code wraps instead of scrolling sideways, at every width.
@@ -117,6 +155,23 @@
   pre:hover .copy,
   .copy:focus-visible {
     opacity: 1;
+  }
+  /* Where the block has the language strip, the button sits in the strip at its height, in the
+     strip's own lettering, on the block's ground. A full-size button hung across the strip's
+     hairline and over the first line of code. */
+  .prose pre[data-language]:not(.wire__frame, [data-language="plaintext"], [data-language="text"]) > .copy {
+    top: 0;
+    inset-inline-end: 0;
+    block-size: 1.75rem;
+    min-block-size: 0;
+    padding: 0 var(--lt-spacing-4);
+    border: 0;
+    border-radius: 0;
+    background-color: inherit;
+    font-family: var(--sl-font-data);
+    font-size: var(--lt-font-size-xxs);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
   }
 </style>
 
