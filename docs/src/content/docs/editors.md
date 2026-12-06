@@ -113,7 +113,7 @@ Apply the plugin to a Kotlin/JVM project. It needs Gradle 8.8 or newer, run by J
 
 ```kotlin sample=none
 plugins {
-    id("io.github.markusaugust.streamlord") version "0.24.0"
+    id("io.github.markusaugust.streamlord") version "0.25.0"
 }
 ```
 
@@ -176,7 +176,7 @@ Add the check to the build of a Kotlin project. It needs Maven 3.9 or newer, run
 <plugin>
   <groupId>io.github.markusaugust.streamlord</groupId>
   <artifactId>streamlord-check</artifactId>
-  <version>0.24.0</version>
+  <version>0.25.0</version>
   <executions>
     <execution>
       <goals><goal>check</goal></goals>
@@ -198,7 +198,7 @@ types from other files. Add the analysis to your test dependencies:
 ```kotlin sample=none
 dependencies {
     testImplementation(
-        "io.github.markusaugust.streamlord:streamlord-analysis:0.24.0",
+        "io.github.markusaugust.streamlord:streamlord-analysis:0.25.0",
     )
 }
 ```
