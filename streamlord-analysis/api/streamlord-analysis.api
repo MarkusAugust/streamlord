@@ -1569,6 +1569,10 @@ public final class io/github/markusaugust/streamlord/analysis/ValueQuestion {
 	public final fun getStart ()I
 }
 
+public final class io/github/markusaugust/streamlord/analysis/ValueTypesKt {
+	public static final fun scalarType (Ljava/lang/String;)Z
+}
+
 public final class io/github/markusaugust/streamlord/analysis/Workspace {
 	public fun <init> (Ljava/util/Collection;Ljava/util/Collection;Ljava/util/Collection;Ljava/lang/String;)V
 	public final fun getCalled ()Ljava/lang/String;

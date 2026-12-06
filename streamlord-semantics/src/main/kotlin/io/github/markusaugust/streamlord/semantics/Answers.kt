@@ -1,21 +1,26 @@
 package io.github.markusaugust.streamlord.semantics
 
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiNameIdentifierOwner
 import com.intellij.psi.util.PsiTreeUtil
 import io.github.markusaugust.streamlord.analysis.ValueAnswer
 import io.github.markusaugust.streamlord.analysis.ValueQuestion
+import io.github.markusaugust.streamlord.analysis.scalarType
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotated
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotation
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotationValue
+import org.jetbrains.kotlin.analysis.api.projectStructure.KaLibraryModule
 import org.jetbrains.kotlin.analysis.api.resolution.KaCallableMemberCall
 import org.jetbrains.kotlin.analysis.api.resolution.singleCallOrNull
 import org.jetbrains.kotlin.analysis.api.resolution.symbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaClassKind
 import org.jetbrains.kotlin.analysis.api.symbols.KaEnumEntrySymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaJavaFieldSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedFunctionSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaPropertySymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
@@ -28,7 +33,9 @@ import org.jetbrains.kotlin.analysis.api.types.KaType
 import org.jetbrains.kotlin.descriptors.annotations.AnnotationUseSiteTarget
 import org.jetbrains.kotlin.idea.references.KtReference
 import org.jetbrains.kotlin.lexer.KtTokens
+import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtArrayAccessExpression
@@ -40,6 +47,7 @@ import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtDestructuringDeclarationEntry
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtEnumEntry
+import org.jetbrains.kotlin.psi.KtEscapeStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtForExpression
@@ -59,6 +67,10 @@ import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry
 import org.jetbrains.kotlin.psi.KtUnaryExpression
 import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.ZipFile
 
 /** A declaration longer than this is not sent: the analysis reads each it is given as a file. */
 private const val LONGEST_DECLARATION = 20_000
@@ -72,7 +84,8 @@ fun KaSession.valueAnswers(
         .mapNotNull { q -> expressionAt(file, q.start, q.end)?.let { q to it } }
         .associate { (q, e) ->
             val type = written(e.expressionType)
-            val constant = e.evaluate() != null || enumEntry(e) || enumName(e) || enumProperty(e) || fixedText(e) || ownElement(e)
+            val constant =
+                e.evaluate() != null || ownEnum(e.expressionType) || enumName(e) || enumProperty(e) || fixedText(e) || ownElement(e)
             // The analysis reads a declaration only of a value its type leaves open.
             val target = if (!constant && (type == null || type == "kotlin.String" || type == "kotlin.String?")) declared(e) else null
             val source = target?.psi?.takeIf { (it.containingFile as? KtFile)?.isCompiled == false } as? KtDeclaration
@@ -171,24 +184,6 @@ internal fun KaSession.original(symbol: KaSymbol): KaSymbol? =
         }
     }
 
-/** `Tab.HOME`, or its `name`: an entry of a Kotlin enum, which K2 folds into no constant. */
-private fun KaSession.enumEntry(expr: KtExpression): Boolean {
-    val e = KtPsiUtil.safeDeparenthesize(expr)
-    val entry =
-        if (e is KtQualifiedExpression &&
-            e.selectorExpression?.text == "name"
-        ) {
-            KtPsiUtil.safeDeparenthesize(e.receiverExpression)
-        } else {
-            e
-        }
-    val name = (entry as? KtQualifiedExpression)?.selectorExpression ?: entry
-    // By the symbol, which an entry of a compiled enum has too, where its source is not in sight. Of Kotlin's alone: a Java
-    // enum's toString is the enum's own to write.
-    val named = (name as? KtNameReferenceExpression)?.let { symbol(it) } as? KaEnumEntrySymbol ?: return false
-    return named.origin == KaSymbolOrigin.SOURCE || named.origin == KaSymbolOrigin.LIBRARY
-}
-
 /** `order.status.name` of any enum: one of the words its entries are named by, which no enum can write otherwise. */
 private fun KaSession.enumName(expr: KtExpression): Boolean {
     val e = KtPsiUtil.safeDeparenthesize(expr) as? KtQualifiedExpression ?: return false
@@ -197,11 +192,11 @@ private fun KaSession.enumName(expr: KtExpression): Boolean {
 }
 
 /**
- * `Conf.mode`, `TOP` or a `var` of a function: a value that is only ever a word of the author's, a literal without a template, as
- * [fixedValues] reads it. Not one with a tag or an entity in it, which is markup, nor a property of an instance, which a JSON library
+ * `Conf.mode`, `TOP` or a `var` of a function: a value that is only ever a word of the author's, a literal of words and numbers, as
+ * [fixedValues] and [word] read it. Not one with a tag or an entity in it, which is markup, nor a property of an instance, which a JSON library
  * fills from a request though it is a `val`.
  */
-private fun KaSession.fixedText(expr: KtExpression): Boolean = fixedValues(expr, ::word)
+private fun KaSession.fixedText(expr: KtExpression): Boolean = fixedValues(expr) { word(it) }
 
 /**
  * Whether each value what [expr] names can have is one [each] takes, where nothing else can give it one and nobody stands in for
@@ -259,11 +254,122 @@ private fun KaSession.lazyValue(property: KtProperty): KtExpression? {
         ?.singleOrNull()
 }
 
-/** A literal without a template, a tag or an entity in it: a word of the author's. */
-private fun word(expr: KtExpression): Boolean {
+/**
+ * A literal without a tag or an entity in it, as Kotlin reads its escapes, whose templates are numbers, Booleans or values of an
+ * enum of [ownEnum]: the author's words, and digits.
+ */
+private fun KaSession.word(expr: KtExpression): Boolean {
     val text = KtPsiUtil.safeDeparenthesize(expr) as? KtStringTemplateExpression ?: return false
-    return !text.hasInterpolation() && text.entries.none { '<' in it.text || '&' in it.text }
+    return text.entries.all { entry ->
+        val value = (entry as? KtStringTemplateEntryWithExpression)?.expression
+        if (value != null) {
+            scalarType(written(value.expressionType) ?: return@all false) || ownEnum(value.expressionType)
+        } else {
+            val read = (entry as? KtEscapeStringTemplateEntry)?.unescapedValue ?: entry.text
+            '<' !in read && '&' !in read
+        }
+    }
 }
+
+/**
+ * Whether [type] is a Kotlin enum whose values each write the name of an entry the author wrote: its `toString` is Enum's own,
+ * and no entry declares one of its own, nor a delegate it hands `toString` to. Of a compiled enum Kotlin keeps no entry's body,
+ * so one is taken only where no entry has a class file of its own, which an entry with a body has. A library whose classes a
+ * shrinker renamed may hide one.
+ */
+private fun KaSession.ownEnum(type: KaType?): Boolean {
+    val enum = (((type as? KaFlexibleType)?.lowerBound ?: type) as? KaClassType)?.symbol as? KaNamedClassSymbol ?: return false
+    if (enum.classKind != KaClassKind.ENUM_CLASS) return false
+    if (enum.origin != KaSymbolOrigin.SOURCE && enum.origin != KaSymbolOrigin.LIBRARY) return false
+    val toString =
+        enum.memberScope
+            .callables(TO_STRING)
+            .filterIsInstance<KaNamedFunctionSymbol>()
+            .singleOrNull { it.valueParameters.isEmpty() }
+    if (toString?.fakeOverrideOriginal?.callableId != ENUM_TO_STRING) return false
+    if (enum.origin == KaSymbolOrigin.LIBRARY) {
+        // Kotlin keeps no entry's body in a compiled enum, but compiles each entry that has one to a class of its own beside it.
+        val id = enum.classId ?: return false
+        val file =
+            id.packageFqName
+                .asString()
+                .replace('.', '/')
+                .let { if (it.isEmpty()) "" else "$it/" } +
+                id.relativeClassName.asString().replace('.', '$')
+        val names =
+            enum.staticDeclaredMemberScope.callables
+                .filterIsInstance<KaEnumEntrySymbol>()
+                .map { "$file$${it.name.asString()}.class" }
+        return classFiles(enum)?.alone("$file.class", names.toList()) == true
+    }
+    val entries = (enum.psi as? KtClass)?.declarations?.filterIsInstance<KtEnumEntry>().orEmpty()
+    return entries.none { entry -> entry.body?.declarations?.any { (it as? KtNamedFunction)?.name == "toString" } == true }
+}
+
+/**
+ * The class files of the library that holds [symbol]: beside the file IntelliJ decompiled it from, or in a folder or a jar of
+ * the library, where a standalone session gives no file. Null where neither is known.
+ */
+private fun KaSession.classFiles(symbol: KaNamedClassSymbol): ClassFiles? {
+    val own =
+        symbol.psi
+            ?.containingFile
+            ?.virtualFile
+            ?.takeIf { it.extension == "class" }
+    if (own != null) {
+        var root = own.parent
+        repeat(
+            symbol.classId
+                ?.packageFqName
+                ?.pathSegments()
+                ?.size ?: return null,
+        ) { root = root?.parent }
+        return ClassFiles(root, emptyList())
+    }
+    val roots = (symbol.containingModule as? KaLibraryModule)?.binaryRoots.orEmpty()
+    return if (roots.isEmpty()) null else ClassFiles(null, roots)
+}
+
+/** Class files under [folder], or in [roots], folders and jars. */
+private class ClassFiles(
+    private val folder: VirtualFile?,
+    private val roots: Collection<Path>,
+) {
+    /**
+     * Whether the class file [own] stands here with none of [others] beside it, by the root that holds it, read once and
+     * remembered: false where a root cannot be read, and null where [own] stands nowhere here.
+     */
+    fun alone(
+        own: String,
+        others: List<String>,
+    ): Boolean? {
+        if (folder != null) {
+            return if (folder.findFileByRelativePath(own) == null) null else others.none { folder.findFileByRelativePath(it) != null }
+        }
+        return ALONE.getOrPut("$own ${roots.hashCode()}") {
+            roots.firstNotNullOfOrNull { root -> runCatching { alone(root, own, others) }.getOrDefault(false) } ?: return null
+        }
+    }
+
+    private fun alone(
+        root: Path,
+        own: String,
+        others: List<String>,
+    ): Boolean? =
+        if (Files.isDirectory(root)) {
+            if (!Files.exists(root.resolve(own))) null else others.none { Files.exists(root.resolve(it)) }
+        } else {
+            ZipFile(root.toFile()).use { zip -> if (zip.getEntry(own) == null) null else others.none { zip.getEntry(it) != null } }
+        }
+
+    private companion object {
+        /** What was found of a compiled enum in a session's class path, which the session reads whole each time. */
+        val ALONE = ConcurrentHashMap<String, Boolean>()
+    }
+}
+
+private val TO_STRING = Name.identifier("toString")
+private val ENUM_TO_STRING = CallableId(StandardClassIds.Enum, TO_STRING)
 
 /**
  * `it` of `listOf("a", "b").forEach { }`, `p` of `for (p in Lists.pages)`, `(k, v)` of a map's entries, and `Lists.pages[0]`:

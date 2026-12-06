@@ -176,6 +176,12 @@ internal enum class ValueFact {
     /** A List, a Set, a Map or an array, which a template writes in brackets: no CSS, nor anything to vouch for. */
     COLLECTION,
 
+    /**
+     * A date, a time or a duration of java.time, or one of its months or weekdays: words, digits and punctuation of a fixed
+     * form, which need no escaping, but are no number where a script, a style or a Datastar expression reads them.
+     */
+    FIXED_FORM,
+
     /** A `kotlin.Number` of no closed type: a number to interpolate, but a class of it may write any text in code. */
     OPEN_NUMBER,
     ;

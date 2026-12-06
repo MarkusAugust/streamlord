@@ -31,7 +31,7 @@ internal fun verdict(
     if (plain.ownAt(position)) return Verdict.SAFE
     return when (position) {
         Position.TEXT, Position.ATTRIBUTE, Position.URL -> {
-            if (plain.scalar()) Verdict.SAFE else Verdict.ESCAPE
+            if (plain.scalar() || plain == ValueFact.FIXED_FORM) Verdict.SAFE else Verdict.ESCAPE
         }
 
         // `true` or `false` is no CSS that does harm.
