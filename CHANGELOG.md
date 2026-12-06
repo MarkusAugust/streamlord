@@ -86,8 +86,9 @@ in both editors quieter where the code is right. Read Breaking changes if you us
   `kind.name` of an enum the file declares is an entry's name; a cast gives its type to an argument
   of `interpolate`, a tag's attributes and `Trusted`, so `any as Map<String, String>` is let in among
   attributes; a number marked `@Language("HTML")` is no markup; a type is read with the file's
-  imports; and `Lt.table()` is no longer taken for the file's own `fun table()`. A name or chain of a
-  type the file does not show is a hint in a `style` too.
+  imports; `Lt.table()` is no longer taken for the file's own `fun table()`; and a `val` of your words
+  and numbers the file shows, `val id = "row-${row.id}"`, is your own. A name or chain of a type the
+  file does not show is a hint in a `style` too.
 - Your own words get no message: `if (late) "row late" else "row"` in a `val`, and `Trusted(id)` of a
   `val` made of numbers and such words. In IntelliJ and the build also a `val` set to one at top level
   or in an object, in any file; an element of a `listOf`, `setOf` or `mapOf` of them, in a loop, a
