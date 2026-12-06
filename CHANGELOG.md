@@ -46,6 +46,15 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis
 
+- The mark of a value is followed where Kotlin says what gives it: through a cast, `f() as String`, Kotlin's
+  `also`, `apply`, `takeIf` and `takeUnless`, which give their receiver, Kotlin's `run`, `let` and `with`,
+  which give their lambda's last value unless a labelled `return` gives another, and a name a destructuring
+  declaration declares, `val (left, _) = pair`, which is what its component gives. A marked `Number`,
+  `BigDecimal` or `BigInteger`, or one that may be null, is no markup and is not told its tags are printed
+  as text. `BigDecimal` and `BigInteger` are read as any `Number` everywhere else too (#438).
+- An argument of `interpolate` that IntelliJ or the check in a build knows to be Streamlord's `Html` is
+  taken as markup: it is not told its tags are printed as text, and where interpolate refuses an Html,
+  such as in `data-text`, it is an error, as it throws there, and no longer a warning (#438).
 - A `var` given another value by `=` is not followed to where it goes: what it is first set to is not
   HTML by the mark of a function that returns the var or a parameter it is handed to. `var t = "Hi <b>$q</b>";
   t = esc(t); own(t)` no longer warns of `$q` in IntelliJ, and both editors read it alike. The Kotlin

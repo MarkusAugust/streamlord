@@ -33,6 +33,7 @@ import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtArrayAccessExpression
 import org.jetbrains.kotlin.psi.KtBinaryExpression
+import org.jetbrains.kotlin.psi.KtBinaryExpressionWithTypeRHS
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtDeclaration
@@ -52,6 +53,7 @@ import org.jetbrains.kotlin.psi.KtPostfixExpression
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiUtil
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
+import org.jetbrains.kotlin.psi.KtReturnExpression
 import org.jetbrains.kotlin.psi.KtStringTemplateEntryWithExpression
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry
@@ -463,12 +465,49 @@ private fun KaSession.declared(expr: KtExpression): KaSymbol? {
  */
 private fun KaSession.language(expr: KtExpression): String? {
     var e = KtPsiUtil.safeDeparenthesize(expr)
-    while (e is KtPostfixExpression && e.operationToken == KtTokens.EXCLEXCL) {
-        e = KtPsiUtil.safeDeparenthesize(e.baseExpression ?: return null)
+    while (true) {
+        val inner = if (e is KtPostfixExpression && e.operationToken == KtTokens.EXCLEXCL) e.baseExpression else givenBy(e)
+        e = KtPsiUtil.safeDeparenthesize(inner ?: break)
     }
-    val called = e.resolveToCall()?.singleCallOrNull<KaCallableMemberCall<*, *>>()?.symbol ?: return null
+    // A name a destructuring declaration declares is what the component it calls gives.
+    val entry = (e as? KtNameReferenceExpression)?.let { symbol(it)?.psi as? KtDestructuringDeclarationEntry }
+    val called = (entry ?: e).resolveToCall()?.singleCallOrNull<KaCallableMemberCall<*, *>>()?.symbol ?: return null
     return (original(called) as? KaCallableSymbol)?.let { languageOn(it) }
 }
+
+/**
+ * What gives the value of [e] whole, by what Kotlin resolves it to: what a cast is of, the receiver of a function of Kotlin's that
+ * gives its receiver, and the last value of the lambda of one that gives its lambda's, unless a labelled `return` in the lambda
+ * gives another (#438).
+ */
+private fun KaSession.givenBy(e: KtExpression): KtExpression? {
+    if (e is KtBinaryExpressionWithTypeRHS && e.operationReference.getReferencedNameElementType() in CASTS) return e.left
+    val call = (e as? KtQualifiedExpression)?.selectorExpression as? KtCallExpression ?: e as? KtCallExpression ?: return null
+    val name = call.calleeExpression as? KtNameReferenceExpression ?: return null
+    return when (resolvedName(name)) {
+        in RECEIVER_GIVEN -> {
+            (e as? KtQualifiedExpression)?.receiverExpression
+        }
+
+        in LAMBDA_GIVEN -> {
+            val body =
+                call.lambdaArguments
+                    .singleOrNull()
+                    ?.getLambdaExpression()
+                    ?.bodyExpression ?: return null
+            if (PsiTreeUtil.findChildrenOfType(body, KtReturnExpression::class.java).any { it.getLabelName() != null }) return null
+            body.statements.lastOrNull()
+        }
+
+        else -> {
+            null
+        }
+    }
+}
+
+private val CASTS = setOf(KtTokens.AS_KEYWORD, KtTokens.AS_SAFE)
+private val RECEIVER_GIVEN = setOf("kotlin.also", "kotlin.apply", "kotlin.takeIf", "kotlin.takeUnless")
+private val LAMBDA_GIVEN = setOf("kotlin.run", "kotlin.let", "kotlin.with")
 
 /** The language [target] is marked with, a function, a parameter, a variable or a property. */
 internal fun KaSession.languageOn(target: KaCallableSymbol): String? {

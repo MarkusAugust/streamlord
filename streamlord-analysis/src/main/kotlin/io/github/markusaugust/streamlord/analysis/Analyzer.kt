@@ -39,14 +39,18 @@ internal class Reading(
 
     /**
      * What the editor knows of the value at [start] to [end]. Of one handed to `interpolate(...)`, an [argument], only that
-     * its class is somebody else's is taken, and by [Editor.marksOnly] its mark: the rest is read from the text. Asked
-     * whatever the answers to the others are, so a reading with no answers notes every value one with answers asks about.
+     * its class is somebody else's or that it is Streamlord's Html itself is taken, not a list of Html, which interpolate escapes,
+     * and by [Editor.marksOnly] its mark: the rest is read from the text (#438). Asked whatever the answers to the others are,
+     * so a reading with no answers notes every value one with answers asks about.
      */
     fun fact(
         start: Int,
         end: Int,
         argument: Boolean = false,
-    ): ValueFact? = answer(start, end)?.fact()?.takeIf { !argument || it == ValueFact.OTHER }
+    ): ValueFact? {
+        val answer = answer(start, end) ?: return null
+        return answer.fact()?.takeIf { !argument || it == ValueFact.OTHER || (it == ValueFact.MARKUP && answer.type == CORE_HTML) }
+    }
 
     /** Whether the value at [start] to [end] is a Map, or null where the editor knows no type of it. */
     fun map(
