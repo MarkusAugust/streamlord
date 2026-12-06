@@ -49,4 +49,5 @@ internal fun answerGiving(fact: ValueFact): ValueAnswer =
         ValueFact.OTHER -> ValueAnswer("com.acme.Html")
         ValueFact.COLLECTION -> ValueAnswer("kotlin.collections.List<kotlin.String>")
         ValueFact.OPEN_NUMBER -> ValueAnswer("kotlin.Number")
+        ValueFact.FIXED_FORM -> ValueAnswer("java.time.LocalDate")
     }

@@ -573,7 +573,9 @@ internal fun valueKind(
         return ValueFact.CONSTANT
     }
     callKind(src, t, at, constants, sdk, editor, ::kindOn)?.let { return it }
-    if (qualifiedConstant(src, t, at, constants) || enumPropertyShown(src, t, at)) return ValueFact.CONSTANT
+    // `Tab.HOME` of a class a host resolved, an enum's entry among them, is what the host says: an entry may write text of its own.
+    val ofClass = editor?.answer(t)?.type?.startsWith("kotlin.") == false
+    if ((!ofClass && qualifiedConstant(src, t, at, constants)) || enumPropertyShown(src, t, at)) return ValueFact.CONSTANT
     shapeKind(src, t, at, constants, sdk, editor)?.let { return it }
     if (alone) memberKind(src, t, at, sdk)?.let { return it }
     if (KOTLIN_NAME.matchEntire(t) == null) return null

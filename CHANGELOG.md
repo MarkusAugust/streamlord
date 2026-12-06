@@ -84,6 +84,12 @@ in both editors quieter where the code is right. Read Breaking changes if you us
 - A page that writes a component library's attributes, `<button ${button.toHtml()}>`, is no longer full
   of messages; `Trusted(attributes.toHtml())` gets no hint. A tag's name, an attribute's name and a
   value without quotes are told of as before.
+- In IntelliJ and the build, more of your own words get no message: a text of words and Kotlin's numbers or
+  Booleans, `val id = "row-${row.id}"`, also in a `listOf`, and a value of a Kotlin enum that writes its entry's
+  name, `${ticket.priority}`. An enum whose class, entry or delegate writes its own `toString` is told of, also
+  `${Loud.A}`, which was not, and so is a compiled enum any entry of which has a body of its own. A date, a time or a
+  duration of java.time, `${ticket.opened}`, gets no message in text, an attribute or a URL, and is told of in a
+  script, a style or a Datastar expression, where it is no number.
 - `trusted-outside-text`: `Trusted(held)` warns where `held` is a `val` with text from outside joined
   in, and a `String` from outside in `Trusted` is a warning, not a hint, also joined with what a call
   gives or changed by `substringBefore` or `name?.trim()`. A strict check can fail on them.

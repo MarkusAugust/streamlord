@@ -751,9 +751,7 @@
         },
         {
           "text": "${Shown.ONE}",
-          "type": "page.Shown",
-          "constant": true,
-          "fact": "constant"
+          "type": "page.Shown"
         },
         {
           "text": "${maybe}",
@@ -850,6 +848,7 @@
         "${statements(increment(\"a\"), signal(q))} warning",
         "${post(\"/save\") { selector = q }} warning",
         "${post(url)} warning",
+        "${Shown.ONE} warning",
         "${maybe} warning",
         "$q warning"
       ],

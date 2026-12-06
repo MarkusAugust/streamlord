@@ -53,3 +53,14 @@ open class Held<T>(
 )
 
 private fun load() = ""
+
+/** An enum of a library that writes its entry's name. */
+enum class CompiledPriority { LOW, HIGH }
+
+/** An enum of a library whose entry writes text of its own. */
+enum class CompiledLoud {
+    A {
+        override fun toString() = load()
+    },
+    B,
+}

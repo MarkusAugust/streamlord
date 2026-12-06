@@ -93,6 +93,8 @@ private fun resolvedFact(type: String): ValueFact? {
     val qualified = type.substringBefore('<').removeSuffix("?")
     val name = qualified.substringAfterLast('.')
     return when {
+        qualified in TIME_TYPES -> ValueFact.FIXED_FORM
+
         name == "Html" || name == "Trusted" -> if (qualified == CORE_PACKAGE + name) ValueFact.ofTypeName(type) else ValueFact.OTHER
 
         // A class of no package is none of Kotlin's, whatever it is named.
@@ -103,6 +105,32 @@ private fun resolvedFact(type: String): ValueFact? {
         else -> ValueFact.ofTypeName(type)
     }
 }
+
+/** The classes of java.time whose text has a fixed form: final, or an enum without bodies, so nothing writes another. */
+private val TIME_TYPES =
+    listOf(
+        "LocalDate",
+        "LocalTime",
+        "LocalDateTime",
+        "Instant",
+        "OffsetDateTime",
+        "OffsetTime",
+        "ZonedDateTime",
+        "ZoneOffset",
+        "Year",
+        "YearMonth",
+        "MonthDay",
+        "Duration",
+        "Period",
+        "DayOfWeek",
+        "Month",
+    ).mapTo(HashSet()) { "java.time.$it" }
+
+/**
+ * Whether a resolved [type], by its name in full as [ValueAnswer.type] has it, is one of Kotlin's numbers or its Boolean, which
+ * write digits, a sign, a point, an exponent, `true` or `false`, or `null` where it may be null.
+ */
+public fun scalarType(type: String): Boolean = resolvedFact(type).scalar()
 
 /** Whether the one type argument of a resolved [type] is Streamlord's Html, which may be null, or its Trusted, by its name in full. */
 private fun resolvedMarkupElements(type: String): Boolean {
