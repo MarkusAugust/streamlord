@@ -180,6 +180,14 @@ All notable changes to Streamlord are recorded here. The format follows
   warns where `interpolate` would print the markup of a marked function, property or constant in
   another file, Java's included, as text (#435).
 
+### Security
+
+- streamlord-live, the service behind the documentation site, runs on the distroless Debian 13.8 base,
+  with Debian's `libssl3t64` 3.5.10 for CVE-2026-107494 and CVE-2026-124709, both rated high. It also
+  has `libc6` 2.41-12+deb13u5 and `libzstd1` 1.5.7+dfsg-1+deb13u1, so the advisories the 0.24.0 notes
+  left open, CVE-2026-124851 among them, are gone. What Trivy still lists, 16 advisories, has no fix
+  from Debian yet.
+
 ## [0.24.0] - 2026-12-01
 
 This release makes the block of `interpolate` hard to misuse, checks a whole project in one line,
