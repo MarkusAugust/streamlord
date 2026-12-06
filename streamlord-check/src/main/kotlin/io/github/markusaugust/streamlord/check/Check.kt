@@ -50,7 +50,7 @@ private fun check(arguments: Arguments): Int {
         Analyzer()
             .analyzeProject(folders, arguments.prefix) { path, source ->
                 if (judged(path)) kotlin.told(folders.file(path), source) else source
-            }.filter { judged(it.path) && !kotlin.suppresses(folders.file(it.path), it.issue) }
+            }.filter { judged(it.path) }
     kotlin.notePassedOver(arguments.sources)
     val here = File("").absoluteFile
 

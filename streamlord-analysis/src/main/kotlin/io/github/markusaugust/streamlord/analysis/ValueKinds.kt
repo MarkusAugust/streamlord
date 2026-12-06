@@ -89,9 +89,7 @@ internal fun trustedName(
     at: Int,
 ): Boolean {
     val d = declarationOf(src, name, at) ?: return false
-    val type = d.type
-    if (type != null && isTrustedType(coreType(src, type))) return !markupTypeShadowed(src, type)
-    return d.trusted && setToCore(src, d)
+    return d.type?.let { typeFact(src, it) } == ValueFact.TRUSTED || (d.trusted && setToCore(src, d))
 }
 
 /**
@@ -443,7 +441,7 @@ private fun qualifiedConstant(
     if (SCREAMING.matchEntire(name) != null) return true
     // The name of an entry, `Tab.HOME.name`, is the name the author gave it: of an enum the file shows, as `.name` of anything
     // else may be any text.
-    if (name == "name" && holders.size > 1) return enumEntryShown(src, holders[holders.size - 2], holders.last())
+    if (name == "name" && holders.size > 1) return enumLiteral(src, holders[holders.size - 2], at, name, holders.last())
     return name in constants || fileFacts(src).names[name].orEmpty().any { it.constant }
 }
 
@@ -480,7 +478,7 @@ private fun enumPropertyShown(
 
 /**
  * Whether [property] of the enum [type], named at [at], is a `val` of its primary constructor that every entry, and [entry]
- * among them where one is named, calls with a literal without a template there.
+ * among them where one is named, calls with a literal without a template there; or `name`, which is the name of an entry.
  */
 internal fun enumLiteral(
     src: String,
@@ -490,6 +488,7 @@ internal fun enumLiteral(
     entry: String? = null,
 ): Boolean {
     val shape = fileFacts(src).enumAt(type, at) ?: return false
+    if (property == "name") return entry == null || shape.entries.any { it.name == entry }
     val index = shape.properties.indexOf(property).takeIf { it >= 0 } ?: return false
     if (entry != null && shape.entries.none { it.name == entry }) return false
     return shape.entries.isNotEmpty() && shape.entries.all { e -> e.argument(index, property, shape)?.let(::plainString) == true }
@@ -506,13 +505,6 @@ private fun EnumEntry.argument(
     given.firstOrNull { NAMED_ARGUMENT.find(it)?.groupValues?.get(1) == name }?.let { return it.substringAfter('=').trim() }
     return given.getOrNull(index)?.takeIf { given.take(index + 1).none { a -> NAMED_ARGUMENT.containsMatchIn(a) } }
 }
-
-/** Whether the code of the file declares `enum class [type]` with the entry [entry]. */
-private fun enumEntryShown(
-    src: String,
-    type: String,
-    entry: String,
-): Boolean = fileFacts(src).enums[type]?.any { e -> e?.entries?.any { it.name == entry } == true } == true
 
 /**
  * What the text shows of one value, a branch of an `if` or a `when` or a whole placeholder: a literal or
@@ -944,10 +936,13 @@ internal fun markupValue(
     if (found != null && depth < CALL_DEPTH && declaresMarkup(src, found, sdk, depth, editor)) return true
     if (KOTLIN_NAME.matchEntire(t) != null) {
         if (found != null) return false
-        if (told == null && declaredKind(src, t, at, core = sdk.core).isMarkup()) return true
+        val declared = declaredKind(src, t, at, core = sdk.core)
+        if (told == null && declared.isMarkup()) return true
         // `val e = elements { }`: the name stands for what it is set to.
         val d = declarationOf(src, t, at) ?: return false
-        if (unresolved && d.html) return true
+        // Marked as HTML, as an editor finds the mark: a number or a boolean is no markup, and may be null (#438).
+        val marked = d.type?.let { typeFact(src, it.trim().removeSuffix("?"), core = sdk.core) } ?: declared
+        if (unresolved && d.html && !marked.noMarkup()) return true
         val init = d.setTo?.let { valueText(src, it) } ?: return false
         return depth < VALUE_DEPTH && markupValue(src, init.text, d.at, depth + 1, sdk, editor?.elsewhere(init.start, init.end))
     }
@@ -992,11 +987,7 @@ private fun functionMarkup(
     sdk: FileModules,
     editor: Editor?,
 ): Boolean {
-    if (f.type != null && sdk.core && !markupTypeShadowed(src, f.type) &&
-        declaredFact(coreType(src, f.type), false, true).isMarkup()
-    ) {
-        return true
-    }
+    if (f.type?.let { typeFact(src, it, core = sdk.core) }.isMarkup()) return true
     // A `return` of nothing is no markup, and then no other is asked about.
     val values = f.values.map { valueText(src, it) ?: return false }
     return values.isNotEmpty() &&
@@ -1041,7 +1032,7 @@ private fun markupElements(
             // The type the editor resolved is taken over the one the declaration writes.
             return told == null && sdk.core &&
                 d.typeArguments?.replace(OUT_VARIANCE, "")?.let {
-                    !markupTypeShadowed(src, it) && isMarkupCollection("${type.removeSuffix("?")}<${coreType(src, it)}>")
+                    typeFact(src, it).isMarkup() && isMarkupCollection("${type.removeSuffix("?")}<Html>")
                 } == true
         }
         val init = d.setTo?.let { valueText(src, it) } ?: return false
@@ -1264,9 +1255,9 @@ private fun memberKind(
     // Only a class at the top level of the file, and one the file imports none of by that name.
     val opens = if (own.ctor >= 0) own.ctor else own.body
     // The block around what opens it, not the class's own body.
-    if (opens <= 0 || facts.blockAround(opens - 1) != null || importsName(src, bare)) return null
+    if (opens <= 0 || facts.blockAround(opens - 1) != null || bare in facts.imports) return null
     val property = facts.property(bare, member)?.takeUnless { it.overridable || it.mutable } ?: return null
-    val fact = property.type?.let { declaredFact(it, nonNull = false, core = sdk.core) } ?: return null
+    val fact = property.type?.let { typeFact(src, it, core = sdk.core) } ?: return null
     // A String set to a literal without a template is read by that literal, as the other readers read it: the author's own words.
     val set =
         property.setTo
@@ -1278,16 +1269,6 @@ private fun memberKind(
 
 private val MEMBER_READ = regex("""([\p{L}_][\p{L}\p{Nd}_]*)\s*\.\s*([\p{L}_][\p{L}\p{Nd}_]*)""")
 private val SIZES = setOf("size", "length", "lastIndex")
-
-/** Whether [src] imports something by the simple name [name], which a class of the file of that name would not be. */
-private fun importsName(
-    src: String,
-    name: String,
-): Boolean =
-    fileFacts(src).importLines.any {
-        val line = src.substring(it.start, it.end).substringBefore("//").trim()
-        line.endsWith(".$name") || line.endsWith(" as $name")
-    }
 
 /** A collection, an array or a String of Kotlin's or Java's, bare or by its package: what `size` and `length` are numbers of. */
 private val SIZED_NAME =

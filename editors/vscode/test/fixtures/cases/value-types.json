@@ -9,6 +9,7 @@
     {"name":"a string","type":"String","fact":"string"},
     {"name":"a string that may be null","type":"String?","fact":"nullable-string"},
     {"name":"a CharSequence is a string","type":"kotlin.CharSequence","fact":"string"},
+    {"name":"Java's String written in full is a string","type":"java.lang.String","fact":"string"},
     {"name":"Streamlord's Html","type":"Html","fact":"markup"},
     {"name":"Streamlord's Html that may be null","type":"Html?","fact":"markup"},
     {"name":"Streamlord's Html written out in full","type":"io.github.markusaugust.streamlord.core.domain.Html","fact":"markup"},

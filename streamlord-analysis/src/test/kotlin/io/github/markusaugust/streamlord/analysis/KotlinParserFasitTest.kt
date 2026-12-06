@@ -11,6 +11,8 @@ import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.kotlin.config.CommonConfigurationKeys
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.lexer.KtTokens
+import org.jetbrains.kotlin.psi.KtAnnotated
+import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtCatchClause
@@ -202,6 +204,9 @@ class KotlinParserFasitTest {
             }
         }
         mark(file)
+
+        // Each `@Suppress` the analysis reads where the parser has one too, at the same `@`; its reach is held where it is met.
+        val parsedSuppressions = HashSet<Suppression>()
 
         /** What the analysis wrote from [start] to [end], without the white space and comments around it. */
         fun written(
@@ -419,6 +424,31 @@ class KotlinParserFasitTest {
                     }
                 }
 
+                // What a `@Suppress` silences: what Kotlin's parser hangs it on, or the file. One the analysis does not read
+                // silences nothing, which is no wrong reading but a difference too. Each one read is checked the other way below.
+                override fun visitAnnotationEntry(entry: KtAnnotationEntry) {
+                    super.visitAnnotationEntry(entry)
+                    if (entry.shortName?.asString() != "Suppress") return
+                    val owner = generateSequence(entry.parent) { it.parent }.first { it is KtAnnotated && entry in it.annotationEntries }
+                    val (start, end) = if (owner is KtFile) 0 to src.length else entry.textRange.startOffset to owner.textRange.endOffset
+                    val parsed = written(start, end).removeSuffix(",")
+                    val read = facts.suppressions.firstOrNull { it.start == start && (owner !is KtFile || it.end == end) }
+                    if (read != null) parsedSuppressions += read
+                    when {
+                        read == null -> {
+                            difference("suppress", entry, "analysis reads none, parser «${parsed.oneLine()}»")
+                        }
+
+                        owner !is KtFile && written(read.start, read.end) != parsed -> {
+                            difference(
+                                "suppress",
+                                entry,
+                                "analysis «${written(read.start, read.end).oneLine()}» parser «${parsed.oneLine()}»",
+                            )
+                        }
+                    }
+                }
+
                 override fun visitForExpression(expression: KtForExpression) {
                     super.visitForExpression(expression)
                     val p = expression.loopParameter ?: return
@@ -428,6 +458,11 @@ class KotlinParserFasitTest {
                 }
             },
         )
+        // A `@Suppress` the analysis reads where the parser hangs none silences what Kotlin does not: a wrong reading.
+        for (s in facts.suppressions - parsedSuppressions) {
+            val at = file.findElementAt(s.start)?.let { PsiTreeUtil.getParentOfType(it, KtAnnotationEntry::class.java, false) ?: it }
+            difference("suppress", at ?: file, "parser reads none, analysis «${written(s.start, s.end).oneLine()}»")
+        }
         return out.distinctBy { listOf(it.line, it.name, it.kind, it.detail) }
     }
 }

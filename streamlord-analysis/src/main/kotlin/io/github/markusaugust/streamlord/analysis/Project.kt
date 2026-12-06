@@ -113,7 +113,7 @@ internal fun Analyzer.analyzeProject(
                 SourceLanguage.SETTINGS -> emptyList()
             }
         val signals = projectSignalIssues(source.language, signalReferences(source), index.signalsFor(path))
-        (own + signals).sortedWith(compareBy({ it.start }, { it.end })).map { issue ->
+        source.unsuppressed(own + signals).sortedWith(compareBy({ it.start }, { it.end })).map { issue ->
             val (line, column) = issue.position(source.text)
             ProjectIssue(path, line, column, issue)
         }

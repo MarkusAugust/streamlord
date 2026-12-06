@@ -19,11 +19,11 @@ import io.github.markusaugust.streamlord.analysis.Fix
 import io.github.markusaugust.streamlord.analysis.Issue
 import io.github.markusaugust.streamlord.analysis.Severity
 import io.github.markusaugust.streamlord.analysis.SourceLanguage
+import io.github.markusaugust.streamlord.analysis.Topic
 import io.github.markusaugust.streamlord.analysis.projectSignalIssues
+import io.github.markusaugust.streamlord.analysis.topicOf
 import io.github.markusaugust.streamlord.intellij.analysis.StreamlordAnalysis
 import io.github.markusaugust.streamlord.intellij.index.SignalIndex
-import io.github.markusaugust.streamlord.semantics.Topic
-import io.github.markusaugust.streamlord.semantics.topicOf
 import org.jetbrains.kotlin.psi.KtFile
 
 /**

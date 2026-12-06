@@ -2,7 +2,6 @@ package io.github.markusaugust.streamlord.check
 
 import com.intellij.openapi.util.Disposer
 import io.github.markusaugust.streamlord.analysis.Analyzer
-import io.github.markusaugust.streamlord.analysis.Issue
 import io.github.markusaugust.streamlord.analysis.Modules
 import io.github.markusaugust.streamlord.analysis.Source
 import io.github.markusaugust.streamlord.semantics.LanguageMarks
@@ -134,12 +133,6 @@ internal class KotlinAnswers(
         }
     }
 
-    /** Whether the code of [at] silences [issue] where it stands. */
-    fun suppresses(
-        at: File,
-        issue: Issue,
-    ): Boolean = files[at.canonicalPath]?.let { suppressed(it, issue) } == true
-
     /** [source], the text of [at], with what Kotlin knows of it. */
     fun told(
         at: File,
@@ -149,11 +142,13 @@ internal class KotlinAnswers(
         val file = files[at.canonicalPath] ?: return source.also { failed(at, "Kotlin's parser did not read it") }
         // An answer is asked for by where a value stands.
         if (file.text != source.text) return source.also { failed(at, "Kotlin's parser read another text") }
+        // What a `@Suppress` stands on the parser's tree tells, where Kotlin's analysis fails too.
+        val parsed = source.copy(suppressed = { start, inspection -> suppressed(file, start, inspection) })
         return try {
             missing(file)?.let { failed(at, "$it is imported, and neither the class path nor a folder has it") }
             val foreign = answers(at, file, null, KaSession::foreign)
             val known =
-                source.copy(
+                parsed.copy(
                     modules = modules,
                     foreign = { _, start -> foreign(start) },
                     markedHtml = LanguageMarks(file).let { marks -> answers(at, file, null) { f, start -> markedHtml(f, start, marks) } },
@@ -161,9 +156,9 @@ internal class KotlinAnswers(
             val values = analyzer.answered(known) { asked -> analyze(file) { contextOf<KaSession>().valueAnswers(file, asked) } }
             known.copy(valueAnswer = { start, end -> values[start to end] })
         } catch (e: Exception) {
-            source.also { failed(at, "Kotlin's analysis failed", e) }
+            parsed.also { failed(at, "Kotlin's analysis failed", e) }
         } catch (e: StackOverflowError) {
-            source.also { failed(at, "the code is too deep for Kotlin's analysis") }
+            parsed.also { failed(at, "the code is too deep for Kotlin's analysis") }
         }
     }
 

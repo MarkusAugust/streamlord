@@ -141,13 +141,27 @@ streamlord {
 }
 ```
 
-Where a message is wrong for your Kotlin code, silence it as in IntelliJ, on the declaration or the
-statement:
+Where a message is wrong for your Kotlin code, silence it as in IntelliJ, with `@Suppress` and the
+name of the inspection IntelliJ shows it under:
 
 ```kotlin sample=none
 @Suppress("KotlinInterpolationInspection")
 fun banner(css: String) = "<style>$css</style>"
 ```
+
+The build places every `@Suppress` where Kotlin's parser hangs it. VS Code and the check as a test
+read the text alone, so they honour one only where the text shows what it stands on:
+
+- `@file:Suppress` before the package, for the whole file,
+- an annotation that starts a declaration, a parameter or an enum entry,
+- one on its own line above a statement,
+- one before a single postfix expression on the same line, such as
+  `@Suppress("KotlinInterpolationInspection") send(html)`.
+
+They silence nothing for one after `=`, `val page = @Suppress(...) render(q)`, in a `when` branch, or
+before the body of a loop or a one-line `if`, `for (q in qs) @Suppress(...) send(q)`. Put it on the
+declaration or on a line of its own above the statement instead. `<!--suppress ... -->` in HTML works
+in IntelliJ alone.
 
 Every finding, those that fail nothing among them, is in `build/reports/streamlord/main.txt`. If the check
 runs out of memory in a large project, raise `maxHeapSize` in `streamlord { }`, which is `512m`. The program
@@ -179,7 +193,7 @@ check, `<maxHeapSize>` the memory, and `-Dstreamlord.skip` leaves it out of one 
 ### As a test
 
 Without a plugin, the check runs as a test. It reads the text alone, so it knows no
-types from other files, and `@Suppress` does not silence it. Add the analysis to your test dependencies:
+types from other files. Add the analysis to your test dependencies:
 
 ```kotlin sample=none
 dependencies {

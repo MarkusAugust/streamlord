@@ -12,7 +12,8 @@ in both editors quieter where the code is right. Read Breaking changes if you us
 
 - New: the check in a build as a Gradle plugin and a Maven plugin, `streamlord-check`, which knows
   the type of every value from Kotlin's Analysis API, as IntelliJ does; `@Suppress` that works in
-  the build and in IntelliJ; and `interpolate` that takes a tag's attributes as a `Map`.
+  the build, IntelliJ, VS Code and `checkProject`; and `interpolate` that takes a tag's attributes
+  as a `Map`.
 - Quieter: your own words, numbers and what a file shows to be safe get no message; a value of a
   type the file does not show is a hint, not a warning, by text alone; a component library's
   attributes are let in; and IntelliJ reads `@Language("HTML")` as Kotlin resolves it.
@@ -25,10 +26,10 @@ in both editors quieter where the code is right. Read Breaking changes if you us
 - streamlord-analysis: `Source.foreign` answers `Boolean?`: true for a call that is somebody else's,
   false for Streamlord's, null where the host cannot say. A host that answered false for a call it
   could not resolve answers null.
-- streamlord-analysis: a host says which literals are marked as HTML in `Source.markedHtml`, and what
-  a value is marked with and whether it is a Map in `ValueAnswer.language` and `ValueAnswer.map`. A
-  mark in the text of `ValueAnswer.declaration` is no longer read. Compile again against the
-  constructor or `copy` of either class.
+- streamlord-analysis: a host says which literals are marked as HTML in `Source.markedHtml`, what a
+  `@Suppress` stands on in `Source.suppressed`, and what a value is marked with and whether it is a
+  Map in `ValueAnswer.language` and `ValueAnswer.map`. A mark in the text of `ValueAnswer.declaration`
+  is no longer read. Compile again against the constructor or `copy` of either class.
 - streamlord-analysis: `analyzeProject` takes a function that gives each Kotlin file back with what a
   host knows of it. Compile again against `analyzeProject` of a `ProjectTree`.
 
@@ -48,8 +49,13 @@ in both editors quieter where the code is right. Read Breaking changes if you us
   `prefix`, `maxHeapSize` and `skip`.
   See [Check the same in CI](https://streamlord.sobernetics.no/editors/#check-the-same-in-ci).
 - `@Suppress("KotlinInterpolationInspection")`, or the name of another Streamlord inspection, silences
-  a message about Kotlin code in the build as in IntelliJ. `<!--suppress ... -->` in HTML does so in
-  IntelliJ alone.
+  a message about Kotlin code in IntelliJ, the build, VS Code and `checkProject` (#442). The build
+  places every one where Kotlin's parser hangs it. VS Code and `checkProject` read the text, and
+  honour one only where the text shows what it stands on: `@file:Suppress` before the package, a
+  declaration, a parameter or an enum entry it starts, a statement on the lines below it, and a single
+  postfix expression after it on its line. One after `=`, in a `when` branch, or before the body of a
+  loop or a one-line `if` silences nothing there. `<!--suppress ... -->` in HTML works in IntelliJ
+  alone.
 
 ### SDK
 
@@ -75,6 +81,13 @@ in both editors quieter where the code is right. Read Breaking changes if you us
   `class T(val id: Long)`, the size of a list, an element of a list of your own words. A name or chain
   of a type the file does not show, `ticket.id`, is a hint, not a warning; a call, an operator and a
   value the file shows is a String are warned of as before. IntelliJ and the build read the type.
+- By text alone, more of what Kotlin's grammar and the file prove is read: a call of the file's own
+  function gives the type it is declared with, `${+part(q)}` of `fun part(q: String): Html` is Html;
+  `kind.name` of an enum the file declares is an entry's name; a cast gives its type to an argument
+  of `interpolate`, a tag's attributes and `Trusted`, so `any as Map<String, String>` is let in among
+  attributes; a number marked `@Language("HTML")` is no markup; a type is read with the file's
+  imports; and `Lt.table()` is no longer taken for the file's own `fun table()`. A name or chain of a
+  type the file does not show is a hint in a `style` too.
 - Your own words get no message: `if (late) "row late" else "row"` in a `val`, and `Trusted(id)` of a
   `val` made of numbers and such words. In IntelliJ and the build also a `val` set to one at top level
   or in an object, in any file; an element of a `listOf`, `setOf` or `mapOf` of them, in a loop, a
@@ -128,8 +141,6 @@ in both editors quieter where the code is right. Read Breaking changes if you us
   parameter of a constructor or one in another file; completion, colours and renaming a signal follow.
   Where it injects another language, `// language=JSON`, the literal is not HTML. VS Code and
   `checkProject` read the marks the file's own text shows (#347).
-- `@Suppress` on a declaration or a statement, and `<!--suppress ... -->` in HTML, silence the
-  messages in it (#442).
 - Whose each call is, is asked for every call with a name of Streamlord's: HTML handed to another
   library's `executeScript` is checked as any HTML string, and another library's `set` names no signal.
 - A string built of numbers and your own text, `${if (up) "+$n" else "0"}` of an `Int`, gets no message,

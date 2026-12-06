@@ -125,6 +125,24 @@ class CheckTest {
     }
 
     @Test
+    fun `an annotation the text alone cannot place is placed by Kotlin's tree`() {
+        val suppress = "@Suppress(\"KotlinInterpolationInspection\")"
+        write(
+            "src/main/kotlin/Page.kt",
+            "fun a(q: String, rows: List<Int>) {\n    for (r in rows) $suppress println(\"<p>${'$'}q</p>\")\n" +
+                "    println(\"<b>${'$'}q</b>\")\n}\n" +
+                "fun b(q: String) = mapOf($suppress \"<p>${'$'}q</p>\" to 1, \"<b>${'$'}q</b>\" to 2)\n",
+        )
+        val ran = check("--strict", "--report", "report.txt")
+        val found = project.resolve("report.txt").readLines().map { it.split(":").take(3).joinToString(":") }
+        val bold = { line: Int ->
+            "src/main/kotlin/Page.kt:$line:" +
+                (project.resolve("src/main/kotlin/Page.kt").readLines()[line - 1].lastIndexOf("${'$'}q") + 1)
+        }
+        assertEquals(listOf(bold(3), bold(5)), found, ran.out + ran.err)
+    }
+
+    @Test
     fun `a file with a byte order mark or the line ends of Windows is answered as any other`() {
         write("src/main/kotlin/shop/Rows.kt", rows)
         val page = "package page%s\nimport shop.rows\nfun f() = \"\"\"<p>${'$'}{rows().first().count}</p>\"\"\"\n"
