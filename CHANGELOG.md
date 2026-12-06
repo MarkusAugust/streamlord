@@ -32,7 +32,10 @@ in both editors quieter where the code is right. Read Breaking changes if you us
   is no longer read. Compile again against the constructor or `copy` of either class.
 - streamlord-analysis: `analyzeProject` takes a function that gives each Kotlin file back with what a
   host knows of it. Compile again against `analyzeProject` of a `ProjectTree`.
-
+- streamlord-analysis: `isHtmlString` takes what a host told of a literal's mark as a third parameter, with a
+  default. Compile again against it.
+- streamlord-core: `ValueLanding` (internal API) takes whether a value stands alone among a tag's attributes.
+  Compile again against its constructor.
 ### The check in a build
 
 - `streamlord-check` is the check of `checkProject` as a program of its own, with the type of every
