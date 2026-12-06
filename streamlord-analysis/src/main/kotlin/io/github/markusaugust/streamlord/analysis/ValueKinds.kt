@@ -409,10 +409,11 @@ private fun ownArgument(
     constants: Set<String>,
     sdk: FileModules,
     editor: Editor?,
+    depth: Int = 0,
 ): Boolean {
     val a = arg.replaceFirst(ARGUMENT_NAME, "").trim()
     if (a.startsWith("*")) return false
-    val kind = weakest(templateValues(a).map { valueKind(src, it.text, at, constants, it.nonNull, sdk, editor) })
+    val kind = weakest(templateValues(a).map { valueKind(src, it.text, at, constants, it.nonNull, sdk, editor, depth) })
     return kind.writesItself()
 }
 
@@ -522,6 +523,8 @@ internal fun valueKind(
     nonNull: Boolean = false,
     sdk: FileModules = FileModules.DEFAULT,
     editor: Editor? = null,
+    // How many values of the author's own words the reading went through to get here: a val of them may name another.
+    depth: Int = 0,
 ): ValueFact? {
     val t = value.trim()
     if (LITERAL.matchEntire(t) != null || STRING_LITERAL.matchEntire(t) != null ||
@@ -533,14 +536,18 @@ internal fun valueKind(
         return weakest(
             literal.interpolations.flatMap { ip ->
                 val values = if (ip.kind == InterpolationKind.SIMPLE) listOf(TemplateValue(ip.text, false)) else templateValues(ip.text)
-                values.map { valueKind(src, it.text, at, constants, it.nonNull, sdk, editor) }
+                values.map { valueKind(src, it.text, at, constants, it.nonNull, sdk, editor, depth) }
             },
         )
     }
     val told = editor?.fact(t)
     // What the text alone reads of a declaration stands in for no host's answer.
     val alone = editor?.typed != true && !sdk.typed
-    if (told.isConstant() || oneOfOwnWords(src, t, at, editor) || (alone && elementOfOwn(src, t, at))) return ValueFact.CONSTANT
+    if (told.isConstant() || oneOfOwnWords(src, t, at, constants, sdk, editor, depth) ||
+        (alone && elementOfOwn(src, t, at))
+    ) {
+        return ValueFact.CONSTANT
+    }
     // A name the editor resolved is what it says, whatever the file or the workspace declares by that name.
     // Left of `?:` a number that may be null is one, which the declaration says and the fact alone does not.
     if (told != null && PROPERTY_CHAIN.matchEntire(t) != null && !(nonNull && told == ValueFact.NULLABLE)) {
@@ -548,7 +555,7 @@ internal fun valueKind(
     }
     helperArguments(src, t, at, sdk, editor)?.let { args ->
         // Each is read, so an editor is asked of every one whatever it answers of the first.
-        return if (args.map { ownArgument(src, it, at, constants, sdk, editor) }.all { it }) ValueFact.CONSTANT else ValueFact.STRING
+        return if (args.map { ownArgument(src, it, at, constants, sdk, editor, depth) }.all { it }) ValueFact.CONSTANT else ValueFact.STRING
     }
     // `"ab".repeat(3)`: a plain change to text the author wrote, made with what the author wrote.
     val call = lastCall(t)
@@ -556,19 +563,19 @@ internal fun valueKind(
     val kinds = HashMap<String, ValueFact?>()
 
     fun kindOn(receiver: String): ValueFact? {
-        if (receiver !in kinds) kinds[receiver] = valueKind(src, receiver, at, constants, sdk = sdk, editor = editor)
+        if (receiver !in kinds) kinds[receiver] = valueKind(src, receiver, at, constants, sdk = sdk, editor = editor, depth = depth)
         return kinds[receiver]
     }
     if (call?.receiver != null && call.lambda == null && call.name in TEXT_TRANSFORMS && kindOn(call.receiver).isConstant() &&
-        (call.args.isBlank() || splitTop(call.args, ",").all { ownArgument(src, it, at, constants, sdk, editor) })
+        (call.args.isBlank() || splitTop(call.args, ",").all { ownArgument(src, it, at, constants, sdk, editor, depth) })
     ) {
         return ValueFact.CONSTANT
     }
-    callKind(src, t, at, constants, sdk, editor, ::kindOn)?.let { return it }
+    callKind(src, t, at, constants, sdk, editor, ::kindOn, depth)?.let { return it }
     // `Tab.HOME` of a class a host resolved, an enum's entry among them, is what the host says: an entry may write text of its own.
     val ofClass = editor?.answer(t)?.type?.startsWith("kotlin.") == false
     if ((!ofClass && qualifiedConstant(src, t, at, constants)) || enumPropertyShown(src, t, at)) return ValueFact.CONSTANT
-    shapeKind(src, t, at, constants, sdk, editor)?.let { return it }
+    shapeKind(src, t, at, constants, sdk, editor, depth)?.let { return it }
     if (alone) memberKind(src, t, at, sdk)?.let { return it }
     if (KOTLIN_NAME.matchEntire(t) == null) return null
     if (constantAt(src, t, at, constants)) return ValueFact.CONSTANT
@@ -576,14 +583,19 @@ internal fun valueKind(
 }
 
 /**
- * Whether [name] is a `val` of the file that is always one of the author's own words, `if (late) "row late" else "row"`, none of
- * them markup or with a quote or a per cent sign, which the placeholder form reads. Where the [editor] typed it, it is the one the editor finds declared there.
+ * Whether [name] is a `val` of the file that is always the author's own words, `if (late) "row late" else "row"`, or words and what
+ * writes itself, `"row-${row.id}"` of a number the file shows: no literal of it holds markup, a quote or a per cent sign, which the
+ * placeholder form reads, and each template writes itself as [valueKind] reads a template. Where the [editor] typed it, it is the
+ * one the editor finds declared there.
  */
 private fun oneOfOwnWords(
     src: String,
     name: String,
     at: Int,
+    constants: Set<String>,
+    sdk: FileModules,
     editor: Editor?,
+    depth: Int,
 ): Boolean {
     if (KOTLIN_NAME.matchEntire(name) == null) return false
     val set = declarationOf(src, name, at)?.takeUnless { it.mutable }?.setTo ?: return false
@@ -592,10 +604,35 @@ private fun oneOfOwnWords(
         if (declared >= set.start || SET_TO.matchEntire(src.substring(declared, set.start)) == null) return false
     }
     val value = valueText(src, set) ?: return false
+    var from = 0
     return templateValues(value.text).all { v ->
-        LITERAL.matchEntire(v.text) != null || plainText(v.text)?.none { it in "<&\"%" } == true
+        // Each branch is read where it stands, after what its `when` or `if` declares.
+        val offset =
+            value.text
+                .indexOf(v.text, from)
+                .takeIf { it >= 0 }
+                ?.also { from = it + v.text.length } ?: 0
+        LITERAL.matchEntire(v.text) != null ||
+            stringLiteral(v.text)?.let { literal ->
+                ownText(literal) &&
+                    (
+                        literal.interpolations.isEmpty() ||
+                            (
+                                depth < VALUE_DEPTH &&
+                                    valueKind(src, v.text, value.start + offset, constants, sdk = sdk, editor = editor, depth = depth + 1)
+                                        .writesItself()
+                            )
+                    )
+            } == true
     }
 }
+
+/** Whether no text of [literal], nor of a literal or a character written in one of its templates, is markup, a quote or a per cent sign. */
+private fun ownText(literal: KotlinString): Boolean =
+    (listOf(literal) + literal.nested).all { s -> s.text.replace(PLACEHOLDER, "").none { it in OWN_TEXT_REFUSED } } &&
+        literal.interpolations.none { CHAR_LITERAL.matchEntire(it.text.trim()) != null && it.text.any { c -> c in OWN_TEXT_REFUSED } }
+
+private const val OWN_TEXT_REFUSED = "<&\"%"
 
 /** A name and what stands between it and the value it is set to. */
 private val SET_TO = regex("""[^\s=:]+\s*(?::[^=]*)?=\s*""")
@@ -641,6 +678,7 @@ internal fun callKind(
     sdk: FileModules = FileModules.DEFAULT,
     editor: Editor? = null,
     kindOn: (receiver: String) -> ValueFact? = { valueKind(src, it, at, constants, sdk = sdk, editor = editor) },
+    depth: Int = 0,
 ): ValueFact? {
     val call = lastCall(t) ?: return null
     val receiver = call.receiver ?: return null
@@ -653,7 +691,7 @@ internal fun callKind(
     // `query!!.trim()`: what `!!` leaves of a `String?` is a String.
     if (!kindOn(receiver.replace(NON_NULL_ASSERTION, "")).isString()) return null
     if (!lambda) return ValueFact.STRING
-    val result = valueKind(src, lambdaResult(call.lambda!!), at, constants, sdk = sdk, editor = editor)
+    val result = valueKind(src, lambdaResult(call.lambda!!), at, constants, sdk = sdk, editor = editor, depth = depth)
     return if (result.isString() || result.isConstant()) ValueFact.STRING else null
 }
 
@@ -1205,6 +1243,7 @@ private fun shapeKind(
     constants: Set<String>,
     sdk: FileModules,
     editor: Editor?,
+    depth: Int,
 ): ValueFact? {
     val e = unparen(value)
     val top = outsideBrackets(e)
@@ -1226,7 +1265,7 @@ private fun shapeKind(
         operands.all { o ->
             val operand = o.trim()
             KOTLIN_NUMBER.matchEntire(operand.removePrefix("-")) != null ||
-                valueKind(src, operand, at, constants, sdk = sdk, editor = editor) == ValueFact.NUMBER
+                valueKind(src, operand, at, constants, sdk = sdk, editor = editor, depth = depth) == ValueFact.NUMBER
         }
     }
 }

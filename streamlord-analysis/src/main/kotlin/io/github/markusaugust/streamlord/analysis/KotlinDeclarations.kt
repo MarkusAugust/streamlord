@@ -3053,9 +3053,15 @@ private fun nearestDeclaration(
         val mid = (lo + hi) ushr 1
         if (list[mid].start <= at) lo = mid + 1 else hi = mid
     }
-    for (k in lo - 1 downTo 0) if (list[k].end > at) return list[k]
+    for (k in lo - 1 downTo 0) if (list[k].end > at && !inOwnValue(list[k], at)) return list[k]
     return null
 }
+
+/** Whether [at] is in what the local [d] is set to, where Kotlin does not see [d] yet: `val id = "row-$id"` means another `id`. */
+private fun inOwnValue(
+    d: Declaration,
+    at: Int,
+): Boolean = d.start == d.at && d.value?.let { at >= it.start && (it.end < 0 || at < it.end) } == true
 
 /**
  * Whether [name] is a constant the author wrote, as far as this file tells: one of the
