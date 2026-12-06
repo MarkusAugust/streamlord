@@ -29,6 +29,7 @@ import io.github.markusaugust.streamlord.analysis.signalDriftIn
 import io.github.markusaugust.streamlord.analysis.signalSites
 import io.github.markusaugust.streamlord.analysis.signatureHelp
 import io.github.markusaugust.streamlord.analysis.siteAt
+import io.github.markusaugust.streamlord.analysis.unsuppressed
 import io.github.markusaugust.streamlord.core.catalog.CatalogNames
 import io.github.markusaugust.streamlord.analysis.Fix as AnalysedFix
 import io.github.markusaugust.streamlord.analysis.Issue as AnalysedIssue
@@ -204,7 +205,7 @@ fun diagnose(
             override val switch get() = SIGNALS_SWITCH
         }
     val project = projectSignalIssues(file.language, analyzer.signalReferences(file), workspace)
-    return (found + project).map(::plain).toTypedArray()
+    return file.unsuppressed(found + project).map(::plain).toTypedArray()
 }
 
 /** The drift check last worked out, for the file's own facts and the other files' as given, which the index hands back the same until one changes. */

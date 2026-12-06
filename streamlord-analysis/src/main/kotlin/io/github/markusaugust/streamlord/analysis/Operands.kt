@@ -35,13 +35,26 @@ internal fun plusAt(
     at: Int,
 ): Boolean = src.getOrNull(at) == '+' && src.getOrNull(at + 1) != '+' && src.getOrNull(at + 1) != '='
 
-/** [mask] is the lexer's: `false` inside literals and comments. */
+/** A value that is all one cast: [value], what is cast, and [type], what it is cast to, `T?` for `as? T`. */
+internal class Cast(
+    val value: String,
+    val type: String,
+)
+
+/** [value] as one cast, in brackets or not, as [Operands.cast] reads it: null for any other value. */
+internal fun castOf(value: String): Cast? {
+    val t = unparen(value)
+    return Operands(t, lexKotlin(t).mask).cast()
+}
+
+/** [mask] is the lexer's: `false` inside literals and comments. [types] are the file's type brackets, where they are read already. */
 internal class Operands(
     private val src: String,
     private val mask: BooleanArray,
+    types: IntArray? = null,
 ) {
     // The file's type brackets, read only where a `<` follows a value.
-    private val types by lazy { fileFacts(src).types }
+    private val types by lazy { types ?: fileFacts(src).types }
 
     private fun ch(k: Int): Char? = src.getOrNull(k)
 
@@ -171,7 +184,7 @@ internal class Operands(
     }
 
     /** Just past the value that starts at [from] with what is read from and called on it, or -1 where this reads none. */
-    private fun primaryEnd(from: Int): Int {
+    fun primaryEnd(from: Int): Int {
         val c = ch(from) ?: return -1
         if (isStringStart(src, from)) {
             val literal = readKotlinStringAt(src, from)?.takeIf { !it.unterminated } ?: return -1
@@ -207,22 +220,51 @@ internal class Operands(
         }
     }
 
-    /** Just past the operand of an operator that starts at [from]: its signs, one value and the casts of it; -1 where this reads none. */
-    private fun unaryEnd(from: Int): Int {
+    /**
+     * Just past the operand of an operator that starts at [from]: its signs, one value and the casts of it; -1 where this reads
+     * none. [cast] is told where each cast it reads stands, from the end of what it casts to the end of its type.
+     */
+    private fun unaryEnd(
+        from: Int,
+        cast: ((Int, Int) -> Unit)? = null,
+    ): Int {
         var k = from
         while (ch(k).let { it == '-' || it == '+' || it == '!' }) k = skip(k + 1, false)
         var end = primaryEnd(k)
         while (end >= 0) {
-            val cast = skip(end, true)
-            if (word(cast) != "as") break
-            val type = skip(cast + (if (ch(cast + 2) == '?') 3 else 2), true)
-            var k2 = wordEnd(type)
-            if (k2 == type) return -1
-            while (ch(k2) == '.' && wordEnd(k2 + 1) > k2 + 1) k2 = wordEnd(k2 + 1)
-            if (ch(k2) == '<') k2 = typeArgumentsEnd(k2, false).takeIf { it > 0 } ?: return -1
-            end = if (ch(k2) == '?' && ch(k2 + 1) != '.' && ch(k2 + 1) != ':') k2 + 1 else k2
+            val next = castEnd(end) ?: break
+            if (next >= 0) cast?.invoke(end, next)
+            end = next
         }
         return end
+    }
+
+    /** Just past the cast after [end], `as T` or `as? T`: null where none stands there, -1 where its type cannot be read. */
+    private fun castEnd(end: Int): Int? {
+        val cast = skip(end, true)
+        if (word(cast) != "as") return null
+        val type = skip(cast + (if (ch(cast + 2) == '?') 3 else 2), true)
+        var k = wordEnd(type)
+        if (k == type) return -1
+        while (ch(k) == '.' && wordEnd(k + 1) > k + 1) k = wordEnd(k + 1)
+        if (ch(k) == '<') k = typeArgumentsEnd(k, false).takeIf { it > 0 } ?: return -1
+        return if (ch(k) == '?' && ch(k + 1) != '.' && ch(k + 1) != ':') k + 1 else k
+    }
+
+    /**
+     * All of [src] as one operand whose last cast is `as T`, of type T, or `as? T`, of type T that may be null: a cast binds
+     * tighter than any operator between two values, so nothing after it changes the type. Null for any other text.
+     */
+    fun cast(): Cast? {
+        var last: Cast? = null
+        val end =
+            unaryEnd(skip(0, true)) { from, to ->
+                val cast = skip(from, true)
+                val safe = ch(cast + 2) == '?'
+                val written = src.substring(cast + if (safe) 3 else 2, to).trim()
+                last = Cast(src.substring(0, from).trim(), if (safe && !written.endsWith("?")) "$written?" else written)
+            }
+        return last?.takeIf { end >= 0 && skip(end, true) == src.length }
     }
 
     /**

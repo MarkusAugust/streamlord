@@ -1,10 +1,11 @@
-package io.github.markusaugust.streamlord.semantics
+package io.github.markusaugust.streamlord.analysis
 
-import io.github.markusaugust.streamlord.analysis.IssueCode
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 
-/** IntelliJ's six inspections: each code of the analysis belongs to one, which `@Suppress` names it by, in the IDE and in a build. */
-internal enum class Topic(
-    val inspection: String,
+/** IntelliJ's six inspections: each code of the analysis belongs to one, which `@Suppress` names it by, in every editor and in a build. */
+@InternalStreamlordApi
+public enum class Topic(
+    public val inspection: String,
 ) {
     INTERPOLATION("KotlinInterpolationInspection"),
     EXPRESSION("DatastarExpressionInspection"),
@@ -15,7 +16,8 @@ internal enum class Topic(
 }
 
 /** The inspection that shows [code]. Without an `else`, so a code the analysis gains stops the build until it is placed. */
-internal fun topicOf(code: IssueCode): Topic =
+@InternalStreamlordApi
+public fun topicOf(code: IssueCode): Topic =
     when (code) {
         IssueCode.KOTLIN_INTERPOLATION,
         IssueCode.UNESCAPED_INTERPOLATION,
@@ -94,3 +96,18 @@ internal fun topicOf(code: IssueCode): Topic =
         IssueCode.EVENT_REFUSED,
         -> Topic.MARKUP
     }
+
+/**
+ * Of [issues], those no `@Suppress` in this Kotlin file silences: one silences each issue in what it stands on, by the name of
+ * the inspection IntelliJ shows the issue with. Where it stands, [Source.suppressed] says, and where the host cannot say, the
+ * text as far as Kotlin's grammar proves it from the text. In HTML, where `<!--suppress ... -->` is IntelliJ's alone, all of them.
+ */
+internal fun Source.unsuppressed(issues: List<Issue>): List<Issue> {
+    if (language != SourceLanguage.KOTLIN || "Suppress" !in text) return issues
+    val suppressions by lazy(LazyThreadSafetyMode.NONE) { fileFacts(text).suppressions }
+    return issues.filterNot { issue ->
+        val inspection = topicOf(issue.code).inspection
+        suppressed(issue.start, inspection)
+            ?: suppressions.any { s -> issue.start in s.start until s.end && s.names.any { it.equals(inspection, ignoreCase = true) } }
+    }
+}

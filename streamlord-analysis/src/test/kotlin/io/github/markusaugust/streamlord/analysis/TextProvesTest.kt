@@ -5,10 +5,13 @@ import kotlin.test.assertEquals
 
 /** By text alone a value is what the file shows it to be, and one of a type the file does not show is a hint, never a warning. */
 class TextProvesTest {
-    private val ours = "import io.github.markusaugust.streamlord.core.domain.*\nclass T(val id: Long, val name: String)\n"
+    private val ours = "import io.github.markusaugust.streamlord.core.domain.*\n"
 
-    private fun told(body: String): List<String> {
-        val src = ours + body
+    private fun told(
+        body: String,
+        imports: String = "",
+    ): List<String> {
+        val src = ours + imports + "class T(val id: Long, val name: String)\n" + body
         return Analyzer().analyzeKotlin(Source(src, SourceLanguage.KOTLIN, modules = Modules.FROM_IMPORTS)).map {
             "${it.code.id} ${it.severity.name.lowercase()} ${src.substring(it.start, it.end)}"
         }
@@ -151,5 +154,52 @@ class TextProvesTest {
         assertEquals(listOf("warning \${t.name}"), severities(template), "a literal with a template")
         val number = "class N { val id: Long = 1 }\nfun n(t: N) = \"\"\"<p data-on:click=\"go('\${t.id}')\">x</p>\"\"\"\n"
         assertEquals(emptyList(), severities(number), "a number of a class without brackets")
+    }
+
+    @Test
+    fun `a library's attributes beside a table read as beside any other tag`() {
+        val body =
+            "import no.lotek.Lt\nclass Order(val id: Long)\n" +
+                "fun table(orders: List<Order>): Html =\n" +
+                "    interpolate { \"\"\"<table \${+Lt.table()} id=\"o\"><caption \${+Lt.srOnly()}>x</caption></table>\"\"\" }\n" +
+                "fun heading(): Html = interpolate { \"\"\"<h1 \${+Lt.heading()}>x</h1>\"\"\" }\n"
+        assertEquals(emptyList(), severities(body))
+        val extension =
+            "import no.lotek.Lt\nfun Lt.table(): Html = Html(\"\")\n" +
+                "fun t(): Html = interpolate { \"\"\"<table \${+Lt.table()}>x</table>\"\"\" }\n"
+        assertEquals(1, severities(extension).size, "the file's own function on a receiver")
+    }
+
+    @Test
+    fun `a value of a type the file does not show is a hint in a style too`() {
+        assertEquals(
+            listOf("hint \${o.amount}"),
+            severities("fun f(o: Other) = \"\"\"<td style=\"width: \${o.amount}px\">x</td>\"\"\"\n"),
+        )
+    }
+
+    @Test
+    fun `the name of a value of an enum the file declares is one of its entries`() {
+        val kind = "enum class Kind { SMALL, LARGE }\n"
+        assertEquals(emptyList(), severities(kind + "fun f(kind: Kind) = \"\"\"<span class=\"\${kind.name.lowercase()}\">x</span>\"\"\"\n"))
+        assertEquals(emptyList(), severities(kind + "fun g(kind: Kind) = \"\"\"<p data-on:click=\"go('\${kind.name}')\">x</p>\"\"\"\n"))
+    }
+
+    @Test
+    fun `the name or a property of a class that is not the file's enum is warned of`() {
+        val inner = "object O {\n    class K(val name: String, val css: String)\n    fun page(k: K) = \"<b class=\${k.name}>x</b>\"\n}\n"
+        assertEquals(listOf("unsafe-interpolation warning \${k.name}"), told("enum class K { A }\n" + inner))
+        assertEquals(
+            listOf("unsafe-interpolation warning \${k.css}"),
+            told("enum class K(val css: String) { A(\"a\") }\n" + inner.replace("k.name", "k.css")),
+        )
+        assertEquals(
+            listOf("unsafe-interpolation warning \${k.name}"),
+            told("enum class K { A }\nfun page(k: K) = \"<b class=\${k.name}>x</b>\"\n", imports = "import com.acme.K\n"),
+        )
+        assertEquals(
+            listOf("unsafe-interpolation warning \${K.A.name}"),
+            told("enum class K { A }\nfun page() = \"<b class=\${K.A.name}>x</b>\"\n", imports = "import com.acme.K\n"),
+        )
     }
 }

@@ -58,6 +58,18 @@ describe("what the analysis finds in the open documents", () => {
         "Open the folder that holds both, or turn the setting streamlord.diagnostics.unknownSignals off.",
     );
   });
+
+  it("leaves out what @Suppress with an inspection's name stands on, as IntelliJ does", () => {
+    const lint = new Lint(() => {});
+    const said = `fun said() = "<b data-text='1 +'></b><i data-text='\${'$'}nope'></i>"`;
+    const page = (annotation: string) => `${annotation}\nfun suppressed(css: String) = "<style>$css</style>"\n${said}\n`;
+    const codes = (annotation: string) => lint.issues("file:///Page.kt", page(annotation), true, "data-", [], [], null, "kotlin").map((i) => i.code);
+    const all = codes("");
+    assert.deepEqual([...all].sort(), ["expression-syntax", "unknown-signal", "unsafe-interpolation"], all.join());
+    const below = all.filter((code) => code !== "unsafe-interpolation");
+    assert.deepEqual(codes('@Suppress("KotlinInterpolationInspection")'), below, "the function it stands on alone");
+    assert.deepEqual(codes('@file:Suppress("DatastarExpressionInspection", "UnknownSignalInspection")'), ["unsafe-interpolation"], "the file");
+  });
 });
 
 it("a workspace with the official SDK and nothing of Streamlord gets no advice it cannot follow", () => {

@@ -121,9 +121,7 @@ private fun Analyzer.standsFor(
     at: Int,
     links: Int,
 ): TrustedText? {
-    CAST.find(text)?.takeIf { it.groupValues[1] == "String" }?.let {
-        return trustedText(src, opts, text.substring(0, it.range.first).trim(), at, links)
-    }
+    castOf(text)?.takeIf { typeFact(src, it.type).isString() }?.let { return trustedText(src, opts, it.value, at, links) }
     if (KOTLIN_NAME.matchEntire(text) == null || links >= VALUE_DEPTH) return null
     val set = setBy(src, text, at) ?: return null
     return trustedText(src, opts, set.text, src.indexOf(set.text, set.start).coerceAtLeast(set.start), links + 1)
@@ -183,6 +181,8 @@ internal fun Analyzer.mayBeMap(
     opts.map(start, start + text.length)?.let { return it }
     val operands = splitTop(if (text.startsWith("(") && text.endsWith(")")) text.drop(1).dropLast(1) else text, "+").map { it.trim() }
     if (operands.size > 1) return mayBeMap(src, opts, operands[0], src.indexOf(operands[0], start))
+    // Cast to a Map, or to a class of the file's own, which may be one: any other type is not shown to be one.
+    castOf(text)?.let { c -> return c.type.removeSuffix("?").let { MAP_TYPE.containsMatchIn(it) || it in fileFacts(src).classes } }
     if (KOTLIN_NAME.matchEntire(text) != null) {
         val d = declarationOf(src, text, start) ?: return false
         val type =
@@ -194,10 +194,7 @@ internal fun Analyzer.mayBeMap(
                 )?.let { mayBeMap(src, opts, it.text, src.indexOf(it.text, it.start).coerceAtLeast(it.start)) } ==
                     true
         return MAP_TYPE.containsMatchIn(type) ||
-            (
-                KOTLIN_NAME.matchEntire(type) != null && type != "Any" && COLLECTION.matchEntire(type) == null &&
-                    ValueFact.ofTypeName(type) == null
-            )
+            (KOTLIN_NAME.matchEntire(type) != null && type != "Any" && COLLECTION.matchEntire(type) == null && typeFact(src, type) == null)
     }
     if (valueKind(src, text, start, opts.constants, sdk = opts.modules) != null) return false
     return templateValues(text).all { v ->
@@ -207,7 +204,7 @@ internal fun Analyzer.mayBeMap(
                 mayBeMap(src, opts, v.text, src.indexOf(v.text, start).coerceAtLeast(start))
         } else {
             val from = src.indexOf(v.text, start).coerceAtLeast(start)
-            (call.name == "orEmpty" || call.name !in KOTLINS_OWN) && !callsFileFunction(src, call.name, from) &&
+            (call.name == "orEmpty" || call.name !in KOTLINS_OWN) && !callsFileFunction(src, call.name, from, call.receiver) &&
                 !holdsText(src, rootOf(call), from)
         }
     }
@@ -235,7 +232,7 @@ private fun madeHere(
     call: Call,
     at: Int,
 ): Boolean =
-    call.name in KOTLINS_OWN || callsFileFunction(src, call.name, at) || call.name in fileFacts(src).classes ||
+    call.name in KOTLINS_OWN || callsFileFunction(src, call.name, at, call.receiver) || call.name in fileFacts(src).classes ||
         rootOf(call) in fileFacts(src).classes ||
         (call.receiver == null && declarationOf(src, call.name, at) != null)
 
@@ -258,7 +255,7 @@ private fun holdsText(
     val d = declarationOf(src, name, at) ?: return false
     return holdsStrings(d, map = true) ||
         d.type
-            ?.let { ValueFact.ofTypeName(it) }
+            ?.let { typeFact(src, it) }
             .plain()
             .isString()
 }
@@ -379,7 +376,7 @@ private fun Analyzer.propertyShown(
     }
     if (enumLiteral(src, cls, at, names.last())) return null
     val set = d.takeUnless { it.property || it.mutable }?.setTo?.let { valueText(src, it) }
-    if (set == null) return TrustedText.OUTSIDE.takeIf { d.type?.let { ValueFact.ofTypeName(it).plain().isString() } == true }
+    if (set == null) return TrustedText.OUTSIDE.takeIf { d.type?.let { typeFact(src, it).plain().isString() } == true }
     if (links >= VALUE_DEPTH) return null
     val start = src.indexOf(set.text, set.start).coerceAtLeast(set.start)
     return trustedText(src, opts, set.text, start, links + 1).takeIf { it == TrustedText.OUTSIDE }
@@ -538,17 +535,19 @@ internal fun dropTrusted(
 ): Fix = Fix("Drop Trusted around $value", from, to, text, importRemoval(src, DOMAIN, "Trusted", from until to), preferred = false)
 
 /**
- * Whether the value of [ip], of a type the text cannot tell, may be a hint rather than a warning: a plain name or a chain of
- * properties, `ticket.id`, which Trusted's reading does not show to be a String the source names. A call or an operator is
- * warned of as it was.
+ * How the value of [ip] is told of: a hint where its type is one the text cannot tell, no [fact], and it is a plain name or a
+ * chain of properties, `ticket.id`, which Trusted's reading does not show to be a String the source names. A call or an
+ * operator is warned of as it was.
  */
-internal fun Analyzer.mayHint(
+internal fun Analyzer.hintOrWarning(
     src: String,
     opts: Reading,
     ip: Interpolation,
-): Boolean {
+    fact: ValueFact?,
+): Severity {
     val text = ip.text.trim()
-    return !opts.typed && unknownChain(src, opts, text, codeSpan(src, ip, text)?.first ?: ip.start, 0)
+    val hint = fact == null && !opts.typed && unknownChain(src, opts, text, codeSpan(src, ip, text)?.first ?: ip.start, 0)
+    return if (hint) Severity.HINT else Severity.WARNING
 }
 
 /**

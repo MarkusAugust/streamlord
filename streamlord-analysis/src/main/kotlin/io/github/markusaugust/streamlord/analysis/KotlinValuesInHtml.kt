@@ -989,8 +989,7 @@ private fun Analyzer.judgeInterpolated(
             continue
         }
         // A value of a type the text alone cannot tell is a hint; with a host, what it typed outside the table stays a warning.
-        val severity = if (fact == null && mayHint(src, opts, ip)) Severity.HINT else Severity.WARNING
-        issues += Issue(ip.start, ip.end, message, severity, IssueCode.INTERPOLATE_TEMPLATE, fixes)
+        issues += Issue(ip.start, ip.end, message, hintOrWarning(src, opts, ip, fact), IssueCode.INTERPOLATE_TEMPLATE, fixes)
     }
     for ((k, d) in at.withIndex()) {
         val landing = landings[format.interpolations.size + k]
@@ -1791,7 +1790,8 @@ private val IF_START = regex("""^if\s*\(""")
 
 /**
  * The kind of a value handed to `interpolate`: a literal, `Trusted(...)`, a call to
- * `interpolate` (its Html), or a name the enclosing declaration gives a type. Null when the text
+ * `interpolate` (its Html), a call of the file's own function by the type it is declared with, or a name the enclosing
+ * declaration gives a type. Null when the text
  * does not show it. Not [valueKind] in ValueKinds.kt, which asks whose text a value is: this asks
  * the type interpolate's `admits` sees, so `1u` is UNSIGNED here and not a literal there.
  */
@@ -1803,6 +1803,7 @@ private fun argKind(
 ): ArgKind? {
     val t = text.trim()
     if (literal) return ArgKind.STRING
+    castOf(t)?.let { return typeFact(src, it.type).argKind() }
     if (KOTLIN_NUMBER.matchEntire(t) != null) return if (UNSIGNED_SUFFIX.containsMatchIn(t)) ArgKind.UNSIGNED else ArgKind.NUMBER
     if (t == "true" || t == "false") return ArgKind.BOOLEAN
     if (t == "null") return ArgKind.NULL
@@ -1816,6 +1817,7 @@ private fun argKind(
     val html = TEXT_OF_VALUE.find(t)?.groupValues?.get(1)
     if (html != null && interpolateCall(src, html, at)) return ArgKind.STRING
     callKind(src, t, at, emptySet())?.argKind()?.let { return it }
+    ownFunctionKind(src, t, at)?.argKind()?.let { return it }
     if (KOTLIN_NAME.matchEntire(t) == null) return null
     // `val name = "Gorvek"`: a String, though no type is written.
     val declared = declaredKind(src, t, at) ?: return if (declarationOf(src, t, at)?.string == true) ArgKind.STRING else null
@@ -2487,7 +2489,7 @@ internal fun Analyzer.judgeValues(
                     if (factSays == Verdict.DIGITS) {
                         unsigned(where)
                     } else {
-                        issue(advice)
+                        issue(advice, hintOrWarning(src, opts, ip, fact))
                     }
                 }
 
@@ -2497,7 +2499,7 @@ internal fun Analyzer.judgeValues(
                     when {
                         trap != null -> trap
                         factSays == Verdict.DIGITS -> unsigned(attribute)
-                        factSays == Verdict.UNSAFE -> datastarIssue(ip, attribute, fact != null || !mayHint(src, opts, ip))
+                        factSays == Verdict.UNSAFE -> datastarIssue(ip, attribute, hintOrWarning(src, opts, ip, fact))
                         else -> null
                     }
                 }
@@ -2847,15 +2849,15 @@ private fun Analyzer.unescapedMessage(
 internal fun Analyzer.datastarIssue(
     ip: Interpolation,
     attribute: String,
-    // Whether the value is warned of: one the text cannot type, written as a plain name or property chain, is a hint.
-    known: Boolean,
+    // A hint for one the text cannot type, written as a plain name or property chain ([hintOrWarning]).
+    severity: Severity,
 ): Issue =
     Issue(
         ip.start,
         ip.end,
         "${datastarAdvice(attribute)} Datastar reads $attribute as code or as a signal's path, so text in ${valueShown(ip)} could run: " +
             "only a number or a boolean is safe there.",
-        if (known) Severity.WARNING else Severity.HINT,
+        severity,
         IssueCode.UNSAFE_INTERPOLATION,
     )
 

@@ -26,7 +26,7 @@ internal const val CORE_HTML = CORE_PACKAGE + "Html"
 /** Digits, but not a `kotlin.Number`: interpolate refuses one where only a number is let in. */
 private val UNSIGNED_TYPE = regex("""(?:kotlin\.)?(?:UInt|ULong|UShort|UByte)""")
 private val BOOLEAN_TYPE = regex("""(?:kotlin\.)?Boolean""")
-private val STRING_TYPE = regex("""(?:kotlin\.)?(?:String|CharSequence)""")
+private val STRING_TYPE = regex("""(?:kotlin\.|java\.lang\.)?(?:String|CharSequence)""")
 private val HTML_TYPE = regex("${CORE_DOMAIN}Html")
 private val TRUSTED_TYPE = regex("${CORE_DOMAIN}Trusted")
 
@@ -82,7 +82,7 @@ internal fun ValueAnswer.fact(): ValueFact? = if (constant) ValueFact.CONSTANT e
  */
 internal fun ValueAnswer?.markedHtml(): Boolean =
     this != null && language.equals("HTML", ignoreCase = true) &&
-        copy(constant = false, type = type?.removeSuffix("?")).fact().let { !it.scalar() && it != ValueFact.OPEN_NUMBER }
+        !copy(constant = false, type = type?.removeSuffix("?")).fact().noMarkup()
 
 /**
  * The fact of a type an editor resolved, [ValueAnswer.type]: as [ofTypeName] reads one a declaration writes, a collection
@@ -208,6 +208,3 @@ internal fun opensWithTag(
 
 /** [opensWithTag] for a literal's text at runtime, [KotlinString.text], where each template is `__kt__`. */
 internal fun textOpensWithTag(text: String): Boolean = TEXT_TAG_START.containsMatchIn(text)
-
-/** Whether [type] is Streamlord's `Trusted`, which cannot be null. */
-internal fun isTrustedType(type: String): Boolean = TRUSTED_TYPE.matchEntire(type.filterNot { it.isWhitespace() }) != null

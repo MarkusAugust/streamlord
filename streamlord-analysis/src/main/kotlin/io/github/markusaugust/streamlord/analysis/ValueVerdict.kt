@@ -87,6 +87,9 @@ private fun ValueFact?.ownAt(position: Position): Boolean =
 internal fun ValueFact?.scalar(): Boolean =
     this == ValueFact.NUMBER || this == ValueFact.BOOLEAN || this == ValueFact.NULLABLE || this == ValueFact.UNSIGNED
 
+/** A number or a boolean, which may be null: no markup, marked as HTML or not (#438). */
+internal fun ValueFact?.noMarkup(): Boolean = scalar() || this == ValueFact.OPEN_NUMBER
+
 /** Digits, true or false: never null and never markup. */
 internal fun ValueFact?.digitsOrBoolean(): Boolean = this == ValueFact.NUMBER || this == ValueFact.BOOLEAN || this == ValueFact.UNSIGNED
 

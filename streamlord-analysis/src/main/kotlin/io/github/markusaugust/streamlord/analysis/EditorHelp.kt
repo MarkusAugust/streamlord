@@ -43,6 +43,12 @@ public data class Source(
      * the text decides, as far as it tells.
      */
     val markedHtml: (literalStart: Int) -> Boolean? = NO_MARK_TOLD,
+    /**
+     * Whether a `@Suppress` that names [inspection] stands on what holds the offset [at], or on the file, as a host that reads
+     * Kotlin's tree says: false where none does. Null where the host cannot say: then the text decides, as far as it tells.
+     * Asked with the name of the inspection IntelliJ shows the issue that starts there with.
+     */
+    val suppressed: (at: Int, inspection: String) -> Boolean? = NO_SUPPRESSION_TOLD,
 )
 
 /**
@@ -98,6 +104,9 @@ internal val NO_HOST: (name: String, nameStart: Int) -> Boolean? = { _, _ -> nul
 
 /** No mark is told of: what a host that resolves nothing says. */
 internal val NO_MARK_TOLD: (literalStart: Int) -> Boolean? = { null }
+
+/** No `@Suppress` is told of: what a host that reads no tree says. */
+internal val NO_SUPPRESSION_TOLD: (at: Int, inspection: String) -> Boolean? = { _, _ -> null }
 
 /** What the rest of the workspace defines: signals, ids and classes, this file's among them or not. */
 public class Workspace(
