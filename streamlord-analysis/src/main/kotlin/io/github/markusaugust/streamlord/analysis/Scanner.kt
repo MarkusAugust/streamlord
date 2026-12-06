@@ -516,7 +516,8 @@ internal const val HTML_LANGUAGE =
  * or a `// language=HTML` comment before what it stands in. A literal handed straight to a parameter of the file's own
  * function that carries the mark is HTML too, and so is one that is markup by where it stands, in the block of
  * `interpolate` or handed to `Trusted`. No literal of an annotation's arguments is. Of a literal the host tells a mark of,
- * [marked] ([Source.markedHtml]), its answer comes before what the text tells of marks.
+ * [marked] ([Source.markedHtml]), its answer comes before what the text tells of marks, but for the first value of a var
+ * given another one ([FileFacts.givenAgain]), which no mark reaches by where the var goes.
  */
 public fun isHtmlString(
     src: String,
@@ -527,5 +528,5 @@ public fun isHtmlString(
     // An annotation's arguments say something of the code: no literal of them is markup.
     if (facts.inAnnotation(s.start)) return false
     return textOpensWithTag(markupView(src, s)) || s.start in facts.markupLiterals ||
-        (marked(s.start) ?: (s.start in facts.htmlArguments || s.start in facts.languageMarks))
+        (marked(s.start).takeUnless { s.start in facts.givenAgain } ?: (s.start in facts.htmlArguments || s.start in facts.languageMarks))
 }

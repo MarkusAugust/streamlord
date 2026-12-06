@@ -18,9 +18,12 @@ import java.io.File
  * Which literals `@Language("HTML")` and `// language=HTML` reach, as the analysis reads the text where no host tells it,
  * held to what the Kotlin plugin injects HTML into. Each literal of the cases is asked of both, but one whose text opens
  * with a tag, which is HTML whatever marks it. A line that ends in `// missed: #N` holds one or more the plugin injects and the analysis is known not to read, an issue of its own; one
- * the analysis reads that the plugin does not is never let pass, and a marked line with no such miss is told.
+ * the analysis reads that the plugin does not is never let pass, and a marked line with no such miss is told. A line that ends
+ * in `// not followed: #436` holds what a var given another value is first set to, which the plugin injects into by where the
+ * var goes and the analysis does not take as HTML, with the host's answer or without it.
  */
 private val MISSED = Regex("""// missed: #\d+$""")
+private val NOT_FOLLOWED = Regex("""// not followed: #436$""")
 
 class LanguageMarkReachTest : StreamlordTestCase() {
     private val dir = File(System.getProperty("streamlord.repo"), "editors/vscode/test/fixtures/language-marks")
@@ -41,6 +44,7 @@ class LanguageMarkReachTest : StreamlordTestCase() {
             val strings = analyzer.lex(src).strings.associateBy { it.start }
             val lines = src.lines()
             val marked = (1..lines.size).filter { MISSED.containsMatchIn(lines[it - 1]) }.toSet()
+            val notFollowed = (1..lines.size).filter { NOT_FOLLOWED.containsMatchIn(lines[it - 1]) }.toSet()
             for (host in PsiTreeUtil.collectElementsOfType(myFixture.file, KtStringTemplateExpression::class.java)) {
                 val s = strings[host.textRange.startOffset] ?: continue
                 if (s.unterminated || src.substring(s.start, s.end).trimStart('$', '"').startsWith("<")) continue
@@ -55,12 +59,23 @@ class LanguageMarkReachTest : StreamlordTestCase() {
                                 "HTML"
                         }
                     }
+                val line = src.substring(0, s.end).count { it == '\n' } + 1
+                if (line in notFollowed) {
+                    val why =
+                        when {
+                            !plugin -> "the plugin does not inject"
+                            isHtmlString(src, s) -> "the text reads it"
+                            isHtmlString(src, s, injected) -> "it is read with the host's answer"
+                            else -> null
+                        }
+                    if (why != null) differences += "${case.name}:$line ${src.substring(s.start, s.end)}: marked not followed, but $why"
+                    continue
+                }
                 if ((injected(s.start) == true) != plugin) {
                     differences += "${case.name} ${src.substring(s.start, s.end)}: the answer is not what the plugin injects"
                 }
                 val analysis = isHtmlString(src, s)
                 if (plugin != analysis) {
-                    val line = src.substring(0, s.end).count { it == '\n' } + 1
                     if (plugin && line in marked) {
                         known += case.name to line
                         continue
@@ -70,6 +85,15 @@ class LanguageMarkReachTest : StreamlordTestCase() {
                 }
             }
             for (line in marked) if (case.name to line !in known) differences += "${case.name}:$line: marked missed, but read alike"
+            val checked =
+                PsiTreeUtil.collectElementsOfType(myFixture.file, KtStringTemplateExpression::class.java).map {
+                    src.substring(0, it.textRange.endOffset).count { c ->
+                        c ==
+                            '\n'
+                    } +
+                        1
+                }
+            for (line in notFollowed - checked.toSet()) differences += "${case.name}:$line: marked not followed, but holds no literal"
         }
         assertTrue(differences.joinToString("\n", "${differences.size} literals read otherwise:\n"), differences.isEmpty())
     }

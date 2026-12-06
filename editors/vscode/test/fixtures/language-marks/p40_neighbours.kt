@@ -40,7 +40,7 @@ fun p40g(c: String?): String {
 
 @Language("HTML")
 fun p40h(c: Boolean): String {
-    var a = "g13 x"
+    var a = "g13 x" // not followed: #436
     a = if (c) "g14 y" else return "g15 <p>early</p>"
     return a
 }

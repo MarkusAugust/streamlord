@@ -100,6 +100,11 @@ internal class FileFacts(
     val functions: Map<String, List<FunctionDeclaration>> = emptyMap(),
     /** Where each literal starts that `@Language("HTML")` or `// language=HTML` reaches, as the Kotlin plugin reads a mark. */
     val languageMarks: Set<Int> = emptySet(),
+    /**
+     * Where each literal starts that a local var is first set to and given another value after by `=`: the analysis does not
+     * follow such a var to where it goes, whatever a host tells of the literal's mark (#436).
+     */
+    val givenAgain: Set<Int> = emptySet(),
     /** Where the constructor's brackets and the body of each class the file declares open, by the class's name. */
     val classes: Map<String, ClassOpens> = emptyMap(),
     /** What `this` is in each class body, function on a receiver and lambda, by where it is in sight: the class, or null. */
@@ -529,11 +534,12 @@ internal fun fileFacts(
     val types = typeBrackets(src, code, comments)
     val functions = HashMap<String, MutableList<FunctionDeclaration>>()
     val marks = HashSet<Int>()
+    val givenAgain = HashSet<Int>()
     val classes = HashMap<String, ClassOpens>()
     val receivers = ArrayList<Declaration>()
-    val names = declarations(src, code, comments, types, functions, marks, classes, receivers)
+    val names = declarations(src, code, comments, types, functions, marks, classes, receivers, givenAgain)
     receivers.sortBy { it.start }
-    return FileFacts(src, code, comments, types, names, functions, marks, classes, receivers).also { lastFacts = it }
+    return FileFacts(src, code, comments, types, names, functions, marks, givenAgain, classes, receivers).also { lastFacts = it }
 }
 
 @Volatile
@@ -1928,6 +1934,7 @@ private fun declarations(
     marks: MutableSet<Int> = HashSet(),
     classes: MutableMap<String, ClassOpens>? = null,
     receivers: MutableList<Declaration>? = null,
+    givenAgain: MutableSet<Int> = HashSet(),
 ): Map<String, List<Declaration>> {
     // Each function's brackets, where they close and its marked parameters, by place and by name, read once the classes have closed.
     val declared = ArrayList<Triple<ScopeFrame, Int, Set<Any>>>()
@@ -2490,8 +2497,9 @@ private fun declarations(
                     property(f, word, end)
                 }
 
-                // A statement that gives a name a value, which no declaration's name, type or member is.
-                f.kind == "block" && f.word != "val" && f.word != "var" && VALUE_AFTER.matchAt(src, end) != null &&
+                // A statement that gives a name a value, which no declaration's name, type or member is: in a block, or a branch of
+                // `when` without braces.
+                (f.kind == "block" || f.kind == "when") && f.word != "val" && f.word != "var" && VALUE_AFTER.matchAt(src, end) != null &&
                     word !in HARD_KEYWORDS && src.getOrNull(codeBefore(src, code, i)) !in ASSIGNED_AFTER_NOT -> {
                     VALUE_AFTER.matchAt(src, end)?.let {
                         assignedNames += word to f.begin(Span(it.range.last + 1).also { s -> s.assignedAt = i })
@@ -2745,18 +2753,20 @@ private fun declarations(
         val (name, f) = functionAt(blank, types, g, close, marked) ?: continue
         functions!!.getOrPut(name) { ArrayList() } += f
     }
-    // A returned local's literals are marked by the declaration the name is of.
-    markReturnedLocals(names, initialisers, setTo, returnedNames, marks)
     for ((name, value) in assignedNames) {
         val d = names[name]?.let { nearestDeclaration(it, value.start) }
         if (d != null && d.mutable) d.assigned += value
     }
+    // A returned local's literals are marked by the declaration the name is of.
+    markReturnedLocals(names, initialisers, setTo, returnedNames, marks, givenAgain)
     return names
 }
 
 /**
  * Marks the literals a local is set to that a marked `return` gives by name, once every name's scope is read,
- * `val s = "<b>"; return s`: the nearest declaration of the name decides, and it must be a local.
+ * `val s = "<b>"; return s`: the nearest declaration of the name decides, and it must be a local. A var given another value
+ * by `=` is not followed: what it is first set to need not be what it gives (#436), and those literals go to [givenAgain]. One
+ * added to by `+=` still gives it.
  */
 private fun markReturnedLocals(
     names: Map<String, List<Declaration>>,
@@ -2764,12 +2774,18 @@ private fun markReturnedLocals(
     setTo: Map<Span, List<Int>>,
     returnedNames: List<Pair<String, Int>>,
     marks: MutableSet<Int>,
+    givenAgain: MutableSet<Int>,
 ) {
+    for ((local, value) in initialisers) if (local.givenAgain()) givenAgain += setTo[value].orEmpty()
     for ((name, at) in returnedNames) {
         val local = names[name]?.let { nearestDeclaration(it, at) }?.takeIf { it.start == it.at } ?: continue
+        if (local.givenAgain()) continue
         marks += initialisers[local]?.let { setTo[it] }.orEmpty()
     }
 }
+
+/** Whether this is a local var given another value by `=` after the one it is declared with. */
+private fun Declaration.givenAgain() = start == at && mutable && assigned.any { !it.initialiser }
 
 /** A value as the file writes it, comments left out, from [start] to [end]. */
 internal class ValueText(
