@@ -1,6 +1,6 @@
 ---
 title: "Install Streamlord"
-description: "Two steps: add the adapter for your framework to your build, and add the Datastar script to your page."
+description: "Add the adapter for your framework to your build and the Datastar script to your page, and, when you like, the check in your editor and your build."
 ---
 
 ## 1. Add the adapter
@@ -9,8 +9,8 @@ description: "Two steps: add the adapter for your framework to your build, and a
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 dependencies {
-    implementation("io.github.markusaugust.streamlord:streamlord-ktor:0.24.0")
-    implementation("io.github.markusaugust.streamlord:streamlord-html:0.24.0")
+    implementation("io.github.markusaugust.streamlord:streamlord-ktor:0.25.0")
+    implementation("io.github.markusaugust.streamlord:streamlord-html:0.25.0")
 }
 ```
 
@@ -18,12 +18,12 @@ dependencies {
 <dependency>
   <groupId>io.github.markusaugust.streamlord</groupId>
   <artifactId>streamlord-ktor</artifactId>
-  <version>0.24.0</version>
+  <version>0.25.0</version>
 </dependency>
 <dependency>
   <groupId>io.github.markusaugust.streamlord</groupId>
   <artifactId>streamlord-html</artifactId>
-  <version>0.24.0</version>
+  <version>0.25.0</version>
 </dependency>
 ```
 
@@ -34,8 +34,8 @@ Ktor itself is not included: your build has `ktor-server-core` and an engine, su
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 dependencies {
-    implementation("io.github.markusaugust.streamlord:streamlord-spring:0.24.0")
-    implementation("io.github.markusaugust.streamlord:streamlord-html:0.24.0")
+    implementation("io.github.markusaugust.streamlord:streamlord-spring:0.25.0")
+    implementation("io.github.markusaugust.streamlord:streamlord-html:0.25.0")
 }
 ```
 
@@ -43,12 +43,12 @@ dependencies {
 <dependency>
   <groupId>io.github.markusaugust.streamlord</groupId>
   <artifactId>streamlord-spring</artifactId>
-  <version>0.24.0</version>
+  <version>0.25.0</version>
 </dependency>
 <dependency>
   <groupId>io.github.markusaugust.streamlord</groupId>
   <artifactId>streamlord-html</artifactId>
-  <version>0.24.0</version>
+  <version>0.25.0</version>
 </dependency>
 ```
 
@@ -69,6 +69,37 @@ Datastar runs in the browser, so your page loads it:
 ```
 
 This release speaks Datastar 1.0.5; you can also serve the file yourself.
+
+## 3. Catch Datastar mistakes before the browser does
+
+These are optional, and you can add them at any time.
+
+**In your editor.** Install the Streamlord plugin for VS Code or IntelliJ IDEA. It marks a broken
+Datastar expression or an unescaped value as you type. See [Install the plugin](/editors/#install-the-plugin).
+
+**In your build.** Add the check, so CI fails on the same mistakes:
+
+```kotlin tab="Gradle" group=install label="Build tool" sample=none
+plugins {
+    id("io.github.markusaugust.streamlord") version "0.25.0"
+}
+```
+
+```xml tab="Maven" group=install
+<plugin>
+  <groupId>io.github.markusaugust.streamlord</groupId>
+  <artifactId>streamlord-check</artifactId>
+  <version>0.25.0</version>
+  <executions>
+    <execution>
+      <goals><goal>check</goal></goals>
+    </execution>
+  </executions>
+</plugin>
+```
+
+`./gradlew check` or `mvn verify` then checks your pages, templates and Kotlin code. It needs Gradle
+8.8 or Maven 3.9, and Java 17. See [Check the same in CI](/editors/#check-the-same-in-ci).
 
 Next: [send your first stream](/first-stream/).
 

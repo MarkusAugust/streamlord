@@ -46,7 +46,14 @@ subprojects {
      * published and not held to explicit API mode; a warning fails them as it
      * fails the rest.
      */
-    val internal = name in setOf("docs-samples", "demo", "rewrite-probes")
+    val internal = name in setOf("docs-samples", "demo", "build-plugin-tests", "rewrite-probes", "streamlord-semantics")
+
+    /*
+     * The program a build runs, published to be started and never compiled against: no API to hold
+     * still, and the standard library its own dependencies ask for, not the oldest a consumer has.
+     */
+    val program = name == "streamlord-check"
+    val library = !internal && !program
 
     apply(plugin = "org.jetbrains.kotlin.jvm")
     apply(plugin = "java-library")
@@ -85,7 +92,7 @@ subprojects {
          * the dump with the code and turns that into a red build; after an intended change,
          * `./gradlew updateKotlinAbi` rewrites the dump, and the diff is reviewed with the rest.
          */
-        if (!internal) {
+        if (library) {
             explicitApi()
             @OptIn(ExperimentalAbiValidation::class)
             abiValidation()
@@ -97,7 +104,7 @@ subprojects {
             freeCompilerArgs.addAll("-Xjdk-release=17", "-Xjsr305=strict")
             // The API the modules share among themselves. The samples and the demo stand for an
             // application's code, so they compile without it, as an application would.
-            if (name !in setOf("docs-samples", "demo", "rewrite-probes")) optIn.add("io.github.markusaugust.streamlord.core.InternalStreamlordApi")
+            if (name !in setOf("docs-samples", "demo", "build-plugin-tests", "rewrite-probes")) optIn.add("io.github.markusaugust.streamlord.core.InternalStreamlordApi")
             /*
              * A Kotlin compiler reads metadata at most one version ahead of its own, so modules
              * built by this Kotlin at its own level would refuse to compile in a project on the
@@ -107,7 +114,7 @@ subprojects {
              * The demo is never published, but that floor compile reads it too: the front page's
              * transcript is made by the service's own handler. So it is built to the same level.
              */
-            if (!internal || name == "demo") {
+            if (library || name == "demo") {
                 val floor = KotlinVersion.fromVersion(kotlinFloor.substringBeforeLast('.'))
                 languageVersion.set(floor)
                 apiVersion.set(floor)
@@ -116,7 +123,7 @@ subprojects {
                 freeCompilerArgs.add("-Xannotation-default-target=param-property")
             }
         }
-        if (!internal) coreLibrariesVersion = kotlinFloor
+        if (library) coreLibrariesVersion = kotlinFloor
     }
 
     extensions.configure<JavaPluginExtension> {
@@ -147,6 +154,16 @@ subprojects {
     // The javadoc jar is the publish plugin's own task, which the Jar rule above does not reach.
     tasks.withType<com.vanniktech.maven.publish.tasks.JavadocJar>().configureEach {
         from(rootProject.layout.projectDirectory.file("LICENSE")) { into("META-INF") }
+    }
+
+    // Where the tests of the Gradle plugin get the published program from.
+    if (name in setOf("streamlord-core", "streamlord-analysis", "streamlord-check")) {
+        extensions.configure<PublishingExtension> {
+            repositories.maven {
+                name = "tested"
+                url = uri(rootProject.layout.buildDirectory.dir("tested-repository"))
+            }
+        }
     }
 
     /*

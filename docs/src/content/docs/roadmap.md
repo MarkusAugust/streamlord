@@ -13,51 +13,29 @@ of the work, and nothing has a date.
 
 | Order | Planned | What you do today |
 |---|---|---|
-| 1 | [A command and the rules, for coding agents](#a-command-and-the-rules-for-coding-agents) | point the agent at `llms.txt`, and run the strict test |
+| 1 | [Findings as JSON and the rules, for coding agents](#findings-as-json-and-the-rules-for-coding-agents) | point the agent at `llms.txt`, and run the strict check |
 | 2 | [Values from outside, in the DSL](#values-from-outside-in-the-dsl) | keep request data out of expression attributes |
-| 3 | [A compiler plugin for unmarked values](#a-compiler-plugin-for-unmarked-values) | the strict test, IntelliJ, and `Html` for markup you built |
-| 4 | [New names for the kotlinx.html modules](#new-names-for-the-kotlinxhtml-modules) | nothing |
-| 5 | [The front page](#the-front-page) | read [Values from outside](/values/) and [Editors and CI](/editors/#check-the-same-in-ci) |
-| 6 | [Values from outside, in templates](#values-from-outside-in-templates) | keep the tag out of expression attributes |
-| 7 | [Replay in the Stream Inspector](#replay-in-the-stream-inspector) | watch the stream arrive live |
-| 8 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the three habits in that section |
-| 9 | [Starter templates](#starter-templates) | copy the `demo` module |
+| 3 | [New names for the kotlinx.html modules](#new-names-for-the-kotlinxhtml-modules) | nothing |
+| 4 | [The front page](#the-front-page) | read [Values from outside](/values/) and [Editors and CI](/editors/#check-the-same-in-ci) |
+| 5 | [Values from outside, in templates](#values-from-outside-in-templates) | keep the tag out of expression attributes |
+| 6 | [Replay in the Stream Inspector](#replay-in-the-stream-inspector) | watch the stream arrive live |
+| 7 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the three habits in that section |
+| 8 | [Starter templates](#starter-templates) | copy the `demo` module |
 
-## A command and the rules, for coding agents
+## Findings as JSON and the rules, for coding agents
 
 A coding agent makes the same mistakes as a person, faster. Telling it the rules is advice it may
-not follow; a test and CI run whatever it chooses. Planned, three things:
+not follow; a check in CI runs whatever it chooses. Planned, three things:
 
-- **A command.** An entry point in `streamlord-analysis` that checks a project as
-  `checkProject` does and writes each finding as JSON: code, severity, file, line, column,
-  message, link, and fixes as edits. It exits with 1 when something fails, and `--strict` fails on
-  what the strict check keeps. It is no new artifact: you run it with your own build tool. Measured
-  with a prototype, it took 0.2 to 1 second on 1 700 to 17 000 lines.
-
-```sh
-mvn -q exec:java -Dexec.classpathScope=test \
-  -Dexec.mainClass=io.github.markusaugust.streamlord.analysis.Check \
-  -Dexec.args=--strict
-```
-
-```kotlin sample=none
-// build.gradle.kts: the classpath of the tests' dependencies, so the project's own code need not compile
-tasks.register<JavaExec>("checkMarkup") {
-    classpath = configurations.testRuntimeClasspath.get()
-    mainClass.set("io.github.markusaugust.streamlord.analysis.Check")
-}
-```
-
-```sh
-./gradlew -q checkMarkup --args=--strict
-```
-
+- **Findings as JSON.** The check in [Gradle and Maven](/editors/#check-the-same-in-ci) writes each finding
+  as a line of text. It will also write JSON: code, severity, file, line, column, message, link, and fixes as
+  edits.
 - **Feedback as the agent writes.** The documentation will show a hook, as Claude Code calls it,
-  that runs the command after each edit and once more before the agent says it is done. It is
+  that runs the check after each edit and once more before the agent says it is done. It is
   feedback, not a stop, since the agent can edit its own settings. Other harnesses can run the
-  same command.
+  same check.
 - **The rules in one file.** A short file beside [`llms.txt`](/llms.txt) with the rules alone:
-  the `$` trap, how a value is marked, where a value must never stand, what throws, and the test
+  the `$` trap, how a value is marked, where a value must never stand, what throws, and the check
   that fails a build, with the list of codes made from the analysis.
 
 After those, `explain <code>` will print a rule with a wrong and a right form, and `--fix` will
@@ -65,8 +43,8 @@ apply a fix only where there is one right answer. A fix that is a choice of your
 `Trusted` around a value, is printed and never applied.
 
 **Until then:** point the agent at [`llms.txt`](/llms.txt), put the
-[strict test](/editors/#a-stricter-check) in the project, tell the agent to run the tests before it
-finishes, and have CI run them whatever the agent does.
+[strict check](/editors/#check-the-same-in-ci) in the build, tell the agent to run it before it finishes,
+and have CI run it whatever the agent does.
 
 ## Values from outside, in the DSL
 
@@ -90,23 +68,6 @@ span {
 ```
 
 When a value has to reach an expression, send it as a signal from the server instead.
-
-## A compiler plugin for unmarked values
-
-The analysis reads text and often cannot tell what a value is. IntelliJ knows the type of every
-value; the build does not. Planned: a Kotlin compiler plugin that gives the build the same
-knowledge for two findings, a `String` without its `+` in `interpolate { }` and a non-constant
-argument to a DSL expression attribute. Each finding is a warning that fails nothing, or an error
-with the plugin's `strict` option. You add it to your build yourself, and nothing changes for a
-build that does not.
-
-It starts with a trial, to learn whether the analysis can run inside the compiler, whether the
-compiler can turn a plugin's warning into an error, and how Maven and Gradle builds add it. What
-the trial finds goes on this page. One cost is known: the compiler gives plugins no stable API, so
-the plugin has to be built for each Kotlin version.
-
-**Until then:** the strict test, IntelliJ's warnings as you type, and `Html` for markup you built.
-For `dataText(userName)`, see [the item above](#values-from-outside-in-the-dsl).
 
 ## New names for the kotlinx.html modules
 
@@ -173,10 +134,9 @@ wrong API.
 
 ## Considered, not prioritised
 
-- **A Gradle or Maven plugin for the check.** Two more artifacts to keep in step, to save a test
-  that will be one line.
-- **A package of its own for the command**, a jar or an npm package. The command is quick enough on
-  the classpath you have.
+- **A Kotlin compiler plugin for unmarked values.** The check in the build knows the type of every value
+  now, which was what the compiler would have given it, and a compiler plugin has to be built for each
+  Kotlin version.
 - **An MCP server for agents.** An agent chooses whether to call a tool; a test and CI do not wait
   for it to choose.
 - **A limit on concurrent streams.** HTTP/2 in front of the service solves what a page needs

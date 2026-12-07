@@ -43,7 +43,7 @@ class ValueVerdictTest {
         return when {
             issue == null -> "SAFE"
             issue.code == IssueCode.UNESCAPED_INTERPOLATION -> "ESCAPE"
-            issue.code == IssueCode.UNSAFE_INTERPOLATION && "as digits" in issue.message -> "DIGITS"
+            issue.code == IssueCode.UNSAFE_INTERPOLATION && "Its digits" in issue.message -> "DIGITS"
             else -> "UNSAFE"
         }
     }

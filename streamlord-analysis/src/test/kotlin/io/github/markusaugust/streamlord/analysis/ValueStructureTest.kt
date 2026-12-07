@@ -78,6 +78,17 @@ class ValueStructureTest {
     }
 
     @Test
+    fun `a when's subject is in sight in its branches alone, not after the when`() {
+        val shadowed = "    when (val x = a) {\n        else -> println(x)\n    }\n"
+        val inBlock = "fun f(a: String): String {\n    val x = \"<b>A</b>\"\n$shadowed    return \"<p>\${x}</p>\"\n}"
+        assertEquals(emptyList(), told(inBlock))
+        val inClass =
+            "class C(a: String) {\n    val x = \"<b>A</b>\"\n    val y = when (val x = a) {\n        else -> x\n    }\n" +
+                "    fun page() = \"<p>\${x}</p>\"\n}"
+        assertEquals(emptyList(), told(inClass))
+    }
+
+    @Test
     fun `a function is markup only when every function of its name is read and is`() {
         val use = "\nfun f(q: String) = \"<p>\${row(q)}</p>\""
         assertEquals(
@@ -257,12 +268,12 @@ class ValueStructureTest {
     @Test
     fun `a declaration of the judged file is read where the editor says it stands, whatever else is spelled the same`() {
         val src =
-            "class B(@Language(\"HTML\") val body: String)\nclass A(val body: String)\n" +
+            "class B { val body = \"<b>x</b>\" }\nclass A { val body = load() }\n" +
                 "fun page(a: A, b: B) = \"<div>\${a.body} \${b.body}</div>\""
         val answers =
             mapOf(
-                "a.body" to ValueAnswer("kotlin.String", declaredAt = src.indexOf("body: String)\nfun")),
-                "b.body" to ValueAnswer("kotlin.String", declaredAt = src.indexOf("body")),
+                "a.body" to ValueAnswer("kotlin.String", declaredAt = src.lastIndexOf("body = ")),
+                "b.body" to ValueAnswer("kotlin.String", declaredAt = src.indexOf("body = ")),
             )
         assertEquals(listOf("\${a.body}"), told(src, answers))
     }
@@ -605,6 +616,74 @@ class ValueStructureTest {
                 "l.render(q)" to ValueAnswer("kotlin.String", declaration = bounded),
             )
         assertEquals(listOf("\${`my plain`(q)}", "\${l.render(q)}"), told(src, answers))
+    }
+
+    @Test
+    fun `a package or an import by the name of a keyword is no declaration`() {
+        val src = "fun f() = \"<p>\${badge()}</p>\""
+        for (head in listOf("package a.`fun`", "package a.fun", "package val", "package a\n\nimport b.`var`.C")) {
+            val badge = ValueAnswer("kotlin.String", declaration = "$head\n\nfun badge() = \"<b>x</b>\"")
+            assertEquals(emptyList(), told(src, mapOf("badge()" to badge)), head)
+        }
+    }
+
+    @Test
+    fun `a function's mark says what it gives, whatever may stand in for it`() {
+        val mark = "@org.intellij.lang.annotations.Language(\"HTML\")"
+        val src = "fun f(c: Card) = \"<p>\${c.badge()}</p>\""
+        val shown = { language: String?, member: String ->
+            val declaration = "package parts\n\ninterface Card {\n$member fun badge(): String\n}"
+            told(src, mapOf("c.badge()" to ValueAnswer("kotlin.String", declaration = declaration, language = language)))
+        }
+        assertEquals(emptyList(), shown("HTML", ""))
+        assertEquals(emptyList(), shown("html", ""))
+        assertEquals(listOf("\${c.badge()}"), shown(null, ""))
+        assertEquals(listOf("\${c.badge()}"), shown("JSON", ""))
+        // The editor's word is taken over what the declaration's text shows of a mark.
+        assertEquals(listOf("\${c.badge()}"), shown(null, mark))
+        // Without an editor too, where the call means the file's own.
+        val here = { member: String -> "abstract class Card {\n$member\nfun all() = \"<p>\${badge()}</p>\"\n}" }
+        assertEquals(emptyList(), told(here("$mark abstract fun badge(): String")))
+        assertEquals(listOf("\${badge()}"), told(here("abstract fun badge(): String")))
+    }
+
+    @Test
+    fun `a marked function that may be overridden is judged as any marked one wherever its value is written`() {
+        val mark = "@org.intellij.lang.annotations.Language(\"HTML\")"
+        val imports = "import io.github.markusaugust.streamlord.core.domain.*\n"
+        val shown = { member: String, page: String ->
+            val src = "${imports}abstract class Card {\n$member\nfun all() = $page\n}"
+            analyzer
+                .analyzeKotlin(Source(src, SourceLanguage.KOTLIN, modules = known))
+                .map { "${it.code.id} ${it.severity} ${src.substring(it.start, it.end)}" }
+        }
+        val pages =
+            mapOf(
+                "\"<p>\${badge()}</p>\"" to emptyList(),
+                "\"<p title=\\\"\${badge()}\\\">x</p>\"" to listOf("unescaped-interpolation WARNING \${badge()}"),
+                "interpolate(\"<p>%s</p>\", badge())" to listOf("interpolate-template WARNING %s"),
+                "interpolate { \"<p>\${+badge()}</p>\" }" to listOf("interpolate-template WARNING \${+badge()}"),
+                "interpolate(\"<p>%s</p>\", Trusted(badge()))" to emptyList(),
+            )
+        for ((page, issues) in pages) {
+            assertEquals(issues, shown("$mark fun badge(): String = load()", page), page)
+            assertEquals(issues, shown("$mark abstract fun badge(): String", page), page)
+            assertEquals(issues, shown("$mark open fun badge(): String = load()", page), page)
+        }
+    }
+
+    @Test
+    fun `a String built of numbers and the author's own text alone is no text from outside`() {
+        val number = mapOf("n" to ValueAnswer("kotlin.Int"), "\$n" to ValueAnswer("kotlin.Int"))
+        for (value in listOf("if (r) \"+\$n\" else \"0\"", "\"+\$n\"", "\"\${n}%\"", "when { r -> \"\$n\"\n else -> \"none\" }")) {
+            val src = "fun f(r: Boolean, n: Int, q: String) = \"\"\"<b>\${$value}</b>\"\"\""
+            assertEquals(emptyList(), told(src), value)
+            assertEquals(emptyList(), told(src, number), value)
+            val text = src.replace("\$n", "\$q").replace("{n}", "{q}")
+            assertEquals(1, told(text, number).size, text)
+        }
+        // A name is what the editor says it is, whatever the file declares by it.
+        assertEquals(listOf("\$n"), told("fun f(n: Int) = \"<b>\$n</b>\"", mapOf("n" to ValueAnswer("kotlin.String"))))
     }
 
     @Test

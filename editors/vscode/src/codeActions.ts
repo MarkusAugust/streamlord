@@ -19,10 +19,10 @@ export class IssueStore {
 export class StreamlordCodeActionProvider implements vscode.CodeActionProvider {
   static readonly kinds = [vscode.CodeActionKind.QuickFix, vscode.CodeActionKind.RefactorRewrite];
 
-  /** `read` gives what the diagnostics were made with: the attribute prefix and the workspace's constants. */
+  /** `read` gives what the diagnostics were made with: the attribute prefix, the workspace's constants and whether it has nothing of Streamlord. */
   constructor(
     private readonly issues: IssueStore,
-    private readonly read: () => { prefix: string; constants: string[] },
+    private readonly read: () => { prefix: string; constants: string[]; withoutStreamlord: boolean },
   ) {}
 
   provideCodeActions(document: vscode.TextDocument, range: vscode.Range | vscode.Selection, context: vscode.CodeActionContext): vscode.CodeAction[] {
@@ -47,8 +47,8 @@ export class StreamlordCodeActionProvider implements vscode.CodeActionProvider {
       });
     }
     if (document.languageId === "kotlin") {
-      const { prefix, constants } = this.read();
-      const rewrite = rewriteAt(document.getText(), from, to, prefix, constants);
+      const { prefix, constants, withoutStreamlord } = this.read();
+      const rewrite = rewriteAt(document.getText(), from, to, prefix, constants, withoutStreamlord);
       if (rewrite) action(rewrite, vscode.CodeActionKind.RefactorRewrite);
     }
     return actions;

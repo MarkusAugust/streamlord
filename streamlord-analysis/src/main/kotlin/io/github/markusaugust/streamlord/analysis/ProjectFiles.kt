@@ -4,7 +4,10 @@ import io.github.markusaugust.streamlord.core.client.regex
 
 /** Which files of a project the analysis and both editors read, and which folders they leave out. */
 public object ProjectFiles {
-    /** The folders left unread below a project's root, with every hidden one: build output and dependencies. */
+    /**
+     * The folders left unread below a project's root, with every hidden one: build output and dependencies. In a source
+     * folder as Gradle and Maven have one, `src/main/kotlin`, all but `node_modules` are packages, and read.
+     */
     public val SKIPPED_FOLDERS: Set<String> = setOf("build", "node_modules", ".gradle", "dist", "out", "target")
 
     /**
@@ -29,9 +32,10 @@ public object ProjectFiles {
      * How the file at [path] is read, a path from the project's root with `/` between its folders: Kotlin or markup
      * by its extension, and null for any other file and for one in a folder left unread.
      */
-    public fun languageOf(path: String): SourceLanguage? {
-        if (inSkippedFolder(path)) return null
-        val name = path.substringAfterLast('/')
+    public fun languageOf(path: String): SourceLanguage? = if (inSkippedFolder(path)) null else kindOf(path.substringAfterLast('/'))
+
+    /** How a file named [name] is read, wherever it lies. */
+    internal fun kindOf(name: String): SourceLanguage? {
         if (isSettings(name)) return SourceLanguage.SETTINGS
         return when (name.substringAfterLast('.', "").lowercase()) {
             "kt" -> SourceLanguage.KOTLIN
@@ -47,12 +51,26 @@ public object ProjectFiles {
 
     /**
      * Whether the file at [path], a path from the project's root, lies in a folder left unread: one of
-     * [SKIPPED_FOLDERS] or a hidden one, anywhere on the way down. A folder above the root is not asked about.
+     * [SKIPPED_FOLDERS] that is no package, or a hidden one, anywhere on the way down. A folder above the root is not asked about.
      */
-    public fun inSkippedFolder(path: String): Boolean = path.split('/').dropLast(1).any(::skips)
+    public fun inSkippedFolder(path: String): Boolean = inSkippedFolder(path, "")
 
-    /** Whether a folder named [folder] is left unread, with all it holds. */
-    private fun skips(folder: String): Boolean = folder in SKIPPED_FOLDERS || folder.startsWith(".")
+    /** [inSkippedFolder] of a [path] from a root that stands at [above], which may be in a source folder itself. */
+    private fun inSkippedFolder(
+        path: String,
+        above: String,
+    ): Boolean {
+        val outside = above.split('/')
+        val folders = outside + path.split('/').dropLast(1)
+        // `src/<source set>/kotlin`, and no other folder of that name: a module may be named so, and has build output of its own.
+        val sources = (2 until folders.size).firstOrNull { folders[it] in SOURCE_FOLDERS && folders[it - 2] == "src" } ?: folders.size
+        return (outside.size until folders.size).any {
+            val folder = folders[it]
+            folder.startsWith(".") || folder == "node_modules" || (folder in SKIPPED_FOLDERS && it < sources)
+        }
+    }
+
+    private val SOURCE_FOLDERS = setOf("kotlin", "java")
 
     /** The template engine that writes into the file at [path], where its extension names one whose rules are its own. */
     public fun engineOf(path: String): TemplateEngine? =
@@ -64,16 +82,19 @@ public object ProjectFiles {
             else -> null
         }
 
-    /** The path of every file of [tree] that is read, in path order. */
-    internal fun under(tree: ProjectTree): List<String> {
+    /** The path of every file of [tree] that is read, in path order, its root standing at [above]. */
+    internal fun under(
+        tree: ProjectTree,
+        above: String,
+    ): List<String> {
         val out = ArrayList<String>()
 
         fun walk(folder: String) {
             for (name in tree.list(folder)) {
                 val path = if (folder.isEmpty()) name.removeSuffix("/") else folder + "/" + name.removeSuffix("/")
                 when {
-                    !name.endsWith("/") -> if (languageOf(path) != null) out += path
-                    !skips(name.removeSuffix("/")) -> walk(path)
+                    !name.endsWith("/") -> if (kindOf(name) != null) out += path
+                    !inSkippedFolder("$path/", above) -> walk(path)
                 }
             }
         }

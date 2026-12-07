@@ -98,6 +98,28 @@ injection above is back. The editors warn when a `String` from outside goes into
 offer to drop `Trusted` where `interpolate` would escape the value itself. See
 [`trusted-outside-text`](/messages/#trusted-outside-text).
 
+## Attributes from a map
+
+Some component libraries give a tag's attributes as a `Map`, or a class that is one. Mark the map
+inside the tag, with a space before it, and `interpolate` writes each entry as an attribute:
+
+```kotlin sample=statements
+val button = mapOf("class" to "primary", "title" to "Pay \"now\"")
+
+interpolate { "<button ${+button}>Pay</button>" }
+// <button class="primary" title="Pay &quot;now&quot;">Pay</button>
+```
+
+Each value is judged as the attribute it belongs to, by the table above, so a `javascript:` link or an
+`onclick` in the map throws. Wrap a value of your own that is refused, such as an expression for Datastar
+or the `src` of a script, in `Trusted`.
+
+- An entry whose value is `null` is left out. `false` is written as `"false"`, so leave `disabled` out of
+  the map rather than set it to `false`.
+- A name may hold letters, digits, `_`, `:`, `.` and `-`.
+- Of two attributes with one name the browser keeps the first, so `class="mine" ${+button}` loses the
+  library's class.
+
 ## The dollar trap
 
 Datastar writes a signal as `$count`. Kotlin also uses `$` in strings, to fill in a variable. In

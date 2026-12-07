@@ -6,6 +6,159 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-07
+
+This release checks Kotlin in the build with the types the compiler knows, and makes the messages
+in both editors quieter where the code is right. Read Breaking changes if you use
+`streamlord-analysis` as a library.
+
+- New: the check in a build as a Gradle plugin and a Maven plugin, `streamlord-check`, which knows
+  the type of every value from Kotlin's Analysis API, as IntelliJ does; `@Suppress` that works in
+  the build, IntelliJ, VS Code and `checkProject`; and `interpolate` that takes a tag's attributes
+  as a `Map`.
+- Quieter: your own words, numbers and what a file shows to be safe get no message; a value of a
+  type the file does not show is a hint, not a warning, by text alone; a component library's
+  attributes are let in; and IntelliJ reads `@Language("HTML")` as Kotlin resolves it.
+- Found: text from outside in a script you send, a Kotlin package named `out` or `build` that was
+  never checked, and patches handed to the official SDK's `patchElements`.
+- Messages say first what to do, and are a third shorter.
+
+### Breaking changes
+
+- streamlord-analysis: `Source.foreign` answers `Boolean?`: true for a call that is somebody else's,
+  false for Streamlord's, null where the host cannot say. A host that answered false for a call it
+  could not resolve answers null.
+- streamlord-analysis: a host says which literals are marked as HTML in `Source.markedHtml`, what a
+  `@Suppress` stands on in `Source.suppressed`, and what a value is marked with and whether it is a
+  Map in `ValueAnswer.language` and `ValueAnswer.map`. A mark in the text of `ValueAnswer.declaration`
+  is no longer read. Compile again against the constructor or `copy` of either class.
+- streamlord-analysis: `analyzeProject` takes a function that gives each Kotlin file back with what a
+  host knows of it. Compile again against `analyzeProject` of a `ProjectTree`.
+- streamlord-analysis: `isHtmlString` takes what a host told of a literal's mark as a third parameter, with a
+  default. Compile again against it.
+- streamlord-core: `ValueLanding` (internal API) takes whether a value stands alone among a tag's attributes.
+  Compile again against its constructor.
+### The check in a build
+
+- `streamlord-check` is the check of `checkProject` as a program of its own, with the type of every
+  value from Kotlin's Analysis API: a `String` from another file or a library is a warning, a number
+  gets no message, and a call that only shares a name with Streamlord's is left alone. It ends with 0,
+  1 when something should fail the build, or 2 when it could not check the code. Start
+  `io.github.markusaugust.streamlord.check.Check` with `--source` for each folder, `--classpath` for what
+  the code is compiled against, and `--strict`. It reads Kotlin 2.0 to 2.5 against the JDK it runs on and
+  belongs on no application's class path; `checkProject` in a test is as it was.
+- The Gradle plugin `id("io.github.markusaugust.streamlord")`, on the Gradle Plugin Portal, runs it on the
+  main source set in `./gradlew check`, for Kotlin/JVM on Gradle 8.8 or newer and Java 17 or newer;
+  `streamlord { strict = true }` sets the strict check. Generated code, kapt's and KSP's too, is not judged.
+- The Maven plugin `streamlord-check`, goal `check` in `verify`, for Maven 3.9 or newer, takes `strict`,
+  `prefix`, `maxHeapSize` and `skip`.
+  See [Check the same in CI](https://streamlord.sobernetics.no/editors/#check-the-same-in-ci).
+- `@Suppress("KotlinInterpolationInspection")`, or the name of another Streamlord inspection, silences
+  a message about Kotlin code in IntelliJ, the build, VS Code and `checkProject` (#442). The build
+  places every one where Kotlin's parser hangs it. VS Code and `checkProject` read the text, and
+  honour one only where the text shows what it stands on: `@file:Suppress` before the package, a
+  declaration, a parameter or an enum entry it starts, a statement on the lines below it, and a single
+  postfix expression after it on its line. One after `=`, in a `when` branch, or before the body of a
+  loop or a one-line `if` silences nothing there. `<!--suppress ... -->` in HTML works in IntelliJ
+  alone.
+
+### SDK
+
+- `interpolate` takes a tag's attributes as a `Map`, `interpolate { "<button ${+button}>Pay</button>" }`,
+  which threw. Each value is escaped or refused as its attribute; a component library's set goes in
+  without `Trusted`.
+
+### The analysis, in both editors and the build
+
+- Text from outside in a script you send, `executeScript("say('$name')")`, is an `unsafe-interpolation`
+  warning, as in a `<script>`, and so is `JsonWriter.writeString(name)` inside the script's own quotes.
+  Beside those quotes `writeString` is right, and numbers, your own words and what a function gives get
+  no message. A script formatted with `%s`, or a `val` with `trimIndent()` put into one, is judged the
+  same; the official SDK's `executeScript` too. A build can fail on it (#447, #453).
+- In IntelliJ and the build, a call on a stream through an alias, an interface of another file or a type
+  parameter is judged as Streamlord's: Kotlin says whose it is (#453).
+- A Kotlin file in a package named `out`, `build`, `dist` or `target`, such as `adapter/out`, below
+  `src/main/kotlin` or `src/main/java` of any source set, is checked. It was taken for build output, so a
+  build passed on a file it never read, and may now fail on it (#440).
+- The markup handed to the official SDK's `patchElements` is judged as a patch, and `top-level-text` is
+  not said of one with a `selector`.
+- By text alone, in VS Code and `checkProject` in a test, a value is what the file shows: `t.id` of
+  `class T(val id: Long)`, the size of a list, an element of a list of your own words. A name or chain
+  of a type the file does not show, `ticket.id`, is a hint, not a warning; a call, an operator and a
+  value the file shows is a String are warned of as before. IntelliJ and the build read the type.
+- By text alone, more of what Kotlin's grammar and the file prove is read: a call of the file's own
+  function gives the type it is declared with, `${+part(q)}` of `fun part(q: String): Html` is Html;
+  `kind.name` of an enum the file declares is an entry's name; a cast gives its type to an argument
+  of `interpolate`, a tag's attributes and `Trusted`, so `any as Map<String, String>` is let in among
+  attributes; a number marked `@Language("HTML")` is no markup; a type is read with the file's
+  imports; `Lt.table()` is no longer taken for the file's own `fun table()`; and a `val` of your words
+  and numbers the file shows, `val id = "row-${row.id}"`, is your own. A name or chain of a type the
+  file does not show is a hint in a `style` too.
+- Your own words get no message: `if (late) "row late" else "row"` in a `val`, and `Trusted(id)` of a
+  `val` made of numbers and such words. In IntelliJ and the build also a `val` set to one at top level
+  or in an object, in any file; an element of a `listOf`, `setOf` or `mapOf` of them, in a loop, a
+  `forEach` or read by index, or of `pages.filter { }`; a `var` given only literals; `by lazy { "a" }`;
+  and a `val` of an enum. A word with a tag or an entity in it, and a property of a class instance,
+  which a JSON library can fill from a request, are still told of.
+- A page that writes a component library's attributes, `<button ${button.toHtml()}>`, is no longer full
+  of messages; `Trusted(attributes.toHtml())` gets no hint. A tag's name, an attribute's name and a
+  value without quotes are told of as before.
+- In IntelliJ and the build, more of your own words get no message: a text of words and Kotlin's numbers or
+  Booleans, `val id = "row-${row.id}"`, also in a `listOf`, and a value of a Kotlin enum that writes its entry's
+  name, `${ticket.priority}`. An enum whose class, entry or delegate writes its own `toString` is told of, also
+  `${Loud.A}`, which was not, and so is a compiled enum any entry of which has a body of its own. A date, a time or a
+  duration of java.time, `${ticket.opened}`, gets no message in text, an attribute or a URL, and is told of in a
+  script, a style or a Datastar expression, where it is no number.
+- `trusted-outside-text`: `Trusted(held)` warns where `held` is a `val` with text from outside joined
+  in, and a `String` from outside in `Trusted` is a warning, not a hint, also joined with what a call
+  gives or changed by `substringBefore` or `name?.trim()`. A strict check can fail on them.
+- A `Map` marked alone among a tag's attributes is let in; a mark inside it, whose value would be lost,
+  is an error with a fix.
+- The messages about values in HTML say first what to do, then why: 137 characters on average, where
+  they were 216. Codes, severities and fixes are the same.
+- A project with only the official SDK gets advice it can follow: escape the value, or use kotlinx.html.
+- Kotlin is read as its parser reads it in more shapes: a `when (val x = ...)` subject ends with its
+  branches; a literal handed to a function takes the parameter Kotlin gives it; a comma in type
+  arguments or in the type after `as` or `is` separates no arguments (#424, #445).
+- A `var` given another value by `=` is not followed to where it goes: `var t = "Hi <b>$q</b>"; t =
+  esc(t); own(t)` no longer warns of `$q` in IntelliJ, and both editors read it alike (#436).
+- In IntelliJ and the build, the mark of a value is followed through a cast, Kotlin's `also`, `run` and
+  their like, and a destructuring declaration; a marked number, `BigDecimal` too, is no markup; and an
+  argument of `interpolate` that is Streamlord's `Html` is markup: no message that its tags are printed,
+  and an error where interpolate throws on it, such as `data-text` (#438).
+- `@Language("HTML")` on an abstract, `open` or interface function says it gives markup: in an
+  attribute `unescaped-interpolation` is now a warning, not a hint, and `interpolate-template` warns where
+  its markup would be printed as text. A strict check can fail on either.
+- Many calls in a row on a text, and a Kotlin file of over 4 Mi characters, no longer slow the check
+  down (#419).
+- `signal-kebab` no longer warns about `$my-value` that a file without the DSL declares itself.
+- A declaration in a package named by a keyword, ``com.acme.`fun` ``, is read as any other.
+- Completion in HTML in a Kotlin string writes quotes as the string needs them, and no longer doubles
+  the first letter of a name with more joined after it.
+
+### The IntelliJ plugin
+
+- `@Language("HTML")` is read as Kotlin resolves it: written with a constant, on a getter, an
+  extension or an operator, with `!!`, on a Java method or a library's function. A mark on a setter
+  alone, or on a property holding a function that is then called, says nothing of the value, which is
+  now warned of. `interpolate-template` warns where interpolate would print a marked value of another
+  file as text (#430, #435).
+- A literal is HTML wherever the Kotlin plugin injects HTML into it, also for a marked `var`, a marked
+  parameter of a constructor or one in another file; completion, colours and renaming a signal follow.
+  Where it injects another language, `// language=JSON`, the literal is not HTML. VS Code and
+  `checkProject` read the marks the file's own text shows (#347).
+- Whose each call is, is asked for every call with a name of Streamlord's: HTML handed to another
+  library's `executeScript` is checked as any HTML string, and another library's `set` names no signal.
+- A string built of numbers and your own text, `${if (up) "+$n" else "0"}` of an `Int`, gets no message,
+  and neither does the name of an enum, `${order.status.name.lowercase()}`.
+- Completion lists what starts with the letters typed first: `click` before `auxclick`.
+
+### Security
+
+- streamlord-live, behind the documentation site, runs on distroless Debian 13.8 with `libssl3t64`
+  3.5.10 for CVE-2026-107494 and CVE-2026-124709, both high, and with the fixes for the advisories the
+  0.24.0 notes left open. The 16 advisories Trivy still lists have no fix from Debian yet.
+
 ## [0.24.0] - 2026-12-01
 
 This release makes the block of `interpolate` hard to misuse, checks a whole project in one line,

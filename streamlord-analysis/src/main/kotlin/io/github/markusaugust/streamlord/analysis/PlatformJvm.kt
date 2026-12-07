@@ -16,14 +16,25 @@ import java.util.concurrent.ConcurrentHashMap
 public fun Analyzer.analyzeProject(
     root: File,
     prefix: String = CatalogNames.PREFIX,
-): List<ProjectIssue> = analyzeProject(FolderTree(root), prefix).map { it.copy(path = root.resolve(it.path).path) }
+): List<ProjectIssue> = analyzeProject(FolderTree(root), prefix, above(root)).map { it.copy(path = root.resolve(it.path).path) }
+
+/**
+ * Where [root] stands, from where the build runs. Nothing for a folder with a `src` of its own: that is a project, and the
+ * folders it lies in, `~/src/mine/kotlin`, say nothing of what it holds.
+ */
+private fun above(root: File): String {
+    if (root.resolve("src").isDirectory) return ""
+    val from = File("").absoluteFile
+    return root.absoluteFile.relativeToOrNull(from)?.invariantSeparatorsPath ?: ""
+}
 
 /**
  * The check a build runs, as one line in a test: `fun markup() = Analyzer().checkProject()`. It reads the
  * project in [root] as [analyzeProject] does and throws an [AssertionError] where a finding should fail a
  * build: a line that counts them, then each on a line of its own in the form compilers write, which an IDE
  * and CI make clickable. What fails is what [failures] keeps, with [strict] each value written without its
- * mark too. A folder that is not there fails as well, and so does a file that cannot be read: a check that
+ * mark too. Hidden folders are not read, nor `node_modules`, nor folders named `build`, `dist`, `out` or `target` but for
+ * packages in a source folder, `src/main/kotlin`. A folder that is not there fails as well, and so does a file that cannot be read: a check that
  * read nothing would pass for ever.
  */
 public fun Analyzer.checkProject(

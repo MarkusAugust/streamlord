@@ -473,7 +473,7 @@ describe("code action provider", () => {
     const issues = new IssueStore();
     issues.set(doc.uri as never, diagnose(text, true, "data-", [], null, null));
     const range = new Range(doc.positionAt(offset), doc.positionAt(end));
-    const actions = new StreamlordCodeActionProvider(issues, () => ({ prefix: "data-", constants: [] })).provideCodeActions(doc as never, range as never, { diagnostics: [] } as never) as unknown as CodeAction[];
+    const actions = new StreamlordCodeActionProvider(issues, () => ({ prefix: "data-", constants: [], withoutStreamlord: false })).provideCodeActions(doc as never, range as never, { diagnostics: [] } as never) as unknown as CodeAction[];
     const applied = (action: CodeAction) =>
       [...(action.edit?.replacements ?? [])]
         .sort((a, b) => doc.offsetAt(b.range.start) - doc.offsetAt(a.range.start))
@@ -546,7 +546,7 @@ describe("code action provider", () => {
     // What VS Code hands the provider: every diagnostic the range touches, as the extension made them.
     const diagnostics = found.map((i) => ({ source: "streamlord", code: i.code, range: new Range(doc.positionAt(i.start), doc.positionAt(i.end)) }));
     const whole = new Range(doc.positionAt(0), doc.positionAt(text.length));
-    const actions = new StreamlordCodeActionProvider(issues, () => ({ prefix: "data-", constants: [] })).provideCodeActions(doc as never, whole as never, { diagnostics } as never) as unknown as CodeAction[];
+    const actions = new StreamlordCodeActionProvider(issues, () => ({ prefix: "data-", constants: [], withoutStreamlord: false })).provideCodeActions(doc as never, whole as never, { diagnostics } as never) as unknown as CodeAction[];
     const got = actions
       .filter((a) => a.kind?.value === "quickfix")
       .map((a) => {

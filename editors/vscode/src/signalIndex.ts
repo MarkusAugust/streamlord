@@ -5,6 +5,9 @@ import { inSkippedFolder as skipped, languageOfFile, signalPlaces, workspaceFile
 const { markupExtensions: MARKUP_EXTENSIONS, skippedFolders: SKIPPED_FOLDERS, fileCap: FILE_CAP, sizeCap: SIZE_CAP, settingsGlob: SETTINGS_GLOB } = workspaceFiles();
 const SOURCE_GLOB = `**/*.{kt,${MARKUP_EXTENSIONS.join(",")}}`;
 const EXCLUDED_GLOB = `**/{${SKIPPED_FOLDERS.join(",")},.*}/**`;
+/** The files of a package named as build output, which the glob above leaves out; the analysis tells it from build output by the whole path. */
+const PACKAGE_GLOB = `**/src/*/{kotlin,java}/**/{${SKIPPED_FOLDERS.filter((f) => f !== "node_modules" && !f.startsWith(".")).join(",")}}/**/*.{kt,${MARKUP_EXTENSIONS.join(",")}}`;
+const NEVER_GLOB = "**/{node_modules,.*}/**";
 
 /** Where a file lives on a disk the workspace reads; a git diff, an untitled buffer or an output channel defines nothing. */
 export const INDEXED_SCHEMES: ReadonlySet<string> = new Set(["file", "vscode-remote", "vscode-vfs"]);
@@ -96,13 +99,14 @@ export class SignalIndex implements vscode.Disposable {
     const next = new Map<string, FileEntry>();
     const index = new WorkspaceIndex(this.prefix());
     // Markup and Kotlin under separate caps, so the pages that define signals are not crowded out by sources.
-    const [markup, kotlin, settings] = await Promise.all([
+    const [markup, kotlin, packages, settings] = await Promise.all([
       vscode.workspace.findFiles(`**/*.{${MARKUP_EXTENSIONS.join(",")}}`, EXCLUDED_GLOB, FILE_CAP),
       vscode.workspace.findFiles("**/*.kt", EXCLUDED_GLOB, FILE_CAP),
+      vscode.workspace.findFiles(PACKAGE_GLOB, NEVER_GLOB, FILE_CAP),
       vscode.workspace.findFiles(SETTINGS_GLOB, EXCLUDED_GLOB, FILE_CAP),
     ]);
     // The glob of the settings is wider than their names: `applicationContext.properties` is none.
-    const files = [...markup, ...kotlin, ...settings.filter((u) => languageByExtension(u) === "settings")].filter((u) => !inSkippedFolder(u));
+    const files = [...markup, ...kotlin, ...packages, ...settings.filter((u) => languageByExtension(u) === "settings")].filter((u) => !inSkippedFolder(u));
     await Promise.all(
       files.map(async (uri) => {
         try {
@@ -209,6 +213,11 @@ export class SignalIndex implements vscode.Disposable {
   /** Every `const val` the workspace's Kotlin lets other files see and declares as nothing else. The same array until one changes. */
   allConstants(): string[] {
     return this.index.constants();
+  }
+
+  /** Whether the workspace has Datastar's official SDK and nothing of Streamlord, as its imports say. */
+  withoutStreamlord(): boolean {
+    return this.built && this.index.withoutStreamlord();
   }
 
   /** What every file but `uri` tells it about the signals the server reads. */

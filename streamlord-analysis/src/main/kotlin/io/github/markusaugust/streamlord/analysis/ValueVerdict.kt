@@ -31,7 +31,7 @@ internal fun verdict(
     if (plain.ownAt(position)) return Verdict.SAFE
     return when (position) {
         Position.TEXT, Position.ATTRIBUTE, Position.URL -> {
-            if (plain.scalar()) Verdict.SAFE else Verdict.ESCAPE
+            if (plain.scalar() || plain == ValueFact.FIXED_FORM) Verdict.SAFE else Verdict.ESCAPE
         }
 
         // `true` or `false` is no CSS that does harm.
@@ -86,6 +86,9 @@ private fun ValueFact?.ownAt(position: Position): Boolean =
 /** Digits, true, false or null: safe wherever escaping is enough. */
 internal fun ValueFact?.scalar(): Boolean =
     this == ValueFact.NUMBER || this == ValueFact.BOOLEAN || this == ValueFact.NULLABLE || this == ValueFact.UNSIGNED
+
+/** A number or a boolean, which may be null: no markup, marked as HTML or not (#438). */
+internal fun ValueFact?.noMarkup(): Boolean = scalar() || this == ValueFact.OPEN_NUMBER
 
 /** Digits, true or false: never null and never markup. */
 internal fun ValueFact?.digitsOrBoolean(): Boolean = this == ValueFact.NUMBER || this == ValueFact.BOOLEAN || this == ValueFact.UNSIGNED

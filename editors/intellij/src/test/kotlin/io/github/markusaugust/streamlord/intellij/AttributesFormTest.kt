@@ -2,8 +2,6 @@ package io.github.markusaugust.streamlord.intellij
 
 import com.intellij.grazie.ide.inspection.grammar.GrazieInspection
 import com.intellij.grazie.spellcheck.GrazieSpellCheckingInspection
-import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.ReadAction
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
@@ -155,8 +153,8 @@ class ForeignDslCallTest : StreamlordTestCase() {
         val file = myFixture.configureByText("Other.kt", onReceiver) as KtFile
         val analysis = StreamlordAnalysis.getInstance(project)
         val at = file.text.indexOf("dataOnClick(\"@post")
-        assertFalse(analysis.isForeign(file, "dataOnClick", at))
-        assertTrue(inBackground { analysis.isForeign(file, "dataOnClick", at) })
+        assertNull(analysis.sourceIn(file).foreign("dataOnClick", at))
+        assertEquals(true, inBackground { analysis.sourceIn(file).foreign("dataOnClick", at) })
     }
 
     // The string of a call that is somebody else's is a free one, and its values are judged by their types as any free string's.
@@ -193,13 +191,6 @@ class ForeignDslCallTest : StreamlordTestCase() {
         assertNotNull(analysis.datastarString(string))
         assertNull(inBackground { analysis.datastarString(string) })
     }
-
-    /** What [block] gives in a read action off the UI thread, where the platform runs highlighting, hover and spelling. */
-    private fun <T> inBackground(block: () -> T): T =
-        ApplicationManager
-            .getApplication()
-            .executeOnPooledThread<T> { ReadAction.nonBlocking<T>(block).executeSynchronously() }
-            .get()
 
     fun `test completion is kotlin's`() {
         myFixture.addFileToProject("page.html", "<div data-signals:level=\"0\" data-signals:limit=\"0\"></div>")

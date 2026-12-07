@@ -46,8 +46,5 @@ object DatastarCaret {
         analysis: StreamlordAnalysis,
         file: KtFile,
         offset: Int,
-    ): Asked {
-        val source = analysis.source(file.text, SourceLanguage.KOTLIN, file).copy(foreign = analysis.foreignIn(file))
-        return Asked(file, source, offset)
-    }
+    ): Asked = Asked(file, analysis.sourceIn(file), offset)
 }

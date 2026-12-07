@@ -14,13 +14,19 @@ private const val CORE_DOMAIN = """(?:io\.github\.markusaugust\.streamlord\.core
 
 private val NUMBER_TYPE = regex("""(?:kotlin\.)?(?:Int|Long|Short|Byte|Double|Float)""")
 
-/** A Number of no closed type, whose class may write anything; one that may be null is not known. */
-private val OPEN_NUMBER_TYPE = regex("""(?:kotlin\.)?Number""")
+/**
+ * A Number of no closed type, whose class may write anything, Java's `BigDecimal` and `BigInteger` among them; one that may
+ * be null is not known.
+ */
+private val OPEN_NUMBER_TYPE = regex("""(?:kotlin\.)?Number|java\.math\.Big(?:Decimal|Integer)""")
+
+/** Streamlord's Html, by its name in full. */
+internal const val CORE_HTML = CORE_PACKAGE + "Html"
 
 /** Digits, but not a `kotlin.Number`: interpolate refuses one where only a number is let in. */
 private val UNSIGNED_TYPE = regex("""(?:kotlin\.)?(?:UInt|ULong|UShort|UByte)""")
 private val BOOLEAN_TYPE = regex("""(?:kotlin\.)?Boolean""")
-private val STRING_TYPE = regex("""(?:kotlin\.)?(?:String|CharSequence)""")
+private val STRING_TYPE = regex("""(?:kotlin\.|java\.lang\.)?(?:String|CharSequence)""")
 private val HTML_TYPE = regex("${CORE_DOMAIN}Html")
 private val TRUSTED_TYPE = regex("${CORE_DOMAIN}Trusted")
 
@@ -71,6 +77,14 @@ private val MARGIN_START = regex("""^\s*\|""")
 internal fun ValueAnswer.fact(): ValueFact? = if (constant) ValueFact.CONSTANT else type?.let(::resolvedFact)
 
 /**
+ * Whether an editor found what gives the value marked as HTML. A number or a boolean is no markup, marked or not, and may be
+ * null (#438).
+ */
+internal fun ValueAnswer?.markedHtml(): Boolean =
+    this != null && language.equals("HTML", ignoreCase = true) &&
+        !copy(constant = false, type = type?.removeSuffix("?")).fact().noMarkup()
+
+/**
  * The fact of a type an editor resolved, [ValueAnswer.type]: as [ofTypeName] reads one a declaration writes, a collection
  * by its class, and [ValueFact.OTHER] for an `Html` or a `Trusted` that is not Streamlord's, of another package or of
  * none, which the text alone would take for Streamlord's.
@@ -79,6 +93,8 @@ private fun resolvedFact(type: String): ValueFact? {
     val qualified = type.substringBefore('<').removeSuffix("?")
     val name = qualified.substringAfterLast('.')
     return when {
+        qualified in TIME_TYPES -> ValueFact.FIXED_FORM
+
         name == "Html" || name == "Trusted" -> if (qualified == CORE_PACKAGE + name) ValueFact.ofTypeName(type) else ValueFact.OTHER
 
         // A class of no package is none of Kotlin's, whatever it is named.
@@ -89,6 +105,32 @@ private fun resolvedFact(type: String): ValueFact? {
         else -> ValueFact.ofTypeName(type)
     }
 }
+
+/** The classes of java.time whose text has a fixed form: final, or an enum without bodies, so nothing writes another. */
+private val TIME_TYPES =
+    listOf(
+        "LocalDate",
+        "LocalTime",
+        "LocalDateTime",
+        "Instant",
+        "OffsetDateTime",
+        "OffsetTime",
+        "ZonedDateTime",
+        "ZoneOffset",
+        "Year",
+        "YearMonth",
+        "MonthDay",
+        "Duration",
+        "Period",
+        "DayOfWeek",
+        "Month",
+    ).mapTo(HashSet()) { "java.time.$it" }
+
+/**
+ * Whether a resolved [type], by its name in full as [ValueAnswer.type] has it, is one of Kotlin's numbers or its Boolean, which
+ * write digits, a sign, a point, an exponent, `true` or `false`, or `null` where it may be null.
+ */
+public fun scalarType(type: String): Boolean = resolvedFact(type).scalar()
 
 /** Whether the one type argument of a resolved [type] is Streamlord's Html, which may be null, or its Trusted, by its name in full. */
 private fun resolvedMarkupElements(type: String): Boolean {
@@ -166,6 +208,3 @@ internal fun opensWithTag(
 
 /** [opensWithTag] for a literal's text at runtime, [KotlinString.text], where each template is `__kt__`. */
 internal fun textOpensWithTag(text: String): Boolean = TEXT_TAG_START.containsMatchIn(text)
-
-/** Whether [type] is Streamlord's `Trusted`, which cannot be null. */
-internal fun isTrustedType(type: String): Boolean = TRUSTED_TYPE.matchEntire(type.filterNot { it.isWhitespace() }) != null

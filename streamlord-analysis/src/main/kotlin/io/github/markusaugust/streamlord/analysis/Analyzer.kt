@@ -31,18 +31,35 @@ internal class Reading(
     val constants: Set<String> get() = source.constants
 
     /**
+     * Whether a host with types answers the values: without one the text alone reads them, and an unknown type is a hint. The
+     * reading that gathers the questions is a host's too, so it takes the branches the reading with answers takes. While IntelliJ
+     * indexes a host is there with no answers yet, and an unknown type is then a warning.
+     */
+    val typed: Boolean get() = source.valueAnswer != null || asked != null
+
+    /**
      * What the editor knows of the value at [start] to [end]. Of one handed to `interpolate(...)`, an [argument], only that
-     * its class is somebody else's is taken: the rest is read from the text. Asked
-     * whatever the answers to the others are, so a reading with no answers notes every value one with answers asks about.
+     * its class is somebody else's or that it is Streamlord's Html itself is taken, not a list of Html, which interpolate escapes,
+     * and by [Editor.marksOnly] its mark: the rest is read from the text (#438). Asked whatever the answers to the others are,
+     * so a reading with no answers notes every value one with answers asks about.
      */
     fun fact(
         start: Int,
         end: Int,
         argument: Boolean = false,
-    ): ValueFact? = answer(start, end)?.fact()?.takeIf { !argument || it == ValueFact.OTHER }
+    ): ValueFact? {
+        val answer = answer(start, end) ?: return null
+        return answer.fact()?.takeIf { !argument || it == ValueFact.OTHER || (it == ValueFact.MARKUP && answer.type == CORE_HTML) }
+    }
+
+    /** Whether the value at [start] to [end] is a Map, or null where the editor knows no type of it. */
+    fun map(
+        start: Int,
+        end: Int,
+    ): Boolean? = answer(start, end)?.let { if (it.map || it.type != null) it.map else null }
 
     /** All the editor answered of the value at [start] to [end], which is noted as asked about. */
-    private fun answer(
+    fun answer(
         start: Int,
         end: Int,
     ): ValueAnswer? {
@@ -115,6 +132,7 @@ internal class Reading(
             { part -> agreed(part) { from, to -> fact(from, to) } },
             { part -> agreed(part) { from, to -> answer(from, to) } },
             { from, to -> parts(from, to) },
+            typed,
         )
     }
 }
@@ -157,6 +175,12 @@ internal enum class ValueFact {
 
     /** A List, a Set, a Map or an array, which a template writes in brackets: no CSS, nor anything to vouch for. */
     COLLECTION,
+
+    /**
+     * A date, a time or a duration of java.time, or one of its months or weekdays: words, digits and punctuation of a fixed
+     * form, which need no escaping, but are no number where a script, a style or a Datastar expression reads them.
+     */
+    FIXED_FORM,
 
     /** A `kotlin.Number` of no closed type: a number to interpolate, but a class of it may write any text in code. */
     OPEN_NUMBER,
@@ -252,6 +276,9 @@ private fun assignBefore(
     return end - k
 }
 
+/** How many declarations deep [Analyzer.answered] follows what an answer places in the file. */
+private const val FOLLOWED = 3
+
 /** What `\s` matches in java.util.regex. */
 private const val JAVA_SPACE = " \t\n\u000B\u000C\r"
 
@@ -313,6 +340,19 @@ internal fun interpolateBlocks(
             (m.groups[2] ?: m.groups[3])?.let { plainPrefixes(it.value) },
         )
     }
+
+/** A value Streamlord writes as JSON. */
+private val WRITES_JSON = regex("""^(?:[\w.]+\.)?JsonWriter\.writeString\(""")
+
+private const val RUNS_SCRIPT = "The browser runs the script, so text in"
+
+/** The calls of the official SDK that are judged as Streamlord's of the same names, by what the client does. */
+private val OFFICIAL_CALLS = setOf("patchElements", "executeScript")
+
+private const val OFFICIAL_STREAM = "ServerSentEventGenerator"
+
+/** The codes of what is wrong with markup only as a patch. */
+private val OF_A_PATCH = setOf(IssueCode.MISSING_ID, IssueCode.UNCLOSED, IssueCode.STRAY_CLOSE, IssueCode.TOP_LEVEL_TEXT)
 
 private val INDICATOR_ORDER_CALLS = setOf("dataInit", "dataIndicator")
 
@@ -408,19 +448,42 @@ public class Analyzer(
     /** Names of all DSL functions the analysis recognises in Kotlin source. */
     internal val callSiteNames: Set<String> get() = allSiteNames
 
-    private val lexCacheCap = 4 * 1024 * 1024
+    // A file's lexing takes some 31 bytes a character, so one only this long is kept between questions. Set lower by the
+    // tests, to read a file past it without one of millions of characters.
+    internal var lexCacheCap = 4 * 1024 * 1024
 
     @Volatile
     private var lastLex: Pair<String, KotlinLex>? = null
 
-    /** The lexed form of a Kotlin file, cached for the last file seen. */
+    /** The lexed form of a Kotlin file, cached for the last file seen; a very long file only while the whole of it is read. */
     public fun lex(src: String): KotlinLex {
-        if (src.length > lexCacheCap) return lexKotlin(src)
         val cached = lastLex
         if (cached != null && cached.first == src) return cached.second
         val lex = lexKotlin(src)
-        lastLex = src to lex
+        if (src.length <= lexCacheCap) lastLex = src to lex
         return lex
+    }
+
+    /**
+     * [read] with the lexing of [src] kept whatever its length, as a reading of the whole file asks for it at each call site or
+     * string. Past [lexCacheCap] it is let go when [read] is done, and the literals read from it with it.
+     */
+    internal fun <T> holding(
+        src: String,
+        read: () -> T,
+    ): T {
+        if (src.length <= lexCacheCap) return read()
+        val held = src to lex(src)
+        lastLex = held
+        try {
+            return read()
+        } finally {
+            if (lastLex === held) lastLex = null
+            lastNested?.takeIf { it.first === held.second }?.let { nested ->
+                if (lastStarts?.first === nested.second) lastStarts = null
+                lastNested = null
+            }
+        }
     }
 
     @Volatile
@@ -451,21 +514,60 @@ public class Analyzer(
 
     public fun analyzeKotlin(source: Source): List<Issue> = analyzeKotlinSites(source).flatMap { it.issues }
 
-    /** The issues of a Kotlin file grouped by the string or call they belong to, so a host can veto a call it knows is not Streamlord's. */
-    public fun analyzeKotlinSites(source: Source): List<SiteIssues> = kotlinSites(Reading(source, settle(source)))
+    /** The issues of a Kotlin file grouped by the string or call they belong to. */
+    public fun analyzeKotlinSites(source: Source): List<SiteIssues> = holding(source.text) { kotlinSites(Reading(source, settle(source))) }
 
     /**
      * The values of the Kotlin file [source] the analysis asks the editor about through [Source.valueAnswer], in the order it
      * asks: an editor answers for each of these and for nothing else, by the very range it is asked by. An answer that
      * places a declaration in the file ([ValueAnswer.declaredAt]) leads on to what that declaration is set to, so an
-     * editor that gave one asks again with its answers in [source], until nothing new is listed.
-     * The file is read as [analyzeKotlinSites] reads it, and costs as much. A call [Source.foreign] names is read as that
-     * reading reads it, so its string may ask what it did not ask as Streamlord's.
+     * editor that gave one asks again with its answers in [source], until nothing new is listed: [answered] does so.
+     * The file is read as [analyzeKotlinSites] reads it, and costs as much.
      */
     public fun valueQuestions(source: Source): List<ValueQuestion> {
         val asked = LinkedHashMap<Pair<Int, Int>, ValueQuestion>()
-        kotlinSites(Reading(source, settle(source), asked))
+        holding(source.text) { kotlinSites(Reading(source, settle(source), asked)) }
         return asked.values.toList()
+    }
+
+    /**
+     * Every answer the analysis wants of the Kotlin file [source], gathered from an editor that answers through [answer]: it
+     * is asked about the values of [asked], then about what those answers lead on to
+     * ([ValueAnswer.declaredAt]), round by round until nothing new is listed, a few declarations deep at most; a value is
+     * asked about once, whether the editor answered it or not. [asked] is what [valueQuestions] lists of [source], given
+     * where the editor has it already. The answers are what [Source.valueAnswer] gives back, by the range each was asked
+     * by; an editor answers only what it can.
+     */
+    public fun answered(
+        source: Source,
+        asked: List<ValueQuestion> = valueQuestions(source),
+        answer: (List<ValueQuestion>) -> Map<Pair<Int, Int>, ValueAnswer>,
+    ): Map<Pair<Int, Int>, ValueAnswer> {
+        var answers = emptyMap<Pair<Int, Int>, ValueAnswer>()
+        // What was asked once is not asked again, answered or not.
+        val done = HashSet<Pair<Int, Int>>()
+        var open = asked
+        for (round in 0..FOLLOWED) {
+            if (open.isNotEmpty()) {
+                open.mapTo(done) { it.start to it.end }
+                answers = answers + answer(open)
+            }
+            if (round == FOLLOWED || answers.values.none { it.declaredAt != null }) break
+            val so = answers
+            open = valueQuestions(source.copy(valueAnswer = { start, end -> so[start to end] })).filter { (it.start to it.end) !in done }
+            if (open.isEmpty()) break
+        }
+        return answers
+    }
+
+    /**
+     * The calls that only share a name with one that declares signals or ignores an element. One named `patchSignals` or
+     * `dataSignals` is taken to send what it is given whoever's it is, and a `dataIgnore` to ignore its element where the file
+     * may call the DSL. Other APIs have a `set`, a `toggle` and a `signal` of their own.
+     */
+    private fun namesakes(opts: Reading): (name: String, nameStart: Int) -> Boolean {
+        val foreign = foreignCalls(opts)
+        return { name, at -> if (name == "dataIgnore") !opts.modules.dsl else name in catalog.signalNameHelpers && foreign(name, at) }
     }
 
     private fun kotlinSites(opts: Reading): List<SiteIssues> {
@@ -476,18 +578,47 @@ public class Analyzer(
         val lex = lex(src)
         val facts = fileFacts(src, lex)
         val foreign = foreignCalls(opts)
-        val hyphenated = hyphenatedSignals(src, SourceLanguage.KOTLIN, opts.prefix, foreign, lex)
+        val hyphenated = hyphenatedSignals(src, SourceLanguage.KOTLIN, opts.prefix, namesakes(opts), lex)
         val dsl = opts.modules.htmlDsl
         val eventCalls = EventCalls(src, lex.mask)
         // At a DSL call the DSL is there; an import from elsewhere may still take a helper's name.
         val siteHelpers by lazy(LazyThreadSafetyMode.NONE) { unshadowed(src, EXPRESSION_HELPERS) }
+
+        // Other libraries have an executeScript too, a browser's driver and a database's among them, and a host says nothing of a
+        // call it cannot resolve. So the file imports the library, and the text goes by the receiver where no host resolves.
+        val resolved = opts.modules.hosted
+
+        // What the host resolved to Streamlord's is; one it could not resolve the file must import Streamlord for.
+        fun sends(site: CallSite) =
+            if (resolved) opts.modules.streamlord(site.name, site.nameStart) || eventCalls.named(site) else eventCalls.ours(site)
+
+        fun officialSends(site: CallSite) =
+            importsOfficialSdk(src) && (resolved || eventCalls.receiverType(site).let { it == null || it == OFFICIAL_STREAM })
+
+        fun claim(judged: KotlinString) {
+            for (x in lex.stringsIn(judged.start, judged.end)) claimed += x.start
+        }
         for (site in interpolateCallSites(src, allSiteNames, lex)) {
+            // The official SDK's: the same client takes its markup, whose values are judged as any HTML string's, below.
+            if (site.name in OFFICIAL_CALLS && opts.modules.officialSdk && (site.name == "patchElements" || officialSends(site))) {
+                val own = opts.modules.foreign(site.name, site.nameStart) || callsFileFunction(src, site.name, site.nameStart)
+                val issues =
+                    when {
+                        own -> emptyList()
+                        site.name == "patchElements" -> patchIssues(site, opts, src, lex)
+                        else -> scriptValues(site, opts, src, lex)
+                    }
+                if (!own && site.name == "executeScript") judgedStrings(site, src, lex).forEach { claim(it) }
+                if (issues.isNotEmpty()) out += SiteIssues(site, null, issues)
+                continue
+            }
             // Somebody else's call: its strings are judged as any string handed to an unknown function.
             if (foreign(site.name, site.nameStart)) continue
             val issues = ArrayList<Issue>()
             catalog.expressionCallSites[site.name]?.let { issues += checkExpressionSite(site, it, src, lex, hyphenated, opts, siteHelpers) }
             val html = catalog.htmlCallSites[site.name]?.let { checkHtmlSite(site, it, opts, src, lex, hyphenated, eventCalls) }
             html?.let { issues += it.issues }
+            if (site.name in catalog.scriptCallSites && sends(site)) issues += scriptValues(site, opts, src, lex)
             // An answer sends its script as it is, and the client sets it as the element's text: only a stream escapes a script end.
             if (catalog.eventCalls[site.name]?.response !=
                 true
@@ -502,9 +633,7 @@ public class Analyzer(
             issues += checkKeyCaseSite(site, src, lex, opts.prefix)
             issues += modifierLambdaIssues(site, src, lex)
             // The literals of a `+` chain handed to the site are judged there, as one string; the arguments it does not read are free.
-            for (judged in judgedStrings(site, src, lex)) {
-                for (x in lex.stringsIn(judged.start, judged.end)) claimed += x.start
-            }
+            judgedStrings(site, src, lex).forEach { claim(it) }
             if (issues.isNotEmpty() || html?.rewrite != null) out += SiteIssues(site, null, issues, html?.rewrite)
         }
         // The calls whose arguments core alone judges, those the loop above has not read.
@@ -623,12 +752,13 @@ public class Analyzer(
             // The chain's own literals are read with it; one in a value it joins, or in a template, is a string of its own.
             if (whole !== s) for (l in whole.literals) chained += l.start
             // The innermost block a literal stands in reads it, where it is markup or marks a value: its call is the
-            // issues' site, so a host that resolves calls can say it is somebody else's.
+            // issues' site.
             val trusted = facts.trustedAt(s.start)
             val html = innermost?.let { b -> htmls.firstOrNull { it.block === b && it.holds(trusted) } }
             val block = innermost?.takeUnless { html == null && inMarkedValue(src, outerOf, s, it.braces, trusted) }
+            val asHtml = isHtmlString(src, s, source.markedHtml)
             // A `val` that cannot reach the block's markup is a string as anywhere else, its marks aside.
-            val markup = block != null && (isHtmlString(src, s) || '<' in whole.text) && !facts.offMarkup(s.start, block.braces)
+            val markup = block != null && (asHtml || '<' in whole.text) && !facts.offMarkup(s.start, block.braces)
             if (block != null && (markup || whole.interpolations.any { markedValue(it) != null })) {
                 // The literal of the chain an offset is written in; a list joined with literals is one string, read whole.
                 fun literalOf(at: Int) = whole.literals.firstOrNull { at in it.start until it.end && joinedAround(it) == null } ?: first
@@ -659,12 +789,12 @@ public class Analyzer(
                 if (issues.isNotEmpty()) out += SiteIssues(block.site, whole, issues)
                 continue
             }
-            if (!isHtmlString(src, s) && !(chain != null && textOpensWithTag(chain.text))) continue
+            if (!asHtml && !(chain != null && textOpensWithTag(chain.text))) continue
             val judged = checkFreeHtmlString(whole, opts, src, hyphenated, s.start !in topLevel)
             if (judged.issues.isNotEmpty() || judged.rewrite != null) out += SiteIssues(null, whole, judged.issues, judged.rewrite)
         }
         resiteTrusted(src, opts, facts, blocks, foreign, out)
-        val ignored = dslIgnored(src, lex, foreign, opts.prefix)
+        val ignored = dslIgnored(src, lex, namesakes(opts), opts.prefix)
         return out.mapNotNull { s ->
             val kept = s.issues.filter { !ignored(it.start) || ownIssue(it) }
             if (kept.size == s.issues.size) s else s.copy(issues = kept).takeIf { kept.isNotEmpty() || it.rewrite != null }
@@ -673,7 +803,7 @@ public class Analyzer(
 
     /**
      * A `Trusted` of text from outside is said by the string it is a value of, where it lands, or else on its own: each issue
-     * under the call as its site, so a host that resolves calls can say the `Trusted` is not core's.
+     * under the call as its site.
      */
     private fun resiteTrusted(
         src: String,
@@ -719,7 +849,7 @@ public class Analyzer(
                 out += site.moreStrings(spec)
             }
         }
-        catalog.scriptCallSites[site.name]?.let { spec -> site.selectString(spec)?.let { out += it } }
+        catalog.scriptCallSites[site.name]?.let { spec -> markupString(site, spec, src, lex)?.let { out += it } }
         catalog.selectorCallSites[site.name]?.let { spec -> site.selectString(spec)?.let { out += it } }
         if (site.name in keyOnlyHelpers) {
             (KEY_PARAMETERS.firstNotNullOfOrNull { site.named(it) } ?: site.positional.firstOrNull())?.string?.let { out += it }
@@ -1243,7 +1373,7 @@ public class Analyzer(
                     )
                 continue
             }
-            out += datastarIssue(ip, attribute)
+            out += datastarIssue(ip, attribute, hintOrWarning(src, opts, ip, fact))
         }
         return out
     }
@@ -1256,22 +1386,24 @@ public class Analyzer(
     internal fun htmlStringAt(
         src: String,
         offset: Int,
+        marked: (literalStart: Int) -> Boolean? = NO_MARK_TOLD,
     ): KotlinString? {
         val lex = lex(src)
-        return lex.stringAt(offset)?.takeIf(htmlStrings(src, lex))
+        return lex.stringAt(offset)?.takeIf(htmlStrings(src, lex, marked))
     }
 
     /** Whether a string literal of [src] holds HTML, as [htmlStringAt] has it, with the calls of the file found once for them all. */
     internal fun htmlStrings(
         src: String,
         lex: KotlinLex,
+        marked: (literalStart: Int) -> Boolean?,
     ): (KotlinString) -> Boolean {
         val formats by lazy(LazyThreadSafetyMode.NONE) {
             outermost(placeholderCallSites(src, lex))
         }
         val calls by lazy(LazyThreadSafetyMode.NONE) { outermost(interpolateCallSites(src, htmlSiteNames, lex)) }
         return { s ->
-            isHtmlString(src, s) ||
+            isHtmlString(src, s, marked) ||
                 around(formats, s)?.let { interpolateFormat(it, src) }?.second?.start == s.start ||
                 around(calls, s)?.let { site -> catalog.htmlCallSites[site.name]?.let { markupString(site, it) } }?.start == s.start
         }
@@ -1429,10 +1561,10 @@ public class Analyzer(
             if (!o.value.unterminated) add(o.value, expressionSignalReferences(o.value.text), null)
         }
         for (s in lex.strings) {
-            if (s.start in claimed || s.unterminated || !isHtmlString(src, s)) continue
+            if (s.start in claimed || s.unterminated || !isHtmlString(src, s, source.markedHtml)) continue
             add(s, markupSignalReferences(s.text, catalog, opts.prefix, templates = false), null)
         }
-        val ignored = dslIgnored(src, lex, foreign, opts.prefix)
+        val ignored = dslIgnored(src, lex, namesakes(opts), opts.prefix)
         return out.filter { !ignored(it.start) }
     }
 
@@ -1613,9 +1745,26 @@ public class Analyzer(
             val fact = factOf(s, src, opts, ip).plain()
             // Kotlin writes the digits of an unsigned number; it is interpolate that would refuse it.
             if (fact.writesItself()) continue
-            out += datastarIssue(ip, attribute)
+            out += datastarIssue(ip, attribute, hintOrWarning(src, opts, ip, fact))
         }
         return out
+    }
+
+    /**
+     * What the client passes over or closes wrongly in the markup [site] hands the official SDK's `patchElements`, which sends it as it
+     * is. With options beside it, a selector may be among them, and an element then needs no id.
+     */
+    private fun patchIssues(
+        site: CallSite,
+        opts: Reading,
+        src: String,
+        lex: KotlinLex,
+    ): List<Issue> {
+        val s =
+            markupString(site, catalog.htmlCallSites.getValue(site.name), src, lex)?.takeUnless { it.unterminated } ?: return emptyList()
+        val options =
+            MarkupOptions(site.args.size == 1, opts.prefix, true, emptySet(), templates = false, prefixSetting = opts.prefixSetting)
+        return mapIssues(s, src, markup.validateMarkup(markupView(src, s), options).filter { it.code in OF_A_PATCH })
     }
 
     private fun checkHtmlSite(
@@ -1983,6 +2132,67 @@ public class Analyzer(
                     },
             ),
         )
+    }
+
+    /** The values in the script [site] sends that the source shows to be text from outside: the browser runs what they hold. */
+    private fun scriptValues(
+        site: CallSite,
+        opts: Reading,
+        src: String,
+        lex: KotlinLex,
+    ): List<Issue> {
+        val spec = catalog.scriptCallSites.getValue(site.name)
+        val s = markupString(site, spec, src, lex) ?: return formattedScript(site, spec, opts, src)
+        if (s.unterminated) return emptyList()
+        val regions = jsRegions(markupView(src, s))
+        return s.interpolations.mapNotNull { ip ->
+            val text = ip.text.trim()
+            val message =
+                scriptMessage(valueShown(ip), text, codeSpan(src, ip, text)?.first ?: ip.start, regions[ip.decodedStart], opts, src)
+            message?.let { Issue(ip.start, ip.end, it, Severity.WARNING, IssueCode.UNSAFE_INTERPOLATION) }
+        }
+    }
+
+    /** The values of a script written `"say('%s')".format(name)`, each judged where its specifier stands. */
+    private fun formattedScript(
+        site: CallSite,
+        spec: CallSiteSpec,
+        opts: Reading,
+        src: String,
+    ): List<Issue> {
+        val arg = site.selectArg(spec.arg, spec.named) ?: return emptyList()
+        val format = formatted(arg.text) ?: return emptyList()
+        val regions = jsRegions(format.literal.text)
+        return format
+            .texts()
+            .mapNotNull { (at, value) ->
+                val start = arg.start + value.second
+                scriptMessage("the value `${shortened(value.first)}`", value.first, start, regions[at], opts, src)?.let {
+                    Issue(start, start + value.first.length, it, Severity.WARNING, IssueCode.UNSAFE_INTERPOLATION)
+                }
+            }.distinctBy { it.start }
+    }
+
+    /** What is said of the value [text], written at [start], that stands in a script where [region] says, as [shown]; null where nothing is. */
+    private fun scriptMessage(
+        shown: String,
+        text: String,
+        start: Int,
+        region: Byte,
+        opts: Reading,
+        src: String,
+    ): String? {
+        if (WRITES_JSON.containsMatchIn(text)) {
+            if (region != Region.STRING && region != Region.TEMPLATE) return null
+            return "Take $shown out of the script's quotes, as in 'Hi ' + it. " +
+                "JSON brings quotes of its own, and a ' in the text ends the script's."
+        }
+        if (!outsideInCode(src, opts, text, start)) return null
+        if (opts.modules.officialSdk) {
+            return "Put $shown in a signal or a data-* attribute, and read it from there. $RUNS_SCRIPT $shown could be code."
+        }
+        return "Write $shown with JsonWriter.writeString, outside the script's own quotes, as in 'Hi ' + it. " +
+            "$RUNS_SCRIPT $shown could be code."
     }
 
     private fun checkScriptSite(

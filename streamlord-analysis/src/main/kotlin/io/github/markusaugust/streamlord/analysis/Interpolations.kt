@@ -41,7 +41,7 @@ internal val Interpolation.dollars: Int
 /** How a placeholder is named in a message, as it is written: `$name`, `${expr}` shortened, or an operand of `+` as the value it is. */
 internal fun valueShown(ip: Interpolation): String {
     if (ip.kind == InterpolationKind.SIMPLE) return "$".repeat(ip.dollars) + ip.text
-    if (ip.unread) return "a value joined with + that cannot be read as a whole"
+    if (ip.unread) return "the joined value"
     if (ip.kind == InterpolationKind.OPERAND) return "the value `${shortened(ip.text)}`"
     return "$".repeat(ip.dollars) + "{" + shortened(ip.text) + "}"
 }
@@ -469,7 +469,7 @@ internal fun joinedString(
             declarationOf(src, h.value, from)?.takeUnless { it.mutable }?.setTo?.takeIf { read.word(it.start) == "listOf" } ?: return null
         }
     val open = COLLECTION_CALL.matchAt(src, held?.start ?: from)?.range?.last ?: return null
-    val list = parseArgs(src, open) ?: return null
+    val list = parseArgs(src, open, fileFacts(src).code) { fileFacts(src).types } ?: return null
     if (held != null && src.substring(list.closeParen + 1, held.end).isNotBlank()) return null
     val values = list.args.map { uncommented(src, it) }
     if (list.trailingLambda || values.isEmpty()) return null
@@ -482,7 +482,7 @@ internal fun joinedString(
     if (src.getOrNull(dot) != '.' || read.word(name) != "joinToString") return null
     val paren = read.skip(name + "joinToString".length, false)
     if (src.getOrNull(paren) != '(') return null
-    val args = parseArgs(src, paren) ?: return null
+    val args = parseArgs(src, paren, fileFacts(src).code) { fileFacts(src).types } ?: return null
     if (args.trailingLambda || args.args.size > JOIN_PARAMETERS.size) return null
     val given = HashMap<String, KotlinString>()
     for ((k, a) in args.args.withIndex()) {
@@ -629,3 +629,47 @@ internal fun wholeCall(
     }
     return false
 }
+
+/**
+ * A literal formatted by Java's Formatter, `"<b>%s</b>".format(name)` or `String.format("<b>%s</b>", name)`: the literal, without a
+ * template, and each argument after it with where it starts in the text read.
+ */
+internal class Formatted(
+    val literal: KotlinString,
+    val args: List<Pair<String, Int>>,
+) {
+    /** The argument each `%s` writes as text, with where the specifier stands in [literal]'s text; `%<s` writes the one before. */
+    fun texts(): List<Pair<Int, Pair<String, Int>>> {
+        var next = 0
+        var last = -1
+        return JAVA_FORMAT_SPECIFIER
+            .findAll(literal.text)
+            .mapNotNull { m ->
+                val conversion = m.groupValues[3]
+                if (conversion == "%" || conversion == "n") return@mapNotNull null
+                last = if ('<' in m.groupValues[2]) last else m.groupValues[1].toIntOrNull()?.minus(1) ?: next++
+                if (conversion == "s" || conversion == "S") args.getOrNull(last)?.let { m.range.first to it } else null
+            }.toList()
+    }
+}
+
+/** [text] read as a [Formatted] literal, or null where it is no such call. */
+internal fun formatted(text: String): Formatted? {
+    val call = lastCall(text)?.takeIf { it.name == "format" && it.lambda == null && it.receiver != null } ?: return null
+    val open = text.length - 1 - call.args.length
+    if (text.getOrNull(open - 1) != '(' || text.substring(open, text.length - 1) != call.args) return null
+    var at = open
+    val args =
+        splitTop(call.args, ",").map { piece ->
+            val value = piece.trim() to at + piece.length - piece.trimStart().length
+            at += piece.length + 1
+            value
+        }
+    val static = call.receiver!!.trim() == "String"
+    val literal = stringLiteral(if (static) args.firstOrNull()?.first.orEmpty() else call.receiver.trim()) ?: return null
+    if (literal.interpolations.isNotEmpty()) return null
+    return Formatted(literal, if (static) args.drop(1) else args)
+}
+
+/** A specifier of Java's Formatter: its position where it names one, its flags, and its conversion. */
+private val JAVA_FORMAT_SPECIFIER = regex("""%(?:(\d+)\$)?([-#+ 0,(<]*)\d*(?:\.\d+)?([a-zA-Z%])""")

@@ -1,5 +1,11 @@
 [versions]
 kotlin = "2.4.21"
+# Kotlin's Analysis API, which answers what the code means; on Maven Central from 2.5.0.
+analysisApi = "2.5.0"
+maven = "3.9.16"
+mavenNext = "4.0.0-rc-7"
+# The standard library kotlin-analysis-api asks for; raise the two together.
+analysisApiStdlib = "2.3.21"
 # The oldest Kotlin a consumer may compile with: what Spring Boot 4.0 manages. The published
 # modules are built to its language and API level, and docs-samples compiles with it.
 kotlinFloor = "2.2.21"
@@ -14,7 +20,7 @@ coroutinesNewest = "1.11.0"
 # only to a release the floor's compiler reads; checkKotlinFloor says whether it does.
 serialization = "1.11.0"
 kotlinxHtml = "0.12.0"
-ktor = "3.6.1"
+ktor = "3.6.2"
 # The oldest Ktor the adapter promises to run on; testOldestKtor runs its tests against it.
 ktorOldest = "3.0.0"
 # The Netty testOldestKtor runs Ktor 3.0's Netty engine on. Ktor 3.0.0 brings 4.1.114.Final, which
@@ -41,6 +47,9 @@ buildToolsJsoup = "1.24.1"
 buildToolsFreemarker = "2.3.35"
 
 [libraries]
+# What a Maven plugin is compiled against; Maven brings its own.
+maven-core = { module = "org.apache.maven:maven-core", version.ref = "maven" }
+kotlin-analysis-api = { module = "org.jetbrains.kotlin:kotlin-analysis-api", version.ref = "analysisApi" }
 jetbrains-annotations = { module = "org.jetbrains:annotations", version = "26.1.0" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
@@ -110,5 +119,6 @@ graalvm-native = { id = "org.graalvm.buildtools.native", version = "0.11.5" }
 # The API reference, generated from the KDoc that is already in the source. Used for the
 # javadoc jar every published module carries, which was empty until now.
 dokka = { id = "org.jetbrains.dokka", version = "2.3.0" }
+gradle-plugin-publish = { id = "com.gradle.plugin-publish", version = "2.2.1" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

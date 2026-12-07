@@ -11,7 +11,7 @@ fun p57a(c: Boolean): String {
 
 @Language("HTML")
 fun p57b(c: Boolean, d: Boolean): String {
-    var z = "B07 a"
+    var z = "B07 a" // not followed: #436
     z = if (c) if (d) return "B08 <p>a</p>" else "B09 b" else "B10 c"
     z += if (c) return "B11 <p>a</p>" else "B12 d"
     return z

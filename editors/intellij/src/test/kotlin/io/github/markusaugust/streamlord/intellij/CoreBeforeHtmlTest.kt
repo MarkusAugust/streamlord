@@ -21,7 +21,7 @@ class CoreBeforeHtmlTest : BasePlatformTestCase() {
         val file = myFixture.configureByText("Card.kt", CARD)
         assertEquals(true, ProjectLibraries.known(file, StreamlordLibrary.CORE))
         val shown = myFixture.doHighlighting().single { it.inspectionToolId == "KotlinInterpolationInspection" }.description
-        assertTrue(shown, shown.contains("if it is markup you built, this is fine"))
+        assertTrue(shown, shown.contains("unless it is markup you built"))
         assertFalse(shown, shown.contains("Html") || shown.contains("Trusted"))
     }
 }
@@ -36,6 +36,6 @@ class CoreWithHtmlTest : StreamlordTestCase() {
     fun `test markup the author built is sent to Html, never to Trusted`() {
         myFixture.configureByText("Card.kt", CARD)
         val shown = myFixture.doHighlighting().single { it.inspectionToolId == "KotlinInterpolationInspection" }.description
-        assertTrue(shown, shown.contains("if it is markup you built, declare it Html.") && !shown.contains("Trusted"))
+        assertTrue(shown, shown.contains("or declare it Html if it is markup.") && !shown.contains("Trusted"))
     }
 }

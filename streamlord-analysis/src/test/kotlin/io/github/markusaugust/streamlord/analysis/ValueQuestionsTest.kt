@@ -32,7 +32,15 @@ class ValueQuestionsTest {
             )
             val answers =
                 asked.zip(wanted).associate { (q, w) ->
-                    (q.start to q.end) to ValueAnswer(w.string("type"), w.boolean("constant") == true)
+                    val at =
+                        w.string("declaredAt")?.let { line ->
+                            Regex(Regex.escape(line) + "$", RegexOption.MULTILINE)
+                                .findAll(src)
+                                .single()
+                                .range.first
+                        }
+                    (q.start to q.end) to
+                        ValueAnswer(w.string("type"), w.boolean("constant") == true, w.string("declaration"), at, w.string("language"))
                 }
             assertEquals(
                 wanted.map { "${it.string("text")}=${it.string("fact")}" },

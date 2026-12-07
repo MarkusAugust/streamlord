@@ -33,7 +33,7 @@ fun p07e(ok: Boolean): String {
 
 @Language("HTML")
 fun p07f(): String {
-    var s = "Initial"
+    var s = "Initial" // not followed: #436
     s = "Later <i>f</i>"
     return s
 }

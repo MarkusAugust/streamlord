@@ -85,7 +85,7 @@ fun p31s(c: Boolean, s: String): String = when (s) {
 
 @Language("HTML")
 fun p31t(c: Boolean, s: String): String {
-    var t = ""
+    var t = "" // not followed: #436
     t = if (c) s + "n55 <q>" else "n56 <r>"
     return t
 }

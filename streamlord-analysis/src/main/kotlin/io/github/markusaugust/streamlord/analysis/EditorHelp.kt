@@ -24,14 +24,31 @@ public data class Source(
     val modules: Modules = Modules.UNKNOWN,
     /** The `const val` names the workspace declares: a value the author wrote, silent wherever it lands. */
     val constants: Set<String> = emptySet(),
-    /** Whether the call named so, its name starting there, is somebody else's, as an editor that resolves calls can tell. */
-    val foreign: (name: String, nameStart: Int) -> Boolean = NOT_FOREIGN,
+    /**
+     * Whose the call named so is, its name starting there, as a host that resolves calls tells: true where it is somebody else's,
+     * false where it is Streamlord's, or the official SDK's judged as Streamlord's, and null where the host cannot say. Without a
+     * host the text alone decides.
+     */
+    val foreign: (name: String, nameStart: Int) -> Boolean? = NO_HOST,
     /** What the editor knows of a Kotlin value the analysis asks about, which only resolving tells: see [Analyzer.valueQuestions]. */
     val valueAnswer: ((start: Int, end: Int) -> ValueAnswer?)? = null,
     /** How the editor names its attribute prefix setting, where a message sends the reader to it. */
     val prefixSetting: String = PREFIX_SETTING,
     /** The engine that writes into the file before the browser reads it, where its rules are its own, as the editor knows it from the file's type. */
     val engine: TemplateEngine? = null,
+    /**
+     * Whether the literal that starts there is marked as HTML, by `@Language("HTML")` or `// language=HTML`, as a host that
+     * resolves the code says: false where it is marked as another language, or the host knows that what it is handed to has no
+     * mark. A literal starts at the first of its dollars, and each of a sum is asked of. Null where the host cannot say: then
+     * the text decides, as far as it tells.
+     */
+    val markedHtml: (literalStart: Int) -> Boolean? = NO_MARK_TOLD,
+    /**
+     * Whether a `@Suppress` that names [inspection] stands on what holds the offset [at], or on the file, as a host that reads
+     * Kotlin's tree says: false where none does. Null where the host cannot say: then the text decides, as far as it tells.
+     * Asked with the name of the inspection IntelliJ shows the issue that starts there with.
+     */
+    val suppressed: (at: Int, inspection: String) -> Boolean? = NO_SUPPRESSION_TOLD,
 )
 
 /**
@@ -47,26 +64,49 @@ public data class ValueAnswer(
      */
     public val type: String?,
     /**
-     * Whether what the value writes is fixed where it is written: the compiler folds it into a constant, or it is an
-     * entry of an enum, or the `name` of one.
+     * Whether what the value writes is the author's own word: the compiler folds it into a constant, it is a value of a Kotlin
+     * enum whose `toString` is Enum's own or the `name` of any, a final `val` that is no property of an instance, what
+     * `by lazy { }` gives, or a `var` of a function, given only literals that are no markup, whose templates are numbers,
+     * Booleans or such enums, or an element of a `listOf`, `setOf` or `mapOf` of such literals or of a part of one. A value
+     * cast unchecked from elsewhere may still hold other text.
      */
     public val constant: Boolean = false,
     /**
      * The declaration the value names, where the whole value is a name or a call and the editor finds what it means in
-     * another file: `fun badge(): String = "<b>new</b>"` with its annotations, after that file's `package` and `import`
+     * another file: `fun badge(): String = "<b>new</b>"`, after that file's `package` and `import`
      * lines, which say what its names mean, and in the head of the class that holds it, `open class Card { ... }`, which
      * says whether another may stand in for it; a property of a constructor in the class's brackets, `class Row(val label: String)`,
-     * without its default. Of a declaration that is compiled or not Kotlin the `package` line alone:
-     * a call that is not Streamlord's is no helper of its DSL. The analysis reads it only of a value whose type is a
-     * String or unknown. Null for any other value.
+     * without its default. Of a declaration that is compiled or not Kotlin the `package` line, which tells whether a call is
+     * Streamlord's. The analysis reads it only of a value whose type is a String or unknown. Null for any other value.
      */
     public val declaration: String? = null,
     /** Where the name of the declaration the value names is written, when that is a property or a function of the file being judged. */
     public val declaredAt: Int? = null,
+    /**
+     * The language that what gives the value is marked with by `org.intellij.lang.annotations.Language`, as the mark names it:
+     * `HTML` of `@Language("HTML") fun badge(): String`. What gives the value is the function called, an operator's among them,
+     * `get` of `cells[0]`, or the property, field, parameter or variable read, in parentheses or with `!!` after it too. Of a
+     * property a mark on itself, its field, getter or delegate counts, or on the constructor's parameter that declares it. One
+     * on its setter does not, and none does where what the property holds is called. Told whatever [type] is, and of a
+     * [constant] too; null without a mark. The analysis takes the mark from here, not from the text of [declaration], and from
+     * the file's text only where [type] is null. [Source.markedHtml] asks of a literal's mark.
+     */
+    public val language: String? = null,
+    /** Whether [type] is a Map, or a class that is one, and not null: `interpolate` writes it as a tag's attributes. */
+    public val map: Boolean = false,
 )
 
 /** No call is somebody else's: what a host that resolves nothing says. */
 internal val NOT_FOREIGN: (name: String, nameStart: Int) -> Boolean = { _, _ -> false }
+
+/** No host that resolves calls: [Source.foreign] of a source read by its text alone, told apart by being this very function. */
+internal val NO_HOST: (name: String, nameStart: Int) -> Boolean? = { _, _ -> null }
+
+/** No mark is told of: what a host that resolves nothing says. */
+internal val NO_MARK_TOLD: (literalStart: Int) -> Boolean? = { null }
+
+/** No `@Suppress` is told of: what a host that reads no tree says. */
+internal val NO_SUPPRESSION_TOLD: (at: Int, inspection: String) -> Boolean? = { _, _ -> null }
 
 /** What the rest of the workspace defines: signals, ids and classes, this file's among them or not. */
 public class Workspace(
@@ -569,6 +609,14 @@ private class Asked(
         val attributeNames: Boolean,
         val domEvents: Boolean,
     ) {
+        /** A double quote as the text at the caret writes one: a Kotlin literal that is not raw needs it escaped. */
+        private val quote: String by lazy(LazyThreadSafetyMode.NONE) {
+            if (kotlin && analyzer.lex(text).stringAt(offset)?.raw == false) "\\\"" else "\""
+        }
+
+        /** Whether a value is to be written after the name at the caret: none follows it yet. */
+        private val valueMissing: Boolean by lazy(LazyThreadSafetyMode.NONE) { !text.substring(offset).trimStart().startsWith("=") }
+
         /** In a tag named [tag]; with none, in the key of the attributes form, where no value follows the name and no tag is known. */
         fun at(
             typed: String,
@@ -585,7 +633,7 @@ private class Asked(
                     val snippet = Snip().text(name)
                     if (it.keyRequired) snippet.text(":").place("key")
                     // In the key of the attributes form the name stands alone: the value is Kotlin's.
-                    if (tag != null && it.valueKind != ValueKind.NONE) snippet.text("=\"").place().text("\"")
+                    if (tag != null && valueMissing && it.valueKind != ValueKind.NONE) snippet.text("=$quote").place().text(quote)
                     val written = snippet.done().takeIf { s -> tag != null || s.places.isNotEmpty() }
                     val detail = (if (it.pro) "Datastar Pro · " else "Datastar · ") + it.forms.firstOrNull().orEmpty()
                     val doc = attributeDoc(it, prefix, withKotlin = true)
@@ -655,7 +703,7 @@ private class Asked(
             typed: String,
             value: Boolean,
         ): Completions {
-            val opens = value && !text.substring(offset).trimStart().startsWith("=")
+            val opens = value && valueMissing
             val from = offset - typed.length
 
             fun event(
@@ -666,7 +714,7 @@ private class Asked(
             ): Completion {
                 // The browser lowercases the key, so webkitAnimationEnd is written as the key Datastar reads it back from.
                 val key = wireKey(name, KeyCase.KEBAB, null) ?: name
-                val snippet = if (opens) Snip().text("$key=\"").place().text("\"") else Snip().text(key)
+                val snippet = if (opens) Snip().text("$key=$quote").place().text(quote) else Snip().text(key)
                 return Completion(
                     name,
                     CompletionKind.EVENT,

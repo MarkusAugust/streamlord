@@ -1,8 +1,8 @@
 {
   "$comment": "Where a Kotlin value lands, what it is and how the literal is written, and what the editor gives for each: read by ValueMatrixTest.kt, which builds one source for every place, value and form. A place is its markup, with § where the value goes, and the word its message names it by. A value is the type its parameter declares, the fact the editor gives of it (kotlinFact where only an editor that resolves types has one; trusted is core's Trusted, which the text shows only where the value is declared one), what else the file imports or declares, and the sample core's interpolate is run with. A form is how the literal is written: what opens and closes it, how the value is written into it and how a message shows it, and whether its quotes are escaped. cells holds, by place and value, null where nothing is said, or the code and severity of the issue and its fixes in the order offered, {shown} standing for the value as shown; preferred is left out where no rule fixes it, and a form with rewriteNeverPreferred prefers no rewrite, fixes where no rule says what is offered, and forms holds what one form gets instead. The verdicts are core's: ValueMatrixTest.kt runs interpolate with each sample and fails a cell that offers a rewrite interpolate would refuse, or none where it escapes and keeps the value.",
   "places": [
-    {"name":"element text","markup":"<p>§</p>","lands":"HTML"},
-    {"name":"a quoted attribute","markup":"<p title=\"§\">x</p>","lands":"HTML"},
+    {"name":"element text","markup":"<p>§</p>","lands":"not escaped"},
+    {"name":"a quoted attribute","markup":"<p title=\"§\">x</p>","lands":"not escaped"},
     {"name":"href","markup":"<a href=\"§\">x</a>","lands":"href"},
     {"name":"the src of a script","markup":"<script src=\"§\"></script>","lands":"src"},
     {"name":"a Datastar expression","markup":"<p data-show=\"§\">x</p>","lands":"data-show"},
@@ -10,9 +10,9 @@
     {"name":"the body of a style","markup":"<style>§</style>","lands":"style"},
     {"name":"the body of a script","markup":"<script>§</script>","lands":"script"},
     {"name":"an event handler","markup":"<p onclick=\"§\">x</p>","lands":"onclick"},
-    {"name":"a tag name","markup":"<div><§ class=\"a\">x</div>","lands":"structure"},
-    {"name":"an attribute name","markup":"<p §=\"a\">x</p>","lands":"structure"},
-    {"name":"an unquoted value","markup":"<p title=§>x</p>","lands":"without quotes"}
+    {"name":"a tag name","markup":"<div><§ class=\"a\">x</div>","lands":"the tag itself"},
+    {"name":"an attribute name","markup":"<p §=\"a\">x</p>","lands":"the tag itself"},
+    {"name":"an unquoted value","markup":"<p title=§>x</p>","lands":"Without quotes"}
   ],
   "values": [
     {"name":"a String","type":"String","fact":"string","sample":"string"},

@@ -4,6 +4,7 @@ import com.intellij.codeInsight.template.TemplateActionContext
 import com.intellij.codeInsight.template.impl.TemplateManagerImpl
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.PathManager
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.projectRoots.JavaSdk
 import com.intellij.openapi.projectRoots.Sdk
@@ -132,6 +133,13 @@ object StreamlordJdkProject : LibrariesProject(*StreamlordProject.libraries.toTy
 
 /** A platform test in [StreamlordProject]. */
 abstract class StreamlordTestCase : BasePlatformTestCase() {
+    /** What [block] gives in a read action off the UI thread, where the platform runs highlighting, hover and spelling. */
+    protected fun <T> inBackground(block: () -> T): T =
+        ApplicationManager
+            .getApplication()
+            .executeOnPooledThread<T> { ReadAction.nonBlocking<T>(block).executeSynchronously() }
+            .get()
+
     override fun getProjectDescriptor(): LightProjectDescriptor = StreamlordProject
 }
 

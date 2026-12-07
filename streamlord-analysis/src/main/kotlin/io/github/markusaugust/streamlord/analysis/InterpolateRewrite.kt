@@ -146,10 +146,13 @@ internal fun coreNameUsable(
 ): Boolean {
     if (!sdk.core) return false
     val facts = fileFacts(src)
-    if (sdk.foreign !== NOT_FOREIGN &&
-        facts.coreCalls.getOrPut(name) { findCallSites(src, setOf(name)).map { it.nameStart } }.any { sdk.foreign(name, it) }
-    ) {
-        return false
+    if (sdk.hosted) {
+        // One on a receiver is that object's own, and leaves the name to core.
+        val calls =
+            facts.coreCalls.getOrPut(name) {
+                findCallSites(src, setOf(name)).map { it.nameStart }.filter { src.getOrNull(codeBefore(src, facts.code, it)) != '.' }
+            }
+        if (calls.any { sdk.foreign(name, it) }) return false
     }
     return !facts.shadowed.getOrPut(name) { shadowedInFile(src, facts.code, facts.types, name) }
 }
@@ -169,12 +172,13 @@ internal fun shadowsCore(
 
 /**
  * The names [src] imports names of core's domain under, each with the name it stands for:
- * `import io.github.markusaugust.streamlord.core.domain.Html as Page` gives `Page` to `Html`.
+ * `import io.github.markusaugust.streamlord.core.domain.Html as Page` gives `Page` to `Html`, one without `as` `Html` to itself.
  */
-internal fun coreAliases(src: String): Map<String, String> {
-    val facts = fileFacts(src)
-    return facts.aliases ?: aliasesIn(src, facts.code).also { facts.aliases = it }
-}
+internal fun coreAliases(src: String): Map<String, String> = coreAliasesOf(fileFacts(src).imports)
+
+/** Those of [imports], as [importsIn] reads them, that name one of core's domain, each with its name there. */
+internal fun coreAliasesOf(imports: Map<String, String>): Map<String, String> =
+    imports.filterValues { it.substringBeforeLast('.') == DOMAIN }.mapValues { it.value.substringAfterLast('.') }
 
 /**
  * Core's [name] and each alias the file imports it under that no function of the file is declared by, which a call may
@@ -242,29 +246,36 @@ internal fun placeholderCallSites(
     }
 }
 
-/** The aliases of [coreAliases], read from the imports in the [code] of [src]. */
-internal fun aliasesIn(
+/**
+ * Each name [src] imports one declaration by, read from the imports in its [code], with that declaration's name in full:
+ * `BigDecimal` and `Money` of `import java.math.BigDecimal` and `import java.math.BigDecimal as Money`. Not a star import's,
+ * over which a class of the file's own package wins.
+ */
+internal fun importsIn(
     src: String,
     code: BooleanArray,
 ): Map<String, String> =
-    HashMap<String, String>().also { out ->
-        for (t in importTargets(src, code)) {
-            val m = CORE_ALIAS.matchEntire(t) ?: continue
-            out[m.groupValues[2]] = m.groupValues[1]
+    importTargets(src, code)
+        .filterNot { it.endsWith("*") }
+        .associate { t ->
+            val parts = t.split(IMPORT_AS, limit = 2)
+            (parts.getOrNull(1) ?: t.substringAfterLast('.')).trim() to parts[0].trim()
         }
-    }
 
-private val CORE_ALIAS = regex("""${Regex.escape(DOMAIN)}\.([\p{L}_][\p{L}\p{Nd}_]*)\s+as\s+([\p{L}_][\p{L}\p{Nd}_]*)""")
+/** The `as` of an import's alias, with any whitespace around it. */
+private val IMPORT_AS = regex("""\s+as\s+""")
 
-/** [written], a type as a declaration writes it, with a bare alias of core's `Html` or `Trusted` written as the name it stands for: `Page?` as `Html?`. */
+/**
+ * [written], a type as a declaration writes it, with a bare name an import of it alone gives written in full: `BigDecimal` as
+ * `java.math.BigDecimal`, and `Page?` of an alias of core's `Html` as `io.github.markusaugust.streamlord.core.domain.Html?`.
+ */
 internal fun coreType(
     src: String,
     written: String,
 ): String {
     val t = unticked(written).trim()
     val bare = t.removeSuffix("?").trim()
-    val name = coreAliases(src)[bare]?.takeIf { it == "Html" || it == "Trusted" } ?: return t
-    return name + t.substring(bare.length)
+    return (fileFacts(src).imports[bare] ?: return t) + t.substring(bare.length)
 }
 
 /** [written] with its backticks dropped: `` `Page`? `` as `Page?`, the same name to Kotlin. */
@@ -327,15 +338,6 @@ internal fun setToCore(
     d: Declaration,
 ): Boolean = d.markup && (d.aliased || !shadowsCore(src, if (d.trusted) "Trusted" else "interpolate"))
 
-/** Whether [written], a type as a declaration writes it, is a bare `Html` or `Trusted` that means another type in [src]. */
-internal fun markupTypeShadowed(
-    src: String,
-    written: String,
-): Boolean {
-    val name = unticked(written).filterNot { it.isWhitespace() }.removeSuffix("?")
-    return (name == "Html" || name == "Trusted") && shadowsCore(src, name)
-}
-
 /**
  * What each import of [src] names, without its keyword, its backticks or a closing `;`. Read from [code] itself, not the
  * file's facts: the facts' own reading of the declarations asks for the aliases among them.
@@ -373,20 +375,11 @@ private fun shadowedInFile(
     name: String,
     stars: Boolean = true,
 ): Boolean {
-    val targets = importTargets(src, code)
-    if ("$DOMAIN.$name" in targets) return false
-    for (t in targets) {
-        val alias = t.substringAfter(" as ", "").trim()
-        if (alias.isNotEmpty()) {
-            if (alias == name) return true
-            continue
-        }
-        if (t.endsWith(".$name")) return true
-        if (stars && t.endsWith(".*") && t != "$DOMAIN.*" && !t.startsWith("io.github.markusaugust.streamlord.") &&
-            usedInCode(src, code, name)
-        ) {
-            return true
-        }
+    importsIn(src, code)[name]?.let { return it != "$DOMAIN.$name" }
+    if (stars && importTargets(src, code).any { it.endsWith(".*") && !it.startsWith("io.github.markusaugust.streamlord.") } &&
+        usedInCode(src, code, name)
+    ) {
+        return true
     }
     val declaration = regex("""\b(?:fun|class|object|interface|typealias)\s+(?:<[^>]*>\s*)?(`?)${Regex.escape(name)}\1(?![\p{L}\p{Nd}_])""")
     for (m in declaration.findAll(src)) {
@@ -458,9 +451,6 @@ internal val COLLECTION_TYPE =
             """LinkedHashSet|HashMap|LinkedHashMap|Sequence|(?:Int|Long|Short|Byte|Double|Float|Boolean|Char)?Array)\??""",
     )
 
-/** A cast at the end of a value, `v as List<*>`, and the type it names. */
-internal val CAST = regex("""\sas\??\s+([\p{L}_][\p{L}\p{Nd}_.]*)\s*(?:<.*>)?\??$""")
-
 /** Whether every value a placeholder can give is the result of a call, which may be markup the author built: `${badge(user)}`. */
 internal fun callResult(value: String): Boolean = templateValues(value).all { lastCall(it.text) != null }
 
@@ -500,12 +490,12 @@ internal fun collectionShown(
     depth < VALUE_DEPTH &&
         templateValues(value).all { v ->
             val t = v.text
-            val cast = CAST.find(t)
+            val cast = castOf(t)
             val sum = splitTop(t, "+")
             val call = lastCall(t)
             when {
                 cast != null -> {
-                    COLLECTION_TYPE.matchEntire(cast.groupValues[1]) != null
+                    COLLECTION_TYPE.matchEntire(cast.type.substringBefore('<').trim()) != null
                 }
 
                 sum.size > 1 -> {

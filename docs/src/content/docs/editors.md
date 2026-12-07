@@ -12,7 +12,10 @@ them as you type:
 button { dataOnClick("$count++") }
 ```
 
-The same check runs as a test, so CI catches what no editor saw.
+The same check runs in the build, so CI catches what no editor saw.
+
+Both work in a project with Datastar's official SDK for Kotlin too, without the rest of Streamlord. The
+advice is then to escape a value or to use kotlinx.html, since `interpolate` is not there.
 
 ## Install the plugin
 
@@ -99,17 +102,103 @@ The same check runs as a test, so CI catches what no editor saw.
 It works in Kotlin, HTML and template files of every common engine, from JTE and Thymeleaf to Twig,
 Razor and PHP, with the engine's tags left unchecked; in Razor, write Datastar's actions as
 `@@post(...)`. VS Code reads a Kotlin string as HTML when it opens with a tag or carries
-`@Language("HTML")` or `// language=HTML`. Each message links to its entry in [Editor
-messages](/messages/).
+`@Language("HTML")` or `// language=HTML`. IntelliJ also follows a mark written in another file.
+Each message links to its entry in [Editor messages](/messages/).
 
 ## Check the same in CI
 
-Add the analysis to your test dependencies:
+### With Gradle
+
+Apply the plugin to a Kotlin/JVM project. It needs Gradle 8.8 or newer, run by Java 17 or newer:
+
+```kotlin sample=none
+plugins {
+    id("io.github.markusaugust.streamlord") version "0.25.0"
+}
+```
+
+`./gradlew check` now checks the Kotlin code, pages and templates of the main source set, every folder in
+`src/main` among them. It fails on errors, such as the `$` trap, and on values written where escaping
+cannot make them safe, with one line for each:
+
+```text
+src/main/kotlin/Page.kt:12:40: error: Put the value in a data-* attribute and read it from there. ...
+```
+
+Code generated into the build folder is known and not judged. Among pages and templates, folders named `build`, `dist`, `out` or
+`target` are left out.
+
+It knows the type of every value, as IntelliJ does: a `String` from another file or a library is told
+of, and a number is not. The check runs in a process of its own, and nothing of it reaches your
+application's class paths, so a native image is built as before.
+
+Set `strict` to fail also on every value written into HTML without its `+`, and on a `String` from
+outside handed to `Trusted`:
+
+```kotlin sample=none
+streamlord {
+    strict = true
+}
+```
+
+Where a message is wrong for your Kotlin code, silence it as in IntelliJ, with `@Suppress` and the
+name of the inspection IntelliJ shows it under:
+
+```kotlin sample=none
+@Suppress("KotlinInterpolationInspection")
+fun banner(css: String) = "<style>$css</style>"
+```
+
+The build places every `@Suppress` where Kotlin's parser hangs it. VS Code and the check as a test
+read the text alone, so they honour one only where the text shows what it stands on:
+
+- `@file:Suppress` before the package, for the whole file,
+- an annotation that starts a declaration, a parameter or an enum entry,
+- one on its own line above a statement,
+- one before a single postfix expression on the same line, such as
+  `@Suppress("KotlinInterpolationInspection") send(html)`.
+
+They silence nothing for one after `=`, `val page = @Suppress(...) render(q)`, in a `when` branch, or
+before the body of a loop or a one-line `if`, `for (q in qs) @Suppress(...) send(q)`. Put it on the
+declaration or on a line of its own above the statement instead. `<!--suppress ... -->` in HTML works
+in IntelliJ alone.
+
+Every finding, those that fail nothing among them, is in `build/reports/streamlord/main.txt`. If the check
+runs out of memory in a large project, raise `maxHeapSize` in `streamlord { }`, which is `512m`. The program
+comes from your project's repositories, so one that lets only some groups through must let through
+`io.github.markusaugust.streamlord` and what it needs from Maven Central.
+
+### With Maven
+
+Add the check to the build of a Kotlin project. It needs Maven 3.9 or newer, run by Java 17 or newer:
+
+```xml
+<plugin>
+  <groupId>io.github.markusaugust.streamlord</groupId>
+  <artifactId>streamlord-check</artifactId>
+  <version>0.25.0</version>
+  <executions>
+    <execution>
+      <goals><goal>check</goal></goals>
+    </execution>
+  </executions>
+</plugin>
+```
+
+`mvn verify` now runs the same check as [the Gradle plugin](#with-gradle), by type and in a process of its
+own, after the code is compiled. `<strict>true</strict>` in the plugin's `<configuration>` sets the strict
+check, `<maxHeapSize>` the memory, and `-Dstreamlord.skip` leaves it out of one run. Every finding is in
+`target/streamlord/main.txt`. A resource folder is checked whole, whatever its `<excludes>` leave out.
+
+### As a test
+
+Without a plugin, the check runs as a test. It reads the text alone, so it knows no
+types from other files. Add the analysis to your test dependencies:
 
 ```kotlin sample=none
 dependencies {
     testImplementation(
-        "io.github.markusaugust.streamlord:streamlord-analysis:0.24.0",
+        "io.github.markusaugust.streamlord:streamlord-analysis:0.25.0",
     )
 }
 ```
@@ -123,9 +212,11 @@ fun `markup holds`() = Analyzer().checkProject()
 
 `checkProject` reads every Kotlin, HTML and template file under `src/main`, and fails with one line
 per mistake. It fails on errors, such as the `$` trap, and on values written where escaping cannot
-make them safe. Advice-only warnings and hints do not fail it.
+make them safe. Advice-only warnings and hints do not fail it. It leaves out hidden folders,
+`node_modules`, and folders named `build`, `dist`, `out` or `target`, which are read only where they
+are packages, below `src/main/kotlin` or `src/main/java`.
 
-### A stricter check
+#### A stricter check
 
 The strict check also fails on every value written into HTML without its `+`, and on a `String` from
 outside handed to `Trusted`:

@@ -119,6 +119,7 @@ internal fun Analyzer.expressionAtCaret(
     offset: Int,
     kotlin: Boolean,
     prefix: String,
+    marked: (literalStart: Int) -> Boolean? = NO_MARK_TOLD,
 ): ExpressionAtCaret? {
     if (offset !in 0..src.length) return null
     if (!kotlin) return expressionInMarkup(src, offset, prefix)
@@ -138,7 +139,7 @@ internal fun Analyzer.expressionAtCaret(
             after = s.text.substring(before.length),
         )
     }
-    htmlStringAt(src, offset)?.let { html ->
+    htmlStringAt(src, offset, marked)?.let { html ->
         if (offset <= html.contentStart || offset > html.contentEnd) return null
         return expressionInMarkup(html.text, decodedIndex(html, offset), prefix, templates = false, kotlinEscapes = !html.raw)
     }
@@ -195,13 +196,17 @@ private fun Analyzer.expressionInMarkup(
     )
 }
 
-/** The decoded index of a source offset in a Kotlin string: the last character that starts at or before it. */
+/**
+ * The decoded index of a source offset in a Kotlin string: the last character that starts at or before it, or the next where the offset
+ * is the end of a literal of a sum, whose next character stands in another.
+ */
 internal fun decodedIndex(
     s: KotlinString,
     offset: Int,
 ): Int {
     var i = 0
     while (i + 1 < s.map.size && s.map[i + 1] <= offset) i++
+    if (s.map[i] < offset && s.literals.any { it.contentEnd == offset }) i++
     return minOf(i, s.text.length)
 }
 

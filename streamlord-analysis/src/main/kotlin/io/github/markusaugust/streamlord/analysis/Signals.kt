@@ -1305,7 +1305,7 @@ internal fun Analyzer.signalNameStrings(source: Source): List<KotlinString> {
     if (!readsDsl(source)) return emptyList()
     val src = source.text
     return findCallSites(src, catalog.signalNameCalls, lex(src)).mapNotNull { site ->
-        val named = (site.name !in catalog.signalPairCalls || site.keyed) && !source.foreign(site.name, site.nameStart)
+        val named = (site.name !in catalog.signalPairCalls || site.keyed) && source.foreign(site.name, site.nameStart) != true
         site.positional
             .firstOrNull()
             ?.string

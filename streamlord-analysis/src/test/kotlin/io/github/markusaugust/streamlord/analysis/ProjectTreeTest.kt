@@ -66,6 +66,31 @@ class ProjectTreeTest {
     }
 
     @Test
+    fun `reads a package named as build output below a source folder, and no build output there`() {
+        val read =
+            listOf(
+                "app/src/main/kotlin/com/acme/adapter/out/A.kt",
+                "src/jvmMain/kotlin/build/B.kt",
+                "src/main/java/target/dist/C.kt",
+            )
+        // A module's own name may be kotlin; what it builds is still output, and so are a generated source folder and a hidden one.
+        val left =
+            listOf(
+                "kotlin/build/D.kt",
+                "build/generated/src/main/kotlin/out/E.kt",
+                "src/main/kotlin/.cache/F.kt",
+                "src/main/resources/static/dist/g.html",
+                "node_modules/x/src/main/java/H.kt",
+                "src/main/kotlin/com/acme/web/node_modules/y/I.kt",
+                "src/java/svc/target/classes/J.kt",
+                "src/kotlin/app/build/generated/ksp/K.kt",
+                "src/main/resources/kotlin/demo/build/l.html",
+            )
+        val files = (read + left).associateWith { if (it.endsWith(".kt")) swallowed else "<b data-text=\"1 +\"></b>" }
+        assertEquals(read.sorted(), found(*files.toList().toTypedArray()).map { it.first })
+    }
+
+    @Test
     fun `reads no file that is neither Kotlin nor markup`() {
         assertEquals(
             emptyList(),
@@ -193,7 +218,7 @@ class ProjectTreeTest {
     }
 
     @Test
-    fun `strict fails on a Trusted of a String from outside, which a plain check lets through, and a hint fails neither`() {
+    fun `strict fails on a Trusted of a String from outside, which a plain check lets through, and what a call gives says nothing`() {
         val domain = "io.github.markusaugust.streamlord.core.domain"
         val head = "import $domain.Trusted\nimport $domain.interpolate\n\n"
         write("Vouched.kt", head + "fun card(name: String) = interpolate { \"<p>\${+Trusted(name)}</p>\" }\n")
@@ -204,12 +229,7 @@ class ProjectTreeTest {
             listOf(Triple("Vouched.kt", IssueCode.TRUSTED_OUTSIDE_TEXT, Severity.WARNING)),
             all.failures(strict = true).map { Triple(it.name, it.issue.code, it.issue.severity) },
         )
-        assertTrue(
-            all.any {
-                it.name == "Rendered.kt" && it.issue.code == IssueCode.TRUSTED_OUTSIDE_TEXT &&
-                    it.issue.severity == Severity.HINT
-            },
-        )
+        assertEquals(emptyList(), all.filter { it.name == "Rendered.kt" })
     }
 
     @Test
@@ -227,5 +247,23 @@ class ProjectTreeTest {
         write("B.kt", "package p\r\n\r\n$swallowed")
         val found = project().failures().map { Triple(it.name, it.line, it.column) }
         assertEquals(listOf(Triple("A.kt", 1, 24), Triple("B.kt", 3, 24)), found)
+    }
+
+    @Test
+    fun `a host that resolves the code tells of each file by its path, and a file it knows nothing of is read as before`() {
+        val page = "fun f(q: Row) = \"\"\"<p>\${q.label}</p>\"\"\"\n"
+        val files = MemoryTree(mapOf("a/Page.kt" to page, "b/Page.kt" to page, "c/Page.kt" to page, "d.html" to "<p></p>"))
+        val asked = ArrayList<String>()
+        val found =
+            analyzer.analyzeProject(files) { path, source ->
+                asked += path
+                when (path) {
+                    "a/Page.kt" -> source.copy(valueAnswer = { _, _ -> ValueAnswer("kotlin.Int") })
+                    "b/Page.kt" -> source.copy(valueAnswer = { _, _ -> ValueAnswer("kotlin.String") })
+                    else -> source
+                }
+            }
+        assertEquals(listOf("b/Page.kt" to Severity.WARNING, "c/Page.kt" to Severity.HINT), found.map { it.path to it.issue.severity })
+        assertEquals(listOf("a/Page.kt", "b/Page.kt", "c/Page.kt"), asked)
     }
 }

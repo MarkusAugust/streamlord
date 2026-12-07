@@ -220,9 +220,12 @@ describe("signal index", () => {
   it("leaves out the folders analyzeProject leaves out, below the workspace folder only", async () => {
     const root = "/home/.wt/app";
     const kept = `${root}/src/Page.kt`;
-    const skipped = ["build", "node_modules", ".gradle", "dist", "out", "target", ".idea", "src/.cache", "src/target"].map((f) => `${root}/${f}/Page.kt`);
+    const inPackage = `${root}/app/src/main/kotlin/com/acme/adapter/out/Page.kt`;
+    const left = ["build", "node_modules", ".gradle", "dist", "out", "target", ".idea", "src/.cache", "src/target", "build/generated/src/main/kotlin/out", "src/java/svc/target"];
+    const skipped = left.map((f) => `${root}/${f}/Page.kt`);
     const page = (name: string) => `fun page() = """<div data-signals:${name}="1"></div>"""`;
     files.set(kept, encode(page("kept")));
+    files.set(inPackage, encode(page("packaged")));
     for (const p of skipped) files.set(p, encode(page("skipped")));
     const listeners: Record<string, (u: unknown) => void> = {};
     const on = (name: string) => (l: (u: unknown) => void) => {
@@ -230,26 +233,29 @@ describe("signal index", () => {
       return { dispose: () => {} };
     };
     const { createFileSystemWatcher, findFiles } = workspace;
-    const excludes: unknown[] = [];
+    const globs: unknown[] = [];
+    const includes: string[] = [];
     (workspace as Record<string, unknown>).createFileSystemWatcher = () => ({ onDidChange: on("change"), onDidCreate: on("create"), onDidDelete: on("delete"), dispose: () => {} });
-    workspace.findFiles = async (_include?: unknown, exclude?: unknown) => {
-      excludes.push(exclude);
-      return [kept, ...skipped].map((p) => Uri.file(p));
+    workspace.findFiles = async (include?: unknown, exclude?: unknown) => {
+      globs.push(exclude);
+      includes.push(String(include));
+      return [...(String(include).includes("src") ? [inPackage] : [kept]), ...skipped].map((p) => Uri.file(p));
     };
     workspace.workspaceFolders = [{ uri: Uri.file(root) }];
     try {
       const index = new SignalIndex(new Set());
       await index.rebuild();
-      assert.deepEqual([...index.allDefinitions()], ["kept"]);
+      assert.deepEqual([...index.allDefinitions()].sort(), ["kept", "packaged"]);
       const glob = "**/{build,node_modules,.gradle,dist,out,target,.*}/**";
-      assert.deepEqual(excludes, [glob, glob, glob]);
+      assert.match(includes[2] ?? "", /^\*\*\/src\/\*\/\{kotlin,java\}\/\*\*\/\{build,dist,out,target\}\/\*\*\/\*\.\{kt,html,/);
+      assert.deepEqual(globs, [glob, glob, "**/{node_modules,.*}/**", glob]);
       for (const p of skipped) {
         listeners.create?.(Uri.file(p));
         listeners.change?.(Uri.file(p));
         index.update(doc(p, "kotlin", page("opened")));
       }
       await settle();
-      assert.deepEqual([...index.allDefinitions()], ["kept"]);
+      assert.deepEqual([...index.allDefinitions()].sort(), ["kept", "packaged"]);
     } finally {
       workspace.createFileSystemWatcher = createFileSystemWatcher;
       workspace.findFiles = findFiles;

@@ -32,7 +32,7 @@ fun p62c(c: Boolean, d: Boolean): String {
 
 @Language("HTML")
 fun p62d(c: Boolean): String {
-    var z = "G13 a"
+    var z = "G13 a" // not followed: #436
     z =
         if (c)
             return "G14 <p>a</p>"

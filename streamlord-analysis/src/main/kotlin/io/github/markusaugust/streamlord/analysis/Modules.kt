@@ -9,6 +9,12 @@ import io.github.markusaugust.streamlord.core.client.regex
  * text can prove: a parent pom, a published catalog or a platform names it out of sight.
  */
 
+/** Whether [src] imports Datastar's official SDK for Kotlin. */
+internal fun importsOfficialSdk(src: String): Boolean = OFFICIAL_SDK_IMPORT.containsMatchIn(src.removePrefix("\uFEFF"))
+
+/** Whether [src] imports anything of Streamlord's. */
+internal fun importsStreamlord(src: String): Boolean = STREAMLORD_IMPORT.containsMatchIn(src.removePrefix("\uFEFF"))
+
 private val OFFICIAL_SDK_IMPORT = regex("""^[ \t]*import[ \t]+dev\.datastar\.kotlin\.sdk\b""", RegexOption.MULTILINE)
 private val STREAMLORD_IMPORT = regex("""^[ \t]*import[ \t]+io\.github\.markusaugust\.streamlord\.""", RegexOption.MULTILINE)
 private val IMPORT_OR_PACKAGE = regex("import|package")
@@ -25,10 +31,15 @@ public class Modules private constructor(
     internal val htmlDsl: Boolean?,
     internal val coreHtml: Boolean,
     internal val fromImports: Boolean,
+    internal val officialSdk: Boolean = false,
 ) {
     public companion object {
         public val UNKNOWN: Modules = Modules(null, null, true, false)
         public val FROM_IMPORTS: Modules = Modules(null, null, true, true)
+
+        /** Datastar's official SDK and nothing of Streamlord, as the imports of the whole project say: see [ProjectIndex.withoutStreamlord]. */
+        public val OFFICIAL_SDK: Modules = Modules(false, false, true, false, officialSdk = true)
+
         private val KNOWN = List(8) { Modules(it and 4 != 0, it and 2 != 0, it and 1 != 0, false) }
 
         /** Whether the module has streamlord-core, streamlord-html, and a core with `Html`, which came in 0.16.0. */
@@ -46,8 +57,18 @@ internal class FileModules(
     /** Null where nothing says. Without core there is no streamlord-html either. */
     val htmlDsl: Boolean?,
     val coreHtml: Boolean,
-    /** Whether a call found by its name is somebody else's, as [Source.foreign] says. */
+    /** Whether a call found by its name is somebody else's, as [Source.foreign] says: never, where no host reads the file. */
     val foreign: (name: String, nameStart: Int) -> Boolean,
+    /** Whether a literal is marked as HTML, as [Source.markedHtml] says. */
+    val markedHtml: (literalStart: Int) -> Boolean?,
+    /** Whether a `patchElements` or an `executeScript` here that is nobody else's is the official SDK's, as the project's imports say or the file's own. */
+    val officialSdk: Boolean = false,
+    /** Whether a host resolved the call found by its name to Streamlord's, as [Source.foreign] says. */
+    val streamlord: (name: String, nameStart: Int) -> Boolean = NONE_RESOLVED,
+    /** Whether a host that resolves calls reads the file, where the text alone would decide whose a call is. */
+    val hosted: Boolean = false,
+    /** Whether a host with types answers the values, as [Reading.typed] says: the text's own readings then stand in for none. */
+    val typed: Boolean = false,
 ) {
     /** Whether the file may call the DSL: so it may unless something says it cannot. */
     val dsl: Boolean get() = htmlDsl != false
@@ -61,7 +82,7 @@ internal class FileModules(
         }
 
     companion object {
-        val DEFAULT = FileModules(true, null, true, NOT_FOREIGN)
+        val DEFAULT = FileModules(true, null, true, NOT_FOREIGN, NO_MARK_TOLD)
     }
 }
 
@@ -77,14 +98,15 @@ internal fun settle(
 ): FileModules {
     val m = source.modules
     val text = source.text
+    val officialAlone = source.language == SourceLanguage.KOTLIN && importsOfficialSdk(text) && !importsStreamlord(text)
     val core =
         when {
             m.core != null -> {
                 m.core
             }
 
-            m.fromImports && source.language == SourceLanguage.KOTLIN -> {
-                !(OFFICIAL_SDK_IMPORT.containsMatchIn(text) && !STREAMLORD_IMPORT.containsMatchIn(text))
+            m.fromImports -> {
+                !officialAlone
             }
 
             else -> {
@@ -98,10 +120,27 @@ internal fun settle(
             m.fromImports && source.language == SourceLanguage.KOTLIN -> importsDsl(text, lex)
             else -> null
         }
-    return FileModules(core, htmlDsl, m.coreHtml, source.foreign)
+    val whose = source.foreign
+    val foreign: (String, Int) -> Boolean = { name, at -> whose(name, at) == true }
+    val streamlord: (String, Int) -> Boolean = { name, at -> whose(name, at) == false }
+    val officialSdk = m.officialSdk || officialAlone
+    return FileModules(
+        core,
+        htmlDsl,
+        m.coreHtml,
+        foreign,
+        source.markedHtml,
+        officialSdk,
+        streamlord,
+        hosted = whose !== NO_HOST,
+        typed = source.valueAnswer != null,
+    )
 }
 
 internal fun Analyzer.settle(source: Source): FileModules = settle(source, ::lex)
+
+/** No call resolved to Streamlord's: what a source read by its text alone has. */
+private val NONE_RESOLVED: (name: String, nameStart: Int) -> Boolean = { _, _ -> false }
 
 /**
  * The calls of a Kotlin file that are somebody else's and define no signal there: where the file
@@ -130,7 +169,7 @@ internal fun Analyzer.htmlStringAt(
     src: String,
     offset: Int,
     modules: FileModules,
-): KotlinString? = htmlStringAt(src, offset)?.takeIf { modules.core || isHtmlString(src, it) }
+): KotlinString? = htmlStringAt(src, offset, modules.markedHtml)?.takeIf { modules.core || isHtmlString(src, it, modules.markedHtml) }
 
 /**
  * The markup of the `+` chain whose literals [offset] stands in, read as one string, when it opens
@@ -176,7 +215,7 @@ internal fun Analyzer.expressionAtCaret(
     prefix: String,
     modules: FileModules,
 ): ExpressionAtCaret? {
-    val expression = expressionAtCaret(src, offset, kotlin = true, prefix = prefix) ?: return null
+    val expression = expressionAtCaret(src, offset, kotlin = true, prefix = prefix, marked = modules.markedHtml) ?: return null
     if (inAttributesIndex(src, offset) || htmlStringAt(src, offset, modules) != null) return expression
     if (!modules.dsl) return null
     val call = callAround(src, offset, catalog.expressionCallSites.keys)

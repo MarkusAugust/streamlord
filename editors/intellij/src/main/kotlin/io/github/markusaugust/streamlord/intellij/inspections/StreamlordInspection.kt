@@ -13,13 +13,15 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
 import com.intellij.profile.codeInspection.InspectionProjectProfileManager
 import com.intellij.psi.PsiDocumentManager
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import io.github.markusaugust.streamlord.analysis.Fix
 import io.github.markusaugust.streamlord.analysis.Issue
-import io.github.markusaugust.streamlord.analysis.IssueCode
 import io.github.markusaugust.streamlord.analysis.Severity
 import io.github.markusaugust.streamlord.analysis.SourceLanguage
+import io.github.markusaugust.streamlord.analysis.Topic
 import io.github.markusaugust.streamlord.analysis.projectSignalIssues
+import io.github.markusaugust.streamlord.analysis.topicOf
 import io.github.markusaugust.streamlord.intellij.analysis.StreamlordAnalysis
 import io.github.markusaugust.streamlord.intellij.index.SignalIndex
 import org.jetbrains.kotlin.psi.KtFile
@@ -65,9 +67,10 @@ abstract class StreamlordInspection internal constructor(
                     } else {
                         issues.filter { it !== issue && it.severity != Severity.ERROR && it.start < length && range.contains(range(it)) }
                     }
+                val on = elementOf(file, range)
                 manager.createProblemDescriptor(
-                    file,
-                    range,
+                    on,
+                    range.shiftLeft(on.textRange.startOffset),
                     described(issue) + covered.joinToString("") { " Also: ${described(it)}" },
                     type,
                     isOnTheFly,
@@ -75,6 +78,17 @@ abstract class StreamlordInspection internal constructor(
                 )
             }.toTypedArray()
     }
+
+    /**
+     * The smallest element that holds [range]: the platform looks for a `@Suppress` or a comment outwards from it. Of [file]'s
+     * own tree, since a template has one of its engine's beside its HTML.
+     */
+    private fun elementOf(
+        file: PsiFile,
+        range: TextRange,
+    ): PsiElement =
+        generateSequence(file.viewProvider.findElementAt(range.startOffset, file.language)) { it.parent.takeIf { _ -> it !is PsiFile } }
+            .firstOrNull { it.textRange.contains(range) } ?: file
 
     /**
      * The level the user has given this inspection in the profile, beside the one plugin.xml declares, or null when it is
@@ -236,87 +250,3 @@ class DatastarKeyCaseInspection : StreamlordInspection(Topic.KEY_CASE)
 
 /** The markup of a patch: complete elements, ids, selectors and modes, scripts, and the arguments core refuses as it runs. */
 class StreamlordMarkupInspection : StreamlordInspection(Topic.MARKUP)
-
-/** The six inspections, as the settings list them: each code of the analysis belongs to one. */
-internal enum class Topic { INTERPOLATION, EXPRESSION, ATTRIBUTE, UNKNOWN_SIGNAL, KEY_CASE, MARKUP }
-
-/** The inspection that shows [code]. Without an `else`, so a code the analysis gains stops the build until it is placed. */
-internal fun topicOf(code: IssueCode): Topic =
-    when (code) {
-        IssueCode.KOTLIN_INTERPOLATION,
-        IssueCode.UNESCAPED_INTERPOLATION,
-        IssueCode.UNSAFE_INTERPOLATION,
-        IssueCode.INTERPOLATE_TEMPLATE,
-        IssueCode.INTERPOLATE_PLACEHOLDERS,
-        IssueCode.TRUSTED_OUTSIDE_TEXT,
-        -> Topic.INTERPOLATION
-
-        IssueCode.EXPRESSION_SYNTAX,
-        IssueCode.EMPTY_EXPRESSION,
-        IssueCode.ONE_VALUE,
-        IssueCode.UNKNOWN_ACTION,
-        IssueCode.ACTION_SPACE,
-        IssueCode.PRO_ACTION,
-        IssueCode.SIGNAL_KEBAB,
-        IssueCode.LITERAL_REWRITTEN,
-        IssueCode.SIGNAL_NOT_READ,
-        IssueCode.STATEMENT_SPLIT,
-        IssueCode.SCOPE_NAME,
-        IssueCode.UNKNOWN_OPTION,
-        IssueCode.OPTION_VALUE,
-        IssueCode.ACTION_ARITY,
-        IssueCode.ACTION_ARGUMENT,
-        IssueCode.FETCH_EVENT_TYPE,
-        -> Topic.EXPRESSION
-
-        IssueCode.UNKNOWN_ATTRIBUTE,
-        IssueCode.UNKNOWN_MODIFIER,
-        IssueCode.MODIFIER_ARGS,
-        IssueCode.MISSING_KEY,
-        IssueCode.UNEXPECTED_KEY,
-        IssueCode.WRONG_ELEMENT,
-        IssueCode.SIGNAL_NAME_EXPECTED,
-        IssueCode.UNEXPECTED_VALUE,
-        IssueCode.MISSING_VALUE,
-        IssueCode.KEY_AND_VALUE,
-        IssueCode.MISSING_KEY_OR_VALUE,
-        IssueCode.PRO_ATTRIBUTE,
-        IssueCode.PREFIX_MISMATCH,
-        IssueCode.INDICATOR_WITHOUT_ACTION,
-        IssueCode.INDICATOR_ORDER,
-        IssueCode.INDICATOR_SHARED,
-        IssueCode.INDICATOR_INVALID_FORM,
-        IssueCode.SHOW_WITH_HIDDEN,
-        IssueCode.REPEATED_ATTRIBUTE,
-        IssueCode.SIGNAL_NAME,
-        IssueCode.COMPUTED_VALUE,
-        IssueCode.FILTER_PATTERN,
-        IssueCode.SIGNAL_NULL,
-        IssueCode.MISSING_NONCE,
-        IssueCode.INVALID_NONCE,
-        IssueCode.UNNEEDED_UNSAFE_EVAL,
-        -> Topic.ATTRIBUTE
-
-        IssueCode.UNKNOWN_SIGNAL,
-        IssueCode.SIGNAL_NEVER_DECLARED,
-        -> Topic.UNKNOWN_SIGNAL
-
-        IssueCode.KEY_CASE,
-        IssueCode.KEY_CASE_WIRE,
-        IssueCode.SIGNAL_NAME_HYPHEN,
-        IssueCode.ATTRIBUTE_NAME_CASE,
-        IssueCode.KEY_REFUSED,
-        -> Topic.KEY_CASE
-
-        IssueCode.MISSING_ID,
-        IssueCode.MODE_NEEDS_SELECTOR,
-        IssueCode.SELECTOR_WITHOUT_TRANSITION,
-        IssueCode.UNCLOSED,
-        IssueCode.STRAY_CLOSE,
-        IssueCode.TOP_LEVEL_TEXT,
-        IssueCode.BLANK_SELECTOR,
-        IssueCode.SELECTOR_NEWLINE,
-        IssueCode.SCRIPT_CLOSE,
-        IssueCode.EVENT_REFUSED,
-        -> Topic.MARKUP
-    }

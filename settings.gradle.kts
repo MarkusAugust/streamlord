@@ -1,4 +1,6 @@
 pluginManagement {
+    // The Gradle plugin, which the demo applies as any project does.
+    includeBuild("gradle-plugin")
     repositories {
         gradlePluginPortal()
         mavenCentral()
@@ -16,9 +18,12 @@ rootProject.name = "streamlord"
 include(
     "demo",
     "docs-samples",
+    "build-plugin-tests",
     "rewrite-probes",
     "streamlord-core",
     "streamlord-analysis",
+    "streamlord-semantics",
+    "streamlord-check",
     "streamlord-html",
     "streamlord-html-pro",
     "streamlord-json-kotlinx",

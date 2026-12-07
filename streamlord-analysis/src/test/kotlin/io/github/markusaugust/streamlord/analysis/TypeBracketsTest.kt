@@ -24,6 +24,14 @@ class TypeBracketsTest {
     }
 
     @Test
+    fun `this, null, a boolean, super and a safe call stand in no type, so a comparison before them opens none`() {
+        for (value in listOf("this", "null", "true", "false", "super", "y?.z", "y ?: z")) {
+            assertEquals(emptyList(), pairs("fun f(a: Int, b: Int, c: Int) = g(a<$value, b>(c))"), value)
+        }
+        assertEquals(listOf("<String?, Int>"), pairs("val m: Map<String?, Int> = l"))
+    }
+
+    @Test
     fun `a type parameter may be reified, and a property's type parameters bounded`() {
         assertEquals(listOf("<reified T>"), pairs("inline fun <reified T> f() = 1"))
         assertEquals(listOf("<T : Any>"), pairs("val <T : Any> T.x get() = 1"))

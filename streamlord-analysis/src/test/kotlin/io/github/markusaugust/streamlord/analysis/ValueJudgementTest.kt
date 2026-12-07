@@ -264,8 +264,6 @@ class ValueJudgementTest {
         }
         assertEquals(listOf(Severity.WARNING), shown(null))
         assertEquals(emptyList(), shown("fun badge(): String = \"<b>new</b>\""))
-        assertEquals(emptyList(), shown("@Language(\"HTML\") fun badge(): String = load()"))
-        assertEquals(emptyList(), shown("@Language(\"HTML\")\nval badge: String = load()"))
         assertEquals(emptyList(), shown("private val badge = \"<b>new</b>\""))
         assertEquals(emptyList(), shown("fun badge(): String {\n    if (open) return \"<b>a</b>\"\n    return \"<i>b</i>\"\n}"))
         assertEquals(emptyList(), shown("fun <T> List<T>.badge() = \"<p>\" + this + \"</p>\""))
@@ -278,9 +276,9 @@ class ValueJudgementTest {
     fun `a message that advises interpolate without offering the rewrite says why`() {
         val src = "fun card(title: String) = \"<h2>\${title.escaped()}</h2>\""
         val issue = analyzer.analyzeKotlin(src).single()
-        assertTrue("mark it with + in interpolate { }" in issue.message, issue.message)
+        assertTrue("with + in interpolate { }" in issue.message, issue.message)
         assertEquals(emptyList(), issue.fixes.filter { it.title.startsWith("Mark the values with +") })
-        assertTrue("is not offered here" in issue.message, issue.message)
+        assertTrue("No quick fix" in issue.message, issue.message)
     }
 
     @Test
@@ -290,8 +288,6 @@ class ValueJudgementTest {
             listOf(
                 "n.dec()",
                 "n.inc()",
-                "xs.size",
-                "s.length",
                 "xs.count()",
                 "xs.count { it.isEmpty() }",
                 "x * 7 % 13",
@@ -312,8 +308,9 @@ class ValueJudgementTest {
             assertTrue(titles.any { it.startsWith("Mark the values with +") }, "$value: $titles")
             assertTrue(titles.none { it.endsWith(" as markup") }, "$value: $titles")
         }
-        // A comparison or a test is a Boolean whatever it compares, and arithmetic of numbers the text shows is a number.
-        for (value in listOf("a == b", "a < b", "s in xs", "n * 7 % 13", "a - b", "n.toInt() / 2")) {
+        // A comparison or a test is a Boolean whatever it compares, arithmetic of numbers the text shows is a number, and so is the
+        // size of a collection or a String the file declares.
+        for (value in listOf("a == b", "a < b", "s in xs", "n * 7 % 13", "a - b", "n.toInt() / 2", "xs.size", "s.length")) {
             assertEquals(emptyList(), analyzer.analyzeKotlin("fun f($declared) = \"<td>\${$value}</td>\""), value)
         }
         // A generic call is no comparison, and a call of the author's may still give markup.
@@ -408,6 +405,48 @@ class ValueJudgementTest {
                         it.code == IssueCode.UNSAFE_INTERPOLATION
                 } >
                     0,
+            )
+        }
+    }
+
+    @Test
+    fun `Trusted of what a call gives is the author's word, and of a text from outside is warned about`() {
+        val text = { s: Int, e: Int -> ValueAnswer("kotlin.String") }
+        for (answer in listOf(null, text)) {
+            val told = { argument: String ->
+                val src =
+                    "import io.github.markusaugust.streamlord.core.domain.*\n" +
+                        "fun f(a: Attributes, name: String, maybe: String?, b: Boolean, rows: Rows): Any {\n    val held = a.toHtml()\n" +
+                        "    val named: String = a.toHtml()\n    val mixed = a.toHtml() + name\n" +
+                        "    return rows.map { interpolate { \"<p>\${+Trusted($argument)}</p>\" } }\n}"
+                analyzer
+                    .analyzeKotlin(Source(src, SourceLanguage.KOTLIN, valueAnswer = answer))
+                    .filter { it.code == IssueCode.TRUSTED_OUTSIDE_TEXT }
+                    .map { it.severity }
+            }
+            val calls =
+                listOf("a.toHtml()", "Lt.table().toHtml()", "render(name)", "\" \" + a.toHtml()", "held", "named") +
+                    listOf("if (b) a.toHtml() else \"\"", "a?.toHtml() ?: \"\"", "a.toHtml().trim()", "name.markdownToHtml()")
+            for (call in calls) assertEquals(emptyList(), told(call), call)
+            val outside =
+                listOf("name", "name.trim()", "a.toHtml() + name", "\"%s %s\".format(a.toHtml(), name)", "mixed") +
+                    listOf("if (b) a.toHtml() else name", "maybe ?: a.toHtml()", "name.substringBefore(\",\")", "name.reversed()") +
+                    listOf("maybe?.trim()", "maybe?.trim().orEmpty()", "maybe?.trim()!!")
+            for (text in outside) assertEquals(listOf(Severity.WARNING), told(text), text)
+        }
+        // An element of what the source does not show is a hint, on either side of what a call gives.
+        for (hinted in listOf("it", "it + a.toHtml()", "a.toHtml() + it", "\"%s%s\".format(a.toHtml(), it)")) {
+            val src =
+                "import io.github.markusaugust.streamlord.core.domain.*\n" +
+                    "fun f(a: Attributes, rows: Rows) = rows.map { interpolate { \"<p>\${+Trusted($hinted)}</p>\" } }"
+            assertEquals(
+                listOf(Severity.HINT),
+                analyzer
+                    .analyzeKotlin(src)
+                    .filter {
+                        it.code == IssueCode.TRUSTED_OUTSIDE_TEXT
+                    }.map { it.severity },
+                hinted,
             )
         }
     }

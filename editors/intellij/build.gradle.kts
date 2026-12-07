@@ -26,6 +26,8 @@ dependencies {
         bundledPlugin("com.intellij.modules.json")
         // The spellchecker, which ships inside Grazie; optional at run time (streamlord-spellchecker.xml).
         bundledPlugin("tanvd.grazi")
+        // For the tests alone: a template file it gives an HTML tree beside its own.
+        testBundledPlugin("com.intellij.velocity")
         testFramework(TestFrameworkType.Platform)
     }
 
@@ -61,6 +63,9 @@ kotlin {
         optIn.add("io.github.markusaugust.streamlord.core.InternalStreamlordApi")
     }
 }
+
+// The answers of Kotlin's Analysis API the analysis asks for: streamlord-semantics' source, compiled here against the IDE's.
+kotlin.sourceSets["main"].kotlin.srcDir("../../streamlord-semantics/src/main/kotlin")
 
 intellijPlatform {
     pluginConfiguration {

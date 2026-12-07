@@ -2,7 +2,7 @@ import org.intellij.lang.annotations.Language
 
 @Language("HTML")
 fun p35a(c: Boolean): String {
-    var out = "b01 <p>start</p>"
+    var out = "b01 <p>start</p>" // not followed: #436
     if (c) out = "b02 <p>c</p>"
     return out
 }
@@ -95,7 +95,7 @@ fun p35l(c: Boolean): String {
 
 @Language("HTML")
 fun p35m(c: Boolean): String {
-    var a = "b21 first"
+    var a = "b21 first" // not followed: #436
     a = "b22 <p>second</p>"
     return a
 }

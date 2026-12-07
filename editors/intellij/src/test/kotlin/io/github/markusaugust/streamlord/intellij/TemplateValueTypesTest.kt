@@ -5,8 +5,6 @@ import com.intellij.codeInsight.daemon.HighlightDisplayKey
 import com.intellij.codeInsight.intention.HighPriorityAction
 import com.intellij.codeInspection.ex.QuickFixWrapper
 import com.intellij.lang.annotation.HighlightSeverity
-import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.profile.codeInspection.InspectionProjectProfileManager
@@ -47,6 +45,9 @@ class TemplateValueTypesTest : StreamlordTestCase() {
             ("\${applicant.email}" to "unescaped-interpolation") to "warning",
             ("applicant.name" to "unescaped-interpolation") to "warning",
             ("\${buttonAttributes()}" to "unsafe-interpolation") to "warning",
+            // A String the text cannot type, a hint there, in a Datastar attribute and unmarked in interpolate.
+            ("\$error" to "unsafe-interpolation") to "warning",
+            ("\${applicant.name}" to "interpolate-template") to "warning",
         )
 
     override fun setUp() {
@@ -285,7 +286,7 @@ class TemplateValueTypesTest : StreamlordTestCase() {
                 "import values.v\nfun page() = \"<p>\${v()}</p>\"",
             ) as KtFile
         val analysis = StreamlordAnalysis.getInstance(project)
-        val number = background { analysis.kotlinIssues(file) }.flatMap { it.issues }
+        val number = inBackground { analysis.kotlinIssues(file) }.flatMap { it.issues }
         assertEquals(emptyList<IssueCode>(), number.map { it.code })
         val values = myFixture.findFileInTempDir("Values.kt")
         WriteCommandAction.runWriteCommandAction(project) {
@@ -293,7 +294,7 @@ class TemplateValueTypesTest : StreamlordTestCase() {
             document.setText("package values\nfun v(): String = \"\"")
             PsiDocumentManager.getInstance(project).commitDocument(document)
         }
-        val string = background { analysis.kotlinIssues(file) }.flatMap { it.issues }
+        val string = inBackground { analysis.kotlinIssues(file) }.flatMap { it.issues }
         assertEquals(listOf(IssueCode.UNESCAPED_INTERPOLATION), string.map { it.code })
     }
 
@@ -315,16 +316,9 @@ class TemplateValueTypesTest : StreamlordTestCase() {
 
     private fun <T> measure(block: () -> T): Pair<Long, T> {
         val start = System.nanoTime()
-        val value = background(block)
+        val value = inBackground(block)
         return (System.nanoTime() - start) / 1_000_000 to value
     }
-
-    /** In a read action off the EDT, where the Analysis API is allowed, as the highlighting runs it. */
-    private fun <T> background(block: () -> T): T =
-        ApplicationManager
-            .getApplication()
-            .executeOnPooledThread<T> { ReadAction.nonBlocking<T>(block).executeSynchronously() }
-            .get()
 
     private fun severity(s: HighlightSeverity): String =
         when (s) {

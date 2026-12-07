@@ -1,13 +1,13 @@
 package io.github.markusaugust.streamlord.intellij
 
 import com.intellij.lang.annotation.HighlightSeverity
-import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.ReadAction
-import com.intellij.openapi.util.TextRange
+import com.intellij.openapi.command.WriteCommandAction
 import io.github.markusaugust.streamlord.analysis.SourceLanguage
+import io.github.markusaugust.streamlord.analysis.ValueQuestion
 import io.github.markusaugust.streamlord.core.json.JsonArray
 import io.github.markusaugust.streamlord.core.json.JsonParser
 import io.github.markusaugust.streamlord.intellij.analysis.StreamlordAnalysis
+import io.github.markusaugust.streamlord.intellij.analysis.ValueAnswers
 import io.github.markusaugust.streamlord.intellij.inspections.KotlinInterpolationInspection
 import org.jetbrains.kotlin.psi.KtFile
 import java.io.File
@@ -45,29 +45,41 @@ class SharedValueCasesTest : StreamlordTestCase() {
                     .map { "${it.text} ${severity(it.severity)}" }
             val wanted = (case["issues"] as JsonArray).strings()
             if (shown != wanted) failed += "${case.string("name")}: expected $wanted but was $shown"
-            // Each value by what the types answered, in the order the analysis asks: a wrong type is told from a range that met nothing.
-            val asked = analysis.analyzer.valueQuestions(analysis.source(file.text, SourceLanguage.KOTLIN, file))
-            val answers = background { analysis.valueAnswers(file) }
+            // Each value by what the types answered, round by round as the analysis asks: a wrong type is told from a range that met nothing.
+            val source = analysis.source(file.text, SourceLanguage.KOTLIN, file)
+            val asked = ArrayList<ValueQuestion>()
+            val answers =
+                inBackground {
+                    analysis.analyzer.answered(source) {
+                        asked += it
+                        ValueAnswers.of(file, it)
+                    }
+                }
+            if (answers != inBackground { analysis.valueAnswers(file) }) failed += "${case.string("name")}: the editor keeps other answers"
             val given =
                 asked.map {
-                    val answer = answers[TextRange(it.start, it.end)]
-                    listOf(file.text.substring(it.start, it.end), answer?.type, answer?.constant == true)
+                    val answer = answers[it.start to it.end]
+                    val at = answer?.declaredAt?.let { d -> file.text.substring(d).substringBefore('\n') }
+                    val text = file.text.substring(it.start, it.end)
+                    listOf(text, answer?.type, answer?.constant == true, answer?.declaration, at, answer?.language)
                 }
             val answered =
                 (case["questions"] as JsonArray).objects().map {
-                    listOf(it.string("text"), it.string("type"), it.boolean("constant") == true)
+                    listOf(
+                        it.string("text"),
+                        it.string("type"),
+                        it.boolean("constant") == true,
+                        it.string("declaration"),
+                        it.string("declaredAt"),
+                        it.string("language"),
+                    )
                 }
             if (given != answered) failed += "${case.string("name")}: expected the answers $answered but they were $given"
+            // Each case is a file by itself: two of them declare a class of the same name.
+            WriteCommandAction.runWriteCommandAction(project) { file.delete() }
         }
         assertTrue(failed.joinToString("\n"), failed.isEmpty())
     }
-
-    /** In a read action off the UI thread, where the Kotlin plugin answers. */
-    private fun <T> background(block: () -> T): T =
-        ApplicationManager
-            .getApplication()
-            .executeOnPooledThread<T> { ReadAction.nonBlocking<T>(block).executeSynchronously() }
-            .get()
 
     private fun severity(s: HighlightSeverity): String =
         when (s) {

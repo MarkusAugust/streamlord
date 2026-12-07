@@ -107,7 +107,7 @@ fun p24o(): String {
 fun p24take(a: String, b: String) = a + b
 
 fun p24p(c: Boolean): String {
-    var s = "" // missed: #347
+    var s = "" // not followed: #436
     // language=HTML
     s = "M2 <p>"
     s = "M3 not"

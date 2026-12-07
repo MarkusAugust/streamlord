@@ -196,6 +196,34 @@ private fun nullableValues(file: File): String {
         } + ")\n"
 }
 
+/**
+ * Each call of call-resolution.json as a file of its own package, since each declares a top-level `show`, with the function
+ * of another package that `import other.show` names, and the list of the calls with what the table says and what `run()` gives.
+ */
+private fun callResolution(
+    file: File,
+    out: File,
+) {
+    val rows = JsonParser.parseObject(file.readText()).array("calls")!!.objects()
+    val calls = File(out, "calls").apply { mkdirs() }
+    File(calls, "Other.kt").writeText("package $PACKAGE.calls.other\n\nfun show(h: String) = \"imported\"\n")
+    // Shapes users write that the compiler warns of, which it must still compile.
+    val suppressed = listOf("UNUSED_PARAMETER", "DEPRECATION", "FINAL_UPPER_BOUND", "unused", "ktlint")
+    rows.forEachIndexed { k, row ->
+        val source = row.string("source")!!.replace("import other.show", "import $PACKAGE.calls.other.show")
+        File(calls, "C$k.kt").writeText(
+            "@file:Suppress(${suppressed.joinToString(", ") { literal(it) }})\n\npackage $PACKAGE.calls.c$k\n\n" +
+                "import org.intellij.lang.annotations.Language\n" + source,
+        )
+    }
+    File(out, "CallResolution.kt").writeText(
+        "package $PACKAGE\n\nval CALL_RESOLUTION: List<CallRow> = listOf(\n" +
+            rows.withIndex().joinToString("") { (k, row) ->
+                "    CallRow(${literal(row.string("source")!!)}, ${literal(row.string("calls")!!)}, $PACKAGE.calls.c$k.run()),\n"
+            } + ")\n",
+    )
+}
+
 fun main(args: Array<String>) {
     val cases = File(args[0])
     val out = File(args[1], PACKAGE.replace('.', '/'))
@@ -211,6 +239,7 @@ fun main(args: Array<String>) {
         File(out, "Probes$k.kt").writeText(text)
     }
     File(out, "NullableValues.kt").writeText(nullableValues(File(cases, "nullable-values.json")))
+    callResolution(File(cases, "call-resolution.json"), out)
     File(out, "All.kt").writeText(
         "package $PACKAGE\n\nval PROBES: List<Probe> = listOf(\n" + all.indices.joinToString("") { "    P$it.probe,\n" } + ")\n",
     )

@@ -55,7 +55,7 @@ fun p61f(c: Boolean): String {
 
 @Language("HTML")
 fun p61g(c: Boolean): String {
-    var a = "F23 a"
+    var a = "F23 a" // not followed: #436
     val b = a.also { if (c) return "F24 <p>a</p>" }
     a = b
     return a

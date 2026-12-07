@@ -2,6 +2,8 @@ package io.github.markusaugust.streamlord.analysis
 
 import io.github.markusaugust.streamlord.fixtures.assertGrowsLinearly
 import kotlin.test.Test
+import kotlin.test.assertNotSame
+import kotlin.test.assertSame
 
 /**
  * Each of these went through every literal, `Trusted` or call of the file for each site. They run on
@@ -59,5 +61,36 @@ class KotlinFileScanJvmTest {
             96,
             functions(64) { "fun f$it(x: String) = interpolate { \"<p>\${interpolate(\"<i>%s</i>\", Trusted(\"<b>\${+x}</b>\"))}</p>\" }" },
         )
+    }
+
+    @Test
+    fun `a file past the lexing kept between questions is not lexed again for each call when the whole of it is checked`() {
+        val keepsNothing = Analyzer().apply { lexCacheCap = 0 }
+        assertGrowsLinearly(
+            "functions with a marked Trusted handed to a placeholder call in a block each, none of their lexing kept",
+            96,
+            functions(64) { "fun f$it(x: String) = interpolate { \"<p>\${interpolate(\"<i>%s</i>\", Trusted(\"<b>\${+x}</b>\"))}</p>\" }" },
+        ) { keepsNothing.analyzeKotlin(it) }
+    }
+
+    @Test
+    fun `a file past the lexing kept between questions is not lexed again for each of its Datastar strings`() {
+        val keepsNothing = Analyzer().apply { lexCacheCap = 0 }
+        assertGrowsLinearly(
+            "functions with a placeholder call each, none of their lexing kept",
+            400,
+            withInterpolate { n -> (0 until n).joinToString("\n") { "fun f$it(x: String) = interpolate(\"%s items\", x)" } },
+        ) { keepsNothing.datastarStrings(Source(it, SourceLanguage.KOTLIN)) }
+    }
+
+    @Test
+    fun `a file past the lexing kept between questions is not kept once its reading is done`() {
+        val keepsLittle = Analyzer().apply { lexCacheCap = 16 }
+        val src = "fun f(x: String) = interpolate { \"<p>\${+x}</p>\" }\n"
+        keepsLittle.analyzeKotlin(src)
+        assertNotSame(keepsLittle.lex(src), keepsLittle.lex(src))
+        val keepsAll = Analyzer()
+        keepsAll.analyzeKotlin(src)
+        assertSame(keepsAll.lex(src), keepsAll.lex(src))
     }
 }

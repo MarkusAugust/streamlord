@@ -2,6 +2,7 @@
   "$comment": "What a value's fact alone says of it where a Kotlin template writes it into markup, before the text around it is read: SAFE, nothing to say; ESCAPE, characters that need escaping (in a URL, the text before it decides the rest); UNSAFE, escaping does not help; DIGITS, an unsigned number, whose digits are safe but which interpolate refuses there. Digits, true, false or null cannot end a script, a style or an event handler, and true or false is no CSS that does harm. A fact of null is a value of unknown type. Read by ValueVerdictTest.kt.",
   "cases": [
     {"name":"a constant the author wrote","fact":"constant","verdicts":{"TEXT":"SAFE","ATTRIBUTE":"SAFE","URL":"SAFE","STYLE":"SAFE","DATASTAR":"SAFE","CODE":"SAFE","STRUCTURE":"SAFE"}},
+    {"name":"a date, a time or a duration of java.time","fact":"fixed_form","verdicts":{"TEXT":"SAFE","ATTRIBUTE":"SAFE","URL":"SAFE","STYLE":"UNSAFE","DATASTAR":"UNSAFE","CODE":"UNSAFE","STRUCTURE":"UNSAFE"}},
     {"name":"a number","fact":"number","verdicts":{"TEXT":"SAFE","ATTRIBUTE":"SAFE","URL":"SAFE","STYLE":"SAFE","DATASTAR":"SAFE","CODE":"SAFE","STRUCTURE":"UNSAFE"}},
     {"name":"a boolean","fact":"boolean","verdicts":{"TEXT":"SAFE","ATTRIBUTE":"SAFE","URL":"SAFE","STYLE":"SAFE","DATASTAR":"SAFE","CODE":"SAFE","STRUCTURE":"UNSAFE"}},
     {"name":"a kotlin.Number, open to classes whose text may be anything","fact":"open-number","verdicts":{"TEXT":"SAFE","ATTRIBUTE":"SAFE","URL":"SAFE","STYLE":"SAFE","DATASTAR":"SAFE","CODE":"UNSAFE","STRUCTURE":"UNSAFE"}},

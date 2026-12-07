@@ -47,14 +47,17 @@ public data class CallSite(
     public fun selectString(
         arg: Int?,
         named: String?,
-    ): KotlinString? {
-        if (named != null) {
-            val byName = this.named(named)
-            if (byName != null) return byName.string
-        }
+    ): KotlinString? = selectArg(arg, named) { it.string != null }?.string
+
+    /** The argument a call-site spec points at: by its name, at its place, or the last of those [last] takes. */
+    internal fun selectArg(
+        arg: Int?,
+        named: String?,
+        last: (Arg) -> Boolean = { true },
+    ): Arg? {
+        if (named != null) this.named(named)?.let { return it }
         val positional = positional
-        if (arg == null) return positional.lastOrNull { it.string != null }?.string
-        return positional.getOrNull(arg)?.string
+        return if (arg == null) positional.lastOrNull(last) else positional.getOrNull(arg)
     }
 }
 
@@ -230,6 +233,7 @@ public fun findCallSites(
 ): List<CallSite> {
     val sites = ArrayList<CallSite>()
     val mask = lex.mask
+    val types by lazy(LazyThreadSafetyMode.NONE) { typeBrackets(src, mask, lex.comments) }
     var i = 0
     while (i < src.length) {
         val c = src[i]
@@ -250,7 +254,7 @@ public fun findCallSites(
             i = j
             continue
         }
-        val parsed = parseArgs(src, k)
+        val parsed = parseArgs(src, k, mask) { types }
         if (parsed == null) {
             i = j
             continue
@@ -267,9 +271,78 @@ internal class ParsedArgs(
     val trailingLambda: Boolean,
 )
 
+/** Whether what follows the `>` at [close] makes the brackets a call's type arguments: a call, a reference, a member or a lambda. */
+private fun typeArgumentsFollowed(
+    src: String,
+    close: Int,
+): Boolean {
+    val after = skipTrivia(src, close + 1, src.length)
+    val next = src.getOrNull(after)
+    return next == '(' || next == '{' || next == '.' || src.startsWith("::", after) || src.startsWith("?.", after)
+}
+
+/**
+ * Whether the name that ends just before [at] is a type after `as`, `as?`, `is` or `!is`, where Kotlin reads only a type: the
+ * keyword is code, as [code] says, and comments and annotations may stand between it and the type.
+ */
+private fun afterTypeWord(
+    src: String,
+    at: Int,
+    code: BooleanArray,
+): Boolean {
+    var k = at - 1
+    while (k >= 0 && (isWordPart(src[k]) || src[k] == '.')) k--
+    while (true) {
+        while (k >= 0 && (src[k].isWhitespace() || !code.getOrElse(k) { true })) k--
+        // An annotation before the type, `@Ann` or `@Ann(...)`, is passed over to the word before it.
+        if (src.getOrNull(k) == ')') {
+            val open = src.lastIndexOf('(', k)
+            val name = open - 1
+            if (open > 0 && isWordPart(src.getOrNull(name)) && annotationNameStart(src, name) >= 0) {
+                k = annotationNameStart(src, name) - 1
+                continue
+            }
+        }
+        if (isWordPart(src.getOrNull(k))) {
+            val start = wordStart(src, k)
+            if (src.getOrNull(start - 1) == '@') {
+                k = start - 2
+                continue
+            }
+        }
+        break
+    }
+    if (src.getOrNull(k) == '?') k--
+    if (k < 1 || isWordPart(src.getOrNull(k - 2)) || !code.getOrElse(k) { true }) return false
+    val word = src.substring(k - 1, k + 1)
+    return word == "as" || word == "is"
+}
+
+/** Where the word that ends at [end] starts. */
+private fun wordStart(
+    src: String,
+    end: Int,
+): Int {
+    var k = end
+    while (k > 0 && isWordPart(src[k - 1])) k--
+    return k
+}
+
+/** Where the `@` of an annotation whose name ends at [end] stands, or -1 where that name is no annotation's. */
+private fun annotationNameStart(
+    src: String,
+    end: Int,
+): Int {
+    val start = wordStart(src, end)
+    return if (src.getOrNull(start - 1) == '@') start - 1 else -1
+}
+
 internal fun parseArgs(
     src: String,
     openParen: Int,
+    // Where the source is code, and each type's brackets as typeBrackets reads them: asked for only where a `<` follows a name.
+    code: BooleanArray,
+    types: () -> IntArray,
 ): ParsedArgs? {
     val args = ArrayList<Arg>()
     var depth = 0
@@ -302,6 +375,15 @@ internal fun parseArgs(
             val close = src.indexOf("*/", i + 2)
             i = if (close < 0) src.length else close + 2
             continue
+        }
+        // `mapOf<String, Int>()` and `any as Map<String, Int>`: a comma between type arguments separates no arguments. A `>` that
+        // closes type arguments of a call is followed by the call; after `as` or `is` only a type can stand.
+        if (c == '<' && isWordPart(src.getOrNull(i - 1))) {
+            val close = types()[i]
+            if (close > i && (afterTypeWord(src, i, code) || typeArgumentsFollowed(src, close))) {
+                i = close + 1
+                continue
+            }
         }
         when {
             c == '(' || c == '[' || c == '{' -> {
@@ -433,15 +515,18 @@ internal const val HTML_LANGUAGE =
  * reaches it as the Kotlin plugin reads one ([FileFacts.languageMarks]): `@Language("HTML")` on what it is the value of
  * or a `// language=HTML` comment before what it stands in. A literal handed straight to a parameter of the file's own
  * function that carries the mark is HTML too, and so is one that is markup by where it stands, in the block of
- * `interpolate` or handed to `Trusted`. No literal of an annotation's arguments is.
+ * `interpolate` or handed to `Trusted`. No literal of an annotation's arguments is. Of a literal the host tells a mark of,
+ * [marked] ([Source.markedHtml]), its answer comes before what the text tells of marks, but for the first value of a var
+ * given another one ([FileFacts.givenAgain]), which no mark reaches by where the var goes.
  */
 public fun isHtmlString(
     src: String,
     s: KotlinString,
+    marked: (literalStart: Int) -> Boolean? = { null },
 ): Boolean {
     val facts = fileFacts(src)
     // An annotation's arguments say something of the code: no literal of them is markup.
     if (facts.inAnnotation(s.start)) return false
-    return textOpensWithTag(markupView(src, s)) || s.start in facts.htmlArguments || s.start in facts.markupLiterals ||
-        s.start in facts.languageMarks
+    return textOpensWithTag(markupView(src, s)) || s.start in facts.markupLiterals ||
+        (marked(s.start).takeUnless { s.start in facts.givenAgain } ?: (s.start in facts.htmlArguments || s.start in facts.languageMarks))
 }

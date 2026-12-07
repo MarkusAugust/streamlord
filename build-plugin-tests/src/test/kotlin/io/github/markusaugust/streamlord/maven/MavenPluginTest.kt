@@ -1,0 +1,236 @@
+package io.github.markusaugust.streamlord.maven
+
+import java.io.File
+import kotlin.io.path.createTempDirectory
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+
+/** The check's jar as the Maven plugin it is, in a Spring Boot project: what Maven says and how it ends. */
+class MavenPluginTest {
+    private val project = createTempDirectory("maven-plugin").toFile().canonicalFile
+
+    private val page = "package page\n\nfun page(q: String) = \"<p>${'$'}q</p>\"\n"
+    private val wrong = "package page\n\nfun wrong() = \"<b data-text='1 +'></b>\"\n"
+
+    private class Ran(
+        val exit: Int,
+        val output: String,
+    )
+
+    private fun write(
+        path: String,
+        text: String,
+    ) = project.resolve(path).apply { parentFile.mkdirs() }.writeText(text)
+
+    private fun pom(
+        configuration: String = "",
+        kotlin: String = "",
+        more: String = "",
+        build: String = "<sourceDirectory>src/main/kotlin</sourceDirectory>",
+    ) = write(
+        "pom.xml",
+        """
+        <project xmlns="http://maven.apache.org/POM/4.0.0">
+          <modelVersion>4.0.0</modelVersion>
+          <parent>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-parent</artifactId>
+            <version>3.5.9</version>
+            <relativePath/>
+          </parent>
+          <groupId>shop</groupId>
+          <artifactId>shop</artifactId>
+          <version>1</version>
+          <properties>
+            <java.version>17</java.version>
+            <kotlin.version>${System.getProperty("kotlin.old")}</kotlin.version>
+          </properties>
+          <repositories><repository><id>tested</id><url>${File(System.getProperty("repository")).toURI()}</url></repository></repositories>
+          <pluginRepositories>
+            <pluginRepository><id>tested</id><url>${File(System.getProperty("repository")).toURI()}</url></pluginRepository>
+          </pluginRepositories>
+          <dependencies>
+            <dependency>
+              <groupId>org.jetbrains.kotlin</groupId><artifactId>kotlin-stdlib</artifactId>
+            </dependency>
+            <dependency>
+              <groupId>io.github.markusaugust.streamlord</groupId><artifactId>streamlord-core</artifactId>
+              <version>${System.getProperty("own.version")}</version>
+            </dependency>
+          </dependencies>
+          <build>
+            $build
+            <plugins>
+              <plugin>
+                <groupId>org.jetbrains.kotlin</groupId><artifactId>kotlin-maven-plugin</artifactId>
+                <executions>
+                  <execution><id>compile</id><phase>process-sources</phase><goals><goal>compile</goal></goals>$kotlin</execution>
+                </executions>
+              </plugin>
+              <plugin>
+                <groupId>io.github.markusaugust.streamlord</groupId><artifactId>streamlord-check</artifactId>
+                <version>${System.getProperty("own.version")}</version>
+                <configuration>$configuration</configuration>
+                <executions><execution><goals><goal>check</goal></goals></execution></executions>
+              </plugin>
+              $more
+            </plugins>
+          </build>
+        </project>
+        """.trimIndent(),
+    )
+
+    private val mavens = System.getProperty("mavens").split(File.pathSeparator)
+
+    private fun maven(
+        vararg arguments: String,
+        home: String = mavens.first(),
+    ): Ran {
+        val script = File(home, "bin/mvn").apply { setExecutable(true) }
+        val command =
+            listOf(
+                script.path,
+                "-B",
+                "-e",
+                "-s",
+                project.resolve("settings.xml").path,
+                "-Dmaven.repo.local=${System.getProperty("maven.repository")}",
+                "-Dstyle.color=never",
+            )
+        // Not the settings of whoever runs the tests.
+        write("settings.xml", "<settings/>")
+        val process =
+            ProcessBuilder(command + arguments)
+                .directory(project)
+                .redirectErrorStream(true)
+                .apply { environment()["JAVA_HOME"] = System.getProperty("java.home") }
+                .start()
+        val output = process.inputReader().readText()
+        return Ran(process.waitFor(), output)
+    }
+
+    @AfterTest
+    fun clean() {
+        project.deleteRecursively()
+    }
+
+    @Test
+    fun `verify fails with what is found, by file and line, in Maven 3 and 4`() {
+        pom()
+        write("src/main/kotlin/page/Page.kt", wrong)
+        for (home in mavens) {
+            val failed = maven("verify", home = home)
+            assertEquals(1, failed.exit, failed.output)
+            assertContains(failed.output, Regex("""(?m)^\[ERROR] src/main/kotlin/page/Page\.kt:3:\d+: error: .*\[expression-syntax]$"""))
+            assertContains(failed.output, "Streamlord found mistakes in the markup.")
+        }
+    }
+
+    @Test
+    fun `a value is judged by its type, and only strict fails on one without its mark`() {
+        write("src/main/kotlin/page/Page.kt", page)
+        write("src/main/kotlin/shop/Rows.kt", "package shop\n\nfun size() = 3\n")
+        write("src/main/kotlin/page/Size.kt", "package page\n\nimport shop.size\n\nfun rows() = \"<p>${'$'}{size()}</p>\"\n")
+        pom()
+        val ran = maven("verify")
+        assertEquals(0, ran.exit, ran.output)
+        val report = project.resolve("target/streamlord/main.txt").readLines()
+        assertEquals(listOf("src/main/kotlin/page/Page.kt:3"), report.map { it.substringBeforeLast(": warning").substringBeforeLast(':') })
+        pom("<strict>true</strict>")
+        assertContains(maven("verify").output, "[unescaped-interpolation]")
+        assertEquals(0, maven("verify", "-Dstreamlord.skip=true").exit)
+    }
+
+    @Test
+    fun `pages and templates below the main folder are checked, and so is a folder Kotlin alone is told of`() {
+        write("src/main/kotlin/page/Page.kt", page)
+        for ((path, text) in mapOf("src/main/jte/page.html" to "<b data-text='1 +'></b>\n", "code/page/Wrong.kt" to wrong)) {
+            pom(
+                kotlin = "<configuration><sourceDirs><d>src/main/kotlin</d><d>code</d></sourceDirs></configuration>",
+            )
+            project.resolve("code").mkdirs()
+            write(path, text)
+            assertContains(maven("verify").output, "[ERROR] $path:")
+            project.resolve(path).delete()
+        }
+    }
+
+    @Test
+    fun `code that was not compiled is no clean code`() {
+        write("src/main/kotlin/page/Page.kt", page)
+        pom("<strict>true</strict>")
+        assertContains(maven("streamlord:check").output, "has not been compiled")
+        // Kotlin's plugin looks in src/main/java alone where nothing else is said.
+        pom(build = "")
+        val ran = maven("verify")
+        assertEquals(1, ran.exit, ran.output)
+        assertContains(ran.output, "has not been compiled")
+    }
+
+    @Test
+    fun `what is generated is known, its signals too, and not judged`() {
+        val helper =
+            "<plugin><groupId>org.codehaus.mojo</groupId><artifactId>build-helper-maven-plugin</artifactId><executions><execution>" +
+                "<phase>initialize</phase><goals><goal>add-source</goal></goals>" +
+                "<configuration><sources><source>target/generated-sources/made</source></sources></configuration></execution></executions></plugin>"
+        val made = "package page\n\nfun rows() = \"x\"\n\nfun made() = \"<b data-signals='{shopCount: 1}' data-text='1 +'></b>\"\n"
+        val both = "<configuration><sourceDirs><d>src/main/kotlin</d><d>target/generated-sources/made</d></sourceDirs></configuration>"
+        write("target/generated-sources/made/page/Made.kt", made)
+        write("src/main/kotlin/page/Page.kt", "package page\n\nfun page() = \"<b>${'$'}{rows()}</b>\"\n")
+        write("src/main/resources/page.html", "<b data-signals='{own: 1}' data-text='${'$'}shopCount + ${'$'}own'></b>\n")
+        pom("<strict>true</strict>", kotlin = both, more = helper)
+        val ran = maven("verify")
+        assertContains(ran.output, "[unescaped-interpolation]")
+        assertContains(ran.output, "1 finding")
+        assertEquals(1, project.resolve("target/streamlord/main.txt").readLines().size)
+    }
+
+    @Test
+    fun `a licence from the module's own folder leaves its tests and its other folders out`() {
+        write("LICENSE", "MIT\n")
+        write("docs/page.html", "<b data-text='1 +'></b>\n")
+        write("src/main/kotlin/page/Page.kt", page)
+        pom(
+            build =
+                "<sourceDirectory>src/main/kotlin</sourceDirectory><resources><resource><directory>${'$'}{project.basedir}</directory>" +
+                    "<includes><include>LICENSE</include></includes></resource></resources>",
+        )
+        val ran = maven("verify")
+        assertEquals(0, ran.exit, ran.output)
+        assertEquals(1, project.resolve("target/streamlord/main.txt").readLines().size)
+    }
+
+    @Test
+    fun `nothing of the check is in the application`() {
+        val boot =
+            "<plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId>" +
+                "<configuration><mainClass>page.PageKt</mainClass></configuration></plugin>"
+        write("src/main/kotlin/page/Page.kt", page + "\nfun main() = println(page(\"x\"))\n")
+        pom(more = boot)
+        val ran = maven("verify")
+        assertEquals(0, ran.exit, ran.output)
+        val jars =
+            java.util.zip.ZipFile(project.resolve("target/shop-1.jar")).use { jar ->
+                jar
+                    .entries()
+                    .toList()
+                    .map { it.name }
+                    .filter { it.startsWith("BOOT-INF/lib/") && it.endsWith(".jar") }
+            }
+        assertContains(jars, "BOOT-INF/lib/streamlord-core-${System.getProperty("own.version")}.jar")
+        assertEquals(emptyList(), jars.filter { "analysis" in it || "streamlord-check" in it || "caffeine" in it })
+    }
+
+    @Test
+    fun `a check that could not run is no finding, and neither is a Java that did not start`() {
+        write("src/main/kotlin/page/Page.kt", page)
+        for (heap in listOf("16m", "512 mb")) {
+            pom("<maxHeapSize>$heap</maxHeapSize>")
+            val ran = maven("verify")
+            assertEquals(1, ran.exit)
+            assertContains(ran.output, "Streamlord could not check all of the code.", message = heap)
+        }
+    }
+}

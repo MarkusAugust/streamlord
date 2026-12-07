@@ -2,6 +2,33 @@
 
 All notable changes to the Streamlord extension are recorded here.
 
+## 0.20.0
+
+- Streamlord 0.25.0's analysis: far fewer messages on code that is right, and new ones on scripts
+  you send.
+
+**Quieter**
+
+- A value is what the file shows: `t.id` of `class T(val id: Long)`, the size of a list, your own
+  words and numbers, `val id = "row-${row.id}"`, and `kind.name` of an enum the file declares.
+- A value of a type the file does not show, `ticket.id`, is a hint, not a warning.
+- A call of the file's own function declared to give Html is Html, a cast gives its type to an
+  argument of `interpolate`, and a number marked `@Language("HTML")` is no markup.
+- A component library's attributes, `<button ${button.toHtml()}>`, get no message.
+- `@Suppress("KotlinInterpolationInspection")` silences a message where the text shows what it
+  stands on: a declaration, a parameter, a statement on the lines below it, or `@file:Suppress`.
+
+**New messages**
+
+- Text from outside in a script you send, `executeScript("say('$name')")`, or formatted into one
+  with `%s`, is an `unsafe-interpolation` warning.
+- A Kotlin file in a package named `out`, `build`, `dist` or `target` is checked.
+
+**Messages and completion**
+
+- Messages say first what to do, then why, and are a third shorter.
+- Completing an attribute in HTML in a Kotlin string writes its quotes as the string needs them.
+
 ## 0.19.0
 
 - Streamlord 0.24.0's analysis: seven new warnings, two with a fix, the new refusals of

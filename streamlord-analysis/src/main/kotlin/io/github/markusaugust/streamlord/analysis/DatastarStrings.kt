@@ -58,7 +58,9 @@ public sealed interface DatastarString {
  * call the DSL and [Source.foreign] does not say the call is somebody else's; an option such as `payloadExpr` is taken by
  * its name, wherever the file can call the DSL.
  */
-public fun Analyzer.datastarStrings(source: Source): List<DatastarString> {
+public fun Analyzer.datastarStrings(source: Source): List<DatastarString> = holding(source.text) { readDatastarStrings(source) }
+
+private fun Analyzer.readDatastarStrings(source: Source): List<DatastarString> {
     val src = source.text
     val lex = lex(src)
     val indexes = attributesIndexes(src)
@@ -66,7 +68,7 @@ public fun Analyzer.datastarStrings(source: Source): List<DatastarString> {
     val keys = indexes.associateBy { it.nameStart }
     val modules = settle(source)
     val dsl = modules.dsl
-    val html = htmlStrings(src, lex)
+    val html = htmlStrings(src, lex, source.markedHtml)
     val names = signalNameStrings(source).mapTo(HashSet()) { it.start }
     val options = if (dsl) expressionOptions(src, lex).mapTo(HashSet()) { it.value.start } else emptySet()
     // A string is the expression of the call it is an argument of, so of the innermost: `dataOnClick(getExpr("..."))` is getExpr's.
@@ -102,7 +104,7 @@ public fun Analyzer.datastarStrings(source: Source): List<DatastarString> {
                 }
 
                 // Markup that only a call makes HTML is that where the file has core: elsewhere the call is somebody else's.
-                html(s) && (modules.core || isHtmlString(src, s)) -> {
+                html(s) && (modules.core || isHtmlString(src, s, source.markedHtml)) -> {
                     DatastarString.Html(s) { paintedHtml(src, s, source.prefix) }
                 }
 
@@ -115,7 +117,7 @@ public fun Analyzer.datastarStrings(source: Source): List<DatastarString> {
                 }
 
                 else -> {
-                    handed[s.start]?.takeUnless { source.foreign(it.name, it.nameStart) }?.let { expression(src, s) }
+                    handed[s.start]?.takeUnless { source.foreign(it.name, it.nameStart) == true }?.let { expression(src, s) }
                 }
             } ?: continue
     }

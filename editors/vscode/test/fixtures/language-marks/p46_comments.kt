@@ -21,7 +21,7 @@ fun p46c(c: Boolean): String {
 }
 
 fun p46d(): String {
-    var html = "d07 x" // missed: #347
+    var html = "d07 x" // not followed: #436
     // language=HTML
     html = "d08 <p>a</p>"
     // language=HTML

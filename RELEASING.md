@@ -14,7 +14,7 @@ commit, and only a repository admin can create, move or delete a release tag (`v
 `intellij-v*`, `vscode-v*`). They do not enforce it on the admin: the rulesets let an admin
 bypass them, require no green check before a merge and no review, so a red pull request can
 still be merged into `master`, which deploys. Merging is a decision taken on a green run, by
-hand. The publishing secrets live in the `release` environment, not in the repository: the three
+hand. The publishing secrets live in the `release` environment, not in the repository: the four
 publish jobs and `verify-signing` run in it, and it takes the release tags, `master` and
 `release/**`, the last two for `verify-signing`, which runs by hand. `RAILWAY_TOKEN` stays a
 repository secret, for the demo deploy on `master`, and so does `VSCE_PAT` until VS Code
@@ -113,6 +113,10 @@ on the release branch.
 7. Wait for `Publish to Maven Central` to go green and for
    `https://repo1.maven.org/maven2/io/github/markusaugust/streamlord/streamlord-core/maven-metadata.xml`
    to list the version.
+   `Publish the Gradle plugin` follows on its own, to the Gradle Plugin Portal, with
+   `GRADLE_PUBLISH_KEY` and `GRADLE_PUBLISH_SECRET` from the `release` environment. The portal holds
+   the first version of a new plugin back until somebody there has approved it. If the job fails,
+   run it again: Maven Central and the release are done, and nothing else waits for it.
 8. Then the editor tags, `intellij-v<version>` and `vscode-v<version>`, on the same commit. The
    IntelliJ job refuses to publish unless `JETBRAINS_CERTIFICATE_CHAIN`, `JETBRAINS_PRIVATE_KEY`
    and `JETBRAINS_PRIVATE_KEY_PASSWORD` are set, since without them the plugin went out unsigned
