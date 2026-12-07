@@ -9,8 +9,8 @@ description: "Add the adapter for your framework to your build and the Datastar 
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 dependencies {
-    implementation("io.github.markusaugust.streamlord:streamlord-ktor:0.24.0")
-    implementation("io.github.markusaugust.streamlord:streamlord-html:0.24.0")
+    implementation("io.github.markusaugust.streamlord:streamlord-ktor:0.25.0")
+    implementation("io.github.markusaugust.streamlord:streamlord-html:0.25.0")
 }
 ```
 
@@ -18,12 +18,12 @@ dependencies {
 <dependency>
   <groupId>io.github.markusaugust.streamlord</groupId>
   <artifactId>streamlord-ktor</artifactId>
-  <version>0.24.0</version>
+  <version>0.25.0</version>
 </dependency>
 <dependency>
   <groupId>io.github.markusaugust.streamlord</groupId>
   <artifactId>streamlord-html</artifactId>
-  <version>0.24.0</version>
+  <version>0.25.0</version>
 </dependency>
 ```
 
@@ -34,8 +34,8 @@ Ktor itself is not included: your build has `ktor-server-core` and an engine, su
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 dependencies {
-    implementation("io.github.markusaugust.streamlord:streamlord-spring:0.24.0")
-    implementation("io.github.markusaugust.streamlord:streamlord-html:0.24.0")
+    implementation("io.github.markusaugust.streamlord:streamlord-spring:0.25.0")
+    implementation("io.github.markusaugust.streamlord:streamlord-html:0.25.0")
 }
 ```
 
@@ -43,12 +43,12 @@ dependencies {
 <dependency>
   <groupId>io.github.markusaugust.streamlord</groupId>
   <artifactId>streamlord-spring</artifactId>
-  <version>0.24.0</version>
+  <version>0.25.0</version>
 </dependency>
 <dependency>
   <groupId>io.github.markusaugust.streamlord</groupId>
   <artifactId>streamlord-html</artifactId>
-  <version>0.24.0</version>
+  <version>0.25.0</version>
 </dependency>
 ```
 
@@ -81,7 +81,7 @@ Datastar expression or an unescaped value as you type. See [Install the plugin](
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 plugins {
-    id("io.github.markusaugust.streamlord") version "0.24.0"
+    id("io.github.markusaugust.streamlord") version "0.25.0"
 }
 ```
 
@@ -89,7 +89,7 @@ plugins {
 <plugin>
   <groupId>io.github.markusaugust.streamlord</groupId>
   <artifactId>streamlord-check</artifactId>
-  <version>0.24.0</version>
+  <version>0.25.0</version>
   <executions>
     <execution>
       <goals><goal>check</goal></goals>

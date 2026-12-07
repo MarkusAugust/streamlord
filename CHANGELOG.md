@@ -6,6 +6,8 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-07
+
 This release checks Kotlin in the build with the types the compiler knows, and makes the messages
 in both editors quieter where the code is right. Read Breaking changes if you use
 `streamlord-analysis` as a library.

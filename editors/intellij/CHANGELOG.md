@@ -2,6 +2,36 @@
 
 All notable changes to the Streamlord plugin for IntelliJ IDEA are recorded here.
 
+## 0.18.0
+
+- Streamlord 0.25.0's analysis: far fewer messages on code that is right, and new ones on scripts
+  you send.
+
+**Quieter**
+
+- No message on your own words and numbers, `val id = "row-${row.id}"`, on a value of a Kotlin enum,
+  a date of java.time, a component library's attributes, `<button ${button.toHtml()}>`, or
+  `Trusted(attributes.toHtml())`.
+- `@Language("HTML")` is read as Kotlin resolves it: written with a constant, on a getter, an
+  extension or an operator, through `!!`, a cast, `also`, `run` or a destructuring, and on a Java
+  method or a library's function.
+- A literal is HTML wherever the Kotlin plugin injects HTML into it. A `var` given another value is
+  not followed to where it goes.
+- `@Suppress("KotlinInterpolationInspection")` on a declaration or a statement silences the
+  messages in it, and so do the names of the other inspections.
+
+**New messages**
+
+- Text from outside in a script you send, `executeScript("say('$name')")`, or formatted into one
+  with `%s`, is an `unsafe-interpolation` warning.
+- A Kotlin file in a package named `out`, `build`, `dist` or `target` is checked.
+- An enum whose `toString` writes text of its own is told of where it was taken for your words.
+
+**Messages and completion**
+
+- Messages say first what to do, then why, and are a third shorter.
+- Completion lists what starts with the letters you typed first: `click` before `auxclick`.
+
 ## 0.17.0
 
 - Streamlord 0.24.0's analysis: seven new warnings, two with a fix, the new refusals of
