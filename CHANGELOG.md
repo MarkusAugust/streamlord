@@ -8,10 +8,11 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Security
 
-- `streamlord-check` starts on releases of guava, opentelemetry-api and lz4-java without the known
-  vulnerabilities of those the Analysis API brings in. lz4-java comes from `at.yawk.lz4`, where it
-  moved and gets fixes. The check runs in a process of its own in the build and never on an
-  application's class path, so no application was exposed.
+- `streamlord-check` runs on guava 33.8.0 for CVE-2026-102554, high, on opentelemetry-api 1.68.0
+  for CVE-2026-118259 and CVE-2026-45292, and on lz4-java 1.15.0 for CVE-2025-12183, CVE-2025-66566,
+  CVE-2026-59949 and CVE-2026-106449 to CVE-2026-106453. The Analysis API brought in older
+  releases. lz4-java now comes from `at.yawk.lz4`, where the project moved. The check runs in a
+  process of its own in the build, never on an application's class path.
 
 ## [0.25.0] - 2026-12-07
 

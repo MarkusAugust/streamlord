@@ -128,3 +128,7 @@ dokka = { id = "org.jetbrains.dokka", version = "2.3.0" }
 gradle-plugin-publish = { id = "com.gradle.plugin-publish", version = "2.2.1" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+
+[bundles]
+# On every class path the Analysis API is on, beside it with org.lz4 excluded.
+analysis-fixes = ["analysis-guava", "analysis-opentelemetry", "analysis-lz4"]
