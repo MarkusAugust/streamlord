@@ -4,7 +4,11 @@ description =
 
 dependencies {
     implementation(project(":streamlord-analysis"))
-    implementation(libs.kotlin.analysis.api)
+    implementation(libs.kotlin.analysis.api) { exclude(group = "org.lz4") }
+    // Direct, so that Maven, which takes the nearest version and not the highest, starts the program on them too.
+    runtimeOnly(libs.analysis.guava)
+    runtimeOnly(libs.analysis.opentelemetry)
+    runtimeOnly(libs.analysis.lz4)
     compileOnly(libs.maven.core)
 
     testImplementation(kotlin("test"))

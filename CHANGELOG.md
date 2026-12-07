@@ -6,6 +6,13 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- `streamlord-check` starts on releases of guava, opentelemetry-api and lz4-java without the known
+  vulnerabilities of those the Analysis API brings in. lz4-java comes from `at.yawk.lz4`, where it
+  moved and gets fixes. The check runs in a process of its own in the build and never on an
+  application's class path, so no application was exposed.
+
 ## [0.25.0] - 2026-12-07
 
 This release checks Kotlin in the build with the types the compiler knows, and makes the messages
