@@ -62,6 +62,10 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis, in both editors and the build
 
+- `signal-null` is now said of `data-signals:name` with no value, an empty one, `null` or
+  `undefined`: the client removes the signal and declares nothing, and with `__ifmissing` it leaves
+  the signal as it is. The message names the signal as the client reads the key, `myKey` for
+  `my-key`. These had no message, or only "Empty Datastar expression."
 - A Kotlin string that opens with an end tag is read as HTML, as the later pieces of a page built
   with `append` are: `append("</td><td>$name</td>")` had no colours and no checks, and a value from
   outside in it no message.

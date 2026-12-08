@@ -6,6 +6,9 @@ All notable changes to the Streamlord plugin for IntelliJ IDEA are recorded here
 
 **Fixes**
 
+- `data-signals:name` with no value, an empty one, `null` or `undefined` gets the warning
+  `signal-null`: the client removes the signal and declares nothing. It had no message, or only
+  "Empty Datastar expression."
 - A quick fix applied after an edit above it is made where the text now is. Pressed before the
   highlighting had caught up, it wrote at the old place and mangled the call.
 - "Fix all problems in file" is no longer offered for Streamlord's fixes, in the editor or in the

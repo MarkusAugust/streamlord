@@ -845,7 +845,7 @@ action-argument 37-38 warning: @get takes a string as uri, and 1 is a number, so
 == dsl: <div data-on:click="@get(1).then(2)"></div>
 action-argument 111-112 warning: @get takes a string as uri, and 1 is a number, so Datastar throws FetchNoUrlProvided and sends nothing.
 == html: <div data-signals:constructor=""></div>
-empty-expression 5-29 warning: Empty Datastar expression.
+signal-null 5-29 warning: data-signals:constructor has no value, so it does not declare constructor: Datastar removes constructor if it is there. Give it the value it starts as, such as data-signals:constructor="''".
 == html: <div data-signals:constructor="{"></div>
 expression-syntax 32-33 error: Datastar expression: Unexpected end of input
 == html: <div data-signals:constructor="{a"></div>
@@ -10533,6 +10533,15 @@ missing-key-or-value 34-43 error: data-bind needs a signal, as a key or as a val
 missing-value 49-58 error: data-text needs a value; without one Datastar raises ValueRequired.
 missing-value 73-86 error: data-on needs a value; without one Datastar raises ValueRequired.
 == corpus/html.json: what datastar accepts without a value or a key
+== corpus/html.json: a signal named without a value, or with null, is removed, not declared
+signal-null 5-19 warning: data-signals:x has no value, so it does not declare x: Datastar removes x if it is there. Give it the value it starts as, such as data-signals:x="''".
+signal-null 31-58 warning: data-signals:y.z__ifmissing has no value, so it does not declare y.z, and with __ifmissing Datastar leaves y.z as it is. Give it the value it starts as, such as data-signals:y.z__ifmissing="''".
+signal-null 70-89 warning: data-signals:my-key has no value, so it does not declare myKey: Datastar removes myKey if it is there. Give it the value it starts as, such as data-signals:my-key="''".
+signal-null 101-132 warning: data-signals:my-key__case.kebab has no value, so it does not declare my-key: Datastar removes my-key if it is there. Give it the value it starts as, such as data-signals:my-key__case.kebab="''".
+signal-null 144-158 warning: data-signals:e has no value, so it does not declare e: Datastar removes e if it is there. Give it the value it starts as, such as data-signals:e="''".
+signal-null 173-187 warning: data-signals:b has no value, so it does not declare b: Datastar removes b if it is there. Give it the value it starts as, such as data-signals:b="''".
+signal-null 204-218 warning: data-signals:n is null, so it does not declare n: Datastar removes n if it is there. Give it the value it starts as, such as data-signals:n="''".
+signal-null 237-251 warning: data-signals:u is undefined, so it does not declare u: Datastar removes u if it is there. Give it the value it starts as, such as data-signals:u="''".
 == corpus/html.json: empty modifiers
 unknown-modifier 21-23 warning: Unknown modifier __ on data-on, which Datastar ignores, so it listens for the event click.
 unknown-modifier 52-54 warning: Unknown modifier __ on data-on, which Datastar ignores, so it listens for the event click.
@@ -11022,7 +11031,7 @@ empty-expression 23-25 warning: Empty Datastar expression.
 empty-expression 52-53 warning: Empty Datastar expression.
 == corpus/html.json: an empty value and a blank one get a verdict alike, whatever the attribute
 empty-expression 5-17 warning: Empty Datastar expression.
-empty-expression 32-48 warning: Empty Datastar expression.
+signal-null 32-48 warning: data-signals:foo has no value, so it does not declare foo: Datastar removes foo if it is there. Give it the value it starts as, such as data-signals:foo="''".
 empty-expression 77-79 warning: Empty Datastar expression.
 signal-name 105-107 error: data-bind declares a signal named by spaces alone, which no expression can read.
 missing-key-or-value 116-125 error: data-bind needs a signal, as a key or as a value; without one Datastar raises KeyOrValueRequired.

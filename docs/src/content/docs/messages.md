@@ -844,6 +844,16 @@ dataSignals("selected" to null)
 dataSignals("selected" to "")
 ```
 
+`data-signals:name` with no value, an empty one, `null` or `undefined` is the same to the client:
+it removes the signal `name`, and with `__ifmissing` it leaves the signal as it is.
+
+```html
+<!-- wrong -->
+<div data-signals:selected></div>
+<!-- right -->
+<div data-signals:selected="''"></div>
+```
+
 More: [Read and write signals](/signals/#with-a-codec) and [Datastar:
 data-signals](https://data-star.dev/reference/attributes#data-signals).
 
