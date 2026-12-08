@@ -5,6 +5,8 @@ import java.io.File
 
 internal const val USAGE: String = """
 --source <folder>     a folder of Kotlin, HTML and templates to check; may be given more than once
+--code <folder>       such a folder that a build compiles: each folder in it is a package, whatever its name
+--resources <folder>  such a folder of a build's resources or pages: build, dist, out and target in it are passed over
 --classpath <path>    what the code is compiled against, each jar and folder by its name
 --resolve <folder>    a folder of Java or generated code the checked code uses, not checked itself; may be given more than once
 --exclude <file>      a file in these folders that the build leaves out; may be given more than once
@@ -23,6 +25,8 @@ internal class UsageException(
 /** What to check, and how. */
 internal class Arguments(
     val sources: List<File>,
+    /** What a build said some of the [sources] are. */
+    val told: Map<File, Told>,
     val resolved: List<File>,
     /** By the path each is read at, and not by what a link leads to: that may be a file to check. */
     val excluded: Set<File>,
@@ -32,11 +36,15 @@ internal class Arguments(
     val report: File?,
 ) {
     companion object {
-        private val VALUED = setOf("--source", "--classpath", "--resolve", "--exclude", "--prefix", "--report")
+        private val VALUED = setOf("--classpath", "--resolve", "--exclude", "--prefix", "--report")
+
+        /** The options that name a folder to check, each with what it says the folder is. */
+        private val CHECKED = mapOf("--source" to null, "--code" to Told.CODE, "--resources" to Told.RESOURCES)
 
         fun read(given: List<String>): Arguments {
             val arguments = given.flatMap { if (it.startsWith("@")) File(it.drop(1)).readLines() else listOf(it) }
             val values = HashMap<String, MutableList<String>>()
+            val checked = ArrayList<Pair<String, Told?>>()
             var strict = false
             val rest = arguments.iterator()
             while (rest.hasNext()) {
@@ -45,19 +53,20 @@ internal class Arguments(
                     strict = true
                     continue
                 }
-                if (option !in VALUED) throw UsageException("$option is no option", options = true)
+                if (option !in VALUED && option !in CHECKED) throw UsageException("$option is no option", options = true)
                 val value = if (rest.hasNext()) rest.next() else ""
                 if (value.isEmpty() || value.startsWith("--")) throw UsageException("$option is given nothing", options = true)
-                values.getOrPut(option, ::ArrayList) += value
+                if (option in CHECKED) checked += value to CHECKED[option] else values.getOrPut(option, ::ArrayList) += value
             }
-            val sources = folders(values["--source"].orEmpty())
-            if (sources.isEmpty()) throw UsageException("there is no folder to check among ${values["--source"].orEmpty()}")
+            val sources = folders(checked.map { it.first })
+            if (sources.isEmpty()) throw UsageException("there is no folder to check among ${checked.map { it.first }}")
             val resolved = folders(values["--resolve"].orEmpty()) - sources.toSet()
             apart(sources + resolved)
             val prefix = values["--prefix"]?.last() ?: CatalogNames.PREFIX
             if (!prefix.endsWith("-")) throw UsageException("the prefix $prefix does not end in a hyphen, as data- does")
             return Arguments(
                 sources,
+                checked.mapNotNull { (folder, told) -> told?.let { File(folder).canonicalFile to it } }.toMap(),
                 resolved,
                 values["--exclude"].orEmpty().mapTo(HashSet()) { File(it).absoluteFile.normalize() },
                 classPath(values["--classpath"].orEmpty()),

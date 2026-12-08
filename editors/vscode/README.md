@@ -21,7 +21,8 @@ function that returns HTML, a `val` holding a fragment), and in `.html` and temp
 - A Kotlin value in an HTML string, judged by where it lands as `interpolate` judges it at run time:
   in text or a quoted attribute, where escaping saves it, a hint (a warning for a `String`) with a
   fix that marks the values with `+` in `interpolate { }`; at the start of a URL, in `style`, a `data-*`
-  expression, a script or an event handler, a warning, since escaping cannot help there. Constants,
+  expression, a script or an event handler, a warning, since escaping cannot help there (a hint in
+  `style` or a `data-*` expression for a value whose type the file does not show). Constants,
   including a `const val` anywhere in the workspace, literals and markup built in the template say
   nothing. A call to `interpolate` is judged too: a miscounted `%s` and a value it will refuse are
   errors, a Kotlin template in its format a warning with a fix that makes it a `%s` placeholder.
@@ -78,8 +79,8 @@ template file; the id and completeness rules apply only where the string is hand
 becomes `__debounce.150ms` and `__prevent.stop` becomes `__prevent__stop`; `@Post` becomes
 `@post`; `data-signal` becomes `data-signals`; a missing duration, `id` or `selector` is added;
 an HTML string with Kotlin values in it gets its values marked with `+` in `interpolate { }`, which is also a
-refactoring anywhere in a string that can take it. Every diagnostic links to the matching page of
-the Datastar reference, or to Streamlord's page on HTML strings.
+refactoring anywhere in a string that can take it. Every diagnostic links to its entry on
+Streamlord's page of editor messages.
 
 **Snippets** for Ktor and Spring routes and the DSL calls in Kotlin, for a function that
 returns HTML as a `$$"""..."""` string (`htmlFunction`), and for every `data-*` attribute in
@@ -312,7 +313,7 @@ machine. Bump `version` in `package.json`, commit, then push a tag `vscode-v<ver
 `publish-vscode` job checks that the tag matches, builds, tests, and runs `vsce publish` with
 the `VSCE_PAT` repository secret (an Azure DevOps personal access token with the Marketplace
 *Manage* scope for the `MarkusAugust` publisher). Which branch the bump goes on, and when the
-tag may be pushed, is in [the repository README](https://github.com/MarkusAugust/streamlord#building-and-releasing).
+tag may be pushed, is in [RELEASING.md](https://github.com/MarkusAugust/streamlord/blob/master/RELEASING.md).
 
 No `.vsix` is ever committed; `npm run package` only builds one locally for installing by hand. The
 attribute and action catalog lives in `../../catalog/` and is verified against the Kotlin DSL

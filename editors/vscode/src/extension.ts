@@ -5,6 +5,7 @@ import { applyRecommendedColors, followThemeChange, removeRecommendedColors } fr
 import { StreamlordCompletionProvider } from "./completion.ts";
 import { StreamlordHoverProvider } from "./hover.ts";
 import { Inspector } from "./inspector.ts";
+import { Later } from "./later.ts";
 import { Lint } from "./lint.ts";
 import { RequestStore } from "./requestStore.ts";
 import { RouteLensProvider } from "./routeLens.ts";
@@ -45,15 +46,13 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   const store = new RequestStore(context, running);
   const inspector = new Inspector(context, store, running);
-  const timers = new Map<string, NodeJS.Timeout>();
+  const later = new Later(250);
 
   const lint = (document: vscode.TextDocument) => {
-    if (!config().get<boolean>("diagnostics.enabled", true)) {
-      diagnostics.delete(document.uri);
-      return;
-    }
     const kotlin = document.languageId === "kotlin";
-    if (!kotlin && !(markup.has(document.languageId) && config().get<boolean>("diagnostics.html", true))) {
+    const read = config().get<boolean>("diagnostics.enabled", true) && (kotlin || (markup.has(document.languageId) && config().get<boolean>("diagnostics.html", true)));
+    // A document no longer read has no problems to show, and none to offer a fix for.
+    if (!read) {
       diagnostics.delete(document.uri);
       issues.delete(document.uri);
       return;
@@ -88,9 +87,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const schedule = (document: vscode.TextDocument) => {
     if (document.languageId !== "kotlin" && !markup.has(document.languageId)) return;
-    const key = document.uri.toString();
-    clearTimeout(timers.get(key));
-    timers.set(key, setTimeout(() => lint(document), 250));
+    later.request(document.uri.toString(), () => lint(document));
   };
 
   context.subscriptions.push(
@@ -98,6 +95,7 @@ export function activate(context: vscode.ExtensionContext): void {
     log,
     signals,
     store,
+    later,
     vscode.languages.registerCodeLensProvider({ language: "kotlin" }, new RouteLensProvider()),
     vscode.commands.registerCommand("streamlord.inspector.openWith", (route: Route) => inspector.openWithRoute(route)),
     vscode.workspace.onDidOpenTextDocument(schedule),
@@ -105,6 +103,7 @@ export function activate(context: vscode.ExtensionContext): void {
     signals.onDidChangeDefinitions(() => vscode.workspace.textDocuments.forEach(schedule)),
     vscode.workspace.onDidChangeTextDocument((e) => schedule(e.document)),
     vscode.workspace.onDidCloseTextDocument((d) => {
+      later.drop(d.uri.toString());
       diagnostics.delete(d.uri);
       issues.delete(d.uri);
     }),

@@ -354,6 +354,29 @@ class InterpolationTest {
         }
     }
 
+    // After `//` the browser skips every further slash, so with no host there the value names it.
+    @Test
+    fun `a code-loading url with no host before its path is not fixed`() {
+        for (f in listOf("""<script src="https:///%s"></script>""", """<script src="https://\/%s"></script>""")) {
+            val e = assertFailsWith<UnsafeInterpolationException>(f) { render(f, "evil.example/x.js") }
+            assertTrue(e.loadsCode, f)
+        }
+    }
+
+    // A reference the literal leaves open is finished by the value: `&#x2` and `F;` make a `/`.
+    @Test
+    fun `a code-loading url whose literal leaves a character reference open is not fixed`() {
+        val starts = mapOf("/&#x2" to "F;", "/&#4" to "7;", "/&#1" to "0;/", "/&#x" to "5C;", "/&#" to "47;", "/&bs" to "ol;")
+        for ((start, rest) in starts) {
+            val f = """<script src="$start%s"></script>"""
+            val e = assertFailsWith<UnsafeInterpolationException>(f) { render(f, rest + "evil.example/x.js") }
+            assertTrue(e.loadsCode, f)
+        }
+        // One the literal closes is a character like any other.
+        assertEquals("""<script src="/&#x61;b"></script>""", render("""<script src="/&#x61;%s"></script>""", "b"))
+        assertEquals("""<script src="/x.js?a=1&b"></script>""", render("""<script src="/x.js?a=1&%s"></script>""", "b"))
+    }
+
     // The markup already chose where the URL points; the value only fills in a part of it.
     @Test
     fun `a placeholder further into a url is an ordinary attribute`() {

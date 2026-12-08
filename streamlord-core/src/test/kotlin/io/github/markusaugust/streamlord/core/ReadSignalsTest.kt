@@ -7,6 +7,8 @@ import io.github.markusaugust.streamlord.core.domain.ElementsResponse
 import io.github.markusaugust.streamlord.core.domain.ScriptResponse
 import io.github.markusaugust.streamlord.core.domain.SignalsResponse
 import io.github.markusaugust.streamlord.core.json.JsonObject
+import io.github.markusaugust.streamlord.core.json.JsonParser
+import io.github.markusaugust.streamlord.core.json.JsonValue
 import io.github.markusaugust.streamlord.core.port.driven.IncomingRequest
 import io.github.markusaugust.streamlord.core.port.driven.SignalsCodec
 import io.github.markusaugust.streamlord.core.port.driven.isDatastarRequest
@@ -89,6 +91,32 @@ class ReadSignalsTest {
             // A type the codec is not set up for is the server's to fix, whatever the request sent.
             val unsupported = assertFailsWith<SignalsCodecException> { Streamlord.Default.readSignals<ReadSignalsTest>(req) }
             assertFalse(unsupported is SignalsDecodeException, "$unsupported")
+        }
+
+    // Streamlord's own JSON is the parsed body, whichever codec is configured and whatever it knows.
+    @Test
+    fun `a typed read of Streamlord's own JSON does not ask the codec`() =
+        runTest {
+            val knowsNothing =
+                object : SignalsCodec {
+                    override fun encode(
+                        value: Any?,
+                        type: KType,
+                    ): String = "{}"
+
+                    override fun <T : Any> decode(
+                        json: String,
+                        type: KType,
+                    ): T = throw SignalsCodecException("no serializer for $type")
+                }
+            val streamlord = Streamlord(codec = knowsNothing)
+            val body = """{"count":2,"at":{"x":1.5}}"""
+
+            assertEquals(JsonParser.parseObject(body), streamlord.readSignals<JsonObject>(FakeRequest("POST", body = body)))
+            assertEquals(JsonParser.parse(body), streamlord.readSignals<JsonValue>(FakeRequest("POST", body = body)))
+            assertNull(streamlord.readSignals<JsonObject>(FakeRequest("GET")))
+            // A body that is not JSON fails as the untyped read fails.
+            assertFailsWith<JsonParseException> { streamlord.readSignals<JsonObject>(FakeRequest("POST", body = "{oops}")) }
         }
 
     @Test

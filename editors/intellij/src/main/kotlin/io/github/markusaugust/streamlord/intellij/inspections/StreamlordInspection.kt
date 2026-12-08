@@ -8,11 +8,13 @@ import com.intellij.codeInspection.LocalQuickFix
 import com.intellij.codeInspection.ProblemDescriptor
 import com.intellij.codeInspection.ProblemHighlightType
 import com.intellij.lang.annotation.HighlightSeverity
+import com.intellij.modcommand.ModCommand
+import com.intellij.modcommand.ModCommandQuickFix
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.profile.codeInspection.InspectionProjectProfileManager
-import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import io.github.markusaugust.streamlord.analysis.Fix
@@ -74,7 +76,7 @@ abstract class StreamlordInspection internal constructor(
                     described(issue) + covered.joinToString("") { " Also: ${described(it)}" },
                     type,
                     isOnTheFly,
-                    *quickFixes(issue.fixes + covered.flatMap { it.fixes }),
+                    *quickFixes(issue.fixes + covered.flatMap { it.fixes }, range.startOffset, ::issues),
                 )
             }.toTypedArray()
     }
@@ -119,8 +121,13 @@ abstract class StreamlordInspection internal constructor(
         }
     }
 
-    /** The message and the page it links to. */
-    private fun described(issue: Issue): String = "${issue.message} See ${issue.link}"
+    /**
+     * The message and the page it links to, as a description template that says them as written. The platform reads a
+     * template for XML entities, `<code>` and its marks `#ref`, `#loc`, `#end` and `#treeend`, and a message quotes the
+     * project's text: the entities are escaped, and a mark has no escape, so a zero-width character sets it apart.
+     */
+    private fun described(issue: Issue): String =
+        StringUtil.escapeXmlEntities(issue.message.replace(TEMPLATE_MARK, "#\u200C") + " See ${issue.link}")
 
     private fun highlightType(severity: Severity): ProblemHighlightType =
         when (severity) {
@@ -132,6 +139,8 @@ abstract class StreamlordInspection internal constructor(
             Severity.INFO, Severity.HINT -> ProblemHighlightType.WEAK_WARNING
         }
 }
+
+private val TEMPLATE_MARK = Regex("#(?=ref|loc|end|treeend)")
 
 private fun highlightSeverity(severity: Severity): HighlightSeverity =
     when (severity) {
@@ -145,14 +154,19 @@ private fun highlightSeverity(severity: Severity): HighlightSeverity =
  * sorts one problem's other fixes by their titles, and would put "Mark … as markup" above the fix that marks the
  * values with `+`. Where the choice between other fixes is the author's, no fix goes above the others.
  */
-private fun quickFixes(fixes: List<Fix>): Array<LocalQuickFix> =
+private fun quickFixes(
+    fixes: List<Fix>,
+    from: Int,
+    issues: (PsiFile) -> List<Issue>?,
+): Array<LocalQuickFix> =
     fixes
         .mapIndexed { i, fix ->
+            val after = fix.start - from
             when {
-                i > 0 -> ReplaceTextFix(fix)
-                fix.preferred -> PreferredReplaceTextFix(fix)
-                fix.leads -> FirstReplaceTextFix(fix)
-                else -> ReplaceTextFix(fix)
+                i > 0 -> ReplaceTextFix(fix.title, after, issues)
+                fix.preferred -> PreferredReplaceTextFix(fix.title, after, issues)
+                fix.leads -> FirstReplaceTextFix(fix.title, after, issues)
+                else -> ReplaceTextFix(fix.title, after, issues)
             }
         }.toTypedArray()
 
@@ -167,32 +181,51 @@ internal fun Fix.applyTo(document: Document): Boolean {
     return true
 }
 
-/** A quick fix that replaces a range of the file with text, as the analysis spelled it out. */
+/**
+ * A quick fix that replaces ranges of the file with text, as the analysis spells it out: the fix called [title] that [issues]
+ * finds [after] the start of the descriptor's place, which tells two of one title apart. The analysis gives offsets of one text, and the file may have been edited since
+ * the problem was found, so the fix is asked for again when it is applied, which the platform does in the background.
+ */
 open class ReplaceTextFix(
-    private val fix: Fix,
-) : LocalQuickFix {
-    override fun getFamilyName(): String = fix.title
+    private val title: String,
+    private val after: Int,
+    private val issues: (PsiFile) -> List<Issue>?,
+) : ModCommandQuickFix() {
+    override fun getFamilyName(): String = title
 
-    override fun applyFix(
+    // "Fix all" takes the fixes of one class for one kind of fix, and this class writes every fix of the analysis.
+    override fun availableInBatchMode(): Boolean = false
+
+    override fun perform(
         project: Project,
         descriptor: ProblemDescriptor,
-    ) {
-        val file = descriptor.psiElement?.containingFile ?: return
-        val document = PsiDocumentManager.getInstance(project).getDocument(file) ?: return
-        if (fix.applyTo(document)) PsiDocumentManager.getInstance(project).commitDocument(document)
+    ): ModCommand {
+        val element = descriptor.psiElement ?: return ModCommand.nop()
+        val file = element.containingFile ?: return ModCommand.nop()
+        val at = (descriptor.textRangeInElement ?: TextRange(0, element.textLength)).shiftRight(element.textRange.startOffset)
+        val fix =
+            issues(file)
+                .orEmpty()
+                .firstNotNullOfOrNull { issue -> issue.fixes.firstOrNull { it.title == title && it.start == at.startOffset + after } }
+                ?: return ModCommand.error("The problem is no longer there.")
+        return ModCommand.psiUpdate(file) { copy -> fix.applyTo(copy.fileDocument) }
     }
 }
 
 /** The fix the analysis lists first and prefers is the one it means: it goes to the top of the Alt+Enter list, above the IDE's own. */
 class PreferredReplaceTextFix(
-    fix: Fix,
-) : ReplaceTextFix(fix),
+    title: String,
+    after: Int,
+    issues: (PsiFile) -> List<Issue>?,
+) : ReplaceTextFix(title, after, issues),
     HighPriorityAction
 
 /** A fix the analysis lists first without preferring it: at the top of the list all the same. */
 class FirstReplaceTextFix(
-    fix: Fix,
-) : ReplaceTextFix(fix),
+    title: String,
+    after: Int,
+    issues: (PsiFile) -> List<Issue>?,
+) : ReplaceTextFix(title, after, issues),
     HighPriorityAction
 
 /**

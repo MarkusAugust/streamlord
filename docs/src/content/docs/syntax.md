@@ -36,8 +36,9 @@ the finished markup, finds each mark, and decides by the kind of value and where
 | An `Html`, from `interpolate` or `joinToHtml()` | Writes it as markup in element text, when it closes every tag it opens and ends none it did not open. Anywhere else it is judged like a `String`. |
 | A `Trusted` | Writes its text as markup, unescaped and not refused. The values beside it are judged with its text in place, and a link holding other values is checked whole. |
 
-`Int`, `Long`, `Double` and Kotlin's other number types are never marked: `+` on them is Kotlin's
-own, so Kotlin writes the digits. A `Boolean`, an `Int?` or a value typed `Number` is marked.
+`Int`, `Long`, `Double` and Kotlin's other signed number types are never marked: `+` on them is
+Kotlin's own, so Kotlin writes the digits. A `Boolean`, an `Int?`, a `UInt` or a value typed
+`Number` is marked.
 
 The same user's value in each markup style:
 
@@ -191,8 +192,9 @@ patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
 }
 ```
 
-**If you get it wrong:** an element holds one attribute of a name, so a second `dataText` on the
-same element throws as the page renders. **More:** [Write markup](/markup/#the-kotlinxhtml-dsl).
+**If you get it wrong:** an element holds one attribute of a name, so a second `dataText` with
+another value on the same element throws as the page renders. **More:** [Write
+markup](/markup/#the-kotlinxhtml-dsl).
 
 ### Multi-dollar string
 

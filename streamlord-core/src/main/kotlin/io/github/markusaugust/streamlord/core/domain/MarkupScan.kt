@@ -975,7 +975,7 @@ internal val SPECIAL =
  */
 private val CHANGES_MODE = setOf("template", "select")
 
-private val HTML_ANNOTATION_ENCODINGS = setOf("text/html", "application/xhtml+xml")
+internal val HTML_ANNOTATION_ENCODINGS = setOf("text/html", "application/xhtml+xml")
 
 /** The tag name beginning at [from] (after `<` or `</`), lowercased. */
 private fun tagName(

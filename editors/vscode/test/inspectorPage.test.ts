@@ -64,6 +64,9 @@ describe("inspector page", () => {
     replaceChildren(...nodes: Element[]) {
       this.children = nodes;
     }
+    get lastElementChild() {
+      return { remove: () => void this.children.pop() };
+    }
     /** What the script wrote to `hidden`, to an attribute or to `style`, in order. */
     written: string[] = [];
     readonly style: Record<string, string> = new Proxy({} as Record<string, string>, {
@@ -112,6 +115,19 @@ describe("inspector page", () => {
     const post = (message: unknown) => listener({ data: message });
     return { send, requests, post, element: (id: string) => byId.get(id)!, problems: byId.get("requestProblems"), variableErrors: byId.get("varErrors")! };
   }
+
+  // A feed left open overnight would fill the page without end; the IntelliJ panel keeps as many.
+  it("keeps the newest 500 lines of a long stream", () => {
+    const p = running();
+    for (let n = 1; n <= 300; n++) {
+      p.post({ type: "frame", frame: { event: "datastar-patch-signals", id: null, retry: null, args: { signals: `{"n":${n}}` }, receivedAt: n } });
+      p.post({ type: "comment", text: `keep-alive ${n}`, at: n });
+    }
+    const lines = p.element("frames").children;
+    assert.equal(lines.length, 500);
+    assert.equal(lines[0]?.textContent.endsWith("keep-alive 300"), true);
+    assert.match(lines[1]?.markup.at(-1) ?? "", /<span>#300<\/span>/);
+  });
 
   it("has a place for what is wrong with the requests file, right after the row of the request list", () => {
     const row = page.indexOf('<div class="saved-row">');

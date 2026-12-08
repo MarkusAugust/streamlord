@@ -450,6 +450,20 @@ class ValueJudgementTest {
             )
         }
     }
+
+    // The pieces of a page built with append: each after the first opens with the end tag of the one before.
+    @Test
+    fun `a literal that opens with an end tag is markup, and its values are judged`() {
+        val src =
+            "fun row(name: String, n: Int) = buildString {\n" +
+                "    append(\"<tr><td>\")\n" +
+                "    append(\"</td><td>\$name</td><td>\$n</td></tr>\")\n" +
+                "}\n"
+        val found = Analyzer().analyzeKotlin(src)
+        assertEquals(listOf("\$name"), found.map { src.substring(it.start, it.end) })
+        assertEquals(listOf(Severity.WARNING), found.map { it.severity })
+        assertEquals(emptyList(), Analyzer().analyzeKotlin("fun f(s: String, tag: String) = s.replace(\"</\$tag>\", \"\")\n"))
+    }
 }
 
 private const val CORE_HTML = "io.github.markusaugust.streamlord.core.domain.Html"

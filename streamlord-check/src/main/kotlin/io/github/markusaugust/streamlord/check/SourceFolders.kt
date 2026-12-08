@@ -5,6 +5,18 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 
+/** What a build says a folder is. */
+internal enum class Told(
+    /** The folder it stands in, below its number. */
+    val within: String,
+) {
+    /** A source folder: each folder in it is a package, whatever its name. */
+    CODE("kotlin/"),
+
+    /** A folder of resources or pages: a folder in it may be build output. */
+    RESOURCES("resources/"),
+}
+
 /** A folder with one of these in it is a module, or a source set of one, and no source folder. */
 private val LAID_OUT = listOf("src", "kotlin", "java", "resources")
 
@@ -12,15 +24,19 @@ private val LAID_OUT = listOf("src", "kotlin", "java", "resources")
  * Several folders as one project, each as a source set of its own: the first as `src/0/kotlin` where it holds Kotlin, and as
  * `src/0/resources` where it holds markup alone. So a folder named `out` is the package it is in the one, and build output in the
  * other. A folder that has source folders itself, `src/main`, stands as `src/0` with those in it, and `src` as `src/0/src`.
+ * Which of them a folder is, a build knows and tells in [told]. Of a folder nobody told of, its name and what it holds are read.
  */
 internal class SourceFolders(
     private val roots: List<File>,
     private val excluded: Set<File> = emptySet(),
+    private val told: Map<File, Told> = emptyMap(),
 ) : ProjectTree {
     /** The folders a root stands in, below its number, with a `/` after them. */
     private val within =
         roots.map { root ->
             when {
+                root in told -> told.getValue(root).within
+
                 // Its own name says it: a package may be named as a folder of a project is.
                 root.name == "kotlin" || root.name == "java" -> "kotlin/"
 
@@ -28,7 +44,8 @@ internal class SourceFolders(
 
                 root.listFiles().orEmpty().any(::laidOut) -> "src/"
 
-                root.walkTopDown().any { it.extension == "kt" } -> "kotlin/"
+                // A file the build leaves out is a sample among the resources, and makes no code of them.
+                root.walkTopDown().any { it.extension == "kt" && it.absoluteFile.normalize() !in excluded } -> "kotlin/"
 
                 else -> "resources/"
             }

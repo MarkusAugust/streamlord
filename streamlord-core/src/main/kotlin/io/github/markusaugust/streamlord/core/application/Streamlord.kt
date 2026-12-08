@@ -15,6 +15,7 @@ import io.github.markusaugust.streamlord.core.domain.PatchElements
 import io.github.markusaugust.streamlord.core.domain.PatchMarkup
 import io.github.markusaugust.streamlord.core.json.JsonObject
 import io.github.markusaugust.streamlord.core.json.JsonParser
+import io.github.markusaugust.streamlord.core.json.JsonValue
 import io.github.markusaugust.streamlord.core.port.driven.BuiltInSignalsCodec
 import io.github.markusaugust.streamlord.core.port.driven.IncomingRequest
 import io.github.markusaugust.streamlord.core.port.driven.SignalsCodec
@@ -279,6 +280,7 @@ public class Streamlord(
 
     /**
      * The signals decoded into [type] by the codec, or `null` when the request carried none.
+     * A [JsonValue] or a [JsonObject] is the parsed JSON, whichever codec is configured.
      *
      * Signals nested deeper than [MAX_SIGNALS_DEPTH] throw [SignalsDecodeException] before the
      * codec sees them, whichever codec it is.
@@ -291,8 +293,10 @@ public class Streamlord(
         if (JsonParser.nestsDeeperThan(json, MAX_SIGNALS_DEPTH)) {
             throw SignalsDecodeException("Signals nested deeper than $MAX_SIGNALS_DEPTH levels")
         }
+        // Streamlord's own JSON has no serializer in a JSON library; the built-in codec reads it.
+        val own = type.classifier == JsonValue::class || type.classifier == JsonObject::class
         return try {
-            codec.decode(json, type)
+            (if (own) BuiltInSignalsCodec else codec).decode(json, type)
         } catch (e: StreamlordException) {
             throw e
         } catch (e: Exception) {

@@ -10,6 +10,7 @@ import io.github.markusaugust.streamlord.core.domain.InterpolatedExpressionExcep
 import io.github.markusaugust.streamlord.core.domain.PatchElements
 import io.github.markusaugust.streamlord.core.domain.PatchSignals
 import io.github.markusaugust.streamlord.core.domain.interpolate
+import io.github.markusaugust.streamlord.core.json.JsonObject
 import io.github.markusaugust.streamlord.core.port.driving.DatastarStream
 import io.github.markusaugust.streamlord.core.port.driving.patchSignals
 import io.github.markusaugust.streamlord.json.jackson.JacksonSignalsCodec
@@ -236,6 +237,16 @@ class SpringAdapterTest {
         val response = MockHttpServletResponse()
         response.datastarStream(flowOf(PatchSignals("{\"a\":1}"))).writeTo(response.outputStream)
         assertEquals("event: datastar-patch-signals\ndata: signals {\"a\":1}\n\n", response.contentAsString)
+    }
+
+    @Test
+    fun `a typed read of Streamlord's own JSON is the parsed body`() {
+        val post =
+            MockHttpServletRequest("POST", "/x").apply {
+                setContent("""{"query":"fire","at":{"x":1.5}}""".toByteArray())
+                contentType = "application/json"
+            }
+        assertEquals("""{"query":"fire","at":{"x":1.5}}""", post.readSignals<JsonObject>(streamlord)?.toJson())
     }
 
     @Test

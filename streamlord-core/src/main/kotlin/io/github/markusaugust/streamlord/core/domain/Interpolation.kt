@@ -1151,9 +1151,7 @@ private fun settledScheme(
     attribute: String,
     prefix: String,
 ): String? {
-    val decoded = decodeEntities(prefix).text
-    val entry = if (attribute.asciiLowercase() == "values") decoded.substringAfterLast(';') else decoded
-    val read = entry.filterNot { it == '\t' || it == '\n' || it == '\r' }.trimStart { it <= ' ' }
+    val read = settledStart(attribute, prefix)
     for (c in read) {
         when (c) {
             '/', '?', '#' -> {
@@ -1177,7 +1175,7 @@ private fun settledScheme(
  * placeholder, already fixes the host, so that no value written after it can point the load at another
  * origin: a path-absolute `/x` (a single `/` and then a character that is not `/` or `\`, so a
  * value cannot make it `//host`), a same-document `#` or `?`, or a whole origin `scheme://host/`
- * with a safe scheme. A bare `/`, or a host the literal does not terminate, is not enough. Read as
+ * with a safe scheme. A bare `/`, no host at all, or a host the literal does not terminate, is not enough. Read as
  * [urlSchemeFixedBy] reads, after entities are decoded; in `values`, only the entry the placeholder is in.
  */
 @InternalStreamlordApi
@@ -1185,9 +1183,7 @@ public fun urlHostFixedBy(
     attribute: String,
     prefix: String,
 ): Boolean {
-    val decoded = decodeEntities(prefix).text
-    val entry = if (attribute.asciiLowercase() == "values") decoded.substringAfterLast(';') else decoded
-    val read = entry.filterNot { it == '\t' || it == '\n' || it == '\r' }.trimStart { it <= ' ' }
+    val read = settledStart(attribute, prefix)
     val first = read.firstOrNull() ?: return false
     if (first == '#' || first == '?') return true
     if (first == '/') return read.getOrNull(1).let { it != null && it != '/' && it != '\\' }
@@ -1197,9 +1193,29 @@ public fun urlHostFixedBy(
     var i = scheme.value.length
     if (!read.startsWith("//", i)) return false
     i += 2
+    // With no host there, the browser skips the slashes that follow and reads the host after them.
+    if (read.getOrNull(i).let { it == '/' || it == '\\' }) return false
     while (i < read.length && read[i] != '/' && read[i] != '?' && read[i] != '#') i++
     return i < read.length
 }
+
+/**
+ * The start of a URL as the browser will read it whatever is written after [prefix]: decoded, the
+ * tabs and line ends a URL drops gone, and without a character reference the prefix leaves open,
+ * since the value can finish it, `&#x2` and `F;` making a `/`.
+ */
+private fun settledStart(
+    attribute: String,
+    prefix: String,
+): String {
+    val open = prefix.lastIndexOf('&').takeIf { it >= 0 && OPEN_REFERENCE.matchEntire(prefix.substring(it)) != null }
+    val decoded = decodeEntities(if (open == null) prefix else prefix.substring(0, open)).text
+    val entry = if (attribute.asciiLowercase() == "values") decoded.substringAfterLast(';') else decoded
+    return entry.filterNot { it == '\t' || it == '\n' || it == '\r' }.trimStart { it <= ' ' }
+}
+
+// A reference with no semicolon yet: more digits, or the rest of a name, can still follow.
+private val OPEN_REFERENCE = regex("""&(?:#(?:[xX][0-9A-Fa-f]*|\d*)|[A-Za-z][A-Za-z0-9]*)?""")
 
 /** The index of the last of [sorted] that is at most [at], or -1. */
 private fun lastAtOrBefore(

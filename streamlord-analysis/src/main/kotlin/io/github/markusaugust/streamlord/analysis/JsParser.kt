@@ -49,11 +49,11 @@ internal object JsParser {
     ): Parsed {
         val parser = Parser(source)
         return try {
-            how(parser).let { Parsed(it, null, it) }
+            how(parser).let { Parsed(it, null, it, parser.bound) }
         } catch (e: JsSyntaxError) {
-            Parsed(emptyList(), e, parser.made)
+            Parsed(emptyList(), e, parser.made, parser.bound)
         } catch (_: StackExhausted) {
-            Parsed(emptyList(), JsSyntaxError("Not enough stack space to parse input", 0, source.length, -1), emptyList())
+            Parsed(emptyList(), JsSyntaxError("Not enough stack space to parse input", 0, source.length, -1), emptyList(), emptySet())
         }
     }
 }
@@ -73,6 +73,11 @@ internal class Parsed(
      * them, and what opened as an object may have turned out a block or a pattern had the text gone on.
      */
     val finished: List<JsNode>,
+    /**
+     * The names the source gives a meaning of its own somewhere: one it declares, a parameter, a function's
+     * name, a label, the target of an `=`. A read of one may be of that and not of a name from outside.
+     */
+    val bound: Set<String>,
 )
 
 private enum class T { NAME, KEYWORD, NUM, STRING, TEMPLATE, REGEX, PUNCT, PRIVATE_NAME, EOF }
@@ -336,6 +341,9 @@ private class Parser(
 
     /** Every expression read, each after the nodes it holds. */
     val made = ArrayList<JsNode>()
+
+    /** [Parsed.bound]. */
+    val bound = HashSet<String>()
 
     fun parseProgram(): List<JsNode> {
         strict = strictDirective(0)
@@ -834,6 +842,7 @@ private class Parser(
         val startsWithName = tok.type == T.NAME
         val expr = parseExpression()
         if (startsWithName && expr.type == JsKind.IDENT && eat(":")) {
+            bound += maybeName
             parseLabeledStatement(start, maybeName, expr, context)
         } else {
             semicolon()
@@ -1138,7 +1147,7 @@ private class Parser(
         awaitPos = 0
         awaitIdentPos = 0
         enterScope(functionFlags(isAsync, generator))
-        if (statement and FUNC_STATEMENT == 0 && tok.type == T.NAME) id = parseIdent()
+        if (statement and FUNC_STATEMENT == 0 && tok.type == T.NAME) id = parseIdent().also { bound += it.name }
         expect("(")
         val params = parseBindingList(")", allowEmpty = false, allowTrailingComma = true)
         checkYieldAwaitInDefaultParams()
@@ -1484,6 +1493,7 @@ private class Parser(
                     raise(expr.start, "${if (isBind) "Binding " else "Assigning to "}$name in strict mode")
                 }
                 if (isBind) {
+                    bound += name
                     if (bind == Bind.LEXICAL && name == "let") raise(expr.start, "let is disallowed as a lexically bound name")
                     if (clashes != null && !clashes.add(name)) raise(expr.start, "Argument name clash")
                     if (bind != Bind.OUTSIDE) declareName(name, bind, expr.start)
@@ -1575,6 +1585,7 @@ private class Parser(
             // A shorthand default such as `{a = 1}` turned out to sit in a pattern after all.
             if (ref.shorthandAssign >= left.start) ref.shorthandAssign = -1
             if (op == "=") checkLValPattern(left) else checkLValSimple(left)
+            if (op == "=" && left.type == JsKind.IDENT) bound += left.name
             next()
             val right = parseMaybeAssign(forInit)
             if (oldDoubleProto > -1) ref.doubleProto = oldDoubleProto
@@ -2021,8 +2032,7 @@ private class Parser(
         checkExpressionErrors(ref, true)
         if (oldYieldPos != 0) yieldPos = oldYieldPos
         if (oldAwaitPos != 0) awaitPos = oldAwaitPos
-        if (list.size > 1) return node(JsKind.SEQUENCE, innerStart, items = list).also { it.end = list.last()!!.end }
-        val only = list[0]!!
+        val only = if (list.size > 1) node(JsKind.SEQUENCE, innerStart, items = list).also { it.end = list.last()!!.end } else list[0]!!
         only.outerStart = start
         only.outerEnd = lastTokEnd
         return only

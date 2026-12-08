@@ -24,6 +24,7 @@ import com.intellij.refactoring.rename.RenamePsiElementProcessor
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.containers.MultiMap
 import io.github.markusaugust.streamlord.analysis.SignalDeclaration
+import io.github.markusaugust.streamlord.intellij.analysis.StreamlordAnalysis
 import io.github.markusaugust.streamlord.intellij.index.SignalIndex
 import org.jetbrains.kotlin.psi.KtFile
 
@@ -146,8 +147,8 @@ class SignalRenameProcessor : RenamePsiElementProcessor() {
     /**
      * The places the index knows that hold no reference a rename can rewrite, each a conflict, so
      * that a rename never stops halfway without saying so: a template IntelliJ reads as plain text,
-     * and a property of a signals class, which Kotlin's own rename renames. A Kotlin place without
-     * one is a call to something other than Streamlord, which the rename leaves alone.
+     * a property of a signals class, which Kotlin's own rename renames, and a Kotlin literal the file's
+     * own reading takes for no markup. A call to something other than Streamlord is left alone.
      */
     private fun unreached(
         target: SignalTarget,
@@ -157,18 +158,40 @@ class SignalRenameProcessor : RenamePsiElementProcessor() {
         val project = target.project
         val index = SignalIndex.getInstance(project)
         val manager = PsiManager.getInstance(project)
+        // Where each file reads a signal with every literal taken for markup, worked out once for its places.
+        val reads = HashMap<KtFile, Set<Int>>()
         for (place in index.declarationsOf(old, inside = true) + index.readsOf(old)) {
             val file = SignalSites.psiOf(manager, place.file) ?: continue
             val sites = SignalSites.of(file).filter { it.start >= place.start && it.end <= place.end }
             if (sites.any { signalReferenceAt(file, it.start) != null }) continue
             val written = file.text.substring(place.start, place.end)
-            if (file !is KtFile) {
-                conflicts.putValue(file, "'$written' in ${file.name} is not renamed: the plugin finds no reference there to rewrite.")
-            } else if (index.declarationsIn(file).any { it.start == place.start && it.kind == SignalDeclaration.Kind.PROPERTY }) {
+            val declared = if (file is KtFile) index.declarationsIn(file).firstOrNull { it.start == place.start } else null
+            if (declared?.kind == SignalDeclaration.Kind.PROPERTY) {
                 conflicts.putValue(file, "'$written' in ${file.name} is a property of a signals class: rename it with Kotlin's rename.")
+            } else if (file !is KtFile || streamlords(file, place.start, declared != null, reads)) {
+                conflicts.putValue(file, "'$written' in ${file.name} is not renamed: the plugin finds no reference there to rewrite.")
             }
         }
     }
+
+    /** Whether the place at [at] of [file] is Streamlord's: no call to something else defines or reads the signal there. */
+    private fun streamlords(
+        file: KtFile,
+        at: Int,
+        defines: Boolean,
+        reads: MutableMap<KtFile, Set<Int>>,
+    ): Boolean =
+        if (defines) {
+            SignalSites.byStreamlord(file, at)
+        } else {
+            at in
+                reads.getOrPut(file) {
+                    StreamlordAnalysis
+                        .getInstance(file.project)
+                        .signalReferencesInEveryLiteral(file)
+                        .mapTo(HashSet()) { it.start }
+                }
+        }
 
     override fun renameElement(
         element: PsiElement,

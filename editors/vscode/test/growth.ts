@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 /*
  * The TypeScript twin of Growth.kt in streamlord-core/src/testCommon: the work is timed on 64
  * inputs of a size, on 8 of eight times it and on 1 of 64 times it, each about as long as the
- * others, so a busy machine slows all three alike. Over 64 times the size, work that grows with
+ * others, so a slow or busy machine slows all three alike. Nothing here fails on how long a
+ * measurement took, only on how the three compare. Over 64 times the size, work that grows with
  * it costs as much per unit at the end as at the start, and work that grows with its square 64
  * times as much; eight times lies midway.
  */
 const STEP = 8;
 const LIMIT = 8;
-// A measurement this long means the work has run away: the test stops rather than wait for it.
-const DEADLINE_MS = 20_000;
+const ROUNDS = 5;
 
 const sizeOf = (k: number) => STEP ** k;
 const count = (k: number) => sizeOf(2 - k);
@@ -19,20 +19,25 @@ const ms = (t: number) => t.toFixed(1);
 /**
  * Fails when `work` costs eight times as much per unit of size, or more, on an `input` of 64 times
  * `size` as on one of `size`. Each input is built untimed and used once. The three sizes are timed
- * in turn five times, after a warm-up, and the fastest of each kept. A size whose work is too quick
- * to time, or whose time is mostly a cost each call has whatever its size, is doubled first. It
- * fails as soon as one measurement takes 20 seconds, or when the growth from the smallest size to
- * the middle one is past the limit or says the largest would take that long.
+ * in turn, after a warm-up, and the fastest of each kept: twice where that shows under half the
+ * limit, five times otherwise. A size whose work is too quick to time, or whose time is mostly a
+ * cost each call has whatever its size, is doubled first. Where the two smaller sizes say the
+ * largest is past the limit it is timed once, after their last round, and not at all where they
+ * are past it themselves.
  */
-export function assertGrowsLinearly<T>(what: string, size: number, input: (n: number) => T, work: (input: T) => void): void {
+export function assertGrowsLinearly<T>(
+  what: string,
+  size: number,
+  input: (n: number) => T,
+  work: (input: T) => void,
+  now: () => number = () => performance.now(),
+): void {
   const report = (n: number, times: number[]) => times.map((t, k) => `${ms(t)} ms for ${count(k)} at ${n * sizeOf(k)}`).join(", ");
   const time = (n: number, k: number) => {
     const inputs = Array.from({ length: count(k) }, () => input(n * sizeOf(k)));
-    const started = performance.now();
+    const started = now();
     for (const it of inputs) work(it);
-    const took = performance.now() - started;
-    if (took > DEADLINE_MS) assert.fail(`${what} ran away: ${ms(took)} ms for ${count(k)} at ${n * sizeOf(k)}`);
-    return took;
+    return now() - started;
   };
   let n = size;
   for (let warm = 0; warm < 2; warm++) for (let k = 0; k < 2; k++) time(n, k);
@@ -47,14 +52,14 @@ export function assertGrowsLinearly<T>(what: string, size: number, input: (n: nu
     n *= 2;
   }
   const best = [Infinity, Infinity, Infinity];
-  for (let run = 0; run < 5; run++) {
-    for (let k = 0; k < 3; k++) {
-      if (k === 2) {
-        const step = best[1]! / best[0]!;
-        if (step >= LIMIT || best[1]! * step > DEADLINE_MS) assert.fail(`${what} grows faster than its size: ${report(n, best.slice(0, 2))}`);
-      }
-      best[k] = Math.min(best[k]!, time(n, k));
-    }
+  for (let round = 1; round <= ROUNDS; round++) {
+    for (let k = 0; k < 2; k++) best[k] = Math.min(best[k]!, time(n, k));
+    const step = best[1]! / best[0]!;
+    if (step >= LIMIT) assert.fail(`${what} grows faster than its size: ${report(n, best.slice(0, 2))}`);
+    // The largest then takes many times the others: they are timed again first, in case one was held up.
+    if (step * step >= LIMIT && round < ROUNDS) continue;
+    best[2] = Math.min(best[2]!, time(n, 2));
+    if (round >= 2 && best[2]! < (best[0]! * LIMIT) / 2) return;
   }
   const growth = best[2]! / best[0]!;
   if (growth >= LIMIT) {

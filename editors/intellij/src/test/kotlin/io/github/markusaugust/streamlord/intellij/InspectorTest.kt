@@ -629,6 +629,41 @@ class InspectorTest : BasePlatformTestCase() {
         assertEquals(2, changes)
     }
 
+    // The list steps through its items by their number, so it is never opened without one.
+    fun `test no list of variables is offered where none fits`() {
+        val token = Requests.Variable("token", "abc", Requests.VariableSource.DEFAULT)
+        assertNull(Requests.variableCompletions("{{", 2, Requests.Field.URL, emptyList()))
+        assertNull(Requests.variableCompletions("{{zz", 4, Requests.Field.URL, listOf(token)))
+    }
+
+    fun `test output that does not end its line is kept to its start, and the next line is read`() {
+        val servers = RunningServers()
+        val run = RunningServers.Run("Orders (dev)")
+        repeat(200) { servers.read(run, "#".repeat(8192)) }
+        assertTrue("${run.partial.length} characters kept", run.partial.length <= 20_000)
+        servers.read(run, "\nTomcat started on port 9090 (http) with context path '/'\n")
+        assertEquals("http://localhost:9090", run.url)
+    }
+
+    // A folder of the file's name is a file that cannot be read, as one the user may not read is, or one deleted outside the IDE.
+    fun `test a requests file or a variables file that cannot be read is said, and a save is refused`() {
+        val store = RequestStore.getInstance(project)
+        for (path in listOf(Requests.REQUESTS_FILE, Requests.ENV_FILE)) {
+            WriteCommandAction.runWriteCommandAction(project) { VfsUtil.createDirectoryIfMissing(store.baseDir()!!, path) }
+            try {
+                val panel = InspectorPanel(project, testRootDisposable)
+                await(panel.pushRequests(null))
+                assertEquals(notes(panel).toString(), 1, notes(panel).count { it.startsWith("$path cannot be read: ") })
+                if (path == Requests.REQUESTS_FILE) {
+                    val refused = assertFailsWith<IllegalStateException> { store.save(SavedRequest("feed", "/feed", "GET", "", "")) }
+                    assertTrue(refused.message, refused.message!!.startsWith("$path cannot be read: "))
+                }
+            } finally {
+                remove(path)
+            }
+        }
+    }
+
     fun `test a running server is the baseUrl unless the env file sets one`() {
         val process = FakeProcess()
         RunningServers.getInstance(project).track("Orders (dev)", process)

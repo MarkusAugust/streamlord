@@ -56,8 +56,10 @@ function opening(begin, captures, quote) {
 }
 const SIGNAL_NAME = r`([A-Za-z_][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+)*)((?:\.[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*)*)`;
 const RAW_QUOTE = r`(\$*""")`;
+/** A tag, an end tag, a comment or a doctype: what a literal opens with where the analysis reads it as HTML. */
+const TAG_OPEN = r`<(?:/?[A-Za-z]|!--|!(?i:doctype))`;
 /** What opens HTML in a double-quoted literal, as the analysis reads it: a tag, a comment or a doctype, after white space or an escaped line break. */
-const DQ_TAG_AHEAD = r`(?=<(?:[A-Za-z]|!--|!(?i:doctype))|(?:[ \t]|\\[nrt])+<(?:[A-Za-z]|!--|!(?i:doctype))(?:[^"\\\n]|\\.)*")`;
+const DQ_TAG_AHEAD = r`(?=${TAG_OPEN}|(?:[ \t]|\\[nrt])+${TAG_OPEN}(?:[^"\\\n]|\\.)*")`;
 /** Both kinds of literal, HTML however they open, each with [before] its quote and [after] it what its place asks for. */
 const htmlLiterals = (before, after) =>
   [true, false].map((raw) =>
@@ -269,7 +271,7 @@ export function kotlinInjectionGrammar(catalog) {
           patterns: [{ include: "#html-triple-string" }, { include: "#html-double-string" }, { include: "#marked-double-string" }, { include: "#plain-double-string" }],
           name: MARKER,
         },
-        embedded(notAnnotation('"""', r`(?=\s*<(?:[A-Za-z]|!--|!(?i:doctype)))`), { 1: { name: RAW_START } }, true, "meta.embedded.block.html", "text.html.basic"),
+        embedded(notAnnotation('"""', r`(?=\s*${TAG_OPEN})`), { 1: { name: RAW_START } }, true, "meta.embedded.block.html", "text.html.basic"),
         embedded(notAnnotation('"', DQ_TAG_AHEAD), { 1: { name: DQ_START } }, false, "meta.embedded.block.html", "text.html.basic"),
       ],
     },
@@ -284,7 +286,7 @@ export function kotlinInjectionGrammar(catalog) {
         name: STRING,
         patterns: [
           {
-            begin: r`^(?=[ \t]*\|?<(?:[A-Za-z]|!--|!(?i:doctype)))`,
+            begin: r`^(?=[ \t]*\|?${TAG_OPEN})`,
             end: '(?=""")',
             name: MARKERS[n],
             contentName: "meta.embedded.block.html",

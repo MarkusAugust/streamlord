@@ -7,9 +7,10 @@ import kotlin.time.TimeSource
 
 /*
  * Compiled into the tests of core and of the analysis on the JVM and on Node, and of the IntelliJ
- * plugin. A bound on one time fails on a busy machine; a ratio of times holds, when they are taken
- * the same way. So the work is timed on 64 inputs of a size, on 8 of eight times it and on 1 of 64
- * times it: each about as long as the others, and a busy machine slows all three alike.
+ * plugin. A bound on one time fails on a slow or busy machine; a ratio of times holds, when they are
+ * taken the same way. So the work is timed on 64 inputs of a size, on 8 of eight times it and on 1 of
+ * 64 times it: each about as long as the others, and a slow machine slows all three alike. Nothing
+ * here fails on how long a measurement took, only on how the three compare.
  */
 
 private const val STEP = 8
@@ -19,21 +20,22 @@ private const val STEP = 8
 // power 1.5; on a busy machine the first stayed under three times.
 private const val LIMIT = 8.0
 
-// A measurement this long means the work has run away: the test stops rather than wait for it.
-private const val DEADLINE_MICROS = 20_000_000L
+private const val ROUNDS = 5
 
 /**
  * Fails when [work] costs eight times as much per unit of size, or more, on an [input] of 64 times
  * [size] as on one of [size]. Each input is built untimed and used once. The three sizes are timed
- * in turn five times, after a warm-up, and the fastest of each kept. A size whose work is too quick
- * to time, or whose time is mostly a cost each call has whatever its size, is doubled first. It
- * fails as soon as one measurement takes 20 seconds, or when the growth from the smallest size to
- * the middle one is past the limit or says the largest would take that long.
+ * in turn, after a warm-up, and the fastest of each kept: twice where that shows under half the
+ * limit, five times otherwise. A size whose work is too quick to time, or whose time is mostly a
+ * cost each call has whatever its size, is doubled first. Where the two smaller sizes say the
+ * largest is past the limit it is timed once, after their last round, and not at all where they
+ * are past it themselves.
  */
 internal fun <T> assertGrowsLinearly(
     what: String,
     size: Int,
     input: (n: Int) -> T,
+    clock: TimeSource = TimeSource.Monotonic,
     work: (T) -> Unit,
 ) {
     fun report(
@@ -47,11 +49,9 @@ internal fun <T> assertGrowsLinearly(
         k: Int,
     ): Long {
         val inputs = List(count(k)) { input(n * sizeOf(k)) }
-        val started = TimeSource.Monotonic.markNow()
+        val started = clock.markNow()
         inputs.forEach(work)
-        val took = started.elapsedNow().inWholeMicroseconds
-        if (took > DEADLINE_MICROS) fail("$what ran away: ${ms(took)} ms for ${count(k)} at ${n * sizeOf(k)}")
-        return took
+        return started.elapsedNow().inWholeMicroseconds
     }
     var n = size
     repeat(2) { for (k in 0..1) time(n, k) }
@@ -66,14 +66,14 @@ internal fun <T> assertGrowsLinearly(
         n *= 2
     }
     val best = LongArray(3) { Long.MAX_VALUE }
-    repeat(5) {
-        for (k in 0..2) {
-            if (k == 2) {
-                val step = best[1].toDouble() / best[0]
-                if (step >= LIMIT || best[1] * step > DEADLINE_MICROS) fail("$what grows faster than its size: ${report(n, best.take(2))}")
-            }
-            best[k] = minOf(best[k], time(n, k))
-        }
+    for (round in 1..ROUNDS) {
+        for (k in 0..1) best[k] = minOf(best[k], time(n, k))
+        val step = best[1].toDouble() / best[0]
+        if (step >= LIMIT) fail("$what grows faster than its size: ${report(n, best.take(2))}")
+        // The largest then takes many times the others: they are timed again first, in case one was held up.
+        if (step * step >= LIMIT && round < ROUNDS) continue
+        best[2] = minOf(best[2], time(n, 2))
+        if (round >= 2 && best[2] < best[0] * LIMIT / 2) return
     }
     val growth = best[2].toDouble() / best[0]
     if (growth >= LIMIT) {

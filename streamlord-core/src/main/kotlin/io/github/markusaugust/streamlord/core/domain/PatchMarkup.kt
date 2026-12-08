@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.core.domain
 
+import io.github.markusaugust.streamlord.core.client.asciiLowercase
 import io.github.markusaugust.streamlord.core.client.regex
 
 /**
@@ -39,7 +40,7 @@ internal object PatchMarkup {
                 selector == null &&
                 (mode == ElementPatchMode.OUTER || mode == ElementPatchMode.REPLACE) &&
                 !DOCUMENT_END.containsMatchIn(elements.replace(SVG, ""))
-        val walk = Walk(namespace, byId)
+        val walk = Walk(elements, namespace, byId)
         walkMarkup(
             elements,
             walk,
@@ -63,12 +64,16 @@ internal object PatchMarkup {
     )
 
     private class Walk(
+        private val markup: String,
         private val namespace: ElementNamespace,
         private val byId: Boolean,
     ) : MarkupVisitor {
         var problem: String? = null
         private val open = ArrayList<Open>()
         private var id = false
+
+        // Whether the tag being read has an encoding that makes an annotation-xml hold HTML; its first one counts.
+        private var htmlEncoding: Boolean? = null
 
         override fun attribute(
             tag: String,
@@ -79,6 +84,9 @@ internal object PatchMarkup {
             quoted: Boolean,
         ) {
             if (name.equals("id", ignoreCase = true) && valueStart >= 0 && valueEnd > valueStart) id = true
+            if (htmlEncoding == null && name.equals("encoding", ignoreCase = true) && valueStart >= 0) {
+                htmlEncoding = markup.substring(valueStart, valueEnd).asciiLowercase() in HTML_ANNOTATION_ENCODINGS
+            }
         }
 
         override fun startTag(
@@ -90,6 +98,8 @@ internal object PatchMarkup {
         ) {
             val hasId = id
             id = false
+            val holdsHtml = name in INTEGRATION_POINTS && (name != "annotation-xml" || htmlEncoding == true)
+            htmlEncoding = null
             val foreign = open.lastOrNull()?.holdsForeign ?: (namespace != ElementNamespace.HTML)
             val exits = foreign && name in EXITS_FOREIGN
             // The parser closes the foreign elements for it, up to HTML or a place that holds HTML;
@@ -97,7 +107,7 @@ internal object PatchMarkup {
             if (exits) while (open.lastOrNull()?.holdsForeign == true) open.removeAt(open.size - 1)
             if (problem == null) problem = problem(name, hasId, foreign && !exits, exits && open.isEmpty())
             val elementForeign = (foreign && !exits) || name == "svg" || name == "math"
-            val holdsForeign = if (foreign && !exits) name !in INTEGRATION_POINTS else name == "svg" || name == "math"
+            val holdsForeign = if (foreign && !exits) !holdsHtml else name == "svg" || name == "math"
             if (!(if (elementForeign) selfClosing else name in VOID)) open += Open(name, holdsForeign)
         }
 

@@ -2,6 +2,31 @@
 
 All notable changes to the Streamlord extension are recorded here.
 
+## Unreleased
+
+**Fixes**
+
+- A document closed right after an edit no longer gets its messages back in the Problems panel.
+- Renaming a folder in the explorer no longer makes the signals its files define unknown until
+  the signals are indexed again.
+- A file created, changed or deleted on disk while the workspace is being read is no longer missed.
+- Go to definition, find references and rename hit the right characters on the first line of a
+  file that starts with a byte order mark and is not open in an editor.
+- A template that is markup only by its language mode no longer keeps the edits you closed it
+  without saving.
+- With `streamlord.diagnostics.enabled` off, the lightbulb no longer offers fixes for problems
+  that are not shown, at places the text has moved on from.
+- "Apply recommended colors" and "Remove recommended colors" no longer fail on an
+  `editor.tokenColorCustomizations` that is not written as rules, and leave such entries of other
+  themes as they are.
+- A Kotlin string that opens with an end tag, `append("</td><td>$name</td>")`, is coloured and
+  checked as HTML.
+- Reading the workspace twice at once, as when the attribute prefix is typed in the settings, keeps
+  the last read, whichever ends last. Renaming a folder onto another forgets what lay there.
+- The Stream Inspector keeps the newest 500 lines of a stream, as the IntelliJ panel does, so a
+  stream left open no longer fills the page without end.
+- The Stream Inspector shows the signal store it holds when its panel is opened again.
+
 ## 0.20.0
 
 - Streamlord 0.25.0's analysis: far fewer messages on code that is right, and new ones on scripts

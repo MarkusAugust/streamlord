@@ -69,7 +69,7 @@ In an `Html` filled in so, a `%s` counts as a placeholder and `%%` as a per cent
 `interpolate` throws or changes the markup. A `String` of markup passed as a value is escaped, so
 its tags print as text: pass the `Html`, `joinToHtml()` of a list, or one `Html` of the markup.
 
-Severity: Warning.
+Severity: Warning. A hint where the editor cannot tell the type of the value.
 
 Quick fix: make the value a `%s` placeholder, or mark it with `+` in `interpolate { }`.
 
@@ -107,7 +107,8 @@ What to write instead:
 
 Severity: Error where `interpolate` certainly throws. Warning otherwise, which `checkProject`
 fails on too. Hint where an attribute value only lacks quotes, an unsigned number needs `toLong()`,
-or the editor cannot tell the type of a tag name, end tag or attribute name.
+or the editor cannot tell the type of a value in `style` or a Datastar attribute, or of a tag name,
+end tag or attribute name.
 
 Quick fix: start a URL with `/`, `#` or `https://`, mark the value with `+`, quote it, or `Convert
 ... with toLong()`.

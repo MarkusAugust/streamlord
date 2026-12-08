@@ -47,6 +47,10 @@ export class SignalIndex implements vscode.Disposable {
   private byFile = new Map<string, FileEntry>();
   private index: WorkspaceIndex;
   private built = false;
+  /** What changed on disk while the workspace is being read, which that read may have listed or read too early. */
+  private missed: Set<string> | null = null;
+  /** The number of the last read of the workspace that was started: an older one that ends after it is dropped. */
+  private reads = 0;
   private readonly changed = new vscode.EventEmitter<void>();
   private readonly disposables: vscode.Disposable[] = [];
 
@@ -73,7 +77,13 @@ export class SignalIndex implements vscode.Disposable {
       vscode.workspace.onDidDeleteFiles((e) => e.files.forEach((f) => this.remove(f.toString()))),
       vscode.workspace.onDidRenameFiles((e) =>
         e.files.forEach((f) => {
-          this.remove(f.oldUri.toString());
+          const from = f.oldUri.toString();
+          const to = f.newUri.toString();
+          // A renamed folder is one event: each file that lay under it is read where it lies now.
+          const moved = this.remove(from);
+          // What lay where it is moved to is replaced, as on the disk.
+          this.remove(to);
+          for (const key of moved) if (key !== from) void this.read(vscode.Uri.parse(to + key.slice(from.length)));
           void this.read(f.newUri);
         }),
       ),
@@ -98,6 +108,8 @@ export class SignalIndex implements vscode.Disposable {
     // Built aside and swapped in whole, so a check that runs meanwhile still sees the old index.
     const next = new Map<string, FileEntry>();
     const index = new WorkspaceIndex(this.prefix());
+    const missed = (this.missed = new Set<string>());
+    const mine = ++this.reads;
     // Markup and Kotlin under separate caps, so the pages that define signals are not crowded out by sources.
     const [markup, kotlin, packages, settings] = await Promise.all([
       vscode.workspace.findFiles(`**/*.{${MARKUP_EXTENSIONS.join(",")}}`, EXCLUDED_GLOB, FILE_CAP),
@@ -113,16 +125,20 @@ export class SignalIndex implements vscode.Disposable {
           const bytes = await vscode.workspace.fs.readFile(uri);
           if (bytes.length > SIZE_CAP) return;
           const language = languageByExtension(uri) ?? "html";
-          index.put(uri.toString(), Buffer.from(bytes).toString("utf8"), language, true);
+          index.put(uri.toString(), decode(bytes), language, true);
           next.set(uri.toString(), { version: null, language });
         } catch {
           // unreadable file: skip
         }
       }),
     );
+    if (mine !== this.reads) return this.all().size;
     this.byFile = next;
     this.index = index;
     this.built = true;
+    this.missed = null;
+    // Each is read again into the new index; a folder is none to read, and what lay under it is gone.
+    await Promise.all([...missed].map((key) => (languageByExtension(vscode.Uri.parse(key)) ? this.read(vscode.Uri.parse(key)) : this.remove(key))));
     // An open document may hold edits the disk does not.
     for (const d of vscode.workspace.textDocuments) this.update(d);
     this.changed.fire();
@@ -137,9 +153,12 @@ export class SignalIndex implements vscode.Disposable {
   /** Read a file from disk, unless an open document holds its text, which the change events keep. */
   private async read(uri: vscode.Uri): Promise<void> {
     if (!INDEXED_SCHEMES.has(uri.scheme)) return;
-    const language = languageByExtension(uri);
+    const key = uri.toString();
+    // A file that is markup by its document's language alone is still markup once the document is closed.
+    const language = languageByExtension(uri) ?? this.byFile.get(key)?.language;
     if (!language || inSkippedFolder(uri)) return;
-    if (vscode.workspace.textDocuments.some((d) => d.uri.toString() === uri.toString() && !d.isClosed)) return;
+    this.missed?.add(key);
+    if (vscode.workspace.textDocuments.some((d) => d.uri.toString() === key && !d.isClosed)) return;
     let bytes: Uint8Array | null = null;
     try {
       bytes = await vscode.workspace.fs.readFile(uri);
@@ -147,10 +166,10 @@ export class SignalIndex implements vscode.Disposable {
       // unreadable file: forgotten below
     }
     if (!bytes || bytes.length > SIZE_CAP) {
-      this.remove(uri.toString());
+      this.remove(key);
       return;
     }
-    this.set(uri.toString(), Buffer.from(bytes).toString("utf8"), language, null);
+    this.set(key, decode(bytes), language, null);
   }
 
   /** Read a document again, unless this version of it is already read. */
@@ -179,11 +198,14 @@ export class SignalIndex implements vscode.Disposable {
     if (this.index.put(key, text, language, version === null)) this.changed.fire();
   }
 
-  /** Forget a file, or every file under a folder that was deleted or renamed. */
-  private remove(key: string): void {
+  /** Forget a file, or every file under a folder that was deleted or renamed, and say which they were. */
+  private remove(key: string): string[] {
+    this.missed?.add(key);
     const folder = key.endsWith("/") ? key : `${key}/`;
-    for (const k of this.byFile.keys()) if (k === key || k.startsWith(folder)) this.byFile.delete(k);
+    const gone = [...this.byFile.keys()].filter((k) => k === key || k.startsWith(folder));
+    for (const k of gone) this.byFile.delete(k);
     if (this.index.remove(key)) this.changed.fire();
+    return gone;
   }
 
   private languageOf(document: vscode.TextDocument): Language | null {
@@ -263,12 +285,17 @@ function languageByExtension(uri: vscode.Uri): Language | null {
   return languageOfFile(uri.path.slice(uri.path.lastIndexOf("/") + 1)) as Language | null;
 }
 
+/** A file's bytes as the text an editor shows, which is without the byte order mark: the places of a file are counted in that text. */
+function decode(bytes: Uint8Array): string {
+  return new TextDecoder().decode(bytes);
+}
+
 /** The text of a file: an open document's, which may hold edits the disk does not, or else the disk's. */
 export async function textOf(uri: string): Promise<string | null> {
   const open = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri);
   if (open) return open.getText();
   try {
-    return Buffer.from(await vscode.workspace.fs.readFile(vscode.Uri.parse(uri))).toString("utf8");
+    return decode(await vscode.workspace.fs.readFile(vscode.Uri.parse(uri)));
   } catch {
     return null;
   }

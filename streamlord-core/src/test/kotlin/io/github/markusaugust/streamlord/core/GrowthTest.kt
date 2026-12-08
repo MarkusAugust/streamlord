@@ -1,9 +1,16 @@
 package io.github.markusaugust.streamlord.core
 
 import io.github.markusaugust.streamlord.fixtures.assertGrowsLinearly
+import kotlin.math.pow
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.microseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 /** What assertGrowsLinearly, which the timing tests are held to, lets through and what it stops. */
 class GrowthTest {
@@ -44,5 +51,65 @@ class GrowthTest {
                 quadratic(it)
             }
         }
+    }
+
+    // Work that takes no time but moves a clock of its own, so a machine of any speed can be played:
+    // [cost] is what an input of a size takes, and [slowed] is asked for each call's number.
+    private class Machine(
+        val cost: (Int) -> Duration,
+        val slowed: (call: Int) -> Double = { 1.0 },
+    ) {
+        val clock = TestTimeSource()
+        var calls = 0
+
+        fun measure(size: Int) = assertGrowsLinearly("played", size, { it }, clock) { clock += cost(it) * slowed(calls++) }
+    }
+
+    private fun power(
+        perUnit: Duration,
+        exponent: Double,
+    ) = { n: Int -> perUnit * n.toDouble().pow(exponent) }
+
+    @Test
+    fun `a machine so slow that a measurement takes many seconds fails nothing that grows with its size`() {
+        // The two reds of CI: 8.4 s for 64 at 96 with 13.1 s for 8 at 768, and 20.1 s for 8 at 1536.
+        Machine(power(525.microseconds, 1.21)).measure(96)
+        Machine(power(1_640.microseconds, 1.0)).measure(96)
+    }
+
+    @Test
+    fun `work between the limit and the square fails on a slow machine without an hour's wait`() {
+        val machine = Machine(power(40.microseconds, 1.75))
+        val started = machine.clock.markNow()
+        assertFailsWith<AssertionError> { machine.measure(96) }
+        assertTrue(started.elapsedNow() < 30.minutes, "waited ${started.elapsedNow()}")
+    }
+
+    @Test
+    fun `a cost that steps up once and then grows with the size passes on a machine of any speed`() {
+        for (perUnit in listOf(5.microseconds, 800.microseconds)) {
+            Machine({ n -> perUnit * n * if (n > 96) 3 else 1 }).measure(96)
+        }
+    }
+
+    @Test
+    fun `one slow measurement of either larger size fails nothing`() {
+        // After the warm-up and the sizing come the rounds, three measurements each of 64, 8 and 1 calls.
+        val firstRound = 3 * (64 + 8)
+        Machine(power(10.microseconds, 1.0), slowed = { if (it in firstRound + 64 until firstRound + 72) 4.0 else 1.0 }).measure(96)
+        Machine(power(10.microseconds, 1.0), slowed = { if (it == firstRound + 72) 12.0 else 1.0 }).measure(96)
+    }
+
+    @Test
+    fun `work well under the limit is settled in two rounds`() {
+        val machine = Machine(power(10.microseconds, 1.1))
+        machine.measure(96)
+        assertTrue(machine.calls <= 3 * (64 + 8) + 2 * (64 + 8 + 1), "${machine.calls} calls")
+    }
+
+    @Test
+    fun `the square fails on a played machine too`() {
+        assertFailsWith<AssertionError> { Machine(power(1.microseconds, 2.0)).measure(96) }
+        assertFailsWith<AssertionError> { Machine(power(1.seconds / 1_000, 1.6)).measure(96) }
     }
 }

@@ -15,6 +15,7 @@ import io.github.markusaugust.streamlord.analysis.RequestsEdit
 import io.github.markusaugust.streamlord.analysis.RequestsFile
 import io.github.markusaugust.streamlord.analysis.SavedRequest
 import io.github.markusaugust.streamlord.intellij.settings.StreamlordSettings
+import java.io.IOException
 
 /**
  * Where inspector requests live: saved ones in `.streamlord/inspector.json` in the project (the
@@ -58,7 +59,11 @@ class RequestStore(
     @RequiresReadLock
     fun read(): RequestsFile {
         val file = requestsFile() ?: return RequestsFile.EMPTY
-        return Requests.parseRequestsFile(textOf(file), requestsPath())
+        return try {
+            Requests.parseRequestsFile(textOf(file, requestsPath()), requestsPath())
+        } catch (e: Unreadable) {
+            RequestsFile(emptyList(), e.message)
+        }
     }
 
     @RequiresReadLock
@@ -90,7 +95,7 @@ class RequestStore(
     private fun requests(edit: (text: String?, path: String) -> RequestsEdit): Change {
         requestsPathProblem()?.let { throw IllegalStateException("$it Nothing was saved.") }
         val file = requestsFile()
-        val text = file?.let(::textOf)
+        val text = file?.let { textOf(it, requestsPath()) }
         val edited = edit(text, requestsPath())
         val next =
             edited.text ?: throw IllegalStateException("${edited.error} Fix the file before saving, so the requests in it are not lost.")
@@ -138,16 +143,37 @@ class RequestStore(
 
     /** The variables `.streamlord/env.json` sets, `baseUrl` from a server the project started or from the settings when it does not. */
     @RequiresReadLock
-    fun environment(): Requests.Environment =
-        Requests.environment(envText(), settings.state.inspectorDefaultUrl, RunningServers.getInstance(project).current())
+    fun environment(): Requests.Environment {
+        val (text, unread) =
+            try {
+                envText() to null
+            } catch (e: Unreadable) {
+                null to e.message
+            }
+        val env = Requests.environment(text, settings.state.inspectorDefaultUrl, RunningServers.getInstance(project).current())
+        // As a file with errors: a request is not sent with the variables of a file that was not read.
+        return if (unread == null) env else env.copy(errors = listOf(unread))
+    }
 
     private fun envFile(): VirtualFile? = baseDir()?.findFileByRelativePath(Requests.ENV_FILE)
 
-    private fun envText(): String? = envFile()?.let(::textOf)
+    private fun envText(): String? = envFile()?.let { textOf(it, Requests.ENV_FILE) }
+
+    /** Why the file at a path is not read, to be shown: it is a folder, it may not be read, or it is gone from the disk. */
+    private class Unreadable(
+        message: String,
+    ) : IllegalStateException(message)
 
     /** A file as an open editor has it, so the panel uses what is on screen, saved or not. */
-    private fun textOf(file: VirtualFile): String =
-        FileDocumentManager.getInstance().getCachedDocument(file)?.text ?: VfsUtil.loadText(file)
+    private fun textOf(
+        file: VirtualFile,
+        path: String,
+    ): String =
+        FileDocumentManager.getInstance().getCachedDocument(file)?.text ?: try {
+            VfsUtil.loadText(file)
+        } catch (e: IOException) {
+            throw Unreadable("$path cannot be read: ${e.message ?: e.javaClass.simpleName}")
+        }
 
     /**
      * Add [keys] to `.streamlord/env.json`, creating it with `baseUrl` when it is missing. The file is
