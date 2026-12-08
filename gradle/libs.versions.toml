@@ -50,6 +50,12 @@ buildToolsFreemarker = "2.3.35"
 # What a Maven plugin is compiled against; Maven brings its own.
 maven-core = { module = "org.apache.maven:maven-core", version.ref = "maven" }
 kotlin-analysis-api = { module = "org.jetbrains.kotlin:kotlin-analysis-api", version.ref = "analysisApi" }
+# Fixed releases of libraries the Analysis API brings in older, with known vulnerabilities.
+# Raise them when Dependabot names a newer fix; drop one once the Analysis API asks for it itself.
+analysis-guava = { module = "com.google.guava:guava", version = "33.8.0-jre" }
+analysis-opentelemetry = { module = "io.opentelemetry:opentelemetry-api", version = "1.68.0" }
+# lz4-java moved to this group, under the same package, and only there gets fixes.
+analysis-lz4 = { module = "at.yawk.lz4:lz4-java", version = "1.15.0" }
 jetbrains-annotations = { module = "org.jetbrains:annotations", version = "26.1.0" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
@@ -122,3 +128,7 @@ dokka = { id = "org.jetbrains.dokka", version = "2.3.0" }
 gradle-plugin-publish = { id = "com.gradle.plugin-publish", version = "2.2.1" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+
+[bundles]
+# On every class path the Analysis API is on, beside it with org.lz4 excluded.
+analysis-fixes = ["analysis-guava", "analysis-opentelemetry", "analysis-lz4"]

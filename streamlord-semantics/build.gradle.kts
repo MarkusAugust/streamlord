@@ -4,9 +4,11 @@ description =
 
 dependencies {
     api(project(":streamlord-analysis"))
-    compileOnly(libs.kotlin.analysis.api)
+    compileOnly(libs.kotlin.analysis.api) { exclude(group = "org.lz4") }
+    compileOnly(libs.bundles.analysis.fixes)
 
-    testImplementation(libs.kotlin.analysis.api)
+    testImplementation(libs.kotlin.analysis.api) { exclude(group = "org.lz4") }
+    testRuntimeOnly(libs.bundles.analysis.fixes)
     // What the cases' code is compiled against: the session reads these jars off the test class path.
     testRuntimeOnly(project(":streamlord-html"))
     testImplementation(kotlin("test"))
