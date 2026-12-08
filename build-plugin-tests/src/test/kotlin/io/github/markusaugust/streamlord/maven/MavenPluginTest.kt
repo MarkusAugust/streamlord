@@ -203,6 +203,70 @@ class MavenPluginTest {
     }
 
     @Test
+    fun `a Kotlin file among the resources is no part of the code`() {
+        write("src/main/resources/samples/Show.kt", "import com.acme.Missing\nfun show(q: String) = q.length\n")
+        pom()
+        val alone = maven("verify")
+        assertEquals(0, alone.exit, alone.output)
+        write("src/main/kotlin/page/Page.kt", wrong)
+        val ran = maven("verify")
+        assertContains(ran.output, "[ERROR] src/main/kotlin/page/Page.kt:3:")
+        assertContains(ran.output, "Streamlord found mistakes in the markup.")
+    }
+
+    @Test
+    fun `a source folder of the build's own choosing is code, whatever the packages in it are named`() {
+        write("src/shop/build/Page.kt", wrong.replace("package page", "package shop.build"))
+        write("src/shop/resources/Other.kt", "package shop.resources\n\nval x = 1\n")
+        write("pages/static/dist/lib.html", "<b data-text='1 +'></b>\n")
+        pom(build = "<sourceDirectory>src</sourceDirectory><resources><resource><directory>pages</directory></resource></resources>")
+        val ran = maven("verify")
+        assertContains(ran.output, "[ERROR] src/shop/build/Page.kt:3:")
+        assertContains(ran.output, "1 finding")
+        assertContains(ran.output, "Streamlord found mistakes in the markup.")
+    }
+
+    @Test
+    fun `Kotlin the build does not compile is no part of the code, wherever below the main folder it lies`() {
+        write("src/main/samples/Show.kt", "import com.acme.Missing\nfun show(q: String) = q.length\n")
+        write("src/main/kotlin/page/Page.kt", wrong)
+        pom()
+        val ran = maven("verify")
+        assertContains(ran.output, "[ERROR] src/main/kotlin/page/Page.kt:3:")
+        assertContains(ran.output, "1 finding")
+        assertContains(ran.output, "Streamlord found mistakes in the markup.")
+    }
+
+    // As an extension Kotlin's plugin compiles src/main/kotlin with nothing said of it, and names it to Maven; an older one does neither.
+    @Test
+    fun `a folder Kotlin's plugin compiles on its own is code, in a build and for the goal alone`() {
+        write("src/main/kotlin/shop/build/Page.kt", wrong.replace("package page", "package shop.build"))
+        pom(build = "")
+        val pom = project.resolve("pom.xml")
+        val plugin = "kotlin-maven-plugin</artifactId>"
+        val extended = pom.readText().replace(plugin, "$plugin<extensions>true</extensions>")
+        pom.writeText(extended)
+        assertContains(maven("verify").output, "has not been compiled")
+        pom.writeText(extended.replace(System.getProperty("kotlin.old"), System.getProperty("kotlin.new")))
+        for (goal in listOf("verify", "streamlord:check")) {
+            assertContains(maven(goal).output, "[ERROR] src/main/kotlin/shop/build/Page.kt:3:", message = goal)
+        }
+    }
+
+    @Test
+    fun `a folder that holds the code and the resources is read by the names in it`() {
+        write("src/main/x/kotlin/page/Page.kt", page)
+        write("src/main/x/resources/static/dist/lib.html", "<b data-text='1 +'></b>\n")
+        pom(
+            build =
+                "<sourceDirectory>src/main/x/kotlin</sourceDirectory>" +
+                    "<resources><resource><directory>src/main/x/resources</directory></resource></resources>",
+        )
+        val ran = maven("verify")
+        assertEquals(0, ran.exit, ran.output)
+    }
+
+    @Test
     fun `nothing of the check is in the application`() {
         val boot =
             "<plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId>" +

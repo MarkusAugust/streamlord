@@ -109,7 +109,8 @@ public abstract class StreamlordCheck
         internal fun check() {
             val found = report.get().asFile
             found.delete()
-            val (generated, written) = roots().partition { it.startsWith(buildDirectory.get().asFile) }
+            val code = code()
+            val (generated, written) = roots(code).partition { it.startsWith(buildDirectory.get().asFile) }
             if (written.isEmpty()) {
                 found.writeText("")
                 return
@@ -117,7 +118,7 @@ public abstract class StreamlordCheck
             val arguments = File(temporaryDir, "arguments.txt")
             arguments.writeText(
                 buildList {
-                    for (folder in written) addAll(listOf("--source", folder.path))
+                    for (folder in written) addAll(listOf(told(folder.canonicalFile, code), folder.path))
                     for (folder in generated) addAll(listOf("--resolve", folder.path))
                     for (file in leftOut(written + generated)) addAll(listOf("--exclude", file.path))
                     for (entry in classPath.files) addAll(listOf("--classpath", entry.path))
@@ -151,14 +152,36 @@ public abstract class StreamlordCheck
         }
 
         /** The folders with code, resources or pages in them, each once, by the name the build has for it, and none inside another. */
-        private fun roots(): List<File> {
-            val all = LinkedHashSet(declared())
+        private fun roots(code: Set<File>): List<File> {
+            val there = (declared() + code).filter { it.isDirectory }.distinctBy { it.canonicalFile }
+            return there.filter { folder -> there.none { it != folder && folder.canonicalFile.startsWith(it.canonicalFile) } }
+        }
+
+        /**
+         * The option that says what the build says [folder] is. One it names as neither, and one that holds a folder of the other
+         * kind, is read by the names in it.
+         */
+        private fun told(
+            folder: File,
+            code: Set<File>,
+        ): String {
+            val (codeIn, resourcesIn) =
+                listOf(code, resourceFolders.files).map { folders -> folders.map { it.canonicalFile }.filter { it.startsWith(folder) } }
+            return when {
+                folder in codeIn && resourcesIn.isEmpty() -> "--code"
+                folder in resourcesIn && codeIn.isEmpty() -> "--resources"
+                else -> "--source"
+            }
+        }
+
+        /** The folders the build compiles. */
+        private fun code(): Set<File> {
+            val all = LinkedHashSet(codeFolders.files)
             // Where each file the build compiles is counted from, which for what kapt makes is told nowhere else.
             compiled.asFileTree.visit { file ->
                 if (!file.isDirectory) all += generateSequence(file.file) { it.parentFile }.elementAt(file.relativePath.segments.size)
             }
-            val there = all.filter { it.isDirectory }.distinctBy { it.canonicalFile }
-            return there.filter { folder -> there.none { it != folder && folder.canonicalFile.startsWith(it.canonicalFile) } }
+            return all
         }
 
         private fun declared(): List<File> =

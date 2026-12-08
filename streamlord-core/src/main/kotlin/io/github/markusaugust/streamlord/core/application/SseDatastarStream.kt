@@ -118,7 +118,16 @@ internal class SseDatastarStream(
                     true
                 }
             }
-        if (!due || allowed(authorisation)) return
+        if (!due) return
+        val allowed =
+            try {
+                allowed(authorisation)
+            } catch (e: Throwable) {
+                // No answer is no verdict: the next write asks again, where the last one would stand for another interval.
+                withContext(NonCancellable) { gate.withLock { asked = null } }
+                throw e
+            }
+        if (allowed) return
 
         if (!refused.compareAndSet(false, true)) throw StreamRefusedException()
         // Not cancellable: with a heartbeat, the refusal can land in one coroutine while the

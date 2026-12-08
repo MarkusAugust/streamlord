@@ -2,6 +2,27 @@
 
 All notable changes to the Streamlord plugin for IntelliJ IDEA are recorded here.
 
+## Unreleased
+
+**Fixes**
+
+- A quick fix applied after an edit above it is made where the text now is. Pressed before the
+  highlighting had caught up, it wrote at the old place and mangled the call.
+- "Fix all problems in file" is no longer offered for Streamlord's fixes, in the editor or in the
+  results of Inspect Code: it ran fixes that were not chosen, and wrote them over each other.
+- Renaming a signal says which reads in Kotlin strings it cannot reach, as a conflict, where it
+  left them unrenamed without a word.
+- A Kotlin string that opens with an end tag, `append("</td><td>$name</td>")`, is coloured and
+  checked as HTML.
+- A message says the text it quotes as written. One that quoted `#location`, `#refresh`, `<code>`
+  or `&lt;` lost part of it or showed other text in its place, since IntelliJ reads those in a
+  message as marks of its own.
+- The Stream Inspector says when `.streamlord/inspector.json` or `.streamlord/env.json` cannot be
+  read, and saves nothing over it. It stopped following its files without a word, and reported an
+  error of the plugin.
+- Output of a run configuration that never ends its line, a progress bar say, is no longer kept in
+  memory whole for as long as the process runs.
+
 ## 0.18.0
 
 - Streamlord 0.25.0's analysis: far fewer messages on code that is right, and new ones on scripts

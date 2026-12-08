@@ -6,8 +6,108 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ## [Unreleased]
 
+### The check in a build
+
+- The Maven plugin no longer fails on a Kotlin file among the resources or in another folder below
+  `src/main` that is no source folder, a sample or a template of code: the build does not compile
+  it, so it is not read, as with Gradle. A module whose only Kotlin lies among the resources was
+  told that its code had not been compiled.
+- A Kotlin file the build leaves out no longer makes a code folder of the resources it lies among:
+  markup below their `build`, `dist`, `out` and `target` folders was judged, and failed the build.
+- A Kotlin package named `build`, `dist`, `out` or `target` no longer fails the build with "it lies
+  in a folder that is taken for build output" where the module's source folder is one of its own
+  choosing, `src` with the packages right in it. The Gradle plugin and the Maven plugin now tell
+  the program which folders are the build's source folders and which its resource folders, with
+  the new options `--code` and `--resources`. For a folder given with `--source` the program still
+  tells code from resources by the folder names, and the plugins give any other folder so: one the
+  build names as neither, and one that holds both.
+- Docs: the line the check prints for a value that escaping cannot make safe says `warning`, not
+  `error`, and the page now says that it fails the build.
+
+### SDK
+
+- A `StreamAuthorisation` whose check throws is asked again at the next write. A handler that
+  caught the exception could write on for another `every` with no answer given.
+- `PatchElements` reads an `<annotation-xml>` as holding HTML only with an `encoding` of `text/html`
+  or `application/xhtml+xml`, as the browser does. MathML in one was refused, and HTML in one
+  without the encoding was let through.
+- `patchSignals` and `JsonWriter` write a `FloatArray`, `ShortArray`, `ByteArray` and `CharArray`
+  as a list, as the other arrays; they threw `SignalsCodecException`.
+- What `readSignals()` gave can be sent back with any codec, `patchSignals(signals)`. Jackson wrote
+  the properties of the classes behind it as signals, `{"name":{"value":"Gorvek"}}`, and
+  kotlinx.serialization threw. The Jackson 3 codec now works on a mapper rebuilt from yours.
+- streamlord-spring: a `HEAD` to a WebMVC stream gets the headers and does not run the block, when
+  the request is passed or Spring MVC is handling it on the thread. The block ran with nobody to
+  write to, and one that waited never ended.
+- streamlord-ktor: signals in a body are read in the charset its `Content-Type` declares, as on
+  Spring. streamlord-spring: WebFlux reads a body whose charset the JVM does not know as UTF-8, as
+  WebMVC and Ktor do; it answered 500.
+- `readSignals<JsonObject>()` and `readSignals<JsonValue>()` give the parsed signals with the
+  Jackson and kotlinx codecs too, as `readSignals()` does; they threw `SignalsCodecException`.
+- The Jackson codecs refuse `NaN` and the infinities with `SignalsCodecException`, as the built-in
+  and kotlinx codecs do; they sent the strings `"NaN"` and `"Infinity"` to the page as signals.
+  The kotlinx codec refuses them with a `Json` that sets `allowSpecialFloatingPointValues` too,
+  which wrote a bare `NaN` that is no JSON.
+- The kotlinx codec writes and reads a `JsonValue` inside a `Map` or a `List`, as in
+  `patchSignals(mapOf("user" to user))`, as the JSON it is; it found no serializer and threw. The
+  kotlinx and Jackson codecs read one that a type holds, `data class Form(val extra: JsonObject)`.
+- streamlord-test: `assertPatchElements` and `assertPatchSignals` compare `containing` and
+  `signals` as the wire carries them, as `elements` already was: a fragment or signals with CRLF
+  line endings found no patch that carried them. An HTML or JSON answer that is no stream, whose
+  body keeps its CRLF, is matched too; `elements` given as it was sent found none.
+- streamlord-test: `assertSignal` and `assertNoSignal` reach a value in an array by its index,
+  `tags.0`, as the client does. `assertNoSignal("tags.0")` passed with the value there.
+- streamlord-test: a whole number past 2^53 in `datastar-script-attributes` is written as
+  JavaScript writes it, `123456789012345680000`, not with the digits of its binary value.
+
+### The analysis, in both editors and the build
+
+- A Kotlin string that opens with an end tag is read as HTML, as the later pieces of a page built
+  with `append` are: `append("</td><td>$name</td>")` had no colours and no checks, and a value from
+  outside in it no message.
+- A quick fix in a Kotlin string writes a signal's dollar as the string must: "Use the object form"
+  on `data-attr:view-box=\"\$box\"` wrote `{viewBox: $box}`, a Kotlin template, and wrote `__kt__`
+  where the value held one.
+- The fix that makes a filter's `'/^$user/i'` a regular expression literal is no longer offered
+  where the pattern holds `$name` or `@name(`: Datastar rewrites those in a literal and leaves them
+  in a string.
+- "Move data-indicator before data-init" keeps the two apart where nothing stood between them,
+  `data-init="..."data-indicator:busy`: it wrote one attribute named `data-indicator:busydata-init`.
+- `scope-name` is said only of a name the expression reads from outside. A property after a space,
+  `obj . patch`, a getter or a key after a comment named `patch`, `typeof patch`, and `evt.x` behind
+  a test of `evt`, `typeof evt !== 'undefined' && evt.x`, got the warning and run without an error.
+  A name the expression binds itself is left alone and no longer silences the rest: `patch` in
+  `(() => patch)()` is now found. An expression that does not parse gets its syntax error alone.
+- "Use the object form" writes a comma in parentheses, `data-attr="{viewBox: ($a, $b)}"`, and is not
+  offered for statements, `$a; $b`: both became an expression that does not compile.
+
+### The IntelliJ plugin
+
+- A quick fix applied after an edit above it is made where the text now is. Pressed before the
+  highlighting had caught up, it wrote at the old place and mangled the call.
+- "Fix all problems in file" is no longer offered for Streamlord's fixes, in the editor or in the
+  results of Inspect Code: it ran fixes that were not chosen, and wrote them over each other.
+- Renaming a signal says which reads in Kotlin strings it cannot reach, as a conflict, where it
+  left them unrenamed without a word.
+
+### The VS Code extension
+
+- Fixes to the signal index, the quick fixes, the colour commands and the Stream Inspector: see
+  the extension's own changelog.
+
+### Docs
+
+- Production: what a request timer and a trace record of an open stream, measured, and how to
+  leave a stream out of them on Ktor, Spring WebMVC and WebFlux.
+
 ### Security
 
+- `interpolate` refuses a value in a URL that loads code where the literal has no host before it,
+  `<script src="https:///%s">`: the browser skips the extra slashes, and the value named the host.
+- `interpolate` refuses a value in a code-loading URL whose literal leaves a character reference
+  open before it: `<script src="/&#x2%s">` with `F;evil.example/x.js` was written as
+  `/&#x2F;evil.example/x.js`, which the browser reads as `//evil.example/x.js`, so the value chose
+  the host.
 - `streamlord-check` runs on guava 33.8.0 for CVE-2026-102554, high, on opentelemetry-api 1.68.0
   for CVE-2026-118259 and CVE-2026-45292, and on lz4-java 1.15.0 for CVE-2025-12183, CVE-2025-66566,
   CVE-2026-59949 and CVE-2026-106449 to CVE-2026-106453. The Analysis API brought in older

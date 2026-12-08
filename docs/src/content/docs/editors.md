@@ -122,8 +122,13 @@ plugins {
 cannot make them safe, with one line for each:
 
 ```text
-src/main/kotlin/Page.kt:12:40: error: Put the value in a data-* attribute and read it from there. ...
+2 findings
+src/main/kotlin/Page.kt:9:33: error: Datastar expression: Unexpected end of input [expression-syntax]
+src/main/kotlin/Page.kt:12:40: warning: Put the value in a data-* attribute and read it from there. ...
 ```
+
+Each line starts with the file, the line and the column, and says `error` or `warning` as the editors do. A
+`warning` that is listed here fails the build too. A finding that does not fail the build is only in the report, whose path is below.
 
 Code generated into the build folder is known and not judged. Among pages and templates, folders named `build`, `dist`, `out` or
 `target` are left out.
@@ -188,7 +193,9 @@ Add the check to the build of a Kotlin project. It needs Maven 3.9 or newer, run
 `mvn verify` now runs the same check as [the Gradle plugin](#with-gradle), by type and in a process of its
 own, after the code is compiled. `<strict>true</strict>` in the plugin's `<configuration>` sets the strict
 check, `<maxHeapSize>` the memory, and `-Dstreamlord.skip` leaves it out of one run. Every finding is in
-`target/streamlord/main.txt`. A resource folder is checked whole, whatever its `<excludes>` leave out.
+`target/streamlord/main.txt`. The pages and templates of a resource folder
+are checked whole, whatever its `<excludes>` leave out. A Kotlin file among the resources is not compiled,
+so it is not read.
 
 ### As a test
 

@@ -2,10 +2,28 @@ package io.github.markusaugust.streamlord.json.kotlinx
 
 import io.github.markusaugust.streamlord.core.SignalsCodecException
 import io.github.markusaugust.streamlord.core.SignalsDecodeException
+import io.github.markusaugust.streamlord.core.json.JsonArray
+import io.github.markusaugust.streamlord.core.json.JsonBoolean
+import io.github.markusaugust.streamlord.core.json.JsonNull
+import io.github.markusaugust.streamlord.core.json.JsonNumber
+import io.github.markusaugust.streamlord.core.json.JsonObject
+import io.github.markusaugust.streamlord.core.json.JsonParser
+import io.github.markusaugust.streamlord.core.json.JsonString
+import io.github.markusaugust.streamlord.core.json.JsonValue
 import io.github.markusaugust.streamlord.core.port.driven.SignalsCodec
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonEncoder
+import kotlinx.serialization.json.JsonUnquotedLiteral
+import kotlinx.serialization.modules.SerializersModule
+import kotlinx.serialization.modules.overwriteWith
 import kotlinx.serialization.serializer
 import kotlin.reflect.KClass
 import kotlin.reflect.KType
@@ -41,21 +59,33 @@ import kotlin.reflect.KType
  * It is about serializers and nothing else. Whether a body carrying signals the type does not
  * name is refused is [json]'s `ignoreUnknownKeys`, which defaults to ignoring them.
  *
+ * A `NaN` or an infinity is refused, written or read, also with a [json] that sets
+ * `allowSpecialFloatingPointValues`: JSON has neither, and the page would drop the whole patch.
+ *
  * @param json the configuration to encode and decode with.
  * @param serializers serializers by the type they handle, consulted before the reflective lookup.
  * @param requireNamedSerializers refuse the reflective lookup, so a type missing from
  *   [serializers] fails at once. Nothing to do with unknown keys; that is [json]'s business.
  */
 public class KotlinxSignalsCodec(
-    private val json: Json = DefaultJson,
+    json: Json = DefaultJson,
     private val serializers: Map<KType, KSerializer<*>> = emptyMap(),
     private val requireNamedSerializers: Boolean = false,
 ) : SignalsCodec {
+    // With Streamlord's own JSON known to it; a serializer the caller gave for one of its classes wins.
+    private val json: Json =
+        Json(json) {
+            serializersModule = OwnJson overwriteWith json.serializersModule
+            // JSON has no NaN and no infinity: written bare, one would cost the page the whole patch.
+            allowSpecialFloatingPointValues = false
+        }
+
     override fun encode(
         value: Any?,
         type: KType,
     ): String =
-        serializerFor(type).let { serializer ->
+        // Streamlord's own JSON, which readSignals() hands a handler, is JSON already and has no serializer.
+        (value as? JsonValue)?.toJson() ?: serializerFor(type).let { serializer ->
             try {
                 json.encodeToString(serializer, value)
             } catch (e: SerializationException) {
@@ -197,3 +227,39 @@ public class KotlinxSignalsCodec(
             }
     }
 }
+
+/*
+ * Streamlord's own JSON inside what kotlinx.serialization writes and reads, a Map or a List of it:
+ * the JSON it is. Found through the module, where a class with no serializer of its own is looked up.
+ */
+private class OwnJsonSerializer<T : JsonValue>(
+    private val cast: (JsonValue) -> T?,
+) : KSerializer<T> {
+    override val descriptor: SerialDescriptor get() = JsonElement.serializer().descriptor
+
+    // The text as it stands: as an element of its own, a number would be written as the Long or Double kotlinx reads it as.
+    @OptIn(ExperimentalSerializationApi::class)
+    override fun serialize(
+        encoder: Encoder,
+        value: T,
+    ) {
+        val written = if (value is JsonNull) kotlinx.serialization.json.JsonNull else JsonUnquotedLiteral(value.toJson())
+        (encoder as JsonEncoder).encodeJsonElement(written)
+    }
+
+    override fun deserialize(decoder: Decoder): T {
+        val read = JsonParser.parse((decoder as JsonDecoder).decodeJsonElement().toString())
+        return cast(read) ?: throw SerializationException("Unexpected JSON value: ${read.toJson()}")
+    }
+}
+
+private val OwnJson =
+    SerializersModule {
+        contextual(JsonValue::class, OwnJsonSerializer { it })
+        contextual(JsonObject::class, OwnJsonSerializer { it as? JsonObject })
+        contextual(JsonArray::class, OwnJsonSerializer { it as? JsonArray })
+        contextual(JsonString::class, OwnJsonSerializer { it as? JsonString })
+        contextual(JsonNumber::class, OwnJsonSerializer { it as? JsonNumber })
+        contextual(JsonBoolean::class, OwnJsonSerializer { it as? JsonBoolean })
+        contextual(JsonNull::class, OwnJsonSerializer { it as? JsonNull })
+    }

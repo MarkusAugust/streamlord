@@ -99,7 +99,7 @@ public class DatastarEvents(
      * @param selector The `selector` the patch targets.
      * @param mode The patch mode. Remember the default is [ElementPatchMode.OUTER]; a patch sent
      *   without a mode matches `OUTER` here, because that is what the client will do with it.
-     * @param elements The markup, compared whole.
+     * @param elements The markup, compared whole, a line break of any kind being one line break.
      * @param containing A fragment the markup must contain, for the common case where the whole
      *   of it is not the point.
      * @param namespace The namespace; a patch sent without one matches [ElementNamespace.HTML].
@@ -163,8 +163,8 @@ public class DatastarEvents(
         fun matches(patch: PatchElements): Boolean =
             (selector == null || patch.selector == selector) &&
                 (mode == null || patch.mode == mode) &&
-                (elements == null || patch.elements == Wire.lines(elements).joinToString("\n")) &&
-                (containing == null || patch.elements?.contains(containing) == true) &&
+                (elements == null || patch.elements?.let(::carried) == carried(elements)) &&
+                (containing == null || patch.elements?.let(::carried)?.contains(carried(containing)) == true) &&
                 (namespace == null || patch.namespace == namespace) &&
                 (useViewTransition == null || patch.useViewTransition == useViewTransition) &&
                 (viewTransitionSelector == null || patch.viewTransitionSelector == viewTransitionSelector) &&
@@ -203,8 +203,8 @@ public class DatastarEvents(
                 onlyIfMissing?.let { "onlyIfMissing $it" },
             )
         return events.filterIsInstance<PatchSignals>().firstOrNull { patch ->
-            (signals == null || patch.signals == signals) &&
-                (containing == null || patch.signals.contains(containing)) &&
+            (signals == null || carried(patch.signals) == carried(signals)) &&
+                (containing == null || carried(patch.signals).contains(carried(containing))) &&
                 (onlyIfMissing == null || patch.onlyIfMissing == onlyIfMissing)
         } ?: fail("No signal patch with ${wanted.ifEmpty { listOf("any shape") }.joinToString(", ")}")
     }
@@ -214,10 +214,12 @@ public class DatastarEvents(
      *
      * [expected] is compared as JSON, so `13`, `"ash"` and `true` say what they look like, and
      * numbers are compared by value: `13`, `13.0` and `1.3e1` are one number, as they are in the
-     * browser. A nested path is reached with dots: `assertSignal("address.city", "Thurn")`.
+     * browser. A nested path is reached with dots, `assertSignal("address.city", "Thurn")`, and a
+     * value in an array by its index, `assertSignal("tags.0", "ash")`.
      *
      * `null` means the signal is not there, which is all a `null` ever leaves behind: patching a
-     * signal to `null` removes it. It is the same question [assertNoSignal] asks.
+     * signal to `null` removes it. It is the same question [assertNoSignal] asks. Only a `null`
+     * an array holds stays, and is `""` there, as the client reads it: `["a", null]` has a `tags.1`.
      */
     public fun assertSignal(
         name: String,
@@ -290,10 +292,17 @@ public class DatastarEvents(
 
     /**
      * The value at a dotted path in the folded store, or `null` when nothing is there. No key holds
-     * a dot: [PatchSignals] refuses one, since the client could not reach it.
+     * a dot: [PatchSignals] refuses one, since the client could not reach it. A part under an array
+     * is its index as JavaScript names one, with no sign and no leading zero.
      */
     private fun path(name: String): JsonValue? =
-        name.split('.').fold<String, JsonValue?>(signals) { here, key -> (here as? JsonObject)?.get(key) }
+        name.split('.').fold<String, JsonValue?>(signals) { here, key ->
+            when (here) {
+                is JsonObject -> here[key]
+                is JsonArray -> key.toIntOrNull()?.takeIf { it.toString() == key }?.let(here::getOrNull)
+                else -> null
+            }
+        }
 
     /** JSON equality with numbers compared by value, so `13` is `13.0`. */
     private fun same(
@@ -339,6 +348,12 @@ public class DatastarEvents(
 
     override fun toString(): String = events.joinToString("\n") { describe(it) }
 }
+
+/**
+ * [text] with each line break as a stream carries it: an event's lines are its data lines, so CRLF
+ * and CR arrive as LF. An answer that is no stream keeps its body as sent, and is read alike.
+ */
+private fun carried(text: String): String = Wire.lines(text).joinToString("\n")
 
 /**
  * Read a Datastar response body back into the events it carried.
@@ -474,12 +489,10 @@ private fun jsString(value: JsonValue): String =
         is JsonObject -> "[object Object]"
     }
 
-/** A number as JavaScript writes it: `1.5`, `100`, `1e-7`, `1e+21`. */
+/** A number as JavaScript writes it, in the shortest digits that read back as it: `1.5`, `100`, `1e-7`, `1e+21`. */
 private fun jsNumber(d: Double): String {
-    if (d == kotlin.math.floor(d) && kotlin.math.abs(d) < 1e21) return java.math.BigDecimal(d).toPlainString()
-    if (kotlin.math.abs(d) >= 1e-6 &&
-        kotlin.math.abs(d) < 1e21
-    ) {
+    val size = kotlin.math.abs(d)
+    if (d == 0.0 || (size >= 1e-6 && size < 1e21)) {
         return java.math
             .BigDecimal(d.toString())
             .stripTrailingZeros()

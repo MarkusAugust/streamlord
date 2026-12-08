@@ -51,7 +51,7 @@ In some places the browser does not show a value, it runs it. Escaping cannot he
 | `style`, or a Datastar attribute that runs an expression or names a signal, such as `data-text` or `data-bind` | Throws, unless it is a number (or a boolean, in a Datastar attribute) |
 | `onclick` and other event handlers, `srcdoc`, `<script>`, `<style>`, a tag or attribute name, a value in an attribute without quotes | Throws |
 
-A Kotlin number, such as an `Int`, is written as it is everywhere: `+` on a number is Kotlin's own
+A signed Kotlin number, such as an `Int`, is written as it is everywhere: `+` on it is Kotlin's own
 and marks nothing.
 
 Here a name lands in `onclick`, and `interpolate` refuses it. Run it and see the message:

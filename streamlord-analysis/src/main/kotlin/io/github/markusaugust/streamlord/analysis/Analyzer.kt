@@ -1326,7 +1326,7 @@ public class Analyzer(
             if (!inName && value == null) continue
             val r = range(i.start, i.end)
             val fixes =
-                i.fixes.filter { (it.end <= name.length) == inName }.map { f ->
+                i.fixes.filter { (it.end <= name.length) == inName }.mapNotNull { f ->
                     if (inName) {
                         f.copy(start = nameStart + f.start, end = nameStart + f.end)
                     } else {
@@ -1334,7 +1334,8 @@ public class Analyzer(
                         val inValue = f.copy(start = f.start - valueStart, end = f.end - valueStart)
                         val at = value!!.toSource(inValue.start, maxOf(inValue.end, inValue.start + 1))
                         val fixEnd = if (f.start == f.end) at.first else at.last + 1
-                        f.copy(start = at.first, end = fixEnd, text = keepDollarEscape(value, src, inValue.start, inValue.text))
+                        val text = inLiteral(value, src, inValue.start, inValue.end, inValue.text) ?: return@mapNotNull null
+                        f.copy(start = at.first, end = fixEnd, text = text)
                     }
                 }
             issues += i.copy(start = r.first, end = r.last + 1, fixes = fixes)
@@ -1584,46 +1585,61 @@ public class Analyzer(
         issues.map { i ->
             val r = s.toSource(i.start, i.end)
             val fixes =
-                i.fixes.map { f ->
+                i.fixes.mapNotNull { f ->
+                    val text = inLiteral(s, src, f.start, f.end, f.text) ?: return@mapNotNull null
                     val at = s.toSource(f.start, f.start + 1).first
-                    // The markup a fix writes, as the literal it lands in writes it.
-                    val text = inLiteral(s, at, f.text)
                     if (f.start == f.end) {
                         f.copy(start = at, end = at, text = text)
                     } else {
                         val fr = s.toSource(f.start, f.end)
-                        f.copy(start = fr.first, end = fr.last + 1, text = keepDollarEscape(s, src, f.start, text))
+                        f.copy(start = fr.first, end = fr.last + 1, text = text)
                     }
                 }
             i.copy(start = r.first, end = r.last + 1, fixes = fixes)
         }
 
     /**
-     * [text], markup a fix writes at [at] of the source, as the literal there must write it: an ordinary literal escapes a
-     * quote and a backslash, which a raw one writes as they are.
+     * [text], markup a fix writes over [start] to [end] of [s], as the literal there must write it, or null where it cannot.
+     * An ordinary literal escapes a quote and a backslash, which a raw one writes as they are, and either escapes a dollar
+     * that would open a template. A dollar the source wrote escaped where the text starts (`\$`, `${'$'}`) is written
+     * back as it was, and a Kotlin template the text carries over from what it replaces as the source wrote it.
      */
     private fun inLiteral(
         s: KotlinString,
-        at: Int,
-        text: String,
-    ): String {
-        val raw = s.literals.firstOrNull { at in it.contentStart..it.contentEnd }?.raw ?: s.raw
-        return if (raw) text else text.replace("\\", "\\\\").replace("\"", "\\\"")
-    }
-
-    /**
-     * [text] of a fix that starts on [start] of the markup: where the source wrote the dollar there as an escape (`\$`,
-     * `${'$'}`), the fix must write the escape back, as a bare `$` before a name would turn the signal into a Kotlin template.
-     */
-    private fun keepDollarEscape(
-        s: KotlinString,
         src: String,
         start: Int,
+        end: Int,
         text: String,
-    ): String {
-        if (s.text.getOrNull(start) != '$' || !text.startsWith("$")) return text
-        val escape = src.substring(s.map[start], s.map[start + 1])
-        return if (escape.length > 1) escape + text.substring(1) else text
+    ): String? {
+        val at = s.map[minOf(start, s.map.size - 1)]
+        val literal = s.literals.firstOrNull { at in it.contentStart..it.contentEnd } ?: s
+        val kept =
+            if (end > start && s.text[start] == '$' && text.startsWith("$")) {
+                src.substring(at, s.map[start + 1]).takeIf { it.length > 1 }
+            } else {
+                null
+            }
+        val pieces = (if (kept != null) text.substring(1) else text).split(PLACEHOLDER)
+        val carried = s.interpolations.filter { it.decodedStart in start until end }
+        if (pieces.size > 1 && (pieces.size - 1 != carried.size || carried.any { it.kind == InterpolationKind.OPERAND })) return null
+        val one = if (literal.raw) "$".repeat(literal.dollars) + "{'$'}" else "\\$"
+        val out = StringBuilder(kept.orEmpty())
+        for ((n, piece) in pieces.withIndex()) {
+            val written = if (literal.raw) piece else piece.replace("\\", "\\\\").replace("\"", "\\\"")
+            var i = 0
+            while (i < written.length) {
+                var after = i
+                while (after < written.length && written[after] == '$') after++
+                val next = written.getOrNull(after)
+                // As many dollars as the literal opens a template with, before a name or a brace.
+                val opens = after - i >= literal.dollars && next != null && (next.isLetter() || next in "_{`")
+                if (opens) repeat(after - i) { out.append(one) } else out.append(written, i, after)
+                if (next != null) out.append(next)
+                i = after + 1
+            }
+            if (n < pieces.lastIndex) out.append(src, carried[n].start, carried[n].end)
+        }
+        return out.toString()
     }
 
     /** The expression a DSL call is handed: a literal, or a `+` chain that starts with one, `"@get('/x/" + id + "')"`. */

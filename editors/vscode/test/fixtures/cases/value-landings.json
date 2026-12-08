@@ -1244,6 +1244,21 @@
   },
   {
    "attribute": "src",
+   "prefix": "/&#x2",
+   "fixed": false
+  },
+  {
+   "attribute": "src",
+   "prefix": "/&",
+   "fixed": false
+  },
+  {
+   "attribute": "src",
+   "prefix": "/x.js?a=1&",
+   "fixed": true
+  },
+  {
+   "attribute": "src",
    "prefix": "https://cdn.example/",
    "fixed": true
   },

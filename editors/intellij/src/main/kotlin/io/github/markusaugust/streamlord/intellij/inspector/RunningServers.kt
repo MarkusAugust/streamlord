@@ -84,6 +84,8 @@ class RunningServers {
                 complete += run.partial.substring(0, end).trimEnd('\r')
                 run.partial.delete(0, end + 1)
             }
+            // A line that does not end, a progress bar say, is kept to its start: every process is followed for as long as it runs.
+            if (run.partial.length > LINE) run.partial.setLength(LINE)
         }
         for (line in complete) {
             val now = System.currentTimeMillis()
@@ -128,6 +130,7 @@ class RunningServers {
 
     companion object {
         private const val KEEP = 500
+        private const val LINE = 10_000
         private const val SHOWN = 10
 
         fun getInstance(project: Project): RunningServers = project.service()

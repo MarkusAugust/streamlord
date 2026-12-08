@@ -42,7 +42,7 @@ fun main(args: Array<String>) {
 
 private fun check(arguments: Arguments): Int {
     // What the code uses is read too, for the signals it defines, and not judged.
-    val folders = SourceFolders(arguments.sources + arguments.resolved, arguments.excluded)
+    val folders = SourceFolders(arguments.sources + arguments.resolved, arguments.excluded, arguments.told)
     val kotlin = KotlinAnswers(arguments.sources + arguments.resolved, arguments.excluded, arguments.classPath)
 
     fun judged(path: String) = folders.folderOf(path) < arguments.sources.size

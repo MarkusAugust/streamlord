@@ -213,6 +213,24 @@ class SignalNavigationTest : StreamlordTestCase() {
         }
     }
 
+    // The index reads every literal for signals; the file's own reading takes one that opens with text for no
+    // markup, so it holds no reference to rewrite.
+    fun `test a read in a Kotlin literal that holds no reference is a conflict`() {
+        val view =
+            myFixture.addFileToProject(
+                "View.kt",
+                "fun c() = buildString {\n    append(\"<i data-text=\\\"\\\$count\\\">\")\n" +
+                    "    append(\"and <b data-show=\\\"\\\$count > 1\\\"></b>\")\n}",
+            )
+        myFixture.configureByText("page.html", "<div data-signals:count=\"0\" data-text=\"\$co<caret>unt\"></div>")
+        try {
+            myFixture.renameElementAtCaretUsingHandler("total")
+            fail("renamed all but one read without a word: " + view.text)
+        } catch (e: com.intellij.refactoring.BaseRefactoringProcessor.ConflictsInTestsException) {
+            assertTrue(e.messages.joinToString(), e.messages.any { "'\\\$count' in View.kt is not renamed" in it })
+        }
+    }
+
     fun `test a template read as plain text is navigated and renamed`() {
         val template = myFixture.addFileToProject("page.jte", "<div data-signals:count=\"0\"></div>")
         myFixture.configureByText("other.html", "<b data-text=\"\$co<caret>unt\"></b>")

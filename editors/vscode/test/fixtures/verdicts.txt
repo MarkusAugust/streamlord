@@ -10148,6 +10148,23 @@ key-case 192-208 warning: The browser lowercases attribute names, so this reache
 == corpus/attributes.json: view-box on an element that is not SVG's is no SVG name
 key-case 60-68 warning: This sets view-box, but SVG reads viewBox, a name with a capital, which the object form keeps: data-attr="{viewBox: ...}".
   fix "Use the object form" 50-80 "data-attr=\"{viewBox: '0 0 1 1'}\""
+== corpus/attributes.json: a name that is no free read is no scope name: a member after a space, a getter, a key after a comment, an operand of typeof and a read behind a typeof guard (the 1.0.5 bundle run in happy-dom renders each and throws for none)
+== corpus/attributes.json: a name the expression tests, binds or assigns is its own to read (the 1.0.5 bundle run in happy-dom throws for none: evt is undefined and the test stops the read, and Function() compiles sloppy code, so patch = 1 makes a global)
+== corpus/attributes.json: a free read of a name the plugin does not hand over is found wherever it stands: alone, in a template literal, in an arrow function's body, as an argument, as a shorthand property, as the object of a member under typeof, updated (the 1.0.5 bundle run in happy-dom throws for each, a ReferenceError for patch and a TypeError for evt.x; String(evt) + evt['x'] throws too and is left, a mention of evt besides the read being taken for a test)
+scope-name 14-19 warning: patch is not defined in data-text: Datastar hands an expression patch only in data-on-signal-patch, so here it throws a ReferenceError.
+scope-name 39-42 warning: evt is undefined in data-text: Datastar hands an expression the event only in data-on, so reading from it throws a TypeError.
+scope-name 67-72 warning: patch is not defined in data-text: Datastar hands an expression patch only in data-on-signal-patch, so here it throws a ReferenceError.
+scope-name 101-106 warning: patch is not defined in data-text: Datastar hands an expression patch only in data-on-signal-patch, so here it throws a ReferenceError.
+scope-name 136-141 warning: patch is not defined in data-text: Datastar hands an expression patch only in data-on-signal-patch, so here it throws a ReferenceError.
+scope-name 164-169 warning: patch is not defined in data-text: Datastar hands an expression patch only in data-on-signal-patch, so here it throws a ReferenceError.
+scope-name 200-205 warning: patch is not defined in data-text: Datastar hands an expression patch only in data-on-signal-patch, so here it throws a ReferenceError.
+scope-name 227-232 warning: patch is not defined in data-text: Datastar hands an expression patch only in data-on-signal-patch, so here it throws a ReferenceError.
+== corpus/attributes.json: the object form of a value that is not one expression: a comma goes in parentheses and statements get no fix (the 1.0.5 bundle run in happy-dom: view-box="$a, $b" and "$a; $b" set what $b holds, {viewBox: ($a, $b)} sets viewBox to the same, and {viewBox: $a, $b} and {viewBox: $a; $b} do not compile)
+key-case 15-23 warning: This sets view-box, but SVG reads viewBox, a name with a capital, which the object form keeps: data-attr="{viewBox: ...}".
+  fix "Use the object form" 5-32 "data-attr=\"{viewBox: ($a, $b)}\""
+key-case 54-62 warning: This sets view-box, but SVG reads viewBox, a name with a capital, which the object form keeps: data-attr="{viewBox: ...}".
+key-case 93-101 warning: This sets view-box, but SVG reads viewBox, a name with a capital, which the object form keeps: data-attr="{viewBox: ...}".
+  fix "Use the object form" 83-112 "data-attr=\"{viewBox: ($a, $b)}\""
 == corpus/expression.json: a plain signal expression
 == corpus/expression.json: a numeric segment in a signal path
 == corpus/expression.json: numeric segments next to a number literal
@@ -11152,6 +11169,14 @@ missing-nonce 1-5 error: The <meta> policy allows scripts by nonce, and <html> h
 missing-nonce 1-5 error: The <meta> policy allows scripts by nonce, and <html> has no data-nonce, so Datastar compiles expressions with Function, which the policy blocks: every expression fails. Put the nonce on <html> as data-nonce.
   fix "Add data-nonce" 5-5 " data-nonce=\"abc123\""
 == corpus/html.json: a template in a noscript in the body is text, so a later html tag's data-nonce is read
+== corpus/html.json: a filter pattern that holds a signal's name as text has no fix: in a literal the client would rewrite it
+filter-pattern 57-68 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /i stays in it and is matched as text, not read as flags. Write the regular expression literal /^$user/i.
+== corpus/html.json: a filter pattern that ends in a dollar keeps its fix: the client rewrites no dollar without a name after it
+filter-pattern 57-69 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /i stays in it and is matched as text, not read as flags. Write the regular expression literal /^total$/i.
+  fix "Change to /^total$/i" 57-69 "/^total$/i"
+== corpus/html.json: data-indicator right after the quote of data-init is moved with a space after it, so the two stay two attributes
+indicator-order 27-46 warning: data-indicator comes after data-init, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Put data-indicator first.
+  fix "Move data-indicator before data-init" 5-46 "data-indicator:busy data-init=\"@get('/x')\""
 == corpus/kotlin-actions.json: a Kotlin template in an option's value or key is an expression, not judged
 unsafe-interpolation 163-170 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${mode} could run: only a number or a boolean is safe there.
 unsafe-interpolation 234-239 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${ct} could run: only a number or a boolean is safe there.
@@ -13966,6 +13991,21 @@ selector-without-transition 169-176 warning: Datastar reads viewTransitionSelect
   fix "Add useViewTransition = true" 176-176 ", useViewTransition = true"
 selector-without-transition 253-260 warning: Datastar reads viewTransitionSelector only in a view transition, so it does nothing without useViewTransition = true.
   fix "Change to true" 221-226 "true"
+== corpus/kotlin.json: the object form in an ordinary literal writes each signal's dollar escaped, as a bare one would open a template
+key-case 24-32 warning: This sets view-box, but SVG reads viewBox, a name with a capital, which the object form keeps: data-attr="{viewBox: ...}".
+  fix "Use the object form" 14-52 "data-attr=\\\"{viewBox: \\$box + \\$scale}\\\""
+== corpus/kotlin.json: the object form in a raw literal writes the signal's dollar as a raw literal must
+key-case 26-34 warning: This sets view-box, but SVG reads viewBox, a name with a capital, which the object form keeps: data-attr="{viewBox: ...}".
+  fix "Use the object form" 16-46 "data-attr=\"{viewBox: ${'$'}box}\""
+== corpus/kotlin.json: the object form in a multi-dollar literal leaves the signal's dollar bare, where it is text
+key-case 26-34 warning: This sets view-box, but SVG reads viewBox, a name with a capital, which the object form keeps: data-attr="{viewBox: ...}".
+  fix "Use the object form" 16-43 "data-attr=\\\"{viewBox: $box}\\\""
+== corpus/kotlin.json: the object form keeps a Kotlin template of the value as the source wrote it
+key-case 32-40 warning: This sets view-box, but SVG reads viewBox, a name with a capital, which the object form keeps: data-attr="{viewBox: ...}".
+  fix "Use the object form" 22-59 "data-attr=\\\"{viewBox: ${n} + \\$scale}\\\""
+== corpus/kotlin.json: the object form in a Kotlin string puts a comma in parentheses too, around the value as the source wrote it
+key-case 24-32 warning: This sets view-box, but SVG reads viewBox, a name with a capital, which the object form keeps: data-attr="{viewBox: ...}".
+  fix "Use the object form" 14-45 "data-attr=\\\"{viewBox: (\\$a, \\$b)}\\\""
 == corpus/markup.json: text inside a body is inside an element
 == corpus/markup.json: a complete element with an id
 == corpus/markup.json: a top-level element without an id
@@ -18285,6 +18325,7 @@ unescaped-interpolation 1006-1007 warning: Mark the value `a` with + in interpol
   fix "Mark the values with + in interpolate { }, which escapes the values" 998-1007 "interpolate { \"<p>${+a}\" }.text" (not preferred)
     edit 22-22 "\n\nimport io.github.markusaugust.streamlord.core.domain.interpolate"
 unescaped-interpolation 1151-1157 hint: Mark the joined value with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: what is joined to the string with + cannot be read as values.
+unescaped-interpolation 1158-1189 hint: Mark the joined value with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: what is joined to the string with + cannot be read as values.
 unescaped-interpolation 1231-1249 hint: Mark ${title.escaped()} with + in interpolate { }, or declare it Html if it is markup. It is not escaped. No quick fix: it would escape this value, which may be markup.
 == real/kotlin/RewritePlaces.kt
 unescaped-interpolation 210-212 warning: Mark $v with + in interpolate { }, or declare it Html if it is markup. It is not escaped.

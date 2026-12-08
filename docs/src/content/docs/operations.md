@@ -1,6 +1,6 @@
 ---
 title: "Production"
-description: "What a stream needs before it goes live: reconnects, heartbeats, proxies, deploys and access checks; and how to cache an answer that is not a stream."
+description: "What a stream needs before it goes live: reconnects, heartbeats, proxies, deploys, metrics and access checks; and how to cache an answer that is not a stream."
 ---
 
 > *A stream that stops when no one is watching was never a stream. It was a message.*
@@ -137,6 +137,67 @@ Each open stream holds one of the six HTTP/1.1 connections a browser opens to a 
 tabs: serve over HTTP/2, or keep to one or two streams per page.
 
 On Spring WebMVC each open stream also holds a thread: see [Spring](/spring/#keep-a-stream-open).
+
+## Metrics and traces
+
+A request timer records a stream when it closes, with the whole time it was open. Measured with Micrometer on
+Spring WebMVC: after 1000 quick requests the mean over all routes was 0.5 ms; three streams that had
+been open for 25 seconds each moved it to 75 ms, and the maximum to 25 seconds. WebFlux and Ktor
+gave the same picture. The numbers of each route by itself did not move, so read request time by
+route (the `uri` tag on Spring, `route` on Ktor), or leave the stream out of the timer:
+
+```kotlin tab="Ktor" group=metrics label="Framework" sample=none
+install(MicrometerMetrics) {
+    registry = meterRegistry
+    filter { call -> call.request.path() != "/feed" }
+}
+```
+
+```kotlin tab="Spring WebMVC" group=metrics sample=none
+@Bean
+fun feedOutOfRequestTimer(): MeterFilter =
+    MeterFilter.deny { id -> id.name.startsWith("http.server.requests") && id.getTag("uri") == "/feed" }
+```
+
+```kotlin tab="Spring WebFlux" group=metrics sample=none
+@Bean
+fun feedOutOfRequestTimer(): MeterFilter =
+    MeterFilter.deny { id -> id.name.startsWith("http.server.requests") && id.getTag("uri") == "/feed" }
+```
+
+On Spring the `uri` tag is the route's pattern, as `@GetMapping` has it. The property
+`management.observations.enable.http.server.requests=false` cannot do this: it turns the timer off
+for every route.
+
+A trace gets one span for the whole stream, sent when the stream closes, so a stream that is open
+shows nothing, and its span is lost if the process is killed first. To leave the stream out of the
+traces as well as the timer on Spring, use an `ObservationPredicate` in place of the filter:
+
+```kotlin tab="Spring WebMVC" group=traces label="Framework" sample=none
+// ServerRequestObservationContext of org.springframework.http.server.observation
+@Bean
+fun feedUnobserved(): ObservationPredicate =
+    ObservationPredicate { name, context ->
+        !(name == "http.server.requests" &&
+            context is ServerRequestObservationContext &&
+            context.carrier?.requestURI == "/feed")
+    }
+```
+
+```kotlin tab="Spring WebFlux" group=traces sample=none
+// ServerRequestObservationContext of org.springframework.http.server.reactive.observation
+@Bean
+fun feedUnobserved(): ObservationPredicate =
+    ObservationPredicate { name, context ->
+        !(name == "http.server.requests" &&
+            context is ServerRequestObservationContext &&
+            context.carrier?.path?.value() == "/feed")
+    }
+```
+
+To see how many streams are open, count them yourself where the stream starts and ends: on Spring
+Boot 4.2 the request metrics listed no meter for requests in flight. Ktor's `ktor.http.server.requests.active`
+counts open streams with every other request, unless the `filter` above leaves them out.
 
 ## Check access while a stream runs
 

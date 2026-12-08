@@ -75,8 +75,8 @@ A call the Kotlin plugin resolves to something other than Streamlord is left alo
 `__debounce_150ms` becomes `__debounce.150ms` and `__prevent.stop` becomes `__prevent__stop`;
 `@Post` becomes `@post`; `data-signal` becomes `data-signals`; a missing duration, `id` or
 `selector` is added; an HTML string with Kotlin values in it gets its values marked with `+` in `interpolate { }`,
-which is also a context action anywhere in a string that can take it. Every message links to the
-matching page of the Datastar reference, or to Streamlord's page on HTML strings.
+which is also a context action anywhere in a string that can take it. Every message links to its
+entry on Streamlord's page of editor messages.
 
 **Completion**: `$` offers every signal name declared anywhere in the project (Kotlin DSL calls,
 `@Serializable` classes, HTML strings and templates), this file's first; `@` offers actions;
@@ -300,4 +300,4 @@ for the `MarkusAugust` vendor). `JETBRAINS_CERTIFICATE_CHAIN`, `JETBRAINS_PRIVAT
 `JETBRAINS_PRIVATE_KEY_PASSWORD` sign the archive, and all three are required: when one is
 missing, the job stops before `publishPlugin` rather than upload an unsigned plugin. Which branch
 the bump goes on, and when the tag may be pushed, is in
-[the repository README](https://github.com/MarkusAugust/streamlord#building-and-releasing).
+[RELEASING.md](https://github.com/MarkusAugust/streamlord/blob/master/RELEASING.md).

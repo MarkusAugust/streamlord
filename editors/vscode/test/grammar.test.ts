@@ -302,6 +302,19 @@ describe("kotlin injection grammar", () => {
     assert.ok(plain.every((x) => !x.scopes.some((s) => s.includes("html") || s.includes("datastar"))), "no html in a query");
   });
 
+  // A page built piece by piece: each piece after the first opens with the end tag of the one before.
+  it("highlights html in a string that opens with an end tag", async () => {
+    const t = await tokens("source.kotlin", `val a = "</td><td data-show=\\"$open\\">" + """</li><li data-ignore>"""`);
+    assert.match(scopeOf(t, "td"), /entity\.name\.tag\.html/);
+    assert.match(scopeOf(t, "show"), /entity\.other\.attribute-name\.datastar\.plugin/);
+    assert.match(scopeOf(t, "li"), /entity\.name\.tag\.html/);
+    assert.match(scopeOf(t, "ignore"), /entity\.other\.attribute-name\.datastar\.plugin/);
+    const plain = await tokens("source.kotlin", `val a = "</3" + "a </b>"`);
+    assert.ok(plain.every((x) => !x.scopes.some((s) => s.includes("html"))), "no html without a tag first");
+    const search = await tokens("source.kotlin", `val at = page.indexOf("</script") + offset`);
+    assert.doesNotMatch(scopeOf(search, "offset"), /html/, "an end tag left open ends with its literal");
+  });
+
   it("highlights html in a string in the block of interpolate, and leaves a marked value to Kotlin", async () => {
     const t = await tokens("source.kotlin", `fun f(name: String) = interpolate { $$"""<li id="$\${+name}" data-on:click__debounce.500ms="$n++">x</li>""" }`);
     assert.match(scopeOf(t, "li"), /entity\.name\.tag\.html/);

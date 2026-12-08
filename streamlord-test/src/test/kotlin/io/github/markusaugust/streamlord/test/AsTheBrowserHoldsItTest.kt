@@ -114,6 +114,33 @@ class AsTheBrowserHoldsItTest {
         stream(PatchElements("<p id=\"a\">one\r\ntwo</p>")).assertPatchElements(elements = "<p id=\"a\">one\r\ntwo</p>")
     }
 
+    @Test
+    fun `a fragment of markup is compared as the wire carries it`() {
+        stream(PatchElements("<p id=\"a\">one\r\ntwo</p>")).assertPatchElements(containing = "one\r\ntwo")
+    }
+
+    @Test
+    fun `signals are compared as the wire carries them`() {
+        val signals = "{\r\n\"a\": 1\r\n}"
+        stream(PatchSignals(signals)).assertPatchSignals(signals = signals)
+        stream(PatchSignals(signals)).assertPatchSignals(containing = "{\r\n\"a\"")
+    }
+
+    // signals.ts getPath: each part of a path is an own key of what the part before it gave, an array's index too.
+    @Test
+    fun `a value in an array is reached by its index, as the client reaches it`() {
+        val events = stream(PatchSignals("""{"list":["a",{"name":"b"},null]}"""))
+        events.assertSignal("list.0", "a")
+        events.assertSignal("list.1.name", "b")
+        assertFailsWith<AssertionError> { events.assertNoSignal("list.0") }
+        // A null in an array is no removal: getPath("list.2") is "" in the client.
+        events.assertSignal("list.2", "")
+        assertFailsWith<AssertionError> { events.assertNoSignal("list.2") }
+        events.assertNoSignal("list.3")
+        events.assertNoSignal("list.00")
+        events.assertNoSignal("list.-1")
+    }
+
     // signals.ts mergeInner: an index past the end extends the array, and null leaves an empty slot.
     // The client reads an empty slot, and a null it holds, as an empty string: that is what `$list[1]` gives and what `@post` sends.
     @Test

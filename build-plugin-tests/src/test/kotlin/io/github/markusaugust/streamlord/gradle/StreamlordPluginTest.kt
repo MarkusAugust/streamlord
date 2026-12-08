@@ -204,6 +204,36 @@ class StreamlordPluginTest {
         assertEquals(TaskOutcome.SUCCESS, ran.outcome(), ran.output)
     }
 
+    @Test
+    fun `a source folder of the build's own choosing is code, whatever the packages in it are named`() {
+        build("kotlin.sourceSets.main { kotlin.setSrcDirs(listOf(\"src\")) }\nsourceSets.main { resources.setSrcDirs(listOf(\"pages\")) }")
+        write("src/shop/build/Page.kt", "package shop.build\n\nfun wrong() = \"<b data-text='1 +'></b>\"\n")
+        write("src/shop/resources/Other.kt", "package shop.resources\n\nval x = 1\n")
+        write("pages/static/dist/lib.html", "<b data-text='1 +'></b>\n")
+        val output = runner("check").buildAndFail().output
+        assertContains(output, "src/shop/build/Page.kt:3:")
+        assertContains(output, "1 finding")
+        assertContains(output, "Streamlord found mistakes in the markup.")
+    }
+
+    @Test
+    fun `a folder that holds the code and the resources is read by the names in it`() {
+        val layouts =
+            mapOf(
+                "src" to "kotlin.setSrcDirs(listOf(\"src\")) }\nsourceSets.main { resources.setSrcDirs(listOf(\"src/resources\"))",
+                "src/main/x" to
+                    "kotlin.setSrcDirs(listOf(\"src/main/x/kotlin\")) }\nsourceSets.main { resources.setSrcDirs(listOf(\"src/main/x/resources\"))",
+            )
+        for ((folder, layout) in layouts) {
+            build("kotlin.sourceSets.main { $layout }")
+            write("$folder/kotlin/Page.kt", page)
+            write("$folder/resources/static/dist/lib.html", "<b data-text='1 +'></b>\n")
+            val ran = runner("check").build()
+            assertEquals(TaskOutcome.SUCCESS, ran.outcome(), ran.output)
+            project.resolve("src").deleteRecursively()
+        }
+    }
+
     private fun link(
         path: String,
         to: String,

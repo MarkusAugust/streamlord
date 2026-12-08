@@ -257,6 +257,13 @@ class StreamlordAnalysis(
     fun streamlordSignalReferences(file: KtFile): List<SignalReference> =
         bySource(file, REFERENCES, source(file), analyzer::signalReferences)
 
+    /**
+     * The same with every literal read for markup, as the project's index reads a file: what it finds beyond
+     * [streamlordSignalReferences] stands in a literal this file's own reading takes for no markup.
+     */
+    fun signalReferencesInEveryLiteral(file: KtFile): List<SignalReference> =
+        analyzer.signalReferences(source(file).copy(markedHtml = { true }))
+
     /** The signals the expressions of an HTML document or template read. */
     fun htmlSignalReferences(file: PsiFile): List<SignalReference> =
         CachedValuesManager.getCachedValue(file) {

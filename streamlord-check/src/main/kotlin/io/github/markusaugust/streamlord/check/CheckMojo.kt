@@ -31,20 +31,27 @@ public class CheckMojo : AbstractMojo() {
 
     override fun execute() {
         if (skip) return
-        val (generated, written) = folders().partition { it.startsWith(File(project.build.directory).canonicalFile) }
+        val code = (project.compileSourceRoots + kotlinFolders()).map { project.basedir.resolve(it).canonicalFile }
+        val resources = resourceFolders()
+        val (generated, written) = folders(code + resources).partition { it.startsWith(File(project.build.directory).canonicalFile) }
         if (written.isEmpty()) {
             // A parent has no code. Where the folder is there, what the build calls its own folder holds the code too.
             if (main.isDirectory) throw MojoExecutionException("Streamlord found nothing to check in $main, which is there.")
             return log.info("There is nothing to check: $main is not there.")
         }
-        compiled(written)
+        val kotlin = written.flatMap { folder -> folder.walkTopDown().filter { it.isFile && it.extension == "kt" } }
+        // The build compiles what is in its code folders: Kotlin anywhere else is a sample or a template, and no code to check.
+        val excluded = kotlin.filter { file -> code.none(file::startsWith) }
+        // Kotlin outside the resources is meant to be compiled, also where Kotlin's plugin was not told of its folder.
+        compiled(kotlin.any { file -> code.any(file::startsWith) || resources.none(file::startsWith) })
         val target = File(project.build.directory, "streamlord").apply { mkdirs() }
         val report = target.resolve("main.txt").apply { delete() }
         val arguments = target.resolve("arguments.txt")
         arguments.writeText(
             buildList {
-                for (folder in written) addAll(listOf("--source", folder.path))
+                for (folder in written) addAll(listOf(told(folder, code, resources), folder.path))
                 for (folder in generated) addAll(listOf("--resolve", folder.path))
+                for (file in excluded) addAll(listOf("--exclude", file.path))
                 // The module's own classes are among them, so what the build generates is known, whatever made it.
                 for (entry in project.compileClasspathElements) addAll(listOf("--classpath", entry))
                 addAll(listOf("--prefix", prefix, "--report", report.path))
@@ -65,9 +72,9 @@ public class CheckMojo : AbstractMojo() {
     }
 
     /** Fails where the module has Kotlin code and no classes: what is generated would not be known, and the check be a weaker one. */
-    private fun compiled(written: List<File>) {
+    private fun compiled(kotlin: Boolean) {
         val classes = File(project.build.outputDirectory)
-        if (written.any { folder -> folder.holds("kt") } && !classes.holds("class")) {
+        if (kotlin && classes.walkTopDown().none { it.isFile && it.extension == "class" }) {
             throw MojoExecutionException(
                 "Streamlord checks compiled code, and the Kotlin code of ${project.artifactId} has not been compiled: " +
                     "there are no classes in $classes. Run mvn verify, or mvn compile streamlord:check. If that is what " +
@@ -75,8 +82,6 @@ public class CheckMojo : AbstractMojo() {
             )
         }
     }
-
-    private fun File.holds(extension: String) = walkTopDown().any { it.isFile && it.extension == extension }
 
     private fun run(arguments: File): Int {
         val command =
@@ -100,20 +105,32 @@ public class CheckMojo : AbstractMojo() {
 
     private val main: File get() = project.basedir.resolve("src/main")
 
-    /** The folders with code, resources or pages in them, none inside another. */
-    private fun folders(): List<File> {
-        val code = (project.compileSourceRoots + kotlinFolders()).map(project.basedir::resolve) + main.listFiles().orEmpty()
-        // A resource may be one file of a folder that holds the whole module, a licence.
-        val resources =
-            project.resources
-                .map {
-                    project.basedir.resolve(
-                        it.directory,
-                    )
-                }.filter { !main.canonicalFile.startsWith(it.canonicalFile) }
-        val all = (code + resources).map { it.canonicalFile }.filter { it.isDirectory }.distinct()
+    /** The folders with code, resources or pages in them, none inside another: those the build [names] and all below the main folder. */
+    private fun folders(names: List<File>): List<File> {
+        val all = (names + main.listFiles().orEmpty().map { it.canonicalFile }).filter { it.isDirectory }.distinct()
         return all.filter { folder -> all.none { it != folder && folder.startsWith(it) } }
     }
+
+    /**
+     * The option that says what the build says [folder] is. One it names as neither, and one that holds a folder of the other kind,
+     * is read by the names in it.
+     */
+    private fun told(
+        folder: File,
+        code: List<File>,
+        resources: List<File>,
+    ): String {
+        val (codeIn, resourcesIn) = listOf(code, resources).map { folders -> folders.filter { it.startsWith(folder) } }
+        return when {
+            folder in codeIn && resourcesIn.isEmpty() -> "--code"
+            folder in resourcesIn && codeIn.isEmpty() -> "--resources"
+            else -> "--source"
+        }
+    }
+
+    /** The folders of the resources. A resource may be one file of a folder that holds the whole module, a licence: that is none. */
+    private fun resourceFolders(): List<File> =
+        project.resources.map { project.basedir.resolve(it.directory).canonicalFile }.filter { !main.canonicalFile.startsWith(it) }
 
     /** The folders Kotlin's plugin is told to compile, which Maven's own list of source folders may not have. */
     private fun kotlinFolders(): List<String> {

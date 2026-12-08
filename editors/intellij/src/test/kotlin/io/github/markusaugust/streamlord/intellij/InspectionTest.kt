@@ -3,7 +3,9 @@ package io.github.markusaugust.streamlord.intellij
 import com.intellij.codeHighlighting.HighlightDisplayLevel
 import com.intellij.codeInsight.daemon.HighlightDisplayKey
 import com.intellij.lang.annotation.HighlightSeverity
+import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.profile.codeInspection.InspectionProjectProfileManager
+import com.intellij.psi.PsiDocumentManager
 import io.github.markusaugust.streamlord.intellij.analysis.StreamlordAnalysis
 import io.github.markusaugust.streamlord.intellij.inspections.DatastarAttributeInspection
 import io.github.markusaugust.streamlord.intellij.inspections.DatastarExpressionInspection
@@ -326,5 +328,50 @@ class InspectionTest : StreamlordTestCase() {
         } finally {
             profile.setErrorLevel(key, HighlightDisplayLevel.ERROR, project)
         }
+    }
+
+    // The fix was found for the text before the edit: applied, it is the fix of the text as it is now.
+    fun `test a fix applied after an edit above it is made where the text now is`() {
+        val source = "fun f() { dataOnClick(\"\$count++\") }"
+        myFixture.configureByText("Edited.kt", "// routes\n$source")
+        myFixture.doHighlighting()
+        myFixture.launchAction(myFixture.getAllQuickFixes().first { it.text == "Use increment(\"count\")" })
+        val wanted = myFixture.editor.document.text
+
+        myFixture.configureByText("Routes.kt", source)
+        myFixture.doHighlighting()
+        val fix = myFixture.getAllQuickFixes().first { it.text == "Use increment(\"count\")" }
+        WriteCommandAction.runWriteCommandAction(project) { myFixture.editor.document.insertString(0, "// routes\n") }
+        PsiDocumentManager.getInstance(project).commitAllDocuments()
+        myFixture.launchAction(fix)
+        assertEquals(wanted, myFixture.editor.document.text)
+    }
+
+    // The platform's "Fix all" takes the fixes of one class for one kind of fix, and here one class writes every fix there is.
+    fun `test no fix is offered for every problem of the file at once`() {
+        myFixture.configureByText(
+            "Three.kt",
+            "fun f() { dataOnClick(\"\$co<caret>unt++\") }\nfun g() { dataOnClick(\"\$count++\") }\nfun h() { dataOnClick(\"\$other = 1\") }",
+        )
+        myFixture.doHighlighting()
+        val offered = myFixture.availableIntentions.map { it.text }
+        assertContainsElements(offered, "Use increment(\"count\")")
+        assertEquals(emptyList<String>(), offered.filter { it.startsWith("Fix all 'Kotlin value in a Datastar expression") })
+    }
+
+    // The platform reads a description as a template: XML entities, <code>, and its marks #ref, #loc, #end and #treeend.
+    fun `test a message says the text it quotes as written, whatever a description template reads in it`() {
+        myFixture.configureByText(
+            "quoted.html",
+            "<div data-on:click=\"@post('/x', {'<code>': 1, '&amp;lt;': 2})\"></div>" +
+                "<div data-signals:#loc=\"1\"></div><div data-on:input__debounce.#ref=\"1\"></div>",
+        )
+        val wanted = StreamlordAnalysis.getInstance(project).htmlIssues(myFixture.file).map { it.message }
+        assertTrue(wanted.toString(), wanted.any { "<code>" in it } && wanted.any { "&lt;" in it } && wanted.any { "#loc" in it })
+        // A zero-width character sets a mark apart; it is not seen.
+        val said = myFixture.doHighlighting().mapNotNull { it.description }.map { it.replace("\u200C", "") }
+        assertEquals(emptyList<String>(), wanted.filter { message -> said.none { message in it } })
+        // The tooltip is made from the same reading, so no entity of the template is left in it for Swing to show.
+        assertEquals(emptyList<String>(), myFixture.doHighlighting().mapNotNull { it.toolTip }.filter { "apos;" in it || "amp;amp;" in it })
     }
 }

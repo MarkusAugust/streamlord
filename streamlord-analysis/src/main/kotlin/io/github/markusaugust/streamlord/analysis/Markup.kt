@@ -1816,7 +1816,9 @@ public class MarkupValidator(
                 var space = local(indicator.nameStart)
                 while (space > local(init.nameStart) && source[space - 1].isWhitespace()) space--
                 val replaced = source.substring(local(init.nameStart), local(end))
-                val text = moved + source.substring(space, local(indicator.nameStart)) + source.substring(local(init.nameStart), space)
+                // Right after a closing quote nothing parts the two, and moved so they would run together into one name.
+                val between = source.substring(space, local(indicator.nameStart)).ifEmpty { " " }
+                val text = moved + between + source.substring(local(init.nameStart), space)
                 // In a Kotlin string a quote, a backslash or a dollar may be written escaped, which this text does not know.
                 Fix("Move ${prefix}indicator before ${prefix}init", init.nameStart, end, text).takeIf {
                     movable || replaced.none { c -> c == '"' || c == '\\' || c == '$' || c == '\n' }
@@ -2198,9 +2200,17 @@ public class MarkupValidator(
         val keyStart = attr.nameStart + colon + 1
         val name = prefix + spec.name
 
-        /** [attr] as the object form, which keeps [as] as written; null where its value holds both quotes. */
+        /**
+         * [attr] as the object form, which keeps [as] as written; null where its value holds both quotes, or is
+         * statements, which no property holds. A comma would end the property, so `$a, $b` goes in parentheses.
+         */
         fun objectForm(`as`: String): Fix? {
-            val value = attr.value ?: return null
+            val written = attr.value ?: return null
+            val js = clientRewrite(decodeEntities(written).text).js
+            val whole = JsParser.expression(js)
+            if (whole.error != null && JsParser.error(js) == null) return null
+            val comma = whole.nodes.lastOrNull()?.let { it.type == JsKind.SEQUENCE && it.outerStart == it.start } == true
+            val value = if (comma) "($written)" else written
             val quote =
                 when {
                     '"' !in value -> '"'

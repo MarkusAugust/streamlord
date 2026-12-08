@@ -65,6 +65,9 @@ import kotlin.time.Duration
  * that Tomcat closes the connection after, a `400`, `413`, `500` or `503` among others, carries
  * both the stream's `Connection: keep-alive` and Tomcat's `Connection: close`; Tomcat closes it.
  *
+ * A `HEAD`, which Spring answers with the `GET` handler, gets the headers and [block] does not
+ * run, when the request is passed or Spring MVC is handling it on this thread.
+ *
  * @param streamlord The configured instance, typically a Spring bean. Defaults to [Streamlord.Default].
  * @param request The request being answered, when you have it: `Connection: keep-alive` is an
  *   HTTP/1.1 header that HTTP/2 forbids, and it is set only for a request known to be HTTP/1.1.
@@ -135,6 +138,9 @@ public fun HttpServletResponse.datastarStream(
     // Here, on the controller's thread, not with the first write: the body runs on another thread,
     // and a test reading the headers of the response MockMvc hands back would race it.
     if (wantsKeepAlive(answered)) setHeader("Connection", "keep-alive")
+    // Spring answers a HEAD with the GET handler, and the container drops what the answer writes,
+    // so no write would fail and end a block whose reader has left. The headers are the answer.
+    if (answered?.method.equals("HEAD", ignoreCase = true)) return StreamingResponseBody { }
     return StreamingResponseBody { output ->
         val sink = StreamSink(output, this@datastarStream, gzip, untouched)
         try {

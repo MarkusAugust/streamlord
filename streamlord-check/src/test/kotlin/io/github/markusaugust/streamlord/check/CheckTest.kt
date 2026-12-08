@@ -236,6 +236,15 @@ class CheckTest {
     }
 
     @Test
+    fun `a Kotlin file the build leaves out makes no code folder of the resources it lies among`() {
+        write("src/main/kotlin/Page.kt", "fun ok() = 1\n")
+        write("src/main/resources/samples/Show.kt", "import com.acme.Missing\nfun show(q: String) = q.length\n")
+        write("src/main/resources/static/dist/lib.html", "<b data-text='1 +'></b>\n")
+        val ran = check("--source", "src/main/resources", "--exclude", "src/main/resources/samples/Show.kt")
+        assertEquals(0, ran.exit, ran.out + ran.err)
+    }
+
+    @Test
     fun `a signal of generated code is known, and Java beside the Kotlin is resolved`() {
         write("build/generated/Gen.kt", "fun start() = \"<div data-signals:query='0'></div>\"\n")
         write("src/main/java/shop/Shop.java", "package shop;\npublic class Shop { public int getStaff() { return 2; } }\n")
@@ -329,6 +338,24 @@ class CheckTest {
                 root + ran.err,
             )
         }
+    }
+
+    @Test
+    fun `a folder the build names as code or as resources is read as that, whatever the folders in it are named`() {
+        write("src/shop/build/Page.kt", "package shop.build\nfun g() = \"<b data-text='1 +'></b>\"\n")
+        write("src/shop/resources/Other.kt", "package shop.resources\nval x = 1\n")
+        write("pages/kotlin/page.html", "<b data-text='2 +'></b>\n")
+        write("pages/static/dist/lib.html", "<b data-text='1 +'></b>\n")
+        val ran = run("--code", "src", "--resources", "pages", "--classpath", libraries)
+        assertEquals(
+            listOf("2 findings", "src/shop/build/Page.kt", "pages/kotlin/page.html"),
+            ran.out
+                .trim()
+                .lines()
+                .map { it.substringBefore(':') },
+            ran.err,
+        )
+        assertEquals(1, ran.exit, ran.err)
     }
 
     @Test

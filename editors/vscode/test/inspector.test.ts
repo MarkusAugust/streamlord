@@ -7,11 +7,18 @@ import { RunningServers } from "../src/serverLog.ts";
 import { files, Position, settings, unreadable, Uri, window, workspace } from "./vscode-mock.ts";
 
 /** An inspector with a stand-in panel that records what it posts to the page. */
-function inspector(): { apply: (signals: string, onlyIfMissing?: string) => void; posted: { type: string; [k: string]: unknown }[] } {
+function inspector(): { apply: (signals: string, onlyIfMissing?: string) => void; ready: () => Promise<void>; posted: { type: string; [k: string]: unknown }[] } {
   const posted: { type: string }[] = [];
   const context = { subscriptions: [] as unknown[] };
-  const store = { onDidChange: () => ({ dispose() {} }) };
-  // The panel and applyFrame are private to the class.
+  const store = {
+    onDidChange: () => ({ dispose() {} }),
+    readFile: async () => ({ requests: [], skipped: [] }),
+    environment: async () => ({ values: {}, described: "", errors: [], vars: [] }),
+    requestsPathProblem: () => null,
+    recent: () => [],
+    lastUsed: () => undefined,
+  };
+  // The panel, applyFrame and handle are private to the class.
   const i = new Inspector(context as never, store as never, null as never) as any;
   i.panel = { webview: { postMessage: (m: { type: string }) => posted.push(m) } };
   const apply = (signals: string, onlyIfMissing?: string) => {
@@ -19,10 +26,19 @@ function inspector(): { apply: (signals: string, onlyIfMissing?: string) => void
     const frame: DatastarFrame = { event: "datastar-patch-signals", id: null, retry: null, args, raw: "", receivedAt: 0 };
     i.applyFrame(frame);
   };
-  return { apply, posted: posted as { type: string; [k: string]: unknown }[] };
+  return { apply, ready: () => i.handle({ type: "ready" }), posted: posted as { type: string; [k: string]: unknown }[] };
 }
 
 describe("inspector signal store", () => {
+  // A panel closed and opened again, or moved to a window of its own, starts its page anew with an empty store.
+  it("shows the store it holds to a page that starts anew", async () => {
+    const { apply, ready, posted } = inspector();
+    apply('{"a":1}');
+    posted.length = 0;
+    await ready();
+    assert.deepEqual(posted.find((m) => m.type === "signals")?.signals, { a: 1 });
+  });
+
   // The client keeps the keys a patch set before the one it fails on (signals.ts in 1.0.5).
   it("shows the keys set before a patch failed, and the reason", () => {
     const { apply, posted } = inspector();

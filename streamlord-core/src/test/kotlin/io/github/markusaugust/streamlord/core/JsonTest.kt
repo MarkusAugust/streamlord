@@ -109,6 +109,15 @@ class JsonTest {
     }
 
     @Test
+    fun `writes an array of any primitive type as a list`() {
+        val json =
+            JsonWriter.write(
+                linkedMapOf("f" to floatArrayOf(0.5f), "s" to shortArrayOf(1), "b" to byteArrayOf(2), "c" to charArrayOf('a')),
+            )
+        assertEquals("""{"f":[0.5],"s":[1],"b":[2],"c":["a"]}""", json)
+    }
+
+    @Test
     fun `escapes for JSON and for JavaScript contexts`() {
         assertEquals(""""a\"b\\c\nd\u0001e\u2028f<\/script>"""", JsonWriter.writeString("a\"b\\c\nd\u0001e\u2028f</script>"))
         assertEquals("\"http://x/y\"", JsonWriter.writeString("http://x/y"))
