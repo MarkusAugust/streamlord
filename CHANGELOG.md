@@ -108,6 +108,11 @@ All notable changes to Streamlord are recorded here. The format follows
   open before it: `<script src="/&#x2%s">` with `F;evil.example/x.js` was written as
   `/&#x2F;evil.example/x.js`, which the browser reads as `//evil.example/x.js`, so the value chose
   the host.
+- `streamlord-check` runs on guava 33.8.0 for CVE-2026-102554, high, on opentelemetry-api 1.68.0
+  for CVE-2026-118259 and CVE-2026-45292, and on lz4-java 1.15.0 for CVE-2025-12183, CVE-2025-66566,
+  CVE-2026-59949 and CVE-2026-106449 to CVE-2026-106453. The Analysis API brought in older
+  releases. lz4-java now comes from `at.yawk.lz4`, where the project moved. The check runs in a
+  process of its own in the build, never on an application's class path.
 
 ## [0.25.0] - 2026-12-07
 
