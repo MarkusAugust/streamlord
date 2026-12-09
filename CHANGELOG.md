@@ -85,7 +85,7 @@ All notable changes to Streamlord are recorded here. The format follows
   `my-key`. These had no message, or only "Empty Datastar expression."
 - A Kotlin string that opens with an end tag is read as HTML, as the later pieces of a page built
   with `append` are: `append("</td><td>$name</td>")` had no colours and no checks, and a value from
-  outside in it no message.
+  outside in it no message. So is one that opens with values and then an end tag, `"$a</div>"`.
 - A quick fix in a Kotlin string writes a signal's dollar as the string must: "Use the object form"
   on `data-attr:view-box=\"\$box\"` wrote `{viewBox: $box}`, a Kotlin template, and wrote `__kt__`
   where the value held one.

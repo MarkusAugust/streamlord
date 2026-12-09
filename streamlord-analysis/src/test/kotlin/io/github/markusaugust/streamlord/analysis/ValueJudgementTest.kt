@@ -464,6 +464,37 @@ class ValueJudgementTest {
         assertEquals(listOf(Severity.WARNING), found.map { it.severity })
         assertEquals(emptyList(), Analyzer().analyzeKotlin("fun f(s: String, tag: String) = s.replace(\"</\$tag>\", \"\")\n"))
     }
+
+    // The last piece of an element's text: a value, then the end tag it closes with.
+    @Test
+    fun `a literal that opens with a value and then an end tag is markup, and its values are judged`() {
+        val src = "fun cell(a: String) = \"\$a</div>\"\n"
+        val found = Analyzer().analyzeKotlin(src)
+        assertEquals(listOf("\$a"), found.map { src.substring(it.start, it.end) })
+        assertEquals(listOf(Severity.WARNING), found.map { it.severity })
+    }
+
+    // Where the value goes it is the markup it was made as: judged once, where it is made; a dollar a multi-dollar string keeps is text.
+    @Test
+    fun `a value that holds such a literal is read alike where it is made and where it goes`() {
+        fun marks(src: String) = Analyzer().analyzeKotlin(src).map { src.substring(it.start, it.end) }
+        assertEquals(
+            listOf("\${a?.let { it.uppercase() }}"),
+            marks("fun f(a: String?): String {\n    val x = \"\${a?.let { it.uppercase() }}</b>\"\n    return \"<div>\$x</div>\"\n}\n"),
+        )
+        assertEquals(
+            listOf("\$row"),
+            marks(
+                "fun f(name: String): String {\n    val row = \$\$\"\$count</span><span>\$\${name}</span>\"\n" +
+                    "    return \"<p>\$row</p>\"\n}\n",
+            ),
+        )
+    }
+
+    @Test
+    fun `a long run of values before an end tag is read without overflowing the stack`() {
+        Analyzer().analyzeKotlin("fun f(a: String) = \"" + "\$a ".repeat(20_000) + "</b>\"\n")
+    }
 }
 
 private const val CORE_HTML = "io.github.markusaugust.streamlord.core.domain.Html"

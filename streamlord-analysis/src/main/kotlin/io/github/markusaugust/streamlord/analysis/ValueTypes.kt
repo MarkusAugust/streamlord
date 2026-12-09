@@ -59,19 +59,17 @@ private val MARKUP_COLLECTION =
     )
 
 /**
- * A tag, a comment or a doctype first, with what may stand for the tag name when a space, `>` or
- * `/` follows it. Whitespace and letters as HTML has them, ASCII only, so
- * that it means the same on the JVM and in JavaScript.
+ * A tag, a comment or a doctype first, in a literal's text at runtime, [KotlinString.text], where each template is
+ * `__kt__`: one may name the tag when a space, `>` or `/` follows it. Values before an end tag too, `$a</div>`, the
+ * last of an element's text; before any other `<` they could be a type, `$type<String>`. Whitespace and letters as
+ * HTML has them, ASCII only, so that it means the same on the JVM and in JavaScript; at most 64 values, as a longer
+ * run would overflow the JVM's stack.
  */
-private fun tagStart(template: String): Regex =
-    regex("""^[ \t\n\f\r]*<(?:/?[A-Za-z]|(?:$template)(?=[ \t\n\f\r>/])|!--|![Dd][Oo][Cc][Tt][Yy][Pp][Ee])""")
-
-/** In the source: `<$tag ` and `<${t} `, and `__kt__`, a `%s` of interpolate's format read as one. */
-private val TAG_START = tagStart("""__kt__|\$(?:\{[^{}]*\}|[\p{L}_][\p{L}\p{Nd}_]*)""")
-
-/** In the text at runtime, where each template is `__kt__` and a `$` left is one the author wrote. */
-private val TEXT_TAG_START = tagStart("__kt__")
-private val MARGIN_START = regex("""^\s*\|""")
+private val TEXT_TAG_START =
+    regex(
+        """^[ \t\n\f\r]*(?:<(?:/?[A-Za-z]|__kt__(?=[ \t\n\f\r>/])|!--|![Dd][Oo][Cc][Tt][Yy][Pp][Ee])""" +
+            """|(?:__kt__[ \t\n\f\r]*){1,64}</[A-Za-z])""",
+    )
 
 /** The fact of what an editor answered of a value: a constant is one whatever its type, and any other value is what its type says. */
 internal fun ValueAnswer.fact(): ValueFact? = if (constant) ValueFact.CONSTANT else type?.let(::resolvedFact)
@@ -197,14 +195,5 @@ internal fun isMarkupCollection(type: String): Boolean =
 // `out` as a keyword, so a type named `outHtml` is not read as `out Html`.
 private val OUT_PROJECTION = regex("""<\s*out\s+""")
 
-/**
- * Whether the content of a string literal, past its opening quotes, starts with a tag, a comment
- * or a doctype, as markup does. [trimMargin] reads it as `.trimMargin()` leaves it, past the first `|`.
- */
-internal fun opensWithTag(
-    content: String,
-    trimMargin: Boolean = false,
-): Boolean = TAG_START.containsMatchIn(if (trimMargin) content.replaceFirst(MARGIN_START, "") else content)
-
-/** [opensWithTag] for a literal's text at runtime, [KotlinString.text], where each template is `__kt__`. */
+/** Whether a literal's text at runtime, [KotlinString.text], starts with a tag, a comment or a doctype, as markup does. */
 internal fun textOpensWithTag(text: String): Boolean = TEXT_TAG_START.containsMatchIn(text)

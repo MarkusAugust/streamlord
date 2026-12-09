@@ -55,11 +55,14 @@ class ValueTypesTest {
         }
     }
 
+    // Each content is read as a literal, raw unless its case names a quote, after the dollars it names, as Kotlin reads it.
     @Test
     fun `whether a literal opens with a tag`() {
         for (c in cases.filter { it.string("content") != null }) {
-            val trimMargin = c.boolean("trimMargin") ?: false
-            assertEquals(c.boolean("tag"), opensWithTag(c.string("content")!!, trimMargin), c.string("name"))
+            val trim = if (c.boolean("trimMargin") == true) ".trimMargin()" else ""
+            val quote = c.string("quote") ?: "\"\"\""
+            val literal = c.string("dollars").orEmpty() + quote + c.string("content") + quote + trim
+            assertEquals(c.boolean("tag"), htmlLiteral(literal), c.string("name"))
         }
     }
 }
