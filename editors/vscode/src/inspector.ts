@@ -232,7 +232,7 @@ export class Inspector {
       { url: request.url, method: request.method, signals: request.signals, headers: parseHeaderLines(request.headers) },
       {
         onStatus: (status, detail) => current() && this.post({ type: "status", status, resolvedUrl: request.url, ...(detail ?? {}) }),
-        onComment: (text) => this.post({ type: "comment", text, at: Date.now() }),
+        onQuiet: (text) => this.post({ type: "quiet", text, at: Date.now() }),
         onNonSse: (r) => {
           const status = Number.parseInt(r.http, 10);
           if (!(status >= 400)) return this.post({ type: "nonsse", ...r, problems: [], hint: null });
@@ -345,7 +345,7 @@ function html(cspSource: string): string {
   .frame dt { opacity: .7; font-family: var(--vscode-editor-font-family); }
   .frame dd { margin: 0; }
   pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: var(--vscode-editor-font-family); font-size: .95em; }
-  .comment { opacity: .6; font-style: italic; margin: 0 0 8px; font-family: var(--vscode-editor-font-family); }
+  .quiet { white-space: pre-wrap; opacity: .6; font-style: italic; margin: 0 0 8px; font-family: var(--vscode-editor-font-family); }
   aside h2 { font-size: 1em; margin: 0 0 6px; }
   aside pre { border: 1px solid var(--vscode-widget-border, #444); border-radius: 4px; padding: 8px; min-height: 60px; }
   aside details { margin-top: 10px; }
@@ -358,7 +358,7 @@ function html(cspSource: string): string {
   .completions .detail { opacity: .7; overflow: hidden; text-overflow: ellipsis; }
   /* A URL in a message has no spaces to break at, and is broken anywhere rather than run past the edge. */
   .error { color: var(--vscode-errorForeground); }
-  .error, .comment, button.link { overflow-wrap: anywhere; text-align: left; }
+  .error, .quiet, button.link { overflow-wrap: anywhere; text-align: left; }
   .empty { opacity: .6; }
 </style>
 </head>
@@ -491,7 +491,7 @@ function html(cspSource: string): string {
     }
     if (m.type === 'completions') showCompletions(m);
     if (m.type === 'signals') { $('store').textContent = JSON.stringify(m.signals, null, 2); }
-    if (m.type === 'comment') { const p = document.createElement('p'); p.className = 'comment'; p.textContent = time(m.at) + '  : ' + m.text; show(p); }
+    if (m.type === 'quiet') { const p = document.createElement('p'); p.className = 'quiet'; p.textContent = time(m.at) + '  ' + m.text; show(p); }
     if (m.type === 'nonsse') { const d = document.createElement('div'); d.className = 'frame'; d.innerHTML = '<header><span class="ev">' + esc(m.http) + '</span><span>' + esc(m.contentType || 'no content-type') + '</span><span class="t">non-SSE response</span></header><dl>' + Object.entries(m.headers).map(([k,v]) => '<dt>' + esc(k) + '</dt><dd><pre>' + esc(v) + '</pre></dd>').join('') + '<dt>body</dt><dd><pre>' + esc(m.body) + '</pre></dd>' + (m.problems.length ? '<dt>server log</dt><dd><pre>' + esc(m.problems.join('\\n')) + '</pre></dd>' : '') + (m.hint ? '<dt>note</dt><dd>' + esc(m.hint) + '</dd>' : '') + '</dl>'; show(d); }
     if (m.type === 'frame') {
       count++;

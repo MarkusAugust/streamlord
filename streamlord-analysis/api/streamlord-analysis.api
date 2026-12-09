@@ -1414,9 +1414,9 @@ public final class io/github/markusaugust/streamlord/analysis/SseMessage {
 	public final fun getData ()Ljava/util/List;
 	public final fun getEvent ()Ljava/lang/String;
 	public final fun getId ()Ljava/lang/String;
+	public final fun getQuiet ()Ljava/lang/String;
 	public final fun getRetry ()Ljava/lang/Integer;
 	public fun hashCode ()I
-	public final fun isComment ()Z
 	public final fun isEmpty ()Z
 	public fun toString ()Ljava/lang/String;
 }

@@ -301,7 +301,7 @@ class InspectorTest : BasePlatformTestCase() {
                     "event: datastar-patch-elements\nid: 7\ndata: selector #a\ndata: elements <div>\ndata: elements </div>\n\n"
                         .toByteArray(),
                 )
-                out.write(": ping\n\n".toByteArray())
+                out.write("id: fp\n\n: ping\n\n".toByteArray())
                 out.write("event: datastar-patch-signals\ndata: signals {\"n\":1}\n\n".toByteArray())
             }
         }
@@ -340,7 +340,7 @@ class InspectorTest : BasePlatformTestCase() {
                         frames += frame
                     }
 
-                    override fun onComment(text: String) {
+                    override fun onQuiet(text: String) {
                         comments += text
                     }
 
@@ -353,7 +353,7 @@ class InspectorTest : BasePlatformTestCase() {
             assertEquals(2, frames.size)
             assertEquals(mapOf("selector" to "#a", "elements" to "<div>\n</div>"), frames[0].args)
             assertEquals("7", frames[0].id)
-            assertEquals(listOf("ping"), comments)
+            assertEquals(listOf("id: fp", ": ping"), comments)
             assertEquals("{\"n\":1}", frames[1].args["signals"])
 
             val nonSse = CountDownLatch(1)
@@ -855,14 +855,14 @@ class InspectorTest : BasePlatformTestCase() {
         pump(
             "data: x\n\n: bye\n".byteInputStream(),
             object : StreamClient.Handlers {
-                override fun onComment(text: String) {
+                override fun onQuiet(text: String) {
                     comments += text
                 }
             },
             java.util.concurrent.atomic
                 .AtomicBoolean(false),
         )
-        assertEquals(listOf("bye"), comments)
+        assertEquals(listOf(": bye"), comments)
     }
 
     /** Every frame [StreamClient.pump] reads from [bytes], handed over one byte per read. */
@@ -1192,7 +1192,7 @@ class InspectorTest : BasePlatformTestCase() {
             .invoke(panel, frame)
         panel.javaClass
             .getDeclaredMethod(
-                "addComment",
+                "addQuiet",
                 String::class.java,
             ).apply { isAccessible = true }
             .invoke(panel, "<html><img src='x'>")
@@ -1711,7 +1711,7 @@ class InspectorTest : BasePlatformTestCase() {
 
         fun comment(text: String) {
             panel.javaClass
-                .getDeclaredMethod("addComment", String::class.java)
+                .getDeclaredMethod("addQuiet", String::class.java)
                 .apply { isAccessible = true }
                 .invoke(panel, text)
         }
@@ -1723,7 +1723,7 @@ class InspectorTest : BasePlatformTestCase() {
                 .invoke(panel, DatastarFrame(event, null, null, mapOf("elements" to "<p>x</p>"), "", 0L))
         }
 
-        comment("first comment")
+        comment(": first comment")
         assertEquals(1, list.componentCount)
         assertFalse(labels().toString(), labels().any { it.startsWith("No events yet") })
         frame("first-frame")
@@ -1735,15 +1735,21 @@ class InspectorTest : BasePlatformTestCase() {
         showError(panel, "an error")
         assertEquals(1, list.componentCount)
         assertFalse(labels().toString(), "Cleared." in labels())
-        comment("after the error")
+        comment(": after the error")
         assertEquals(2, list.componentCount)
         errorLine(events, "an error")
         assertTrue(labels().toString(), labels().any { it.endsWith(": after the error") })
 
         button(panel, "Clear").doClick()
-        comment("after Clear")
+        comment(": after Clear")
         assertEquals(1, list.componentCount)
         assertEquals(listOf(true), labels().map { it.endsWith(": after Clear") })
+
+        // A comment and an id in one message are two lines of one entry.
+        button(panel, "Clear").doClick()
+        comment(": c\nid: 7")
+        assertEquals(1, list.componentCount)
+        assertEquals(listOf(true, true), labels().let { listOf(it[0].endsWith("  : c"), it[1] == "id: 7") })
 
         // Each line added is one line more, whatever stood alone before it.
         val adds = listOf<() -> Unit>({ comment("a") }, { comment("b") }, { frame("c") }, { showError(panel, "d") }, { comment("e") })
@@ -1786,9 +1792,9 @@ class InspectorTest : BasePlatformTestCase() {
             .apply { isAccessible = true }
             .invoke(panel, DatastarFrame("datastar-patch-elements", "1", null, mapOf("elements" to "<p>x</p>"), "", 0L))
         panel.javaClass
-            .getDeclaredMethod("addComment", String::class.java)
+            .getDeclaredMethod("addQuiet", String::class.java)
             .apply { isAccessible = true }
-            .invoke(panel, "a comment")
+            .invoke(panel, ": a comment")
         showError(panel, "an error without a link")
         showError(panel, "an error with a link", listOf("id"))
         layOut(panel, 460)

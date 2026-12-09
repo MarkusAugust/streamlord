@@ -54,7 +54,8 @@ class StreamClient(
 
         fun onFrame(frame: DatastarFrame) {}
 
-        fun onComment(text: String) {}
+        /** A message the page applies nothing of, such as a keep-alive comment or an id alone, as it was written; see [SseMessage.quiet]. */
+        fun onQuiet(text: String) {}
 
         fun onNonSse(response: NonSseResponse) {}
 
@@ -216,11 +217,8 @@ class StreamClient(
             val buffer = CharArray(8192)
 
             fun show(msg: SseMessage) {
-                if (msg.isComment) {
-                    handlers.onComment(msg.comments.joinToString("\n"))
-                } else {
-                    handlers.onFrame(decodeDatastar(msg))
-                }
+                val quiet = msg.quiet
+                if (quiet != null) handlers.onQuiet(quiet) else handlers.onFrame(decodeDatastar(msg))
             }
             // A byte order mark is the parser's to drop, before each field as the client drops it.
             while (!aborted.get()) {

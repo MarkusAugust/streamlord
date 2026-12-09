@@ -18,8 +18,19 @@ public data class SseMessage(
     /** A message that carries nothing at all is not dispatched. */
     val isEmpty: Boolean get() = data.isEmpty() && event == "message" && id == null && retry == null && comments.isEmpty()
 
-    /** A keep-alive: comments only. */
-    val isComment: Boolean get() = comments.isNotEmpty() && data.isEmpty() && event == "message" && id == null && retry == null
+    /**
+     * A message with no data and no event name, as its lines were written: its comments, then its
+     * id and its retry. The client takes the id and the retry and applies nothing to the page. Null
+     * for a message the inspector shows as a frame.
+     */
+    val quiet: String?
+        get() =
+            if (data.isEmpty() && event == "message" && (comments.isNotEmpty() || id != null || retry != null)) {
+                val fields = listOfNotNull(id?.let { if (it.isEmpty()) "id:" else "id: $it" }, retry?.let { "retry: $it" })
+                (comments.map { ": $it" } + fields).joinToString("\n")
+            } else {
+                null
+            }
 }
 
 public data class DatastarFrame(

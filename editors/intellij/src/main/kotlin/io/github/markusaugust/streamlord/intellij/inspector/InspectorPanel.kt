@@ -888,7 +888,7 @@ class InspectorPanel(
                             addFrame(frame)
                         }
 
-                    override fun onComment(text: String) = later { addComment(text) }
+                    override fun onQuiet(text: String) = later { addQuiet(text) }
 
                     override fun onNonSse(response: StreamClient.NonSseResponse) {
                         if ((response.http.substringBefore(' ').toIntOrNull() ?: 0) < 400) return later { addNonSse(response, emptyList()) }
@@ -1047,13 +1047,22 @@ class InspectorPanel(
         prepend(card(header, kindColor, time(frame.receivedAt), frame.args))
     }
 
-    private fun addComment(text: String) {
-        prepend(
-            Plain("${time(System.currentTimeMillis())}  : $text", Font.ITALIC).apply {
-                foreground = JBColor.GRAY
-                border = JBUI.Borders.empty(2, 4)
-            },
-        )
+    // A label draws one line, so a message of several lines is a label for each, the time on the first.
+    private fun addQuiet(text: String) {
+        val lines =
+            text.split('\n').mapIndexed { index, line ->
+                Plain(if (index == 0) "${time(System.currentTimeMillis())}  $line" else line, Font.ITALIC).apply {
+                    foreground = JBColor.GRAY
+                    alignmentX = LEFT_ALIGNMENT
+                }
+            }
+        val entry =
+            lines.singleOrNull() ?: JPanel().apply {
+                layout = BoxLayout(this, BoxLayout.Y_AXIS)
+                isOpaque = false
+                lines.forEach(::add)
+            }
+        prepend(entry.apply { border = JBUI.Borders.empty(2, 4) })
     }
 
     private fun addNonSse(

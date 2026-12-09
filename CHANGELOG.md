@@ -6,6 +6,12 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ## [Unreleased]
 
+### Breaking changes
+
+- streamlord-analysis: `SseMessage.isComment` is gone. `SseMessage.quiet` gives, as it was written, a
+  message with no data and no event name, which the inspector shows as a dim line, and null for a
+  frame.
+
 ### The check in a build
 
 - The Maven plugin no longer fails on a Kotlin file among the resources or in another folder below
@@ -69,6 +75,10 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis, in both editors and the build
 
+- The Stream Inspector shows a message with no data and no event name, such as the id `sendLatest`
+  now sends after each render, as a dim line as it was written, `id: ...`, like a keep-alive
+  comment. It was a numbered frame with an empty row. A comment of several lines is shown on as
+  many lines.
 - `signal-null` is now said of `data-signals:name` with no value, an empty one, `null` or
   `undefined`: the client removes the signal and declares nothing, and with `__ifmissing` it leaves
   the signal as it is. The message names the signal as the client reads the key, `myKey` for

@@ -196,7 +196,7 @@ describe("what crosses the port", () => {
 
   it("reads a stream chunk by chunk and folds a patch into the store", () => {
     const reader = new StreamReader();
-    assert.deepEqual(reader.feed(": hello\n\nevent: datastar-patch-signals\ndata: signals {\"a\""), [{ comment: "hello" }]);
+    assert.deepEqual(reader.feed(": hello\n\nevent: datastar-patch-signals\ndata: signals {\"a\""), [{ quiet: ": hello" }]);
     const [event] = reader.feed(": 1}\n\n");
     assert.equal(event?.frame?.event, "datastar-patch-signals");
     assert.equal(event?.frame?.id, null);
