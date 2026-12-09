@@ -1,10 +1,13 @@
 package io.github.markusaugust.streamlord.core
 
 import io.github.markusaugust.streamlord.core.application.Streamlord
+import io.github.markusaugust.streamlord.core.domain.DatastarEvent
+import io.github.markusaugust.streamlord.core.domain.InterpolatedExpressionException
 import io.github.markusaugust.streamlord.core.domain.PatchElements
 import io.github.markusaugust.streamlord.core.domain.PatchSignals
 import io.github.markusaugust.streamlord.core.port.driven.BufferedSseSink
 import io.github.markusaugust.streamlord.core.port.driven.SseSink
+import io.github.markusaugust.streamlord.core.port.driving.DatastarStream
 import io.github.markusaugust.streamlord.core.protocol.SseDecoder
 import io.github.markusaugust.streamlord.core.protocol.SseEncoder
 import kotlinx.coroutines.CancellableContinuation
@@ -41,14 +44,53 @@ class SendLatestTest {
         return SseDecoder.decode(sink.text()).map { it as PatchElements }
     }
 
+    // The 1.0.5 client takes an id as its line arrives (fetch.ts, getMessages), before the event
+    // is applied, and drops the one it holds on an empty id. So wherever the wire is cut, it holds
+    // a fingerprint only for a render it shows whole: the id follows the render's last event, and
+    // a render of several events first drops the id of the one before.
     @Test
-    fun `each render goes out with its fingerprint as the event id`() =
+    fun `the fingerprint follows each render in a message of its own`() =
         runTest {
-            val events = sent(states = flowOf(1, 2))
+            val sink = BufferedSseSink()
+            val renders =
+                listOf(
+                    listOf(PatchElements("""<b id="count">1</b>""")),
+                    listOf(PatchSignals("""{"n":2}"""), PatchElements("""<b id="count">2</b>""")),
+                )
 
-            assertEquals(listOf("""<b id="count">1</b>""", """<b id="count">2</b>"""), events.map { it.elements })
-            assertEquals(SseEncoder.fingerprint(count(1)), events[0].eventId)
-            assertEquals(SseEncoder.fingerprint(count(2)), events[1].eventId)
+            Streamlord().stream(sink).sendLatest(flowOf(0, 1)) { renders[it] }
+
+            assertEquals(
+                SseEncoder.encode(renders[0][0]) + "id: ${SseEncoder.fingerprint(renders[0])}\n\n" +
+                    "id: \n\n" + SseEncoder.encode(renders[1][0]) +
+                    SseEncoder.encode(renders[1][1]) + "id: ${SseEncoder.fingerprint(renders[1])}\n\n",
+                sink.text(),
+            )
+            assertEquals(3, sink.flushCount)
+        }
+
+    @Test
+    fun `the id the stream sent is the one that resumes it`() =
+        runTest {
+            val first = BufferedSseSink()
+            Streamlord().stream(first).sendLatest(flowOf(1)) { count(it) }
+
+            val again = BufferedSseSink()
+            Streamlord().stream(again).sendLatest(flowOf(1), resumeFrom = SseDecoder.messages(first.text()).last().id) { count(it) }
+
+            assertEquals("", again.text())
+        }
+
+    @Test
+    fun `the last event of a render passes the guard as the others do`() =
+        runTest {
+            val guarded = Streamlord(guardElements = true)
+            val unsafe = PatchElements("""<div id="a" data-text=""></div>""")
+            assertFailsWith<InterpolatedExpressionException> { guarded.guard(unsafe) }
+
+            assertFailsWith<InterpolatedExpressionException> {
+                guarded.stream(BufferedSseSink()).sendLatest(flowOf(1)) { listOf(PatchSignals("{}"), unsafe) }
+            }
         }
 
     @Test
@@ -92,16 +134,37 @@ class SendLatestTest {
         }
 
     @Test
-    fun `only the last event of a render carries the fingerprint`() =
+    fun `the events of a render keep their own ids`() =
         runTest {
             val sink = BufferedSseSink()
-            val render = listOf(PatchSignals("""{"n":1}""", eventId = "mine"), PatchElements("""<b id="count">1</b>"""))
+            val render = listOf(PatchSignals("""{"n":1}""", eventId = "mine"), PatchElements("""<b id="count">1</b>""", eventId = "last"))
 
             Streamlord().stream(sink).sendLatest(flowOf(1)) { render }
 
-            val events = SseDecoder.decode(sink.text())
-            assertEquals("mine", events[0].eventId)
-            assertEquals(SseEncoder.fingerprint(render), events[1].eventId)
+            assertEquals(listOf("mine", "last"), SseDecoder.decode(sink.text()).map { it.eventId })
+            assertEquals(SseEncoder.fingerprint(render), SseDecoder.messages(sink.text()).last().id)
+        }
+
+    // A stream that is not the SDK's own has only send to write with.
+    @Test
+    fun `a stream of one's own carries the fingerprint on the last event`() =
+        runTest {
+            val sent = mutableListOf<DatastarEvent>()
+            val own =
+                object : DatastarStream {
+                    override val codec get() = Streamlord().codec
+
+                    override suspend fun send(event: DatastarEvent) {
+                        sent += event
+                    }
+
+                    override suspend fun comment(text: String) = Unit
+                }
+            val render = listOf(PatchSignals("""{"n":1}""", eventId = "mine"), PatchElements("""<b id="count">1</b>"""))
+
+            own.sendLatest(flowOf(1)) { render }
+
+            assertEquals(listOf("mine", SseEncoder.fingerprint(render)), sent.map { it.eventId })
         }
 
     @Test

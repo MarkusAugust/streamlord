@@ -5,12 +5,14 @@ import io.github.markusaugust.streamlord.core.domain.DatastarEvent
 import io.github.markusaugust.streamlord.core.port.driven.SignalsCodec
 import io.github.markusaugust.streamlord.core.port.driven.SseSink
 import io.github.markusaugust.streamlord.core.port.driving.DatastarStream
+import io.github.markusaugust.streamlord.core.port.driving.latestRenders
 import io.github.markusaugust.streamlord.core.protocol.SseEncoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -54,6 +56,24 @@ internal class SseDatastarStream(
 
     override suspend fun comment(text: String) {
         write(SseEncoder.comment(text))
+    }
+
+    // The fingerprint follows the render as an id of its own, so the client holds it only once the
+    // render is applied. A render of several events first drops the id the client holds, which
+    // stops being what the page shows when the first event lands. Neither costs a flush.
+    override suspend fun <S> sendLatest(
+        states: Flow<S>,
+        minInterval: Duration,
+        resumeFrom: String?,
+        render: suspend (S) -> List<DatastarEvent>,
+    ) {
+        latestRenders(states, minInterval, resumeFrom, render) { events, fingerprint ->
+            events.forEachIndexed { index, event ->
+                val before = if (index == 0 && events.size > 1) SseEncoder.NO_EVENT_ID else ""
+                val after = if (index == events.lastIndex) SseEncoder.idMessage(fingerprint) else ""
+                write(before + SseEncoder.encode(guard(event)) + after)
+            }
+        }
     }
 
     private suspend fun write(text: String) {

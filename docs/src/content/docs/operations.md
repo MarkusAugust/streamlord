@@ -78,6 +78,11 @@ get("/feed") {
 
 On Spring, read the same header from the request.
 
+Datastar takes an id the moment its line arrives, before the event is applied. A connection that
+drops inside an event therefore hands back the id of an entry the page never got, and the handler
+above skips it. Where a lost entry matters, send the whole region instead of appending to it, as
+[`sendLatest`](/live-views/) does: it sends its id after the render.
+
 ## Heartbeats
 
 A proxy closes a connection that stays quiet too long, so a quiet stream gets a keep-alive comment
