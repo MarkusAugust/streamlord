@@ -138,6 +138,9 @@ user settings; `Streamlord: Remove recommended colors` takes it out again.
 **Stream Inspector** (`Streamlord: Open Stream Inspector`): connect to a running endpoint with
 a method, signals and headers; every SSE event arrives decoded, and the signal store is kept
 exactly as the client would keep it.
+A message that changes nothing on the page, such as a keep-alive comment or an id alone, is a dim
+line as it was written; `id:` with nothing after it drops the id the client sends back on a
+reconnect.
 It asks as Datastar's client does, with the same `Accept`, and reads what the client reads: a
 200 that is not HTML, JSON or JavaScript is decoded as a stream, whatever its `Content-Type`. Any
 other response is shown with its `datastar-*` headers and up to 1 MiB of its body; a

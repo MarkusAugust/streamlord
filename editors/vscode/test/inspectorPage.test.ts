@@ -121,11 +121,11 @@ describe("inspector page", () => {
     const p = running();
     for (let n = 1; n <= 300; n++) {
       p.post({ type: "frame", frame: { event: "datastar-patch-signals", id: null, retry: null, args: { signals: `{"n":${n}}` }, receivedAt: n } });
-      p.post({ type: "comment", text: `keep-alive ${n}`, at: n });
+      p.post({ type: "quiet", text: `: keep-alive ${n}`, at: n });
     }
     const lines = p.element("frames").children;
     assert.equal(lines.length, 500);
-    assert.equal(lines[0]?.textContent.endsWith("keep-alive 300"), true);
+    assert.equal(lines[0]?.textContent.endsWith("  : keep-alive 300"), true);
     assert.match(lines[1]?.markup.at(-1) ?? "", /<span>#300<\/span>/);
   });
 

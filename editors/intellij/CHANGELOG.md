@@ -6,6 +6,10 @@ All notable changes to the Streamlord plugin for IntelliJ IDEA are recorded here
 
 **Fixes**
 
+- The Stream Inspector shows a message with no data and no event name, such as the id `sendLatest`
+  now sends after each render, as a dim line as it was written, `id: ...`, like a keep-alive
+  comment. It was a numbered frame with an empty row. A comment of several lines is shown on as
+  many lines.
 - `data-signals:name` with no value, an empty one, `null` or `undefined` gets the warning
   `signal-null`: the client removes the signal and declares nothing. It had no message, or only
   "Empty Datastar expression."
