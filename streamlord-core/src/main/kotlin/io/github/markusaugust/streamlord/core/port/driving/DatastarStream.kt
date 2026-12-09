@@ -67,11 +67,14 @@ public interface DatastarStream {
      * - **A render that changes nothing is not sent.** Its events are compared with the last
      *   ones sent, by [SseEncoder.fingerprint], and dropped when they are the same.
      *
-     * The fingerprint goes out as the id of the last event of each render, so the client sends it
-     * back as `last-event-id` when it reconnects. Pass that header as [resumeFrom] and a reconnect
+     * The client sends the last id it took back as `last-event-id` when it reconnects, and it
+     * takes an id as soon as its line arrives, before the event is applied. The fingerprint
+     * therefore goes out as an id of its own after each render, so the client never holds the
+     * fingerprint of a render it did not get. Pass that header as [resumeFrom] and a reconnect
      * whose first render matches what the page already shows sends nothing. Without it, the first
      * render always goes out, which is the safe default: a page that missed a render while it was
-     * away gets the whole of it.
+     * away gets the whole of it. A stream of your own has only [send], and carries the fingerprint
+     * as the id of the render's last event.
      *
      * ```kotlin
      * get("/board") {
@@ -94,12 +97,10 @@ public interface DatastarStream {
      * nothing else may patch it, or an unchanged render that is skipped would leave it wrong. A
      * render that carries an [ExecuteScript] runs it again whenever the render changes, and not
      * when it does not; one-off effects belong in [executeScript] directly. [resumeFrom] comes
-     * from the client and is only compared, never trusted. A frame cut by a dropped connection
-     * after its `id:` line and before its end leaves the client holding an id it never applied;
-     * the page is then corrected by the next change rather than on reconnect.
+     * from the client and is only compared, never trusted.
      *
-     * @param render The events for one state. An empty list sends nothing. The last event's id is
-     *   replaced by the fingerprint; the others keep theirs.
+     * @param render The events for one state, each with its own id if it has one. An empty list
+     *   sends nothing.
      */
     public suspend fun <S> sendLatest(
         states: Flow<S>,
@@ -107,27 +108,9 @@ public interface DatastarStream {
         resumeFrom: String? = null,
         render: suspend (S) -> List<DatastarEvent>,
     ) {
-        require(!minInterval.isNegative() && minInterval.isFinite()) {
-            "minInterval must be zero or a finite positive duration"
-        }
-        var last = resumeFrom
-        states.conflate().collect { state ->
-            coroutineScope {
-                // Started before the render, undispatched, so a render that never suspends still
-                // counts towards it; and on the coroutine's own clock, as the render and the sink are.
-                val interval =
-                    if (minInterval.isPositive()) launch(start = CoroutineStart.UNDISPATCHED) { delay(minInterval) } else null
-                val events = render(state)
-                val fingerprint = if (events.isEmpty()) null else SseEncoder.fingerprint(events)
-                if (fingerprint == null || fingerprint == last) {
-                    interval?.cancel()
-                    return@coroutineScope
-                }
-                events.forEachIndexed { index, event ->
-                    send(if (index == events.lastIndex) event.withEventId(fingerprint) else event)
-                }
-                last = fingerprint
-                interval?.join()
+        latestRenders(states, minInterval, resumeFrom, render) { events, fingerprint ->
+            events.forEachIndexed { index, event ->
+                send(if (index == events.lastIndex) event.withEventId(fingerprint) else event)
             }
         }
     }
@@ -311,4 +294,38 @@ public suspend inline fun <reified T> DatastarStream.patchSignals(
     retry: Duration? = null,
 ) {
     patchSignals(codec.encode(value, typeOf<T>()), onlyIfMissing, eventId, retry)
+}
+
+/**
+ * The loop behind [DatastarStream.sendLatest]: [write] puts one render and its fingerprint on the
+ * wire, and is the one thing a stream decides for itself.
+ */
+internal suspend fun <S> latestRenders(
+    states: Flow<S>,
+    minInterval: Duration,
+    resumeFrom: String?,
+    render: suspend (S) -> List<DatastarEvent>,
+    write: suspend (events: List<DatastarEvent>, fingerprint: String) -> Unit,
+) {
+    require(!minInterval.isNegative() && minInterval.isFinite()) {
+        "minInterval must be zero or a finite positive duration"
+    }
+    var last = resumeFrom
+    states.conflate().collect { state ->
+        coroutineScope {
+            // Started before the render, undispatched, so a render that never suspends still
+            // counts towards it; and on the coroutine's own clock, as the render and the sink are.
+            val interval =
+                if (minInterval.isPositive()) launch(start = CoroutineStart.UNDISPATCHED) { delay(minInterval) } else null
+            val events = render(state)
+            val fingerprint = if (events.isEmpty()) null else SseEncoder.fingerprint(events)
+            if (fingerprint == null || fingerprint == last) {
+                interval?.cancel()
+                return@coroutineScope
+            }
+            write(events, fingerprint)
+            last = fingerprint
+            interval?.join()
+        }
+    }
 }

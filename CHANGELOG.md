@@ -26,6 +26,13 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### SDK
 
+- `sendLatest` sends its fingerprint as an id of its own after each render, where it was the id
+  of the render's last event. Datastar takes an id as its line arrives, so a connection cut inside
+  that event sent back the id of a render the page never got, and a handler passing it as
+  `resumeFrom` sent nothing until the next change. A render of several events also drops the id
+  the browser holds before its first event. The events of a render keep their own ids, so a test
+  that looked for the fingerprint on the last event must look for it after. A `DatastarStream` of
+  your own, with only `send`, carries it on the last event as before.
 - A `StreamAuthorisation` whose check throws is asked again at the next write. A handler that
   caught the exception could write on for another `every` with no answer given.
 - `PatchElements` reads an `<annotation-xml>` as holding HTML only with an `encoding` of `text/html`

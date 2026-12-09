@@ -56,13 +56,19 @@ public object SseEncoder {
      * renders that would put the same bytes on the wire get the same fingerprint.
      *
      * [DatastarStream.sendLatest][io.github.markusaugust.streamlord.core.port.driving.DatastarStream.sendLatest]
-     * sends it as the event id, so the client hands it back as `last-event-id` when it reconnects.
+     * sends it as an event id, so the client hands it back as `last-event-id` when it reconnects.
      */
     public fun fingerprint(events: List<DatastarEvent>): String {
         val digest = MessageDigest.getInstance("SHA-256")
         for (event in events) digest.update(encode(event.withEventId(null)).toByteArray(Charsets.UTF_8))
         return Base64.getUrlEncoder().withoutPadding().encodeToString(digest.digest().copyOf(16))
     }
+
+    /** A message that is an id and nothing else: the client takes the id and applies nothing. */
+    internal fun idMessage(id: String): String = "id: ${Wire.eventId(id)}\n\n"
+
+    /** A message that is an empty id and nothing else: the client drops the id it holds. */
+    internal const val NO_EVENT_ID: String = "id: \n\n"
 
     /** An SSE comment. Invisible to the client; useful as a heartbeat or to force a flush. */
     public fun comment(text: String): String = Wire.lines(text).joinToString(separator = "") { ": $it\n" } + "\n"
