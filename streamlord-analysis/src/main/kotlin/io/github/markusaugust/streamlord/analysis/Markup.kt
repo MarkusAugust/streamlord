@@ -1203,6 +1203,37 @@ public class MarkupValidator(
                         IssueCode.MISSING_VALUE,
                     )
             }
+            // The client merges no value, an empty one, null and undefined under the key alike: the signal is
+            // removed, and __ifmissing leaves it as it is.
+            val unset =
+                if (spec.name == "signals" && !parsed.key.isNullOrEmpty() && !templated && !cut) {
+                    when (attr.value?.trim()) {
+                        null, "" -> "has no value"
+                        "null" -> "is null"
+                        "undefined" -> "is undefined"
+                        else -> null
+                    }
+                } else {
+                    null
+                }
+            if (unset != null) {
+                val signal = ClientCasing.readKey(attr.name.substring(prefix.length + spec.name.length + 1))
+                val does =
+                    if (parsed.modifiers.any { it.name == "ifmissing" }) {
+                        ", and with __ifmissing Datastar leaves $signal as it is"
+                    } else {
+                        ": Datastar removes $signal if it is there"
+                    }
+                issues +=
+                    Issue(
+                        attr.nameStart,
+                        nameEnd,
+                        "${attr.name} $unset, so it does not declare $signal$does. " +
+                            "Give it the value it starts as, such as ${attr.name}=\"''\".",
+                        Severity.WARNING,
+                        IssueCode.SIGNAL_NULL,
+                    )
+            }
             if (spec.requires == Requires.EXCLUSIVE && hasKey == hasValue) {
                 issues +=
                     Issue(
@@ -1329,13 +1360,15 @@ public class MarkupValidator(
             val value = attr.value
             // An empty value is no value to the client, which raises ValueRequired where one is
             // needed and otherwise runs nothing: an empty expression, as a blank one is.
-            if (value == "" && spec.valueKind == ValueKind.EXPRESSION && spec.requires != Requires.VALUE) {
+            if (value == "" && unset == null && spec.valueKind == ValueKind.EXPRESSION && spec.requires != Requires.VALUE) {
                 issues += Issue(attr.nameStart, nameEnd, "Empty Datastar expression.", Severity.WARNING, IssueCode.EMPTY_EXPRESSION)
             }
             // The value as the checks judge it, the file's engine's own syntax masked; null where it waits for rendering.
             val masked = value?.let { judgedValue(it, engine) }
             val expression = value?.let { judgedValue(it, engine, aroundPlaceholders = true) }
-            if (expression != null && spec.valueKind == ValueKind.EXPRESSION && expression.isNotEmpty()) {
+            // A blank value of a signal's key is told of above, as the value it lacks.
+            val told = unset != null && expression?.isBlank() == true
+            if (expression != null && spec.valueKind == ValueKind.EXPRESSION && expression.isNotEmpty() && !told) {
                 val decoded = decodeEntities(expression)
 
                 fun source(

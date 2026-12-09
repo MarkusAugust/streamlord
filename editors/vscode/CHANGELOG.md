@@ -6,6 +6,9 @@ All notable changes to the Streamlord extension are recorded here.
 
 **Fixes**
 
+- `data-signals:name` with no value, an empty one, `null` or `undefined` gets the warning
+  `signal-null`: the client removes the signal and declares nothing. It had no message, or only
+  "Empty Datastar expression."
 - A document closed right after an edit no longer gets its messages back in the Problems panel.
 - Renaming a folder in the explorer no longer makes the signals its files define unknown until
   the signals are indexed again.
