@@ -315,6 +315,36 @@ describe("kotlin injection grammar", () => {
     assert.doesNotMatch(scopeOf(search, "offset"), /html/, "an end tag left open ends with its literal");
   });
 
+  // The last piece of an element's text: values, then the end tag, as the analysis reads it.
+  it("highlights html in a string that opens with values and then an end tag", async () => {
+    const t = await tokens("source.kotlin", `val a = "$name</td>" + """\${b.c} $d</li>""" + " $e</p>"`);
+    for (const end of ["</td>", "</li>", "</p>"]) assert.match(scopeOf(t, end), /meta\.tag\.close\.html/, end);
+    assert.match(scopeOf(t, "name"), /meta\.template\.expression\.kotlin/);
+    for (const line of [
+      `val a = $$"$$a</b>"`,
+      `val a = $$"""$\${b}</b>"""`,
+      `val a = "\${a.joinToString("") { "x$it" }}</b>"`,
+      "val a = \"$`a b`</b>\"",
+      `val a = "$a\\n</b>"`,
+    ]) {
+      assert.match(scopeOf(await tokens("source.kotlin", line), "</b>"), /meta\.tag\.close\.html/, line);
+    }
+    for (const lines of [["val a = $$\"\"\"", "    $$a</b>", "\"\"\""], ["val a = \"\"\"", "    ${a.b} $c</td>", "\"\"\""]]) {
+      const second = (await tokenLines("source.kotlin", [DSL_IMPORT, ...lines]))[2]!;
+      assert.match(scopeOf(second, lines[1]!.includes("td") ? "</td>" : "</b>"), /meta\.tag\.close\.html/, lines.join("\n"));
+    }
+    for (const line of [
+      `val a = "$type<String>" + "$n items</li>"`,
+      `val a = $$"$a</b>"`,
+      `val a = "\${'$'}</b>$a"`,
+      `val a = "\${a + "}</b>"}"`,
+      `val a = "$a</b>`,
+    ]) {
+      const plain = await tokens("source.kotlin", line);
+      assert.ok(plain.every((x) => !x.scopes.some((s) => s.includes("html"))), line);
+    }
+  });
+
   it("highlights html in a string in the block of interpolate, and leaves a marked value to Kotlin", async () => {
     const t = await tokens("source.kotlin", `fun f(name: String) = interpolate { $$"""<li id="$\${+name}" data-on:click__debounce.500ms="$n++">x</li>""" }`);
     assert.match(scopeOf(t, "li"), /entity\.name\.tag\.html/);

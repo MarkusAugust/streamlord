@@ -736,16 +736,12 @@ private val STARTS_WITH_OPERATOR = regex("""^(?:[*/%&|?:.]|else\b(?!\s*->))""")
 internal val PROPERTY_CHAIN = regex("""^[\p{L}_][\p{L}\p{Nd}_]*(?:\s*\??\.\s*[\p{L}_][\p{L}\p{Nd}_]*)*(?:!!)?$""")
 private val MARKUP_CHARS = regex("""[<&]""")
 
-/** Whether [t] is one string literal of HTML, or one with a trim call after it. */
-private fun htmlLiteral(t: String): Boolean {
-    val quote = QUOTE_OPENING.find(t) ?: return false
-    val at = quote.value.length - 1
-    val end = literalEnd(t, at)
-    if (end < at + 2 || t[end - 1] != '"') return false
-    val rest = t.substring(end)
+/** Whether [t] is one string literal of HTML, or one with a trim call after it, by its text as Kotlin reads it. */
+internal fun htmlLiteral(t: String): Boolean {
+    val s = (if (QUOTE_OPENING.containsMatchIn(t)) readKotlinStringAt(t, 0) else null)?.takeUnless { it.unterminated } ?: return false
+    val rest = t.substring(s.end)
     if (rest.isNotBlank() && TRIM_CALL.matchEntire(rest.trim()) == null) return false
-    val content = t.substring(minOf(end, at + (if (t.startsWith("\"\"\"", at)) 3 else 1)), end)
-    return opensWithTag(content, trimMargin = "trimMargin" in rest)
+    return textOpensWithTag(markupView(t, s))
 }
 
 /** The call that ends [t], `receiver.name(args) { lambda }`. */

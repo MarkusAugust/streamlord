@@ -58,8 +58,6 @@ const SIGNAL_NAME = r`([A-Za-z_][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+)*)((?:\.[A-Za-z0-
 const RAW_QUOTE = r`(\$*""")`;
 /** A tag, an end tag, a comment or a doctype: what a literal opens with where the analysis reads it as HTML. */
 const TAG_OPEN = r`<(?:/?[A-Za-z]|!--|!(?i:doctype))`;
-/** What opens HTML in a double-quoted literal, as the analysis reads it: a tag, a comment or a doctype, after white space or an escaped line break. */
-const DQ_TAG_AHEAD = r`(?=${TAG_OPEN}|(?:[ \t]|\\[nrt])+${TAG_OPEN}(?:[^"\\\n]|\\.)*")`;
 /** Both kinds of literal, HTML however they open, each with [before] its quote and [after] it what its place asks for. */
 const htmlLiterals = (before, after) =>
   [true, false].map((raw) =>
@@ -119,6 +117,19 @@ const inTemplate = (depth) =>
   r`)*"` +
   (depth > 0 ? r`|\{` + inTemplate(depth - 1) + r`\}` : "") +
   ")*";
+/**
+ * Values before an end tag, `$a</div>`, the last of an element's text, as the analysis reads them: templates of a string
+ * its quote opens with [n] dollars, by name, in backticks or in braces read whole, but not `${'$'}`, a dollar. Before any
+ * other `<` they could be a type, `$type<String>`. [space] is what may stand before and between them.
+ */
+const valuesThenEndTag = (space, n) =>
+  r`${space}*(?:(?<!\$)` + r`\$`.repeat(n) + r`(?:[\p{L}_][\p{L}\p{Nd}_]*|\x60[^\x60\n]+\x60|(?!\{'\$'\})\{` + inTemplate(4) + r`\})${space}*)+</[A-Za-z]`;
+/** Right after a [quote] opened with exactly [n] dollars. */
+const openedWith = (n, quote) => (n === 1 ? r`(?<!\$` + quote + ")" : n === 2 ? r`(?<=(?:^|[^$])\$\$` + quote + ")" : r`(?<=\$\$\$` + quote + ")");
+/** Values before an end tag in a literal of one, two or three dollars, each read with its own. */
+const valuesAhead = (space, quote) => "(?:" + [1, 2, 3].map((n) => openedWith(n, quote) + valuesThenEndTag(space, n)).join("|") + ")";
+/** What opens HTML in a double-quoted literal, as the analysis reads it: a tag, a comment or a doctype, after white space or an escaped line break, or values before an end tag. */
+const DQ_TAG_AHEAD = r`(?=${TAG_OPEN}|(?:[ \t]|\\[nrt])+${TAG_OPEN}(?:[^"\\\n]|\\.)*"|${valuesAhead(r`(?:[ \t]|\\[nrt])`, '"')})`;
 /**
  * The text of a literal up to the quote that closes it on its line, where [dollars] open a template: a template is
  * passed whole, so a quote inside one ends nothing. Atomic, since what it passed is never read another way.
@@ -271,7 +282,7 @@ export function kotlinInjectionGrammar(catalog) {
           patterns: [{ include: "#html-triple-string" }, { include: "#html-double-string" }, { include: "#marked-double-string" }, { include: "#plain-double-string" }],
           name: MARKER,
         },
-        embedded(notAnnotation('"""', r`(?=\s*${TAG_OPEN})`), { 1: { name: RAW_START } }, true, "meta.embedded.block.html", "text.html.basic"),
+        embedded(notAnnotation('"""', r`(?=\s*${TAG_OPEN}|${valuesAhead(r`[ \t]`, '"""')})`), { 1: { name: RAW_START } }, true, "meta.embedded.block.html", "text.html.basic"),
         embedded(notAnnotation('"', DQ_TAG_AHEAD), { 1: { name: DQ_START } }, false, "meta.embedded.block.html", "text.html.basic"),
       ],
     },
@@ -286,7 +297,7 @@ export function kotlinInjectionGrammar(catalog) {
         name: STRING,
         patterns: [
           {
-            begin: r`^(?=[ \t]*\|?${TAG_OPEN})`,
+            begin: r`^(?=[ \t]*\|?(?:${TAG_OPEN}|${valuesThenEndTag(r`[ \t]`, n)}))`,
             end: '(?=""")',
             name: MARKERS[n],
             contentName: "meta.embedded.block.html",
