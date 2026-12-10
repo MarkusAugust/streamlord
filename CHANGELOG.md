@@ -86,6 +86,11 @@ All notable changes to Streamlord are recorded here. The format follows
 - A Kotlin string that opens with an end tag is read as HTML, as the later pieces of a page built
   with `append` are: `append("</td><td>$name</td>")` had no colours and no checks, and a value from
   outside in it no message. So is one that opens with values and then an end tag, `"$a</div>"`.
+- A value set to a string trimmed of another margin, `"""|<b>$a</b>""".trimMargin("#")`, is read by
+  that margin: its text starts with `|`, not a tag, so where it goes into HTML it gets a message. It
+  was read as if trimmed of `|`, as HTML, and had none. A margin given by name,
+  `trimMargin(marginPrefix = "#")`, or followed by a comma is read too: a value trimmed so is no
+  longer told to be text when it is HTML, and a string trimmed so is checked where it goes into HTML.
 - A quick fix in a Kotlin string writes a signal's dollar as the string must: "Use the object form"
   on `data-attr:view-box=\"\$box\"` wrote `{viewBox: $box}`, a Kotlin template, and wrote `__kt__`
   where the value held one.
