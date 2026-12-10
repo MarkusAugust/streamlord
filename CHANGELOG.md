@@ -77,6 +77,9 @@ All notable changes to Streamlord are recorded here. The format follows
   `tags.0`, as the client does. `assertNoSignal("tags.0")` passed with the value there.
 - streamlord-test: a whole number past 2^53 in `datastar-script-attributes` is written as
   JavaScript writes it, `123456789012345680000`, not with the digits of its binary value.
+- streamlord-test: `assertEquals(events, listOf(...))` passes when the events are the same, as
+  `assertEquals(listOf(...), events)` did. The events were equal to a list only from the list's
+  side.
 
 ### The analysis, in both editors and the build
 

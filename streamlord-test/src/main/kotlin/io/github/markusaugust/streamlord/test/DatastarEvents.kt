@@ -347,6 +347,11 @@ public class DatastarEvents(
     private fun describe(event: DatastarEvent): String = SseEncoder.encode(event).trimEnd().replace("\n", " | ")
 
     override fun toString(): String = events.joinToString("\n") { describe(it) }
+
+    /** Equal to any list of the same events in the same order, as a list is; [messages] are not compared. */
+    override fun equals(other: Any?): Boolean = other is List<*> && events == other
+
+    override fun hashCode(): Int = events.hashCode()
 }
 
 /**
