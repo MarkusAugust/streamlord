@@ -59,7 +59,7 @@ internal fun markupView(
     s: KotlinString,
 ): String {
     val literals = s.literals.ifEmpty { listOf(s) }
-    val margins = literals.map { trimAfter(src, it)?.margin.orEmpty() }
+    val margins = literals.map { trimAfter(src, it)?.margin ?: marginAround(src, it).orEmpty() }
     if (margins.all { it.isEmpty() }) return s.text
     val out = StringBuilder()
     // The literal the text at [i] is written in, by the source it maps to: each starts a first line of its own.
@@ -103,7 +103,54 @@ internal fun trimAfter(
     s: KotlinString,
 ): Trim? {
     if (s.literals.isNotEmpty()) return null
-    val call = TRIM.matchAt(src, s.end) ?: return null
+    return trimAt(src, s.end)
+}
+
+/** What a trim call after brackets around the literal alone strips from it: `("""…""").trimMargin("#")`. */
+private fun marginAround(
+    src: String,
+    s: KotlinString,
+): String? {
+    var start = s.start
+    var end = s.end
+    while (true) {
+        val open = (start - 1 downTo 0).firstOrNull { !src[it].isWhitespace() } ?: -1
+        val close = (end until src.length).firstOrNull { !src[it].isWhitespace() } ?: src.length
+        if (open < 0 || src[open] != '(' || close == src.length || src[close] != ')') break
+        // A bracket after `//` on its line is in a comment; on the line of what it wraps it cannot be.
+        val ownLine = (open + 1 until start).none { src[it] == '\n' }
+        if (!ownLine && "//" in src.substring(src.lastIndexOf('\n', open) + 1, open)) break
+        start = open
+        end = close + 1
+    }
+    if (start == s.start) return null
+    val trim = trimAt(src, end) ?: return null
+    return trim.margin.takeIf { groups(src, start) }
+}
+
+// Brackets after a name, a call, an index, type arguments, a lambda, `!!`, a string or a comment are taken
+// for a call's own, and what the call returns is trimmed. Of names only `return` and `else` come before
+// brackets that group, and of `>` only `->`.
+private fun groups(
+    src: String,
+    open: Int,
+): Boolean {
+    val before = (open - 1 downTo 0).firstOrNull { !src[it].isWhitespace() } ?: return true
+    if (src[before] == '>' && before > 0 && src[before - 1] == '-') return true
+    if (src[before].isLetterOrDigit() || src[before] == '_') {
+        val from = (before downTo 0).firstOrNull { !src[it].isLetterOrDigit() && src[it] != '_' }?.plus(1) ?: 0
+        return src.substring(from, before + 1) in GROUPING_WORDS
+    }
+    return src[before] !in "`)]>}!\"/"
+}
+
+private val GROUPING_WORDS = setOf("return", "else")
+
+private fun trimAt(
+    src: String,
+    at: Int,
+): Trim? {
+    val call = TRIM.matchAt(src, at) ?: return null
     if (call.groups[2] == null) return Trim(null, null)
     return Trim(call.value, if (call.groupValues[1] == "Margin") call.groups[3]?.value ?: "|" else null)
 }
