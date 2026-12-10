@@ -369,6 +369,6 @@ class StreamlordPluginTest {
     fun `it runs on the oldest Gradle it is said to`() {
         build(kotlin = System.getProperty("kotlin.old"))
         write("src/main/kotlin/Page.kt", page)
-        assertEquals(TaskOutcome.SUCCESS, runner("check").withGradleVersion("8.8").build().outcome())
+        assertEquals(TaskOutcome.SUCCESS, runner("check").withGradleVersion(System.getProperty("gradle.oldest")).build().outcome())
     }
 }

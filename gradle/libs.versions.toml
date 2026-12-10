@@ -24,6 +24,11 @@ coroutinesNewest = "1.11.0"
 serialization = "1.11.0"
 kotlinxHtml = "0.12.0"
 ktor = "3.6.2"
+# The oldest Gradle the plugin promises to run on, which the docs name, and the Kotlin standard library
+# it embeds, the kotlin-stdlib jar in its lib folder: the plugin runs on that library, not on the one
+# its POM names. Change the two together.
+gradleOldest = "8.8"
+gradleOldestKotlin = "1.9.22"
 # The oldest Ktor the adapter promises to run on; testOldestKtor runs its tests against it.
 ktorOldest = "3.0.0"
 # The Netty testOldestKtor runs Ktor 3.0's Netty engine on. Ktor 3.0.0 brings 4.1.114.Final, which
