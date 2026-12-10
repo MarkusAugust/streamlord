@@ -108,7 +108,7 @@ subprojects {
             /*
              * A Kotlin compiler reads metadata at most one version ahead of its own, so modules
              * built by this Kotlin at its own level would refuse to compile in a project on the
-             * Kotlin Spring Boot 4.0 manages. Built to that level instead, and with that standard
+             * Kotlin Spring Boot 4.1 manages. Built to that level instead, and with that standard
              * library in the POM; docs-samples' checkKotlinFloor compiles against them with it.
              *
              * The demo is never published, but that floor compile reads it too: the front page's

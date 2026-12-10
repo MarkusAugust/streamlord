@@ -329,6 +329,6 @@ private class HandClock :
             now = maxOf(now, timer.at)
             timer.continuation.resume(Unit)
         }
-        outcome!!.getOrThrow()
+        outcome.getOrThrow()
     }
 }

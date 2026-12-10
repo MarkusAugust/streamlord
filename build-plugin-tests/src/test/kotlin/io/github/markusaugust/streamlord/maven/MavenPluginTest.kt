@@ -237,7 +237,7 @@ class MavenPluginTest {
         assertContains(ran.output, "Streamlord found mistakes in the markup.")
     }
 
-    // As an extension Kotlin's plugin compiles src/main/kotlin with nothing said of it, and names it to Maven; an older one does neither.
+    // As an extension Kotlin's plugin compiles src/main/kotlin with nothing said of it, and names it to Maven; one before 2.3, below the floor, does neither.
     @Test
     fun `a folder Kotlin's plugin compiles on its own is code, in a build and for the goal alone`() {
         write("src/main/kotlin/shop/build/Page.kt", wrong.replace("package page", "package shop.build"))
@@ -245,7 +245,7 @@ class MavenPluginTest {
         val pom = project.resolve("pom.xml")
         val plugin = "kotlin-maven-plugin</artifactId>"
         val extended = pom.readText().replace(plugin, "$plugin<extensions>true</extensions>")
-        pom.writeText(extended)
+        pom.writeText(extended.replace(System.getProperty("kotlin.old"), "2.2.21"))
         assertContains(maven("verify").output, "has not been compiled")
         pom.writeText(extended.replace(System.getProperty("kotlin.old"), System.getProperty("kotlin.new")))
         for (goal in listOf("verify", "streamlord:check")) {

@@ -76,9 +76,9 @@ graalvmNative {
 
             /*
              * Ktor's own GraalVM sample, taken whole and not narrowed flag by flag:
-             * github.com/ktorio/ktor-samples/tree/main/graalvm, on the same Kotlin 2.4.20 and
-             * Ktor 3.6.1 as this module. Initializing the whole `kotlin` package at build time
-             * is the documented position there, not a blunt instrument to be refined.
+             * github.com/ktorio/ktor-samples/tree/main/graalvm. Initializing the whole `kotlin`
+             * package at build time is the documented position there, not a blunt instrument to be
+             * refined.
              *
              * ch.qos.logback is in the sample and not here, because this service has no logging
              * backend. Add it with the dependency, not before.

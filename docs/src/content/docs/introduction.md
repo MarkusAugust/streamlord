@@ -60,8 +60,9 @@ coroutines. `streamlord-html` adds kotlinx.html.
 
 ## Does it fit?
 
-- Ktor 3.0 or newer, or Spring Boot 4 with WebMVC or WebFlux. Spring Boot 3 is not supported.
-- Kotlin 2.2 or newer, and JDK 17 or newer.
+- Ktor 3.0 or newer, or Spring Boot 4.1 or newer with WebMVC or WebFlux. Spring Boot 4.0 works with
+  Kotlin raised to 2.3. Spring Boot 3 is not supported.
+- Kotlin 2.3 or newer, and JDK 17 or newer.
 - A service written in Java should use the official
   [Datastar Java SDK](https://github.com/starfederation/datastar-java) instead.
 - An app that must work offline is a poor fit, since every change comes from your server.

@@ -3,8 +3,9 @@ title: "Spring"
 description: "What is particular to Spring Boot 4, on WebMVC and on WebFlux: the bean, streams that stay open, and errors."
 ---
 
-Streamlord works with Spring Boot 4, on WebMVC and on WebFlux. Spring Boot 3 is not supported.
-Spring itself is not included, so you keep the Spring version your Boot brings.
+Streamlord works with Spring Boot 4.1 or newer, and with 4.0 once Kotlin is raised to 2.3 as
+[Install](/install/#later-if-you-need-it) shows, on WebMVC and on WebFlux. Spring Boot 3 is not
+supported. Spring itself is not included, so you keep the Spring version your Boot brings.
 
 ## Declare the bean
 

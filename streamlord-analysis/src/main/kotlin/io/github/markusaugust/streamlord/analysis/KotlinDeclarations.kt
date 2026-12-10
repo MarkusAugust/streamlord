@@ -2844,7 +2844,7 @@ private fun declarations(
                 "after" -> {
                     if (c == '=' && src.getOrNull(i + 1) != '=' && p.fn != null) {
                         p.state = "expr"
-                        p.fn?.body = f.begin(Span(i + 1, html = p.fn!!.funModifiers and HTML != 0))
+                        p.fn.body = f.begin(Span(i + 1, html = p.fn.funModifiers and HTML != 0))
                     } else if (p.fn == null && !c.isWhitespace() && f.kind != "for") {
                         p.state = "stmt"
                     }

@@ -25,5 +25,5 @@ public actual fun radixDouble(
 public actual fun formEncoded(s: String): String {
     val params: dynamic = js("new URLSearchParams()")
     params.append("", s)
-    return (params.toString() as String).substring(1)
+    return params.toString().substring(1)
 }
