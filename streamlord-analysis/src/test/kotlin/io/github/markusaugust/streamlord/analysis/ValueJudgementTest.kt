@@ -534,6 +534,60 @@ class ValueJudgementTest {
         assertEquals(listOf("\$a", "b"), marks(sum))
     }
 
+    // Brackets around the literal alone leave the call trimming that literal.
+    @Test
+    fun `a literal in brackets is read as trimmed`() {
+        val q = "\"\"\""
+
+        fun marks(value: String): List<String> {
+            val src = "fun h(s: String) = s\nfun f(a: String): String {\n    val x = $value\n    return \"<p>\$x</p>\"\n}\n"
+            val found = Analyzer().analyzeKotlin(src).filter { it.code == IssueCode.UNESCAPED_INTERPOLATION }
+            return found.map { src.substring(it.start, it.end) }
+        }
+        assertEquals(listOf("\$a"), marks("($q#<b>\$a</b>$q).trimMargin(\"#\")"))
+        assertEquals(listOf("\$a"), marks("( ($q|<b>\$a</b>$q) ).trimMargin()"))
+        // A call's own brackets are not the literal's: what it returns is trimmed, not the literal.
+        assertEquals(listOf("\$x"), marks("h($q|<b>\$a</b>$q).trimMargin()"))
+        assertEquals(listOf("\$x"), marks("{ s: String -> s }($q|<b>\$a</b>$q).trimMargin()"))
+        assertEquals(listOf("\$x"), marks("h( // = (\n        $q|<b>\$a</b>$q).trimMargin()"))
+        assertEquals(listOf("\$x"), marks("h /* else */ ($q|<b>\$a</b>$q).trimMargin()"))
+        assertEquals(listOf("\$x"), marks("myelse($q|<b>\$a</b>$q).trimMargin()"))
+        assertEquals(listOf("\$a"), marks("if (a.isEmpty()) \"\" else ($q|<b>\$a</b>$q).trimMargin()"))
+        assertEquals(listOf("\$a"), marks("when (a) { \"\" -> ($q|<b>\$a</b>$q).trimMargin()\n        else -> \"\" }"))
+        val returned = "fun f(a: String): String {\n    return ($q#<b>\$a</b>$q).trimMargin(\"#\")\n}\n"
+        assertEquals(listOf("\$a"), Analyzer().analyzeKotlin(returned).map { returned.substring(it.start, it.end) })
+    }
+
+    // The rewrite wraps the literal alone and leaves the call behind the brackets where it was.
+    @Test
+    fun `a literal in brackets keeps the call where it was`() {
+        val q = "\"\"\""
+        val src = "fun f(a: String): String = ($q|<p>\$a</p>$q).trimMargin()\n"
+        val issue = Analyzer().analyzeKotlin(src).single { it.code == IssueCode.UNESCAPED_INTERPOLATION }
+        val fixed = issue.fixes.single().apply(src)
+        assertEquals(
+            "fun f(a: String): String = (interpolate { $q|<p>\${+a}</p>$q }.text).trimMargin()\n",
+            fixed.substringAfterLast("\n\n"),
+        )
+    }
+
+    // Each literal in brackets reads the blanks and the word before them, and at most the line of a bracket a line above it.
+    @Test
+    fun `literals in brackets are read in time that grows with the file`() {
+        val q = "\"\"\""
+
+        fun file(
+            n: Int,
+            between: String,
+        ) = buildString {
+            append("fun h(s: String) = s\nfun f(a: String): String {\n    var r = \"\"\n")
+            for (i in 0 until n) append("    r += h($q|<b>\$a</b>$q).trimMargin()$between")
+            append("\n    return r\n}\n")
+        }
+        assertGrowsLinearly("literals in brackets", 300, { file(it, "\n") }) { src -> analyzer.analyzeKotlin(src) }
+        assertGrowsLinearly("literals in brackets on one line", 300, { file(it, "; ") }) { src -> analyzer.analyzeKotlin(src) }
+    }
+
     @Test
     fun `a long margin is read without overflowing the stack`() {
         Analyzer().analyzeKotlin("fun f(a: String) = \"\"\"|<b>\$a</b>\"\"\".trimMargin(\"" + "a".repeat(20_000) + "\")\n")

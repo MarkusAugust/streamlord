@@ -91,6 +91,8 @@ All notable changes to Streamlord are recorded here. The format follows
   was read as if trimmed of `|`, as HTML, and had none. A margin given by name,
   `trimMargin(marginPrefix = "#")`, or followed by a comma is read too: a value trimmed so is no
   longer told to be text when it is HTML, and a string trimmed so is checked where it goes into HTML.
+- A string in brackets, `("""|<b>$a</b>""").trimMargin()`, is read as trimmed: it had no checks,
+  and its values no message.
 - A quick fix in a Kotlin string writes a signal's dollar as the string must: "Use the object form"
   on `data-attr:view-box=\"\$box\"` wrote `{viewBox: $box}`, a Kotlin template, and wrote `__kt__`
   where the value held one.
