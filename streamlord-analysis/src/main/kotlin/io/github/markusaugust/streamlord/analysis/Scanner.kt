@@ -200,8 +200,14 @@ private val FUN_BEFORE = regex("""\bfun\s+(?:[A-Za-z_][A-Za-z0-9_<>.,?* ]*\.)?$"
 private val NAMED_ARG = regex("""^([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)""")
 internal val OPENS_WITH_BRACE = regex("""^\s*\{""")
 
+/** A margin written as a literal, by position or by name, with an optional trailing comma: the margin is its one group. */
+internal const val MARGIN_ARGUMENT = """(?:marginPrefix\s*=\s*)?"([^"\\\n]*)"\s*(?:,\s*)?"""
+
+/** Where a literal's text holds a template, `$name`, `${...}` or `` $`name` ``. */
+internal val TEMPLATE_START = regex("""\$[\p{L}_{`]""")
+
 /** `.trimIndent()` and `.trimMargin()` change the indentation of a literal, not what it says. */
-internal val TRIM_CALL = regex("""\.\s*trim(?:Indent|Margin)\s*\(\s*(?:"[^"\\\n]*"\s*)?\)""")
+internal val TRIM_CALL = regex("""\.\s*trim(?:Indent|Margin)\s*\(\s*(?:$MARGIN_ARGUMENT)?\)""")
 
 /** The offset of the first character from [from] that is neither whitespace nor part of a comment. */
 private fun skipTrivia(

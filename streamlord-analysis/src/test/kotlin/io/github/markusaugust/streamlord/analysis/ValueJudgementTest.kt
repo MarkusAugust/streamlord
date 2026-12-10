@@ -491,6 +491,54 @@ class ValueJudgementTest {
         )
     }
 
+    // `trimMargin("#")` strips `#`, not `|`: the value is text that starts with `|`, so it is written as it is.
+    @Test
+    fun `a value trimmed of another margin is read by that margin`() {
+        val q = "\"\"\""
+
+        fun marks(
+            literal: String,
+            call: String,
+            before: String = "",
+        ): List<String> {
+            val src = "${before}fun f(a: String): String {\n    val x = $q$literal$q.$call\n    return \"<p>\$x</p>\"\n}\n"
+            val found = Analyzer().analyzeKotlin(src).filter { it.code == IssueCode.UNESCAPED_INTERPOLATION }
+            return found.map { src.substring(it.start, it.end) }
+        }
+        assertEquals(listOf("\$x"), marks("|<b>\$a</b>", "trimMargin(\"#\")"))
+        assertEquals(listOf("\$x"), marks("|<b>\$a</b>", "trimMargin(marginPrefix = \"#\")"))
+        assertEquals(listOf("\$a"), marks("#<b>\$a</b>", "trimMargin(\"#\")"))
+        assertEquals(listOf("\$a"), marks("#<b>\$a</b>", "trimMargin(marginPrefix = \"#\")"))
+        assertEquals(listOf("\$a"), marks("|<b>\$a</b>", "trimMargin(marginPrefix = \"|\")"))
+        assertEquals(listOf("\$a"), marks("|<b>\$a</b>", "trimMargin(\"|\",)"))
+        assertEquals(listOf("\$a"), marks("\$<b>\$a</b>", "trimMargin(\"\$\")"))
+        // A margin that is no literal, a name or a template, is read as the default, as before: the value is not told to be text.
+        val m = "const val M = \"|\"\n"
+        assertTrue("\$x" !in marks("|<b>\$a</b>", "trimMargin(M)", m))
+        assertTrue("\$x" !in marks("|<b>\$a</b>", "trimMargin(\"\$M\")", m))
+        assertTrue("\$x" !in marks("|<b>\$a</b>", "trimMargin(\"\${M}\")", m))
+        val src = "fun g(a: String) = $q|<b>\$a</b>$q.trimMargin(\"#\")\nfun f(a: String) = \"<p>\${g(a)}</p>\"\n"
+        assertEquals(listOf("\${g(a)}"), Analyzer().analyzeKotlin(src).map { src.substring(it.start, it.end) })
+    }
+
+    // A template margin is still a trim call: the literal before it is read as it was, and a sum it starts is markup.
+    @Test
+    fun `a literal trimmed of a template margin is still a trimmed literal`() {
+        val q = "\"\"\""
+        val m = "import org.intellij.lang.annotations.Language\nconst val M = \"|\"\n"
+
+        fun marks(src: String) = Analyzer().analyzeKotlin(m + src).map { (m + src).substring(it.start, it.end) }
+        assertEquals(listOf("\$a"), marks("@Language(\"HTML\")\nfun f(a: String): String = $q|<b>\$a</b>$q.trimMargin(\"\$M\")\n"))
+        val sum =
+            "fun f(a: String, b: String): String {\n    val x = $q<b>\$a</b>$q.trimMargin(\"\$M\") + b\n    return \"<p>\$x</p>\"\n}\n"
+        assertEquals(listOf("\$a", "b"), marks(sum))
+    }
+
+    @Test
+    fun `a long margin is read without overflowing the stack`() {
+        Analyzer().analyzeKotlin("fun f(a: String) = \"\"\"|<b>\$a</b>\"\"\".trimMargin(\"" + "a".repeat(20_000) + "\")\n")
+    }
+
     @Test
     fun `a long run of values before an end tag is read without overflowing the stack`() {
         Analyzer().analyzeKotlin("fun f(a: String) = \"" + "\$a ".repeat(20_000) + "</b>\"\n")

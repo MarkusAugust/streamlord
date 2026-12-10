@@ -985,8 +985,12 @@ internal fun markupValue(
     val lambda = call.lambda
     if (call.receiver != null && lambda == null && (call.name == "trimIndent" || call.name == "trimMargin")) {
         val trimmed = unparen(call.receiver)
-        // The margin is passed over only where the literal itself is trimmed of it.
-        return htmlLiteral("$trimmed.${call.name}()") || markupValue(src, trimmed, at, depth, sdk, editor)
+        // The margin is passed over only where the literal itself is trimmed of it. One the text cannot read, a name, an
+        // escape or a template, is read as `|`, the default, so the value is not taken for text.
+        val written = ".${call.name}(${call.args})"
+        val margin = TRIM_CALL.matchEntire(written)?.groupValues?.get(1)
+        val read = trimmed + if (margin != null && !TEMPLATE_START.containsMatchIn(margin)) written else ".${call.name}()"
+        return htmlLiteral(read) || markupValue(src, trimmed, at, depth, sdk, editor)
     }
     // `StringBuilder().appendHTML().div { }.toString()`: what kotlinx.html wrote into the builder.
     if (call.name == "toString" && call.receiver != null && lambda == null && call.args.isBlank()) {

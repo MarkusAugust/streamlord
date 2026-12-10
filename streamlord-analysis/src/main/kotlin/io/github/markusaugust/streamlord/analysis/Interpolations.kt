@@ -10,7 +10,7 @@ import io.github.markusaugust.streamlord.core.client.regex
  */
 
 // A trim call, read to its end where it has no argument or a margin written as a literal, by position or by name.
-private val TRIM = regex("""\s*\.\s*trim(Indent|Margin)\s*\((\s*(?:(?:marginPrefix\s*=\s*)?"([^"\\\n]*)"\s*)?\))?""")
+private val TRIM = regex("""\s*\.\s*trim(Indent|Margin)\s*\((\s*(?:$MARGIN_ARGUMENT)?\))?""")
 internal val KOTLIN_NAME = regex("""[\p{L}_][\p{L}\p{Nd}_]*""")
 internal val LITERAL = regex("""(?:-?\d[\d_]*(?:\.\d+)?[LlFfDd]?|true|false|null)""")
 internal val STRING_LITERAL = regex(""""(?:[^"\\$]|\\.)*"""")
