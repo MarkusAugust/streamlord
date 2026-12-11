@@ -53,6 +53,13 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### SDK
 
+- `streamlord-bom` holds Streamlord's modules at one release, so each runs on the core it was
+  built with. Install now names it and leaves the version out of each module, on Maven and
+  Gradle alike. Each module also depends on it, so plain Gradle raises an older module to the
+  newest release named even without it. Maven, and Spring Boot's dependency-management plugin on
+  Gradle, keep a version written on a module over the BOM, so there name the BOM and take the
+  version off each Streamlord module. The API dumps that hold what
+  an application may call no longer list what carries `InternalStreamlordApi`.
 - `sendLatest` sends its fingerprint as an id of its own after each render, where it was the id
   of the render's last event. Datastar takes an id as its line arrives, so a connection cut inside
   that event sent back the id of a render the page never got, and a handler passing it as

@@ -100,6 +100,7 @@ public object ClientCasing {
     }
 
     /** A key to write, and the `__case` to write after it, or null for none. */
+    @InternalStreamlordApi
     public class KeyChoice(
         public val key: String,
         public val case: String?,
