@@ -29,7 +29,7 @@ interface Archives {
 
 // The Mavens the tests run, from Maven Central.
 val mavens =
-    listOf(libs.versions.maven.get(), libs.versions.mavenNext.get()).map { version ->
+    listOf(libs.versions.maven.get(), libs.versions.mavenNewest.get(), libs.versions.mavenNext.get()).map { version ->
         val zip: FileCollection = configurations.detachedConfiguration(dependencies.create("org.apache.maven:apache-maven:$version:bin@zip"))
         val archives = objects.newInstance<Archives>()
         version to

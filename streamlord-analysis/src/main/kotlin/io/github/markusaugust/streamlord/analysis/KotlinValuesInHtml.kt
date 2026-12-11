@@ -1175,9 +1175,9 @@ private fun Analyzer.judgeInterpolated(
         // Kotlin's own, which writes the number: where the editor resolves the value and still says it may be null, or the
         // placeholder form is handed it, or it is a Boolean?, there is none, and interpolate always throws.
         val nullable = kind == null && arg != null && nullableValue(src, opts, arg.start, arg.end, arg.text, s.start, argument = !block)
-        val boolean = nullable && declaredBoolean(src, arg!!.text, arg.start)
+        val boolean = nullable && declaredBoolean(src, arg.text, arg.start)
         val never =
-            nullable && (boolean || !block || opts.fact(arg!!.start, arg.end) != null) &&
+            nullable && (boolean || !block || opts.fact(arg.start, arg.end) != null) &&
                 (allowed.isEmpty() || (boolean && landing.position == Position.STYLE))
         val unsigned =
             kind == ArgKind.UNSIGNED && arg != null && (landing.position == Position.DATASTAR || landing.position == Position.STYLE)
@@ -1227,7 +1227,7 @@ private fun Analyzer.judgeInterpolated(
                     "$instead interpolate throws here unless $shown is $letIn: it lands in $where."
                 }
             }
-        issues += refused(message, (kind != null || never) && !uncertain, if (unsigned) listOf(toLongFix(arg!!)) else emptyList())
+        issues += refused(message, (kind != null || never) && !uncertain, if (unsigned) listOf(toLongFix(arg)) else emptyList())
     }
     // The marks of a Trusted's literal read in place, each where it lands there; a number's + is Kotlin's own.
     for ((j, literal) in marked) {

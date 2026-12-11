@@ -146,7 +146,9 @@ class StreamlordPluginTest {
         build(
             "dependencies { implementation(\"com.google.dagger:dagger:2.60.1\") }\n" +
                 "dependencies { add(\"kapt\", \"com.google.dagger:dagger-compiler:2.60.1\") }\n" +
-                "streamlord { strict = true }",
+                "streamlord { strict = true }\n" +
+                // Dagger, 2.60.1 and 2.61 alike, reads the metadata of Kotlin 2.4 at most.
+                "kotlin { compilerOptions { languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_4) } }",
             plugins =
                 System.getProperty("kotlin.new").let {
                     "id(\"org.jetbrains.kotlin.jvm\") version \"$it\"\nid(\"org.jetbrains.kotlin.kapt\") version \"$it\""

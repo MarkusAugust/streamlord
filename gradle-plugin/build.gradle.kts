@@ -20,7 +20,8 @@ version =
 kotlin {
     explicitApi()
     jvmToolchain(21)
-    // The level the published modules are built to: Gradle's own Kotlin is older still, and the plugin brings its library.
+    // The level the published modules are built to. The plugin runs on the standard library
+    // Gradle embeds, 1.9.22 on Gradle 8.8, so it may call only what that has.
     coreLibrariesVersion = libs.versions.kotlinFloor.get()
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)

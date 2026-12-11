@@ -123,6 +123,9 @@ bought a licence for.
 vulnerabilities. Move to Ktor 3.6. On Netty or Tomcat you may instead raise Netty to 4.1.141.Final
 or Tomcat to the newest 10.1; Jetty 11 has no fixed release.
 
-**Versions.** Kotlin 2.2 or newer, JDK 17 or newer, Ktor 3.0 or newer, Spring Boot 4. Spring Boot 3
-is not supported. Under `io.spring.dependency-management`, Boot's Jackson wins; raise it with
-`jackson-bom.version` (`jackson-2-bom.version` for Jackson 2), not a Jackson `platform(...)`.
+**Versions.** Kotlin 2.3 or newer, JDK 17 or newer, Ktor 3.0 or newer, Spring Boot 4.1 or newer.
+Spring Boot 4.0 manages Kotlin 2.2; raise it to 2.3.21 with `kotlin.version` under Boot's parent
+POM. Without the parent, import `kotlin-bom` 2.3.21 before Boot's BOM and set `kotlin-maven-plugin`
+to 2.3.21; on Gradle, set the Kotlin plugin's version. Spring Boot 3 is not supported. Under
+`io.spring.dependency-management`, Boot's Jackson wins; raise it with `jackson-bom.version`
+(`jackson-2-bom.version` for Jackson 2), not a Jackson `platform(...)`.

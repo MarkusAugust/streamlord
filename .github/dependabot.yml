@@ -55,9 +55,12 @@ updates:
       # NoClassDefFoundError. The BOM is only that test's (jettyOldestKtor).
       - dependency-name: "org.eclipse.jetty:jetty-bom"
         update-types: ["version-update:semver-major"]
-      # Held for the Kotlin floor: 1.12 is built by Kotlin 2.4, which a 2.2 compiler cannot read
-      # (see serialization in gradle/libs.versions.toml).
+      # Held where Spring Boot pins it (see serialization in gradle/libs.versions.toml).
       - dependency-name: "org.jetbrains.kotlinx:kotlinx-serialization*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # The oldest Maven line the docs promise, which the Maven plugin compiles against; see maven in
+      # gradle/libs.versions.toml.
+      - dependency-name: "org.apache.maven:maven-core"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
 
   - package-ecosystem: npm

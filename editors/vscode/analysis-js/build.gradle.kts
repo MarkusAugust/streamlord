@@ -128,16 +128,17 @@ tasks.matching { it.name.startsWith("compile") && it.name.endsWith("KotlinJs") }
 // repository compiles this project once, for its tests.
 tasks.named("assemble") { setDependsOn(emptyList<Any>()) }
 
-// The plugin follows the library's compile with a reading of its types by a TypeScript it installs
-// from npm. The extension's own typecheck reads them, so its build asks the registry for nothing.
-tasks.named("compileProductionLibraryKotlinJs") { setFinalizedBy(emptyList<Any>()) }
+// The plugin follows the writing of the library's types with a reading of them by a TypeScript it
+// installs from npm. The extension's own typecheck reads them, so its build asks the registry for
+// nothing.
+tasks.named("jsProductionLibraryGenerateTypeScriptDefinitions") { setFinalizedBy(emptyList<Any>()) }
 
 /*
- * The library as the extension imports it: the two modules and the TypeScript types the compiler
- * wrote for the port. Kotlin marks each interface it exports with a property no TypeScript object
- * has, so that none is implemented there; the port's interfaces are plain data, which the
- * extension writes too (a request from the inspector's page, a frame in a test), so the mark is
- * taken out.
+ * The library as the extension imports it: the two modules and the TypeScript types the plugin
+ * writes for the port in a task of their own. Kotlin marks each interface it exports with a
+ * property no TypeScript object has, so that none is implemented there; the port's interfaces are
+ * plain data, which the extension writes too (a request from the inspector's page, a frame in a
+ * test), so the mark is taken out.
  */
 val port =
     tasks.register("port") {
@@ -145,7 +146,10 @@ val port =
         group = "build"
         val library = tasks.named<KotlinJsIrLink>("compileProductionLibraryKotlinJs").flatMap { it.destinationDirectory }.map { it.asFile }
         val into = layout.buildDirectory.dir("port")
+        val definitions = tasks.named("jsProductionLibraryGenerateTypeScriptDefinitions")
+        val typesDir = definitions.map { it.outputs.files.singleFile }
         inputs.dir(library).withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs.files(definitions).withPathSensitivity(PathSensitivity.RELATIVE)
         outputs.dir(into)
         doLast {
             val out = into.get().asFile
@@ -155,7 +159,7 @@ val port =
             val mark = Regex("""\n *readonly __doNotUseOrImplementIt: \{[^}]*\};""")
             // A property the port leaves null is left out of the object, so it is optional, as the object has it.
             val nullable = Regex("""(readonly \w+): Nullable<""")
-            val types = mark.replace(library.get().resolve("streamlord-analysis-js.d.mts").readText(), "")
+            val types = mark.replace(typesDir.get().resolve("streamlord-analysis-js.d.mts").readText(), "")
             out.resolve("streamlord-analysis-js.d.mts").writeText(nullable.replace(types, "$1?: Nullable<"))
         }
     }

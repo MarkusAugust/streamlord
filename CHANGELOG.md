@@ -8,6 +8,11 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Breaking changes
 
+- Kotlin 2.3 or newer, up from 2.2: the modules are built to Kotlin 2.3, what Spring Boot 4.1
+  manages, since Kotlin 2.5 deprecates building to 2.2. A Kotlin 2.2 compiler still reads them, but
+  2.2 is no longer tested, and a later release may call what its standard library lacks; an older
+  compiler refuses them. On Spring Boot 4.0, raise Kotlin to 2.3.21, as
+  [Install](https://streamlord.sobernetics.no/install/#later-if-you-need-it) shows.
 - streamlord-analysis: `SseMessage.isComment` is gone. `SseMessage.quiet` gives, as it was written, a
   message with no data and no event name, which the inspector shows as a dim line, and null for a
   frame.

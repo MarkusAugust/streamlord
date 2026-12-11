@@ -44,3 +44,11 @@ val generateProbes =
 kotlin.sourceSets.test {
     kotlin.srcDir(generateProbes.map { probes })
 }
+// The cases are code as a user writes it, `name.length` as a statement among it; what the build asks
+// of them is whether each fix compiles, so Kotlin's warning on an unused result is not theirs to obey.
+tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>("compileTestKotlin") {
+    compilerOptions.freeCompilerArgs.addAll(
+        "-Xwarning-level=RETURN_VALUE_NOT_USED:disabled",
+        "-Xwarning-level=RETURN_VALUE_NOT_USED_COERCION:disabled",
+    )
+}
