@@ -21,7 +21,8 @@ kotlin {
     explicitApi()
     jvmToolchain(21)
     // The level the published modules are built to. The plugin runs on the standard library
-    // Gradle embeds, 1.9.22 on Gradle 8.8, so it may call only what that has.
+    // Gradle embeds, gradleOldestKotlin on gradleOldest in the catalog, so it may call only what
+    // that has; OldestGradleKotlinTest holds it to that.
     coreLibrariesVersion = libs.versions.kotlinFloor.get()
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
