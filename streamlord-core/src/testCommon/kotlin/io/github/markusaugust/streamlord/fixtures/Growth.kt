@@ -29,7 +29,7 @@ private const val ROUNDS = 5
  * limit, five times otherwise. A size whose work is too quick to time, or whose time is mostly a
  * cost each call has whatever its size, is doubled first. Where the two smaller sizes say the
  * largest is past the limit it is timed once, after their last round, and not at all where they
- * are past it themselves.
+ * are still past it after their last round.
  */
 internal fun <T> assertGrowsLinearly(
     what: String,
@@ -69,8 +69,9 @@ internal fun <T> assertGrowsLinearly(
     for (round in 1..ROUNDS) {
         for (k in 0..1) best[k] = minOf(best[k], time(n, k))
         val step = best[1].toDouble() / best[0]
-        if (step >= LIMIT) fail("$what grows faster than its size: ${report(n, best.take(2))}")
-        // The largest then takes many times the others: they are timed again first, in case one was held up.
+        // Past the limit, or the largest then many times the others: they are timed again first, in case
+        // one was held up. Work that grows as its square or faster is past the limit in every round.
+        if (step >= LIMIT && round == ROUNDS) fail("$what grows faster than its size: ${report(n, best.take(2))}")
         if (step * step >= LIMIT && round < ROUNDS) continue
         best[2] = minOf(best[2], time(n, 2))
         if (round >= 2 && best[2] < best[0] * LIMIT / 2) return

@@ -61,8 +61,13 @@ class GrowthTest {
     ) {
         val clock = TestTimeSource()
         var calls = 0
+        var largest = 0
 
-        fun measure(size: Int) = assertGrowsLinearly("played", size, { it }, clock) { clock += cost(it) * slowed(calls++) }
+        fun measure(size: Int) =
+            assertGrowsLinearly("played", size, { it }, clock) {
+                largest = maxOf(largest, it)
+                clock += cost(it) * slowed(calls++)
+            }
     }
 
     private fun power(
@@ -86,6 +91,13 @@ class GrowthTest {
     }
 
     @Test
+    fun `work that grows as its cube fails on the two smaller sizes, and the largest is never timed`() {
+        val machine = Machine(power(1.microseconds, 3.0))
+        assertFailsWith<AssertionError> { machine.measure(96) }
+        assertTrue(machine.largest < 96 * 64, "timed an input of ${machine.largest}")
+    }
+
+    @Test
     fun `a cost that steps up once and then grows with the size passes on a machine of any speed`() {
         for (perUnit in listOf(5.microseconds, 800.microseconds)) {
             Machine({ n -> perUnit * n * if (n > 96) 3 else 1 }).measure(96)
@@ -98,6 +110,13 @@ class GrowthTest {
         val firstRound = 3 * (64 + 8)
         Machine(power(10.microseconds, 1.0), slowed = { if (it in firstRound + 64 until firstRound + 72) 4.0 else 1.0 }).measure(96)
         Machine(power(10.microseconds, 1.0), slowed = { if (it == firstRound + 72) 12.0 else 1.0 }).measure(96)
+    }
+
+    @Test
+    fun `the middle size held up past the limit in one round fails nothing`() {
+        // As a busy machine did to the grammar's test: 81.8 ms for 64 at 10, 691.8 ms for 8 at 80.
+        val firstRound = 3 * (64 + 8)
+        Machine(power(10.microseconds, 1.0), slowed = { if (it in firstRound + 64 until firstRound + 72) 12.0 else 1.0 }).measure(96)
     }
 
     @Test
