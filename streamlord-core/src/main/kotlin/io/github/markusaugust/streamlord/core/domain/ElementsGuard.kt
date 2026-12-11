@@ -32,6 +32,7 @@ public object ElementsGuard {
      * expression: `valueKind: "expression"` in the catalog. Pro attributes are included because
      * their names are public.
      */
+    @InternalStreamlordApi
     public val expressionAttributes: Set<String> = CatalogNames.expressionAttributes
 
     /**
@@ -40,6 +41,7 @@ public object ElementsGuard {
      * runs as code (`jsStrToObject` in text.ts). The value of every other attribute is read as it
      * stands: a signal name, a nonce, a list of attribute names.
      */
+    @InternalStreamlordApi
     public val evaluatedAttributes: Set<String> = expressionAttributes + CatalogNames.filterAttributes
 
     /**
@@ -48,6 +50,7 @@ public object ElementsGuard {
      * browser would ignore without a word: `data-onn:click`, `data-signal:x`, `data-effekt`.
      * Anything further away is taken to be your own attribute and left alone.
      */
+    @InternalStreamlordApi
     public val attributes: Set<String> = CatalogNames.attributes
 
     /**

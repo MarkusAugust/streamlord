@@ -1,6 +1,7 @@
 package io.github.markusaugust.streamlord.core.domain
 
 import io.github.markusaugust.streamlord.core.DatastarEventValidationException
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.JsonParseException
 import io.github.markusaugust.streamlord.core.client.hex
 import io.github.markusaugust.streamlord.core.client.isHtmlSpace
@@ -24,6 +25,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * field (`selector`, `id`, a header) could forge extra data lines and make the client patch
  * elements nobody asked for. Everything that becomes a single wire line passes through here.
  */
+@InternalStreamlordApi
 public object Wire {
     private val LINE_BREAKS = regex("\r\n|\r|\n")
     private val ATTRIBUTE_NAME = regex("[A-Za-z_:][A-Za-z0-9_:.-]*")

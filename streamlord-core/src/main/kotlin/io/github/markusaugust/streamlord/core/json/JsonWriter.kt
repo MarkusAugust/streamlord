@@ -16,8 +16,8 @@ import io.github.markusaugust.streamlord.core.client.hex
  *
  * The output is safe to embed in a JavaScript context: U+2028, U+2029, `</` and `<!` are
  * escaped, which matters because a script runs it as JavaScript, and a string inside a
- * `<script>` that holds `<!--` and then `<script` keeps the element open. For JSON that
- * Datastar's client reads as an expression, such as `data-signals`, use [writeExpression].
+ * `<script>` that holds `<!--` and then `<script` keeps the element open. Datastar's client reads
+ * `data-signals` as an expression, not as JSON: write it with the DSL's `dataSignals`.
  */
 public object JsonWriter {
     public const val DEFAULT_MAX_DEPTH: Int = 64
@@ -93,6 +93,7 @@ public object JsonWriter {
      * at each `;` outside a string and reads a quote after a `\` as escaped, so `{"a": "C:\\", "b":
      * ";"}` would be cut inside the second value and lose every signal in it.
      */
+    @InternalStreamlordApi
     public fun writeExpression(
         value: Any?,
         maxDepth: Int = DEFAULT_MAX_DEPTH,

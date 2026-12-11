@@ -1,5 +1,4 @@
 public final class io/github/markusaugust/streamlord/test/DatastarEvents : java/util/List, kotlin/jvm/internal/markers/KMappedMarker {
-	public fun <init> (Ljava/util/List;Ljava/util/List;)V
 	public fun add (ILio/github/markusaugust/streamlord/core/domain/DatastarEvent;)V
 	public synthetic fun add (ILjava/lang/Object;)V
 	public fun add (Lio/github/markusaugust/streamlord/core/domain/DatastarEvent;)Z

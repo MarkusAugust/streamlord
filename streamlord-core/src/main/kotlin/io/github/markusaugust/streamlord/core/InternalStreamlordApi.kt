@@ -10,6 +10,7 @@ package io.github.markusaugust.streamlord.core
     message = "Shared between Streamlord's own modules and not meant for application code; it may change in any release.",
     level = RequiresOptIn.Level.ERROR,
 )
+@MustBeDocumented
 @Retention(AnnotationRetention.BINARY)
 @Target(
     AnnotationTarget.CLASS,
