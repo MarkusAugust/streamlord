@@ -21,11 +21,13 @@ public final class io/github/markusaugust/streamlord/test/DatastarEvents : java/
 	public fun contains (Lio/github/markusaugust/streamlord/core/domain/DatastarEvent;)Z
 	public final fun contains (Ljava/lang/Object;)Z
 	public fun containsAll (Ljava/util/Collection;)Z
+	public fun equals (Ljava/lang/Object;)Z
 	public fun get (I)Lio/github/markusaugust/streamlord/core/domain/DatastarEvent;
 	public synthetic fun get (I)Ljava/lang/Object;
 	public final fun getMessages ()Ljava/util/List;
 	public final fun getSignals ()Lio/github/markusaugust/streamlord/core/json/JsonObject;
 	public fun getSize ()I
+	public fun hashCode ()I
 	public fun indexOf (Lio/github/markusaugust/streamlord/core/domain/DatastarEvent;)I
 	public final fun indexOf (Ljava/lang/Object;)I
 	public fun isEmpty ()Z
