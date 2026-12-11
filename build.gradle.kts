@@ -59,9 +59,9 @@ subprojects {
     apply(plugin = "java-library")
     if (!internal) apply(plugin = "com.vanniktech.maven.publish")
     if (!internal) apply(plugin = "org.jetbrains.dokka")
-    // The API the modules share among themselves is opt-in and no application's to call, so it stays
-    // out of the published reference. AttributeKeys and SignalNames carry the opt-in too, in a package
-    // that also holds public API, and appear there marked with it.
+    // The API the modules share among themselves is opt-in and no application's to call. Two packages
+    // hold nothing else and stay out of the published reference; elsewhere it appears there marked
+    // with InternalStreamlordApi, which is documented for that.
     if (!internal) {
         extensions.configure<org.jetbrains.dokka.gradle.DokkaExtension> {
             dokkaSourceSets.configureEach {

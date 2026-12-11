@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.core.protocol
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.catalog.CatalogNames
 import io.github.markusaugust.streamlord.core.client.regex
 import kotlin.time.Duration
@@ -20,7 +21,7 @@ public object DatastarProtocol {
     public const val SIGNALS_PARAMETER: String = "datastar"
 
     /** HTTP methods whose signals travel in the query string rather than the body. */
-    public val BODYLESS_METHODS: Set<String> = setOf("GET", "DELETE")
+    internal val BODYLESS_METHODS: Set<String> = setOf("GET", "DELETE")
 
     /** Default SSE reconnection delay. Omitted from the wire when unchanged. */
     public val DEFAULT_RETRY: Duration = 1000.milliseconds
@@ -85,6 +86,7 @@ public object DatastarProtocol {
      * regard to case, and a weight that does not parse counts as a refusal. The adapters ask it
      * when [compress][io.github.markusaugust.streamlord.core.application.Streamlord.compress] is on.
      */
+    @InternalStreamlordApi
     public fun acceptsGzip(acceptEncoding: String?): Boolean {
         if (acceptEncoding.isNullOrBlank()) return false
         var named: Boolean? = null

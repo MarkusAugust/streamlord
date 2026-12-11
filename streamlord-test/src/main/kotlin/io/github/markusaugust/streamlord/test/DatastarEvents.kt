@@ -49,7 +49,7 @@ import kotlin.time.Duration
  * Nothing in this module binds a test framework. A failure is an `AssertionError`, which every
  * runner understands, so kotlin.test, JUnit, Kotest and TestNG all work and none is required.
  */
-public class DatastarEvents(
+public class DatastarEvents internal constructor(
     private val events: List<DatastarEvent>,
     /** Every SSE message, Datastar's or not: comments, ids, anything else the stream carried. */
     public val messages: List<SseMessage>,
@@ -63,7 +63,7 @@ public class DatastarEvents(
      * is honoured leaf by leaf, as the client honours it: a nested object is still walked, and
      * only the values that are already there are left alone. A `null` inside a stored array, and
      * the empty slot a deleted index leaves, read as `""`, which is what the client hands an expression
-     * and sends to the server. See `mergePatchAsClient`.
+     * and sends to the server.
      *
      * @throws AssertionError if a patch carried signals that are not a JSON object.
      */

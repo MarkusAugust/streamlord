@@ -1,6 +1,7 @@
 package io.github.markusaugust.streamlord.core.domain
 
 import io.github.markusaugust.streamlord.core.DatastarEventValidationException
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.json.JsonWriter
 import io.github.markusaugust.streamlord.core.protocol.DatastarAttributes
 import org.intellij.lang.annotations.Language
@@ -193,6 +194,7 @@ public data class ExecuteScript(
     }
 
     /** The script element exactly as it is sent to the browser. */
+    @InternalStreamlordApi
     public val scriptTag: String
         get() =
             buildString {
@@ -235,7 +237,7 @@ public data class ExecuteScript(
     }
 
     /** The wire-level event this script becomes. */
-    public fun toPatchElements(): PatchElements =
+    internal fun toPatchElements(): PatchElements =
         PatchElements(
             elements = scriptTag,
             selector = "body",

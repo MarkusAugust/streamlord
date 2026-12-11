@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.html
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.json.JsonValue
 import io.github.markusaugust.streamlord.core.json.JsonWriter
 
@@ -29,6 +30,7 @@ public object JsLiteral {
      * stands before a quote, where Datastar's client, splitting an expression into statements,
      * would read the quote after it as escaped and run on past the end of the string.
      */
+    @InternalStreamlordApi
     public fun string(value: String): String =
         buildString(value.length + 2) {
             append('\'')
@@ -122,6 +124,7 @@ public object JsLiteral {
     internal fun key(key: String): String = StringBuilder().also { Style.appendKey(it, key) }.toString()
 
     /** [value] as a JavaScript literal: `{id: 7, tags: ['a', 'b'], 'x-y': null}`. */
+    @InternalStreamlordApi
     public fun write(value: Any?): String = JsonWriter.write(value, Style)
 
     // JsonWriter's walk, and so its guards: a value either writes, the other writes too.

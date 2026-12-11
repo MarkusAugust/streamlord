@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.core.json
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.JsonParseException
 
 /**
@@ -9,6 +10,7 @@ import io.github.markusaugust.streamlord.core.JsonParseException
  * standard rejects (trailing commas, comments, single quotes, leading zeros, unescaped control
  * characters, `NaN`) and additionally caps nesting depth so hostile input cannot blow the stack.
  */
+@InternalStreamlordApi
 public object JsonParser {
     /** Nesting deeper than this is treated as an attack, not as data. */
     public const val DEFAULT_MAX_DEPTH: Int = 64

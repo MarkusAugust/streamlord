@@ -332,7 +332,7 @@ private fun onStreamCycle(
  * is set only for a request known to be HTTP/1.1: [request], or else the one Spring MVC is
  * handling for this response. With neither, it is left out.
  */
-public fun HttpServletResponse.prepareForSse(request: HttpServletRequest? = null) {
+internal fun HttpServletResponse.prepareForSse(request: HttpServletRequest? = null) {
     prepareStream(request)
 }
 
@@ -390,11 +390,11 @@ private fun prepareHeaders(response: HttpServletResponse): Boolean {
  * keeps its own buffer (Tomcat's is 8 KiB by default) and small events would never leave the
  * server without `flushBuffer()`.
  */
-public class ServletSseSink(
+internal class ServletSseSink(
     private val writer: Writer,
     private val response: HttpServletResponse,
 ) : SseSink {
-    public constructor(output: OutputStream, response: HttpServletResponse) :
+    constructor(output: OutputStream, response: HttpServletResponse) :
         this(OutputStreamWriter(output, StandardCharsets.UTF_8), response)
 
     override suspend fun write(text: String) {
@@ -436,7 +436,7 @@ internal class SyncGzipOutputStream(
  * above the limit is rejected before a byte is read, and a chunked body is cut off one byte past
  * the limit. Nothing larger than the limit ever sits in memory.
  */
-public class ServletIncomingRequest(
+internal class ServletIncomingRequest(
     private val request: HttpServletRequest,
 ) : IncomingRequest {
     override val method: String get() = request.method

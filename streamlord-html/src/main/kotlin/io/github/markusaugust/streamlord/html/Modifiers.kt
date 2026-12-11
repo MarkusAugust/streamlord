@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.html
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.domain.ModifierRules
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -59,6 +60,7 @@ public data class SignalFilter(
     val filterExpr: String? = null,
 ) {
     /** Render as a JavaScript object literal with regex literals, an expression in parentheses. */
+    @InternalStreamlordApi
     public fun toJs(): String {
         require(include == null || includeExpr == null) { "include and includeExpr are one key; set one" }
         require(exclude == null || excludeExpr == null) { "exclude and excludeExpr are one key; set one" }
@@ -90,6 +92,7 @@ public data class SignalFilter(
          * A JavaScript regex literal with the flags the options translate to. An unescaped `/` in
          * the pattern is escaped so the literal stays intact; one already escaped is left alone.
          */
+        @InternalStreamlordApi
         public fun regexLiteral(regex: Regex): String {
             val flags =
                 regex.options.joinToString("") { option ->

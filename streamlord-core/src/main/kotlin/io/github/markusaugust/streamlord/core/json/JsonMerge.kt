@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.core.json
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.StreamlordException
 import kotlin.math.floor
 
@@ -13,6 +14,7 @@ import kotlin.math.floor
  * A member set to `null` is a removal, which is how a signal is deleted. Everything else is
  * merged recursively, and a patch that is not an object replaces the target outright.
  */
+@InternalStreamlordApi
 public fun mergePatch(
     target: JsonValue,
     patch: JsonValue,
@@ -34,6 +36,7 @@ public fun mergePatch(
  * [refused] is `true` where Streamlord refuses the patch on purpose, whatever the client does with
  * it, and the message then says what the client does; `false` where the client throws on it too.
  */
+@InternalStreamlordApi
 public class SignalPatchException(
     message: String,
     public val store: JsonObject,
@@ -86,6 +89,7 @@ public class SignalPatchException(
  * small patch into a large store therefore costs time linear in the width of the levels it goes
  * through, not in the size of the store.
  */
+@InternalStreamlordApi
 public fun mergePatchAsClient(
     store: JsonObject,
     patch: JsonValue,

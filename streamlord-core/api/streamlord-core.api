@@ -270,7 +270,6 @@ public final class io/github/markusaugust/streamlord/core/domain/ElementPatchMod
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public final fun getRequiresSelector ()Z
 	public final fun getWire ()Ljava/lang/String;
-	public final fun isMorph ()Z
 	public static fun valueOf (Ljava/lang/String;)Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;
 	public static fun values ()[Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;
 }
@@ -354,7 +353,6 @@ public final class io/github/markusaugust/streamlord/core/domain/ExecuteScript :
 	public final fun getScript ()Ljava/lang/String;
 	public final fun getScriptTag ()Ljava/lang/String;
 	public fun hashCode ()I
-	public final fun toPatchElements ()Lio/github/markusaugust/streamlord/core/domain/PatchElements;
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -903,7 +901,6 @@ public abstract interface class io/github/markusaugust/streamlord/core/port/driv
 }
 
 public final class io/github/markusaugust/streamlord/core/port/driven/IncomingRequestKt {
-	public static final fun getCarriesSignalsInQuery (Lio/github/markusaugust/streamlord/core/port/driven/IncomingRequest;)Z
 	public static final fun isDatastarRequest (Lio/github/markusaugust/streamlord/core/port/driven/IncomingRequest;)Z
 	public static final fun rejectDeclaredLengthAbove (ILjava/lang/Long;)V
 }
@@ -990,7 +987,6 @@ public final class io/github/markusaugust/streamlord/core/protocol/DatastarProto
 	public static final field SIGNALS_PARAMETER Ljava/lang/String;
 	public static final field VERSION Ljava/lang/String;
 	public final fun acceptsGzip (Ljava/lang/String;)Z
-	public final fun getBODYLESS_METHODS ()Ljava/util/Set;
 	public final fun getDEFAULT_RETRY-UwyO8pc ()J
 	public final fun getSSE_RESPONSE_HEADERS ()Ljava/util/Map;
 }
@@ -1037,7 +1033,6 @@ public final class io/github/markusaugust/streamlord/core/protocol/SseEncoder {
 	public static final field INSTANCE Lio/github/markusaugust/streamlord/core/protocol/SseEncoder;
 	public final fun comment (Ljava/lang/String;)Ljava/lang/String;
 	public final fun encode (Lio/github/markusaugust/streamlord/core/domain/DatastarEvent;)Ljava/lang/String;
-	public final fun fingerprint (Ljava/util/List;)Ljava/lang/String;
 	public final fun frame (Lio/github/markusaugust/streamlord/core/domain/DatastarEvent;)Lio/github/markusaugust/streamlord/core/protocol/SseFrame;
 }
 

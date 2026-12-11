@@ -13,6 +13,22 @@ All notable changes to Streamlord are recorded here. The format follows
   2.2 is no longer tested, and a later release may call what its standard library lacks; an older
   compiler refuses them. On Spring Boot 4.0, raise Kotlin to 2.3.21, as
   [Install](https://streamlord.sobernetics.no/install/#later-if-you-need-it) shows.
+- What Streamlord's modules share among themselves, and no page, sample or demo calls, is no
+  application's to call any longer, so 1.0 need not promise it:
+  - behind `InternalStreamlordApi`, which an application has to opt in to: in core `Wire`,
+    `ExpressionGuard`, `SseDecoder`, `SseReader`, `SseFrame`, `SseEncoder.frame`,
+    `DatastarProtocol.acceptsGzip`, `JsonParser`, `mergePatch`, `mergePatchAsClient`,
+    `SignalPatchException`, `CspNonce.checked` and `problem`, `JsonWriter.writeExpression`,
+    `ElementsGuard.attributes`, `expressionAttributes` and `evaluatedAttributes`, and
+    `ExecuteScript.scriptTag`; in streamlord-html `Casing`, `JsLiteral.string` and `write`,
+    `SignalFilter.toJs` and `regexLiteral`. The published API reference marks each one;
+  - `internal`: in core `SseEncoder.fingerprint`, `IncomingRequest.carriesSignalsInQuery`,
+    `DatastarProtocol.BODYLESS_METHODS` and `ExecuteScript.toPatchElements`; in streamlord-html
+    `FetchOptions.toJs`; in streamlord-spring `ServletSseSink`, `prepareForSse`,
+    `ServletIncomingRequest` and `WebFluxIncomingRequest` (`asIncomingRequest()` gives the same
+    `IncomingRequest`); in streamlord-test the constructor of `DatastarEvents`
+    (`datastarEvents(...)` makes one);
+  - gone: `ElementPatchMode.isMorph`, which nothing called.
 - streamlord-analysis: `SseMessage.isComment` is gone. `SseMessage.quiet` gives, as it was written, a
   message with no data and no event name, which the inspector shows as a dim line, and null for a
   frame.

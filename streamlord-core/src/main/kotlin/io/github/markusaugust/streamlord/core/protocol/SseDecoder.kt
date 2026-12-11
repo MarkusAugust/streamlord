@@ -1,6 +1,7 @@
 package io.github.markusaugust.streamlord.core.protocol
 
 import io.github.markusaugust.streamlord.core.DatastarEventValidationException
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.JsonParseException
 import io.github.markusaugust.streamlord.core.client.regex
 import io.github.markusaugust.streamlord.core.domain.DatastarEvent
@@ -33,6 +34,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * back as itself. The specification defines it as a `patch-elements` carrying a `<script>`, that
  * is what goes on the wire, and that is therefore what returns.
  */
+@InternalStreamlordApi
 public object SseDecoder {
     /**
      * Every Datastar event in [text], in the order the stream carried them.

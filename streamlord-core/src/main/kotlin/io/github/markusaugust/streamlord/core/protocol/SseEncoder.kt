@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.core.protocol
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.domain.DatastarEvent
 import io.github.markusaugust.streamlord.core.domain.ElementNamespace
 import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
@@ -25,6 +26,7 @@ public object SseEncoder {
     public fun encode(event: DatastarEvent): String = frame(event).render()
 
     /** Decompose an event into its SSE fields. */
+    @InternalStreamlordApi
     public fun frame(event: DatastarEvent): SseFrame =
         when (event) {
             is PatchElements -> {
@@ -58,7 +60,7 @@ public object SseEncoder {
      * [DatastarStream.sendLatest][io.github.markusaugust.streamlord.core.port.driving.DatastarStream.sendLatest]
      * sends it as an event id, so the client hands it back as `last-event-id` when it reconnects.
      */
-    public fun fingerprint(events: List<DatastarEvent>): String {
+    internal fun fingerprint(events: List<DatastarEvent>): String {
         val digest = MessageDigest.getInstance("SHA-256")
         for (event in events) digest.update(encode(event.withEventId(null)).toByteArray(Charsets.UTF_8))
         return Base64.getUrlEncoder().withoutPadding().encodeToString(digest.digest().copyOf(16))

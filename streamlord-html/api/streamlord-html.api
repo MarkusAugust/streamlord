@@ -211,7 +211,6 @@ public final class io/github/markusaugust/streamlord/html/FetchOptions {
 	public final fun setRetryScalerExpr (Ljava/lang/String;)V
 	public final fun setSelector (Ljava/lang/String;)V
 	public final fun setSelectorExpr (Ljava/lang/String;)V
-	public final fun toJs ()Ljava/lang/String;
 }
 
 public final class io/github/markusaugust/streamlord/html/FetchOptions$ContentType : java/lang/Enum {

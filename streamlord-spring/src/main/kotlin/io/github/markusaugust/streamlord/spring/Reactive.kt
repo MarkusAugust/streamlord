@@ -98,7 +98,7 @@ public fun Flow<DatastarEvent>.asDatastarResponse(
  * The body is joined with a ceiling: a declared `Content-Length` above the limit is rejected
  * before a byte is read, and a body that runs past it is refused at the limit.
  */
-public class WebFluxIncomingRequest(
+internal class WebFluxIncomingRequest(
     private val exchange: ServerWebExchange,
 ) : IncomingRequest {
     override val method: String get() = exchange.request.method.name()

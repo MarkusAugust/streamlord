@@ -1,6 +1,7 @@
 package io.github.markusaugust.streamlord.core.protocol
 
 import io.github.markusaugust.streamlord.core.DatastarEventValidationException
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 
 /**
  * Reads a stream that is still arriving: feed it text in whatever pieces the connection hands
@@ -22,6 +23,7 @@ import io.github.markusaugust.streamlord.core.DatastarEventValidationException
  *
  * Not thread-safe: one reader belongs to one stream, fed from one place.
  */
+@InternalStreamlordApi
 public class SseReader {
     private val line = StringBuilder()
     private var afterCr = false

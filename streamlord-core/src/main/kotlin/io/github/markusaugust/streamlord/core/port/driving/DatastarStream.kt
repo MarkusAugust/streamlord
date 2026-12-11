@@ -65,7 +65,7 @@ public interface DatastarStream {
      *   out as soon as the previous one is written. After the last render of a flow that
      *   completes, the interval is waited out before this returns.
      * - **A render that changes nothing is not sent.** Its events are compared with the last
-     *   ones sent, by [SseEncoder.fingerprint], and dropped when they are the same.
+     *   ones sent, by a hash of the bytes they put on the wire, and dropped when they are the same.
      *
      * The client sends the last id it took back as `last-event-id` when it reconnects, and it
      * takes an id as soon as its line arrives, before the event is applied. The fingerprint
