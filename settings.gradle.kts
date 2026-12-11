@@ -32,6 +32,7 @@ include(
     "streamlord-ktor",
     "streamlord-spring",
     "streamlord-test",
+    "streamlord-bom",
 )
 
 // The analysis compiled to JavaScript for the VS Code extension. Never published.

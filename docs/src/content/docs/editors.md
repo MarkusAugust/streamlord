@@ -200,13 +200,12 @@ so it is not read.
 ### As a test
 
 Without a plugin, the check runs as a test. It reads the text alone, so it knows no
-types from other files. Add the analysis to your test dependencies:
+types from other files. Add the analysis to your test dependencies, at the release the BOM from
+[Install](/install/) names:
 
 ```kotlin sample=none
 dependencies {
-    testImplementation(
-        "io.github.markusaugust.streamlord:streamlord-analysis:0.25.0",
-    )
+    testImplementation("io.github.markusaugust.streamlord:streamlord-analysis")
 }
 ```
 

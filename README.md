@@ -174,12 +174,13 @@ Every entry point that takes HTML takes a
 ## Install
 
 Most projects take two artifacts: the adapter for your framework, plus `streamlord-html` for the
-kotlinx.html DSL. For Ktor:
+kotlinx.html DSL, at the release `streamlord-bom` names. For Ktor:
 
 ```kotlin sample=none
 dependencies {
-    implementation("io.github.markusaugust.streamlord:streamlord-ktor:0.25.0")
-    implementation("io.github.markusaugust.streamlord:streamlord-html:0.25.0")
+    implementation(platform("io.github.markusaugust.streamlord:streamlord-bom:0.25.0"))
+    implementation("io.github.markusaugust.streamlord:streamlord-ktor")
+    implementation("io.github.markusaugust.streamlord:streamlord-html")
 }
 ```
 
@@ -187,16 +188,16 @@ For Spring Boot 4:
 
 ```kotlin sample=none
 dependencies {
-    implementation("io.github.markusaugust.streamlord:streamlord-spring:0.25.0")
-    implementation("io.github.markusaugust.streamlord:streamlord-html:0.25.0")
+    implementation(platform("io.github.markusaugust.streamlord:streamlord-bom:0.25.0"))
+    implementation("io.github.markusaugust.streamlord:streamlord-spring")
+    implementation("io.github.markusaugust.streamlord:streamlord-html")
 }
 ```
 
 The assertions and the analysis are `streamlord-test` and `streamlord-analysis`, both in
 `testImplementation`. There are ten modules and you will never want all of them.
 [Install Streamlord](https://streamlord.sobernetics.no/install/) says which, with Maven as well as
-Gradle, and [Install and modules, in depth](https://streamlord.sobernetics.no/install-in-depth/)
-says why.
+Gradle.
 
 ## Documentation
 

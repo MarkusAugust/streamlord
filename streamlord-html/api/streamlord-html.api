@@ -109,20 +109,6 @@ public final class io/github/markusaugust/streamlord/html/Case : java/lang/Enum 
 	public static fun values ()[Lio/github/markusaugust/streamlord/html/Case;
 }
 
-public final class io/github/markusaugust/streamlord/html/Casing {
-	public static final field INSTANCE Lio/github/markusaugust/streamlord/html/Casing;
-	public final fun attributeKey (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-	public final fun camel (Ljava/lang/String;)Ljava/lang/String;
-	public final fun heldKey (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-	public final fun kebab (Ljava/lang/String;)Ljava/lang/String;
-	public final fun key (Ljava/lang/String;Lio/github/markusaugust/streamlord/html/Case;Lio/github/markusaugust/streamlord/html/Case;)Lkotlin/Pair;
-	public final fun plainKey (Ljava/lang/String;)Ljava/lang/String;
-	public final fun reference (Ljava/lang/String;)Ljava/lang/String;
-	public final fun signalName (Ljava/lang/String;)Ljava/lang/String;
-	public final fun validate (Ljava/lang/String;)Ljava/lang/String;
-	public final fun withModifiers (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-}
-
 public final class io/github/markusaugust/streamlord/html/DatastarAttributes {
 	public static final field INSTANCE Lio/github/markusaugust/streamlord/html/DatastarAttributes;
 	public final fun expression (Ljava/lang/String;)Ljava/lang/String;
@@ -284,8 +270,6 @@ public final class io/github/markusaugust/streamlord/html/InvalidSignalNameExcep
 
 public final class io/github/markusaugust/streamlord/html/JsLiteral {
 	public static final field INSTANCE Lio/github/markusaugust/streamlord/html/JsLiteral;
-	public final fun string (Ljava/lang/String;)Ljava/lang/String;
-	public final fun write (Ljava/lang/Object;)Ljava/lang/String;
 }
 
 public final class io/github/markusaugust/streamlord/html/OnModifiers : io/github/markusaugust/streamlord/html/TimingModifiers {
@@ -331,14 +315,12 @@ public final class io/github/markusaugust/streamlord/html/SignalFilter {
 	public final fun getInclude ()Lkotlin/text/Regex;
 	public final fun getIncludeExpr ()Ljava/lang/String;
 	public fun hashCode ()I
-	public final fun toJs ()Ljava/lang/String;
 	public fun toString ()Ljava/lang/String;
 }
 
 public final class io/github/markusaugust/streamlord/html/SignalFilter$Companion {
 	public final fun exclude (Ljava/lang/String;)Lio/github/markusaugust/streamlord/html/SignalFilter;
 	public final fun include (Ljava/lang/String;)Lio/github/markusaugust/streamlord/html/SignalFilter;
-	public final fun regexLiteral (Lkotlin/text/Regex;)Ljava/lang/String;
 }
 
 public class io/github/markusaugust/streamlord/html/TimingModifiers {

@@ -64,8 +64,13 @@ tasks.test {
     for (files in given.values) inputs.files(files).withNormalizer(ClasspathNormalizer::class)
     // The program as it is published, with what it needs of this build's modules.
     val repository = rootProject.layout.buildDirectory.dir("tested-repository")
-    for (module in listOf("streamlord-core", "streamlord-analysis", "streamlord-check")) {
+    for (module in listOf("streamlord-core", "streamlord-analysis", "streamlord-check", "streamlord-html", "streamlord-ktor", "streamlord-bom")) {
         dependsOn(":$module:publishMavenPublicationToTestedRepository")
+        // What a project resolves of it besides its jar: a change there alone, a platform dropped,
+        // runs the tests again.
+        inputs
+            .files(rootProject.layout.projectDirectory.dir("$module/build/publications/maven").asFileTree.matching { include("pom-default.xml", "module.json") })
+            .withPathSensitivity(PathSensitivity.RELATIVE)
     }
     val repositoryPath = repository.get().asFile.path
     val kotlinVersions = listOf(libs.versions.kotlin.get(), libs.versions.kotlinFloor.get())

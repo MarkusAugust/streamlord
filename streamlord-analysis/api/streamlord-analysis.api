@@ -1533,23 +1533,6 @@ public final class io/github/markusaugust/streamlord/analysis/TokensKt {
 	public static final fun tokenizeSignalName (Ljava/lang/String;)Ljava/util/List;
 }
 
-public final class io/github/markusaugust/streamlord/analysis/Topic : java/lang/Enum {
-	public static final field ATTRIBUTE Lio/github/markusaugust/streamlord/analysis/Topic;
-	public static final field EXPRESSION Lio/github/markusaugust/streamlord/analysis/Topic;
-	public static final field INTERPOLATION Lio/github/markusaugust/streamlord/analysis/Topic;
-	public static final field KEY_CASE Lio/github/markusaugust/streamlord/analysis/Topic;
-	public static final field MARKUP Lio/github/markusaugust/streamlord/analysis/Topic;
-	public static final field UNKNOWN_SIGNAL Lio/github/markusaugust/streamlord/analysis/Topic;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public final fun getInspection ()Ljava/lang/String;
-	public static fun valueOf (Ljava/lang/String;)Lio/github/markusaugust/streamlord/analysis/Topic;
-	public static fun values ()[Lio/github/markusaugust/streamlord/analysis/Topic;
-}
-
-public final class io/github/markusaugust/streamlord/analysis/TopicKt {
-	public static final fun topicOf (Lio/github/markusaugust/streamlord/analysis/IssueCode;)Lio/github/markusaugust/streamlord/analysis/Topic;
-}
-
 public final class io/github/markusaugust/streamlord/analysis/ValueAnswer {
 	public fun <init> (Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Z)V
 	public synthetic fun <init> (Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V

@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
 import org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsRootPlugin
 
+import com.vanniktech.maven.publish.JavaPlatform
 import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.KotlinJvm
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
@@ -31,6 +32,30 @@ run {
 val kotlinFloor: String = libs.versions.kotlinFloor.get()
 
 /*
+ * Modules that exist for the build itself and never leave it. They are not published and not held
+ * to explicit API mode; a warning fails them as it fails the rest.
+ */
+val internalModules = setOf("docs-samples", "demo", "build-plugin-tests", "rewrite-probes", "streamlord-semantics")
+
+/*
+ * The program a build runs, published to be started and never compiled against: no API to hold
+ * still, and the standard library its own dependencies ask for, not the oldest a consumer has.
+ */
+val programModules = setOf("streamlord-check")
+
+// What build-plugin-tests runs as published: the check, and libraries of two releases side by side.
+val testedModules = setOf("streamlord-core", "streamlord-analysis", "streamlord-check", "streamlord-html", "streamlord-ktor")
+val testedRepository: Action<MavenArtifactRepository> =
+    Action {
+        name = "tested"
+        url = uri(rootProject.layout.buildDirectory.dir("tested-repository"))
+    }
+
+// The modules an application compiles against, which streamlord-bom holds at one version.
+val libraryModules =
+    subprojects.map { it.name }.filter { it !in internalModules + programModules + setOf("analysis-js", "streamlord-bom") }
+
+/*
  * The forge that shapes every module of Streamlord.
  *
  * Every subproject is a Kotlin/JVM library built for Java 17 (the oldest realm
@@ -42,22 +67,35 @@ subprojects {
     if (name == "analysis-js") return@subprojects
 
     /*
-     * Modules that exist for the build itself and never leave it. They are not
-     * published and not held to explicit API mode; a warning fails them as it
-     * fails the rest.
+     * The libraries at one version: an application imports it to name them without one, and each
+     * library depends on it, so Gradle raises all of them to the newest any of them asks for and
+     * never runs one on another's core of a release it was not built with.
      */
-    val internal = name in setOf("docs-samples", "demo", "build-plugin-tests", "rewrite-probes", "streamlord-semantics")
+    if (name == "streamlord-bom") {
+        apply(plugin = "java-platform")
+        apply(plugin = "com.vanniktech.maven.publish")
+        group = rootProject.group
+        version = rootProject.version
+        libraryModules.forEach { dependencies.constraints.add("api", project(":$it")) }
+        extensions.configure<MavenPublishBaseExtension> {
+            publishToMavenCentral(automaticRelease = true)
+            if (providers.gradleProperty("signingInMemoryKey").isPresent) signAllPublications()
+            configure(JavaPlatform())
+            coordinates(rootProject.group.toString(), project.name, rootProject.version.toString())
+            pom { streamlordPom(project) }
+        }
+        extensions.configure<PublishingExtension> { repositories.maven(testedRepository) }
+        return@subprojects
+    }
 
-    /*
-     * The program a build runs, published to be started and never compiled against: no API to hold
-     * still, and the standard library its own dependencies ask for, not the oldest a consumer has.
-     */
-    val program = name == "streamlord-check"
+    val internal = name in internalModules
+    val program = name in programModules
     val library = !internal && !program
 
     apply(plugin = "org.jetbrains.kotlin.jvm")
     apply(plugin = "java-library")
     if (!internal) apply(plugin = "com.vanniktech.maven.publish")
+    if (library) dependencies { "api"(platform(project(":streamlord-bom"))) }
     if (!internal) apply(plugin = "org.jetbrains.dokka")
     // The API the modules share among themselves is opt-in and no application's to call. Two packages
     // hold nothing else and stay out of the published reference; elsewhere it appears there marked
@@ -91,11 +129,16 @@ subprojects {
          * surfaces as NoSuchMethodError at runtime and never at compile time. `check` compares
          * the dump with the code and turns that into a red build; after an intended change,
          * `./gradlew updateKotlinAbi` rewrites the dump, and the diff is reviewed with the rest.
+         * What carries InternalStreamlordApi is left out: it is no application's to call, and the
+         * modules that call it are held at one release by streamlord-bom where a build names it,
+         * as the install page has every build do, so the dump holds what an application may call.
          */
         if (library) {
             explicitApi()
             @OptIn(ExperimentalAbiValidation::class)
-            abiValidation()
+            abiValidation {
+                filters { exclude { annotatedWith.add("io.github.markusaugust.streamlord.core.InternalStreamlordApi") } }
+            }
         }
         jvmToolchain(21)
         compilerOptions {
@@ -156,15 +199,8 @@ subprojects {
         from(rootProject.layout.projectDirectory.file("LICENSE")) { into("META-INF") }
     }
 
-    // Where the tests of the Gradle plugin get the published program from.
-    if (name in setOf("streamlord-core", "streamlord-analysis", "streamlord-check")) {
-        extensions.configure<PublishingExtension> {
-            repositories.maven {
-                name = "tested"
-                url = uri(rootProject.layout.buildDirectory.dir("tested-repository"))
-            }
-        }
-    }
+    // Published where build-plugin-tests reads it; see testedModules.
+    if (name in testedModules) extensions.configure<PublishingExtension> { repositories.maven(testedRepository) }
 
     /*
      * Maven Central, through Sonatype's Central Portal. Credentials and the signing key come
@@ -193,32 +229,35 @@ subprojects {
             ),
         )
         coordinates(rootProject.group.toString(), project.name, rootProject.version.toString())
-        pom {
-            name.set(project.name)
-            // Every published module sets its own, so this only catches a new one that forgot.
-            description.set(project.provider { project.description ?: "Streamlord: a Datastar toolchain for Kotlin." })
-            url.set("https://github.com/MarkusAugust/streamlord")
-            inceptionYear.set("2026")
-            licenses {
-                license {
-                    name.set("MIT")
-                    url.set("https://opensource.org/licenses/MIT")
-                    distribution.set("repo")
-                }
-            }
-            developers {
-                developer {
-                    id.set("MarkusAugust")
-                    name.set("Markus August")
-                    url.set("https://github.com/MarkusAugust")
-                }
-            }
-            scm {
-                url.set("https://github.com/MarkusAugust/streamlord")
-                connection.set("scm:git:https://github.com/MarkusAugust/streamlord.git")
-                developerConnection.set("scm:git:git@github.com:MarkusAugust/streamlord.git")
-            }
+        pom { streamlordPom(project) }
+    }
+}
+
+/** What Maven Central asks of every published module's POM. */
+fun MavenPom.streamlordPom(project: Project) {
+    name.set(project.name)
+    // Every published module sets its own, so this only catches a new one that forgot.
+    description.set(project.provider { project.description ?: "Streamlord: a Datastar toolchain for Kotlin." })
+    url.set("https://github.com/MarkusAugust/streamlord")
+    inceptionYear.set("2026")
+    licenses {
+        license {
+            name.set("MIT")
+            url.set("https://opensource.org/licenses/MIT")
+            distribution.set("repo")
         }
+    }
+    developers {
+        developer {
+            id.set("MarkusAugust")
+            name.set("Markus August")
+            url.set("https://github.com/MarkusAugust")
+        }
+    }
+    scm {
+        url.set("https://github.com/MarkusAugust/streamlord")
+        connection.set("scm:git:https://github.com/MarkusAugust/streamlord.git")
+        developerConnection.set("scm:git:git@github.com:MarkusAugust/streamlord.git")
     }
 }
 
