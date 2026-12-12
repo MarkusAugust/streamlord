@@ -38,19 +38,13 @@ internal class Reading(
     val typed: Boolean get() = source.valueAnswer != null || asked != null
 
     /**
-     * What the editor knows of the value at [start] to [end]. Of one handed to `interpolate(...)`, an [argument], only that
-     * its class is somebody else's or that it is Streamlord's Html itself is taken, not a list of Html, which interpolate escapes,
-     * and by [Editor.marksOnly] its mark: the rest is read from the text (#438). Asked whatever the answers to the others are,
-     * so a reading with no answers notes every value one with answers asks about.
+     * What the editor knows of the value at [start] to [end]. Asked whatever the answers to the others are, so a reading with
+     * no answers notes every value one with answers asks about.
      */
     fun fact(
         start: Int,
         end: Int,
-        argument: Boolean = false,
-    ): ValueFact? {
-        val answer = answer(start, end) ?: return null
-        return answer.fact()?.takeIf { !argument || it == ValueFact.OTHER || (it == ValueFact.MARKUP && answer.type == CORE_HTML) }
-    }
+    ): ValueFact? = answer(start, end)?.fact()
 
     /** All the editor answered of the value at [start] to [end], which is noted as asked about. */
     fun answer(
@@ -132,9 +126,8 @@ internal class Reading(
 }
 
 /**
- * A value of a Kotlin file the analysis asks the editor about, by where it stands: a template of an HTML string, an
- * operand of a `+` chain, a value marked with `+` in `interpolate { }`, an argument of `interpolate(...)`, or a part of
- * one of these whose type decides how the whole is read, as `rows` of `rows.joinToString("")`, or of what a `val` or a
+ * A value of a Kotlin file the analysis asks the editor about, by where it stands: a template of a Datastar expression or a
+ * script, an operand of a `+` chain, or a part of one of these whose type decides how the whole is read, as `rows` of `rows.joinToString("")`, or of what a `val` or a
  * function of the file that such a value names is set to.
  */
 public class ValueQuestion internal constructor(
@@ -146,14 +139,8 @@ public class ValueQuestion internal constructor(
  * What is known of a value, from the text or from what an editor answered ([ValueAnswer]): its type, or that it
  * is a constant or markup. [NULLABLE] is a
  * number or a boolean that may be null (`Int?`): digits, true, false or null. [NULLABLE_STRING] is
- * a `String?`, which a Kotlin template writes as `null` and `interpolate` as nothing. [UNSIGNED] is
- * a `UInt`, `ULong`, `UShort` or `UByte`: digits, but not a `kotlin.Number`, so `interpolate`
- * refuses it where only a number is let in. [TRUSTED] is core's `Trusted`, judged as [MARKUP] is,
- * which `interpolate` writes as it stands wherever it lands, so a rewrite escapes nothing of it.
- * [OTHER] is a class the editor resolved whose name the
- * text alone would take for Streamlord's markup, an `Html` or a `Trusted` of another package:
- * nothing about it is known, and no reading of the text makes it markup. Only
- * IntelliJ gives it; VS Code has no resolver.
+ * a `String?`, which a Kotlin template writes as `null`. [UNSIGNED] is a `UInt`, `ULong`, `UShort` or `UByte`: digits,
+ * but not a `kotlin.Number`.
  */
 internal enum class ValueFact {
     STRING,
@@ -162,12 +149,12 @@ internal enum class ValueFact {
     BOOLEAN,
     NULLABLE,
     CONSTANT,
-    MARKUP,
-    TRUSTED,
-    UNSIGNED,
-    OTHER,
 
-    /** A List, a Set, a Map or an array, which a template writes in brackets: no CSS, nor anything to vouch for. */
+    /** Markup the text shows the value is, by what writes it: kotlinx.html's builders, a literal that opens with a tag, a mark. */
+    MARKUP,
+    UNSIGNED,
+
+    /** A List, a Set, a Map or an array, which a template writes in brackets. */
     COLLECTION,
 
     /**
@@ -176,7 +163,7 @@ internal enum class ValueFact {
      */
     FIXED_FORM,
 
-    /** A `kotlin.Number` of no closed type: a number to interpolate, but a class of it may write any text in code. */
+    /** A `kotlin.Number` of no closed type: a number, but a class of it may write any text in code. */
     OPEN_NUMBER,
     ;
 
@@ -201,27 +188,6 @@ private val ZERO_DURATION =
 
 // The parameter a DSL helper takes its key by, when it is passed by name.
 private val KEY_PARAMETERS = listOf("name", "event", "key", "property", "attribute", "signal")
-
-/**
- * `interpolate {`, `interpolate(prefixes) {`, or the block in the parentheses, `interpolate({` and
- * `interpolate(prefixes, {`, by its name `block =` too: a call of its own and no member of anything.
- */
-private val INTERPOLATE_BLOCK = interpolateBlock("interpolate")
-
-/** [INTERPOLATE_BLOCK] called by [names], a pattern of names, each standing for core's `interpolate`. */
-private fun interpolateBlock(names: String): Regex =
-    regex(
-        // Each piece is a pattern of its own: the name, the parenthesis that holds the block, the prefixes before it.
-        """(?<![\p{L}\p{Nd}_.`])(?:${Regex.escape(DOMAIN)}\.)?($names)\s*""" +
-            """(?:\(\s*(?:([^(){}]*(?:\([^()]*\)[^(){}]*)*),\s*)?(?:block\s*=\s*)?(?=\{))?""" +
-            """(?:\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*)?\{""",
-    )
-
-/** [INTERPOLATE_BLOCK], called by each of [coreNames] of `interpolate`: `import ...interpolate as page`. */
-internal fun blockCalls(src: String): Regex {
-    val names = coreNames(src, "interpolate")
-    return if (names.size == 1) INTERPOLATE_BLOCK else interpolateBlock(names.joinToString("|") { Regex.escape(it) })
-}
 
 /** A value Streamlord writes as JSON. */
 private val WRITES_JSON = regex("""^(?:[\w.]+\.)?JsonWriter\.writeString\(""")
@@ -476,7 +442,7 @@ public class Analyzer(
         fun officialSends(site: CallSite) =
             importsOfficialSdk(src) && (resolved || eventCalls.receiverType(site).let { it == null || it == OFFICIAL_STREAM })
 
-        for (site in interpolateCallSites(src, allSiteNames, lex)) {
+        for (site in findCallSites(src, allSiteNames, lex)) {
             // The official SDK's: the same client takes its markup, whose values are judged as any HTML string's, below.
             if (site.name in OFFICIAL_CALLS && opts.modules.officialSdk && (site.name == "patchElements" || officialSends(site))) {
                 val own = opts.modules.foreign(site.name, site.nameStart) || callsFileFunction(src, site.name, site.nameStart)
@@ -1043,7 +1009,7 @@ public class Analyzer(
                 out += ref.copy(start = range.first, end = range.last + 1, site = site)
             }
         }
-        for (site in interpolateCallSites(src, allSiteNames, lex)) {
+        for (site in findCallSites(src, allSiteNames, lex)) {
             if (foreign(site.name, site.nameStart)) continue
             // The literals the analysis judges at the site are the site's; a `+` chain's are read as free strings, as ever.
             for (judged in judgedStrings(site, src, lex)) {
@@ -1269,8 +1235,7 @@ public class Analyzer(
      * `+`. `$name` where a signal could stand is the trap. Any other template, `${expr}`, one inside
      * a JavaScript string (`@post('/x/$id')`, where Datastar leaves a `$` alone, engine.ts:546 in
      * 1.0.5), or one in a `$$` literal, writes the Kotlin value into code Datastar runs: a `'` in text
-     * from outside ends the string and the rest runs. A number or a boolean is safe there, as
-     * `interpolate` lets in.
+     * from outside ends the string and the rest runs. A number or a boolean is safe there.
      */
     private fun expressionTemplates(
         s: KotlinString,
@@ -1289,7 +1254,7 @@ public class Analyzer(
                 continue
             }
             val fact = factOf(s, src, opts, ip).plain()
-            // Kotlin writes the digits of an unsigned number; it is interpolate that would refuse it.
+            // Kotlin writes the digits of an unsigned number.
             if (fact.writesItself()) continue
             out += datastarIssue(ip, attribute, hintOrWarning(src, opts, ip, fact))
         }
