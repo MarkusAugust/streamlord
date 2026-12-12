@@ -52,8 +52,9 @@ class SafeTextTest {
         mapOf(
             "\"row-\${row.id}-\${row.done}-\${row.share}\"" to emptyList(),
             "\"row-\${row.name}\"" to listOf("unsafe-interpolation \$id"),
-            "\"<b>\${row.id}\"" to listOf("unsafe-interpolation \$id"),
-            "\"\\u003cb>\${row.id}\"" to listOf("unsafe-interpolation \$id"),
+            // Markup is words like any other inside an expression.
+            "\"<b>\${row.id}\"" to emptyList(),
+            "\"\\u003cb>\${row.id}\"" to emptyList(),
             "\"row-\${t.priority}\"" to emptyList(),
         )
 

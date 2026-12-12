@@ -21,7 +21,6 @@ internal class Declaration(
     /** The string literal a `const val` is set to, as written, when it holds no template. */
     val text: String? = null,
     val constant: Boolean = false,
-    val html: Boolean = false,
     /** Whether it is set to a string literal without a template, which makes it a String. */
     val string: Boolean = false,
     /** What the brackets after its type hold, `String` of `List<String>`. */
@@ -251,12 +250,11 @@ internal class FileFacts(
 
 /**
  * A function the file declares: the body of the class it is a member of, its parameters marked `@Language("HTML")`, by
- * place and by name, where its parameters open, whether it is declared inside a function, where no other can call it,
- * whether it is marked `@Language("HTML")`, which says what it gives whatever body it has, the type it is declared to
- * return, and where each value it can give is written: its expression, or what each `return` of its block gives. One that
- * has no body the text shows, returns to a label, or that another may stand in for ([overridable]), shows neither of the
- * last two, and one that takes markup by a marked parameter no values: what is handed to it is written as it is, and
- * nothing judges it there.
+ * place and by name, whose literals the signal search reads, where its parameters open, whether it is declared inside a
+ * function, where no other can call it, the type it is declared to return, and where each value it can give is written:
+ * its expression, or what each `return` of its block gives. One that has no body the text shows, returns to a label, or
+ * that another may stand in for ([overridable]), shows neither of the last two, and one with a parameter marked as HTML no
+ * values.
  */
 internal class FunctionDeclaration(
     val owner: IntRange?,
@@ -267,7 +265,6 @@ internal class FunctionDeclaration(
     val local: Boolean,
     /** Whether it is declared on a receiver, `fun Other.g()`. */
     val receiver: Boolean,
-    val marked: Boolean,
     val type: String?,
     val values: List<Span>,
 )
@@ -281,7 +278,6 @@ internal fun fileFacts(
     lex: KotlinLex? = null,
 ): FileFacts {
     lastFacts?.let { if (it.src == src) return it }
-    otherFacts?.let { if (it.src == src) return it }
     val l = lex ?: lexKotlin(src)
     val (code, comments) = codeMask(src, l)
     val types = typeBrackets(src, code, comments)
@@ -296,23 +292,6 @@ internal fun fileFacts(
     val facts = FileFacts(src, code, comments, types, names, functions, marks, givenAgain, classes, receivers, suppressions)
     lastFacts = facts
     return facts
-}
-
-@Volatile
-private var otherFacts: FileFacts? = null
-
-/** The facts of [text], a declaration of another file, kept beside those of the file being judged, which stay. */
-internal fun <T> besideFile(
-    text: String,
-    read: (FileFacts) -> T,
-): T {
-    val judged = lastFacts
-    val facts = fileFacts(text)
-    if (judged != null && facts !== judged) {
-        otherFacts = facts
-        lastFacts = judged
-    }
-    return read(facts)
 }
 
 /** The names a Kotlin file declares that other files can see, as [declaredNames] reads them. */
@@ -1611,7 +1590,6 @@ private fun functionAt(
             g.open,
             g.local,
             g.receiver,
-            g.funModifiers and HTML != 0,
             type?.ifEmpty { null },
             values,
         )
@@ -1948,7 +1926,6 @@ private fun declarations(
                         cuts[k] + 1 + m.range.first,
                         f.open,
                         type,
-                        html = html,
                         overridable = holder != null && overridable(modifiers, holder.declares.first, holder.declares.second),
                         typeArguments = arguments,
                         shared =
@@ -2000,7 +1977,7 @@ private fun declarations(
                 val d =
                     add(
                         n.groupValues[1],
-                        Declaration(at, scopeStart(at), null, constant = constant, html = html, shared = shared),
+                        Declaration(at, scopeStart(at), null, constant = constant, shared = shared),
                     )
                 if (owner.kind != "top") owner.ends += d
             }
@@ -2033,7 +2010,6 @@ private fun declarations(
                             m.groups[4]?.value,
                             if (constant) literal?.let { src.substring(it) } else null,
                             constant,
-                            html,
                             literal != null,
                             arguments?.let { withoutAnnotations(it.first + 1, it.last) },
                             value,

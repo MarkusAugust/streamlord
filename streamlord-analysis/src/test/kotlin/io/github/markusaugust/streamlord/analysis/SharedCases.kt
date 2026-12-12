@@ -36,7 +36,6 @@ internal fun factNamed(name: String): ValueFact = ValueFact.valueOf(name.upperca
 
 /**
  * An answer of an editor that the analysis reads as [fact], for a test that says what the editor knows by the fact itself.
- * Markup is read from the text alone: for it, the nearest an editor says, a String marked as HTML.
  */
 internal fun answerGiving(fact: ValueFact): ValueAnswer =
     when (fact) {
@@ -46,7 +45,6 @@ internal fun answerGiving(fact: ValueFact): ValueAnswer =
         ValueFact.BOOLEAN -> ValueAnswer("kotlin.Boolean")
         ValueFact.NULLABLE -> ValueAnswer("kotlin.Int?")
         ValueFact.CONSTANT -> ValueAnswer(null, constant = true)
-        ValueFact.MARKUP -> ValueAnswer("kotlin.String", language = "HTML")
         ValueFact.UNSIGNED -> ValueAnswer("kotlin.UInt")
         ValueFact.COLLECTION -> ValueAnswer("kotlin.collections.List<kotlin.String>")
         ValueFact.OPEN_NUMBER -> ValueAnswer("kotlin.Number")

@@ -37,8 +37,8 @@ class ValueTypesTest {
     }
 
     @Test
-    fun `every fact but markup, which the text alone shows, has an answer that gives it`() {
-        for (fact in ValueFact.entries - ValueFact.MARKUP) assertEquals(fact, answerGiving(fact).fact())
+    fun `every fact has an answer that gives it`() {
+        for (fact in ValueFact.entries) assertEquals(fact, answerGiving(fact).fact())
     }
 
     // Each content is read as a literal, raw unless its case names a quote, after the dollars it names, as Kotlin reads it.
@@ -48,7 +48,9 @@ class ValueTypesTest {
             val trim = if (c.boolean("trimMargin") == true) ".trimMargin()" else ""
             val quote = c.string("quote") ?: "\"\"\""
             val literal = c.string("dollars").orEmpty() + quote + c.string("content") + quote + trim
-            assertEquals(c.boolean("tag"), htmlLiteral(literal), c.string("name"))
+            // As the signal search reads a literal: the text Kotlin gives it, without the margin a trim call after it leaves out.
+            val read = readKotlinStringAt(literal, 0)!!
+            assertEquals(c.boolean("tag"), textOpensWithTag(markupView(literal, read)), c.string("name"))
         }
     }
 }

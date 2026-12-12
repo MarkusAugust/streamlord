@@ -11,8 +11,6 @@ import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.kotlin.config.CommonConfigurationKeys
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.lexer.KtTokens
-import org.jetbrains.kotlin.psi.KtAnnotated
-import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtCatchClause
@@ -261,7 +259,7 @@ class KotlinParserFasitTest {
 
         /**
          * What the modifiers of a property or a constructor's property say, as the parser reads them: whether it is a
-         * constant, whether it is marked HTML, and whether another declaration may stand in for it, a member of [cls].
+         * constant, and whether another declaration may stand in for it, a member of [cls].
          */
         fun modifiers(
             declaration: KtCallableDeclaration,
@@ -271,8 +269,6 @@ class KotlinParserFasitTest {
         ) {
             val const = declaration.hasModifier(KtTokens.CONST_KEYWORD)
             if (d.constant != const) difference("const", name, "analysis ${if (d.constant) "reads" else "misses"} const")
-            val html = declaration.annotationEntries.any { HTML_ANNOTATION.containsMatchIn(it.text) }
-            if (d.html != html) difference("html", name, "analysis ${if (d.html) "reads" else "misses"} the HTML mark")
             val contract = cls is KtClass && cls.isInterface()
             val extended = contract || (cls is KtClass && EXTENDABLE.any { cls.hasModifier(it) })
             val own = declaration.hasModifier(KtTokens.OPEN_KEYWORD) || declaration.hasModifier(KtTokens.ABSTRACT_KEYWORD)

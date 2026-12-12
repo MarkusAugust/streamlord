@@ -1474,20 +1474,18 @@ public final class io/github/markusaugust/streamlord/analysis/TokensKt {
 }
 
 public final class io/github/markusaugust/streamlord/analysis/ValueAnswer {
-	public fun <init> (Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;Ljava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;)V
+	public synthetic fun <init> (Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Z
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/Integer;
-	public final fun component5 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;Ljava/lang/String;)Lio/github/markusaugust/streamlord/analysis/ValueAnswer;
-	public static synthetic fun copy$default (Lio/github/markusaugust/streamlord/analysis/ValueAnswer;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;Ljava/lang/String;ILjava/lang/Object;)Lio/github/markusaugust/streamlord/analysis/ValueAnswer;
+	public final fun copy (Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;)Lio/github/markusaugust/streamlord/analysis/ValueAnswer;
+	public static synthetic fun copy$default (Lio/github/markusaugust/streamlord/analysis/ValueAnswer;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;ILjava/lang/Object;)Lio/github/markusaugust/streamlord/analysis/ValueAnswer;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getConstant ()Z
 	public final fun getDeclaration ()Ljava/lang/String;
 	public final fun getDeclaredAt ()Ljava/lang/Integer;
-	public final fun getLanguage ()Ljava/lang/String;
 	public final fun getType ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;

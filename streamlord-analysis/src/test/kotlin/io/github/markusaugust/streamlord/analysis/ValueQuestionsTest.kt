@@ -40,7 +40,7 @@ class ValueQuestionsTest {
                                 .range.first
                         }
                     (q.start to q.end) to
-                        ValueAnswer(w.string("type"), w.boolean("constant") == true, w.string("declaration"), at, w.string("language"))
+                        ValueAnswer(w.string("type"), w.boolean("constant") == true, w.string("declaration"), at)
                 }
             assertEquals(
                 wanted.map { "${it.string("text")}=${it.string("fact")}" },

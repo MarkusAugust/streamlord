@@ -119,7 +119,6 @@ internal class Reading(
         return Editor(
             { part -> agreed(part) { from, to -> fact(from, to) } },
             { part -> agreed(part) { from, to -> answer(from, to) } },
-            { from, to -> parts(from, to) },
             typed,
         )
     }
@@ -127,8 +126,7 @@ internal class Reading(
 
 /**
  * A value of a Kotlin file the analysis asks the editor about, by where it stands: a template of a Datastar expression or a
- * script, an operand of a `+` chain, or a part of one of these whose type decides how the whole is read, as `rows` of `rows.joinToString("")`, or of what a `val` or a
- * function of the file that such a value names is set to.
+ * script, an operand of a `+` chain, or a part of one of these whose type decides how the whole is read.
  */
 public class ValueQuestion internal constructor(
     public val start: Int,
@@ -137,7 +135,7 @@ public class ValueQuestion internal constructor(
 
 /**
  * What is known of a value, from the text or from what an editor answered ([ValueAnswer]): its type, or that it
- * is a constant or markup. [NULLABLE] is a
+ * is a constant. [NULLABLE] is a
  * number or a boolean that may be null (`Int?`): digits, true, false or null. [NULLABLE_STRING] is
  * a `String?`, which a Kotlin template writes as `null`. [UNSIGNED] is a `UInt`, `ULong`, `UShort` or `UByte`: digits,
  * but not a `kotlin.Number`.
@@ -149,9 +147,6 @@ internal enum class ValueFact {
     BOOLEAN,
     NULLABLE,
     CONSTANT,
-
-    /** Markup the text shows the value is, by what writes it: kotlinx.html's builders, a literal that opens with a tag, a mark. */
-    MARKUP,
     UNSIGNED,
 
     /** A List, a Set, a Map or an array, which a template writes in brackets. */
@@ -223,9 +218,6 @@ private val DECLARED_BEFORE = regex("""\bva[lr]\s+\z""")
 
 /** The `to` before a value in a map an option is set to, `headerExprs = mapOf(...)`. */
 private val TO_BEFORE = regex("""\bto\s*\z""")
-
-/** How many declarations deep [Analyzer.answered] follows what an answer places in the file. */
-private const val FOLLOWED = 3
 
 private val CONSTANT_NAME = regex("""(?:^|\.)([A-Z]+)\s*$""")
 
@@ -368,10 +360,8 @@ public class Analyzer(
 
     /**
      * The values of the Kotlin file [source] the analysis asks the editor about through [Source.valueAnswer], in the order it
-     * asks: an editor answers for each of these and for nothing else, by the very range it is asked by. An answer that
-     * places a declaration in the file ([ValueAnswer.declaredAt]) leads on to what that declaration is set to, so an
-     * editor that gave one asks again with its answers in [source], until nothing new is listed: [answered] does so.
-     * The file is read as [analyzeKotlinSites] reads it, and costs as much.
+     * asks: an editor answers for each of these and for nothing else, by the very range it is asked by. The file is read as
+     * [analyzeKotlinSites] reads it, and costs as much.
      */
     public fun valueQuestions(source: Source): List<ValueQuestion> {
         val asked = LinkedHashMap<Pair<Int, Int>, ValueQuestion>()
@@ -380,34 +370,16 @@ public class Analyzer(
     }
 
     /**
-     * Every answer the analysis wants of the Kotlin file [source], gathered from an editor that answers through [answer]: it
-     * is asked about the values of [asked], then about what those answers lead on to
-     * ([ValueAnswer.declaredAt]), round by round until nothing new is listed, a few declarations deep at most; a value is
-     * asked about once, whether the editor answered it or not. [asked] is what [valueQuestions] lists of [source], given
-     * where the editor has it already. The answers are what [Source.valueAnswer] gives back, by the range each was asked
-     * by; an editor answers only what it can.
+     * Every answer the analysis wants of the Kotlin file [source], gathered from an editor that answers through [answer]:
+     * it is asked once about the values of [asked], what [valueQuestions] lists of [source], given where the editor has it
+     * already. The answers are what [Source.valueAnswer] gives back, by the range each was asked by; an editor answers only
+     * what it can.
      */
     public fun answered(
         source: Source,
         asked: List<ValueQuestion> = valueQuestions(source),
         answer: (List<ValueQuestion>) -> Map<Pair<Int, Int>, ValueAnswer>,
-    ): Map<Pair<Int, Int>, ValueAnswer> {
-        var answers = emptyMap<Pair<Int, Int>, ValueAnswer>()
-        // What was asked once is not asked again, answered or not.
-        val done = HashSet<Pair<Int, Int>>()
-        var open = asked
-        for (round in 0..FOLLOWED) {
-            if (open.isNotEmpty()) {
-                open.mapTo(done) { it.start to it.end }
-                answers = answers + answer(open)
-            }
-            if (round == FOLLOWED || answers.values.none { it.declaredAt != null }) break
-            val so = answers
-            open = valueQuestions(source.copy(valueAnswer = { start, end -> so[start to end] })).filter { (it.start to it.end) !in done }
-            if (open.isEmpty()) break
-        }
-        return answers
-    }
+    ): Map<Pair<Int, Int>, ValueAnswer> = if (asked.isEmpty()) emptyMap() else answer(asked)
 
     /**
      * The calls that only share a name with one that declares signals or ignores an element. One named `patchSignals` or
@@ -443,7 +415,7 @@ public class Analyzer(
             importsOfficialSdk(src) && (resolved || eventCalls.receiverType(site).let { it == null || it == OFFICIAL_STREAM })
 
         for (site in findCallSites(src, allSiteNames, lex)) {
-            // The official SDK's: the same client takes its markup, whose values are judged as any HTML string's, below.
+            // The official SDK's: the same client takes its script, whose values are judged here; its markup is not read.
             if (site.name in OFFICIAL_CALLS && opts.modules.officialSdk && (site.name == "patchElements" || officialSends(site))) {
                 val own = opts.modules.foreign(site.name, site.nameStart) || callsFileFunction(src, site.name, site.nameStart)
                 val issues =

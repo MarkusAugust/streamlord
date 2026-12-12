@@ -31,9 +31,9 @@ class WordsWithNumbersTest {
     }
 
     @Test
-    fun `text from outside, markup or a quote in it is still told of`() {
+    fun `text from outside or a quote in it is still told of, and markup is words like any other`() {
         assertEquals(listOf("unsafe-interpolation \$id"), shown(inAction("row-\${row.name}")))
-        assertEquals(listOf("unsafe-interpolation \$id"), shown(inAction("<b>\${row.id}")))
+        assertEquals(emptyList(), shown(inAction("<b>\${row.id}")))
         assertEquals(listOf("unsafe-interpolation \$id"), shown(inAction("a\\\" \${row.id}")))
     }
 
@@ -82,8 +82,8 @@ class WordsWithNumbersTest {
     }
 
     @Test
-    fun `markup or a quote written in a template of the literal is no own word`() {
-        assertEquals(listOf("unsafe-interpolation \$id"), shown(inAction("\${\"<b>\"}-\$n")))
+    fun `a quote written in a template of the literal is no own word, and markup is`() {
+        assertEquals(emptyList(), shown(inAction("\${\"<b>\"}-\$n")))
         assertEquals(listOf("unsafe-interpolation \$id"), shown(inAction("\${'\"'} onclick=\$n")))
     }
 }

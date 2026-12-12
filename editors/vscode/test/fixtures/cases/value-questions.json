@@ -1,5 +1,5 @@
 {
-  "$comment": "Kotlin files with values written into Datastar expressions of DSL calls: the values the analysis asks an editor about, in the order it asks (see valueQuestions), each by its text with what an editor that resolves types answers of it: the type, with every class by its qualified name (null where it resolves to none), and constant where it is one; the declaration it names in another file, as the package alone where that is compiled, or declaredAt, the line of this file from the name on, where it is declared here; the language of the mark on what gives the value; then the fact the analysis makes of that answer alone, before it reads how the value is written. A name asked about by itself is what a value is built on, the rows of rows.joinToString(\"\"), whose type says whether the value is markup. After them what is shown, the text of each issue and its severity in the order of the file, with those answers (issues) and with none (unanswered), as VS Code reads the file. The file's module has Streamlord's core and DSL. The analysis reads each case with the answers (ValueQuestionsTest.kt). The IntelliJ plugin reads the same file with the Kotlin plugin's own types, and must answer and show the same (SharedValueCasesTest.kt).",
+  "$comment": "Kotlin files with values written into Datastar expressions of DSL calls: the values the analysis asks an editor about, in the order it asks (see valueQuestions), each by its text with what an editor that resolves types answers of it: the type, with every class by its qualified name (null where it resolves to none), and constant where it is one; the declaration it names in another file, as the package alone where that is compiled, or declaredAt, the line of this file from the name on, where it is declared here; then the fact the analysis makes of that answer alone, before it reads how the value is written. After them what is shown, the text of each issue and its severity in the order of the file, with those answers (issues) and with none (unanswered), as VS Code reads the file. The file's module has Streamlord's core and DSL. The analysis reads each case with the answers (ValueQuestionsTest.kt). The IntelliJ plugin reads the same file with the Kotlin plugin's own types, and must answer and show the same (SharedValueCasesTest.kt).",
   "cases": [
     {
       "name": "a string in a template is a warning, a number silent",
@@ -281,14 +281,13 @@
       ]
     },
     {
-      "name": "a quote in a comment in a template's code is no quote, so a value after the literal is asked about",
-      "kotlin": "import io.github.markusaugust.streamlord.html.*\nimport kotlinx.html.*\n\nfun FlowContent.f(a: Int, q: String) {\n    val v = \"${a /* \" */}\" + q.trim() /* x */\n    div { dataOnClick(\"go('$v')\") }\n}\n",
+      "name": "a quote in a comment in a template's code is no quote, so a value after it is asked about",
+      "kotlin": "import io.github.markusaugust.streamlord.html.*\nimport kotlinx.html.*\n\nfun FlowContent.f(a: Int, q: String) {\n    div { dataOnClick(\"go(${a /* \" */}, '${q.trim() /* x */}')\") }\n}\n",
       "questions": [
         {
-          "text": "$v",
-          "type": "kotlin.String",
-          "fact": "string",
-          "declaredAt": "v = \"${a /* \" */}\" + q.trim() /* x */"
+          "text": "${a /* \" */}",
+          "type": "kotlin.Int",
+          "fact": "number"
         },
         {
           "text": "a",
@@ -296,22 +295,18 @@
           "fact": "number"
         },
         {
-          "text": "a /* \" */",
-          "type": null,
-          "fact": null
-        },
-        {
-          "text": "q.trim()",
+          "text": "${q.trim() /* x */}",
           "type": "kotlin.String",
           "fact": "string",
           "declaration": "package kotlin.text\n"
         }
       ],
       "issues": [
-        "$v warning"
+        "${q.trim() /* x */} warning"
       ],
       "unanswered": [
-        "$v warning"
+        "${a /* \" */} warning",
+        "${q.trim() /* x */} warning"
       ]
     },
     {

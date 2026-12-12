@@ -4,8 +4,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * An editor's answers, gathered by the analysis: it asks, the editor answers, and what the answers lead on to is asked
- * in another round, until nothing new is. Each host answers through this one loop.
+ * An editor's answers, gathered by the analysis: it asks once, and the editor answers. Each host answers through this one
+ * call. Whose text a value is, is read where the value is written: the declaration an answer names elsewhere leads on to
+ * no question.
  */
 class AnswerRoundsTest {
     private val analyzer = Analyzer()
@@ -19,15 +20,15 @@ class AnswerRoundsTest {
         if (src[q.start] == '$') ValueAnswer("kotlin.String", declaredAt = src.indexOf("outer")) else ValueAnswer("kotlin.String")
 
     @Test
-    fun `what an answer leads on to is asked in the next round, until nothing new is`() {
+    fun `an answer that names a declaration elsewhere is asked once and leads on to nothing`() {
         val rounds = ArrayList<List<String>>()
         val answers =
             analyzer.answered(source) { asked ->
                 rounds += asked.map { src.substring(it.start, it.end) }
                 asked.associate { (it.start to it.end) to answer(it) }
             }
-        assertEquals(listOf(listOf("\${p.outer()}"), listOf("loose()")), rounds)
-        assertEquals(listOf("\${p.outer()}", "loose()"), answers.keys.map { (s, e) -> src.substring(s, e) })
+        assertEquals(listOf(listOf("\${p.outer()}")), rounds)
+        assertEquals(listOf("\${p.outer()}"), answers.keys.map { (s, e) -> src.substring(s, e) })
     }
 
     @Test
@@ -40,32 +41,5 @@ class AnswerRoundsTest {
             }
         assertEquals(1, rounds)
         assertEquals(emptyMap(), answers)
-    }
-
-    @Test
-    fun `a value the editor leaves unanswered is not asked again`() {
-        val rounds = ArrayList<List<String>>()
-        analyzer.answered(source) { asked ->
-            rounds += asked.map { src.substring(it.start, it.end) }
-            asked.filter { src[it.start] == '$' }.associate { (it.start to it.end) to answer(it) }
-        }
-        assertEquals(listOf(listOf("\${p.outer()}"), listOf("loose()")), rounds)
-    }
-
-    @Test
-    fun `an answer is followed three declarations deep at most`() {
-        // Each step through a receiver, which the text alone does not follow.
-        val chain =
-            "class A { fun f1() = B().f2() }\nclass B { fun f2() = C().f3() }\nclass C { fun f3() = D().f4() }\n" +
-                "class D { fun f4() = E().f5() }\nclass E { fun f5() = loose() }\nfun FlowContent.f(a: A) = div { dataOnClick(\"@get('/x/\${a.f1()}')\") }"
-        val rounds = ArrayList<List<String>>()
-        analyzer.answered(Source(chain, SourceLanguage.KOTLIN, modules = known)) { asked ->
-            rounds += asked.map { chain.substring(it.start, it.end) }
-            asked.associate {
-                val name = Regex("""f\d""").find(chain.substring(it.start, it.end))!!.value
-                (it.start to it.end) to ValueAnswer("kotlin.String", declaredAt = chain.indexOf("fun $name") + 4)
-            }
-        }
-        assertEquals(listOf(listOf("\${a.f1()}"), listOf("B().f2()"), listOf("C().f3()"), listOf("D().f4()")), rounds)
     }
 }
