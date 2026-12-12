@@ -84,6 +84,7 @@ kotlin {
                 // Its oracle is the kotlinx.html DSL.
                 "**/analysis/DataSignalsSecondArgumentTest.kt",
                 "**/analysis/KotlinParserFasitTest.kt",
+                "**/analysis/SuppressionFasitTest.kt",
                 "**/core/DatastarStreamTest.kt",
                 "**/core/ElementsGuardTest.kt",
                 "**/core/ElementsResponseViewTransitionSelectorTest.kt",

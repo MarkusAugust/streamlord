@@ -8,38 +8,14 @@ Each warning, error and hint from the editors and [the
 analysis](/editors/#check-the-same-in-ci) carries a code in brackets, such as
 `[unsafe-interpolation]`; in an editor, click it for its entry here.
 
-A *mark* is a `+` in front of a value inside `interpolate { }`, as in `${+name}`. `interpolate`
-escapes the value, refuses it, or writes it as markup, by its kind and where it lands. See [Values
-from outside](/values/#mark-the-value-with-).
+A Kotlin value written into a Datastar expression or a script is judged by its type. See [Values
+from outside](/values/#where-escaping-is-not-enough).
 
-Met most often: [`unescaped-interpolation`](#unescaped-interpolation),
-[`kotlin-interpolation`](#kotlin-interpolation), [`interpolate-template`](#interpolate-template),
-[`unsafe-interpolation`](#unsafe-interpolation) and
-[`interpolate-placeholders`](#interpolate-placeholders).
+Met most often: [`kotlin-interpolation`](#kotlin-interpolation) and
+[`unsafe-interpolation`](#unsafe-interpolation).
 
 
-## Values from Kotlin in markup
-
-### `unescaped-interpolation`
-
-Kotlin puts the value into the HTML exactly as it is. If it can come from a user, a `<script>` in
-it becomes real markup.
-
-Severity: Warning. A hint where the editor cannot tell what the value holds. Safe to ignore only
-for a value you wrote yourself.
-
-Quick fix: write the string as `interpolate { }` with a `+` mark. HTML you built yourself is
-declared `Html`. There is no fix where another value in the string is one `interpolate` refuses, or may be
-markup it would escape; the message names that value.
-
-```kotlin sample=none
-// wrong
-"<p>$name</p>"
-// right
-interpolate { "<p>${+name}</p>" }
-```
-
-More: [Values from outside](/values/#markup-you-built-yourself).
+## Values from Kotlin in expressions
 
 ### `kotlin-interpolation`
 
@@ -48,10 +24,11 @@ Kotlin fills in `$count` itself, so the browser never gets a signal named `count
 If you mean the server's value, only a number or a boolean is safe in an expression. Put text in an
 attribute of its own, `data-label`, and read it with `el.dataset.label`.
 
-Severity: Error. A warning in a Datastar attribute of an HTML string, where it may be meant as
-the server's value, and a hint for a number or a boolean, which is safe there.
+Severity: Error. Also in an attribute that takes a signal's name, such as `data-bind`, where the
+name is written without the dollar.
 
-Quick fix: write `signal("count")`, make the literal `$$"..."`, or escape the dollar.
+Quick fix: write `signal("count")`, make the literal `$$"..."`, or escape the dollar. In
+`data-bind`, write the name without the dollar.
 
 ```kotlin sample=none
 // wrong
@@ -62,113 +39,36 @@ dataText(signal("count"))
 
 More: [The dollar trap](/values/#the-dollar-trap).
 
-### `interpolate-template`
-
-Kotlin fills in a plain `$name` in the string before `interpolate` sees it, so it is not escaped.
-In an `Html` filled in so, a `%s` counts as a placeholder and `%%` as a per cent sign, and
-`interpolate` throws or changes the markup. A `String` of markup passed as a value is escaped, so
-its tags print as text: pass the `Html`, `joinToHtml()` of a list, or one `Html` of the markup.
-
-Severity: Warning. A hint where the editor cannot tell the type of the value.
-
-Quick fix: make the value a `%s` placeholder, or mark it with `+` in `interpolate { }`.
-
-```kotlin sample=none
-// wrong
-interpolate("<p>$name</p>")
-// right
-interpolate("<p>%s</p>", name)
-```
-
-More: [Values from outside](/values/#markup-you-built-yourself).
-
 ### `unsafe-interpolation`
 
-The value goes where escaping cannot make it safe: a URL that loads code, as in `<script
-src="https://$host/a.js">`, or starts with a scheme that runs, as in `href="javascript:$x"`; a
-Datastar expression, a script or style, an end tag, a list of attributes, or a tag or attribute
-name. Also an unquoted attribute value, an unsigned number, and a marked value in an `Html` outside
-element text. Attributes that a function in another file or a library gives, `<button
-${button.toHtml()}>`, get no message: the function answers for them.
+The value goes into code the browser runs: a Datastar expression, as in
+`dataOnClick("@get('/heroes/$name')")`, or a script you send with `executeScript`. Escaping cannot
+make text safe there: a `'` in it ends the string, and the rest runs. A number or a boolean is safe,
+and so are your own words: a constant, a literal, the `name` of an enum value, or a `val` set to such
+words and numbers.
 
 What to write instead:
 
-- In a script or an event handler: put the value in a `data-*` attribute and read it from there. In a
-  Datastar expression that is `el.dataset.label`.
+- In a Datastar expression: put the value in an attribute of its own and read it from there, as in
+  `el.dataset.label`.
 - In a script you send with `executeScript` and its like: `JsonWriter.writeString`, outside the script's own
   quotes, as in `executeScript("say('Hi ' + ${JsonWriter.writeString(name)})")`. With Datastar's own Kotlin
   library, put the value in a signal or a `data-*` attribute: it does not escape a `</script>` in the text.
-- In `style`: a number, or a choice between classes. In a `<style>`: CSS you wrote into the markup. Your own
-  CSS from elsewhere goes in as `Trusted` in `interpolate`.
-- In a URL that loads code: the start of it written into the markup, since an `https://` URL from outside
-  can load code from anywhere.
-- As the name of a tag or an attribute: a literal. `<h$level>` is fine when your code chose `level`.
-- A number that may be `null`: a default with `?:`. Kotlin writes a number that cannot be `null` itself.
 
-Severity: Error where `interpolate` certainly throws. Warning otherwise, which `checkProject`
-fails on too. Hint where an attribute value only lacks quotes, an unsigned number needs `toLong()`,
-or the editor cannot tell the type of a value in `style` or a Datastar attribute, or of a tag name,
-end tag or attribute name.
-
-Quick fix: start a URL with `/`, `#` or `https://`, mark the value with `+`, quote it, or `Convert
-... with toLong()`.
+Severity: Warning, which `checkProject` fails on too. Hint where the editor cannot tell the type of
+a value written as a plain name or a chain of properties.
 
 ```kotlin sample=none
 // wrong
-"<a href=\"$link\">Merigall</a>"
+button { dataOnClick("@get('/heroes/$name')") }
 // right
-interpolate { "<a href=\"${+link}\">Merigall</a>" }
+button {
+    attributes["data-name"] = name
+    dataOnClick($$"$hero = el.dataset.name")
+}
 ```
 
-More: [Values from outside](/values/#markup-you-built-yourself).
-
-### `interpolate-placeholders`
-
-`interpolate` throws as it runs: the string has a different number of `%s` placeholders than
-values (write `%%s` for a `%s` meant as text). It also throws for a value, or an `Html`, holding a
-mark of its own block that it would escape, such as `listOf(+name)`, `"Hi ${+name}"` or `+name`
-handed to the placeholder form, and for markup holding a mark an outer `interpolate { }` made.
-
-Severity: Error where it certainly throws, warning where it may. Hint for a collection such as
-`listOf(a, b)` written as one value: nothing throws, but the list is written as one text.
-
-Quick fix: mark the name in this block, pass the elements or the value itself, or write the
-elements out.
-
-```kotlin sample=none
-// wrong
-interpolate("<p>%s %s</p>", name)
-// right
-interpolate("<p>%s %s</p>", name, name)
-```
-
-More: [Values from outside](/values/#markup-you-built-yourself).
-
-### `trusted-outside-text`
-
-`Trusted(x)` writes `x` as it is, unescaped and unchecked, and here `x` is a `String` that can come
-from outside: a parameter, a property, an element of a list, or a change of one such as
-`name.trim()`. A literal, a constant, `interpolate(...).text` and a number's text say nothing.
-
-Severity: Warning. A hint where `x` is an element of a collection the editor cannot see. There is no
-message where `x` is what a call gives, `Trusted(markdownToHtml(md))`: wrapping it is your word that
-it is safe. Only `checkProject(strict = true)` fails on the warning, so markup you vouch for still
-builds.
-
-If `x` is markup you built, declare it `Html` where it is built, or leave `Trusted` as it is.
-
-Quick fix: `Drop Trusted around x` where `interpolate` would escape `x` itself, in element text, a
-quoted attribute or a URL. Elsewhere the message says what the place needs, such as a
-`data-*` attribute for a script.
-
-```kotlin sample=none
-// wrong
-fun page(name: String) = interpolate { "<p>${+Trusted(name)}</p>" }
-// right
-fun page(name: String) = interpolate { "<p>${+name}</p>" }
-```
-
-More: [Values from outside](/values/#markup-you-built-yourself).
+More: [Values from outside](/values/#where-escaping-is-not-enough).
 
 ## Expressions
 
@@ -1048,24 +948,6 @@ More: [Security](/security/#csp).
 
 ## Patching
 
-### `missing-id`
-
-An element in a patch has no `id`, so without a selector Datastar finds nothing to replace and
-ignores it.
-
-Severity: Warning.
-
-Quick fix: add the id.
-
-```kotlin sample=none
-// wrong
-patchElements("<div>Gorvek rides</div>")
-// right
-patchElements("<div id=\"rider\">Gorvek rides</div>")
-```
-
-More: [Patch modes and the wire](/protocol/).
-
 ### `mode-needs-selector`
 
 The patch mode adds to another element, so it needs a selector, and the call throws without one.
@@ -1076,9 +958,9 @@ Quick fix: add `selector = ""` for you to fill in.
 
 ```kotlin sample=none
 // wrong
-patchElements("<li id=\"brann\">Brann</li>", mode = ElementPatchMode.APPEND)
+patchElements(mode = ElementPatchMode.APPEND) { li { id = "brann"; +"Brann" } }
 // right
-patchElements("<li id=\"brann\">Brann</li>", selector = "#riders", mode = ElementPatchMode.APPEND)
+patchElements(selector = "#riders", mode = ElementPatchMode.APPEND) { li { id = "brann"; +"Brann" } }
 ```
 
 More: [Patch modes and the wire](/protocol/#the-eight-patch-modes).
@@ -1124,9 +1006,9 @@ Severity: Error.
 
 ```kotlin sample=none
 // wrong
-patchElements("<p id=\"a\">x</p>", selector = "#a\n#b")
+patchElements(selector = "#a\n#b") { p { +"x" } }
 // right
-patchElements("<p id=\"a\">x</p>", selector = "#a, #b")
+patchElements(selector = "#a, #b") { p { +"x" } }
 ```
 
 More: [No SSE injection](/security/).
@@ -1164,52 +1046,3 @@ executeScript("el.innerHTML = '<\\/script>'")
 ```
 
 More: [Security](/security/#check-where-you-redirect).
-
-## Markup structure
-
-### `unclosed`
-
-A patch holds an element that is never closed.
-
-Severity: Error.
-
-```kotlin sample=none
-// wrong
-patchElements("<div id=\"a\"><span>x</div>")
-// right
-patchElements("<div id=\"a\"><span>x</span></div>")
-```
-
-More: [Patch modes and the wire](/protocol/).
-
-### `stray-close`
-
-A patch holds a closing tag with no opening tag.
-
-Severity: Error.
-
-```kotlin sample=none
-// wrong
-patchElements("<div id=\"a\">x</div></div>")
-// right
-patchElements("<div id=\"a\">x</div>")
-```
-
-More: [Patch modes and the wire](/protocol/).
-
-### `top-level-text`
-
-Without a `selector` Datastar patches whole elements, and this patch holds text that is not in one.
-
-Severity: Warning.
-
-Wrap the text in an element.
-
-```kotlin sample=none
-// wrong
-patchElements("Gorvek rides")
-// right
-patchElements("<p id=\"rider\">Gorvek rides</p>")
-```
-
-More: [Patch modes and the wire](/protocol/).

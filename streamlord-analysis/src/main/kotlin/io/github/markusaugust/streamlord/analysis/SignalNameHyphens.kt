@@ -222,7 +222,7 @@ internal fun signalNameHyphenSites(
     // A removal by a name others use too, `remove`, or on a class of the file's own, is not core's. One
     // in a template has its receiver there, in code the lexer's own mask counts as the literal's.
     if (out.any { it.first.name in removalCallNames }) {
-        val code = fileFacts(src, lex).code
+        val code = fileCode(src, lex).code
         val core = EventCalls(src, code)
         out.removeAll { (site, _) -> site.name in removalCallNames && !(core.named(site) && removesSignals(src, code, site)) }
     }

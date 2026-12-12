@@ -160,8 +160,6 @@ describe("completion provider", () => {
     // After an equals sign and white space the browser reads a value, not a name.
     const value = "<a href=/x id= data-";
     assert.deepEqual(complete(pdoc(value), 0, value.length, index), [], value);
-    const escaped = `val html = "<div class=\\"card\\" data-`;
-    assert.ok(complete(new MockDocument(escaped, "kotlin"), 0, escaped.length, index).some((i) => i.label === "data-on"), escaped);
     // CodeQL's input, which never finished before. It ends on a name the caret completes, so the
     // whole reading is timed.
     const hostile = (n: number) => "<A " + "!= ".repeat(n) + "data-on:click__";
@@ -176,31 +174,6 @@ describe("completion provider", () => {
     assert.ok(items.some((i) => i.label === "$busy"));
   });
 
-  it("gives html strings in kotlin the html side: attributes, modifiers, signals", () => {
-    const src = `fun side() = """\n<div data-\n<div data-on:click__\n<div data-text="$\n"""\nval sql = """select data-\n"""`;
-    const kdoc = new MockDocument(src, "kotlin");
-    const attrs = complete(kdoc, 1, 10, index);
-    assert.ok(attrs.some((i) => i.label === "data-on") && attrs.some((i) => i.label === "data-signals"), "attributes inside a free-standing html string");
-    assert.ok(complete(kdoc, 2, 20, index).some((i) => i.label === "debounce"), "modifiers");
-    assert.ok(complete(kdoc, 3, 17, index).some((i) => i.label === "$busy"), "signals in an attribute value");
-    assert.deepEqual(complete(kdoc, 5, 25, index), [], "nothing in a string that is not html");
-    const call = new MockDocument(`s.patchElements("""<li data-""")`, "kotlin");
-    assert.ok(complete(call, 0, 28, index).some((i) => i.label === "data-on"), "attributes inside patchElements");
-    const typing = new MockDocument(`fun side() = $$"""\n<div data-`, "kotlin");
-    assert.ok(complete(typing, 1, 10, index).some((i) => i.label === "data-on"), "while the string is still being typed");
-  });
-
-  it("gives a string in the block of interpolate the html side too, after a marked value and while it is typed", () => {
-    const src = `fun side(name: String) = interpolate { """\n<p title="\${+name}">\n<div data-\n<div data-on:click__\n<div data-text="$\n""" }`;
-    const kdoc = new MockDocument(src, "kotlin");
-    assert.ok(complete(kdoc, 2, 10, index).some((i) => i.label === "data-on"), "attributes");
-    assert.ok(complete(kdoc, 3, 20, index).some((i) => i.label === "debounce"), "modifiers");
-    assert.ok(complete(kdoc, 4, 17, index).some((i) => i.label === "$busy"), "signals in an attribute value");
-    const dollars = new MockDocument(`fun side(name: String) = interpolate { $$"""\n<p title="$\${+name}">\n<div data-text="$`, "kotlin");
-    assert.ok(complete(dollars, 2, 17, index).some((i) => i.label === "$busy"), "signals in a multi-dollar literal still being typed");
-    const short = new MockDocument(`fun side(name: String) = interpolate { "<p title=\\"\${+name}\\" data-" }`, "kotlin");
-    assert.ok(complete(short, 0, 67, index).some((i) => i.label === "data-on"), "attributes in a one-line string");
-  });
 });
 
 /** An item's name, whether its label is a string or carries a detail. */
@@ -226,10 +199,6 @@ describe("help inside an expression", () => {
     const html = at(`<div data-show="$a &amp;&amp; $bu`);
     const busy = html.items.find((i) => i.label === "$busy");
     assert.equal(html.doc.offsetAt(startOf(busy!)), html.doc.text.length - 3);
-    // In an ordinary Kotlin string the dollar is written \$, which stays as it is.
-    const kotlin = at(`val x = "<div data-text=\\"\\$bu`, "kotlin");
-    const k = kotlin.items.find((i) => i.label === "$busy");
-    assert.equal(kotlin.doc.offsetAt(startOf(k!)), kotlin.doc.text.length - 3);
   });
 
   it("offers the options of a backend action not yet written, with what each does", () => {
@@ -274,7 +243,6 @@ describe("an attribute on its own line", () => {
     return provider.provideCompletionItems(doc as never, doc.positionAt(at) as never).map((i) => String(i.label));
   };
   /** The labels offered at the end of a Kotlin raw string whose content is `html`. */
-  const inKotlin = (html: string) => labels(`fun side() = """${html}"""`, "kotlin", `fun side() = """${html}`.length);
 
   it("offers the modifiers of data-on in a tag opened on the line above", () => {
     const oneLine = labels(`<input data-bind:query data-on:input__`);
@@ -297,23 +265,6 @@ describe("an attribute on its own line", () => {
   it("offers the modifiers in a tag opened several lines above, with attributes on each line between", () => {
     const oneLine = labels(`<input type="search" data-bind:query class=wide data-on:input__`);
     assert.deepEqual(labels(`<input\n  type="search"\n  data-bind:query\n  class=wide\n  data-on:input__`), oneLine);
-  });
-
-  it("offers attribute names and modifiers in a Kotlin string, in a tag opened on the line above", () => {
-    const oneLine = inKotlin(`\n<div class="card" data-`);
-    assert.ok(oneLine.includes("data-on") && oneLine.includes("data-signals"), oneLine.join());
-    assert.deepEqual(inKotlin(`\n<div class="card"\n     data-`), oneLine);
-    const modifiers = inKotlin(`\n<div class="card" data-on:click__`);
-    assert.ok(modifiers.includes("debounce"), modifiers.join());
-    assert.deepEqual(inKotlin(`\n<div class="card"\n     data-on:click__`), modifiers);
-  });
-
-  it("reads no tag out of the Kotlin code before the string", () => {
-    // The quotes in the code pair up so that `<b` reads as a tag reaching into the string.
-    const sameLine = `val ok = a <b || e == "\\""; s.patchElements("""  data-on:click__""")`;
-    assert.deepEqual(labels(sameLine, "kotlin", sameLine.indexOf(`""")`)), []);
-    const lineAbove = `val ok = a <b || e == "\\""\ns.patchElements("""\n  data-on:click__""")`;
-    assert.deepEqual(labels(lineAbove, "kotlin", lineAbove.indexOf(`""")`)), []);
   });
 
   it("reads quoted values on earlier lines as the browser does", () => {
@@ -366,11 +317,9 @@ describe("an attribute on its own line", () => {
     const modifiers = labels(`<div data-on:click__`);
     for (const inValue of ["<a href=/api/data-", "<a href=x/data-on:click__"]) {
       assert.deepEqual(labels(inValue, "pebble"), [], `${inValue} in a template`);
-      assert.deepEqual(inKotlin(inValue), [], `${inValue} in a Kotlin string`);
     }
     for (const outside of ["<div/data-on:click__", "<div a/data-on:click__", `<div a="x"/data-on:click__`]) {
       assert.deepEqual(labels(outside), modifiers, `${outside} in html`);
-      assert.deepEqual(inKotlin(outside), modifiers, `${outside} in a Kotlin string`);
     }
   });
 
@@ -378,14 +327,9 @@ describe("an attribute on its own line", () => {
     const modifiers = labels(`<div data-on:click__`);
     for (const markup of [`<div a="x"data-on:click__`, `<div a='x'data-on:click__`, `<div a="x y"data-on:click__`]) {
       assert.deepEqual(labels(markup), modifiers, `${markup} in html`);
-      assert.deepEqual(inKotlin(markup), modifiers, `${markup} in a Kotlin string`);
     }
   });
 
-  it("reads Kotlin's escaped quotes in an ordinary string as quotes", () => {
-    const src = `val x = "<div data-show=\\"\\$a > 1\\" data-on:click__"`;
-    assert.ok(labels(src, "kotlin", src.length - 1).includes("debounce"), src);
-  });
 });
 
 describe("signature help", () => {
@@ -457,13 +401,6 @@ describe("hover provider", () => {
     assert.notEqual(new StreamlordHoverProvider(() => "data-star-").provideHover(new MockDocument(`<div data-star-text="$a">`, "html") as never, new Position(0, 8) as never), null);
   });
 
-  it("documents attributes inside html strings in kotlin", () => {
-    const kdoc = new MockDocument(`val x = """<div data-on-intersect__once="x()">"""`, "kotlin");
-    const attr = hover.provideHover(kdoc as never, new Position(0, 20) as never);
-    assert.match(String((attr?.contents as unknown as { value: string }).value), /\*\*data-on-intersect\*\*/);
-    const plain = new MockDocument(`val x = "data-on-intersect"`, "kotlin");
-    assert.equal(hover.provideHover(plain as never, new Position(0, 15) as never), null);
-  });
 });
 
 describe("code action provider", () => {
@@ -473,69 +410,13 @@ describe("code action provider", () => {
     const issues = new IssueStore();
     issues.set(doc.uri as never, diagnose(text, true, "data-", [], null, null));
     const range = new Range(doc.positionAt(offset), doc.positionAt(end));
-    const actions = new StreamlordCodeActionProvider(issues, () => ({ prefix: "data-", constants: [], withoutStreamlord: false })).provideCodeActions(doc as never, range as never, { diagnostics: [] } as never) as unknown as CodeAction[];
+    const actions = new StreamlordCodeActionProvider(issues).provideCodeActions(doc as never, range as never, { diagnostics: [] } as never) as unknown as CodeAction[];
     const applied = (action: CodeAction) =>
       [...(action.edit?.replacements ?? [])]
         .sort((a, b) => doc.offsetAt(b.range.start) - doc.offsetAt(a.range.start))
         .reduce((out, r) => out.slice(0, doc.offsetAt(r.range.start)) + r.text + out.slice(doc.offsetAt(r.range.end)), text);
     return { actions, applied };
   }
-
-  const DOMAIN = "io.github.markusaugust.streamlord.core.domain";
-  const head = `import ${DOMAIN}.Trusted\nimport ${DOMAIN}.interpolate\n\nfun pageHtml(k: LayoutContext, pageStyle: String? = null, mainHtml: String): String =\n    `;
-  /** The literal of the case that found the defects, with each value written as given. */
-  const widget = (root: string, css: string, content: string, body: string, events: string) =>
-    `"""\n    <div id="${root}" data-theme="light" data-ui-boundary="">\n        <style>${css}</style>\n        <div id="${content}">\n            ${body}\n        </div>\n        <div id="${events}" hidden></div>\n    </div>\n    """.trimIndent()`;
-  const REWRITE = "Mark the values with + in interpolate { }";
-  const ESCAPES = `${REWRITE}, which escapes the values`;
-
-  it("offers the rewrite from each value and leaves the style's value as it was", () => {
-    const css = "${pageStyle.orEmpty()}";
-    const values = ["${k.pageId}", css, "${k.sectionId}", "$mainHtml", "${k.streamId}"] as const;
-    const text = `${head}${widget(...values)}\n`;
-    const marked = widget("${+k.pageId}", css, "${+k.sectionId}", "${+mainHtml}", "${+k.streamId}");
-    const rewritten = `${head}interpolate { ${marked} }.text\n`;
-    // One edit, one title, from whichever value it is offered: the value in the style keeps its warning, which offers no
-    // fix, so there the rewrite is the refactoring.
-    for (const value of values) {
-      const { actions, applied } = actionsAt(text, text.indexOf(value) + 1);
-      // The diagnostic's quick fix is the rewrite there, so no refactoring stands beside it.
-      const rewrites = actions.filter((a) => a.title.startsWith(REWRITE));
-      const kind = value === css ? "refactor.rewrite" : "quickfix";
-      assert.deepEqual(rewrites.map((a) => [a.title, a.kind?.value]), [[ESCAPES, kind]], value);
-      assert.equal(applied(rewrites[0] as CodeAction), rewritten, value);
-    }
-  });
-
-  it("offers marking the values with + first on each value of the widget, and the mark first on a value left unmarked in a block", () => {
-    const values = ["${k.pageId}", "${pageStyle.orEmpty()}", "${k.sectionId}", "$mainHtml", "${k.streamId}"] as const;
-    const text = `${head}${widget(...values)}\n`;
-    // The value in the style keeps its warning, which offers no fix of its own.
-    for (const value of values.filter((v) => v !== "${pageStyle.orEmpty()}")) {
-      const { actions } = actionsAt(text, text.indexOf(value) + 1);
-      assert.ok(actions[0]?.title.startsWith(REWRITE), `${value}: ${actions.map((a) => a.title).join(" | ")}`);
-    }
-    const block = `import ${DOMAIN}.interpolate\n\nfun card(name: String) = interpolate { "<p title=\\"$name\\">x</p>" }\n`;
-    const inBlock = actionsAt(block, block.indexOf("$name") + 1).actions;
-    assert.equal(inBlock[0]?.title, "Mark $name with +, which interpolate escapes");
-  });
-
-  const card = 'fun card(name: String): String = "<p class=\\"x\\">$name</p>"';
-  const carded = `import ${DOMAIN}.interpolate\n\nfun card(name: String): String = interpolate { "<p class=\\"x\\">\${+name}</p>" }.text`;
-
-  it("offers the rewrite once, as a refactoring, at a caret away from the warning", () => {
-    const { actions, applied } = actionsAt(card, card.indexOf("class"));
-    const rewrites = actions.filter((a) => a.title.startsWith(REWRITE));
-    assert.deepEqual(rewrites.map((a) => [a.title, a.kind?.value, a.isPreferred ?? false]), [[ESCAPES, "refactor.rewrite", false]]);
-    assert.equal(applied(rewrites[0] as CodeAction), carded);
-  });
-
-  it("offers it for a selection inside the string, and not for one that reaches out of it", () => {
-    const inside = actionsAt(card, card.indexOf("<p"), card.indexOf("class") + 5);
-    assert.deepEqual(inside.actions.filter((a) => a.title.startsWith(REWRITE)).map((a) => a.kind?.value), ["refactor.rewrite"]);
-    assert.equal(inside.applied(inside.actions[0] as CodeAction), carded);
-    assert.deepEqual(actionsAt(card, card.indexOf("String ="), card.indexOf("class")).actions, []);
-  });
 
   it("offers every fix of every diagnostic over the whole file, each tied to its own diagnostic", () => {
     const text = readFileSync(new URL("./fixtures/real/kotlin/ViewMistakes.kt", import.meta.url), "utf8");
@@ -546,7 +427,7 @@ describe("code action provider", () => {
     // What VS Code hands the provider: every diagnostic the range touches, as the extension made them.
     const diagnostics = found.map((i) => ({ source: "streamlord", code: i.code, range: new Range(doc.positionAt(i.start), doc.positionAt(i.end)) }));
     const whole = new Range(doc.positionAt(0), doc.positionAt(text.length));
-    const actions = new StreamlordCodeActionProvider(issues, () => ({ prefix: "data-", constants: [], withoutStreamlord: false })).provideCodeActions(doc as never, whole as never, { diagnostics } as never) as unknown as CodeAction[];
+    const actions = new StreamlordCodeActionProvider(issues).provideCodeActions(doc as never, whole as never, { diagnostics } as never) as unknown as CodeAction[];
     const got = actions
       .filter((a) => a.kind?.value === "quickfix")
       .map((a) => {

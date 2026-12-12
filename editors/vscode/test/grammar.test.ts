@@ -146,15 +146,13 @@ async function tokenLines(scope: string, lines: string[]): Promise<{ text: strin
 
 describe("kotlin injection grammar", () => {
   // A file calls the DSL's top-level functions only through its import, so without one a DSL-named call is somebody else's.
-  it("colours a DSL call only in a file that imports the DSL, and HTML in any file", async () => {
+  it("colours a DSL call only in a file that imports the DSL", async () => {
     const call = `dataText("\\$count + 1")`;
     const embedded = (t: { text: string; scopes: string[] }[]) => t.some((x) => x.scopes.includes("meta.embedded.inline.datastar"));
     assert.ok(embedded(await tokens("source.kotlin", call)), "with the import");
     assert.ok(!embedded(await tokens("source.kotlin", call, false)), "without it");
     const inPackage = await tokenLines("source.kotlin", ["package io.github.markusaugust.streamlord.html", call]);
     assert.ok(embedded(inPackage[1]!), "in the DSL's own package");
-    const html = await tokens("source.kotlin", `patchElements($$"""<div data-text="$count"></div>""")`, false);
-    assert.match(scopeOf(html, "count"), /variable\.other\.constant\.signal\.datastar/);
     // An import inside a comment or a raw string opens nothing, and a name that only starts as the package is another.
     for (const [why, lines] of [
       ["in a block comment", ["/*", DSL_IMPORT, "*/", call]],
@@ -222,12 +220,10 @@ describe("kotlin injection grammar", () => {
     assert.ok(names(value.begin).length > 10 && names(name.match).length > names(value.begin).length);
   });
 
-  it("leaves a DSL call written in a string alone, and keeps HTML and scripts, in a file with the import", async () => {
+  it("leaves a DSL call written in a string alone, and keeps scripts, in a file with the import", async () => {
     const embedded = (t: { text: string; scopes: string[] }[], scope: string) => t.some((x) => x.scopes.includes(scope));
     assert.ok(!embedded(await tokens("source.kotlin", `val s = """dataText("\\$x")"""`), "meta.embedded.inline.datastar"), "a call in a string");
     assert.ok(!embedded(await tokens("source.kotlin", `/* dataText("\\$x") */`), "meta.embedded.inline.datastar"), "a call in a comment");
-    // Markup that does not open with a tag is HTML only as patchElements' argument.
-    assert.ok(embedded(await tokens("source.kotlin", `patchElements("""Hi <b data-text="$count"></b>""")`), "meta.embedded.block.html"), "html");
     assert.ok(embedded(await tokens("source.kotlin", `executeScript("""console.log(1)""")`), "meta.embedded.block.javascript"), "script");
   });
 
@@ -270,167 +266,11 @@ describe("kotlin injection grammar", () => {
     assert.ok(plain.every((x) => !x.scopes.some((s) => s.includes("datastar"))), "no injection into unrelated strings");
   });
 
-  it("highlights html and data-* attributes inside patchElements strings", async () => {
-    const t = await tokens("source.kotlin", `s.patchElements($$"""<div id="a" data-on:click__debounce.500ms.leading="$n++"></div>""")`);
-    assert.match(scopeOf(t, "data-"), /entity\.other\.attribute-name\.datastar\.prefix/);
-    assert.match(scopeOf(t, "on"), /entity\.other\.attribute-name\.datastar\.plugin/);
-    assert.match(scopeOf(t, "click"), /entity\.other\.attribute-name\.datastar\.key/);
-    assert.match(scopeOf(t, "debounce"), /keyword\.other\.modifier\.datastar/);
-    assert.match(scopeOf(t, "500ms"), /constant\.numeric\.duration\.datastar/);
-    assert.match(scopeOf(t, "leading"), /variable\.other\.enummember\.modifier-arg\.datastar/);
-    assert.match(scopeOf(t, "n"), /variable\.other\.constant\.signal\.datastar/);
-    assert.match(scopeOf(t, "div"), /entity\.name\.tag\.html/);
-  });
-
-  it("accepts a multi-dollar prefix on every kind of string", async () => {
-    const call = await tokens("source.kotlin", `s.patchElements($$"""<div data-text="$n"></div>""")`);
-    assert.match(scopeOf(call, "div"), /entity\.name\.tag\.html/);
-    assert.match(scopeOf(call, "n"), /variable\.other\.constant\.signal\.datastar/);
+  it("accepts a multi-dollar prefix on a DSL call's string", async () => {
     const dsl = await tokens("source.kotlin", `dataOnClick($$"$count++")`);
     assert.match(scopeOf(dsl, "count"), /variable\.other\.constant\.signal\.datastar/);
-    const free = await tokens("source.kotlin", `val row = $$"""<li data-show="$open"></li>"""`);
-    assert.match(scopeOf(free, "show"), /entity\.other\.attribute-name\.datastar\.plugin/);
   });
 
-  it("highlights html in strings that open with a tag, wherever they are", async () => {
-    const t = await tokens("source.kotlin", `val row = """<li data-on:click="$n++">x</li>""" + "<b data-ignore>"`);
-    assert.match(scopeOf(t, "li"), /entity\.name\.tag\.html/);
-    assert.match(scopeOf(t, "click"), /entity\.other\.attribute-name\.datastar\.key/);
-    assert.match(scopeOf(t, "b"), /entity\.name\.tag\.html/);
-    assert.match(scopeOf(t, "ignore"), /entity\.other\.attribute-name\.datastar\.plugin/);
-    const plain = await tokens("source.kotlin", `val sql = """select * from x where a < b"""`);
-    assert.ok(plain.every((x) => !x.scopes.some((s) => s.includes("html") || s.includes("datastar"))), "no html in a query");
-  });
-
-  // A page built piece by piece: each piece after the first opens with the end tag of the one before.
-  it("highlights html in a string that opens with an end tag", async () => {
-    const t = await tokens("source.kotlin", `val a = "</td><td data-show=\\"$open\\">" + """</li><li data-ignore>"""`);
-    assert.match(scopeOf(t, "td"), /entity\.name\.tag\.html/);
-    assert.match(scopeOf(t, "show"), /entity\.other\.attribute-name\.datastar\.plugin/);
-    assert.match(scopeOf(t, "li"), /entity\.name\.tag\.html/);
-    assert.match(scopeOf(t, "ignore"), /entity\.other\.attribute-name\.datastar\.plugin/);
-    const plain = await tokens("source.kotlin", `val a = "</3" + "a </b>"`);
-    assert.ok(plain.every((x) => !x.scopes.some((s) => s.includes("html"))), "no html without a tag first");
-    const search = await tokens("source.kotlin", `val at = page.indexOf("</script") + offset`);
-    assert.doesNotMatch(scopeOf(search, "offset"), /html/, "an end tag left open ends with its literal");
-  });
-
-  // The last piece of an element's text: values, then the end tag, as the analysis reads it.
-  it("highlights html in a string that opens with values and then an end tag", async () => {
-    const t = await tokens("source.kotlin", `val a = "$name</td>" + """\${b.c} $d</li>""" + " $e</p>"`);
-    for (const end of ["</td>", "</li>", "</p>"]) assert.match(scopeOf(t, end), /meta\.tag\.close\.html/, end);
-    assert.match(scopeOf(t, "name"), /meta\.template\.expression\.kotlin/);
-    for (const line of [
-      `val a = $$"$$a</b>"`,
-      `val a = $$"""$\${b}</b>"""`,
-      `val a = "\${a.joinToString("") { "x$it" }}</b>"`,
-      "val a = \"$`a b`</b>\"",
-      `val a = "$a\\n</b>"`,
-    ]) {
-      assert.match(scopeOf(await tokens("source.kotlin", line), "</b>"), /meta\.tag\.close\.html/, line);
-    }
-    for (const lines of [["val a = $$\"\"\"", "    $$a</b>", "\"\"\""], ["val a = \"\"\"", "    ${a.b} $c</td>", "\"\"\""]]) {
-      const second = (await tokenLines("source.kotlin", [DSL_IMPORT, ...lines]))[2]!;
-      assert.match(scopeOf(second, lines[1]!.includes("td") ? "</td>" : "</b>"), /meta\.tag\.close\.html/, lines.join("\n"));
-    }
-    for (const line of [
-      `val a = "$type<String>" + "$n items</li>"`,
-      `val a = $$"$a</b>"`,
-      `val a = "\${'$'}</b>$a"`,
-      `val a = "\${a + "}</b>"}"`,
-      `val a = "$a</b>`,
-    ]) {
-      const plain = await tokens("source.kotlin", line);
-      assert.ok(plain.every((x) => !x.scopes.some((s) => s.includes("html"))), line);
-    }
-  });
-
-  it("highlights html in a string in the block of interpolate, and leaves a marked value to Kotlin", async () => {
-    const t = await tokens("source.kotlin", `fun f(name: String) = interpolate { $$"""<li id="$\${+name}" data-on:click__debounce.500ms="$n++">x</li>""" }`);
-    assert.match(scopeOf(t, "li"), /entity\.name\.tag\.html/);
-    assert.match(scopeOf(t, "click"), /entity\.other\.attribute-name\.datastar\.key/);
-    assert.match(scopeOf(t, "debounce"), /keyword\.other\.modifier\.datastar/);
-    assert.match(scopeOf(t, "n"), /variable\.other\.constant\.signal\.datastar/);
-    assert.doesNotMatch(scopeOf(t, "name"), /signal|attribute-name|string\.quoted\.double\.html/);
-    const plain = await tokens("source.kotlin", `fun f(name: String) = interpolate { "<p title=\\"\${+name}\\" data-show=\\"\\$open\\">x</p>" }`);
-    assert.match(scopeOf(plain, "p"), /entity\.name\.tag\.html/);
-    assert.match(scopeOf(plain, "show"), /entity\.other\.attribute-name\.datastar\.plugin/);
-    assert.match(scopeOf(plain, "open"), /variable\.other\.constant\.signal\.datastar/);
-  });
-
-  it("highlights html in a string however the analysis reads it as html, and in no annotation's message", async () => {
-    const tag = /entity\.name\.tag\.html/;
-    assert.match(scopeOf(await tokens("source.kotlin", `val page = "<!doctype html><main>x</main>"`), "main"), tag, "a doctype first");
-    assert.match(scopeOf(await tokens("source.kotlin", `val a = " <p>x</p>"`), "p"), tag, "a space first");
-    assert.match(scopeOf(await tokens("source.kotlin", `val a = "\\n<p>x</p>"`), "p"), tag, "a line break first");
-    const unclosed = await tokenLines("source.kotlin", [`    "  <template value=\\"\${esc(`, `        "data-$name",`, `    )}\\" />",`]);
-    assert.ok(unclosed[1]!.every((x) => !x.scopes.some((s) => s.includes("html"))), "white space first, and the literal goes on past its line in a template: Kotlin's");
-    assert.match(scopeOf(await tokens("source.kotlin", `val a = Trusted("""raw <b>x</b>""")`), "b"), tag, "Trusted's raw argument");
-    assert.match(scopeOf(await tokens("source.kotlin", `fun f(name: String) = interpolate { "Hello <b>\${+name}</b>" }`), "b"), tag, "text first in the block");
-    const opening = await tokenLines("source.kotlin", [`fun f(c: Boolean) = interpolate { "no <i>way</i>"`, `}`, `val after = "not <u>here</u>"`]);
-    assert.match(scopeOf(opening[0]!, "i"), tag, "the literal that opens the block");
-    assert.ok(opening[2]!.every((x) => !x.scopes.some((s) => s.includes("html"))), "and nothing after it");
-    const raw = await tokenLines("source.kotlin", [`fun f(name: String) = interpolate { """`, `    <b>\${+name}</b>`, `    """`, `}`]);
-    assert.match(scopeOf(raw[1]!, "b"), tag, "a raw literal that opens the block and ends its line, its next line opening with a tag");
-    const letter = await tokenLines("source.kotlin", [`fun f(name: String) = interpolate { """`, `    Dear $name, thanks.`, `""" }`]);
-    assert.ok(letter[1]!.every((x) => !x.scopes.some((s) => s.includes("html"))), "and no HTML where it writes none");
-    assert.match(scopeOf(await tokens("source.kotlin", `fun f() = Trusted("bold <b>text</b>")`), "b"), tag, "Trusted's argument");
-    const wrapped = await tokenLines("source.kotlin", [`fun f() = Trusted(`, `    "bold <b>wrapped</b>",`, `)`]);
-    assert.match(scopeOf(wrapped[1]!, "b"), tag, "Trusted's argument on a line of its own");
-    const called = await tokenLines("source.kotlin", [`val t = Trusted(`, `    "plain text",`, `)`]);
-    assert.doesNotMatch(scopeOf(called[0]!, "Trusted"), /entity\.name\.function/, "and Kotlin's grammar keeps the call's name");
-    assert.ok(called[1]!.every((x) => !x.scopes.some((s) => s.includes("html"))), "a plain argument stays a string");
-    const plain = (line: string) => tokens("source.kotlin", line).then((t) => t.every((x) => !x.scopes.some((s) => s.includes("html"))));
-    assert.ok(await plain(`fun f(name: String) = interpolate { "render $name" }`), "a literal of the block that writes no tag");
-    assert.ok(await plain(`fun f(url: String) = Trusted("https://cdn.example.com/$url")`), "Trusted's argument that writes no tag");
-    assert.ok(await plain(`public value class Trusted(val html: String)`), "Trusted's declaration");
-    const qualified = `fun f() = io.github.markusaugust.streamlord.core.domain.Trusted("bold <b>text</b>")`;
-    assert.match(scopeOf(await tokens("source.kotlin", qualified), "b"), tag, "Trusted written with core's package");
-    const qualifiedWrapped = await tokenLines("source.kotlin", [`fun f() = io.github.markusaugust.streamlord.core.domain.Trusted(`, `    "bold <b>wrapped</b>",`, `)`]);
-    assert.match(scopeOf(qualifiedWrapped[1]!, "b"), tag, "and its argument on a line of its own");
-    assert.ok(await plain(`fun f() = other.Trusted("bold <b>text</b>")`), "somebody else's Trusted, called on a receiver");
-    const logged = await tokenLines("source.kotlin", [`fun f(x: String) = interpolate {`, `    val err = "warn: <b>$x</b>"`, `    "<p>\${+x}</p>"`, `}`]);
-    assert.ok(logged[1]!.every((x) => !x.scopes.some((s) => s.includes("html"))), "a literal a val of the block is set to");
-    const after = await tokens("source.kotlin", `fun r() = interpolate { """plain""" }.also { log("<b>x</b>") }`);
-    assert.doesNotMatch(scopeOf(after, "plain"), /html/, "a raw literal of the block that writes no tag before its closing quotes");
-    const prefixed = await tokens("source.kotlin", `fun f() = interpolate(listOf("data-")) { "Hi <b>\${+n}</b>" }`);
-    assert.match(scopeOf(prefixed, "b"), tag, "prefixes before the block");
-    assert.match(scopeOf(prefixed, `"data-"`) + scopeOf(prefixed, "data-"), /string/, "and the prefixes keep Kotlin's colours");
-    const annotated = await tokens("source.kotlin", `@GetMapping("/feed") fun feed() = 1`, false);
-    const before = await baseTokens(`@GetMapping("/feed") fun feed() = 1`);
-    const perCharacter = (toks: { text: string; scopes: string[] }[]) => toks.flatMap((x) => [...x.text].map(() => x.scopes.join(" ")));
-    assert.deepEqual(perCharacter(annotated), perCharacter(before), "an annotation keeps the host grammar's colours");
-    const note = await tokens("source.kotlin", `@Deprecated("<b>not</b> markup") fun f() = 1`);
-    assert.ok(note.every((x) => !x.scopes.some((s) => s.includes("html"))), "an annotation's message is no markup");
-  });
-
-  it("reads the annotation by its qualified name too", async () => {
-    // The string opens no tag, so only the marker makes it HTML.
-    const lines = await tokenLines("source.kotlin", [`@org.intellij.lang.annotations.Language("HTML")`, `fun page(): String = """x <b data-text="$count">y</b>"""`]);
-    assert.match(scopeOf(lines[1]!, "text"), /entity\.other\.attribute-name\.datastar\.plugin/);
-  });
-
-  it("follows the injection marker across lines", async () => {
-    for (const marker of [`@Language("HTML")`, `// language=HTML`]) {
-      // The second string's first line opens no tag, so it is no HTML: only the marker could make it one.
-      const lines = await tokenLines("source.kotlin", [marker, `fun page(): String = """`, `  <div data-text="$count" class="x">`, `"""`, `val after = """`, `  not marked, <p>not at the start</p>`, `"""`]);
-      assert.match(scopeOf(lines[2]!, "div"), /entity\.name\.tag\.html/, marker);
-      assert.match(scopeOf(lines[2]!, "text"), /entity\.other\.attribute-name\.datastar\.plugin/, marker);
-      assert.match(scopeOf(lines[2]!, "class"), /entity\.other\.attribute-name\.html/, marker);
-      assert.match(scopeOf(lines[3]!, `"""`), /string\.quoted\.triple\.kotlin/, marker);
-      assert.ok(lines[5]!.every((x) => !x.scopes.some((s) => s.includes("html"))), `${marker}: the marker reaches one string only`);
-    }
-    const param = await tokenLines("source.kotlin", [`fun wrap(@Language("HTML") html: String, title: String) {`, `    val x = "not <html>"`]);
-    assert.ok(param[1]!.every((x) => !x.scopes.some((s) => s.includes("html"))), "a parameter annotation does not reach the body");
-    const withDefault = await tokenLines("source.kotlin", [`fun wrap(@Language("HTML") html: String? = null, title: String) {`, `    val x = "not <b>"`]);
-    assert.ok(withDefault[1]!.every((x) => !x.scopes.some((s) => s.includes("entity.name.tag"))), "nor with a default value");
-    const onFunction = await tokenLines("source.kotlin", [`@Language("HTML")`, `fun greeting(name: String): String = """`, `Hello <b data-onn:click="x()">$name</b>`, `"""`]);
-    assert.match(scopeOf(onFunction[2]!, "b"), /entity\.name\.tag\.html/, "a function's own parameters do not cancel the marker");
-    const paramDefault = await tokens("source.kotlin", `@Language("HTML") fun row(label: String = "Untitled"): String = """<tr data-text="$x"></tr>"""`);
-    assert.ok(!scopeOf(paramDefault, "Untitled").includes("html"), "a parameter default before the literal stays a string");
-    assert.match(scopeOf(paramDefault, "tr"), /entity\.name\.tag\.html/);
-    assert.match(scopeOf(paramDefault, "text"), /entity\.other\.attribute-name\.datastar\.plugin/);
-  });
 });
 
 describe("html injection grammar", () => {
@@ -477,105 +317,6 @@ describe("html injection grammar", () => {
     assert.match(scopeOf(t, ".name"), /variable\.other\.property\.signal-path\.datastar/);
     assert.ok(!scopeOf(t, "user").includes("meta.embedded.inline.datastar"), scopeOf(t, "user"));
     assert.ok(t.some((x) => x.text.includes("open") && x.scopes.includes("meta.embedded.inline.datastar")));
-  });
-
-  it("reads a value in single quotes, and one in escaped quotes in a plain Kotlin string", async () => {
-    const html = await tokens("text.html.basic", `<div data-show='$open' data-signals='{"a": 1}' data-bind='name' class="x">`);
-    assert.ok(html.some((x) => x.text.includes("open") && x.scopes.includes("meta.embedded.inline.datastar")), "single quotes");
-    assert.ok(html.some((x) => x.text.includes("a") && x.scopes.includes("meta.embedded.inline.datastar")), "JSON in single quotes");
-    assert.match(scopeOf(html, "bind"), /attribute-name\.datastar\.plugin/);
-    assert.match(scopeOf(html, "name"), /variable\.other\.constant\.signal\.datastar/, "a signal name in single quotes");
-    assert.match(scopeOf(html, "class"), /entity\.other\.attribute-name\.html/);
-    const kt = await tokens("source.kotlin", `val h = "<div data-show=\\"\\$open\\" data-text='\\$count' data-persist id=\\"a\\">"`, false);
-    assert.match(scopeOf(kt, "open"), /signal\.datastar/);
-    assert.match(scopeOf(kt, "count"), /signal\.datastar/);
-    // A Kotlin `\$` is an escape before the signal; the value ends at its escaped quote.
-    assert.ok(kt.some((x) => x.text === "\\" && x.scopes.includes("constant.character.escape.kotlin")));
-    assert.ok(kt.filter((x) => x.text === `\\"` && x.scopes.includes("punctuation.definition.string.end.html")).length >= 1);
-    assert.match(scopeOf(kt, "persist"), /attribute-name\.datastar\.plugin/);
-    // The Kotlin string still ends where it did.
-    assert.match(kt[kt.length - 1]!.scopes.join(" "), /punctuation\.definition\.string\.end\.kotlin/);
-    // JSON keys in escaped quotes inside a single-quoted value close where they open, and so does the Kotlin string.
-    const json = await tokenLines("source.kotlin", [`val h = "<div data-signals='{\\"a\\": 1}'></div>"`, "val after = 1"]);
-    assert.match(json[0]![json[0]!.length - 1]!.scopes.join(" "), /punctuation\.definition\.string\.end\.kotlin/);
-    assert.ok(json[1]!.every((x) => !x.scopes.some((s) => s.includes("datastar") || s.includes("html"))), "the next line is Kotlin");
-    // A Kotlin string that ends inside an escaped value ends the value too. The open tag runs on, as HTML's own grammar has it.
-    const cut = await tokenLines("source.kotlin", [`val h = "<div data-show=\\"\\$a" + x`, "val after = 1"]);
-    assert.ok(cut[1]!.every((x) => !x.scopes.some((s) => s.includes("datastar"))), "the line after a cut value is no Datastar");
-  });
-
-  // HTML's grammar has no end of its own at a Kotlin quote: in a region, what it has open there takes the lines after it.
-  it("ends the HTML of a literal with the literal, whatever the HTML leaves open", async () => {
-    const html = (t: { scopes: string[] }[]) => t.some((x) => x.scopes.some((s) => s.includes("html") || s === "source.js"));
-    for (const open of [
-      `assertContains(page, "<lt-suggestion")`,
-      `raw.replaceFirst("<svg ", "<svg aria-hidden=\\"true\\" ")`,
-      `val x = "<p>a <c"`,
-      `assertContains(page, "<!--! Font Awesome Free")`,
-      `assertFalse("<script>alert" in html)`,
-      `val fragment = "<svg viewBox=\\"0 0 1 1\\">"`,
-      `val cut = "<div title=\\"a>"`,
-      `val joined = "<a href=\\"" + url + "\\">"`,
-      `val names = Regex("""<template name="([^"]+)" """).findAll(xml)`,
-      `sb.append("""<svg viewBox="0 0 1 1" role="img">""")`,
-      `out.append("""<!--""")`,
-      `val four = Regex("""<option value="a"""").find(page)`,
-      `// language=HTML\nval marked = "<a href=\\"" + rest`,
-      `@Language("HTML") val noted = "<svg " + rest`,
-      `patchElements("<p><svg>")`,
-      `patchElements("""<p title='"'>x</p><svg>""")`,
-      `val markup = interpolate("<svg class=\\"%s\\">", name)`,
-      `val built = interpolate { "<svg class=\\"\${+name}\\">" }`,
-      `val trusted = Trusted("<b>bold")`,
-      `executeScript("var a = \\"x")`,
-    ]) {
-      const lines = open.split("\\n");
-      const t = await tokenLines("source.kotlin", [DSL_IMPORT, ...lines, "val after = 1", "fun f() = after"]);
-      const literal = t[lines.length]!;
-      assert.ok(html(literal) || literal.some((x) => x.scopes.includes("meta.embedded.block.javascript")), `${open}: its text is read`);
-      for (const after of [t[lines.length + 1]!, t[lines.length + 2]!]) {
-        assert.ok(!html(after) && after.every((x) => !x.scopes.some((s) => s.startsWith("string") || s.includes("embedded"))), `${open}: the lines after are code`);
-      }
-      const last = literal.filter((x) => x.text.trim() !== "").pop()!;
-      assert.ok(!last.scopes.some((s) => s.includes("html") || s.includes("embedded")), `${open}: and so is what follows it on its line`);
-    }
-    // A raw literal that goes on past its line is a region still, and reads to its closing quotes.
-    const long = await tokenLines("source.kotlin", ['val h = """<ul>', "  <li>a</li>", '</ul>"""', "val after = 1"]);
-    assert.ok(html(long[1]!) && html(long[2]!), "the lines of a raw literal");
-    assert.ok(!html(long[3]!), "and the line after it");
-    // A template is passed whole with what it holds: a raw string, a char of any kind, a comment, a string's own templates, braces four deep.
-    for (const whole of [
-      `val a = """<ul>\${items.joinToString("") { """<li class="a">\$it</li>""" }}</ul>""" + tail`,
-      `val b = "<p>\${a.map { b -> b.map { c -> c.let { "x" } } }}</p>" + tail`,
-      `val c = "<p>\${'"'}</p>" + tail`,
-      `val d = "<p>\${"""x"""}</p>" + tail`,
-      `val e = "<p>\${a /* it's "quoted" */}</p>" + tail`,
-      `val f = "<p>\${g('\\u0041', "x")}</p>" + tail`,
-      `val g = "<p>\${h('\\"', "", """""", "x")}</p>" + tail`,
-      `val i = "<p>\${s.split('{').joinToString("")}</p>" + tail`,
-      `val j = "<p>\${a /* " */}</p>" + tail`,
-      `val k = "<p>\${a.map { b -> b.map { c -> c.let { d -> d.let { "x" } } } }}</p>" + tail`,
-      `val l = "<p>\${items.joinToString("") { "<li>\${t("don't")}</li>" }}</p>" + tail`,
-      `val m = "<p>\${f("\${h("*/*")}")}</p>" + tail`,
-      `val n = "<p>\${f("\${g('"')}")}</p>" + tail`,
-      `val o = "<p>\${a /* /* " */ " */}</p>" + tail`,
-    ]) {
-      const t = await tokenLines("source.kotlin", [whole, "val after = 1"]);
-      assert.match(t[0]!.filter((x) => x.text.includes("</")).map((x) => x.scopes.join(" ")).pop() ?? "", /html/, `${whole}: the closing tag is HTML`);
-      assert.ok(t[0]!.filter((x) => x.text.includes("tail")).every((x) => !x.scopes.some((s) => s.includes("html") || s.startsWith("string"))), `${whole}: what follows it is code`);
-      assert.ok(!html(t[1]!) && t[1]!.every((x) => !x.scopes.some((s) => s.startsWith("string"))), `${whole}: and so is the next line`);
-    }
-    // A template is passed whole with the strings in it, so the literal ends where Kotlin ends it.
-    const nested = await tokenLines("source.kotlin", [`val t = "<p class=\\"\${if (a) "x" else "y"}\\">\${f("z")}</p>" + tail`, "val after = 1"]);
-    assert.match(scopeOf(nested[0]!, "</p>"), /html/);
-    assert.ok(nested[0]!.filter((x) => x.text.includes("tail")).every((x) => !x.scopes.some((s) => s.includes("html") || s.startsWith("string"))), "what follows it is code");
-    assert.ok(!html(nested[1]!));
-  });
-
-  it("colours the same in an HTML string in Kotlin", async () => {
-    const t = await tokens("source.kotlin", `val h = """<div data-color="x" data-show="$a"></div>"""`);
-    assert.ok(!t.some((x) => x.text.includes("color") && x.scopes.some((s) => s.includes("datastar"))));
-    assert.match(scopeOf(t, "show"), /attribute-name\.datastar\.plugin/);
   });
 
   it("knows exactly the catalog's attributes", () => {
@@ -861,8 +602,6 @@ describe("datastar colours in Kotlin strings", () => {
     assert.deepEqual(between(t, '"', '"'), [['"', S.ktStart], ["$", S.templateBegin], ["n", S.template], ["+", S.arithmetic], ["\\", S.escape], ["$", S.dollar], ["total", S.signal], ["+", S.arithmetic], ["${'$'}", S.dollarEscape], ["m", S.signal], ["+", S.arithmetic], ["${", S.templateBegin], ["x", "identifier.kotlin"], ["}", S.templateEnd], ['"', S.ktEnd]]);
     const multi = await kinds("source.kotlin", `div { dataShow($$"$open && $\${id} > 0") }`);
     assert.deepEqual(between(multi, "$", "0"), [["$", S.dollar], ["open", S.signal], ["&&", "keyword.operator.comparison.datastar"], ["$${", S.templateBegin], ["id", "identifier.kotlin"], ["}", S.templateEnd], [">", S.arithmetic], ["0", S.number]]);
-    const html = await kinds("source.kotlin", `val h = """<p data-text="$n + \${'$'}m"></p>"""`, false);
-    assert.deepEqual(between(html, "$", "m"), [["$", S.templateBegin], ["n", S.template], ["+", S.arithmetic], ["${'$'}", S.dollarEscape], ["m", S.signal]]);
   });
 
   it("colours a DSL call's expression on the next line, in a raw string, by name, and as a lone object", async () => {
@@ -908,15 +647,6 @@ describe("datastar colours in Kotlin strings", () => {
       const t = await kinds("source.kotlin", `div { ${call} }`);
       assert.ok(t.some(([text, s]) => text === name && s === S.signal), `${call}: ${JSON.stringify(t)}`);
     }
-  });
-
-  it("colours HTML in a raw string that opens on the next line", async () => {
-    const lines = await tokenLines("source.kotlin", ['val h = """', '    <div data-text="${\'$\'}a">', '""".trimIndent()', 'val sql = """', "    select $x", '"""', "val y = 2"]);
-    assert.ok(lines[1]!.some((x) => x.scopes.includes(S.plugin)), "the attribute");
-    assert.ok(lines[1]!.some((x) => x.scopes.includes(S.signal)), "the signal");
-    assert.ok(!lines[4]!.some((x) => x.scopes.some((s) => s.includes("html"))), "a string that is no HTML");
-    assert.ok(lines[4]!.some((x) => x.scopes.includes("string.quoted.triple.kotlin")), "still a string");
-    assert.ok(lines[6]!.every((x) => !x.scopes.some((s) => s.startsWith("string"))), "the next statement is code");
   });
 
   it("reads a long line without backtracking", async () => {
@@ -982,13 +712,6 @@ describe("what is not Datastar's", () => {
     assert.ok(!m.some((x) => x.scopes.some((s) => s.includes("datastar"))), "the text of <mi>");
   });
 
-  it("counts the dollars of a $$$ string", async () => {
-    const t = await kinds("source.kotlin", `val h = $$$"""<p data-text="$\${x} + $$\${y}"></p>"""`, false);
-    const template = (name: string) => t.some(([text, s], i) => text === name && t[i - 1]?.[1] === S.templateBegin && s.includes("kotlin"));
-    assert.ok(template("y"), `three dollars open a template: ${JSON.stringify(t)}`);
-    assert.ok(!template("x"), "two are text");
-  });
-
   it("gives an object key's colon a punctuation scope, and a signal attribute only a name", async () => {
     const t = await kinds("text.html.basic", `<div data-signals="{slots: 8}" data-on:click="@post('/x', {retry: 'never'})" data-indicator="a b">`);
     assert.deepEqual(between(t, "slots", "8"), [["slots", S.objectKey], [":", "punctuation.separator.key-value.datastar"], ["8", S.number]]);
@@ -1020,27 +743,6 @@ describe("Kotlin strings the analysis reads as Datastar", () => {
   const text = <T extends { text: string }>(t: T[]) => t.filter((x) => x.text.trim() !== "");
   const kindsOf = (t: { text: string; scopes: string[] }[]): [string, string][] => text(t).map((x) => [x.text, own(x)]);
 
-  it("counts the dollars of a raw string that opens on the next line", async () => {
-    const two = await tokenLines("source.kotlin", ['val h = $$"""', '    <p data-text="$count + $${id} + $$id"></p>', '""".trimIndent()']);
-    assert.deepEqual(between(kindsOf(two[1]!), "$", '"'), [
-      ["$", S.dollar],
-      ["count", S.signal],
-      ["+", S.arithmetic],
-      ["$${", S.templateBegin],
-      ["id", "identifier.kotlin"],
-      ["}", S.templateEnd],
-      ["+", S.arithmetic],
-      ["$$", S.templateBegin],
-      ["id", S.template],
-      ['"', S.stringEnd],
-    ]);
-    const three = await tokenLines("source.kotlin", ['val h = $$$"""', '    <p data-text="$$a + $$${b}"></p>', '"""']);
-    assert.ok(text(three[1]!).some((x) => x.text === "a" && x.scopes.includes(S.signal)), "two dollars are text in a $$$ string");
-    assert.ok(text(three[1]!).some((x) => x.text === "$$${" && x.scopes.includes(S.templateBegin)), "three open a template");
-    const one = await tokenLines("source.kotlin", ['val h = """', '    <p data-text="$x + ${y}"></p>', '"""']);
-    assert.ok(text(one[1]!).some((x) => x.text === "x" && x.scopes.includes(S.template)), "one dollar opens a template in a plain raw string");
-  });
-
   it("colours the named arguments of a call that takes two", async () => {
     for (const [call, signal, plain] of [
       [`dataOn(event = "input", expression = "\\$q = el.value")`, "q", "input"],
@@ -1058,50 +760,6 @@ describe("Kotlin strings the analysis reads as Datastar", () => {
     assert.ok(named.some((x) => x.text === "flag" && x.scopes.includes(S.signal)), "the signal a pair names");
   });
 
-  it("reads a marked double-quoted literal as HTML however it opens", async () => {
-    const lines = await tokenLines("source.kotlin", [`@Language("HTML")`, `val p = "Hello <b data-text=\\"\\$name\\"></b>"`, "val after = 1"]);
-    assert.match(scopeOf(lines[1]!, "b"), /entity\.name\.tag\.html/);
-    assert.match(scopeOf(lines[1]!, "name"), /variable\.other\.constant\.signal\.datastar/);
-    assert.ok(lines[2]!.every((x) => !x.scopes.some((s) => s.includes("html") || s.startsWith("string"))), "the next line is code");
-  });
-
-  it("reads interpolate's format as HTML, however it opens", async () => {
-    for (const call of [
-      `interpolate("Hello <b data-text=\\"\\$name\\" data-attr:title=\\"%s\\"></b>", "t")`,
-      `interpolate(format = "Hello <b data-text=\\"\\$name\\"></b>")`,
-      `interpolate(listOf("data-x-"), "Hello <b data-text=\\"\\$name\\"></b>")`,
-      'interpolate("""Hello <b data-text="${\'$\'}name"></b>""")',
-    ]) {
-      const t = await tokens("source.kotlin", `val p = ${call}`, false);
-      assert.match(scopeOf(t, "b"), /entity\.name\.tag\.html/, call);
-      assert.match(scopeOf(t, "name"), /variable\.other\.constant\.signal\.datastar/, call);
-      assert.ok(!t.some((x) => x.text === "t" && x.scopes.some((s) => s.includes("html"))), `${call}: a value is no markup`);
-    }
-  });
-
-  it("reads an ordinary attribute's value in escaped quotes as a string", async () => {
-    const t = await tokens("source.kotlin", `fun p() = "<div class=\\"btn\\" id=\\"x\\" data-text=\\"\\$a\\"></div>"`, false);
-    assert.ok(t.every((x) => !x.scopes.some((s) => s.startsWith("invalid"))), JSON.stringify(kindsOf(t)));
-    assert.match(scopeOf(t, "btn"), /string\.quoted\.double\.html/);
-    assert.match(scopeOf(t, "a"), /variable\.other\.constant\.signal\.datastar/);
-    assert.match(t[t.length - 1]!.scopes.join(" "), /punctuation\.definition\.string\.end\.kotlin/);
-  });
-
-  it("reads a raw string's lines after their margin", async () => {
-    const lines = await tokenLines("source.kotlin", ['val h = """', '    |<div data-show="${\'$\'}open">', '    |</div>', '""".trimMargin()']);
-    assert.match(scopeOf(lines[1]!, "div"), /entity\.name\.tag\.html/);
-    assert.match(scopeOf(lines[1]!, "open"), /variable\.other\.constant\.signal\.datastar/);
-  });
-
-  it("reads an escaped dollar in a JavaScript template as the template's own", async () => {
-    const t = await kinds("source.kotlin", 'val h = """<p data-text="`x ${\'$\'}{${\'$\'}b}`"></p>"""', false);
-    assert.deepEqual(between(t, "${'$'}{", "}"), [
-      ["${'$'}{", "string.template.datastar punctuation.definition.template-expression.begin.datastar"],
-      ["${'$'}", "string.template.datastar " + S.dollarEscape],
-      ["b", "string.template.datastar " + S.signal],
-      ["}", "string.template.datastar punctuation.definition.template-expression.end.datastar"],
-    ]);
-  });
 });
 
 describe("HTML values the analysis reads as Datastar", () => {
@@ -1117,9 +775,6 @@ describe("HTML values the analysis reads as Datastar", () => {
     const kt = await tokenLines("source.kotlin", [DSL_IMPORT, `div { dataText("'Hello"); dataShow("\\$a /* x") }`, "val y = 2"]);
     assert.ok(kt[1]!.some((x) => x.text === "a" && x.scopes.includes(S.signal)), "the next call's expression");
     assert.ok(kt[2]!.every((x) => !x.scopes.some((s) => s.startsWith("string") || s.includes("datastar"))), "the next line is code");
-    const raw = await tokenLines("source.kotlin", ['val h = """<div data-text="`x" data-show="$a"></div>"""', "val y = 2"]);
-    assert.ok(raw[0]!.some((x) => x.text === "show" && x.scopes.includes(S.plugin)), "the next attribute in a raw string");
-    assert.ok(raw[1]!.every((x) => !x.scopes.some((s) => s.startsWith("string") || s.includes("datastar"))), "the line after a raw string");
   });
 
   it("gives a value's quotes the string scope HTML gives them", async () => {
@@ -1127,15 +782,6 @@ describe("HTML values the analysis reads as Datastar", () => {
     const quotes = t.filter((x) => x.text === '"' || x.text === "'");
     assert.equal(quotes.length, 10);
     for (const q of quotes) assert.ok(q.scopes.includes(q.text === '"' ? "string.quoted.double.html" : "string.quoted.single.html"), q.scopes.join(" "));
-  });
-
-  it("reads a quoted object key as a key, and an optional chain's property as a property", async () => {
-    const t = await kinds("text.html.basic", `<div data-class="{'text-red-500': $err}" data-signals='{"a-b": 1}' data-text="evt?.target.value">`);
-    assert.deepEqual(between(t, "'text-red-500'", ":"), [["'text-red-500'", S.objectKey], [":", "punctuation.separator.key-value.datastar"]]);
-    assert.deepEqual(between(t, '"a-b"', ":"), [['"a-b"', S.objectKey], [":", "punctuation.separator.key-value.datastar"]]);
-    assert.deepEqual(between(t, "evt", "value"), [["evt", "variable.language.scope.datastar"], ["?.", "punctuation.accessor.optional.datastar"], ["target", S.property], [".", S.accessor], ["value", S.property]]);
-    const kt = await kinds("source.kotlin", `val h = "<div data-signals='{\\"count\\": 0}'></div>"`, false);
-    assert.deepEqual(between(kt, '\\"count\\"', ":"), [['\\"count\\"', S.objectKey], [":", "punctuation.separator.key-value.datastar"]]);
   });
 
   it("leaves a template engine's placeholder in an HTML file to the engine, and Thymeleaf's own attributes alone", async () => {
@@ -1197,21 +843,6 @@ describe("HTML values the analysis reads as Datastar", () => {
 });
 
 describe("what the review of the highlighting fixes found", () => {
-  it("reads interpolate's format on a line of its own, as ktlint wraps it", async () => {
-    const lines = await tokenLines("source.kotlin", ["val p = interpolate(", '    "Hi <b data-text=\\"\\$a\\"></b>",', '    "x",', ")", "val y = 2"]);
-    assert.match(scopeOf(lines[1]!, "b"), /entity\.name\.tag\.html/);
-    assert.ok(lines[1]!.some((x) => x.text === "a" && x.scopes.includes(S.signal)));
-    assert.ok(!lines[2]!.some((x) => x.scopes.some((s) => s.includes("html"))), "a value is no markup");
-    assert.ok(lines[4]!.every((x) => !x.scopes.some((s) => s.startsWith("string") || s.includes("html"))), "the next statement is code");
-  });
-
-  it("reads a marked literal joined to more as HTML", async () => {
-    const lines = await tokenLines("source.kotlin", [`@Language("HTML")`, `val m2 = "Hi <b data-text=\\"\\$a\\"></b>" + suffix`, "val y = 2"]);
-    assert.match(scopeOf(lines[1]!, "b"), /entity\.name\.tag\.html/);
-    assert.ok(lines[1]!.some((x) => x.text === "a" && x.scopes.includes(S.signal)));
-    assert.ok(lines[2]!.every((x) => !x.scopes.some((s) => s.includes("html") || s.startsWith("string"))), "the marker reaches no further");
-  });
-
   it("reads Razor's @@ as Datastar's @, an action", async () => {
     const t = await kinds("text.html.cshtml", `<div data-on:click="@@post('/save')" data-show="@@peek(() => 1)">`);
     // The first @ is Razor's escape, the second the @ of Datastar's action, which the browser reads.
@@ -1219,7 +850,7 @@ describe("what the review of the highlighting fixes found", () => {
     assert.deepEqual(between(t, "peek").length > 0 && t.slice(t.findIndex(([x]) => x === "peek") - 2, t.findIndex(([x]) => x === "peek") + 1), [["@", "constant.character.escape.razor.transition"], ["@", S.at], ["peek", S.action]]);
   });
 
-  it("colours a key of any letters, keeps the assignment of a named argument, and the margin a string", async () => {
+  it("colours a key of any letters, and keeps the assignment of a named argument", async () => {
     const html = await tokens("text.html.basic", `<div data-signals:år="1" data-on:my-évent="$a">`);
     assert.match(scopeOf(html, "år"), /entity\.other\.attribute-name\.datastar\.key/);
     assert.match(scopeOf(html, "my-évent"), /entity\.other\.attribute-name\.datastar\.key/);
@@ -1228,8 +859,6 @@ describe("what the review of the highlighting fixes found", () => {
       const assigns = t.filter((x) => x.text === "=");
       assert.ok(assigns.length > 0 && assigns.every((x) => x.scopes.includes("keyword.operator.assignment.kotlin")), `${call}: ${JSON.stringify(assigns.map((x) => x.scopes))}`);
     }
-    const margin = await tokenLines("source.kotlin", ['val h = """', '    |<div data-show="${\'$\'}open">', '    |</div>', '""".trimMargin()']);
-    for (const line of [margin[1]!, margin[2]!]) assert.match(scopeOf(line, "|"), /string\.quoted\.triple\.kotlin/);
   });
 
   it("leaves FreeMarker's directives and PHP's tags in an HTML file's value out, as the analysis does", async () => {

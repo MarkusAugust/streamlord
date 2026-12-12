@@ -97,7 +97,7 @@ fun KaSession.valueAnswers(
                     else -> (target as? KaCallableSymbol)?.callableId?.let { "package ${it.packageName.asString()}\n" }
                 }
             val name = (here as? PsiNameIdentifierOwner)?.nameIdentifier?.textRange?.startOffset
-            (q.start to q.end) to ValueAnswer(type, constant, declaration, name, language(e), map = isMap(e.expressionType))
+            (q.start to q.end) to ValueAnswer(type, constant, declaration, name, language(e))
         }
 
 /**
@@ -138,12 +138,6 @@ private fun KaSession.written(
     val nullable = if (type is KaFlexibleType) !argument else type.isMarkedNullable
     return cls.classId.asFqNameString() + arguments.orEmpty() + if (nullable) "?" else ""
 }
-
-private val MAP = StandardClassIds.Map
-
-/** Whether [type] is a Map, or a class that is one, and not null. */
-private fun KaSession.isMap(type: KaType?): Boolean =
-    type != null && type.isSubtypeOf(MAP) && (type is KaFlexibleType || !type.isMarkedNullable)
 
 /** The declaration [ref] names, compiled or not. */
 private fun KaSession.symbol(ref: KtNameReferenceExpression): KaSymbol? =

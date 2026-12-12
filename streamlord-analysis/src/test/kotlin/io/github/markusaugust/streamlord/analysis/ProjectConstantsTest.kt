@@ -56,15 +56,17 @@ class ProjectConstantsTest {
     }
 
     @Test
-    fun `warns on a placeholder that names a private constant in one file and a getter in another`() {
+    fun `warns on a value that names a private constant in one file and a getter in another`() {
         val a = "private const val title = \"Home\""
         val b = "val title get() = call.request.queryParameters[\"title\"]"
-        val c = "import org.intellij.lang.annotations.Language\n\n@Language(\"html\")\nfun page() = \"\"\"<h1>\$title</h1>\"\"\""
+        val c =
+            "import io.github.markusaugust.streamlord.html.*\nimport kotlinx.html.*\n\n" +
+                "fun FlowContent.page() = h1 { dataOnClick(\"go('\$title')\") }"
         val issues =
             analyzer.analyzeKotlin(
                 Source(c, SourceLanguage.KOTLIN, constants = projectConstants(listOf(a, b, c).map(::declaredNames))),
             )
-        assertTrue(issues.any { it.code == IssueCode.UNESCAPED_INTERPOLATION }, issues.toString())
+        assertTrue(issues.any { it.code == IssueCode.UNSAFE_INTERPOLATION }, issues.toString())
         val silent =
             analyzer.analyzeKotlin(
                 Source(
@@ -73,6 +75,6 @@ class ProjectConstantsTest {
                     constants = projectConstants(listOf("const val title = \"Home\"", c).map(::declaredNames)),
                 ),
             )
-        assertEquals(emptyList(), silent.filter { it.code == IssueCode.UNESCAPED_INTERPOLATION })
+        assertEquals(emptyList(), silent.filter { it.code == IssueCode.UNSAFE_INTERPOLATION })
     }
 }

@@ -22,12 +22,13 @@ class JavaAnswersTest {
         File(dir, "j").mkdir()
         File(dir, "j/Base.java").writeText("package j;\npublic class Base { public String getTitle() { return \"\"; } }\n")
         File(dir, "Page.kt").writeText(
-            "import java.lang.annotation.RetentionPolicy\n" +
-                "fun f() = \"<p>\${AnnotationRetention.SOURCE} \${RetentionPolicy.SOURCE}</p>\"\n" +
-                "class Page : j.Base() { fun render() = \"<div>\$title</div>\" }\n",
+            "import io.github.markusaugust.streamlord.html.*\nimport kotlinx.html.*\nimport java.lang.annotation.RetentionPolicy\n" +
+                "fun FlowContent.f() = p { dataOnClick(\"go('\${AnnotationRetention.SOURCE}', '\${RetentionPolicy.SOURCE}')\") }\n" +
+                // Outside a DSL block, whose receiver would give title a meaning of its own.
+                "class Page : j.Base() { fun render(h: HTMLTag) = h.dataOnClick(\"go('\$title')\") }\n",
         )
         val answered =
-            inSession(dir, classPath("kotlin-stdlib")) { _, files ->
+            inSession(dir, classPath("kotlin-stdlib", "streamlord-core", "streamlord-html", "kotlinx-html")) { _, files ->
                 val file = files.single { it.name == "Page.kt" }
                 val asked = Analyzer().valueQuestions(Source(file.text, SourceLanguage.KOTLIN))
                 val answers = analyze(file) { contextOf<KaSession>().valueAnswers(file, asked) }

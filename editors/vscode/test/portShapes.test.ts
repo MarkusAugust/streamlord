@@ -59,7 +59,6 @@ describe("what the port hands over has the shape its types declare", () => {
         check("HoverText", port.hover(src, at, isKotlin, "data-"), `hover@${at}`);
         check("Signature", port.signatureHelp(src, at, isKotlin, "data-"), `signatureHelp@${at}`);
         check("SignalSite", port.signalSiteAt(places, signals.definitions, at), `signalSiteAt@${at}`);
-        if (isKotlin) check("Fix", port.rewriteAt(src, at, at, "data-", []), `rewriteAt@${at}`);
       }
       check("SignalSite", port.signalSitesNaming(places, signals.definitions, "count", true), "signalSitesNaming");
     }

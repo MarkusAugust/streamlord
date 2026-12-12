@@ -23,11 +23,12 @@ class EnumNamesTest {
             listOf("o.status.name", "o.status.name.lowercase()", "s.name", "java.time.DayOfWeek.of(1).name", "o.maybe!!.name")
         val text = listOf("o.name", "o.name.lowercase()", "n.name", "o.status.toString() + o.name")
         File(dir, "Page.kt").writeText(
-            "import shop.*\nfun f(o: Order, s: Status, n: Named) = \"\"\"" +
-                (own + text).joinToString("") { "<p class=\"x-\${$it}\">x</p>" } + "\"\"\"\n",
+            "import io.github.markusaugust.streamlord.html.*\nimport kotlinx.html.*\nimport shop.*\n" +
+                "fun FlowContent.f(o: Order, s: Status, n: Named) = p {\n" +
+                (own + text).joinToString("") { "    dataOnClick(\"go('x-\${$it}')\")\n" } + "}\n",
         )
         val warned =
-            inSession(dir, classPath("kotlin-stdlib")) { _, files ->
+            inSession(dir, classPath("kotlin-stdlib", "streamlord-core", "streamlord-html", "kotlinx-html")) { _, files ->
                 val file = files.single { it.name == "Page.kt" }
                 val source = Source(file.text, SourceLanguage.KOTLIN)
                 val answers = Analyzer().answered(source) { asked -> analyze(file) { contextOf<KaSession>().valueAnswers(file, asked) } }

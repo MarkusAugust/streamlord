@@ -70,7 +70,7 @@ class StreamlordAnalysis(
         if (file == null) return Modules.UNKNOWN
         val core = ProjectLibraries.known(file, StreamlordLibrary.CORE) ?: return Modules.UNKNOWN
         val html = ProjectLibraries.known(file, StreamlordLibrary.HTML) ?: return Modules.UNKNOWN
-        return Modules.known(core, html, ProjectLibraries.coreHtml(file) != false)
+        return Modules.known(core, html)
     }
 
     /** A Kotlin file as the analysis reads it, with each call and each literal it asks about resolved by the Kotlin plugin. */
@@ -133,9 +133,8 @@ class StreamlordAnalysis(
     }
 
     /**
-     * The issues of a Kotlin file, by call site or HTML string, each value joined into an HTML string judged by what the Kotlin
-     * plugin knows of its type. A call that resolves to something other than Streamlord is read as any call is, its HTML string
-     * a free one. The text is judged again when the file, the settings or the project's modules change, after one reading
+     * The issues of a Kotlin file, by call site, each value written into a Datastar expression judged by what the Kotlin
+     * plugin knows of its type. A call that resolves to something other than Streamlord is read as any call is. The text is judged again when the file, the settings or the project's modules change, after one reading
      * more of it for the values the analysis asks about; an edit elsewhere types those again, and judges them again only when an
      * answer comes out different.
      */
@@ -252,7 +251,7 @@ class StreamlordAnalysis(
 
     /**
      * The signals the expressions of a Kotlin file read, with the calls the Kotlin plugin resolves elsewhere named: an
-     * expression handed to one is no Datastar, and its HTML string is a free one.
+     * expression handed to one is no Datastar.
      */
     fun streamlordSignalReferences(file: KtFile): List<SignalReference> =
         bySource(file, REFERENCES, source(file), analyzer::signalReferences)

@@ -26,8 +26,12 @@ class AttributePrefixTest {
             html("""<div data-ds-signals:my-value__case.kebab="1" data-ds-text="${'$'}my-value"></div>""", "data-ds-"),
         )
         assertEquals(emptyList(), html("""<input data-ds-bind="my-value"><p data-ds-text="${'$'}my-value"></p>""", "data-ds-"))
-        val inKotlin = "fun f() = \"<div data-ds-signals:my-value__case.kebab=\\\"1\\\" data-ds-text=\\\"\\\$my-value\\\"></div>\""
+        val inKotlin =
+            dsl + "fun FlowContent.f() { div { attributes[\"data-ds-signals:my-value__case.kebab\"] = \"1\"; " +
+                "attributes[\"data-ds-text\"] = \"\\\$my-value\" } }"
         assertEquals(emptyList(), kotlin(inKotlin, "data-ds-"))
+        // The form is read, not passed over: an expression that stops short there is told of.
+        assertEquals(listOf(IssueCode.EXPRESSION_SYNTAX), kotlin(inKotlin.replace("my-value\"", "my-value +\""), "data-ds-"))
     }
 
     @Test

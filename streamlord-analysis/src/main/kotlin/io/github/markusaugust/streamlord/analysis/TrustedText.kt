@@ -128,139 +128,6 @@ private fun Analyzer.standsFor(
 }
 
 /**
- * Whether [text], a value written at [start], is what another file's or a library's function gives, or a `val` set to that: the
- * author's own to answer for, whose making this file does not show. Not what Kotlin's or Java's own functions make of a text,
- * `name.trim()`: the editor tells whose the function is, and where it does not, its name does.
- */
-internal fun Analyzer.givenByCall(
-    src: String,
-    opts: Reading,
-    text: String,
-    start: Int,
-): Boolean {
-    if (KOTLIN_NAME.matchEntire(text) != null) {
-        val set = setBy(src, text, start) ?: return false
-        return KOTLIN_NAME.matchEntire(set.text) == null &&
-            givenByCall(src, opts, set.text, src.indexOf(set.text, set.start).coerceAtLeast(set.start))
-    }
-    // A call the text does know, a helper of Streamlord's handed a name, is what it writes.
-    if (valueKind(src, text, start, opts.constants, sdk = opts.modules) != null) return false
-    return templateValues(text).all { v ->
-        val call = lastCall(v.text) ?: return false
-        if (!wholeOperand(v.text)) return false
-        val from = src.indexOf(v.text, start).coerceAtLeast(start)
-        val told = opts.answer(from, from + v.text.length)?.takeIf { it.type != null }
-        when {
-            told == null -> {
-                call.lambda == null && !MAKES_COLLECTION.containsMatchIn(call.name) && !madeHere(src, call, from) &&
-                    !ofShownText(src, call, from)
-            }
-
-            told.declaredAt != null || told.type!!.substringBefore('<').removeSuffix("?") in fileFacts(src).classes -> {
-                false
-            }
-
-            // A class of Kotlin's or Java's own, a String or a Map, writes no attributes.
-            else -> {
-                !KOTLINS_PACKAGE.containsMatchIn(told.declaration ?: "package ${told.type}")
-            }
-        }
-    }
-}
-
-/**
- * Whether the value [text] at [start], marked alone among a tag's attributes, may be a Map, which interpolate writes as them: as
- * the editor tells of its type, and where it tells none, as far as the text does not show it to be something else.
- */
-internal fun Analyzer.mayBeMap(
-    src: String,
-    opts: Reading,
-    text: String,
-    start: Int,
-): Boolean {
-    opts.map(start, start + text.length)?.let { return it }
-    val operands = splitTop(if (text.startsWith("(") && text.endsWith(")")) text.drop(1).dropLast(1) else text, "+").map { it.trim() }
-    if (operands.size > 1) return mayBeMap(src, opts, operands[0], src.indexOf(operands[0], start))
-    // Cast to a Map, or to a class of the file's own, which may be one: any other type is not shown to be one.
-    castOf(text)?.let { c -> return c.type.removeSuffix("?").let { MAP_TYPE.containsMatchIn(it) || it in fileFacts(src).classes } }
-    if (KOTLIN_NAME.matchEntire(text) != null) {
-        val d = declarationOf(src, text, start) ?: return false
-        val type =
-            d.type?.trim()
-                ?: return setBy(
-                    src,
-                    text,
-                    start,
-                )?.let { mayBeMap(src, opts, it.text, src.indexOf(it.text, it.start).coerceAtLeast(it.start)) } ==
-                    true
-        return MAP_TYPE.containsMatchIn(type) ||
-            (KOTLIN_NAME.matchEntire(type) != null && type != "Any" && COLLECTION.matchEntire(type) == null && typeFact(src, type) == null)
-    }
-    if (valueKind(src, text, start, opts.constants, sdk = opts.modules) != null) return false
-    return templateValues(text).all { v ->
-        val call = lastCall(v.text.replace(CALLS_TYPES, ""))
-        if (call == null) {
-            KOTLIN_NAME.matchEntire(v.text) != null && v.text != text &&
-                mayBeMap(src, opts, v.text, src.indexOf(v.text, start).coerceAtLeast(start))
-        } else {
-            val from = src.indexOf(v.text, start).coerceAtLeast(start)
-            (call.name == "orEmpty" || call.name !in KOTLINS_OWN) && !callsFileFunction(src, call.name, from, call.receiver) &&
-                !holdsText(src, rootOf(call), from)
-        }
-    }
-}
-
-/** The type arguments of a call, `<String, Any?>` of `mutableMapOf<String, Any?>()`. */
-private val CALLS_TYPES = regex("""<[\p{L}\p{Nd}_.,?<>* ]*>(?=\()""")
-
-/** The declaration of Kotlin's or Java's own, by its package. */
-private val KOTLINS_PACKAGE = regex("""^package (?:kotlin|java|javax)(?:\.|\s|$)""")
-
-/** The functions of Kotlin's own that give a text they are handed, or one made of it, beside [TEXT_TRANSFORMS] and [STRING_CHANGES]. */
-private val KOTLINS_OWN =
-    TEXT_TRANSFORMS + STRING_CHANGES + setOf("first", "format", "get", "joinToString", "last", "plus", "single", "toString")
-
-/** A function of Kotlin's that makes a collection of what it is handed, which no template writes as attributes: `mapOf`, `mutableListOf`. */
-private val MAKES_COLLECTION = regex("""(?:[mM]ap|[lL]ist|[sS]et)Of$""")
-
-/** The name [call] starts with, `names` of `names.sorted().first()`. */
-private fun rootOf(call: Call): String = KOTLIN_NAME.matchAt(call.receiver.orEmpty().trim(), 0)?.value.orEmpty()
-
-/** Whether the file shows the making of what [call], written at [at], gives: by a function or a class of its own, or a name it holds one in. */
-private fun madeHere(
-    src: String,
-    call: Call,
-    at: Int,
-): Boolean =
-    call.name in KOTLINS_OWN || callsFileFunction(src, call.name, at, call.receiver) || call.name in fileFacts(src).classes ||
-        rootOf(call) in fileFacts(src).classes ||
-        (call.receiver == null && declarationOf(src, call.name, at) != null)
-
-/** Whether [call], written at [at], is of a text or of texts the file declares, or is handed one. */
-private fun ofShownText(
-    src: String,
-    call: Call,
-    at: Int,
-): Boolean {
-    if (holdsText(src, rootOf(call), at)) return true
-    val code = lexKotlin(call.args).mask
-    return KOTLIN_NAME.findAll(call.args).any { code[it.range.first] && holdsText(src, it.value, at) }
-}
-
-private fun holdsText(
-    src: String,
-    name: String,
-    at: Int,
-): Boolean {
-    val d = declarationOf(src, name, at) ?: return false
-    return holdsStrings(d, map = true) ||
-        d.type
-            ?.let { typeFact(src, it) }
-            .plain()
-            .isString()
-}
-
-/**
  * Whether every part of the value [text], written at [at], is the author's own or a number: a literal of such parts, a sum of them, a
  * `val` set to one or an element of a collection of them. What is not shown to be so is not.
  */
@@ -421,80 +288,11 @@ private fun elementShown(
     return if (holdsStrings(declarationOf(src, iterable, at))) TrustedText.OUTSIDE else TrustedText.UNSEEN
 }
 
-/**
- * The issue of `Trusted(x)`, the call at [site] with the argument [arg], where the source shows x may hold text from outside:
- * a warning for a String it names, a hint for what it cannot see. [advice] says what to do with x instead, with [VALUE] where it names x, and [place] where x lands if escaping is not enough there.
- */
-internal fun trustedOutsideIssue(
-    src: String,
-    site: CallSite,
-    arg: Arg,
-    text: TrustedText,
-    advice: String,
-    fix: Fix? = null,
-    place: String? = null,
-): Issue {
-    val end = site.closeParen + 1
-    // A name is written as it is, and anything else, `it` too, as code among words.
-    val value = shortened(uncommented(src, arg).text.trim()).let { if (it != "it" && PLAIN_NAMES.matchEntire(it) != null) it else "`$it`" }
-    val call = shortened(src.substring(site.nameStart, end))
-    val message =
-        advice.replace(VALUE, value) +
-            if (place == null) " $call does not escape it." else " $call writes $value as it is, and escaping is not enough in $place."
-    val severity = if (text == TrustedText.OUTSIDE) Severity.WARNING else Severity.HINT
-    return Issue(site.nameStart, end, message, severity, IssueCode.TRUSTED_OUTSIDE_TEXT, listOfNotNull(fix))
-}
-
-/** A name, or names read one of the other: `order.note`. */
-private val PLAIN_NAMES = regex("""[\p{L}_][\p{L}\p{Nd}_.]*""")
-
 /** Where [trustedOutsideIssue]'s advice names the value. */
 internal const val VALUE = "\u0000"
 
-/** What to do with x where interpolate escapes x itself: mark it in a block, pass it to the placeholder form, mark it in one. */
-internal const val MARK_IT = "Mark $VALUE itself with + instead, unless it is markup you built."
-internal const val PASS_IT = "Pass $VALUE itself to interpolate instead, unless it is markup you built."
-internal const val MARK_IT_IN_INTERPOLATE = "Mark $VALUE itself with + in interpolate { } instead, unless it is markup you built."
-
 /** Whether the source warns or hints of a `Trusted` given [text]: a String it names, or what it cannot see. */
 internal fun TrustedText.said(): Boolean = this == TrustedText.OUTSIDE || this == TrustedText.UNSEEN
-
-/**
- * The call of core's `Trusted` that [value], a value written at [start] to [end] (its package before it at most, a `+` it is
- * marked with aside), is whole; null where it is none, or the editor resolves it to another package.
- */
-internal fun Analyzer.trustedCallAt(
-    src: String,
-    opts: Reading,
-    start: Int,
-    end: Int,
-): Pair<CallSite, Arg>? {
-    val calls = fileFacts(src).trustedCallsByEnd[end] ?: return null
-    val call =
-        calls.firstOrNull { (site, _) ->
-            site.nameStart >= start &&
-                src.substring(start, site.nameStart).all { it.isLetterOrDigit() || it in "._`" }
-        } ?: return null
-    return call.takeIf { !opts.fact(start, end).isOther() }
-}
-
-/**
- * The call of core's `Trusted` that the value written at [start] to [end] gives, and whether the value is that call: the call
- * itself, a `val` set to one and nothing more, or a call of the file's one function of that name whose one result is one.
- */
-internal fun Analyzer.trustedGiven(
-    src: String,
-    opts: Reading,
-    start: Int,
-    end: Int,
-): Pair<Pair<CallSite, Arg>, Boolean>? {
-    trustedCallAt(src, opts, start, end)?.let { return it to true }
-    if (fileFacts(src).trustedCalls.isEmpty()) return null
-    val text = src.substring(start, end).trim()
-    val at = start + src.substring(start, end).indexOf(text)
-    val given = trustedSpan(src, text, at) ?: return null
-    return trustedCallAt(src, opts, given.first, given.last + 1)?.let { it to false }
-}
 
 /**
  * Where the code [text], written at [at], is set to or gives a call of `Trusted`: what a `val` it names is set to, and nothing
@@ -521,18 +319,6 @@ internal fun trustedSpan(
     val from = result.start + src.substring(result.start, result.end).indexOf(result.text)
     return (from until from + result.text.length).takeIf { coreCall(src, result.text, "Trusted") }
 }
-
-/**
- * The fix that drops `Trusted(...)` around its argument: [from] to [to], the value as written, becomes [text]. The import of
- * Trusted goes too where nothing else in the file names it.
- */
-internal fun dropTrusted(
-    src: String,
-    value: String,
-    from: Int,
-    to: Int,
-    text: String,
-): Fix = Fix("Drop Trusted around $value", from, to, text, importRemoval(src, DOMAIN, "Trusted", from until to), preferred = false)
 
 /**
  * How the value of [ip] is told of: a hint where its type is one the text cannot tell, no [fact], and it is a plain name or a

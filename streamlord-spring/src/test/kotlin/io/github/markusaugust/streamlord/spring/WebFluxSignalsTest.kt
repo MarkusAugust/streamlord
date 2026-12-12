@@ -7,7 +7,6 @@ import io.github.markusaugust.streamlord.core.domain.DatastarEvent
 import io.github.markusaugust.streamlord.core.domain.ExecuteScript
 import io.github.markusaugust.streamlord.core.domain.PatchElements
 import io.github.markusaugust.streamlord.core.domain.PatchSignals
-import io.github.markusaugust.streamlord.core.domain.interpolate
 import io.github.markusaugust.streamlord.json.jackson.JacksonSignalsCodec
 import io.github.markusaugust.streamlord.test.datastarEvents
 import kotlinx.coroutines.flow.Flow
@@ -56,7 +55,7 @@ class WebFluxSignalsTest {
         fun add(
             @ModelAttribute quest: Quest,
         ): ResponseEntity<Flow<ServerSentEvent<String>>> =
-            flowOf(PatchElements(interpolate("""<li id="quest">%s</li>""", quest.title))).asDatastarResponse()
+            flowOf(PatchElements("""<li id="quest">${quest.title.replace("&", "&amp;").replace("<", "&lt;")}</li>""")).asDatastarResponse()
 
         // What the page does not show: on WebFlux a @RequestParam is read from the query alone.
         @PostMapping("/param")

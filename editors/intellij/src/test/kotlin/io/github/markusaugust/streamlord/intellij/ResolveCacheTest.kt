@@ -22,13 +22,16 @@ class ResolveCacheTest : StreamlordTestCase() {
         val file =
             myFixture.configureByText(
                 "Feed.kt",
-                "import dev.datastar.kotlin.sdk.ServerSentEventGenerator\nimport other.dataText\n$calls",
+                "import dev.datastar.kotlin.sdk.ServerSentEventGenerator\nimport other.dataText\n$calls\n" +
+                    // Written with kotlinx.html's own attributes, which resolves no call.
+                    "fun kotlinx.html.HTMLTag.g() { attributes[\"data-text\"] = \"1 +\" }",
             ) as KtFile
         val analysis = StreamlordAnalysis.getInstance(project)
         val before = analysis.resolves.get()
         val issues = analysis.kotlinIssues(file)
         val refs = analysis.streamlordSignalReferences(file)
-        assertEquals(50, issues.count { s -> s.issues.any { it.message.contains("Unknown Datastar attribute data-onn.") } })
+        // The calls are somebody else's: only the attribute is judged.
+        assertEquals(listOf("expression-syntax"), issues.flatMap { s -> s.issues.map { it.code.id } })
         assertTrue(refs.toString(), refs.isEmpty())
         val resolved = analysis.resolves.get()
         assertEquals("each call once", 100, resolved - before)

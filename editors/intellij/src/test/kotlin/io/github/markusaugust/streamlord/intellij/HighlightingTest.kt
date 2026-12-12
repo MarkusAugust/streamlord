@@ -183,8 +183,7 @@ class HighlightingTest : StreamlordTestCase() {
                 "fun FlowContent.f(n: Int, id: Int) {\n" +
                     "    div { dataText(\"\$n + \\\$total\") }\n" +
                     "    div { dataShow(\$\$\"\$open && \$\${id} > 0\") }\n" +
-                    "}\n" +
-                    "fun g(n: Int) = \"\"\"<p data-text=\"\$n + \${'\$'}m\"></p>\"\"\"",
+                    "}\n",
             )
         assertEquals(
             listOf(
@@ -194,11 +193,6 @@ class HighlightingTest : StreamlordTestCase() {
                 "&&" to DatastarColors.OPERATOR,
                 ">" to DatastarColors.OPERATOR,
                 "0" to DatastarColors.NUMBER,
-                "data-" to DatastarColors.ATTRIBUTE_PREFIX,
-                "text" to DatastarColors.ATTRIBUTE_PLUGIN,
-                "+" to DatastarColors.OPERATOR,
-                "\${'\$'}" to DatastarColors.KOTLIN_DOLLAR_ESCAPE,
-                "m" to DatastarColors.SIGNAL,
             ),
             kt,
         )
@@ -302,41 +296,6 @@ class HighlightingReadsTest : StreamlordTestCase() {
             .map { it.text to it.forcedTextAttributesKey!! }
     }
 
-    fun `test interpolate's format is HTML however it opens`() {
-        val kt =
-            painted(
-                "View.kt",
-                "import io.github.markusaugust.streamlord.core.domain.interpolate\n\n" +
-                    "fun f(t: String) = interpolate(\"Hello <b data-text=\\\"\\\$name\\\" data-attr:title=\\\"%s\\\"></b>\", t)\n",
-            )
-        assertEquals(
-            listOf(
-                "data-" to DatastarColors.ATTRIBUTE_PREFIX,
-                "text" to DatastarColors.ATTRIBUTE_PLUGIN,
-                "\$name" to DatastarColors.SIGNAL,
-                "data-" to DatastarColors.ATTRIBUTE_PREFIX,
-                "attr" to DatastarColors.ATTRIBUTE_PLUGIN,
-                ":" to DatastarColors.MODIFIER_SIGIL,
-                "title" to DatastarColors.ATTRIBUTE_KEY,
-            ),
-            kt.filter { it.second != DatastarColors.OPERATOR && it.second != DatastarColors.IDENTIFIER },
-        )
-    }
-
-    fun `test json in escaped quotes in a plain kotlin string has its keys and values`() {
-        assertEquals(
-            listOf(
-                "data-" to DatastarColors.ATTRIBUTE_PREFIX,
-                "signals" to DatastarColors.ATTRIBUTE_PLUGIN,
-                "\\\"count\\\"" to DatastarColors.OBJECT_KEY,
-                "0" to DatastarColors.NUMBER,
-                "\\\"name\\\"" to DatastarColors.OBJECT_KEY,
-                "\\\"x\\\"" to DatastarColors.STRING,
-            ),
-            painted("View.kt", "fun p() = \"<div data-signals='{\\\"count\\\": 0, \\\"name\\\": \\\"x\\\"}'></div>\"\n"),
-        )
-    }
-
     fun `test a quoted key is a key`() {
         assertEquals(
             listOf(
@@ -374,7 +333,7 @@ class HighlightingReadsTest : StreamlordTestCase() {
     }
 
     fun `test an escaped dollar opens a javascript template's expression in a raw string`() {
-        val kt = painted("View.kt", "fun g() = \"\"\"<p data-text=\"`x \${'\$'}{\${'\$'}b}`\"></p>\"\"\"\n")
+        val kt = painted("View.kt", "fun FlowContent.g() = p { dataText(\"\"\"`x \${'\$'}{\${'\$'}b}`\"\"\") }\n")
         assertEquals(
             listOf(
                 "`x " to DatastarColors.STRING,
@@ -384,7 +343,7 @@ class HighlightingReadsTest : StreamlordTestCase() {
                 "}" to DatastarColors.TEMPLATE_PUNCTUATION,
                 "`" to DatastarColors.STRING,
             ),
-            kt.drop(2),
+            kt,
         )
     }
 }

@@ -5,9 +5,6 @@ import org.gradle.api.provider.Property
 
 /** What `streamlord { }` sets in a build file. */
 public interface StreamlordExtension {
-    /** Whether each value written into HTML without its mark fails the build too. False unless it is set. */
-    public val strict: Property<Boolean>
-
     /** The prefix of Datastar's attributes, `data-` unless it is set. */
     public val prefix: Property<String>
 

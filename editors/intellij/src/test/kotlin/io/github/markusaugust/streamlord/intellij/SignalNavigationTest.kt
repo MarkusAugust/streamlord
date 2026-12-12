@@ -213,8 +213,6 @@ class SignalNavigationTest : StreamlordTestCase() {
         }
     }
 
-    // The index reads every literal for signals; the file's own reading takes one that opens with text for no
-    // markup, so it holds no reference to rewrite.
     fun `test a read in a Kotlin literal that holds no reference is a conflict`() {
         val view =
             myFixture.addFileToProject(

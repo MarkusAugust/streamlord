@@ -40,32 +40,6 @@ class DatastarStringsTest {
     ) = parts.map { text.substring(it.start, it.end) to it.part }
 
     @Test
-    fun `names each string by what datastar reads it as, in the order of the file`() {
-        val text =
-            """
-            fun FlowContent.f() {
-                val plain = "hello"
-                input { dataBind("name") }
-                div { dataOnClick("$d{'$d'}count++") }
-                div { dataOnClick(post("/x") { payloadExpr = "1" }) }
-                div { attributes["data-text"] = "2" }
-                call.patchElements("<p id=\"a\">3</p>")
-            }
-            """.trimIndent()
-        assertEquals(
-            listOf(
-                "SignalName" to "name",
-                "Expression" to "$d{'$d'}count++",
-                "Expression" to "1",
-                "AttributeName" to "data-text",
-                "Expression" to "2",
-                "Html" to "<p id=\\\"a\\\">3</p>",
-            ),
-            roles(text),
-        )
-    }
-
-    @Test
     fun `gives an expression its tokens where they stand in the source, a kotlin template left out`() {
         val text = "fun FlowContent.f(n: Int) { div { dataText(\"${d}n + \\${d}total\") } }"
         val found = strings(text).single()
@@ -102,30 +76,6 @@ class DatastarStringsTest {
             ),
             parts(text, found[0].parts),
         )
-    }
-
-    @Test
-    fun `gives an html string its datastar names and values, each escape counted`() {
-        val text = "fun g(n: Int) = \"<p class=\\\"a\\\" data-text=\\\"${d}n + \\${d}m\\\" data-bind=\\\"q\\\"></p>\""
-        val found = strings(text).single()
-        assertEquals(
-            listOf("data-" to NamePart.PREFIX, "text" to NamePart.PLUGIN, "data-" to NamePart.PREFIX, "bind" to NamePart.PLUGIN),
-            parts(text, found.parts),
-        )
-        assertEquals(listOf("+" to TokenKind.OPERATOR, "${d}m" to TokenKind.SIGNAL, "q" to TokenKind.SIGNAL), tokens(text, found))
-    }
-
-    @Test
-    fun `takes the markup handed to a call for html where the file has core, and a string that reads as html anywhere`() {
-        val text = "suspend fun f(call: Call) { call.patchElements(\"hello\"); val p = \"<p id=\\\"a\\\">x</p>\" }"
-        assertEquals(listOf("Html" to "hello", "Html" to "<p id=\\\"a\\\">x</p>"), roles(text))
-        assertEquals(listOf("Html" to "<p id=\\\"a\\\">x</p>"), roles(text, strings(text, modules = Modules.known(false, false))))
-    }
-
-    @Test
-    fun `reads a string that looks like html as html though a dsl call is handed it`() {
-        val text = "fun T.f() { dataOnClick(\"<p data-text=\\\"1\\\"></p>\") }"
-        assertEquals(listOf("Html" to "<p data-text=\\\"1\\\"></p>"), roles(text))
     }
 
     @Test
@@ -218,19 +168,26 @@ class DatastarStringsTest {
     }
 
     @Test
-    fun `an argument is markup by the parameter Kotlin gives it, after a named one, from a vararg on and past type arguments`() {
-        val decls =
-            "import org.intellij.lang.annotations.Language\n" +
-                "fun named(@Language(\"HTML\") cell: String, note: String = \"\") = cell + note\n" +
-                "fun va(vararg rest: String, @Language(\"HTML\") tail: String = \"\") = tail\n" +
-                "fun all(@Language(\"HTML\") vararg parts: String) = parts.size\n" +
-                "fun t(m: Map<String, Int>, text: String, @Language(\"HTML\") html: String = \"\") = text + html\n"
-
-        fun html(call: String) = roles(decls + "val a = $call").any { it == ("Html" to "Hi <b>x</b>") }
-        assertEquals(false, html("named(cell = \"c\", \"Hi <b>x</b>\")"))
-        assertEquals(false, html("va(\"a\", \"Hi <b>x</b>\")"))
-        assertEquals(true, html("all(\"a\", \"Hi <b>x</b>\")"))
-        assertEquals(false, html("t(mapOf<String, Int>(), \"Hi <b>x</b>\")"))
-        assertEquals(true, html("t(mapOf<String, Int>(), \"t\", \"Hi <b>x</b>\")"))
+    fun `names each string by what datastar reads it as, in the order of the file`() {
+        val text =
+            """
+            fun FlowContent.f() {
+                val plain = "hello"
+                input { dataBind("name") }
+                div { dataOnClick("$d{'$d'}count++") }
+                div { dataOnClick(post("/x") { payloadExpr = "1" }) }
+                div { attributes["data-text"] = "2" }
+            }
+            """.trimIndent()
+        assertEquals(
+            listOf(
+                "SignalName" to "name",
+                "Expression" to "$d{'$d'}count++",
+                "Expression" to "1",
+                "AttributeName" to "data-text",
+                "Expression" to "2",
+            ),
+            roles(text),
+        )
     }
 }

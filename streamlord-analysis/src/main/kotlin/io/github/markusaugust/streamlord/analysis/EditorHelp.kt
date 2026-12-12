@@ -92,8 +92,6 @@ public data class ValueAnswer(
      * the file's text only where [type] is null. [Source.markedHtml] asks of a literal's mark.
      */
     public val language: String? = null,
-    /** Whether [type] is a Map, or a class that is one, and not null: `interpolate` writes it as a tag's attributes. */
-    public val map: Boolean = false,
 )
 
 /** No call is somebody else's: what a host that resolves nothing says. */
@@ -317,8 +315,8 @@ private class Asked(
         expression(offset)?.let { return expressionItems(it, workspace) }
         val names = Names(attributeNames, domEvents)
         if (kotlin) attributesKey()?.let { return names.at(it, tag = null) }
-        val name = if (kotlin) nameInKotlin() else nameAtCaret(text, offset, prefix)
-        return name?.let { names.at(it.typed, it.tag) } ?: NOTHING
+        if (kotlin) return NOTHING
+        return nameAtCaret(text, offset)?.let { names.at(it.typed, it.tag) } ?: NOTHING
     }
 
     fun offers(names: Boolean): Boolean {
@@ -337,7 +335,8 @@ private class Asked(
         if (!names) return false
         val at = Names(attributeNames = true, domEvents = false)
         if (kotlin) attributesKey()?.let { return at.at(it, tag = null).items.isNotEmpty() }
-        val name = (if (kotlin) nameInKotlin() else nameAtCaret(text, offset, prefix)) ?: return false
+        if (kotlin) return false
+        val name = nameAtCaret(text, offset) ?: return false
         return at.at(name.typed, name.tag).items.isNotEmpty()
     }
 
@@ -349,15 +348,6 @@ private class Asked(
     fun attributesKey(): String? {
         val key = analyzer.attributesIndexes(text).firstOrNull { offset in it.nameStart..it.nameStart + it.name.length } ?: return null
         return key.name.substring(0, offset - key.nameStart)
-    }
-
-    /** The attribute name at the caret in an HTML string of a Kotlin file, or in the markup of a `+` chain that opens with a tag. */
-    fun nameInKotlin(): NameAtCaret? {
-        // A sum is markup whole, as the Kotlin plugin injects it: a later literal of a chain that opens with a tag is in its tag.
-        val chain = analyzer.chainAt(text, offset)
-        val html = analyzer.htmlStringAt(text, offset, modules)?.takeIf { chain == null || chain.start == it.start }
-        if (html != null) return if (offset > html.contentStart && offset <= html.contentEnd) nameAtCaret(html, offset, prefix) else null
-        return chain?.let { nameAtCaret(it, offset, prefix) }
     }
 
     private fun selectors(
@@ -766,7 +756,7 @@ private class Asked(
         }
         stringValue()?.let { return it }
         expression(offset)?.let { e -> codeWord(e)?.let { return it } }
-        if (!kotlin || analyzer.htmlStringAt(text, offset, modules) != null || inAttributesKey()) {
+        if (!kotlin || inAttributesKey()) {
             val range = wordAt(ATTRIBUTE_WORD) ?: return null
             val parsed = catalog.parseAttributeName(text.substring(range.first, range.last + 1).lowercase(), prefix) ?: return null
             val spec = parsed.spec ?: return null

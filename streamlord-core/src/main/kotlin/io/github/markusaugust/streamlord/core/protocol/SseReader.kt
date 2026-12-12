@@ -1,6 +1,5 @@
 package io.github.markusaugust.streamlord.core.protocol
 
-import io.github.markusaugust.streamlord.core.DatastarEventValidationException
 import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 
 /**

@@ -35,7 +35,6 @@ import io.github.markusaugust.streamlord.analysis.Fix as AnalysedFix
 import io.github.markusaugust.streamlord.analysis.Issue as AnalysedIssue
 import io.github.markusaugust.streamlord.analysis.SignalDeclaration as AnalysedDeclaration
 import io.github.markusaugust.streamlord.analysis.SignalSite as AnalysedSite
-import io.github.markusaugust.streamlord.analysis.rewriteAt as analysedRewriteAt
 
 /*
  * The driving port of the analysis for an editor written in TypeScript: what the VS Code
@@ -253,21 +252,6 @@ private fun sites(file: Source): List<SiteIssues> {
     lastSites?.takeIf { it.first == file }?.let { return it.second }
     return analyzer.analyzeKotlinSites(file).also { lastSites = file to it }
 }
-
-/**
- * The rewrite of an HTML string of the Kotlin file [src] to a call of `interpolate`, to offer as a
- * context action for the caret or selection from [start] to [end]: null where that lies in no one
- * string that can take it, and where an issue it touches offers the rewrite already.
- */
-@JsExport
-fun rewriteAt(
-    src: String,
-    start: Int,
-    end: Int,
-    prefix: String,
-    constants: Array<String>,
-    withoutStreamlord: Boolean = false,
-): Fix? = analysedRewriteAt(sites(source(src, true, prefix, constants, withoutStreamlord = withoutStreamlord)), start, end)?.let(::plain)
 
 // ---- The workspace's signals -------------------------------------------------------------------
 

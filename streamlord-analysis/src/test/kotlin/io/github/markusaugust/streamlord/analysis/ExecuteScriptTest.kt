@@ -64,9 +64,9 @@ class ExecuteScriptTest {
     }
 
     @Test
-    fun `a build fails on it without the strict check`() {
+    fun `a build fails on it`() {
         val files = MemoryTree(mapOf("kotlin/Page.kt" to page("\"say('\$q')\"")))
-        assertEquals(1, analyzer.analyzeProject(files).failures(strict = false).size)
+        assertEquals(1, analyzer.analyzeProject(files).failures().size)
     }
 
     /** The file as a host with types has it: everything is a String but `n` and what ends in `.id`. */
@@ -169,41 +169,6 @@ class ExecuteScriptTest {
         val modules = Modules.known(core = true, htmlDsl = true)
         val source = Source(open, SourceLanguage.KOTLIN, modules = modules, foreign = { _, _ -> null })
         assertEquals(emptyList(), analyzer.analyzeKotlin(source).map { it.message })
-    }
-
-    /** A `val` is a String by its type, so Trusted of it is told of but where every part of it is shown to be the author's own. */
-    @Test
-    fun `Trusted of a val is let be only where the val is shown to be the author's own`() {
-        fun told(set: String) =
-            typed(
-                "${ours}fun f(q: String, n: Int): Any {\n    $set\n    return interpolate { \"<p>\${+Trusted(v)}</p>\" }\n}\n",
-            ).count { it.code == IssueCode.TRUSTED_OUTSIDE_TEXT }
-        val outside =
-            listOf(
-                "val v = if (n < 3) \"x-\$q\" else \"y\"",
-                "val v = \"a-\${if (q.length < 3) q else \"z\"}\"",
-                "val v = \"a < b \$q\"",
-                "val v = \"Hi \$q <b>there</b>\"",
-                "val v = \"Hi \" + q + \"<br>\"",
-                "val v = \"Hi \$q\".trim() + \"<br>\"",
-                "val v = \"<b>%s</b>\".format(q) + \"<br>\"",
-                "val v = \"a: \".uppercase() + q + \"<br>\"",
-                "val w = \"b-\$q\"; val v = \"a-\$w\"",
-                "val m = mutableMapOf(\"a\" to \"b\"); m[\"a\"] = q; val v = m[\"a\"]",
-                "val m = arrayOf(\"a\"); m[0] = q; val v = m[0]",
-                "val m = listOf(\"a\", q); val v = m[0]",
-                "val m = listOf(\"<b>\", \"a\"); val v = m[0]",
-            )
-        for (set in outside) assertEquals(1, told(set), set)
-        val own =
-            listOf(
-                "val v = \"hero-\$n\"",
-                "val v = if (n < 3) \"a\" else \"b-\$n\"",
-                "val w = \"b-\$n\"; val v = \"a-\$w\"",
-                "val m = listOf(\"how to\", \"b\"); val v = m[0]",
-                "val m = mapOf(q to \"b\"); val v = m[\"a\"]!!",
-            )
-        for (set in own) assertEquals(0, told(set), set)
     }
 
     @Test

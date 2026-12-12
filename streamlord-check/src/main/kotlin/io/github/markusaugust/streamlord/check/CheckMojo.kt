@@ -26,7 +26,6 @@ public class CheckMojo : AbstractMojo() {
     private lateinit var root: File
     private lateinit var prefix: String
     private lateinit var maxHeapSize: String
-    private var strict = false
     private var skip = false
 
     override fun execute() {
@@ -55,7 +54,6 @@ public class CheckMojo : AbstractMojo() {
                 // The module's own classes are among them, so what the build generates is known, whatever made it.
                 for (entry in project.compileClasspathElements) addAll(listOf("--classpath", entry))
                 addAll(listOf("--prefix", prefix, "--report", report.path))
-                if (strict) add("--strict")
             }.joinToString("\n"),
         )
         val exit = run(arguments)

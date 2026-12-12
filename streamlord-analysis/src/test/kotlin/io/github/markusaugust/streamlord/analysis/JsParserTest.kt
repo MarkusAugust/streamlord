@@ -197,7 +197,7 @@ class JsParserTest {
         bad("a + )", pos = 4, message = "Unexpected token")
         val inMarkup = Analyzer().analyzeHtml("<button data-on:click=\"\$draft +\"></button>")
         assertEquals(listOf("Datastar expression: Unexpected end of input"), inMarkup.map { it.message })
-        val inKotlin = Analyzer().analyzeKotlin("fun f() = \"<div data-on:click=\\\"@post('/x'\\\"></div>\"")
+        val inKotlin = Analyzer().analyzeKotlin("fun FlowContent.f() = div { dataOnClick(\"@post('/x'\") }")
         assertEquals(listOf("Datastar expression: Unexpected end of input"), inKotlin.map { it.message })
     }
 

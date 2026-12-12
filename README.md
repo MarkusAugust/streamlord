@@ -117,16 +117,14 @@ you type, with `increment("heads")` one quick fix away. Here is the same trap in
 
 ![VS Code with dataText("$count") underlined in red, and the hover: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count").](docs/src/assets/editor-dollar-trap.png)
 
-They read Datastar as a language in HTML, Kotlin strings and template files: diagnostics with
-quick fixes, completion, hover, highlighting that colours only the Datastar tokens, and a Stream
-Inspector that shows the events a response sent. They need no part of the Streamlord SDK, and
-work in a project on the official SDK too. IntelliJ IDEA reads which of Streamlord's modules a
-project has: it offers no fix that writes what the project lacks, reads no string as Datastar for
-a call named as the DSL's where the DSL is missing, and judges the HTML handed to another
-library's `patchElements` as any HTML string. VS Code reads what a file's imports prove: a
-DSL-named call is Streamlord's only in a file that imports the DSL, and no call is in a file that
-imports the official SDK alone. Elsewhere it cannot tell whether the project has
-streamlord-core, so it offers `interpolate` and `Trusted` in any project. In kotlinx.html's
+They read Datastar as a language in the kotlinx.html DSL, HTML and template files: diagnostics
+with quick fixes, completion, hover, highlighting that colours only the Datastar tokens, and a
+Stream Inspector that shows the events a response sent. They need no part of the Streamlord SDK,
+and work in a project on the official SDK too. IntelliJ IDEA reads which of Streamlord's modules a
+project has: it offers no fix that writes what the project lacks, and reads no string as Datastar
+for a call named as the DSL's where the DSL is missing. VS Code reads what a file's imports prove:
+a DSL-named call is Streamlord's only in a file that imports the DSL, and no call is in a file
+that imports the official SDK alone. In kotlinx.html's
 `attributes["data-on:click"] = "..."` both check the value, complete signals and actions in it,
 document an action such as `@post` there and colour it, the value only where it is an
 expression.
@@ -163,12 +161,12 @@ fun `no source file interpolates a signal into Datastar`() {
 [The analysis](https://streamlord.sobernetics.no/analysis/) has the rest, including a check
 for signals a handler reads that no page declares.
 
-## Three ways to write markup
+## Two ways to write markup
 
-Write HTML with the kotlinx.html DSL above, as a Kotlin string, or with a template engine
-(Pebble, Thymeleaf, JTE, kte, FreeMarker, Velocity, Mustache).
-Every entry point that takes HTML takes a
-`String`, so all three are equals, and both editors check Datastar in all three.
+Write HTML with the kotlinx.html DSL above, or with a template engine (Pebble, Thymeleaf, JTE, kte,
+FreeMarker, Velocity, Mustache). Every entry point that takes HTML takes a `String`, so what a
+template renders goes straight in, and both editors check Datastar in both. HTML you write by hand
+in a Kotlin string still compiles, but the editors do not check it.
 [Pick a markup style](https://streamlord.sobernetics.no/markup/) helps you pick.
 
 ## Install

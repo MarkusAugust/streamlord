@@ -7,25 +7,20 @@
 
 Datastar 1.0.5 as a language in your editor. Half of the
 [Streamlord](https://github.com/MarkusAugust/streamlord) toolchain, and the half that needs no
-part of the other: it reads your HTML and template files whatever answers them, and your Kotlin
-strings alongside the Streamlord SDK.
+part of the other: it reads your HTML and template files whatever answers them, and the Datastar
+expressions of your kotlinx.html DSL alongside the Streamlord SDK.
 
 ## What it does
 
-**Diagnostics** in Kotlin strings, whether passed to a Streamlord call or free-standing (a
-function that returns HTML, a `val` holding a fragment), and in `.html` and template files:
+**Diagnostics** in the Datastar expressions of the DSL (`dataOnClick("...")`,
+`attributes["data-text"] = "..."`) and in `.html` and template files:
 
 - Kotlin interpolation of signals: `"$count++"` becomes `"++"` at runtime. Flagged as an error
-  with the fix spelled out. In HTML strings, `$name` inside a `data-*` expression is a warning,
-  a hint when `name` is a number or a boolean, which is safe written in.
-- A Kotlin value in an HTML string, judged by where it lands as `interpolate` judges it at run time:
-  in text or a quoted attribute, where escaping saves it, a hint (a warning for a `String`) with a
-  fix that marks the values with `+` in `interpolate { }`; at the start of a URL, in `style`, a `data-*`
-  expression, a script or an event handler, a warning, since escaping cannot help there (a hint in
-  `style` or a `data-*` expression for a value whose type the file does not show). Constants,
-  including a `const val` anywhere in the workspace, literals and markup built in the template say
-  nothing. A call to `interpolate` is judged too: a miscounted `%s` and a value it will refuse are
-  errors, a Kotlin template in its format a warning with a fix that makes it a `%s` placeholder.
+  with the fix spelled out.
+- A Kotlin value written into a Datastar expression, judged by its Kotlin type: a `String`, a call,
+  an index or a `var` is a warning, since a `'` in text from outside ends the string and the rest
+  runs, and a value whose type the file does not show is a hint. Constants, including a `const val`
+  anywhere in the workspace, literals, numbers, booleans and the `name` of an enum value say nothing.
 - Datastar expression syntax, checked with a real JavaScript parser, with the error at the
   right column.
 - A comma at the top of an expression that a helper of the DSL writes as one value, which makes it
@@ -35,8 +30,8 @@ function that returns HTML, a `val` holding a fragment), and in `.html` and temp
   is an error; one that is no base64 value, which a browser ignores in the policy, a warning; one
   a template fills in says nothing. `dataNonce` of such a literal, which throws as the page
   renders, is an error either way.
-- Markup in `patchElements(...)`: unclosed or stray tags, text outside elements, missing `id`
-  on top-level elements when no selector is given, a mode that needs a selector.
+- A patch core refuses as it runs: a mode that needs a selector given none, and a literal handed
+  to `patchElements(...)` that it throws on.
 - `data-*` attributes: unknown names with "did you mean", unknown modifiers, wrong modifier
   arguments (`__debounce` without a duration, `__threshold.abc`), missing or unexpected keys,
   and a `data-indicator` on an element that sends no request.
@@ -66,25 +61,17 @@ function that returns HTML, a `val` holding a fragment), and in `.html` and temp
   whose value is sure to be no function, and a `;` inside brackets in a value that is read, where
   the client splits it and loses the value.
 
-A string counts as HTML when it opens with a tag, a comment or a doctype, or when it carries
-IntelliJ's injection marker: `@Language("HTML")` on the function or property, or a
-`// language=HTML` comment just before it. Multi-dollar literals (`$$"""..."""`, Kotlin 2.2+)
-are read as Kotlin reads them: a single `$` is text, so `$count` there is a signal and draws
-no interpolation warning. Free-standing strings get the attribute checks of a
-template file; the id and completeness rules apply only where the string is handed to
-`patchElements` and its kin, because only there is the patch mode known.
+Multi-dollar literals (`$$"""..."""`, Kotlin 2.2+) are read as Kotlin reads them: a single `$` is
+text, so `$count` there is a signal and draws no interpolation warning.
 
 **Quick fixes** on the lightbulb: `$count` becomes `increment("count")`, `signal("count")`,
 `toggle("open")` or an escaped `${'$'}count`; `__debunce` becomes `__debounce`, `__debounce_150ms`
 becomes `__debounce.150ms` and `__prevent.stop` becomes `__prevent__stop`; `@Post` becomes
-`@post`; `data-signal` becomes `data-signals`; a missing duration, `id` or `selector` is added;
-an HTML string with Kotlin values in it gets its values marked with `+` in `interpolate { }`, which is also a
-refactoring anywhere in a string that can take it. Every diagnostic links to its entry on
-Streamlord's page of editor messages.
+`@post`; `data-signal` becomes `data-signals`; a missing duration or `selector` is added.
+Every diagnostic links to its entry on Streamlord's page of editor messages.
 
-**Snippets** for Ktor and Spring routes and the DSL calls in Kotlin, for a function that
-returns HTML as a `$$"""..."""` string (`htmlFunction`), and for every `data-*` attribute in
-HTML. **HTML custom data** gives VS Code's own HTML service the Datastar attributes with
+**Snippets** for Ktor and Spring routes and the DSL calls in Kotlin, and for every `data-*`
+attribute in HTML. **HTML custom data** gives VS Code's own HTML service the Datastar attributes with
 documentation, so they complete and hover in `.html` files like any other attribute.
 
 **Template languages**: the HTML side (diagnostics, completion, hover) also runs in JTE and
@@ -97,11 +84,10 @@ are not elements.
 
 **Completions**: `#` and `.` in any `selector` argument offer the ids and classes declared
 anywhere in the workspace, this file first; `$` offers every signal name declared anywhere in the workspace (Kotlin DSL
-calls, `@Serializable` classes, HTML strings and templates); `@` offers actions with snippets; `data-`
+calls, `@Serializable` classes and templates); `@` offers actions with snippets; `data-`
 offers attributes; `__` offers modifiers and their values; in the options object of a backend
 action, `@get('/x', {|})`, the options not yet written; after `data-on:`, Datastar's own events
-(`datastar-fetch`, `datastar-signal-patch`) and the DOM's, in any file. Inside an HTML string in
-Kotlin the HTML completions apply. A value is read as the browser reads it, so all of this works
+(`datastar-fetch`, `datastar-signal-patch`) and the DOM's, in any file. A value is read as the browser reads it, so all of this works
 over several lines and in single quotes, and in a Kotlin string a `\$` or `${'$'}` before a signal
 stays as written.
 
@@ -121,10 +107,10 @@ an action call: `@get(uri, options?)`, with the argument the caret is on. In Kot
 once the DSL call's parenthesis is closed, as the IDE closes it for you.
 
 **Hover**: documentation for every attribute, modifier, action and option of a backend action,
-and for the DSL functions, in HTML files, templates and HTML strings in Kotlin alike.
+and for the DSL functions, in HTML files, templates and Kotlin alike.
 
-**Syntax highlighting** of Datastar expressions and HTML inside the DSL strings and in
-free-standing HTML strings, and of Datastar's attributes in HTML, the catalog's and no other
+**Syntax highlighting** of Datastar expressions inside the DSL strings, and of Datastar's
+attributes in HTML, the catalog's and no other
 `data-*` (plugin, key, modifiers and modifier arguments each get their own scope, and the value
 of an attribute that takes an expression is highlighted as a Datastar expression). In Kotlin
 this needs a Kotlin grammar, which a Kotlin extension brings; with Streamlord alone a `.kt` file
@@ -234,7 +220,7 @@ other response is shown with its `datastar-*` headers and up to 1 MiB of its bod
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `streamlord.diagnostics.enabled` | `true` | Validate Kotlin strings and HTML. |
+| `streamlord.diagnostics.enabled` | `true` | Validate the kotlinx.html DSL, HTML and templates. |
 | `streamlord.diagnostics.html` | `true` | Also validate markup files. |
 | `streamlord.diagnostics.unknownSignals` | `true` | Warn on a `$name` no file in the workspace defines, and on a signal the server reads that no page declares (`signal-never-declared`). IntelliJ's counterpart is the inspection Streamlord \| Unknown signals. |
 | `streamlord.languages` | html, jte, kte, freemarker, velocity, mustache, pebble, twig, … | Language ids that get the HTML side. Reload after changing. |
@@ -300,8 +286,8 @@ A file under `test/real/outside` lies in no folder of the workspace: the editor 
 never finds it by itself, as any file in a window without a folder. A code lens is recorded with
 the request it fills the inspector with.
 
-The workspace holds the three ways of writing markup: HTML and template files, HTML in Kotlin
-strings, and the kotlinx.html DSL. The files under `drawn` are cases of `test/fixtures/corpus`,
+The workspace holds HTML and template files, the kotlinx.html DSL, and HTML in Kotlin strings,
+where the extension only finds the signals. The files under `drawn` are cases of `test/fixtures/corpus`,
 each as a file of its own (`drawn/origin.json` says which), and those under `aliased` are read with
 the prefix `data-star-`. `test/real/languages` declares the template languages, which other
 extensions bring. It leaves Kotlin out: the extension declares `kotlin` itself, since VS Code

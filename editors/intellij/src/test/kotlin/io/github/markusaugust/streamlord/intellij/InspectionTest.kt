@@ -47,23 +47,6 @@ class InspectionTest : StreamlordTestCase() {
         assertEquals(HighlightSeverity.WARNING, highlights.single().severity)
     }
 
-    fun `test html strings in kotlin get the attribute checks with offsets`() {
-        myFixture.configureByText(
-            "View.kt",
-            "fun side(): String = \"\"\"<div data-on:click__debunce.500ms=\"@post('/x')\"><p data-text=\"\${'\$'}count +\"></p></div>\"\"\"",
-        )
-        val highlights = myFixture.doHighlighting()
-        assertEquals(listOf("debunce.500ms"), highlights.filter { it.description?.startsWith("Unknown modifier") == true }.map { it.text })
-        // The syntax error sits at the end of the expression, which is the closing quote of the attribute.
-        assertEquals(1, highlights.count { it.description?.startsWith("Datastar expression") == true })
-        val fix = myFixture.getAllQuickFixes().first { it.text == "Change to __debounce" }
-        myFixture.launchAction(fix)
-        assertTrue(
-            myFixture.editor.document.text
-                .contains("__debounce.500ms"),
-        )
-    }
-
     // The project has the DSL, so a kotlinx.html attribute is offered its helper; WithoutStreamlordTest has the other side.
     fun `test a kotlinx html attribute is offered the helper where the project has the dsl`() {
         myFixture.configureByText(
@@ -119,16 +102,16 @@ class InspectionTest : StreamlordTestCase() {
             "Mine.kt",
             """
             package mine
-            fun patchElements(html: String) = html
-            fun f() = patchElements("<div>no id</div>")
+            fun dataText(expression: String) = expression
+            fun f() = dataText("1 +")
             """.trimIndent(),
         )
-        assertEquals(
-            emptyList<String>(),
-            myFixture.doHighlighting().filter { it.description?.contains("has no id") == true }.map { it.text },
+        assertEquals(0, myFixture.doHighlighting().count { it.inspectionToolId == "DatastarExpressionInspection" })
+        myFixture.configureByText(
+            "Theirs.kt",
+            "import io.github.markusaugust.streamlord.html.dataText\nimport kotlinx.html.*\nfun FlowContent.f() = span { dataText(\"1 +\") }",
         )
-        myFixture.configureByText("Theirs.kt", "fun f() = patchElements(\"<div>no id</div>\")")
-        assertEquals(1, myFixture.doHighlighting().count { it.description?.contains("has no id") == true })
+        assertEquals(1, myFixture.doHighlighting().count { it.inspectionToolId == "DatastarExpressionInspection" })
     }
 
     // In core's words, the arguments the analysis holds to core; Ktor is not on this project's classpath.
@@ -169,42 +152,6 @@ class InspectionTest : StreamlordTestCase() {
             ),
             shown,
         )
-    }
-
-    // The official Datastar SDK's patchElements is not Streamlord's, and the same client takes what it sends.
-    fun `test html handed to the official sdk is judged as a patch, and what a function of one's own is handed is not`() {
-        myFixture.addFileToProject(
-            "dev/datastar/kotlin/sdk/ServerSentEventGenerator.kt",
-            """
-            package dev.datastar.kotlin.sdk
-            class PatchElementsOptions(val selector: String? = null)
-            class ServerSentEventGenerator {
-                fun patchElements(elements: String, options: PatchElementsOptions = PatchElementsOptions()) {}
-                fun executeScript(script: String) {}
-            }
-            """.trimIndent(),
-        )
-        myFixture.configureByText(
-            "Official.kt",
-            """
-            import dev.datastar.kotlin.sdk.ServerSentEventGenerator
-            fun f(sse: ServerSentEventGenerator) = sse.patchElements("<div data-onn:x=\"1\">x</div>")
-            """.trimIndent(),
-        )
-        val shown = myFixture.doHighlighting().mapNotNull { it.description }
-        assertTrue(shown.toString(), shown.any { it.contains("Unknown Datastar attribute data-onn.") })
-        assertEquals(shown.toString(), 1, shown.count { it.contains("has no id") })
-        myFixture.configureByText(
-            "Script.kt",
-            "import dev.datastar.kotlin.sdk.*\nfun f(sse: ServerSentEventGenerator, q: String) = sse.executeScript(\"say('\$q')\")",
-        )
-        assertEquals(1, myFixture.doHighlighting().count { it.description?.contains("The browser runs the script") == true })
-        myFixture.addFileToProject("feed/Feed.kt", "package feed\nclass Feed { fun patchElements(html: String) {} }")
-        myFixture.configureByText(
-            "Own.kt",
-            "import dev.datastar.kotlin.sdk.*\nimport feed.Feed\nfun f(feed: Feed, o: PatchElementsOptions) = feed.patchElements(\"<li>x</li>\")",
-        )
-        assertTrue(myFixture.doHighlighting().mapNotNull { it.description }.none { it.contains("has no id") })
     }
 
     fun `test a dsl name of another library reads no signal`() {

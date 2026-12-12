@@ -15,7 +15,7 @@ string, and for a mark of an outer block written in an inner one. Pass the value
 `interpolate("<b>%s</b>", name)`, or mark it in the block it is written in. A value marked in an
 `Html` the placeholder form built throws `UnsafeInterpolationException` anywhere but element text:
 hand it to that placeholder form as its own value, `interpolate("<b title=\"%s\">b</b>", name)`.
-[`interpolate-placeholders`](/messages/#interpolate-placeholders) has the rules.
+`interpolate` is gone since 0.26.0.
 
 **Every failure from a value or a client is a `StreamlordException`.** `redirect`,
 `ExecuteScript.redirect`, `interpolate` and `JsonNumber` threw `IllegalArgumentException`, and
@@ -45,12 +45,10 @@ code compiled against `CallSite`, `Fix`, `SignalFacts` or `ProjectSignals`. Java
 **A value is written where it stands.** `interpolate { """<a href="${+url}">${+title}</a>""" }`
 marks each value with `+`, and `interpolate` escapes or refuses it by where it landed, as it does
 the value of a `%s`. Nothing you have written changes: the placeholder form stays. The editors' fix
-for a value in an HTML string now writes the block. [Strings](/values/#markup-you-built-yourself) has
-the rules.
+for a value in an HTML string now writes the block. `interpolate` is gone since 0.26.0.
 
 **A build can ask for every mark.** `failures(strict = true)` also fails on the warnings of a
-value written without its mark. `failures()` is as it was.
-[The analysis](/editors/#a-stricter-check) shows the test.
+value written without its mark. `failures()` is as it was. The strict check is gone since 0.26.0.
 
 ## 0.22.0
 

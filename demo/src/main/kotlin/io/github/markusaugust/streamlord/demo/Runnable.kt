@@ -4,8 +4,6 @@ import io.github.markusaugust.streamlord.core.StreamlordException
 import io.github.markusaugust.streamlord.core.domain.DatastarEvent
 import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
 import io.github.markusaugust.streamlord.core.domain.PatchElements
-import io.github.markusaugust.streamlord.core.domain.Trusted
-import io.github.markusaugust.streamlord.core.domain.interpolate
 import io.github.markusaugust.streamlord.core.port.driven.SignalsCodec
 import io.github.markusaugust.streamlord.core.port.driving.DatastarStream
 import io.github.markusaugust.streamlord.core.protocol.SseEncoder
@@ -63,16 +61,6 @@ public data class FeedRun(
 @Serializable
 public data class EscapeRun(
     val name: String = "<b>Merigall</b>",
-)
-
-@Serializable
-public data class TrustedRun(
-    val color: String = "crimson",
-)
-
-@Serializable
-public data class OnclickRun(
-    val name: String = "x'); steal(); ('",
 )
 
 @Serializable
@@ -275,24 +263,9 @@ public val RUNNABLES: List<Runnable<*>> =
         },
         Runnable("escape", EscapeRun(), EscapeRun.serializer(), Shows.BLOCK) { (name) ->
             // run:escape
-            patchElements(interpolate { """<p class="lt-text">Welcome, ${+name}</p>""" }, selector = "#greeting")
-            // end run
-        },
-        Runnable("trusted", TrustedRun(), TrustedRun.serializer(), Shows.BLOCK) { (color) ->
-            // run:trusted
-            val banner = Trusted("color: $color")
-
-            patchElements(interpolate { """<p style="${+banner}">Merigall holds the wall</p>""" }, selector = "#banner")
-            // end run
-        },
-        // The refusal is what the example shows.
-        @Suppress("KotlinInterpolationInspection")
-        Runnable("onclick", OnclickRun(), OnclickRun.serializer(), Shows.BLOCK) { (name) ->
-            // run:onclick
-            patchElements(
-                interpolate { """<button onclick="greet('${+name}')">Greet Merigall</button>""" },
-                selector = "#greet",
-            )
+            patchElements(selector = "#greeting") {
+                p("lt-text") { +"Welcome, $name" }
+            }
             // end run
         },
         Runnable("signals", SignalsRun(), SignalsRun.serializer(), Shows.WIRE) { (hero) ->

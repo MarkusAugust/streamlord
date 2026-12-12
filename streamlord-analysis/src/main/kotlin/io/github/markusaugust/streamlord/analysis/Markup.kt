@@ -12,7 +12,6 @@ import io.github.markusaugust.streamlord.core.domain.CspNonce
 import io.github.markusaugust.streamlord.core.domain.ElementsGuard
 import io.github.markusaugust.streamlord.core.domain.MarkupVisitor
 import io.github.markusaugust.streamlord.core.domain.SignalNames
-import io.github.markusaugust.streamlord.core.domain.TextPlace
 import io.github.markusaugust.streamlord.core.domain.templateConstructEnd
 import io.github.markusaugust.streamlord.core.domain.walkMarkup
 import io.github.markusaugust.streamlord.core.json.JsonParser
@@ -348,33 +347,12 @@ public data class Tag(
     val attributes: List<Attribute>,
 )
 
-public data class TextRun(
-    val start: Int,
-    val end: Int,
-)
-
 public data class Tokens(
     val tags: List<Tag>,
-    val topLevelText: List<TextRun>,
-)
-
-public data class MarkupOptions(
-    /** Each top-level element must carry an id (no selector given, mode is outer/replace). */
-    val requireIds: Boolean,
-    /** Attribute prefix of the Datastar bundle. */
-    val prefix: String,
-    /** Validate data-* attributes and their expressions. */
-    val checkAttributes: Boolean,
-    /** Kebab-case signal names the source declares with `__case.kebab`, which `$my-value` then reaches as written. */
-    val hyphenatedSignals: Set<String> = emptySet(),
-    /** Whether the markup is a template's or an HTML file's, whose template comments and tags are skipped, rather than a Kotlin string's. */
-    val templates: Boolean = true,
-    /** As [Source.prefixSetting]. */
-    val prefixSetting: String = PREFIX_SETTING,
 )
 
 /**
- * The tags of [html] and its text outside any element, as core's [walkMarkup] reads them: the one
+ * The tags of [html], as core's [walkMarkup] reads them: the one
  * reading the checks share with the caret, the browser's as it parses a patch. With [templates], as
  * in a template or an HTML file, the comments and tags of a template language are skipped; a Kotlin
  * string leaves them to the browser, which reads `{# #}` and `<#--` as text and the tags in them as tags.
@@ -396,7 +374,6 @@ private fun readTokens(
     templates: Boolean,
 ): Tokens {
     val tags = ArrayList<Tag>()
-    val topLevelText = ArrayList<TextRun>()
     walkMarkup(
         withTemplateTagNames(html),
         object : MarkupVisitor {
@@ -434,22 +411,10 @@ private fun readTokens(
                 attributes.clear()
                 tags += Tag(html.substring(start + 2, start + 2 + name.length).asciiLowercase(), start, end, true, false, emptyList())
             }
-
-            override fun text(
-                start: Int,
-                end: Int,
-                place: TextPlace,
-            ) {
-                if (place.depth > 0) return
-                val t = html.substring(start, end)
-                if (t.isBlank()) return
-                val lead = t.length - t.trimStart().length
-                topLevelText += TextRun(start + lead, start + t.trimEnd().length)
-            }
         },
         templates,
     )
-    return Tokens(tags, topLevelText)
+    return Tokens(tags)
 }
 
 /**
@@ -840,86 +805,6 @@ public class MarkupValidator(
 
     /** A call to one of them, written as Datastar parses it: no space before the parenthesis. */
     private val backendAction = regex("@(?:" + backendActions.joinToString("|") { Regex.escape(it) } + ")\\(")
-
-    public fun validateMarkup(
-        html: String,
-        opts: MarkupOptions,
-    ): List<Issue> {
-        val issues = ArrayList<Issue>()
-        val (tags, topLevelText) = tokenize(html, opts.templates)
-        val parents by lazy(LazyThreadSafetyMode.NONE) { parents(tags) }
-        val appliedTags = if (opts.checkAttributes) appliedTags(tags, opts.prefix, parents) else emptyList()
-        val applied = appliedTags.associateBy { it.start }
-        val stack = ArrayList<Tag>()
-        val topLevel = ArrayList<Tag>()
-        for (tag in tags) {
-            if (tag.closing) {
-                val idx = stack.indexOfLast { it.name == tag.name }
-                if (idx < 0) {
-                    issues += Issue(tag.start, tag.end, "Stray closing tag </${tag.name}>.", Severity.ERROR, IssueCode.STRAY_CLOSE)
-                } else {
-                    for (unclosed in stack.subList(idx + 1, stack.size)) {
-                        if (unclosed.name in OPTIONAL_END) continue
-                        issues +=
-                            Issue(unclosed.start, unclosed.end, "<${unclosed.name}> is never closed.", Severity.ERROR, IssueCode.UNCLOSED)
-                    }
-                    while (stack.size > idx) stack.removeAt(stack.size - 1)
-                }
-                continue
-            }
-            closeImplied(stack, tag.name) { it.name }
-            if (stack.isEmpty()) topLevel += tag
-            if (!tag.selfClosing) stack += tag
-            applied[tag.start]?.let { read ->
-                issues +=
-                    validateAttributes(
-                        read,
-                        opts.prefix,
-                        html.substring(tag.start, tag.end),
-                        opts.hyphenatedSignals,
-                        prefixSetting = opts.prefixSetting,
-                        movable = opts.templates,
-                    )
-            }
-        }
-        if (opts.checkAttributes) issues += documentIssues(html, tags, appliedTags, parents, opts.prefix, opts.templates)
-        for (unclosed in stack) {
-            if (unclosed.name in OPTIONAL_END) continue
-            issues += Issue(unclosed.start, unclosed.end, "<${unclosed.name}> is never closed.", Severity.ERROR, IssueCode.UNCLOSED)
-        }
-        // Into a selector the client patches text as it patches elements.
-        for (t in if (opts.requireIds) topLevelText else emptyList()) {
-            if (TEMPLATE_SYNTAX.containsMatchIn(html.substring(t.start, t.end))) continue
-            issues +=
-                Issue(
-                    t.start,
-                    t.end,
-                    "Datastar patches complete elements, not text fragments. Wrap this in an element.",
-                    Severity.WARNING,
-                    IssueCode.TOP_LEVEL_TEXT,
-                )
-        }
-        if (opts.requireIds) {
-            for (tag in topLevel) {
-                if (tag.name == "html" || tag.name == "body" || tag.name == "head") continue
-                if (tag.attributes.none { it.name.equals("id", ignoreCase = true) }) {
-                    val afterName = tag.start + 1 + tag.name.length
-                    issues +=
-                        Issue(
-                            start = tag.start,
-                            end = tag.end,
-                            message =
-                                "<${tag.name}> has no id. Without a selector, Datastar matches top-level elements by id " +
-                                    "and silently ignores the rest.",
-                            severity = Severity.WARNING,
-                            code = IssueCode.MISSING_ID,
-                            fixes = listOf(Fix("Add id=\"${tag.name}\"", afterName, afterName, " id=\"${tag.name}\"")),
-                        )
-                }
-            }
-        }
-        return issues
-    }
 
     /** Validate the Datastar attributes on one tag. */
     public fun validateAttributes(

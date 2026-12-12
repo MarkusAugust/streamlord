@@ -16,7 +16,8 @@ import kotlin.test.assertEquals
 class StreamlordPluginTest {
     private val project = createTempDirectory("gradle-plugin").toFile().canonicalFile
 
-    private val page = "fun page(q: String) = \"<p>${'$'}q</p>\"\n"
+    // A signal read with a hyphen: a warning, which fails no build.
+    private val page = "fun kotlinx.html.HTMLTag.page() { attributes[\"data-text\"] = \"\\${'$'}my-name\" }\n"
 
     private fun write(
         path: String,
@@ -71,7 +72,7 @@ class StreamlordPluginTest {
     @Test
     fun `check fails with what is found, by file and line, and passes where it is put right`() {
         build()
-        write("src/main/kotlin/Page.kt", page + "fun wrong() = \"<b data-text='1 +'></b>\"\n")
+        write("src/main/kotlin/Page.kt", page + "fun kotlinx.html.HTMLTag.wrong() { attributes[\"data-text\"] = \"1 +\" }\n")
         val failed = runner("check").buildAndFail()
         assertEquals(TaskOutcome.FAILED, failed.outcome())
         assertContains(failed.output, Regex("""(?m)^src/main/kotlin/Page\.kt:2:\d+: error: .*\[expression-syntax]$"""))
@@ -82,16 +83,7 @@ class StreamlordPluginTest {
         val again = runner("check").build()
         assertEquals(TaskOutcome.UP_TO_DATE, again.outcome())
         assertContains(again.output, "Reusing configuration cache.")
-        assertContains(project.resolve("build/reports/streamlord/main.txt").readText(), "[unescaped-interpolation]")
-    }
-
-    @Test
-    fun `strict fails on a value without its mark, and Suppress silences it`() {
-        build("streamlord { strict = true }")
-        write("src/main/kotlin/Page.kt", page)
-        assertContains(runner("check").buildAndFail().output, "[unescaped-interpolation]")
-        write("src/main/kotlin/Page.kt", "@Suppress(\"KotlinInterpolationInspection\")\n$page")
-        assertEquals(TaskOutcome.SUCCESS, runner("check").build().outcome())
+        assertContains(project.resolve("build/reports/streamlord/main.txt").readText(), "[signal-kebab]")
     }
 
     @Test
@@ -123,18 +115,18 @@ class StreamlordPluginTest {
                 val out = layout.buildDirectory.dir("generated/pages")
                 outputs.dir(out)
                 doLast {
-                    out.get().file("Made.kt").asFile.writeText("package made\nfun count() = 3\nfun wrong() = \"<b data-text='1 +'></b>\"\n")
+                    out.get().file("Made.kt").asFile.writeText("package made\nfun count() = 3\nfun kotlinx.html.HTMLTag.wrong() { attributes[\"data-text\"] = \"1 +\" }\n")
                 }
             }
             kotlin.sourceSets.main { kotlin.srcDir(generate); kotlin.exclude("**/Draft.kt") }
-            streamlord { strict = true }
             """.trimIndent(),
         )
         write("src/main/java/shop/Row.java", "package shop; public class Row { public int size() { return 1; } }\n")
-        write("src/main/kotlin/Draft.kt", "fun draft() = \"<b data-text='1 +'></b>\"\n")
+        write("src/main/kotlin/Draft.kt", "fun kotlinx.html.HTMLTag.draft() { attributes[\"data-text\"] = \"1 +\" }\n")
         write(
             "src/main/kotlin/Page.kt",
-            "import made.count\nimport shop.Row\nfun page(r: Row) = \"<p>${'$'}{count()} ${'$'}{r.size()}</p>\"\n",
+            "import made.count\nimport shop.Row\n" +
+                "fun kotlinx.html.HTMLTag.page(r: Row) { attributes[\"data-on:click\"] = \"go(${'$'}{count()}, ${'$'}{r.size()})\" }\n",
         )
         val ran = runner("check").build()
         assertEquals(TaskOutcome.SUCCESS, ran.outcome(), ran.output)
@@ -146,7 +138,6 @@ class StreamlordPluginTest {
         build(
             "dependencies { implementation(\"com.google.dagger:dagger:2.60.1\") }\n" +
                 "dependencies { add(\"kapt\", \"com.google.dagger:dagger-compiler:2.60.1\") }\n" +
-                "streamlord { strict = true }\n" +
                 // Dagger, 2.60.1 and 2.61 alike, reads the metadata of Kotlin 2.4 at most.
                 "kotlin { compilerOptions { languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_4) } }",
             plugins =
@@ -161,10 +152,11 @@ class StreamlordPluginTest {
         )
         write(
             "src/main/kotlin/page/Page.kt",
-            "package page\nimport shop.DaggerShop\nfun page() = \"<p>${'$'}{DaggerShop.create().name()}</p>\"\n",
+            "package page\nimport shop.DaggerShop\n" +
+                "fun kotlinx.html.HTMLTag.page() { attributes[\"data-on:click\"] = \"go('${'$'}{DaggerShop.create().name()}')\" }\n",
         )
         val failed = runner("check").buildAndFail()
-        assertContains(failed.output, Regex("""page/Page\.kt:3:\d+: warning: .*\[unescaped-interpolation]"""))
+        assertContains(failed.output, Regex("""page/Page\.kt:3:\d+: warning: .*\[unsafe-interpolation]"""))
         assertContains(failed.output, "1 finding")
     }
 
@@ -188,7 +180,7 @@ class StreamlordPluginTest {
                 outputs.dir(out)
                 doLast { out.get().file(file).asFile.writeText(text) }
             }
-            kotlin.sourceSets.main { kotlin.srcDir(generated("pages", "Made.kt", "fun wrong() = \"<b data-text='1 +'></b>\"\n")) }
+            kotlin.sourceSets.main { kotlin.srcDir(generated("pages", "Made.kt", "fun kotlinx.html.HTMLTag.wrong() { attributes[\"data-text\"] = \"1 +\" }\n")) }
             sourceSets.main { resources.srcDir(generated("web", "index.html", "<b data-text='1 +'></b>\n")) }
             """.trimIndent(),
         )
@@ -209,7 +201,7 @@ class StreamlordPluginTest {
     @Test
     fun `a source folder of the build's own choosing is code, whatever the packages in it are named`() {
         build("kotlin.sourceSets.main { kotlin.setSrcDirs(listOf(\"src\")) }\nsourceSets.main { resources.setSrcDirs(listOf(\"pages\")) }")
-        write("src/shop/build/Page.kt", "package shop.build\n\nfun wrong() = \"<b data-text='1 +'></b>\"\n")
+        write("src/shop/build/Page.kt", "package shop.build\n\nfun kotlinx.html.HTMLTag.wrong() { attributes[\"data-text\"] = \"1 +\" }\n")
         write("src/shop/resources/Other.kt", "package shop.resources\n\nval x = 1\n")
         write("pages/static/dist/lib.html", "<b data-text='1 +'></b>\n")
         val output = runner("check").buildAndFail().output
@@ -247,7 +239,10 @@ class StreamlordPluginTest {
     @Test
     fun `a second name of a file that is left out leaves the file itself in`() {
         build("sourceSets.main { resources.exclude(\"**/*.kt\", \"p.html\") }")
-        write("src/main/kotlin/samples/Page.kt", "package samples\nfun wrong() = \"<b data-text='1 +'></b>\"\n")
+        write(
+            "src/main/kotlin/samples/Page.kt",
+            "package samples\nfun kotlinx.html.HTMLTag.wrong() { attributes[\"data-text\"] = \"1 +\" }\n",
+        )
         write("src/main/webapp/p.html", "<b data-text='2 +'></b>\n")
         link("src/main/docs/code", "src/main/kotlin")
         link("src/main/resources/samples", "src/main/kotlin/samples")
@@ -261,7 +256,10 @@ class StreamlordPluginTest {
     @Test
     fun `a Kotlin file among the resources is no part of the code`() {
         build()
-        write("src/main/kotlin/Page.kt", "fun show(q: Any) = q.toString()\nfun page(q: String) = \"<p onclick='${'$'}{show(q)}'>x</p>\"\n")
+        write(
+            "src/main/kotlin/Page.kt",
+            "fun show(q: Any) = q.toString()\nfun kotlinx.html.HTMLTag.page(q: String) { attributes[\"data-on:click\"] = \"go('${'$'}{show(q)}')\" }\n",
+        )
         write("src/main/resources/samples/Show.kt", "import com.acme.Missing\nfun show(q: String) = q.length\n")
         assertContains(runner("check").buildAndFail().output, "src/main/kotlin/Page.kt:2:")
     }
@@ -283,7 +281,7 @@ class StreamlordPluginTest {
     @Test
     fun `beside a file only the compilation is told of nothing else is read`() {
         build("tasks.compileKotlin { source(\"extra\") }")
-        write("extra/Page.kt", "fun wrong() = \"<b data-text='1 +'></b>\"\n")
+        write("extra/Page.kt", "fun kotlinx.html.HTMLTag.wrong() { attributes[\"data-text\"] = \"1 +\" }\n")
         write("extra/views/page.html", "<b data-text='1 +'></b>\n")
         val output = runner("check").buildAndFail().output
         assertContains(output, "extra/Page.kt:1:")
@@ -355,7 +353,7 @@ class StreamlordPluginTest {
     @Test
     fun `the program is the published one of the plugin's version unless the project says otherwise`() {
         build(program = "repositories { maven(\"${File(System.getProperty("repository")).toURI()}\") }")
-        write("src/main/kotlin/Page.kt", "fun wrong() = \"<b data-text='1 +'></b>\"\n")
+        write("src/main/kotlin/Page.kt", "fun kotlinx.html.HTMLTag.wrong() { attributes[\"data-text\"] = \"1 +\" }\n")
         assertContains(runner("check").buildAndFail().output, "src/main/kotlin/Page.kt:1:")
     }
 

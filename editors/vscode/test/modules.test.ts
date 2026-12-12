@@ -29,12 +29,7 @@ describe("which Streamlord modules a Kotlin file can use", () => {
   it("has no Streamlord where the file uses the official SDK alone", () => {
     const official = "import dev.datastar.kotlin.sdk.blocking.ServerSentEventGenerator\n";
     const streamlord = "import io.github.markusaugust.streamlord.ktor.respondDatastar\n";
-    // The markup handed to patchElements is Streamlord's to read only where the file may have core.
-    const handed = `fun f(sse: Any) = sse.patchElements("data-text")`;
-    const inMarkup = (imports: string) => hover(imports + handed, (imports + handed).indexOf("data-text") + 2, true, "data-") !== null;
     assert.equal(canCallDsl(official), false);
-    assert.equal(inMarkup(official), false);
-    assert.equal(inMarkup(official + streamlord), true);
     assert.equal(canCallDsl(official + streamlord), false);
   });
 });
@@ -87,13 +82,6 @@ describe("kotlinx.html's attributes form and HTML strings, whatever the file has
   it("completes the value of an attributes index", () => {
     const src = `fun FlowContent.f() { span { attributes["data-text"] = "\\$co" } }`;
     assert.ok(labels(src, src.indexOf('" }')).includes("$count"));
-  });
-
-  it("completes an HTML string, and not the markup handed to a call that is no Streamlord's", () => {
-    const html = `fun f() = """<p data-text="\${'$'}co"></p>"""`;
-    assert.ok(labels(html, html.indexOf('"></p>')).includes("$count"));
-    const handed = `import dev.datastar.kotlin.sdk.blocking.ServerSentEventGenerator\nfun f(sse: ServerSentEventGenerator) = sse.patchElements("data-text")`;
-    assert.deepEqual(labels(handed, handed.indexOf('")')), []);
   });
 
   it("offers no ids or classes in a call of the official SDK", () => {

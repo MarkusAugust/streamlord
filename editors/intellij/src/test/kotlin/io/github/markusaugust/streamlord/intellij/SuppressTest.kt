@@ -19,22 +19,23 @@ class SuppressTest : StreamlordTestCase() {
         myFixture.configureByText(
             "Page.kt",
             """
-            fun a(q: String) = "<p>${'$'}q</p>"
+            import io.github.markusaugust.streamlord.html.*
+            import kotlinx.html.*
+            fun FlowContent.a(q: String) = span { dataOnClick("go('${'$'}q')") }
             $suppress
-            fun b(q: String) = "<p>${'$'}q</p>"
+            fun FlowContent.b(q: String) = span { dataOnClick("go('${'$'}q')") }
             $suppress
-            class C(val q: String) { fun c() = "<p>${'$'}q</p>" }
-            fun d(q: String): String {
+            class C(val q: String) { fun FlowContent.c() = span { dataOnClick("go('${'$'}q')") } }
+            fun FlowContent.d(q: String) {
                 $suppress
-                val one = "<p>${'$'}q</p>"
-                val two = "<b>${'$'}q</b>"
-                return one + two
+                span { dataOnClick("go('${'$'}q')") }
+                span { dataOnClick("go(1, '${'$'}q')") }
             }
             $suppress
-            fun e() = "<b data-text='1 +'></b>"
+            fun FlowContent.e() = span { dataText("1 +") }
             """.trimIndent(),
         )
-        assertEquals(listOf("${'$'}q", "${'$'}q", "'"), shown())
+        assertEquals(listOf("${'$'}q", "${'$'}q", "\""), shown())
     }
 
     fun `test a comment silences the message of the tag after it`() {

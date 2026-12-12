@@ -68,7 +68,6 @@ private fun Analyzer.readDatastarStrings(source: Source): List<DatastarString> {
     val keys = indexes.associateBy { it.nameStart }
     val modules = settle(source)
     val dsl = modules.dsl
-    val html = htmlStrings(src, lex, source.markedHtml)
     val names = signalNameStrings(source).mapTo(HashSet()) { it.start }
     val options = if (dsl) expressionOptions(src, lex).mapTo(HashSet()) { it.value.start } else emptySet()
     // A string is the expression of the call it is an argument of, so of the innermost: `dataOnClick(getExpr("..."))` is getExpr's.
@@ -101,11 +100,6 @@ private fun Analyzer.readDatastarStrings(source: Source): List<DatastarString> {
                             name.parts.map { NameToken(key.nameStart + it.start, key.nameStart + it.end, it.part) },
                         )
                     }
-                }
-
-                // Markup that only a call makes HTML is that where the file has core: elsewhere the call is somebody else's.
-                html(s) && (modules.core || isHtmlString(src, s, source.markedHtml)) -> {
-                    DatastarString.Html(s) { paintedHtml(src, s, source.prefix) }
                 }
 
                 s.start in names -> {
@@ -208,37 +202,6 @@ private fun signalNameTokens(
         val r = s.toSource(from + it.start, from + it.end)
         Token(r.first, r.last + 1, it.kind)
     }
-}
-
-private fun Analyzer.paintedHtml(
-    src: String,
-    s: KotlinString,
-    prefix: String,
-): Pair<List<NameToken>, List<Token>> {
-    val names = ArrayList<NameToken>()
-    val tokens = ArrayList<Token>()
-    for (tag in tokenize(s.text, templates = false).tags) {
-        for (attr in tag.attributes) {
-            val name = datastarName(attr.name, prefix) ?: continue
-            for (p in name.parts) {
-                val r = s.toSource(attr.nameStart + p.start, attr.nameStart + p.end)
-                names += NameToken(r.first, r.last + 1, p.part)
-            }
-            val value = attr.value?.takeIf { it.isNotBlank() } ?: continue
-            when (name.spec.valueKind) {
-                in EXPRESSIONS -> {
-                    tokens += expressionTokens(src, s, attr.valueStart, attr.valueStart + value.length)
-                }
-
-                ValueKind.SIGNAL -> {
-                    tokens += signalNameTokens(s, attr.valueStart, value)
-                }
-
-                else -> {}
-            }
-        }
-    }
-    return names to tokens
 }
 
 /** The prose of the expression [s]: its strings as [proseRanges] finds them in the source, each cut at a Kotlin escape and around a Kotlin template. */

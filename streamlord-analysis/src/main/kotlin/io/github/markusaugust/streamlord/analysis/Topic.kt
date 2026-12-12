@@ -20,11 +20,7 @@ public enum class Topic(
 public fun topicOf(code: IssueCode): Topic =
     when (code) {
         IssueCode.KOTLIN_INTERPOLATION,
-        IssueCode.UNESCAPED_INTERPOLATION,
         IssueCode.UNSAFE_INTERPOLATION,
-        IssueCode.INTERPOLATE_TEMPLATE,
-        IssueCode.INTERPOLATE_PLACEHOLDERS,
-        IssueCode.TRUSTED_OUTSIDE_TEXT,
         -> Topic.INTERPOLATION
 
         IssueCode.EXPRESSION_SYNTAX,
@@ -84,12 +80,8 @@ public fun topicOf(code: IssueCode): Topic =
         IssueCode.KEY_REFUSED,
         -> Topic.KEY_CASE
 
-        IssueCode.MISSING_ID,
         IssueCode.MODE_NEEDS_SELECTOR,
         IssueCode.SELECTOR_WITHOUT_TRANSITION,
-        IssueCode.UNCLOSED,
-        IssueCode.STRAY_CLOSE,
-        IssueCode.TOP_LEVEL_TEXT,
         IssueCode.BLANK_SELECTOR,
         IssueCode.SELECTOR_NEWLINE,
         IssueCode.SCRIPT_CLOSE,
@@ -104,7 +96,7 @@ public fun topicOf(code: IssueCode): Topic =
  */
 internal fun Source.unsuppressed(issues: List<Issue>): List<Issue> {
     if (language != SourceLanguage.KOTLIN || "Suppress" !in text) return issues
-    val suppressions by lazy(LazyThreadSafetyMode.NONE) { fileFacts(text).suppressions }
+    val suppressions by lazy(LazyThreadSafetyMode.NONE) { suppressions(text) }
     return issues.filterNot { issue ->
         val inspection = topicOf(issue.code).inspection
         suppressed(issue.start, inspection)

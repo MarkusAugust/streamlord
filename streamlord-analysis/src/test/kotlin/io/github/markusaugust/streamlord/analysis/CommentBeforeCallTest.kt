@@ -15,20 +15,6 @@ class CommentBeforeCallTest {
     ) = fileFacts(src).let { lineEnds(src, it.code, it.comments, it.types, at) }
 
     @Test
-    fun `a literal handed to a parameter marked HTML is markup under such a comment`() {
-        val src =
-            "import org.intellij.lang.annotations.Language\nfun show(@Language(\"HTML\") html: String) = html\n" +
-                "fun f() {\n    // Shows it.\n    show(\"<p>x</p>\")\n}"
-        assertTrue(src.indexOf("\"<p>") in fileFacts(src).htmlArguments)
-    }
-
-    @Test
-    fun `what Trusted takes is markup under such a comment`() {
-        val src = "import io.github.markusaugust.streamlord.core.domain.*\nfun f() {\n    // Trusted.\n    Trusted(\"<p>x</p>\")\n}"
-        assertTrue(src.indexOf("\"<p>") in fileFacts(src).markupLiterals)
-    }
-
-    @Test
     fun `a catch under such a comment has its block after the line`() {
         val src = "fun f() {\n    try { g() } // tried.\n    catch (e: Exception)\n        { h() }\n}"
         assertEquals(false, ends(src, src.indexOf('\n', src.indexOf("catch"))))

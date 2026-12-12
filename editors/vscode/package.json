@@ -1,7 +1,7 @@
 {
   "name": "streamlord",
   "displayName": "Streamlord",
-  "description": "Datastar as a language in your editor: expression and markup diagnostics with quick fixes, completion, hover docs and a live SSE stream inspector, in HTML, template files and Kotlin strings. Half of the Streamlord toolchain, and it needs no part of the other.",
+  "description": "Datastar as a language in your editor: expression and markup diagnostics with quick fixes, completion, hover docs and a live SSE stream inspector, in the kotlinx.html DSL, HTML and template files. Half of the Streamlord toolchain, and it needs no part of the other.",
   "version": "0.20.0",
   "publisher": "MarkusAugust",
   "license": "MIT",
@@ -74,7 +74,7 @@
         "streamlord.diagnostics.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Validate Datastar expressions and markup in Kotlin strings and HTML files."
+          "description": "Validate Datastar expressions and markup in the kotlinx.html DSL, HTML and template files."
         },
         "streamlord.diagnostics.html": {
           "type": "boolean",

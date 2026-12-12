@@ -91,14 +91,6 @@ abstract class WithoutDslTestCase : BasePlatformTestCase() {
         val confidence = DatastarCompletionConfidence().shouldSkipAutopopup(myFixture.editor, element, myFixture.file, offset)
         assertEquals(ThreeState.UNSURE, confidence)
     }
-
-    // An HTML string is Datastar whatever the project has.
-    fun `test completion in an html string offers the signals`() {
-        myFixture.addFileToProject("page.html", "<div data-signals:count=\"0\" data-signals:cost=\"0\"></div>")
-        myFixture.configureByText("Page.kt", "fun page() = \"\"\"<p data-text=\"\${'\$'}co<caret>\"></p>\"\"\"")
-        val items = myFixture.completeBasic()?.map { it.lookupString }.orEmpty()
-        assertTrue(items.toString(), items.any { it.contains("count") } && items.any { it.contains("cost") })
-    }
 }
 
 /** A project with kotlinx.html and nothing of Streamlord: no call is Streamlord's, and no fix sends the author to core. */
@@ -108,7 +100,7 @@ class WithoutStreamlordTest : WithoutDslTestCase() {
     fun `test the project has none of streamlord, and while the ide indexes that is not known`() {
         val file = myFixture.configureByText("Page.kt", "fun f() = 1")
         for (library in StreamlordLibrary.entries) assertEquals(library.name, false, ProjectLibraries.known(file, library))
-        assertSame(Modules.known(core = false, htmlDsl = false, coreHtml = false), StreamlordAnalysis.getInstance(project).modules(file))
+        assertSame(Modules.known(core = false, htmlDsl = false), StreamlordAnalysis.getInstance(project).modules(file))
         DumbModeTestUtils.runInDumbModeSynchronously(project) {
             for (library in StreamlordLibrary.entries) assertNull(library.name, ProjectLibraries.known(file, library))
             assertSame(Modules.UNKNOWN, StreamlordAnalysis.getInstance(project).modules(file))
@@ -116,26 +108,8 @@ class WithoutStreamlordTest : WithoutDslTestCase() {
         assertEquals(false, ProjectLibraries.known(file, StreamlordLibrary.CORE))
     }
 
-    fun `test a value in element text is offered neither interpolate nor Trusted`() {
-        myFixture.configureByText("Card.kt", "fun card(name: String): String = \"<p>\$name</p>\"")
-        val shown = myFixture.doHighlighting().filter { it.inspectionToolId == "KotlinInterpolationInspection" }
-        assertEquals(listOf("\$name"), shown.map { it.text })
-        assertFalse(shown.single().description, shown.single().description.contains("interpolate"))
-        val fixes = myFixture.getAllQuickFixes().map { it.text }
-        assertTrue(fixes.toString(), fixes.none { "interpolate" in it || it.endsWith(" as markup") })
-    }
-
-    // Without core no call is Streamlord's: a patchElements is anybody's, and its HTML a free string.
-    fun `test html handed to a patchElements is judged as a free string`() {
-        myFixture.configureByText("Feed.kt", "fun f(sse: Any) { sse.patchElements(\"<div data-onn:x=\\\"1\\\">x</div>\") }")
-        val shown = myFixture.doHighlighting().mapNotNull { it.description }
-        assertTrue(shown.toString(), shown.any { it.contains("Unknown Datastar attribute data-onn.") })
-        assertTrue(shown.toString(), shown.none { it.contains("has no id") })
-    }
-
     fun `test the streamlord templates wait for the modules they write calls of`() {
         assertEquals(emptyList<String>(), streamlordTemplates(myFixture, "Routes.kt", "fun f() {\n    <caret>pat\n}\n"))
-        assertEquals(listOf("htmlFunction"), streamlordTemplates(myFixture, "Top.kt", "<caret>htm\n"))
     }
 
     // While the IDE indexes the modules are not known, and the templates are offered as before.
@@ -164,16 +138,9 @@ class CoreWithoutHtmlTest : WithoutDslTestCase() {
         )
     }
 
-    fun `test a String in element text is offered interpolate and never Trusted`() {
-        myFixture.configureByText("Card.kt", "fun card(name: String): String = \"<p>\$name</p>\"")
-        myFixture.doHighlighting()
-        val fixes = myFixture.getAllQuickFixes().map { it.text }
-        assertTrue(fixes.toString(), fixes.any { "interpolate" in it } && fixes.none { it.endsWith(" as markup") })
-    }
-
     fun `test the templates of core and ktor are offered and the dsl's are not`() {
         assertEquals(
-            listOf("executeScript", "ktor-datastar-signals", "patchElementsHtml", "patchSignals", "removeElements"),
+            listOf("executeScript", "ktor-datastar-signals", "patchSignals", "removeElements"),
             streamlordTemplates(myFixture, "Routes.kt", "fun f() {\n    <caret>pat\n}\n"),
         )
     }

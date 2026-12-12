@@ -357,11 +357,6 @@ button {
 }
 ```
 
-```kotlin tab="String" group=filter sample=declarations
-val pageTwoButton =
-    """<button data-on:click="@get('/orders?page=2', {filterSignals: {exclude: /.*/}})">Page 2</button>"""
-```
-
 ```html tab="Template" group=filter
 <button data-on:click="@get('/orders?page=2', {filterSignals: {exclude: /.*/}})">Page 2</button>
 ```
@@ -375,11 +370,6 @@ fun TagConsumer<*>.ordersSignals(page: Int) {
         dataInit(statements(set("orders.page", page), "el.remove()"))
     }
 }
-```
-
-```kotlin tab="String" group=plainsignals sample=declarations
-fun ordersSignalsHtml(page: Int): String =
-    $$"""<div hidden data-init="$orders.page = $$page; el.remove()"></div>"""
 ```
 
 ```html tab="Template" group=plainsignals

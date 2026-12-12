@@ -29,6 +29,36 @@ All notable changes to Streamlord are recorded here. The format follows
     `IncomingRequest`); in streamlord-test the constructor of `DatastarEvents`
     (`datastarEvents(...)` makes one);
   - gone: `ElementPatchMode.isMorph`, which nothing called.
+- HTML written in a Kotlin string is no longer checked, and the API made for it is gone. Write
+  markup with the kotlinx.html DSL or a template, as
+  [Write markup](https://streamlord.sobernetics.no/markup/) shows. `patchElements`,
+  `respondElements` and `datastarElements` still take a `String`, so HTML written by hand in one
+  still compiles, but nothing judges it: the editors and the check only find the signals in it, so
+  a signal it declares is known where another file reads it.
+  - core: `interpolate` in every form, `Html`, `Trusted`, `InterpolationScope`, `Placed`, `Position`,
+    `joinToHtml`, `InterpolationMismatchException` and `UnsafeInterpolationException`, with the
+    `PatchElements`, `ElementsResponse`, `patchElements`, `respondElements` and `datastarElements`
+    that took an `Html`. The DSL escapes text, `p { +"Welcome, $name" }`, and kotlinx.html's `unsafe {
+    +markup }` writes markup you built yourself, as [Values from
+    outside](https://streamlord.sobernetics.no/values/) shows.
+  - The messages `unescaped-interpolation`, `interpolate-template`, `interpolate-placeholders`,
+    `trusted-outside-text`, `missing-id`, `unclosed`, `stray-close` and `top-level-text`, with their
+    `IssueCode`s: each was said only of HTML in a Kotlin string. `kotlin-interpolation` and
+    `unsafe-interpolation` stay, for an expression in the DSL and a script sent with
+    `executeScript`.
+  - streamlord-analysis: `validateMarkup`, `MarkupOptions`, `TextRun`, `Tokens.topLevelText`,
+    `isHtmlString`, `rewriteAt`, `SiteIssues.rewrite` and `ValueAnswer.map`.
+  - The editors: IntelliJ no longer injects HTML into a Kotlin string that carries no
+    `@Language("HTML")`, so such a string gets no tag colours or completion, and its setting is
+    gone; VS Code no longer colours HTML in Kotlin strings. The intention and the VS Code
+    refactoring that rewrote a string to `interpolate { }` are gone, as are the live templates and
+    VS Code snippets `patchElementsHtml` and `htmlFunction`. The Spring endpoint template writes its
+    patch with the DSL, and is offered only where the project has streamlord-html.
+- The strict check is gone: `checkProject(strict = true)`, `failures(issues, strict)`,
+  `ProjectIssue.failsStrict`, `strict` in the Gradle plugin's `streamlord { }`, `<strict>` in the
+  Maven plugin and `--strict` of `streamlord-check`. It added HTML in Kotlin strings to what fails,
+  and with that gone it added nothing. Remove the setting: the check fails on what it failed on
+  before.
 - streamlord-analysis: `SseMessage.isComment` is gone. `SseMessage.quiet` gives, as it was written, a
   message with no data and no event name, which the inspector shows as a dim line, and null for a
   frame.
@@ -114,19 +144,6 @@ All notable changes to Streamlord are recorded here. The format follows
   `undefined`: the client removes the signal and declares nothing, and with `__ifmissing` it leaves
   the signal as it is. The message names the signal as the client reads the key, `myKey` for
   `my-key`. These had no message, or only "Empty Datastar expression."
-- A Kotlin string that opens with an end tag is read as HTML, as the later pieces of a page built
-  with `append` are: `append("</td><td>$name</td>")` had no colours and no checks, and a value from
-  outside in it no message. So is one that opens with values and then an end tag, `"$a</div>"`.
-- A value set to a string trimmed of another margin, `"""|<b>$a</b>""".trimMargin("#")`, is read by
-  that margin: its text starts with `|`, not a tag, so where it goes into HTML it gets a message. It
-  was read as if trimmed of `|`, as HTML, and had none. A margin given by name,
-  `trimMargin(marginPrefix = "#")`, or followed by a comma is read too: a value trimmed so is no
-  longer told to be text when it is HTML, and a string trimmed so is checked where it goes into HTML.
-- A string in brackets, `("""|<b>$a</b>""").trimMargin()`, is read as trimmed: it had no checks,
-  and its values no message.
-- A quick fix in a Kotlin string writes a signal's dollar as the string must: "Use the object form"
-  on `data-attr:view-box=\"\$box\"` wrote `{viewBox: $box}`, a Kotlin template, and wrote `__kt__`
-  where the value held one.
 - The fix that makes a filter's `'/^$user/i'` a regular expression literal is no longer offered
   where the pattern holds `$name` or `@name(`: Datastar rewrites those in a literal and leaves them
   in a string.
@@ -161,12 +178,6 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Security
 
-- `interpolate` refuses a value in a URL that loads code where the literal has no host before it,
-  `<script src="https:///%s">`: the browser skips the extra slashes, and the value named the host.
-- `interpolate` refuses a value in a code-loading URL whose literal leaves a character reference
-  open before it: `<script src="/&#x2%s">` with `F;evil.example/x.js` was written as
-  `/&#x2F;evil.example/x.js`, which the browser reads as `//evil.example/x.js`, so the value chose
-  the host.
 - `streamlord-check` runs on guava 33.8.0 for CVE-2026-102554, high, on opentelemetry-api 1.68.0
   for CVE-2026-118259 and CVE-2026-45292, and on lz4-java 1.15.0 for CVE-2025-12183, CVE-2025-66566,
   CVE-2026-59949 and CVE-2026-106449 to CVE-2026-106453. The Analysis API brought in older

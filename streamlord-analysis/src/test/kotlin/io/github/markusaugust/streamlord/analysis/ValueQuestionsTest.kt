@@ -5,7 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * The cases of `cases/value-questions.json`: the analysis says which values it wants to know about, is
+ * The cases of `cases/value-questions.json`: the analysis says which values of a Datastar expression it wants to know about, is
  * answered as the case answers, and shows what the case expects. The IntelliJ plugin reads the same
  * cases with real types.
  */
@@ -74,13 +74,13 @@ class ValueQuestionsTest {
     @Test
     fun `a part that is only a comment, as while a value is typed, is asked nothing and stops nothing`() {
         for (src in listOf(
-            "fun f(a: String?) = \"<p>\${ a ?: /* c */ }</p>\"",
-            "fun f(a: String) = \"<p>\${ a + /* c */ }</p>\"",
-            "fun f(a: String) = \"<p>\${ (/* c */) }</p>\"",
+            "fun FlowContent.f(a: String?) = div { dataOnClick(\"go('\${ a ?: /* c */ }')\") }",
+            "fun FlowContent.f(a: String) = div { dataOnClick(\"go('\${ a + /* c */ }')\") }",
+            "fun FlowContent.f(a: String) = div { dataOnClick(\"go('\${ (/* c */) }')\") }",
         )) {
             val source = Source(src, SourceLanguage.KOTLIN, modules = Modules.known(core = true, htmlDsl = true))
             val asked = analyzer.valueQuestions(source).map { src.substring(it.start, it.end) }
-            assertEquals(src.substring(src.indexOf('$'), src.indexOf("</p>")), asked.first(), src)
+            assertEquals(src.substring(src.indexOf('$'), src.indexOf("')")), asked.first(), src)
         }
     }
 }

@@ -29,25 +29,23 @@ private val SELECTOR_ARGUMENTS = setOf("selector", "viewTransitionSelector")
 public class Modules private constructor(
     internal val core: Boolean?,
     internal val htmlDsl: Boolean?,
-    internal val coreHtml: Boolean,
     internal val fromImports: Boolean,
     internal val officialSdk: Boolean = false,
 ) {
     public companion object {
-        public val UNKNOWN: Modules = Modules(null, null, true, false)
-        public val FROM_IMPORTS: Modules = Modules(null, null, true, true)
+        public val UNKNOWN: Modules = Modules(null, null, false)
+        public val FROM_IMPORTS: Modules = Modules(null, null, true)
 
         /** Datastar's official SDK and nothing of Streamlord, as the imports of the whole project say: see [ProjectIndex.withoutStreamlord]. */
-        public val OFFICIAL_SDK: Modules = Modules(false, false, true, false, officialSdk = true)
+        public val OFFICIAL_SDK: Modules = Modules(false, false, false, officialSdk = true)
 
-        private val KNOWN = List(8) { Modules(it and 4 != 0, it and 2 != 0, it and 1 != 0, false) }
+        private val KNOWN = List(4) { Modules(it and 2 != 0, it and 1 != 0, false) }
 
-        /** Whether the module has streamlord-core, streamlord-html, and a core with `Html`, which came in 0.16.0. */
+        /** Whether the module has streamlord-core and streamlord-html. */
         public fun known(
             core: Boolean,
             htmlDsl: Boolean,
-            coreHtml: Boolean = true,
-        ): Modules = KNOWN[(if (core) 4 else 0) + (if (htmlDsl) 2 else 0) + (if (coreHtml) 1 else 0)]
+        ): Modules = KNOWN[(if (core) 2 else 0) + (if (htmlDsl) 1 else 0)]
     }
 }
 
@@ -56,7 +54,6 @@ internal class FileModules(
     val core: Boolean,
     /** Null where nothing says. Without core there is no streamlord-html either. */
     val htmlDsl: Boolean?,
-    val coreHtml: Boolean,
     /** Whether a call found by its name is somebody else's, as [Source.foreign] says: never, where no host reads the file. */
     val foreign: (name: String, nameStart: Int) -> Boolean,
     /** Whether a literal is marked as HTML, as [Source.markedHtml] says. */
@@ -82,7 +79,7 @@ internal class FileModules(
         }
 
     companion object {
-        val DEFAULT = FileModules(true, null, true, NOT_FOREIGN, NO_MARK_TOLD)
+        val DEFAULT = FileModules(true, null, NOT_FOREIGN, NO_MARK_TOLD)
     }
 }
 
@@ -127,7 +124,6 @@ internal fun settle(
     return FileModules(
         core,
         htmlDsl,
-        m.coreHtml,
         foreign,
         source.markedHtml,
         officialSdk,
@@ -164,33 +160,6 @@ private fun importsDsl(
 /** Whether [source] may call the DSL, as its modules settle it: what colouring and spelling read a DSL call's string by. */
 public fun Analyzer.readsDsl(source: Source): Boolean = settle(source).dsl
 
-/** The HTML string at [offset]: one that looks like HTML, or the markup handed to a Streamlord call where the file has core. */
-internal fun Analyzer.htmlStringAt(
-    src: String,
-    offset: Int,
-    modules: FileModules,
-): KotlinString? = htmlStringAt(src, offset, modules.markedHtml)?.takeIf { modules.core || isHtmlString(src, it, modules.markedHtml) }
-
-/**
- * The markup of the `+` chain whose literals [offset] stands in, read as one string, when it opens
- * with a tag: `"<div class=\"a\"" + " data-on:click__"`.
- */
-internal fun Analyzer.chainAt(
-    src: String,
-    offset: Int,
-): KotlinString? {
-    val lex = lex(src)
-    val at = lex.strings.indexOfFirst { it.start < offset && offset <= it.end }
-    if (at < 0) return null
-    // The chain starts at the earliest literal whose chain still reaches the caret.
-    var found: KotlinString? = null
-    for (i in at downTo maxOf(0, at - 50)) {
-        val chain = chainFrom(src, lex.strings[i], lex.mask)?.takeIf { it.start < offset && offset <= it.end } ?: break
-        found = chain
-    }
-    return found?.takeIf { textOpensWithTag(it.text) }
-}
-
 /** Whether [offset] lies in an `attributes["data-..."] = "..."`, kotlinx.html's own form, which is Datastar in every project. */
 private fun Analyzer.inAttributesIndex(
     src: String,
@@ -206,8 +175,8 @@ private fun Analyzer.callAround(
 
 /**
  * The Datastar expression at [offset] in a Kotlin file with [modules]: in kotlinx.html's attributes
- * form or an HTML string whatever the file has, and in the string of a DSL call only where the file
- * can call the DSL and the call is not somebody else's.
+ * form whatever the file has, and in the string of a DSL call only where the file can call the DSL
+ * and the call is not somebody else's.
  */
 internal fun Analyzer.expressionAtCaret(
     src: String,
@@ -216,7 +185,7 @@ internal fun Analyzer.expressionAtCaret(
     modules: FileModules,
 ): ExpressionAtCaret? {
     val expression = expressionAtCaret(src, offset, kotlin = true, prefix = prefix, marked = modules.markedHtml) ?: return null
-    if (inAttributesIndex(src, offset) || htmlStringAt(src, offset, modules) != null) return expression
+    if (inAttributesIndex(src, offset)) return expression
     if (!modules.dsl) return null
     val call = callAround(src, offset, catalog.expressionCallSites.keys)
     return expression.takeUnless { call != null && modules.foreign(call.name, call.nameStart) }
