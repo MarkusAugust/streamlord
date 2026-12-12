@@ -22,6 +22,8 @@ it.
 
 **Fixes**
 
+- Markup the author wrote, `val page = "<b>x</b>"`, read in a Datastar expression is the author's own
+  text, as a literal without a tag is, and gets no message. It was warned of.
 - The Stream Inspector shows a message with no data and no event name, such as the id `sendLatest`
   now sends after each render, as a dim line as it was written, `id: ...`, like a keep-alive
   comment. It was a numbered frame with an empty row. A comment of several lines is shown on as

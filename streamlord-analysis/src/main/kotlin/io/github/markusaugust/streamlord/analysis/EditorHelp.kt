@@ -66,14 +66,14 @@ public data class ValueAnswer(
     /**
      * Whether what the value writes is the author's own word: the compiler folds it into a constant, it is a value of a Kotlin
      * enum whose `toString` is Enum's own or the `name` of any, a final `val` that is no property of an instance, what
-     * `by lazy { }` gives, or a `var` of a function, given only literals that are no markup, whose templates are numbers,
+     * `by lazy { }` gives, or a `var` of a function, given only literals whose templates are numbers,
      * Booleans or such enums, or an element of a `listOf`, `setOf` or `mapOf` of such literals or of a part of one. A value
      * cast unchecked from elsewhere may still hold other text.
      */
     public val constant: Boolean = false,
     /**
      * The declaration the value names, where the whole value is a name or a call and the editor finds what it means in
-     * another file: `fun badge(): String = "<b>new</b>"`, after that file's `package` and `import`
+     * another file: `fun badge(): String = "new"`, after that file's `package` and `import`
      * lines, which say what its names mean, and in the head of the class that holds it, `open class Card { ... }`, which
      * says whether another may stand in for it; a property of a constructor in the class's brackets, `class Row(val label: String)`,
      * without its default. Of a declaration that is compiled or not Kotlin the `package` line, which tells whether a call is
@@ -82,16 +82,6 @@ public data class ValueAnswer(
     public val declaration: String? = null,
     /** Where the name of the declaration the value names is written, when that is a property or a function of the file being judged. */
     public val declaredAt: Int? = null,
-    /**
-     * The language that what gives the value is marked with by `org.intellij.lang.annotations.Language`, as the mark names it:
-     * `HTML` of `@Language("HTML") fun badge(): String`. What gives the value is the function called, an operator's among them,
-     * `get` of `cells[0]`, or the property, field, parameter or variable read, in parentheses or with `!!` after it too. Of a
-     * property a mark on itself, its field, getter or delegate counts, or on the constructor's parameter that declares it. One
-     * on its setter does not, and none does where what the property holds is called. Told whatever [type] is, and of a
-     * [constant] too; null without a mark. The analysis takes the mark from here, not from the text of [declaration], and from
-     * the file's text only where [type] is null. [Source.markedHtml] asks of a literal's mark.
-     */
-    public val language: String? = null,
 )
 
 /** No call is somebody else's: what a host that resolves nothing says. */

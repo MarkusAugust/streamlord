@@ -24,10 +24,7 @@ internal fun ValueFact?.plain(): ValueFact? =
 internal fun ValueFact?.scalar(): Boolean =
     this == ValueFact.NUMBER || this == ValueFact.BOOLEAN || this == ValueFact.NULLABLE || this == ValueFact.UNSIGNED
 
-/** A number or a boolean, which may be null: no markup, marked as HTML or not (#438). */
-internal fun ValueFact?.noMarkup(): Boolean = scalar() || this == ValueFact.OPEN_NUMBER
-
-/** Digits, true or false: never null and never markup. */
+/** Digits, true or false: never null. */
 internal fun ValueFact?.digitsOrBoolean(): Boolean = this == ValueFact.NUMBER || this == ValueFact.BOOLEAN || this == ValueFact.UNSIGNED
 
 /** How a message names a value of [digitsOrBoolean]: "a number", "a boolean", "an unsigned number". */
@@ -39,9 +36,6 @@ internal fun ValueFact?.isConstant(): Boolean = this == ValueFact.CONSTANT
 /** A String, which is what may come from outside. */
 internal fun ValueFact?.isString(): Boolean = this == ValueFact.STRING
 
-/** Markup the text shows the value is, as [ValueFact.MARKUP] says. */
-internal fun ValueFact?.isMarkup(): Boolean = this == ValueFact.MARKUP
-
 /** Each kind from the one safe in the fewest places to the one safe everywhere. */
 private val WEAKEST_FIRST =
     listOf(
@@ -49,7 +43,7 @@ private val WEAKEST_FIRST =
         ValueFact.STRING,
         null,
         ValueFact.COLLECTION,
-        ValueFact.MARKUP,
+        ValueFact.FIXED_FORM,
         ValueFact.NULLABLE,
         ValueFact.UNSIGNED,
         ValueFact.OPEN_NUMBER,
@@ -58,7 +52,7 @@ private val WEAKEST_FIRST =
         ValueFact.CONSTANT,
     )
 
-/** Of the kinds a placeholder's values have, the one safe in the fewest places; one not known stands between a String and markup. */
+/** Of the kinds a template's values have, the one safe in the fewest places; one not known stands after a String. */
 internal fun weakest(kinds: List<ValueFact?>): ValueFact? {
     val worst = kinds.minOfOrNull { WEAKEST_FIRST.indexOf(it) } ?: WEAKEST_FIRST.lastIndex
     return WEAKEST_FIRST[worst]

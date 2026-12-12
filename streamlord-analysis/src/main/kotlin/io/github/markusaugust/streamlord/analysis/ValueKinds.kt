@@ -3,8 +3,8 @@ package io.github.markusaugust.streamlord.analysis
 import io.github.markusaugust.streamlord.core.client.regex
 
 /*
- * What the text shows a Kotlin value written into a Datastar expression or a script to be: the author's own, a String, a
- * number or markup, by its literal, its call, its shape or its declaration.
+ * What the text shows a Kotlin value written into a Datastar expression or a script to be: the author's own, a String or
+ * a number, by its literal, its call, its shape or its declaration.
  */
 
 /**
@@ -250,8 +250,6 @@ private val VALUE_HELPERS: Set<String> =
 internal class Editor(
     val fact: (part: String) -> ValueFact?,
     val answer: (part: String) -> ValueAnswer?,
-    /** The same editor for what is written elsewhere in the file, a `val`'s value or a function's result. */
-    val elsewhere: (from: Int, to: Int) -> Editor,
     /** Whether a host with types answers: what the text alone reads must then never stand in for it. */
     val typed: Boolean = false,
 )
@@ -480,8 +478,8 @@ internal fun valueKind(
 
 /**
  * Whether [name] is a `val` of the file that is always the author's own words, `if (late) "row late" else "row"`, or words and what
- * writes itself, `"row-${row.id}"` of a number the file shows: no literal of it holds markup, a quote or a per cent sign, which the
- * placeholder form reads, and each template writes itself as [valueKind] reads a template. Where the [editor] typed it, it is the
+ * writes itself, `"row-${row.id}"` of a number the file shows: no literal of it holds a double quote, and each template writes
+ * itself as [valueKind] reads a template. Where the [editor] typed it, it is the
  * one the editor finds declared there.
  */
 private fun oneOfOwnWords(
@@ -523,12 +521,12 @@ private fun oneOfOwnWords(
     }
 }
 
-/** Whether no text of [literal], nor of a literal or a character written in one of its templates, is markup, a quote or a per cent sign. */
+/** Whether no text of [literal], nor of a literal or a character written in one of its templates, holds a double quote. */
 private fun ownText(literal: KotlinString): Boolean =
     (listOf(literal) + literal.nested).all { s -> s.text.replace(PLACEHOLDER, "").none { it in OWN_TEXT_REFUSED } } &&
         literal.interpolations.none { CHAR_LITERAL.matchEntire(it.text.trim()) != null && it.text.any { c -> c in OWN_TEXT_REFUSED } }
 
-private const val OWN_TEXT_REFUSED = "<&\"%"
+private const val OWN_TEXT_REFUSED = "\""
 
 /** A name and what stands between it and the value it is set to. */
 private val SET_TO = regex("""[^\s=:]+\s*(?::[^=]*)?=\s*""")
@@ -610,16 +608,7 @@ internal fun wholeOperand(e: String): Boolean {
     return true
 }
 
-// Lines as `USES_HTML_DSL` reads them: they start after `\n` alone and are indented with spaces and tabs.
-private val USES_ELEMENTS =
-    regex(
-        """(?:^|(?<=\n))[ \t]*(?:import[ \t]+io\.github\.markusaugust\.streamlord\.html\.(?:elements|\*)[ \t\r]*(?=\n|(?![\s\S]))|""" +
-            """package[ \t]+io\.github\.markusaugust\.streamlord\.html(?![\p{L}\p{Nd}_]))""",
-    )
-private val CREATE_HTML = regex("""^createHTML\s*\(""")
 private val RETURN_TO_LABEL = regex("""\breturn@""")
-private val NEW_BUILDER = regex("""\s*StringBuilder\s*\(\s*\)\s*""")
-private val WRITES_HTML = regex("""^\s*appendHTML\s*\(""")
 private val NAME_AT_END = regex("""([\p{L}_][\p{L}\p{Nd}_]*)\s*$""")
 private val SAFE_CALL_DOT = regex("""\??\.$""")
 private val LAMBDA_HEAD =
@@ -629,14 +618,6 @@ private val LAMBDA_HEAD =
 private val ENDS_IN_OPERATOR = regex("""[-+*/%=<>&|?:.,(]$""")
 private val STARTS_WITH_OPERATOR = regex("""^(?:[*/%&|?:.]|else\b(?!\s*->))""")
 internal val PROPERTY_CHAIN = regex("""^[\p{L}_][\p{L}\p{Nd}_]*(?:\s*\??\.\s*[\p{L}_][\p{L}\p{Nd}_]*)*(?:!!)?$""")
-
-/** Whether [t] is one string literal of HTML, or one with a trim call after it, by its text as Kotlin reads it. */
-internal fun htmlLiteral(t: String): Boolean {
-    val s = (if (QUOTE_OPENING.containsMatchIn(t)) readKotlinStringAt(t, 0) else null)?.takeUnless { it.unterminated } ?: return false
-    val rest = t.substring(s.end)
-    if (rest.isNotBlank() && TRIM_CALL.matchEntire(rest.trim()) == null) return false
-    return textOpensWithTag(markupView(t, s))
-}
 
 /** The call that ends [t], `receiver.name(args) { lambda }`. */
 internal class Call(
@@ -774,235 +755,10 @@ private fun branchHead(line: String): Boolean {
 /** What a lambda gives: its last expression. */
 internal fun lambdaResult(body: String): String = statements(body).lastOrNull().orEmpty()
 
-/** The argument given as `name = { ... }`, as its lambda's body. */
-private fun namedLambda(
-    args: String,
-    name: String,
-): String? {
-    val re = regex("""^\s*$name\s*=\s*\{([\s\S]*)\}\s*$""")
-    for (a in splitTop(args, ",")) re.find(a)?.let { return it.groupValues[1] }
-    return null
-}
-
-/**
- * Whether a value's whole result is markup the author built: an HTML literal, trimmed or not; a sum that holds markup,
- * beside an HTML literal or with plain literals around it; what the [editor] finds marked `@Language("HTML")`, or the text
- * where it finds nothing; kotlinx.html's `createHTML()`, `appendHTML()` and nothing else in `buildString`, or Streamlord's
- * `elements { }`; `joinToString` of markup; a `val` set to markup, or a function every result of which is; or an `if`, a
- * `when` or an `?:` every one of whose results is markup.
- * Of each part the [editor] types, its type is taken over what a declaration reads as.
- */
-internal fun markupValue(
-    src: String,
-    value: String,
-    at: Int,
-    depth: Int = 0,
-    sdk: FileModules = FileModules.DEFAULT,
-    editor: Editor? = null,
-): Boolean {
-    val values = templateValues(value)
-    // `if (admin) "<b>admin</b>" else ""`: every result is markup or a literal the author wrote.
-    if (values.size > 1) {
-        val markup = values.map { markupValue(src, it.text, at, depth, sdk, editor) }
-        return markup.any { it } &&
-            values.indices.all { k ->
-                val v = values[k].text
-                markup[k] || LITERAL.matchEntire(v) != null || plainString(v) || CHAR_LITERAL.matchEntire(v) != null
-            }
-    }
-    val t = values[0].text
-    if (htmlLiteral(t)) return true
-    val sum = splitTop(t, "+")
-    // Markup with text around it, `"<p>" + body` or `"by " + author`.
-    if (sum.size > 1) {
-        val markup = sum.map { markupValue(src, it, at, depth, sdk, editor) }
-        // Where the first literal of a sum is HTML each part is judged where it stands; anywhere else the rest must be plain literals.
-        val judged = sum.firstOrNull { QUOTE_OPENING.containsMatchIn(it.trimStart()) }?.let { htmlLiteral(it.trim()) } == true
-        return markup.any { it } && (judged || sum.indices.all { markup[it] || plainString(sum[it].trim()) })
-    }
-    // `"${ rows.joinToString("") }"`: a literal is markup where each of its templates is, as a sum of them is.
-    stringLiteral(t)?.interpolations?.takeIf { it.isNotEmpty() }?.let { ips ->
-        return ips.map { markupValue(src, it.text, at, depth, sdk, editor) }.all { it }
-    }
-    // A literal is what it says, and an editor is asked nothing of it.
-    val asked = editor.takeUnless { stringLiteral(t) != null }
-    val told = asked?.fact(t)
-    val answer = asked?.answer(t)
-    if (answer.markedHtml()) return true
-    // A type that is no String is no markup, whatever the text reads the value as.
-    if (told != null && told != ValueFact.STRING && told != ValueFact.NULLABLE_STRING) return false
-    // A mark the text shows counts only where the editor found nothing: it resolves what the text has to guess.
-    val unresolved = answer?.type == null
-    // What the editor found the value to name is read where it is declared, and the file's own of that name is not.
-    val found = answer?.takeIf { it.declaredAt != null || it.declaration != null }
-    if (found != null && depth < CALL_DEPTH && declaresMarkup(src, found, sdk, depth, editor)) return true
-    if (KOTLIN_NAME.matchEntire(t) != null) {
-        if (found != null) return false
-        val declared = declaredKind(src, t, at)
-        // `val e = elements { }`: the name stands for what it is set to.
-        val d = declarationOf(src, t, at) ?: return false
-        // Marked as HTML, as an editor finds the mark: a number or a boolean is no markup, and may be null (#438).
-        val marked = d.type?.let { typeFact(src, it.trim().removeSuffix("?")) } ?: declared
-        if (unresolved && d.html && !marked.noMarkup()) return true
-        val init = d.setTo?.let { valueText(src, it) } ?: return false
-        return depth < VALUE_DEPTH && markupValue(src, init.text, d.at, depth + 1, sdk, editor?.elsewhere(init.start, init.end))
-    }
-    if (CREATE_HTML.containsMatchIn(t)) return true
-    val call = lastCall(t) ?: return false
-    val lambda = call.lambda
-    if (call.receiver != null && lambda == null && (call.name == "trimIndent" || call.name == "trimMargin")) {
-        val trimmed = unparen(call.receiver)
-        // The margin is passed over only where the literal itself is trimmed of it. One the text cannot read, a name, an
-        // escape or a template, is read as `|`, the default, so the value is not taken for text.
-        val written = ".${call.name}(${call.args})"
-        val margin = TRIM_CALL.matchEntire(written)?.groupValues?.get(1)
-        val read = trimmed + if (margin != null && !TEMPLATE_START.containsMatchIn(margin)) written else ".${call.name}()"
-        return htmlLiteral(read) || markupValue(src, trimmed, at, depth, sdk, editor)
-    }
-    // `StringBuilder().appendHTML().div { }.toString()`: what kotlinx.html wrote into the builder.
-    if (call.name == "toString" && call.receiver != null && lambda == null && call.args.isBlank()) {
-        val chain = splitTop(call.receiver, ".")
-        return chain.size == 3 && NEW_BUILDER.matchEntire(chain[0]) != null && WRITES_HTML.containsMatchIn(chain[1])
-    }
-    if (call.name == "buildString" && call.receiver == null && lambda != null) {
-        val written = statements(lambda)
-        // `appendHTML().div { }` and no more: what is called on the tag's result may write anything.
-        return written.isNotEmpty() && written.all { WRITES_HTML.containsMatchIn(it) && splitTop(it, ".").size == 2 }
-    }
-    if (found == null && call.receiver == null && lambda == null && depth < CALL_DEPTH) {
-        val declared = functionsNamed(src, call.name, at) ?: return false
-        if (declared.isNotEmpty()) return declared.all { (unresolved && it.marked) || functionMarkup(src, it, depth, sdk, editor) }
-    }
-    val elements = call.name == "elements" && call.receiver == null && lambda != null
-    if (elements) return sdk.htmlDsl != false && USES_ELEMENTS.containsMatchIn(src)
-    if (call.name != "joinToString") return false
-    val transform = lambda ?: namedLambda(call.args, "transform")
-    if (transform != null) return markupValue(src, lambdaResult(transform), at, depth, sdk, editor)
-    return call.receiver != null && markupElements(src, call.receiver, at, depth, sdk, editor)
-}
-
-/** How many calls deep a function is followed to what it returns. */
-private const val CALL_DEPTH = 3
-
-/** Whether a function is declared to return core's `Html`, or gives markup whatever it returns. */
-private fun functionMarkup(
-    src: String,
-    f: FunctionDeclaration,
-    depth: Int,
-    sdk: FileModules,
-    editor: Editor?,
-): Boolean {
-    // A `return` of nothing is no markup, and then no other is asked about.
-    val values = f.values.map { valueText(src, it) ?: return false }
-    return values.isNotEmpty() &&
-        values.map { markupValue(src, it.text, it.start, depth + 1, sdk, editor?.elsewhere(it.start, it.end)) }.all { it }
-}
-
-/**
- * Whether [value] is a name for a collection of markup the author built, `val rows = listOf(createHTML().p { })`, which a
- * template writes in brackets.
- */
-internal fun markupCollection(
-    src: String,
-    value: String,
-    at: Int,
-    sdk: FileModules,
-): Boolean = KOTLIN_NAME.matchEntire(value.trim()) != null && markupElements(src, value.trim(), at, 0, sdk, null)
-
-private val COLLECTION_BUILDERS = setOf("listOf", "listOfNotNull", "arrayOf", "setOf", "sequenceOf")
-
 /** How many names deep a value is followed to what it is set to. */
 internal const val VALUE_DEPTH = 4
 
-/**
- * Whether every element of a collection is markup: one the [editor] types as a collection of markup, `listOf(a, b)` of
- * markup, a `map { }` to markup, a name declared a `List<Html>`, or one set to such a collection.
- */
-private fun markupElements(
-    src: String,
-    receiver: String,
-    at: Int,
-    depth: Int,
-    sdk: FileModules,
-    editor: Editor?,
-): Boolean {
-    val t = receiver.trim()
-    val told = editor?.fact(t)
-    if (KOTLIN_NAME.matchEntire(t) != null) {
-        val d = declarationOf(src, t, at) ?: return false
-        val type = d.type
-        // A declared type says what the collection holds, and no type of a String or anything else is markup.
-        if (type != null) return false
-        val init = d.setTo?.let { valueText(src, it) } ?: return false
-        return depth < VALUE_DEPTH && markupElements(src, init.text, d.at, depth + 1, sdk, editor?.elsewhere(init.start, init.end))
-    }
-    val r = lastCall(t) ?: return false
-    val lambda = r.lambda
-    if (r.name in COLLECTION_BUILDERS && r.receiver == null && lambda == null) {
-        return r.args.isNotBlank() && splitTop(r.args, ",").map { markupValue(src, it, at, depth, sdk, editor) }.all { it }
-    }
-    if ((r.name == "map" || r.name == "mapIndexed" || r.name == "mapNotNull") &&
-        lambda != null
-    ) {
-        return markupValue(src, lambdaResult(lambda), at, depth, sdk, editor)
-    }
-    return false
-}
-
-/** Where a function or a `val` is declared. A package may have such a name, in backticks or by Java's rules without them. */
-private val KEYWORD = regex("""(?<![`.]|package )\b(?:fun|va[lr])\b""")
-private val DECLARED =
-    regex(
-        """(fun|va[lr])\s+(?:<(?:[^<>]|<[^<>]*>)*>\s*)?(?:$RECEIVER)?([\p{L}_][\p{L}\p{Nd}_]*)(?![\p{L}\p{Nd}_]|\s*[.<])""",
-    )
-
-/**
- * Whether the property or the function an editor [found] a value to name gives markup. One of [src] is read where its
- * name stands there. One of another file is read as a file of its own, so of what it names only what it declares or
- * imports itself is known: the first `val` or function of it, and none where the text cannot read that one's name.
- */
-internal fun declaresMarkup(
-    src: String,
-    found: ValueAnswer,
-    sdk: FileModules,
-    depth: Int,
-    editor: Editor?,
-): Boolean {
-    val at = found.declaredAt
-    if (at != null) return at in src.indices && namedMarkup(src, at, fileFacts(src), sdk, depth, editor)
-    val text = found.declaration ?: return false
-    return besideFile(text) { facts ->
-        val keyword =
-            KEYWORD
-                .findAll(text)
-                .firstOrNull { facts.code[it.range.first] }
-                ?.range
-                ?.first
-        val m = keyword?.let { DECLARED.matchAt(text, it) } ?: return@besideFile false
-        // The name ends the match.
-        namedMarkup(text, m.range.last + 1 - m.groupValues[2].length, facts, sdk, depth, null)
-    }
-}
-
-/** Whether the function or the `val` whose name is written at [at] of [text] gives markup, its mark apart, which the editor told of. */
-private fun namedMarkup(
-    text: String,
-    at: Int,
-    facts: FileFacts,
-    sdk: FileModules,
-    depth: Int,
-    editor: Editor?,
-): Boolean {
-    val name = KOTLIN_NAME.matchAt(text, at)?.value ?: return false
-    facts.functions[name].orEmpty().firstOrNull { it.open >= at && text.substring(at + name.length, it.open).isBlank() }?.let {
-        return functionMarkup(text, it, depth, sdk, editor)
-    }
-    val d = declarationOf(text, name, at) ?: return false
-    val init = d.setTo?.let { valueText(text, it) } ?: return false
-    return markupValue(text, init.text, d.at, depth + 1, sdk, editor?.elsewhere(init.start, init.end))
-}
-
-/** The calls whose result is the text they were given, changed but no more markup than it was. */
+/** The calls whose result is the text they were given, changed. */
 internal val TEXT_TRANSFORMS =
     setOf(
         "trim",

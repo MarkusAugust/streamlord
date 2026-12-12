@@ -41,14 +41,14 @@ class DeclarationElsewhereTest : StreamlordTestCase() {
 
     fun `test a String a declaration of another file gives is warned of, markup or not`() {
         assertEquals(
-            listOf("\${badge()}", "\${outer()}", "\${q.wrapped()}", "\${q.shouted()}", "\${Marks.stamp}"),
-            shown("\${badge()} \${outer()} \${q.wrapped()} \${q.shouted()} \${Marks.stamp}"),
+            listOf("\${badge()}", "\${outer()}", "\${q.wrapped()}", "\${q.shouted()}"),
+            shown("\${badge()} \${outer()} \${q.wrapped()} \${q.shouted()}"),
         )
     }
 
     fun `test what another file's declaration does not show to be markup is a String`() {
-        // A word of the author's own is as safe as a const val.
-        assertEquals(listOf("\${plain(q)}", "\${load()}"), shown("\${plain(q)} \${load()} \${Marks.word}"))
+        // A word of the author's own is as safe as a const val, markup or not.
+        assertEquals(listOf("\${plain(q)}", "\${load()}"), shown("\${plain(q)} \${load()} \${Marks.word} \${Marks.stamp}"))
     }
 
     fun `test a helper's argument, an enum and a collection declared in another file are what resolving says`() {

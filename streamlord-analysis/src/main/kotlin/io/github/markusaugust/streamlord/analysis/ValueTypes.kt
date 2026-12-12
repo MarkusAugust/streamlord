@@ -56,14 +56,6 @@ private val TEXT_TAG_START =
 internal fun ValueAnswer.fact(): ValueFact? = if (constant) ValueFact.CONSTANT else type?.let(::resolvedFact)
 
 /**
- * Whether an editor found what gives the value marked as HTML. A number or a boolean is no markup, marked or not, and may be
- * null (#438).
- */
-internal fun ValueAnswer?.markedHtml(): Boolean =
-    this != null && language.equals("HTML", ignoreCase = true) &&
-        !copy(constant = false, type = type?.removeSuffix("?")).fact().noMarkup()
-
-/**
  * The fact of a type an editor resolved, [ValueAnswer.type]: as [ofTypeName] reads one a declaration writes, and a
  * collection by its class.
  */

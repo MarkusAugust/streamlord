@@ -203,9 +203,6 @@ internal val OPENS_WITH_BRACE = regex("""^\s*\{""")
 /** A margin written as a literal, by position or by name, with an optional trailing comma: the margin is its one group. */
 internal const val MARGIN_ARGUMENT = """(?:marginPrefix\s*=\s*)?"([^"\\\n]*)"\s*(?:,\s*)?"""
 
-/** Where a literal's text holds a template, `$name`, `${...}` or `` $`name` ``. */
-internal val TEMPLATE_START = regex("""\$[\p{L}_{`]""")
-
 /** `.trimIndent()` and `.trimMargin()` change the indentation of a literal, not what it says. */
 internal val TRIM_CALL = regex("""\.\s*trim(?:Indent|Margin)\s*\(\s*(?:$MARGIN_ARGUMENT)?\)""")
 

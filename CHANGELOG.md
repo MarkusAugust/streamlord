@@ -47,7 +47,8 @@ All notable changes to Streamlord are recorded here. The format follows
     `unsafe-interpolation` stay, for an expression in the DSL and a script sent with
     `executeScript`.
   - streamlord-analysis: `validateMarkup`, `MarkupOptions`, `TextRun`, `Tokens.topLevelText`,
-    `isHtmlString`, `rewriteAt`, `SiteIssues.rewrite` and `ValueAnswer.map`.
+    `isHtmlString`, `rewriteAt`, `SiteIssues.rewrite`, `ValueAnswer.map` and `ValueAnswer.language`,
+    which nothing reads now that a value is never judged as markup.
   - The editors: IntelliJ no longer injects HTML into a Kotlin string that carries no
     `@Language("HTML")`, so such a string gets no tag colours or completion, and its setting is
     gone; VS Code no longer colours HTML in Kotlin strings. The intention and the VS Code
@@ -136,6 +137,15 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis, in both editors and the build
 
+- Markup the author wrote is judged inside a Datastar expression or a script as any other text of the
+  same shape. `val page = "<b>x</b>"` read in `dataOnClick("go('$page')")` is the author's own and gets no
+  message, where it was warned of as markup; a property set to `"<b>" + name + "</b>"` is warned of in an
+  expression and a script, as `"b " + name` is, where it got a hint or nothing. A `<`, `&` or `%` in a
+  literal no longer keeps it from being the author's own words.
+- The analysis no longer throws on a template whose values are a date or a time and a number, as
+  `${if (b) day else n}` with `day: LocalDate` where IntelliJ typed both.
+- IntelliJ is asked about each value once: a second round of questions, which only the reading of markup
+  ever needed, is gone.
 - The Stream Inspector shows a message with no data and no event name, such as the id `sendLatest`
   now sends after each render, as a dim line as it was written, `id: ...`, like a keep-alive
   comment. It was a numbered frame with an empty row. A comment of several lines is shown on as

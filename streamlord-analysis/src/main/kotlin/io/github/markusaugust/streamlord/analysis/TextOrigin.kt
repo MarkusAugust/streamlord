@@ -18,13 +18,13 @@ internal enum class TextOrigin {
     /** Nothing the source shows, or what a call gives whose body is not seen. */
     UNKNOWN,
 
-    /** The author's own: a literal, a constant, markup built here or held as a String, or a number's or a boolean's text. */
+    /** The author's own: a literal, a constant, or a number's or a boolean's text. */
     OWN,
 }
 
 /**
- * What `trimIndent()` and `trimMargin()` leave of a script: the text it was, with less around it. Not among [TEXT_TRANSFORMS], where
- * a trimmed literal is read whole, since its margin tells whether it opens with a tag, and the values it is asked about are its own.
+ * What `trimIndent()` and `trimMargin()` leave of a script: the text it was, with less around it. Not among [TEXT_TRANSFORMS],
+ * where a trimmed literal is read whole, and the values it is asked about are its own.
  */
 private val TRIMS = setOf("trimIndent", "trimMargin")
 
@@ -53,13 +53,9 @@ private fun Analyzer.textOrigin(
     // `if (b) a else c` and `a ?: c` give one of their values.
     templateValues(text).takeIf { it.size > 1 }?.let { values -> return together(values.map { partOf(it.text.trim()) }) }
     formatted(text)?.let { f -> return together(f.args.map { partOf(it.first) }) }
-    // A `+` chain is what its operands are together. One of markup, `"<b>" + name + "</b>"`, is the author's own text, as
-    // its literal twin is.
+    // A `+` chain is what its operands are together.
     val operands = splitTop(text, "+").map { it.trim() }
-    if (operands.size > 1) {
-        if (operands.any { stringLiteral(it)?.text?.contains('<') == true }) return TextOrigin.OWN
-        return together(operands.map(::partOf))
-    }
+    if (operands.size > 1) return together(operands.map(::partOf))
     // A literal that is one template is that value; any other, or one a call changes, `"<b>$x</b>".trim()`, is the author's own
     // text.
     stringLiteral(text)?.interpolations?.singleOrNull()?.let { ip ->
@@ -77,7 +73,7 @@ private fun Analyzer.textOrigin(
         return if (fact.plain().isString()) TextOrigin.OUTSIDE else TextOrigin.UNKNOWN
     }
     val fact = factOf(src, opts, start, start + text.length, text, false, start)
-    if (fact.isConstant() || fact.isMarkup() || fact.digitsOrBoolean()) return TextOrigin.OWN
+    if (fact.isConstant() || fact.digitsOrBoolean()) return TextOrigin.OWN
     // `name.substringBefore(",")` is the text it was, with less of it.
     val changed = call?.receiver?.takeIf { call.name in TEXT_TRANSFORMS }?.trim()
     if (changed != null && partOf(changed) == TextOrigin.OUTSIDE) return TextOrigin.OUTSIDE
@@ -177,12 +173,12 @@ internal fun elementOfOwn(
     // One that can be changed may hold what is put into it.
     val made = setBy(src, name, at)?.text?.takeIf { FIXED_COLLECTION.containsMatchIn(it) } ?: return false
     val elements = collectionElements(made.replaceFirst("mapOf", "listOf"))
-    // A lookup gives a value of a map, and a loop its keys as well. A word with a tag or an entity in it is markup.
+    // A lookup gives a value of a map, and a loop its keys as well.
     return elements?.all { e -> splitTop(e, " to ").takeLast(if (lookup == null) 2 else 1).all { word(it.trim()) } } == true
 }
 
-/** A literal without a template, a tag or an entity in it, as the host with types reads one. */
-private fun word(t: String): Boolean = plainText(t)?.none { it == '<' || it == '&' } == true
+/** A literal without a template, as the host with types reads one. */
+private fun word(t: String): Boolean = plainText(t) != null
 
 private val FIXED_COLLECTION = regex("""^(?:listOf|setOf|mapOf)\s*[(<]""")
 
