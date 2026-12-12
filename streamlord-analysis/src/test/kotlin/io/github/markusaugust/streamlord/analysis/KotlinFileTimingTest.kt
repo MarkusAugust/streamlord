@@ -44,7 +44,7 @@ class KotlinFileTimingTest {
         val assignments = file { "fun T.f$it() { attributes[\"data-on:click\"] = \"\\\$n$it++\" }" }
         grows("attributes assignments", 40, assignments)
         // What the IntelliJ plugin's spelling asks of a file.
-        assertGrowsLinearly("attributes assignments listed", 40, assignments) { analyzer.attributesIndexes(it) }
+        assertGrowsLinearly("attributes assignments listed", 40, assignments) { analyzer.attributesIndexes(it, "data-") }
     }
 
     @Test

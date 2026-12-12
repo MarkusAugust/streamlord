@@ -22,6 +22,9 @@ it.
 
 **Fixes**
 
+- `Int?` written into a Datastar expression gets no message (#497).
+- kotlinx.html's `attributes["data-signals"] = "{...}"` declares its keys as signals (#495).
+- A comment in a template's code, `${a /* note */}`, no longer hides what the value is (#501).
 - Markup the author wrote, `val page = "<b>x</b>"`, read in a Datastar expression is the author's own
   text, as a literal without a tag is, and gets no message. It was warned of.
 - The Stream Inspector shows a message with no data and no event name, such as the id `sendLatest`

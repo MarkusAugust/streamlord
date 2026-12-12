@@ -299,13 +299,23 @@
           "type": "kotlin.String",
           "fact": "string",
           "declaration": "package kotlin.text\n"
+        },
+        {
+          "text": "q.trim()",
+          "type": "kotlin.String",
+          "fact": "string",
+          "declaration": "package kotlin.text\n"
+        },
+        {
+          "text": "q",
+          "type": "kotlin.String",
+          "fact": "string"
         }
       ],
       "issues": [
         "${q.trim() /* x */} warning"
       ],
       "unanswered": [
-        "${a /* \" */} warning",
         "${q.trim() /* x */} warning"
       ]
     },

@@ -160,11 +160,12 @@ private fun importsDsl(
 /** Whether [source] may call the DSL, as its modules settle it: what colouring and spelling read a DSL call's string by. */
 public fun Analyzer.readsDsl(source: Source): Boolean = settle(source).dsl
 
-/** Whether [offset] lies in an `attributes["data-..."] = "..."`, kotlinx.html's own form, which is Datastar in every project. */
+/** Whether [offset] lies in an `attributes["data-..."] = "..."` of [prefix], kotlinx.html's own form, which is Datastar in every project. */
 private fun Analyzer.inAttributesIndex(
     src: String,
     offset: Int,
-): Boolean = attributesIndexes(src).any { it.nameStart <= offset && offset <= (it.value?.end ?: it.nameStart) }
+    prefix: String,
+): Boolean = attributesIndexes(src, prefix).any { it.nameStart <= offset && offset <= (it.value?.end ?: it.nameStart) }
 
 /** The innermost call named one of [names] whose parentheses hold [offset]. */
 private fun Analyzer.callAround(
@@ -185,7 +186,7 @@ internal fun Analyzer.expressionAtCaret(
     modules: FileModules,
 ): ExpressionAtCaret? {
     val expression = expressionAtCaret(src, offset, kotlin = true, prefix = prefix, marked = modules.markedHtml) ?: return null
-    if (inAttributesIndex(src, offset)) return expression
+    if (inAttributesIndex(src, offset, prefix)) return expression
     if (!modules.dsl) return null
     val call = callAround(src, offset, catalog.expressionCallSites.keys)
     return expression.takeUnless { call != null && modules.foreign(call.name, call.nameStart) }

@@ -339,15 +339,19 @@ class StreamlordPluginTest {
     }
 
     @Test
-    fun `a check that could not run is no finding, and neither is a Java that did not start`() {
-        build()
+    fun `a check that ran out of memory is no finding`() = couldNotRun("16m")
+
+    @Test
+    fun `a Java that did not start is no finding`() = couldNotRun("512 mb")
+
+    // Each heap in a project of its own. Run one after the other in one project, the second once reported the first's
+    // heap and "Reusing configuration cache"; seen once, not reproduced. Its own project has no cache to reuse (#498).
+    private fun couldNotRun(heap: String) {
+        build("streamlord { maxHeapSize = \"$heap\" }")
         write("src/main/kotlin/Page.kt", page)
-        for (heap in listOf("16m", "512 mb")) {
-            build("streamlord { maxHeapSize = \"$heap\" }")
-            val output = runner("check").buildAndFail().output
-            assertContains(output, "Streamlord could not check all of the code.", message = heap)
-            assertContains(output, "maxHeapSize in streamlord { }, which is $heap", message = heap)
-        }
+        val output = runner("check").buildAndFail().output
+        assertContains(output, "Streamlord could not check all of the code.")
+        assertContains(output, "maxHeapSize in streamlord { }, which is $heap")
     }
 
     @Test

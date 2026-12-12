@@ -113,7 +113,7 @@ internal fun Analyzer.expressionAtCaret(
     if (offset !in 0..src.length) return null
     if (!kotlin) return expressionInMarkup(src, offset, prefix)
     // kotlinx.html's own form, `attributes["data-..."] = "..."`.
-    attributesIndexes(src).firstOrNull { it.nameStart <= offset && offset <= (it.value?.end ?: it.nameStart) }?.let { at ->
+    attributesIndexes(src, prefix).firstOrNull { it.nameStart <= offset && offset <= (it.value?.end ?: it.nameStart) }?.let { at ->
         val s = at.value ?: return null
         if (offset <= s.start || offset > s.contentEnd + (if (s.unterminated) 1 else 0)) return null
         val spec = catalog.parseAttributeName(at.name.asciiLowercase(), prefix)?.spec ?: return null

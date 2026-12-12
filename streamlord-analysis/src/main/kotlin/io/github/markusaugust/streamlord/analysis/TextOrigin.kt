@@ -279,7 +279,8 @@ internal fun Analyzer.hintOrWarning(
     ip: Interpolation,
     fact: ValueFact?,
 ): Severity {
-    val text = ip.text.trim()
+    // A comment in the template's code is no part of the value (#501).
+    val text = uncommented(ip.text).trim()
     val hint = fact == null && !opts.typed && unknownChain(src, opts, text, codeSpan(src, ip, text)?.first ?: ip.start, 0)
     return if (hint) Severity.HINT else Severity.WARNING
 }

@@ -163,7 +163,9 @@ internal fun Analyzer.factOf(
     if (told != null && told != ValueFact.STRING && told != ValueFact.NULLABLE_STRING) return told
     val sdk = opts.modules
     val editor = opts.parts(start, end)
-    val values = if (simple) listOf(TemplateValue(text, false)) else templateValues(text)
+    // A comment in a template's code is no part of its value: `${a /* note */}` is `a` (#501).
+    val read = uncommented(text).trim()
+    val values = if (simple) listOf(TemplateValue(read, false)) else templateValues(read)
     val kinds = values.map { valueKind(src, it.text, at, opts.constants, it.nonNull, sdk, editor) }
     if (kinds.all { it.isConstant() }) return ValueFact.CONSTANT
     val shown = weakest(kinds)

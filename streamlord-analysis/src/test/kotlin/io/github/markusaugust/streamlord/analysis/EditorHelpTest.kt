@@ -132,7 +132,7 @@ class EditorHelpTest {
         val text = "fun f() = div { dataText(\"\\\$a\") }\n".repeat(9000)
         assertTrue(text.length > 300_000)
         assertTrue(analyzer.lex(text) === analyzer.lex(text))
-        assertTrue(analyzer.attributesIndexes(text) === analyzer.attributesIndexes(text))
+        assertTrue(analyzer.attributesIndexes(text, "data-") === analyzer.attributesIndexes(text, "data-"))
     }
 
     @Test

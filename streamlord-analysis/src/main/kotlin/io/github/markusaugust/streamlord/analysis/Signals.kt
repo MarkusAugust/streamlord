@@ -80,6 +80,9 @@ private class DeclaringAttributes(
     // data-computed="{total: () => ...}" declares its keys the same way.
     val objectForm = regex("""(?i)$written(?:signals|computed)(?:__[^=\s>]*)?=(?:"\{([^"]*)\}"|'\{([^']*)\}')""")
 
+    /** The same in kotlinx.html's own form, `attributes["data-signals"] = `, before the literal that holds the object (#495). */
+    val attributesObject = regex("""(?i)\battributes\s*\[\s*"$written(?:signals|computed)(?:__[^"\\]*)?"\s*]\s*=\s*""")
+
     /** Whether the keyed attribute [matched] is `data-signals`, whose object value declares signals under its key. */
     fun signals(matched: String): Boolean {
         if (prefix != CatalogNames.PREFIX) return matched.substring(prefix.length).startsWith("signals", true)
@@ -925,6 +928,11 @@ private fun declared(
                 named(declarationAt(re.groupAt(src, m, 1)!!, 0))
             }
         }
+        // kotlinx.html's own form, `attributes["data-signals"] = "{...}"`: the object's keys are the signals, as in markup (#495).
+        for (m in attributes.attributesObject.findAll(src)) {
+            if (!code[m.range.first]) continue
+            lex.strings.firstOrNull { it.start == m.range.last + 1 }?.let { out += objectDeclarations(it, "", spread) }
+        }
     }
     // A keyed attribute may carry modifiers after the key: data-signals:foo-bar__ifmissing, and
     // `__case` names the signal: data-signals:my-value__case.snake is `$my_value`.
@@ -986,10 +994,11 @@ private fun ignoredTags(
 private fun objectDeclarations(
     s: KotlinString,
     under: String,
+    spread: Spread = Spread(),
 ): List<SignalDeclaration> {
     if (!OPENS_WITH_BRACE.containsMatchIn(s.text)) return emptyList()
     val open = s.text.indexOf('{') + 1
-    return objectKeys(s.text.substring(open, maxOf(open, s.text.lastIndexOf('}')))).map { k ->
+    return objectKeys(s.text.substring(open, maxOf(open, s.text.lastIndexOf('}'))), spread).map { k ->
         val at = s.toSource(open + k.nameStart, open + k.nameStart + k.key.length)
         SignalDeclaration(at.first, at.last + 1, under + k.path, SignalDeclaration.Kind.OBJECT_KEY)
     }

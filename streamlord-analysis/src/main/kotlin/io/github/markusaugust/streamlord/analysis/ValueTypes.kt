@@ -124,7 +124,7 @@ internal fun declaredFact(
     nonNull: Boolean,
 ): ValueFact? =
     when (val fact = ValueFact.ofTypeName(written)) {
-        // Digits, true or false, or null: safe where anything is, and not where only a number or a boolean is.
+        // Digits, true or false, or null: what a template writes of it can end no string and run no code.
         ValueFact.NULLABLE -> if (nonNull) ValueFact.ofTypeName(written.filterNot { it.isWhitespace() }.removeSuffix("?")) else fact
 
         // A template writes `null` for it, which the analysis judges as the string it may also be.

@@ -336,7 +336,8 @@ private class Asked(
 
     /** The key of `attributes["data-..."]` the caret stands in, as typed up to it. */
     fun attributesKey(): String? {
-        val key = analyzer.attributesIndexes(text).firstOrNull { offset in it.nameStart..it.nameStart + it.name.length } ?: return null
+        val key =
+            analyzer.attributesIndexes(text, prefix).firstOrNull { offset in it.nameStart..it.nameStart + it.name.length } ?: return null
         return key.name.substring(0, offset - key.nameStart)
     }
 
@@ -851,7 +852,11 @@ private class Asked(
         return Hover(range, "**$word**\n\n$doc")
     }
 
-    private fun inAttributesKey(): Boolean = analyzer.attributesIndexes(text).any { offset in it.nameStart..it.nameStart + it.name.length }
+    private fun inAttributesKey(): Boolean =
+        analyzer.attributesIndexes(text, prefix).any {
+            offset in
+                it.nameStart..it.nameStart + it.name.length
+        }
 
     /** The first match of [word] on the caret's line that holds the caret, at either end too, as an editor finds the word at a position. */
     private fun wordAt(word: Regex): IntRange? {
