@@ -295,10 +295,8 @@ class KotlinParserFasitTest {
                         d == null || init == null -> {}
 
                         value == null -> {
-                            // A number or a boolean is held as one, not as a value, a call of `interpolate` or `Trusted`
-                            // as markup, and a `var` or a lambda holds none.
-                            val held =
-                                d.literal != null || d.markup || d.trusted || init is KtConstantExpression || init is KtLambdaExpression
+                            // A number or a boolean is held as one, not as a value, and a `var` or a lambda holds none.
+                            val held = d.literal != null || init is KtConstantExpression || init is KtLambdaExpression
                             if (!property.isVar && !held) {
                                 difference("value", name, "analysis reads none, parser «${init.text.oneLine()}»")
                             }

@@ -3,86 +3,21 @@ package io.github.markusaugust.streamlord.analysis
 import io.github.markusaugust.streamlord.core.client.regex
 
 /*
- * The rewrite of an HTML string to a call of `interpolate`, and the edits it brings: the core names
- * the file may use, the imports, and the per cent signs.
+ * What a file's imports say: the declaration each name stands for, whether a name of core's is taken by another, and the edits
+ * a fix makes to the imports.
  */
 
-internal const val DOMAIN = "io.github.markusaugust.streamlord.core.domain"
-
 /**
- * Whether [name] in [src] means something other than core's own, read once per file by
- * [shadowedInFile]: an import of it from elsewhere, by name or as an alias, or a declaration of it.
- * A star import from elsewhere does not count, since nothing says the package has the name.
+ * Whether [name], one of core's SSE calls, means something else in [src], read once per file by [shadowedInFile]: an import
+ * of it, by name or as an alias, or a declaration of it. A star import does not count, since nothing says the package has
+ * the name.
  */
 internal fun shadowsCore(
     src: String,
     name: String,
 ): Boolean {
     val facts = fileFacts(src)
-    return facts.taken.getOrPut(name) { shadowedInFile(src, facts.code, facts.types, name, stars = false) }
-}
-
-/**
- * The names [src] imports names of core's domain under, each with the name it stands for:
- * `import io.github.markusaugust.streamlord.core.domain.Html as Page` gives `Page` to `Html`, one without `as` `Html` to itself.
- */
-internal fun coreAliases(src: String): Map<String, String> = coreAliasesOf(fileFacts(src).imports)
-
-/** Those of [imports], as [importsIn] reads them, that name one of core's domain, each with its name there. */
-internal fun coreAliasesOf(imports: Map<String, String>): Map<String, String> =
-    imports.filterValues { it.substringBeforeLast('.') == DOMAIN }.mapValues { it.value.substringAfterLast('.') }
-
-/**
- * Core's [name] and each alias the file imports it under that no function of the file is declared by, which a call may
- * mean instead: `page` of `import ...interpolate as page`. Whether a call by one of them is core's is [coreCallAt]'s.
- */
-internal fun coreNames(
-    src: String,
-    name: String,
-): Set<String> {
-    val facts = fileFacts(src)
-    val aliases = coreAliases(src).filter { (alias, of) -> of == name && facts.functions[alias].isNullOrEmpty() }.keys
-    return aliases + name
-}
-
-/**
- * Whether the call of [name] written [written] at [at] is core's [name]: after core's package ([qualified]), bare where the
- * file takes the name from nowhere else, or by one of [coreNames] that no value of the same name in sight at [at] hides.
- */
-internal fun coreCallAt(
-    src: String,
-    name: String,
-    written: String,
-    at: Int,
-    qualified: Boolean = false,
-): Boolean =
-    when {
-        qualified -> true
-        written == name -> !shadowsCore(src, name)
-        else -> written in coreNames(src, name) && declarationOf(src, written, at) == null
-    }
-
-/** Whether [src] declares [name] anywhere, a member or a local too, which takes the name from an import where it is seen. */
-internal fun declaredInFile(
-    src: String,
-    name: String,
-): Boolean {
-    val facts = fileFacts(src)
-    return name in facts.names || !facts.functions[name].isNullOrEmpty()
-}
-
-/**
- * The calls in [src] of [names], as [findCallSites] finds them, with a call of `interpolate` by an alias among them, named
- * `interpolate`: `page(...)` of `import ...interpolate as page`.
- */
-internal fun interpolateCallSites(
-    src: String,
-    names: Set<String>,
-    lex: KotlinLex,
-): List<CallSite> {
-    val aliases = if ("interpolate" in names) coreNames(src, "interpolate") - "interpolate" else emptySet()
-    if (aliases.isEmpty()) return findCallSites(src, names, lex)
-    return findCallSites(src, names + aliases, lex).map { site -> if (site.name in aliases) site.copy(name = "interpolate") else site }
+    return facts.taken.getOrPut(name) { shadowedInFile(src, facts.code, facts.types, name) }
 }
 
 /**
@@ -106,9 +41,9 @@ private val IMPORT_AS = regex("""\s+as\s+""")
 
 /**
  * [written], a type as a declaration writes it, with a bare name an import of it alone gives written in full: `BigDecimal` as
- * `java.math.BigDecimal`, and `Page?` of an alias of core's `Html` as `io.github.markusaugust.streamlord.core.domain.Html?`.
+ * `java.math.BigDecimal`, and `Money?` of `import java.math.BigDecimal as Money` as `java.math.BigDecimal?`.
  */
-internal fun coreType(
+internal fun importedType(
     src: String,
     written: String,
 ): String {
@@ -119,43 +54,6 @@ internal fun coreType(
 
 /** [written] with its backticks dropped: `` `Page`? `` as `Page?`, the same name to Kotlin. */
 internal fun unticked(written: String): String = written.replace("`", "")
-
-/**
- * [text] written with core's [name] where it starts with a call to it, under that name or an alias
- * the file imports it by: `T(x)` as `Trusted(x)`. Null where [text] starts with no call to core's [name].
- */
-internal fun asCoreCall(
-    src: String,
-    text: String,
-    name: String,
-): String? {
-    // Written with core's package, the name is core's whatever the file imports.
-    val qualified = text.trimStart().removePrefix("$DOMAIN.").takeIf { it.length < text.trimStart().length }
-    val m = CALLEE.find(qualified ?: text) ?: return null
-    val callee = m.groupValues[2]
-    val rest = (qualified ?: text).substring(CALLEE.groupRange(qualified ?: text, m, 2)!!.last + 1 + m.groupValues[1].length)
-    return when {
-        qualified != null -> if (callee == name) name + rest else null
-        callee == name -> if (shadowsCore(src, name)) null else name + rest
-        coreAliases(src)[callee] == name -> name + rest
-        else -> null
-    }
-}
-
-private val CALLEE = regex("""^(`?)([\p{L}_][\p{L}\p{Nd}_]*)\1\s*\(""")
-
-/** Whether [text] is one call to core's [name], under that name or an alias: `Trusted(x)`, `T(x)`. */
-internal fun coreCall(
-    src: String,
-    text: String,
-    name: String,
-): Boolean = asCoreCall(src, text, name)?.let { wholeCall(it, name) } == true
-
-/** Whether [d] is set to a call to core's `interpolate` or `Trusted`: by an alias, or by a name nothing else in [src] takes. */
-internal fun setToCore(
-    src: String,
-    d: Declaration,
-): Boolean = d.markup && (d.aliased || !shadowsCore(src, if (d.trusted) "Trusted" else "interpolate"))
 
 /**
  * What each import of [src] names, without its keyword, its backticks or a closing `;`. Read from [code] itself, not the
@@ -179,32 +77,21 @@ private fun importTarget(
         .let(::unticked)
 
 /**
- * Whether something other than core's domain takes [name] in [src]: an import of it from elsewhere,
- * by name or as an alias, or a `fun`, `class`, `object`, `interface` or `typealias` of that name at
- * the top of the file. An import of core's own name settles it, since an explicit import wins.
- * With [stars], as a fix asks it, a star import from outside Streamlord counts where the file
- * already uses the name: an explicit import the fix adds wins over a star import, so the one risk is
- * that it takes the name from uses that meant the star import's. With no use there is nothing to
- * take, and the import is unambiguous.
+ * Whether something takes [name] in [src]: an import of it, by name or as an alias, or a `fun`, `class`, `object`, `interface`
+ * or `typealias` of that name at the top of the file.
  */
 private fun shadowedInFile(
     src: String,
     code: BooleanArray,
     types: IntArray,
     name: String,
-    stars: Boolean = true,
 ): Boolean {
-    importsIn(src, code)[name]?.let { return it != "$DOMAIN.$name" }
-    if (stars && importTargets(src, code).any { it.endsWith(".*") && !it.startsWith("io.github.markusaugust.streamlord.") } &&
-        usedInCode(src, code, name)
-    ) {
-        return true
-    }
+    if (name in importsIn(src, code)) return true
     val declaration = regex("""\b(?:fun|class|object|interface|typealias)\s+(?:<[^>]*>\s*)?(`?)${Regex.escape(name)}\1(?![\p{L}\p{Nd}_])""")
     for (m in declaration.findAll(src)) {
         if (!code[m.range.first]) continue
-        // An extension's receiver, `fun String.then()` or `fun Html?.x()`, declares no type of its name. One with type
-        // arguments, `fun <T> Html<T>.x()`, is of another type than core's, which takes none.
+        // An extension's receiver, `fun String.then()` or `fun Row?.x()`, declares no type of its name, nor one with type
+        // arguments, `fun <T> Row<T>.x()`.
         if (typeArgumentsAt(src, types, m.range.last + 1) == null && RECEIVER_DOT.matchAt(src, m.range.last + 1) != null) continue
         var depth = 0
         for (i in 0 until m.range.first) {
@@ -216,32 +103,6 @@ private fun shadowedInFile(
             }
         }
         if (depth == 0) return true
-    }
-    return false
-}
-
-/**
- * Whether the code of [src] uses [name] as a bare name, templates included: a call of
- * `interpolate`, or `Trusted` called or named as a type. A qualified name, an import's among them,
- * is not one.
- */
-private fun usedInCode(
-    src: String,
-    code: BooleanArray,
-    name: String,
-    except: IntRange = IntRange.EMPTY,
-): Boolean {
-    val call = name == "interpolate"
-    var k = src.indexOf(name)
-    while (k >= 0) {
-        val before = src.getOrNull(k - 1)
-        val after = k + name.length
-        val word =
-            code[k] &&
-                (before == null || !(before.isLetterOrDigit() || before == '_' || before == '.')) &&
-                src.getOrNull(after)?.let { it.isLetterOrDigit() || it == '_' } != true
-        if (word && k !in except && (!call || src.substring(after).trimStart().startsWith("("))) return true
-        k = src.indexOf(name, k + 1)
     }
     return false
 }

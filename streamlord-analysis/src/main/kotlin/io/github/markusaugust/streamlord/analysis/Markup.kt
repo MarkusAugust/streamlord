@@ -295,7 +295,7 @@ internal fun tagHasTemplateSyntax(
 internal fun hasForeignTemplateSyntax(value: String): Boolean = hasTemplateSyntax(value.replace(PLACEHOLDER, "kt____"))
 
 /**
- * The issues of [text], an expression with a [PLACEHOLDER] where a Kotlin template or a `%s` writes a
+ * The issues of [text], an expression with a [PLACEHOLDER] where a Kotlin template writes a
  * value the code computes: none on a placeholder, whose text is not the value's, and the rest judged
  * as ever. Where a placeholder in code may be a signal the author meant, `$count` read by Kotlin, as
  * [signalMeant] says of its offset, the syntax is that reading's too and no syntax error is told.

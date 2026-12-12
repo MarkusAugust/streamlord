@@ -34,7 +34,10 @@ internal fun <T> eachCase(
 /** The fact a case names: `nullable-string`. */
 internal fun factNamed(name: String): ValueFact = ValueFact.valueOf(name.uppercase().replace('-', '_'))
 
-/** An answer of an editor that the analysis reads as [fact], for a test that says what the editor knows by the fact itself. */
+/**
+ * An answer of an editor that the analysis reads as [fact], for a test that says what the editor knows by the fact itself.
+ * Markup is read from the text alone: for it, the nearest an editor says, a String marked as HTML.
+ */
 internal fun answerGiving(fact: ValueFact): ValueAnswer =
     when (fact) {
         ValueFact.STRING -> ValueAnswer("kotlin.String")
@@ -43,10 +46,8 @@ internal fun answerGiving(fact: ValueFact): ValueAnswer =
         ValueFact.BOOLEAN -> ValueAnswer("kotlin.Boolean")
         ValueFact.NULLABLE -> ValueAnswer("kotlin.Int?")
         ValueFact.CONSTANT -> ValueAnswer(null, constant = true)
-        ValueFact.MARKUP -> ValueAnswer("io.github.markusaugust.streamlord.core.domain.Html")
-        ValueFact.TRUSTED -> ValueAnswer("io.github.markusaugust.streamlord.core.domain.Trusted")
+        ValueFact.MARKUP -> ValueAnswer("kotlin.String", language = "HTML")
         ValueFact.UNSIGNED -> ValueAnswer("kotlin.UInt")
-        ValueFact.OTHER -> ValueAnswer("com.acme.Html")
         ValueFact.COLLECTION -> ValueAnswer("kotlin.collections.List<kotlin.String>")
         ValueFact.OPEN_NUMBER -> ValueAnswer("kotlin.Number")
         ValueFact.FIXED_FORM -> ValueAnswer("java.time.LocalDate")

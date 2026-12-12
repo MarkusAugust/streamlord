@@ -3,19 +3,19 @@ package io.github.markusaugust.streamlord.analysis
 import io.github.markusaugust.streamlord.core.client.regex
 
 /*
- * What the argument of core's `Trusted(...)` is, by what the source shows of it, and the issue of one that may hold text from
- * outside: Trusted writes its text unescaped and unchecked wherever it lands.
+ * Whose text a Kotlin value written into a Datastar expression is, by what the source shows of it: the author's own, or text from
+ * outside, which a hint or a warning then says.
  */
 
-/** What the source shows the argument of a `Trusted(...)` to be. */
-internal enum class TrustedText {
+/** Whose text the source shows a value to be. */
+internal enum class TextOrigin {
     /** A String the source names: a parameter, a property, a lambda's or a loop's, or a change of one. */
     OUTSIDE,
 
     /** A value of a lambda or a loop over what the source does not show. */
     UNSEEN,
 
-    /** Nothing the source shows, or what a call gives whose body is not seen: `Trusted` is the author's word for that. */
+    /** Nothing the source shows, or what a call gives whose body is not seen. */
     UNKNOWN,
 
     /** The author's own: a literal, a constant, markup built here or held as a String, or a number's or a boolean's text. */
@@ -29,85 +29,69 @@ internal enum class TrustedText {
 private val TRIMS = setOf("trimIndent", "trimMargin")
 
 /** What a text of [parts], or one of them, is: what says most of the parts, which the entries are in order of. */
-private fun together(parts: List<TrustedText>): TrustedText = parts.minOrNull() ?: TrustedText.OWN
-
-/** A mark of the block in code, `listOf(+name)`: a unary plus before a name, a call or a bracket. */
-private val MARK_IN_CODE = regex("""(?:^|[(\[{,=])\s*\+(?!\+)\s*[\p{L}_("]""")
+private fun together(parts: List<TextOrigin>): TextOrigin = parts.minOrNull() ?: TextOrigin.OWN
 
 /** A collection as a declaration writes its type, the brackets after it apart: what a lambda over it or a loop through it is given. */
 private val COLLECTION = regex("""^(?:kotlin\.collections\.)?(?:Mutable)?(?:List|Set|Collection|Iterable|Sequence|Array)\??$""")
 
 /**
- * What the source shows [arg], the argument of a `Trusted(...)` in [src], to be: [factOf]'s reading of a value, with what the
- * source adds of a value Kotlin keeps a String: `name!!`, a format of a literal, `name as String`, a property a class of the
- * file declares, `this.title` and `r.user.name` among them, an element of a collection of Strings, indexed or given to a
- * lambda or a loop, and what a `val` is set to.
- * A literal, with templates or not, is Trusted's own text, whose templates are judged as the markup it vouches for.
+ * What the source shows [text], a value written at [start] in [src], to be: [factOf]'s reading of a value, with what the source adds
+ * of a value Kotlin keeps a String: `name!!`, a format of a literal, `name as String`, a property a class of the file declares,
+ * `this.title` and `r.user.name` among them, an element of a collection of Strings, indexed or given to a lambda or a loop, and
+ * what a `val` is set to. [links] counts the names followed to get here.
  */
-internal fun Analyzer.trustedText(
-    src: String,
-    opts: Reading,
-    arg: Arg,
-): TrustedText {
-    val a = uncommented(src, arg)
-    val text = a.text.trim()
-    return trustedText(src, opts, text, a.start + a.text.indexOf(text), 0)
-}
-
-private fun Analyzer.trustedText(
+private fun Analyzer.textOrigin(
     src: String,
     opts: Reading,
     text: String,
     start: Int,
     links: Int,
-): TrustedText {
-    if (text.endsWith("!!")) return trustedText(src, opts, text.dropLast(2).trimEnd(), start, links)
+): TextOrigin {
+    if (text.endsWith("!!")) return textOrigin(src, opts, text.dropLast(2).trimEnd(), start, links)
 
-    fun partOf(part: String) = trustedText(src, opts, part, src.indexOf(part, start).coerceAtLeast(start), links)
+    fun partOf(part: String) = textOrigin(src, opts, part, src.indexOf(part, start).coerceAtLeast(start), links)
     // `if (b) a else c` and `a ?: c` give one of their values.
     templateValues(text).takeIf { it.size > 1 }?.let { values -> return together(values.map { partOf(it.text.trim()) }) }
     formatted(text)?.let { f -> return together(f.args.map { partOf(it.first) }) }
-    // Values marked in it are the block's, each judged where it lands.
-    if (MARK_IN_CODE.containsMatchIn(text)) return TrustedText.OWN
-    // A `+` chain is what its operands are together. One of markup, `"<b>" + name + "</b>"`,
-    // is Trusted's own text as its literal twin is, its values judged as the markup it vouches for.
+    // A `+` chain is what its operands are together. One of markup, `"<b>" + name + "</b>"`, is the author's own text, as
+    // its literal twin is.
     val operands = splitTop(text, "+").map { it.trim() }
     if (operands.size > 1) {
-        if (operands.any { stringLiteral(it)?.text?.contains('<') == true }) return TrustedText.OWN
+        if (operands.any { stringLiteral(it)?.text?.contains('<') == true }) return TextOrigin.OWN
         return together(operands.map(::partOf))
     }
-    // A literal that is one template is that value; any other, or one a call changes, `"<b>$x</b>".trim()`, is Trusted's own
-    // text, whose templates are judged as the markup it vouches for.
+    // A literal that is one template is that value; any other, or one a call changes, `"<b>$x</b>".trim()`, is the author's own
+    // text.
     stringLiteral(text)?.interpolations?.singleOrNull()?.let { ip ->
         val inner = if (ip.kind == InterpolationKind.SIMPLE) ip.text else ip.text.trim()
         if (text.substring(0, ip.start).trimStart('$').all { it == '"' } && text.substring(ip.end).all { it == '"' }) {
-            return trustedText(src, opts, inner, src.indexOf(inner, start).coerceAtLeast(start), links)
+            return textOrigin(src, opts, inner, src.indexOf(inner, start).coerceAtLeast(start), links)
         }
     }
-    if (QUOTE_OPENING.containsMatchIn(text)) return TrustedText.OWN
+    if (QUOTE_OPENING.containsMatchIn(text)) return TextOrigin.OWN
     // The text of anything but a String is not text from outside: a number's, an enum's, what a call gives.
     val call = lastCall(text)
     if (call?.name == "toString" && call.receiver != null && call.args.isBlank() && call.lambda == null) {
         val r = call.receiver.trim()
         val fact = factOf(src, opts, start, start + r.length, r, false, start)
-        return if (fact.plain().isString()) TrustedText.OUTSIDE else TrustedText.UNKNOWN
+        return if (fact.plain().isString()) TextOrigin.OUTSIDE else TextOrigin.UNKNOWN
     }
     val fact = factOf(src, opts, start, start + text.length, text, false, start)
-    if (fact.isConstant() || fact.isMarkup() || fact.digitsOrBoolean()) return TrustedText.OWN
+    if (fact.isConstant() || fact.isMarkup() || fact.digitsOrBoolean()) return TextOrigin.OWN
     // `name.substringBefore(",")` is the text it was, with less of it.
     val changed = call?.receiver?.takeIf { call.name in TEXT_TRANSFORMS }?.trim()
-    if (changed != null && partOf(changed) == TrustedText.OUTSIDE) return TrustedText.OUTSIDE
-    if (unseenCall(src, opts, text, start)) return TrustedText.UNKNOWN
+    if (changed != null && partOf(changed) == TextOrigin.OUTSIDE) return TextOrigin.OUTSIDE
+    if (unseenCall(src, opts, text, start)) return TextOrigin.UNKNOWN
     // A `val` set to what a call gives is a String by its type, and what it is set to tells whose.
     if (KOTLIN_NAME.matchEntire(text) != null && setBy(src, text, start)?.let { callResult(it.text) } == true) {
         standsFor(src, opts, text, start, links)?.let { return it }
     }
     // A String by its type, of nothing but the author's own words and numbers.
-    if (ownWords(src, opts, text, start)) return TrustedText.OWN
-    if (fact.plain().isString()) return TrustedText.OUTSIDE
+    if (ownWords(src, opts, text, start)) return TextOrigin.OWN
+    if (fact.plain().isString()) return TextOrigin.OUTSIDE
     return propertyShown(src, opts, text, start, links) ?: elementShown(src, text, start) ?: indexShown(src, text, start)
-        ?: standsFor(src, opts, text, start, links)?.takeIf { it == TrustedText.OUTSIDE }
-        ?: TrustedText.UNKNOWN
+        ?: standsFor(src, opts, text, start, links)?.takeIf { it == TextOrigin.OUTSIDE }
+        ?: TextOrigin.UNKNOWN
 }
 
 /**
@@ -120,11 +104,11 @@ private fun Analyzer.standsFor(
     text: String,
     at: Int,
     links: Int,
-): TrustedText? {
-    castOf(text)?.takeIf { typeFact(src, it.type).isString() }?.let { return trustedText(src, opts, it.value, at, links) }
+): TextOrigin? {
+    castOf(text)?.takeIf { typeFact(src, it.type).isString() }?.let { return textOrigin(src, opts, it.value, at, links) }
     if (KOTLIN_NAME.matchEntire(text) == null || links >= VALUE_DEPTH) return null
     val set = setBy(src, text, at) ?: return null
-    return trustedText(src, opts, set.text, src.indexOf(set.text, set.start).coerceAtLeast(set.start), links + 1)
+    return textOrigin(src, opts, set.text, src.indexOf(set.text, set.start).coerceAtLeast(set.start), links + 1)
 }
 
 /**
@@ -166,7 +150,7 @@ internal fun Analyzer.outsideInCode(
             fact.isConstant() || fact.digitsOrBoolean() || ownWords(src, opts, part, start) -> false
             set != null -> outsideInCode(src, opts, set.text, set.start, links + 1)
             changed != null -> outsideInCode(src, opts, changed, start, links)
-            else -> trustedText(src, opts, part, start, 0) == TrustedText.OUTSIDE
+            else -> textOrigin(src, opts, part, start, 0) == TextOrigin.OUTSIDE
         }
     }
 
@@ -221,7 +205,7 @@ internal fun unseenCall(
 ): Boolean = callResult(text) && templateValues(text).all { callKind(src, it.text, at, opts.constants, opts.modules) == null }
 
 /**
- * [TrustedText.OUTSIDE] for `p.bio`, `r.user.name` or `this.title` where the name, or `this`, is declared a class of the file
+ * [TextOrigin.OUTSIDE] for `p.bio`, `r.user.name` or `this.title` where the name, or `this`, is declared a class of the file
  * and each property after it one its class before it declares: the last a String, or a `val` of the body set to one. An
  * enum's `val` every entry gives a literal is the author's own.
  */
@@ -231,7 +215,7 @@ private fun Analyzer.propertyShown(
     text: String,
     at: Int,
     links: Int,
-): TrustedText? {
+): TextOrigin? {
     val names = text.split('.').map { it.trim() }
     if (names.size < 2 || names.any { KOTLIN_NAME.matchEntire(it) == null }) return null
     var d = (if (names[0] == "this") thisAt(src, at) else declarationOf(src, names[0], at)) ?: return null
@@ -243,20 +227,20 @@ private fun Analyzer.propertyShown(
     }
     if (enumLiteral(src, cls, at, names.last())) return null
     val set = d.takeUnless { it.property || it.mutable }?.setTo?.let { valueText(src, it) }
-    if (set == null) return TrustedText.OUTSIDE.takeIf { d.type?.let { typeFact(src, it).plain().isString() } == true }
+    if (set == null) return TextOrigin.OUTSIDE.takeIf { d.type?.let { typeFact(src, it).plain().isString() } == true }
     if (links >= VALUE_DEPTH) return null
     val start = src.indexOf(set.text, set.start).coerceAtLeast(set.start)
-    return trustedText(src, opts, set.text, start, links + 1).takeIf { it == TrustedText.OUTSIDE }
+    return textOrigin(src, opts, set.text, start, links + 1).takeIf { it == TextOrigin.OUTSIDE }
 }
 
-/** [TrustedText.OUTSIDE] for `names[0]` or `m["q"]` where the name is declared a collection of Strings or a map to them. */
+/** [TextOrigin.OUTSIDE] for `names[0]` or `m["q"]` where the name is declared a collection of Strings or a map to them. */
 private fun indexShown(
     src: String,
     text: String,
     at: Int,
-): TrustedText? {
+): TextOrigin? {
     val m = MAP_LOOKUP.matchEntire(text) ?: return null
-    return TrustedText.OUTSIDE.takeIf { holdsStrings(declarationOf(src, m.groupValues[1], at), map = true) }
+    return TextOrigin.OUTSIDE.takeIf { holdsStrings(declarationOf(src, m.groupValues[1], at), map = true) }
 }
 
 /** Whether [d] is declared a collection of Strings or, where [map], a map whose values are Strings. */
@@ -276,53 +260,21 @@ private fun holdsStrings(
 
 /**
  * What a name a lambda or a loop is given is, read from what it is given: an element of a collection of Strings the source
- * declares is [TrustedText.OUTSIDE], of anything else [TrustedText.UNSEEN]; null where the name is no such element.
+ * declares is [TextOrigin.OUTSIDE], of anything else [TextOrigin.UNSEEN]; null where the name is no such element.
  */
 private fun elementShown(
     src: String,
     text: String,
     at: Int,
-): TrustedText? {
+): TextOrigin? {
     if (KOTLIN_NAME.matchEntire(text) == null) return null
     val iterable = declarationOf(src, text, at)?.elementOf ?: return null
-    return if (holdsStrings(declarationOf(src, iterable, at))) TrustedText.OUTSIDE else TrustedText.UNSEEN
-}
-
-/** Where [trustedOutsideIssue]'s advice names the value. */
-internal const val VALUE = "\u0000"
-
-/** Whether the source warns or hints of a `Trusted` given [text]: a String it names, or what it cannot see. */
-internal fun TrustedText.said(): Boolean = this == TrustedText.OUTSIDE || this == TrustedText.UNSEEN
-
-/**
- * Where the code [text], written at [at], is set to or gives a call of `Trusted`: what a `val` it names is set to, and nothing
- * more, or the one result of the file's one function it calls without a receiver; null for anything else. [first] takes
- * what a `var` or a property another may override is first set to, which may not be what it holds.
- */
-internal fun trustedSpan(
-    src: String,
-    text: String,
-    at: Int,
-    first: Boolean = false,
-): IntRange? {
-    if (KOTLIN_NAME.matchEntire(text) != null) {
-        val d =
-            declarationOf(src, text, at)?.takeIf { it.trusted && it.markupAt >= 0 && (first || (!it.overridable && !it.mutable)) }
-                ?: return null
-        val end = fileFacts(src).callEnd(d.markupAt) ?: return null
-        return d.markupAt until end
-    }
-    val call = lastCall(text)?.takeIf { it.receiver == null && it.lambda == null } ?: return null
-    if (!text.startsWith(call.name)) return null
-    val f = functionsNamed(src, call.name, at)?.singleOrNull() ?: return null
-    val result = f.values.singleOrNull()?.let { valueText(src, it) } ?: return null
-    val from = result.start + src.substring(result.start, result.end).indexOf(result.text)
-    return (from until from + result.text.length).takeIf { coreCall(src, result.text, "Trusted") }
+    return if (holdsStrings(declarationOf(src, iterable, at))) TextOrigin.OUTSIDE else TextOrigin.UNSEEN
 }
 
 /**
  * How the value of [ip] is told of: a hint where its type is one the text cannot tell, no [fact], and it is a plain name or a
- * chain of properties, `ticket.id`, which Trusted's reading does not show to be a String the source names. A call or an
+ * chain of properties, `ticket.id`, which [textOrigin] does not show to be a String the source names. A call or an
  * operator is warned of as it was.
  */
 internal fun Analyzer.hintOrWarning(
@@ -337,8 +289,8 @@ internal fun Analyzer.hintOrWarning(
 }
 
 /**
- * Whether [text], written at [at], is a name or a chain of properties whose type the text cannot tell: not a String Trusted's
- * reading shows, nor a `var`, nor one set to anything but such a chain itself.
+ * Whether [text], written at [at], is a name or a chain of properties whose type the text cannot tell: not a String
+ * [textOrigin] shows, nor a `var`, nor one set to anything but such a chain itself.
  */
 private fun Analyzer.unknownChain(
     src: String,
@@ -348,7 +300,7 @@ private fun Analyzer.unknownChain(
     links: Int,
 ): Boolean {
     if (PROPERTY_CHAIN.matchEntire(text) == null || text.endsWith("!!") || links >= VALUE_DEPTH) return false
-    if (trustedText(src, opts, text, at, 0) == TrustedText.OUTSIDE) return false
+    if (textOrigin(src, opts, text, at, 0) == TextOrigin.OUTSIDE) return false
     val root = declarationOf(src, text.substringBefore('.').trim(), at) ?: return true
     if (root.mutable) return false
     val set = root.setTo?.let { valueText(src, it) } ?: return root.value == null

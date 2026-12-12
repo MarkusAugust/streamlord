@@ -9,10 +9,10 @@ class ValueTypesTest {
     private val cases = sharedCases("value-types.json")
 
     @Test
-    fun `every case asks one of the four`() {
+    fun `every case asks one of the three`() {
         for (c in cases) {
             val asked =
-                listOf("type" to "fact", "resolved" to "fact", "collection" to "markup", "content" to "tag").filter { (q, _) ->
+                listOf("type" to "fact", "resolved" to "fact", "content" to "tag").filter { (q, _) ->
                     q in
                         c
                 }
@@ -37,8 +37,8 @@ class ValueTypesTest {
     }
 
     @Test
-    fun `every fact has an answer that gives it`() {
-        for (fact in ValueFact.entries) assertEquals(fact, answerGiving(fact).fact())
+    fun `every fact but markup, which the text alone shows, has an answer that gives it`() {
+        for (fact in ValueFact.entries - ValueFact.MARKUP) assertEquals(fact, answerGiving(fact).fact())
     }
 
     // Each content is read as a literal, raw unless its case names a quote, after the dollars it names, as Kotlin reads it.

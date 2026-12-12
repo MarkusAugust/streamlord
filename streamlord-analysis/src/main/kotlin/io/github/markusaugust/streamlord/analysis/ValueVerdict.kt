@@ -12,11 +12,10 @@ package io.github.markusaugust.streamlord.analysis
 internal fun ValueFact?.writesItself(): Boolean =
     this == ValueFact.CONSTANT || this == ValueFact.NUMBER || this == ValueFact.BOOLEAN || this == ValueFact.UNSIGNED
 
-/** A fact as the judgement reads it: a `String?` is a String and a `Trusted` markup, whose difference only the fixes ask about. */
+/** A fact as the judgement reads it: a `String?` is a String, whose difference only the fixes ask about. */
 internal fun ValueFact?.plain(): ValueFact? =
     when (this) {
         ValueFact.NULLABLE_STRING -> ValueFact.STRING
-        ValueFact.TRUSTED -> ValueFact.MARKUP
         ValueFact.OPEN_NUMBER -> ValueFact.NUMBER
         else -> this
     }
@@ -34,29 +33,14 @@ internal fun ValueFact?.digitsOrBoolean(): Boolean = this == ValueFact.NUMBER ||
 /** How a message names a value of [digitsOrBoolean]: "a number", "a boolean", "an unsigned number". */
 internal fun ValueFact.described(): String = if (this == ValueFact.UNSIGNED) "an unsigned number" else "a ${name.lowercase()}"
 
-/** The kind of interpolate's argument a value of this fact is, if the fact says. */
-internal fun ValueFact?.argKind(): ArgKind? =
-    when (this) {
-        ValueFact.STRING, ValueFact.NULLABLE_STRING -> ArgKind.STRING
-        ValueFact.NUMBER, ValueFact.OPEN_NUMBER -> ArgKind.NUMBER
-        ValueFact.UNSIGNED -> ArgKind.UNSIGNED
-        ValueFact.BOOLEAN -> ArgKind.BOOLEAN
-        ValueFact.MARKUP -> ArgKind.MARKUP
-        ValueFact.TRUSTED -> ArgKind.TRUSTED
-        else -> null
-    }
-
 /** Written by the author: a literal, a constant, or text made from them alone. */
 internal fun ValueFact?.isConstant(): Boolean = this == ValueFact.CONSTANT
 
 /** A String, which is what may come from outside. */
 internal fun ValueFact?.isString(): Boolean = this == ValueFact.STRING
 
-/** An `Html` or a `Trusted` the editor resolved to another package, which no reading of the text makes markup. */
-internal fun ValueFact?.isOther(): Boolean = this == ValueFact.OTHER
-
-/** Html or Trusted: markup, whose values have been through interpolate or which the author vouched for. */
-internal fun ValueFact?.isMarkup(): Boolean = this == ValueFact.MARKUP || this == ValueFact.TRUSTED
+/** Markup the text shows the value is, as [ValueFact.MARKUP] says. */
+internal fun ValueFact?.isMarkup(): Boolean = this == ValueFact.MARKUP
 
 /** Each kind from the one safe in the fewest places to the one safe everywhere. */
 private val WEAKEST_FIRST =
@@ -65,9 +49,7 @@ private val WEAKEST_FIRST =
         ValueFact.STRING,
         null,
         ValueFact.COLLECTION,
-        ValueFact.OTHER,
         ValueFact.MARKUP,
-        ValueFact.TRUSTED,
         ValueFact.NULLABLE,
         ValueFact.UNSIGNED,
         ValueFact.OPEN_NUMBER,

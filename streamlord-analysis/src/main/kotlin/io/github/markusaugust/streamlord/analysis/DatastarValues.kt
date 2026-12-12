@@ -5,8 +5,8 @@ import io.github.markusaugust.streamlord.core.client.asciiLowercase
 import io.github.markusaugust.streamlord.core.client.regex
 
 /*
- * A Kotlin value written into HTML, and calls to interpolate: where each value lands as core reads
- * the markup, what interpolate would do with it, and the message and the fixes for each place.
+ * A Kotlin value written into a Datastar expression: what the text and the editor show it to be, the `$` trap, and the message
+ * and the fixes for each.
  */
 
 // A run of dollars, and the dollar and brace that open a template.
@@ -23,42 +23,6 @@ private val HELPERS: List<Pair<Regex, String>> =
         regex("""^\$([A-Za-z_][A-Za-z0-9_.]*) = !\$\1$""") to "toggle",
     )
 
-/** What [value], written from [start], is as far as is known: null where it may be anything. */
-private fun valueKind(
-    src: String,
-    opts: Reading,
-    start: Int,
-    value: String,
-    at: Int,
-): ArgKind? {
-    val fact = opts.fact(start, start + value.length)
-    // A constant is a String by its type alone.
-    if (fact.isConstant() && opts.answer(start, start + value.length)?.type == "kotlin.String") return ArgKind.STRING
-    return if (fact.isOther()) null else fact.argKind() ?: argKind(src, value, value.startsWith("\""), at)
-}
-
-/** What [text], an expression, marks with `+`, as written and without parentheses around all of it; null where nothing is marked. */
-internal fun marked(text: String): String? =
-    text
-        .trim()
-        .takeIf { it.startsWith("+") && !it.startsWith("++") }
-        ?.drop(1)
-        ?.trim()
-        ?.let { if (it.startsWith("(") && closing(it, depths(it), 0) == it.length) it.substring(1, it.length - 1).trim() else it }
-        ?.takeIf { it.isNotEmpty() }
-
-/** Where in [t] what the scope function [call] ending it is called on is written: its receiver, `with`'s argument; null for `run` alone. */
-private fun calledOn(
-    t: String,
-    call: Call,
-): IntRange? {
-    call.receiver?.let { return 0 until it.length }
-    if (call.name != "with") return null
-    val open = t.indexOf('(') + 1
-    val lead = call.args.length - call.args.trimStart().length
-    return open + lead until open + call.args.trimEnd().length
-}
-
 /** Where [code], the code of [ip] as written, stands in [src], or null where it is not inside the template. */
 internal fun codeSpan(
     src: String,
@@ -67,44 +31,6 @@ internal fun codeSpan(
 ): IntRange? {
     val p = src.indexOf(code, ip.start)
     return if (p < 0 || p + code.length > ip.end) null else p until p + code.length
-}
-
-private val IF_START = regex("""^if\s*\(""")
-
-/**
- * The kind of a value handed to `interpolate`: a literal, `Trusted(...)`, a call to
- * `interpolate` (its Html), a call of the file's own function by the type it is declared with, or a name the enclosing
- * declaration gives a type. Null when the text
- * does not show it. Not [valueKind] in ValueKinds.kt, which asks whose text a value is: this asks
- * the type interpolate's `admits` sees, so `1u` is UNSIGNED here and not a literal there.
- */
-private fun argKind(
-    src: String,
-    text: String,
-    literal: Boolean,
-    at: Int,
-): ArgKind? {
-    val t = text.trim()
-    if (literal) return ArgKind.STRING
-    castOf(t)?.let { return typeFact(src, it.type).argKind() }
-    if (KOTLIN_NUMBER.matchEntire(t) != null) return if (UNSIGNED_SUFFIX.containsMatchIn(t)) ArgKind.UNSIGNED else ArgKind.NUMBER
-    if (t == "true" || t == "false") return ArgKind.BOOLEAN
-    if (t == "null") return ArgKind.NULL
-    if (CHAR_LITERAL.matchEntire(t) != null) return ArgKind.CHAR
-    if (IF_START.containsMatchIn(t) && literalOnly(t)) return if ('"' in t) ArgKind.STRING else null
-    if (coreCall(src, t, "Trusted") || (KOTLIN_NAME.matchEntire(t) != null && trustedName(src, t, at))) return ArgKind.TRUSTED
-    // A call of the file's function whose one result is a Trusted.
-    if (KOTLIN_NAME.matchEntire(t) == null && trustedSpan(src, t, at) != null) return ArgKind.TRUSTED
-    if (coreCall(src, t, "interpolate")) return ArgKind.MARKUP
-    // The String of the Html: interpolate(...).text.
-    val html = TEXT_OF_VALUE.find(t)?.groupValues?.get(1)
-    if (html != null && interpolateCall(src, html, at)) return ArgKind.STRING
-    callKind(src, t, at, emptySet())?.argKind()?.let { return it }
-    ownFunctionKind(src, t, at)?.argKind()?.let { return it }
-    if (KOTLIN_NAME.matchEntire(t) == null) return null
-    // `val name = "Gorvek"`: a String, though no type is written.
-    val declared = declaredKind(src, t, at) ?: return if (declarationOf(src, t, at)?.string == true) ArgKind.STRING else null
-    return declared.argKind()
 }
 
 /**

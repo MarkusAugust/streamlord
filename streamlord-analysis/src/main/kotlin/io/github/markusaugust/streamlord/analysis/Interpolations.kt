@@ -3,10 +3,9 @@ package io.github.markusaugust.streamlord.analysis
 import io.github.markusaugust.streamlord.core.client.regex
 
 /*
- * The pieces of the interpolation judgement that are about Kotlin rather than about Datastar:
- * which values are joined into an HTML string, which of them the analysis can see are safe or
- * are markup themselves, what the text looks like once `trimMargin` has run, and the rewrite to
- * `interpolate`. Where a placeholder lands is core's `valueLandings`.
+ * The pieces of the value judgement that are about Kotlin rather than about Datastar: which values a literal's templates
+ * join, which of them the analysis can see are safe or are markup themselves, and what the text looks like once
+ * `trimMargin` has run.
  */
 
 // A trim call, read to its end where it has no argument or a margin written as a literal, by position or by name.
@@ -166,12 +165,6 @@ internal fun withNested(strings: List<KotlinString>): List<KotlinString> {
     for (s in strings) visit(s)
     return out
 }
-
-/**
- * A braced template whose every result is a literal the author wrote: `${if (n == 1) "error"
- * else "errors"}`, a number, `true`. Its value is markup the source spells out.
- */
-internal fun literalOnly(expr: String): Boolean = templateValues(expr).all { LITERAL.matchEntire(it.text) != null || plainString(it.text) }
 
 internal val QUOTE_OPENING = regex("""^\$*"""")
 
@@ -493,13 +486,10 @@ internal fun chainFrom(
     )
 }
 
-/** What a value handed to `interpolate` is, as far as the text shows: what core's `admits` decides by. */
-internal enum class ArgKind { STRING, NUMBER, UNSIGNED, BOOLEAN, NULL, CHAR, TRUSTED, MARKUP }
-
 internal val KOTLIN_NUMBER = regex("""-?(?:0[xX][0-9A-Fa-f_]+|0[bB][01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)[LlFfDdUu]*""")
 internal val CHAR_LITERAL = regex("""'(?:[^'\\]|\\.[^']*)'""")
 
-/** Whether [text] is one call to [name] whose argument list closes at its end: `Trusted(x)`, not `Trusted(x).html`. */
+/** Whether [text] is one call to [name] whose argument list closes at its end: `run(x)`, not `run(x).trim()`. */
 internal fun wholeCall(
     text: String,
     name: String,
