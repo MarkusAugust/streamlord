@@ -40,7 +40,9 @@ function declaredInTree(markup: string, fragment: boolean): string[] {
     // copy goes is not known, so it is taken to be where the template is, as the analysis takes it.
     for (const child of node.content?.childNodes ?? []) walk(child, hidden);
   };
-  const document = parse(fragment ? `<body><template>${markup}</template></body>` : markup) as unknown as Node;
+  // Datastar parses a patch with DOMParser, which runs no script, so a `<noscript>` there holds elements; a page
+  // loaded with scripts on reads it as text.
+  const document = (fragment ? parse(`<body><template>${markup}</template></body>`, { scriptingEnabled: false }) : parse(markup)) as unknown as Node;
   walk(fragment ? templateOf(document)! : document, false);
   // A formatting element the browser opens again, `<b>` after a `</p>`, keeps its attributes in the copy.
   return [...new Set(out)].sort();
