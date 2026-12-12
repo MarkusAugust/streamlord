@@ -95,7 +95,7 @@ class RunTest {
         }
 
     @Test
-    fun `a name in text is escaped by interpolate`() =
+    fun `a name in text is escaped by the DSL`() =
         testApplication {
             application { live() }
 
@@ -103,29 +103,6 @@ class RunTest {
 
             assertTrue(report.contains("Welcome, &lt;b&gt;Merigall&lt;/b&gt;"), report)
             assertFalse(report.contains("<b>"), report)
-        }
-
-    @Test
-    fun `the same name in onclick is refused`() =
-        testApplication {
-            application { live() }
-
-            val report = refusal("onclick", """{"run":{"onclick":{"name":"x'); steal(); ('"}}}""")
-
-            assertTrue(report.contains("onclick"), report)
-        }
-
-    @Test
-    fun `trusted writes a colour from the list unchanged and refuses one that is not`() =
-        testApplication {
-            application { live() }
-
-            val kept = report("trusted", run("trusted", """{"run":{"trusted":{"color":"teal"}}}""").bodyAsText())
-            assertTrue(kept.contains("""<p style="color: teal">Merigall holds the wall</p>"""), kept)
-
-            val hostile = refusal("trusted", """{"run":{"trusted":{"color":"red\"><script>x()</script>"}}}""")
-            assertFalse(hostile.contains("<script"), hostile)
-            assertFalse(hostile.contains("x()"), hostile)
         }
 
     @Test
@@ -157,8 +134,6 @@ class RunTest {
             mapOf(
                 "feed" to "folded",
                 "escape" to "folded",
-                "trusted" to "folded",
-                "onclick" to "none",
                 "signals" to "open",
                 "redirect" to "open",
                 "modes" to "open",
@@ -174,9 +149,7 @@ class RunTest {
 
             for (runnable in RUNNABLES) {
                 val report = report(runnable.id, run(runnable.id, "{}").bodyAsText())
-                // onclick's default is the hostile name, which is refused, and a refusal has no frames.
-                val expected = if (runnable.id == "onclick") "runnable__refused" else OPEN
-                assertTrue(report.contains(expected), "${runnable.id}: $report")
+                assertTrue(report.contains(OPEN), "${runnable.id}: $report")
             }
         }
 

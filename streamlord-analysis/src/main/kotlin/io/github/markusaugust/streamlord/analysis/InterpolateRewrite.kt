@@ -9,154 +9,6 @@ import io.github.markusaugust.streamlord.core.client.regex
 
 internal const val DOMAIN = "io.github.markusaugust.streamlord.core.domain"
 
-/** How every title of the rewrite to `interpolate` starts. */
-internal const val REWRITE_TITLE = "Mark the values with + in interpolate { }"
-
-/** The title of the rewrite to `interpolate` where the value is one it escapes. */
-internal const val ESCAPES_TITLE = "$REWRITE_TITLE, which escapes the values"
-
-/** Its title where the value starts a URL, which escaping does not help but interpolate refuses when it would run. */
-internal const val REFUSES_URL_TITLE = "$REWRITE_TITLE, which refuses a URL that runs"
-
-/**
- * The rewrite of the literal or `+` chain to the block form of `interpolate`, over it and [trim], the trim
- * call after it, with the import the file lacks: each value marked with `+` where it stands. Each template of
- * [kept] stays as it is written. The text is made the first time it is read, and a copy of the fix under another
- * title shares it.
- */
-internal fun interpolateFix(
-    src: String,
-    s: KotlinString,
-    trim: String,
-    kept: Set<Int> = emptySet(),
-): Fix =
-    Fix.later(ESCAPES_TITLE, s.start, s.end + trim.length, importEdits(src, DOMAIN, "interpolate"), preferred = false, leads = true) {
-        interpolateText(src, s, trim, kept)
-    }
-
-/**
- * The block that writes what the string did: the string as it is written, in `interpolate { }`, with each
- * template's value marked. A multi-dollar literal keeps its prefix, so a `$name` that was text stays text,
- * and [trim] stays on the string, which is trimmed before the values go in. A value joined with `+` is a
- * marked template at the end of the literal before it, and literals written alike become one. A single
- * literal is a chain of one.
- */
-private fun interpolateText(
-    src: String,
-    s: KotlinString,
-    trim: String,
-    kept: Set<Int>,
-): String {
-    val literals = s.literals.ifEmpty { listOf(s) }
-    val places = s.interpolations.withIndex().associate { (k, ip) -> ip.start to k }
-
-    fun marked(
-        k: Int,
-        literal: KotlinString,
-    ): String = "$".repeat(literal.dollars) + "{+" + markOperand(s.interpolations[k].text.trim()) + "}"
-    val bodies =
-        literals.map { literal ->
-            val out = StringBuilder()
-            var at = literal.contentStart
-            while (at < literal.contentEnd) {
-                val k = places[at]
-                if (k == null) {
-                    out.append(src[at++])
-                    continue
-                }
-                val end = s.interpolations[k].end
-                out.append(if (k in kept) src.substring(at, end) else marked(k, literal))
-                at = end
-            }
-            out
-        }
-    for ((k, value) in s.interpolations.withIndex()) {
-        if (value.kind != InterpolationKind.OPERAND) continue
-        val before = literals.indexOfLast { it.end <= value.start }
-        if (before >= 0) bodies[before].append(marked(k, literals[before])) else bodies[0].insert(0, marked(k, literals[0]))
-    }
-    val markup = StringBuilder()
-    var form = "" to ""
-    // What the literal being written holds so far, of every literal made one with it.
-    val held = StringBuilder()
-    literals.forEachIndexed { k, literal ->
-        val written = src.substring(literal.start, literal.contentStart) to src.substring(literal.contentEnd, literal.end)
-        when {
-            k > 0 && written == form && joins(held, bodies[k], literal.raw) -> {
-                markup.setLength(markup.length - form.second.length)
-            }
-
-            else -> {
-                if (k > 0) markup.append(" + ")
-                markup.append(written.first)
-                held.setLength(0)
-            }
-        }
-        held.append(bodies[k])
-        markup.append(bodies[k]).append(written.second)
-        form = written
-    }
-    // `.text`, the String the literal was: interpolate returns Html, and a fix that changed the type
-    // would break whatever took the String.
-    return "interpolate { $markup$trim }.text"
-}
-
-/**
- * Whether two literals written alike read the same as one: not where the first ends in a dollar or a name that the
- * second would carry on, which would make a template or lengthen one, nor where quotes would meet in a raw literal.
- */
-private fun joins(
-    first: CharSequence,
-    second: CharSequence,
-    raw: Boolean,
-): Boolean {
-    val last = first.lastOrNull() ?: return true
-    val next = second.firstOrNull() ?: return true
-    val name = { c: Char -> c.isLetterOrDigit() || c == '_' || c == '`' }
-    return !(last == '$' || (name(last) && (name(next) || next == '{')) || (raw && (last == '"' || next == '"')))
-}
-
-/** [expr] as what a `+` marks: the mark takes the nearest operand, so anything but a name, a call or a chain of them goes in parentheses. */
-internal fun markOperand(expr: String): String =
-    when {
-        CHAIN.matchEntire(expr.replace(CHAIN_ARGUMENTS, "")) != null -> expr
-
-        expr.startsWith("(") && closing(expr, depths(expr), 0) == expr.length -> expr
-
-        // A line comment would take the parenthesis that closes after it.
-        "//" in expr -> "($expr\n)"
-
-        else -> "($expr)"
-    }
-
-private val CHAIN = regex("""[\p{L}_`][\p{L}\p{Nd}_`]*(?:\.[\p{L}_`][\p{L}\p{Nd}_`]*)*""")
-
-/** The arguments of a call and of an index without a bracket inside them, and what else may follow a name in a chain. */
-private val CHAIN_ARGUMENTS = regex("""\([^()]*\)|\[[^\[\]]*\]|!!|\?(?=\.)""")
-
-/**
- * Whether a fix may write [name] of core's domain, `interpolate` or `Trusted`, in [src]: core is
- * there, no call of the name is one the host knows is somebody else's ([Modules.foreign]), and
- * nothing else in the file takes the name.
- */
-internal fun coreNameUsable(
-    src: String,
-    name: String,
-    sdk: FileModules,
-): Boolean {
-    if (!sdk.core) return false
-    val facts = fileFacts(src)
-    if (sdk.hosted) {
-        // One on a receiver is that object's own, and leaves the name to core.
-        val calls =
-            facts.coreCalls.getOrPut(name) {
-                findCallSites(src, setOf(name)).map { it.nameStart }.filter { src.getOrNull(codeBefore(src, facts.code, it)) != '.' }
-            }
-        if (calls.any { sdk.foreign(name, it) }) return false
-    }
-    return !facts.shadowed.getOrPut(name) { shadowedInFile(src, facts.code, facts.types, name) }
-}
-
 /**
  * Whether [name] in [src] means something other than core's own, read once per file by
  * [shadowedInFile]: an import of it from elsewhere, by name or as an alias, or a declaration of it.
@@ -233,19 +85,6 @@ internal fun interpolateCallSites(
     return findCallSites(src, names + aliases, lex).map { site -> if (site.name in aliases) site.copy(name = "interpolate") else site }
 }
 
-/** The calls of core's placeholder form in [src], as [coreCallAt] has them. */
-internal fun placeholderCallSites(
-    src: String,
-    lex: KotlinLex,
-): List<CallSite> {
-    val code = fileFacts(src).code
-    return interpolateCallSites(src, setOf("interpolate"), lex).filter { site ->
-        val dot = codeBefore(src, code, site.nameStart)
-        val qualified = src.getOrNull(dot) == '.' && qualifiedByCore(src, code, dot)
-        coreCallAt(src, "interpolate", src.substring(site.nameStart, site.nameEnd), site.nameStart, qualified)
-    }
-}
-
 /**
  * Each name [src] imports one declaration by, read from the imports in its [code], with that declaration's name in full:
  * `BigDecimal` and `Money` of `import java.math.BigDecimal` and `import java.math.BigDecimal as Money`. Not a star import's,
@@ -311,26 +150,6 @@ internal fun coreCall(
     text: String,
     name: String,
 ): Boolean = asCoreCall(src, text, name)?.let { wholeCall(it, name) } == true
-
-/** Whether the text shows [value] to be a `Trusted`: one call of core's `Trusted`, or a name declared or set to one. */
-internal fun trustedValue(
-    src: String,
-    value: String,
-    at: Int,
-): Boolean = value.trim().let { coreCall(src, it, "Trusted") || (KOTLIN_NAME.matchEntire(it) != null && trustedName(src, it, at)) }
-
-/** Whether [text] calls core's `Trusted` anywhere, under that name or an alias. */
-internal fun callsTrusted(
-    src: String,
-    text: String,
-): Boolean =
-    TRUSTED_CALL.containsMatchIn(text) ||
-        coreAliases(src).any { (alias, name) ->
-            name == "Trusted" &&
-                regex("""(?:^|[^\p{L}\p{Nd}_.`])(`?)${Regex.escape(alias)}\1\s*\(""").containsMatchIn(text)
-        }
-
-private val TRUSTED_CALL = regex("""(?:^|[^\p{L}\p{Nd}_.`])(`?)Trusted\1\s*\(""")
 
 /** Whether [d] is set to a call to core's `interpolate` or `Trusted`: by an alias, or by a name nothing else in [src] takes. */
 internal fun setToCore(
@@ -427,23 +246,6 @@ private fun usedInCode(
     return false
 }
 
-/** The calls that make a collection, and those whose result is a List, whatever they are called on; not those a String has too. */
-private val COLLECTION_MAKERS =
-    (
-        "listOf mutableListOf arrayListOf emptyList buildList listOfNotNull List MutableList ArrayList " +
-            "setOf mutableSetOf hashSetOf linkedSetOf sortedSetOf emptySet buildSet " +
-            "mapOf mutableMapOf hashMapOf linkedMapOf sortedMapOf emptyMap buildMap " +
-            "arrayOf emptyArray arrayOfNulls intArrayOf longArrayOf doubleArrayOf booleanArrayOf charArrayOf sequenceOf"
-    ).split(" ").toSet()
-private val LIST_RESULTS =
-    (
-        "toList toMutableList toSet toMutableSet toTypedArray map mapNotNull mapIndexed flatMap filterNotNull " +
-            "sorted sortedBy sortedDescending sortedWith distinct chunked windowed zip"
-    ).split(" ").toSet()
-
-/** The calls whose result is a collection when what they are called on is one. */
-private val COLLECTION_KEPT = setOf("orEmpty", "filter", "filterNot", "take", "drop", "reversed", "plus", "minus")
-
 /** A collection as a declaration reads its type: the name, without what the brackets after it hold. */
 internal val COLLECTION_TYPE =
     regex(
@@ -453,82 +255,6 @@ internal val COLLECTION_TYPE =
 
 /** Whether every value a placeholder can give is the result of a call, which may be markup the author built: `${badge(user)}`. */
 internal fun callResult(value: String): Boolean = templateValues(value).all { lastCall(it.text) != null }
-
-/**
- * The type the file shows [value] to have: a name's declared type, or, for a property reached
- * through what holds it, `u.tags`, the one type every property of that name the file declares has.
- */
-internal fun shownType(
-    src: String,
-    value: String,
-    at: Int,
-): String? {
-    val t = value.trim()
-    if (KOTLIN_NAME.matchEntire(t) != null) return declarationOf(src, t, at)?.type
-    if (PROPERTY_CHAIN.matchEntire(t) == null || '.' !in t) return null
-    val name = t.substringAfterLast('.').removeSuffix("!!").trim()
-    val types =
-        fileFacts(src)
-            .names[name]
-            .orEmpty()
-            .filter { it.shared }
-            .map { it.type }
-    return types.firstOrNull()?.takeIf { first -> types.all { it == first } }
-}
-
-/**
- * Whether the text shows every value a placeholder can give to be a collection, a List, a Set, a Map or
- * an array: declared one, set to one, made by a call that makes one, or cast to one. A template
- * writes it in brackets, which no CSS is.
- */
-internal fun collectionShown(
-    src: String,
-    value: String,
-    at: Int,
-    depth: Int = 0,
-): Boolean =
-    depth < VALUE_DEPTH &&
-        templateValues(value).all { v ->
-            val t = v.text
-            val cast = castOf(t)
-            val sum = splitTop(t, "+")
-            val call = lastCall(t)
-            when {
-                cast != null -> {
-                    COLLECTION_TYPE.matchEntire(cast.type.substringBefore('<').trim()) != null
-                }
-
-                sum.size > 1 -> {
-                    collectionShown(src, sum[0], at, depth + 1)
-                }
-
-                shownType(src, t, at) != null -> {
-                    COLLECTION_TYPE.matchEntire(shownType(src, t, at)!!) != null
-                }
-
-                KOTLIN_NAME.matchEntire(t) != null -> {
-                    val d = declarationOf(src, t, at)
-                    val init = d?.value?.let { valueText(src, it)?.text }
-                    init != null && collectionShown(src, init, d.at, depth + 1)
-                }
-
-                call == null -> {
-                    false
-                }
-
-                call.receiver == null -> {
-                    call.name in COLLECTION_MAKERS
-                }
-
-                call.name in LIST_RESULTS -> {
-                    true
-                }
-
-                else -> {
-                    call.name in COLLECTION_KEPT && collectionShown(src, call.receiver, at, depth + 1)
-                }
-            }
-        }
 
 /** The package of streamlord-html, whose helpers the expression fixes write. */
 internal const val HTML_PACKAGE = "io.github.markusaugust.streamlord.html"
@@ -580,34 +306,6 @@ internal fun importEdits(
         while (k < src.length && isSpace(src[k])) if (src[k++] == '\n') breaks++
         listOf(Edit(head, head, "$nl${nl}import $fq" + if (breaks < 2 && k < src.length) nl else ""))
     }
-}
-
-/**
- * The edit that takes out the import of [name] of [pkg], where nothing in the code of [src] names it bare ([usedInCode]) once
- * [dropped], a stretch a fix replaces, is gone; none where the file does not import it so, or still names it.
- */
-internal fun importRemoval(
-    src: String,
-    pkg: String,
-    name: String,
-    dropped: IntRange,
-): List<Edit> {
-    val facts = fileFacts(src)
-    val line = facts.importLines.firstOrNull { importTarget(src, it) == "$pkg.$name" } ?: return emptyList()
-    if (usedInCode(src, facts.code, name, dropped)) return emptyList()
-    val lineStart = src.lastIndexOf('\n', line.start - 1) + 1
-    val keyword = src.lastIndexOf("import", line.start)
-    // Just past the import and a `;` after it: where other code shares the line, only that stretch goes.
-    var past = line.codeEnd
-    while (past < line.end && src[past].isWhitespace()) past++
-    if (src.getOrNull(past) == ';') past++
-    if (src.substring(lineStart, keyword).isNotBlank() || src.substring(past, line.end).isNotBlank()) {
-        var from = keyword
-        while (from > lineStart && src[from - 1].isWhitespace()) from--
-        return listOf(Edit(if (from == lineStart) keyword else from, past, ""))
-    }
-    val to = src.indexOf('\n', line.end).let { if (it < 0) src.length else it + 1 }
-    return listOf(Edit(lineStart, to, ""))
 }
 
 /** The line break [src] writes: `\r\n` when its first line ends so, else `\n`. */
@@ -708,70 +406,3 @@ private fun fileHeaderEnd(
 
 /** The spaces and line breaks the head of a file is read past: ASCII only. */
 private fun isSpace(c: Char): Boolean = c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\u000C'
-
-/** Where each `%s` of `interpolate`'s format starts in [text], as core counts them: `%%` is one per cent sign and never a placeholder. */
-internal fun percentPlaceholders(text: String): List<Int> {
-    val found = ArrayList<Int>()
-    var i = 0
-    while (i < text.length - 1) {
-        if (text[i] == '%' && (text[i + 1] == 's' || text[i + 1] == '%')) {
-            if (text[i + 1] == 's') found += i
-            i += 2
-            continue
-        }
-        i++
-    }
-    return found
-}
-
-/**
- * The format with each `%s` read as a placeholder like a Kotlin template, [PLACEHOLDER], mapped back to
- * the source, and where each `%s` now starts. `<%s` is then a tag whose name is a placeholder, not a
- * template engine's `<%`.
- */
-internal fun withPercentPlaceholders(
-    s: KotlinString,
-    placeholders: List<Int>,
-): Pair<KotlinString, List<Int>> {
-    val text = StringBuilder()
-    val map = ArrayList<Int>()
-    val at = ArrayList<Int>()
-    val set = placeholders.toHashSet()
-    var i = 0
-    while (i < s.text.length) {
-        if (i in set) {
-            at += text.length
-            text.append(PLACEHOLDER)
-            repeat(PLACEHOLDER.length) { map += s.map[i] }
-            i += 2
-            continue
-        }
-        text.append(s.text[i])
-        map += s.map[i]
-        i++
-    }
-    map += s.map[s.text.length]
-
-    fun shift(d: Int) = d + (PLACEHOLDER.length - 2) * countBelow(placeholders, d)
-    val format =
-        s.copy(
-            text = text.toString(),
-            map = map.toIntArray(),
-            interpolations = s.interpolations.map { it.copy(decodedStart = shift(it.decodedStart)) },
-        )
-    return format to at
-}
-
-/** How many of the ascending [sorted] are below [d]. */
-internal fun countBelow(
-    sorted: List<Int>,
-    d: Int,
-): Int {
-    var lo = 0
-    var hi = sorted.size
-    while (lo < hi) {
-        val mid = (lo + hi) ushr 1
-        if (sorted[mid] < d) lo = mid + 1 else hi = mid
-    }
-    return lo
-}

@@ -14,7 +14,7 @@ page](#in-webflux).
 
 ```kotlin sample=none
 suspend fun patchElements(
-    elements: String,   // or Html
+    elements: String,
     selector: String? = null,
     mode: ElementPatchMode = ElementPatchMode.DEFAULT,
     /* more: namespace, useViewTransition, viewTransitionSelector, eventId, retry */
@@ -35,12 +35,10 @@ your data: an index as id moves typed text to another row when rows change. An u
 logs `PatchElementsNoTargetsFound`; ids below the top level need only be unique within the patch.
 Modes: `DEFAULT`, which is OUTER, INNER, REPLACE, PREPEND, APPEND, BEFORE, AFTER, REMOVE.
 
-```kotlin tab="String" group=markup label="Markup style" sample=stream
-patchElements(
-    """<li>Gorvek takes the gate</li>""",
-    selector = "#roll",
-    mode = ElementPatchMode.APPEND,
-)
+```kotlin tab="kotlinx.html DSL" group=markup label="Markup style" sample=stream
+patchElements(selector = "#roll", mode = ElementPatchMode.APPEND) {
+    li { +"Gorvek takes the gate" }
+}
 ```
 
 ```kotlin tab="Template" group=markup sample=stream
@@ -49,12 +47,6 @@ patchElements(
     selector = "#roll",
     mode = ElementPatchMode.APPEND,
 )
-```
-
-```kotlin tab="kotlinx.html DSL" group=markup sample=stream
-patchElements(selector = "#roll", mode = ElementPatchMode.APPEND) {
-    li { +"Gorvek takes the gate" }
-}
 ```
 
 **Fails when** a mode other than OUTER or REPLACE has no selector, when there are no elements
@@ -565,7 +557,7 @@ These answer with one patch and open no stream. The status is always `200`.
 
 ```kotlin sample=none
 suspend fun ApplicationCall.respondElements(
-    elements: String,   // or Html
+    elements: String,
     selector: String? = null,
     mode: ElementPatchMode = ElementPatchMode.DEFAULT,
     /* more: namespace, useViewTransition, viewTransitionSelector */

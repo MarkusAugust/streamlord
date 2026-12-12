@@ -1,23 +1,15 @@
 ---
 title: "Write markup"
-description: "Three ways to write the HTML you send: the kotlinx.html DSL, a string, or a template. Pick the one your team reads best."
+description: "Two ways to write the HTML you send: the kotlinx.html DSL, or a template. Pick the one your team reads best."
 ---
 
-Every Streamlord call that takes HTML takes a string, and `patchElements` also takes a DSL block.
-The same line in each:
+Write the HTML you send with the kotlinx.html DSL, or render it with a template engine and pass the
+string on. The same line in each:
 
 ```kotlin tab="kotlinx.html DSL" group=markup label="Markup style" sample=stream
 patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
     li { +"A new head hangs on the wall" }
 }
-```
-
-```kotlin tab="String" group=markup sample=stream
-patchElements(
-    """<li>A new head hangs on the wall</li>""",
-    selector = "#feed",
-    mode = ElementPatchMode.APPEND,
-)
 ```
 
 ```kotlin tab="Template" group=markup sample=stream
@@ -35,11 +27,14 @@ same way.
 
 - **The DSL** suits small pieces built from data, such as a row per item in a list. You get types,
   completion and compile errors.
-- **A string** suits HTML you want to read as HTML, such as a whole section of a page.
 - **A template** suits HTML that someone who does not write Kotlin edits, or a project that already
   has templates.
 
 Most projects mix them: templates for whole pages, the DSL for the pieces a stream sends.
+
+HTML you write by hand in a Kotlin string still compiles, since `patchElements` takes the string a
+template gives. But the editors and the check in CI do not check it. They only find the signals in
+it, so a signal it declares is known where another file reads it.
 
 ## The kotlinx.html DSL
 
@@ -127,35 +122,6 @@ div { dataNonce("abc123") }
 -->
 
 </details>
-
-## A string
-
-Write HTML with Datastar in it as `$$"""..."""`. In such a string a single `$` stays a dollar, so
-`$count` reaches the browser as the signal:
-
-```kotlin sample=declarations
-@org.intellij.lang.annotations.Language("HTML")
-fun counter(count: Int): String =
-    $$"""
-    <div id="counter" data-signals="{count: $$count}">
-        <button data-on:click="$count++">Raise</button>
-        <span data-text="$count"></span>
-    </div>
-    """.trimIndent()
-```
-
-`$$count` is the Kotlin value the counter starts at. A plain `"..."` string fills in `$count`
-itself, which is [the $ trap](/values/#the-dollar-trap). `@Language("HTML")` makes IntelliJ
-highlight and complete the string as HTML.
-
-A user's value must not go into HTML as it is. Write the string in `interpolate { }` with `+` before
-the value:
-
-```kotlin sample=declarations
-fun greeting(name: String): Html = interpolate { "<p>Gorvek greets ${+name}</p>" }
-```
-
-[Values from outside](/values/#markup-you-built-yourself) explains what `interpolate` does with it.
 
 ## A template
 

@@ -11,8 +11,9 @@ import kotlin.test.assertEquals
 class MavenPluginTest {
     private val project = createTempDirectory("maven-plugin").toFile().canonicalFile
 
-    private val page = "package page\n\nfun page(q: String) = \"<p>${'$'}q</p>\"\n"
-    private val wrong = "package page\n\nfun wrong() = \"<b data-text='1 +'></b>\"\n"
+    // A signal read with a hyphen: a warning, which fails no build.
+    private val page = "package page\n\nfun kotlinx.html.HTMLTag.page() { attributes[\"data-text\"] = \"\\${'$'}my-name\" }\n"
+    private val wrong = "package page\n\nfun kotlinx.html.HTMLTag.wrong() { attributes[\"data-text\"] = \"1 +\" }\n"
 
     private class Ran(
         val exit: Int,
@@ -57,6 +58,10 @@ class MavenPluginTest {
             </dependency>
             <dependency>
               <groupId>io.github.markusaugust.streamlord</groupId><artifactId>streamlord-core</artifactId>
+              <version>${System.getProperty("own.version")}</version>
+            </dependency>
+            <dependency>
+              <groupId>io.github.markusaugust.streamlord</groupId><artifactId>streamlord-html</artifactId>
               <version>${System.getProperty("own.version")}</version>
             </dependency>
           </dependencies>
@@ -129,17 +134,20 @@ class MavenPluginTest {
     }
 
     @Test
-    fun `a value is judged by its type, and only strict fails on one without its mark`() {
+    fun `a value is judged by its type, and skip leaves the check out`() {
         write("src/main/kotlin/page/Page.kt", page)
         write("src/main/kotlin/shop/Rows.kt", "package shop\n\nfun size() = 3\n")
-        write("src/main/kotlin/page/Size.kt", "package page\n\nimport shop.size\n\nfun rows() = \"<p>${'$'}{size()}</p>\"\n")
+        write(
+            "src/main/kotlin/page/Size.kt",
+            "package page\n\nimport shop.size\n\nfun kotlinx.html.HTMLTag.rows() { attributes[\"data-on:click\"] = \"go(${'$'}{size()})\" }\n",
+        )
         pom()
         val ran = maven("verify")
         assertEquals(0, ran.exit, ran.output)
         val report = project.resolve("target/streamlord/main.txt").readLines()
         assertEquals(listOf("src/main/kotlin/page/Page.kt:3"), report.map { it.substringBeforeLast(": warning").substringBeforeLast(':') })
-        pom("<strict>true</strict>")
-        assertContains(maven("verify").output, "[unescaped-interpolation]")
+        write("src/main/kotlin/page/Wrong.kt", wrong)
+        assertEquals(1, maven("verify").exit)
         assertEquals(0, maven("verify", "-Dstreamlord.skip=true").exit)
     }
 
@@ -160,7 +168,7 @@ class MavenPluginTest {
     @Test
     fun `code that was not compiled is no clean code`() {
         write("src/main/kotlin/page/Page.kt", page)
-        pom("<strict>true</strict>")
+        pom()
         assertContains(maven("streamlord:check").output, "has not been compiled")
         // Kotlin's plugin looks in src/main/java alone where nothing else is said.
         pom(build = "")
@@ -175,16 +183,22 @@ class MavenPluginTest {
             "<plugin><groupId>org.codehaus.mojo</groupId><artifactId>build-helper-maven-plugin</artifactId><executions><execution>" +
                 "<phase>initialize</phase><goals><goal>add-source</goal></goals>" +
                 "<configuration><sources><source>target/generated-sources/made</source></sources></configuration></execution></executions></plugin>"
-        val made = "package page\n\nfun rows() = \"x\"\n\nfun made() = \"<b data-signals='{shopCount: 1}' data-text='1 +'></b>\"\n"
+        val made =
+            "package page\n\nfun rows() = \"x\"\n\n" +
+                "fun kotlinx.html.HTMLTag.made() { attributes[\"data-signals:shop-count\"] = \"1\"; attributes[\"data-text\"] = \"1 +\" }\n"
         val both = "<configuration><sourceDirs><d>src/main/kotlin</d><d>target/generated-sources/made</d></sourceDirs></configuration>"
         write("target/generated-sources/made/page/Made.kt", made)
-        write("src/main/kotlin/page/Page.kt", "package page\n\nfun page() = \"<b>${'$'}{rows()}</b>\"\n")
+        write(
+            "src/main/kotlin/page/Page.kt",
+            "package page\n\nfun kotlinx.html.HTMLTag.page() { attributes[\"data-on:click\"] = \"go('${'$'}{rows()}')\" }\n",
+        )
         write("src/main/resources/page.html", "<b data-signals='{own: 1}' data-text='${'$'}shopCount + ${'$'}own'></b>\n")
-        pom("<strict>true</strict>", kotlin = both, more = helper)
+        pom(kotlin = both, more = helper)
         val ran = maven("verify")
-        assertContains(ran.output, "[unescaped-interpolation]")
+        assertContains(ran.output, "[unsafe-interpolation]")
         assertContains(ran.output, "1 finding")
-        assertEquals(1, project.resolve("target/streamlord/main.txt").readLines().size)
+        val report = project.resolve("target/streamlord/main.txt").readLines()
+        assertEquals(1, report.size, report.joinToString("\n"))
     }
 
     @Test
@@ -199,7 +213,8 @@ class MavenPluginTest {
         )
         val ran = maven("verify")
         assertEquals(0, ran.exit, ran.output)
-        assertEquals(1, project.resolve("target/streamlord/main.txt").readLines().size)
+        val report = project.resolve("target/streamlord/main.txt").readLines()
+        assertEquals(1, report.size, report.joinToString("\n"))
     }
 
     @Test
@@ -271,7 +286,7 @@ class MavenPluginTest {
         val boot =
             "<plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId>" +
                 "<configuration><mainClass>page.PageKt</mainClass></configuration></plugin>"
-        write("src/main/kotlin/page/Page.kt", page + "\nfun main() = println(page(\"x\"))\n")
+        write("src/main/kotlin/page/Page.kt", page + "\nfun main() = println(\"x\")\n")
         pom(more = boot)
         val ran = maven("verify")
         assertEquals(0, ran.exit, ran.output)

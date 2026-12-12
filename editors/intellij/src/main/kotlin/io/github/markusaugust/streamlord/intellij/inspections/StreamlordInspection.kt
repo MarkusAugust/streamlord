@@ -230,7 +230,7 @@ class FirstReplaceTextFix(
 
 /**
  * `$count` in a Kotlin string is a Kotlin template, not a signal: the interpolation trap. And a
- * Kotlin value in an HTML string, judged by where it lands as `interpolate` judges it.
+ * Kotlin value written into a Datastar expression, judged by its type.
  */
 class KotlinInterpolationInspection : StreamlordInspection(Topic.INTERPOLATION)
 

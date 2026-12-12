@@ -20,6 +20,8 @@ val oldestGradleKotlin = jars("oldestGradleKotlin").apply { isTransitive = false
 dependencies {
     program(project(":streamlord-check"))
     libraries(project(":streamlord-core"))
+    // The DSL, so a page can be written as most are, and with it kotlinx.html.
+    libraries(project(":streamlord-html"))
     oldestGradleKotlin("org.jetbrains.kotlin:kotlin-stdlib:${libs.versions.gradleOldestKotlin.get()}")
 
     testImplementation(gradleTestKit())

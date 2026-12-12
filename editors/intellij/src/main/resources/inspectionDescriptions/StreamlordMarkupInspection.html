@@ -1,9 +1,8 @@
 <html>
 <body>
-Checks the markup handed to <code>patchElements</code> and its kin: unclosed or stray tags, text outside elements, a missing
-<code>id</code> on a top-level element when no selector is given, a mode that needs a selector, a blank selector, a <code>viewTransitionSelector</code> without
-<code>useViewTransition = true</code>, and
-<code>&lt;/script</code> inside a script body.
+Checks the calls of <code>patchElements</code> and its kin: a mode that needs a selector, a blank selector or one with a line
+break, a <code>viewTransitionSelector</code> without <code>useViewTransition = true</code>, and <code>&lt;/script</code> inside a
+script body.
 <!-- tooltip end -->
 <p>
 A literal argument core refuses as the call runs is flagged in core's own words: an empty <code>eventId</code>, a

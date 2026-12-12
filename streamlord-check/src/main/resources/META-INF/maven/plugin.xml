@@ -2,7 +2,7 @@
 <!-- What makes this jar a Maven plugin. Written by hand, since Maven's own tool for it runs in a Maven build. -->
 <plugin>
   <name>Streamlord Check</name>
-  <description>Checks the HTML and the Datastar attributes in Kotlin code, with the type of every value.</description>
+  <description>Checks the Datastar attributes of the kotlinx.html DSL, HTML and templates, with the type of every value.</description>
   <groupId>io.github.markusaugust.streamlord</groupId>
   <artifactId>streamlord-check</artifactId>
   <version>@version@</version>
@@ -44,13 +44,6 @@
           <description>The folder the findings' paths are written from.</description>
         </parameter>
         <parameter>
-          <name>strict</name>
-          <type>boolean</type>
-          <required>false</required>
-          <editable>true</editable>
-          <description>Whether each value written into HTML without its mark fails the build too.</description>
-        </parameter>
-        <parameter>
           <name>prefix</name>
           <type>java.lang.String</type>
           <required>false</required>
@@ -76,7 +69,6 @@
         <project implementation="org.apache.maven.project.MavenProject" default-value="${project}"/>
         <artifacts implementation="java.util.List" default-value="${plugin.artifacts}"/>
         <root implementation="java.io.File" default-value="${session.executionRootDirectory}"/>
-        <strict implementation="boolean" default-value="false">${streamlord.strict}</strict>
         <prefix implementation="java.lang.String" default-value="data-">${streamlord.prefix}</prefix>
         <maxHeapSize implementation="java.lang.String" default-value="512m">${streamlord.maxHeapSize}</maxHeapSize>
         <skip implementation="boolean" default-value="false">${streamlord.skip}</skip>

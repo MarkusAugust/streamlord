@@ -41,20 +41,6 @@ class ValueTypesTest {
         for (fact in ValueFact.entries) assertEquals(fact, answerGiving(fact).fact())
     }
 
-    // A collection of markup joined in element text is markup, and says nothing; any other is text written as it is.
-    @Test
-    fun `whether a type is a collection of markup`() {
-        val analyzer = Analyzer()
-        for (c in cases.filter { it.string("collection") != null }) {
-            val src =
-                "import io.github.markusaugust.streamlord.core.domain.Html\n" +
-                    "import io.github.markusaugust.streamlord.core.domain.Trusted\n" +
-                    "import io.github.markusaugust.streamlord.core.domain.interpolate\n" +
-                    "fun f(xs: ${c.string("collection")}) = \"<p>\${xs.joinToString(\"\")}</p>\""
-            assertEquals(c.boolean("markup"), analyzer.analyzeKotlin(src).isEmpty(), c.string("name"))
-        }
-    }
-
     // Each content is read as a literal, raw unless its case names a quote, after the dollars it names, as Kotlin reads it.
     @Test
     fun `whether a literal opens with a tag`() {

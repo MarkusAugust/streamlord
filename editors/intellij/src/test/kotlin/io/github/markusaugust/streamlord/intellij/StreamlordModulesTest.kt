@@ -27,11 +27,8 @@ class StreamlordModulesTest : BasePlatformTestCase() {
 
     fun `test the templates are offered with the modules they write calls of`() {
         assertEquals(STATEMENTS, streamlordTemplates(myFixture, "Routes.kt", "fun f() {\n    <caret>pat\n}\n"))
-        assertEquals(listOf("htmlFunction", "spring-datastar-endpoint"), streamlordTemplates(myFixture, "Top.kt", "<caret>spr\n"))
-        assertEquals(
-            listOf("htmlFunction", "spring-datastar-endpoint"),
-            streamlordTemplates(myFixture, "Web.kt", "class Web {\n    <caret>spr\n}\n"),
-        )
+        assertEquals(listOf("spring-datastar-endpoint"), streamlordTemplates(myFixture, "Top.kt", "<caret>spr\n"))
+        assertEquals(listOf("spring-datastar-endpoint"), streamlordTemplates(myFixture, "Web.kt", "class Web {\n    <caret>spr\n}\n"))
     }
 
     // Where an expression stands but no statement: each template that writes a call is offered there too.
@@ -51,7 +48,6 @@ class StreamlordModulesTest : BasePlatformTestCase() {
                 "ktor-datastar-route",
                 "ktor-datastar-signals",
                 "patchElements",
-                "patchElementsHtml",
                 "patchSignals",
                 "removeElements",
             )

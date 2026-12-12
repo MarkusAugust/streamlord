@@ -12,13 +12,7 @@ public final class io/github/markusaugust/streamlord/analysis/Analyzer {
 	public final fun getCatalog ()Lio/github/markusaugust/streamlord/analysis/Catalog;
 	public final fun lex (Ljava/lang/String;)Lio/github/markusaugust/streamlord/analysis/KotlinLex;
 	public final fun signalReferences (Lio/github/markusaugust/streamlord/analysis/Source;)Ljava/util/List;
-	public final fun validateMarkup (Ljava/lang/String;Lio/github/markusaugust/streamlord/analysis/MarkupOptions;)Ljava/util/List;
 	public final fun valueQuestions (Lio/github/markusaugust/streamlord/analysis/Source;)Ljava/util/List;
-}
-
-public final class io/github/markusaugust/streamlord/analysis/AnalyzerKt {
-	public static final fun rewriteAt (Ljava/util/List;II)Lio/github/markusaugust/streamlord/analysis/Fix;
-	public static synthetic fun rewriteAt$default (Ljava/util/List;IIILjava/lang/Object;)Lio/github/markusaugust/streamlord/analysis/Fix;
 }
 
 public final class io/github/markusaugust/streamlord/analysis/Arg {
@@ -456,8 +450,6 @@ public final class io/github/markusaugust/streamlord/analysis/IssueCode : java/l
 	public static final field INDICATOR_ORDER Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field INDICATOR_SHARED Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field INDICATOR_WITHOUT_ACTION Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field INTERPOLATE_PLACEHOLDERS Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field INTERPOLATE_TEMPLATE Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field INVALID_NONCE Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field KEY_AND_VALUE Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field KEY_CASE Lio/github/markusaugust/streamlord/analysis/IssueCode;
@@ -465,7 +457,6 @@ public final class io/github/markusaugust/streamlord/analysis/IssueCode : java/l
 	public static final field KEY_REFUSED Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field KOTLIN_INTERPOLATION Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field LITERAL_REWRITTEN Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field MISSING_ID Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field MISSING_KEY Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field MISSING_KEY_OR_VALUE Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field MISSING_NONCE Lio/github/markusaugust/streamlord/analysis/IssueCode;
@@ -491,11 +482,6 @@ public final class io/github/markusaugust/streamlord/analysis/IssueCode : java/l
 	public static final field SIGNAL_NOT_READ Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field SIGNAL_NULL Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field STATEMENT_SPLIT Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field STRAY_CLOSE Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field TOP_LEVEL_TEXT Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field TRUSTED_OUTSIDE_TEXT Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field UNCLOSED Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field UNESCAPED_INTERPOLATION Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field UNEXPECTED_KEY Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field UNEXPECTED_VALUE Lio/github/markusaugust/streamlord/analysis/IssueCode;
 	public static final field UNKNOWN_ACTION Lio/github/markusaugust/streamlord/analysis/IssueCode;
@@ -581,28 +567,6 @@ public final class io/github/markusaugust/streamlord/analysis/MarkupKt {
 	public static synthetic fun tokenize$default (Ljava/lang/String;ZILjava/lang/Object;)Lio/github/markusaugust/streamlord/analysis/Tokens;
 }
 
-public final class io/github/markusaugust/streamlord/analysis/MarkupOptions {
-	public fun <init> (ZLjava/lang/String;ZLjava/util/Set;ZLjava/lang/String;)V
-	public synthetic fun <init> (ZLjava/lang/String;ZLjava/util/Set;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Z
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Z
-	public final fun component4 ()Ljava/util/Set;
-	public final fun component5 ()Z
-	public final fun component6 ()Ljava/lang/String;
-	public final fun copy (ZLjava/lang/String;ZLjava/util/Set;ZLjava/lang/String;)Lio/github/markusaugust/streamlord/analysis/MarkupOptions;
-	public static synthetic fun copy$default (Lio/github/markusaugust/streamlord/analysis/MarkupOptions;ZLjava/lang/String;ZLjava/util/Set;ZLjava/lang/String;ILjava/lang/Object;)Lio/github/markusaugust/streamlord/analysis/MarkupOptions;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getCheckAttributes ()Z
-	public final fun getHyphenatedSignals ()Ljava/util/Set;
-	public final fun getPrefix ()Ljava/lang/String;
-	public final fun getPrefixSetting ()Ljava/lang/String;
-	public final fun getRequireIds ()Z
-	public final fun getTemplates ()Z
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
 public final class io/github/markusaugust/streamlord/analysis/MarkupValidator {
 	public fun <init> ()V
 	public fun <init> (Lio/github/markusaugust/streamlord/analysis/Catalog;)V
@@ -610,7 +574,6 @@ public final class io/github/markusaugust/streamlord/analysis/MarkupValidator {
 	public final fun validateAttributes (Lio/github/markusaugust/streamlord/analysis/Tag;Ljava/lang/String;)Ljava/util/List;
 	public final fun validateAttributes (Lio/github/markusaugust/streamlord/analysis/Tag;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;ZLjava/lang/String;ZLio/github/markusaugust/streamlord/analysis/TemplateEngine;)Ljava/util/List;
 	public static synthetic fun validateAttributes$default (Lio/github/markusaugust/streamlord/analysis/MarkupValidator;Lio/github/markusaugust/streamlord/analysis/Tag;Ljava/lang/String;Ljava/lang/String;Ljava/util/Set;ZLjava/lang/String;ZLio/github/markusaugust/streamlord/analysis/TemplateEngine;ILjava/lang/Object;)Ljava/util/List;
-	public final fun validateMarkup (Ljava/lang/String;Lio/github/markusaugust/streamlord/analysis/MarkupOptions;)Ljava/util/List;
 }
 
 public final class io/github/markusaugust/streamlord/analysis/Modifier {
@@ -665,8 +628,7 @@ public final class io/github/markusaugust/streamlord/analysis/Modules$Companion 
 	public final fun getFROM_IMPORTS ()Lio/github/markusaugust/streamlord/analysis/Modules;
 	public final fun getOFFICIAL_SDK ()Lio/github/markusaugust/streamlord/analysis/Modules;
 	public final fun getUNKNOWN ()Lio/github/markusaugust/streamlord/analysis/Modules;
-	public final fun known (ZZZ)Lio/github/markusaugust/streamlord/analysis/Modules;
-	public static synthetic fun known$default (Lio/github/markusaugust/streamlord/analysis/Modules$Companion;ZZZILjava/lang/Object;)Lio/github/markusaugust/streamlord/analysis/Modules;
+	public final fun known (ZZ)Lio/github/markusaugust/streamlord/analysis/Modules;
 }
 
 public final class io/github/markusaugust/streamlord/analysis/ModulesKt {
@@ -752,8 +714,8 @@ public final class io/github/markusaugust/streamlord/analysis/Place {
 public final class io/github/markusaugust/streamlord/analysis/PlatformJvmKt {
 	public static final fun analyzeProject (Lio/github/markusaugust/streamlord/analysis/Analyzer;Ljava/io/File;Ljava/lang/String;)Ljava/util/List;
 	public static synthetic fun analyzeProject$default (Lio/github/markusaugust/streamlord/analysis/Analyzer;Ljava/io/File;Ljava/lang/String;ILjava/lang/Object;)Ljava/util/List;
-	public static final fun checkProject (Lio/github/markusaugust/streamlord/analysis/Analyzer;Ljava/io/File;ZLjava/lang/String;)V
-	public static synthetic fun checkProject$default (Lio/github/markusaugust/streamlord/analysis/Analyzer;Ljava/io/File;ZLjava/lang/String;ILjava/lang/Object;)V
+	public static final fun checkProject (Lio/github/markusaugust/streamlord/analysis/Analyzer;Ljava/io/File;Ljava/lang/String;)V
+	public static synthetic fun checkProject$default (Lio/github/markusaugust/streamlord/analysis/Analyzer;Ljava/io/File;Ljava/lang/String;ILjava/lang/Object;)V
 }
 
 public final class io/github/markusaugust/streamlord/analysis/ProjectFiles {
@@ -804,7 +766,6 @@ public final class io/github/markusaugust/streamlord/analysis/ProjectIssue {
 	public final fun format ()Ljava/lang/String;
 	public final fun getColumn ()I
 	public final fun getFails ()Z
-	public final fun getFailsStrict ()Z
 	public final fun getIssue ()Lio/github/markusaugust/streamlord/analysis/Issue;
 	public final fun getLine ()I
 	public final fun getPath ()Ljava/lang/String;
@@ -816,7 +777,6 @@ public final class io/github/markusaugust/streamlord/analysis/ProjectKt {
 	public static final fun analyzeProject (Lio/github/markusaugust/streamlord/analysis/Analyzer;Lio/github/markusaugust/streamlord/analysis/ProjectTree;Ljava/lang/String;Lkotlin/jvm/functions/Function2;)Ljava/util/List;
 	public static synthetic fun analyzeProject$default (Lio/github/markusaugust/streamlord/analysis/Analyzer;Lio/github/markusaugust/streamlord/analysis/ProjectTree;Ljava/lang/String;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Ljava/util/List;
 	public static final fun failures (Ljava/util/List;)Ljava/util/List;
-	public static final fun failures (Ljava/util/List;Z)Ljava/util/List;
 }
 
 public abstract interface class io/github/markusaugust/streamlord/analysis/ProjectSignals {
@@ -1109,8 +1069,6 @@ public final class io/github/markusaugust/streamlord/analysis/SavedRequest {
 public final class io/github/markusaugust/streamlord/analysis/ScannerKt {
 	public static final fun findCallSites (Ljava/lang/String;Ljava/util/Set;Lio/github/markusaugust/streamlord/analysis/KotlinLex;)Ljava/util/List;
 	public static synthetic fun findCallSites$default (Ljava/lang/String;Ljava/util/Set;Lio/github/markusaugust/streamlord/analysis/KotlinLex;ILjava/lang/Object;)Ljava/util/List;
-	public static final fun isHtmlString (Ljava/lang/String;Lio/github/markusaugust/streamlord/analysis/KotlinString;Lkotlin/jvm/functions/Function1;)Z
-	public static synthetic fun isHtmlString$default (Ljava/lang/String;Lio/github/markusaugust/streamlord/analysis/KotlinString;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Z
 }
 
 public final class io/github/markusaugust/streamlord/analysis/Selectors {
@@ -1330,17 +1288,14 @@ public final class io/github/markusaugust/streamlord/analysis/SignatureHelp {
 }
 
 public final class io/github/markusaugust/streamlord/analysis/SiteIssues {
-	public fun <init> (Lio/github/markusaugust/streamlord/analysis/CallSite;Lio/github/markusaugust/streamlord/analysis/KotlinString;Ljava/util/List;Lio/github/markusaugust/streamlord/analysis/Fix;)V
-	public synthetic fun <init> (Lio/github/markusaugust/streamlord/analysis/CallSite;Lio/github/markusaugust/streamlord/analysis/KotlinString;Ljava/util/List;Lio/github/markusaugust/streamlord/analysis/Fix;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lio/github/markusaugust/streamlord/analysis/CallSite;Lio/github/markusaugust/streamlord/analysis/KotlinString;Ljava/util/List;)V
 	public final fun component1 ()Lio/github/markusaugust/streamlord/analysis/CallSite;
 	public final fun component2 ()Lio/github/markusaugust/streamlord/analysis/KotlinString;
 	public final fun component3 ()Ljava/util/List;
-	public final fun component4 ()Lio/github/markusaugust/streamlord/analysis/Fix;
-	public final fun copy (Lio/github/markusaugust/streamlord/analysis/CallSite;Lio/github/markusaugust/streamlord/analysis/KotlinString;Ljava/util/List;Lio/github/markusaugust/streamlord/analysis/Fix;)Lio/github/markusaugust/streamlord/analysis/SiteIssues;
-	public static synthetic fun copy$default (Lio/github/markusaugust/streamlord/analysis/SiteIssues;Lio/github/markusaugust/streamlord/analysis/CallSite;Lio/github/markusaugust/streamlord/analysis/KotlinString;Ljava/util/List;Lio/github/markusaugust/streamlord/analysis/Fix;ILjava/lang/Object;)Lio/github/markusaugust/streamlord/analysis/SiteIssues;
+	public final fun copy (Lio/github/markusaugust/streamlord/analysis/CallSite;Lio/github/markusaugust/streamlord/analysis/KotlinString;Ljava/util/List;)Lio/github/markusaugust/streamlord/analysis/SiteIssues;
+	public static synthetic fun copy$default (Lio/github/markusaugust/streamlord/analysis/SiteIssues;Lio/github/markusaugust/streamlord/analysis/CallSite;Lio/github/markusaugust/streamlord/analysis/KotlinString;Ljava/util/List;ILjava/lang/Object;)Lio/github/markusaugust/streamlord/analysis/SiteIssues;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getIssues ()Ljava/util/List;
-	public final fun getRewrite ()Lio/github/markusaugust/streamlord/analysis/Fix;
 	public final fun getSite ()Lio/github/markusaugust/streamlord/analysis/CallSite;
 	public final fun getString ()Lio/github/markusaugust/streamlord/analysis/KotlinString;
 	public fun hashCode ()I
@@ -1458,19 +1413,6 @@ public final class io/github/markusaugust/streamlord/analysis/TemplateEngine : j
 	public static fun values ()[Lio/github/markusaugust/streamlord/analysis/TemplateEngine;
 }
 
-public final class io/github/markusaugust/streamlord/analysis/TextRun {
-	public fun <init> (II)V
-	public final fun component1 ()I
-	public final fun component2 ()I
-	public final fun copy (II)Lio/github/markusaugust/streamlord/analysis/TextRun;
-	public static synthetic fun copy$default (Lio/github/markusaugust/streamlord/analysis/TextRun;IIILjava/lang/Object;)Lio/github/markusaugust/streamlord/analysis/TextRun;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getEnd ()I
-	public final fun getStart ()I
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
 public final class io/github/markusaugust/streamlord/analysis/Token {
 	public fun <init> (IILio/github/markusaugust/streamlord/analysis/TokenKind;)V
 	public final fun component1 ()I
@@ -1513,14 +1455,12 @@ public final class io/github/markusaugust/streamlord/analysis/TokenKind : java/l
 }
 
 public final class io/github/markusaugust/streamlord/analysis/Tokens {
-	public fun <init> (Ljava/util/List;Ljava/util/List;)V
+	public fun <init> (Ljava/util/List;)V
 	public final fun component1 ()Ljava/util/List;
-	public final fun component2 ()Ljava/util/List;
-	public final fun copy (Ljava/util/List;Ljava/util/List;)Lio/github/markusaugust/streamlord/analysis/Tokens;
-	public static synthetic fun copy$default (Lio/github/markusaugust/streamlord/analysis/Tokens;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lio/github/markusaugust/streamlord/analysis/Tokens;
+	public final fun copy (Ljava/util/List;)Lio/github/markusaugust/streamlord/analysis/Tokens;
+	public static synthetic fun copy$default (Lio/github/markusaugust/streamlord/analysis/Tokens;Ljava/util/List;ILjava/lang/Object;)Lio/github/markusaugust/streamlord/analysis/Tokens;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getTags ()Ljava/util/List;
-	public final fun getTopLevelText ()Ljava/util/List;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -1534,22 +1474,20 @@ public final class io/github/markusaugust/streamlord/analysis/TokensKt {
 }
 
 public final class io/github/markusaugust/streamlord/analysis/ValueAnswer {
-	public fun <init> (Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Z)V
-	public synthetic fun <init> (Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Z
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/Integer;
 	public final fun component5 ()Ljava/lang/String;
-	public final fun component6 ()Z
-	public final fun copy (Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Z)Lio/github/markusaugust/streamlord/analysis/ValueAnswer;
-	public static synthetic fun copy$default (Lio/github/markusaugust/streamlord/analysis/ValueAnswer;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;Ljava/lang/String;ZILjava/lang/Object;)Lio/github/markusaugust/streamlord/analysis/ValueAnswer;
+	public final fun copy (Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;Ljava/lang/String;)Lio/github/markusaugust/streamlord/analysis/ValueAnswer;
+	public static synthetic fun copy$default (Lio/github/markusaugust/streamlord/analysis/ValueAnswer;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/Integer;Ljava/lang/String;ILjava/lang/Object;)Lio/github/markusaugust/streamlord/analysis/ValueAnswer;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getConstant ()Z
 	public final fun getDeclaration ()Ljava/lang/String;
 	public final fun getDeclaredAt ()Ljava/lang/Integer;
 	public final fun getLanguage ()Ljava/lang/String;
-	public final fun getMap ()Z
 	public final fun getType ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;

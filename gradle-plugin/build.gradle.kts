@@ -51,7 +51,7 @@ gradlePlugin {
             id = "io.github.markusaugust.streamlord"
             implementationClass = "io.github.markusaugust.streamlord.gradle.StreamlordPlugin"
             displayName = "Streamlord"
-            description = "Checks the HTML and the Datastar attributes in Kotlin code as part of the build, with the type of every value."
+            description = "Checks the Datastar attributes of the kotlinx.html DSL, HTML and templates as part of the build, with the type of every value."
             tags.set(listOf("kotlin", "datastar", "html", "security", "static-analysis"))
         }
     }

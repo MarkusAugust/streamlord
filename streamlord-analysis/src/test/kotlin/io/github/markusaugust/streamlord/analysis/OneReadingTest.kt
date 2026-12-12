@@ -32,7 +32,7 @@ class OneReadingTest {
                     for (attr in tag.attributes) {
                         if (!attr.quoted || attr.value == null) continue
                         for (offset in attr.valueStart..attr.valueEnd) {
-                            val at = valueAtCaret(markup, offset, "data-", templates)
+                            val at = valueAtCaret(markup, offset, templates)
                             assertEquals(
                                 attr.name to attr.valueStart,
                                 at?.attribute to at?.valueStart,
@@ -51,7 +51,7 @@ class OneReadingTest {
             for (templates in listOf(true, false)) {
                 val values = tokenize(markup, templates).tags.flatMap { it.attributes }.filter { it.quoted && it.value != null }
                 for (offset in 0..markup.length) {
-                    val at = valueAtCaret(markup, offset, "data-", templates) ?: continue
+                    val at = valueAtCaret(markup, offset, templates) ?: continue
                     assertTrue(
                         values.any { it.name == at.attribute && it.valueStart == at.valueStart && offset <= it.valueEnd },
                         "$name, templates $templates: the caret at $offset finds ${at.attribute} at ${at.valueStart}",

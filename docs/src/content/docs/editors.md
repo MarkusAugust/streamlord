@@ -14,8 +14,7 @@ button { dataOnClick("$count++") }
 
 The same check runs in the build, so CI catches what no editor saw.
 
-Both work in a project with Datastar's official SDK for Kotlin too, without the rest of Streamlord. The
-advice is then to escape a value or to use kotlinx.html, since `interpolate` is not there.
+Both work in a project with Datastar's official SDK for Kotlin too, without the rest of Streamlord.
 
 ## Install the plugin
 
@@ -90,7 +89,8 @@ advice is then to escape a value or to use kotlinx.html, since `interpolate` is 
 ## What the plugin does
 
 - **Marks mistakes**, most with a fix a click away: the `$` trap, an expression that does not parse,
-  a misspelled attribute or modifier, a value from outside without `+`, a signal no page defines.
+  a misspelled attribute or modifier, a value from outside written into a Datastar expression, a signal
+  no page defines.
 - **Completes** signals, actions, attributes, modifiers and ids. Signals come from the whole
   project.
 - **Goes to a signal** with Ctrl+click (⌘+click on macOS), finds its uses, and renames it
@@ -101,8 +101,8 @@ advice is then to escape a value or to use kotlinx.html, since `interpolate` is 
 
 It works in Kotlin, HTML and template files of every common engine, from JTE and Thymeleaf to Twig,
 Razor and PHP, with the engine's tags left unchecked; in Razor, write Datastar's actions as
-`@@post(...)`. VS Code reads a Kotlin string as HTML when it opens with a tag or carries
-`@Language("HTML")` or `// language=HTML`. IntelliJ also follows a mark written in another file.
+`@@post(...)`. In HTML written by hand in a Kotlin string they only find the signals, as
+[Write markup](/markup/) says.
 Each message links to its entry in [Editor messages](/messages/).
 
 ## Check the same in CI
@@ -137,21 +137,12 @@ It knows the type of every value, as IntelliJ does: a `String` from another file
 of, and a number is not. The check runs in a process of its own, and nothing of it reaches your
 application's class paths, so a native image is built as before.
 
-Set `strict` to fail also on every value written into HTML without its `+`, and on a `String` from
-outside handed to `Trusted`:
-
-```kotlin sample=none
-streamlord {
-    strict = true
-}
-```
-
 Where a message is wrong for your Kotlin code, silence it as in IntelliJ, with `@Suppress` and the
 name of the inspection IntelliJ shows it under:
 
 ```kotlin sample=none
 @Suppress("KotlinInterpolationInspection")
-fun banner(css: String) = "<style>$css</style>"
+fun FlowContent.openCase(slug: String) = a { dataOnClick("@get('/cases/$slug')") }
 ```
 
 The build places every `@Suppress` where Kotlin's parser hangs it. VS Code and the check as a test
@@ -191,8 +182,7 @@ Add the check to the build of a Kotlin project. It needs Maven 3.9 or newer, run
 ```
 
 `mvn verify` now runs the same check as [the Gradle plugin](#with-gradle), by type and in a process of its
-own, after the code is compiled. `<strict>true</strict>` in the plugin's `<configuration>` sets the strict
-check, `<maxHeapSize>` the memory, and `-Dstreamlord.skip` leaves it out of one run. Every finding is in
+own, after the code is compiled. `<maxHeapSize>` in the plugin's `<configuration>` sets the memory, and `-Dstreamlord.skip` leaves it out of one run. Every finding is in
 `target/streamlord/main.txt`. The pages and templates of a resource folder
 are checked whole, whatever its `<excludes>` leave out. A Kotlin file among the resources is not compiled,
 so it is not read.
@@ -221,16 +211,6 @@ per mistake. It fails on errors, such as the `$` trap, and on values written whe
 make them safe. Advice-only warnings and hints do not fail it. It leaves out hidden folders,
 `node_modules`, and folders named `build`, `dist`, `out` or `target`, which are read only where they
 are packages, below `src/main/kotlin` or `src/main/java`.
-
-#### A stricter check
-
-The strict check also fails on every value written into HTML without its `+`, and on a `String` from
-outside handed to `Trusted`:
-
-```kotlin sample=test
-@Test
-fun `no value reaches a page without its mark`() = Analyzer().checkProject(strict = true)
-```
 
 ### Signals no page declares
 
@@ -270,5 +250,4 @@ fun `an interpolated signal is an error`() {
 }
 ```
 
-`analyzeHtml` checks the attributes and expressions of an HTML or template string. It leaves out the
-rules a patch must meet, such as an `id` and closed tags; `validateMarkup` runs those too.
+`analyzeHtml` checks the attributes and expressions of an HTML or template string.

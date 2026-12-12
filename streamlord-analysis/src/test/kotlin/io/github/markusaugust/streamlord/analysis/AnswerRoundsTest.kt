@@ -12,7 +12,7 @@ class AnswerRoundsTest {
     private val known = Modules.known(core = true, htmlDsl = true)
 
     /** A member reached through a receiver, which the text alone does not follow, and what it is set to. */
-    private val src = "class P {\n    fun outer() = loose()\n}\nfun f(p: P) = \"<p>\${p.outer()}</p>\""
+    private val src = "class P {\n    fun outer() = loose()\n}\nfun FlowContent.f(p: P) = div { dataOnClick(\"@get('/x/\${p.outer()}')\") }"
     private val source = Source(src, SourceLanguage.KOTLIN, modules = known)
 
     private fun answer(q: ValueQuestion): ValueAnswer =
@@ -57,7 +57,7 @@ class AnswerRoundsTest {
         // Each step through a receiver, which the text alone does not follow.
         val chain =
             "class A { fun f1() = B().f2() }\nclass B { fun f2() = C().f3() }\nclass C { fun f3() = D().f4() }\n" +
-                "class D { fun f4() = E().f5() }\nclass E { fun f5() = loose() }\nfun f(a: A) = \"<p>\${a.f1()}</p>\""
+                "class D { fun f4() = E().f5() }\nclass E { fun f5() = loose() }\nfun FlowContent.f(a: A) = div { dataOnClick(\"@get('/x/\${a.f1()}')\") }"
         val rounds = ArrayList<List<String>>()
         analyzer.answered(Source(chain, SourceLanguage.KOTLIN, modules = known)) { asked ->
             rounds += asked.map { chain.substring(it.start, it.end) }

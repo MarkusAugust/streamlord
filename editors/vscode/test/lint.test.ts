@@ -1,7 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { Lint } from "../src/lint.ts";
-import { rewriteAt, WorkspaceIndex } from "../src/analysis.ts";
 
 describe("what the analysis finds in the open documents", () => {
   // Templates nested deeper than the stack: the analysis throws a RangeError on it.
@@ -61,8 +60,11 @@ describe("what the analysis finds in the open documents", () => {
 
   it("leaves out what @Suppress with an inspection's name stands on, as IntelliJ does", () => {
     const lint = new Lint(() => {});
-    const said = `fun said() = "<b data-text='1 +'></b><i data-text='\${'$'}nope'></i>"`;
-    const page = (annotation: string) => `${annotation}\nfun suppressed(css: String) = "<style>$css</style>"\n${said}\n`;
+    const said = `fun FlowContent.said() = b { dataText("1 +"); dataShow("\${'$'}nope") }`;
+    const imports = "import io.github.markusaugust.streamlord.html.*\nimport kotlinx.html.*\n";
+    const body = `fun FlowContent.suppressed(css: String) = div { dataOnClick("go('$css')") }\n${said}\n`;
+    // A file annotation stands before the imports, one on a function before the function.
+    const page = (annotation: string) => (annotation.startsWith("@file:") ? `${annotation}\n${imports}${body}` : `${imports}${annotation}\n${body}`);
     const codes = (annotation: string) => lint.issues("file:///Page.kt", page(annotation), true, "data-", [], [], null, "kotlin").map((i) => i.code);
     const all = codes("");
     assert.deepEqual([...all].sort(), ["expression-syntax", "unknown-signal", "unsafe-interpolation"], all.join());
@@ -70,16 +72,4 @@ describe("what the analysis finds in the open documents", () => {
     assert.deepEqual(codes('@Suppress("KotlinInterpolationInspection")'), below, "the function it stands on alone");
     assert.deepEqual(codes('@file:Suppress("DatastarExpressionInspection", "UnknownSignalInspection")'), ["unsafe-interpolation"], "the file");
   });
-});
-
-it("a workspace with the official SDK and nothing of Streamlord gets no advice it cannot follow", () => {
-  const index = new WorkspaceIndex("data-");
-  const view = 'fun view(q: String) = "<p>$q</p>"\n';
-  const said = () => new Lint(() => {}).issues("file:///View.kt", view, true, "data-", [], null, null, "kotlin", index.withoutStreamlord())[0]!.message;
-  assert.match(said(), /interpolate/);
-  assert.equal(index.put("Sse.kt", "import dev.datastar.kotlin.sdk.blocking.ServerSentEventGenerator\n", "kotlin", true), true);
-  assert.doesNotMatch(said(), /interpolate/);
-  assert.equal(rewriteAt(view, 24, 24, "data-", [], index.withoutStreamlord()) ?? null, null);
-  assert.equal(index.put("Ours.kt", "import io.github.markusaugust.streamlord.core.domain.Html\n", "kotlin", true), true);
-  assert.match(said(), /interpolate/);
 });

@@ -4,6 +4,22 @@ All notable changes to the Streamlord extension are recorded here.
 
 ## Unreleased
 
+**HTML in Kotlin strings is no longer checked**
+
+Streamlord now checks markup written with the kotlinx.html DSL and in HTML and template files.
+HTML written by hand in a Kotlin string still compiles, but it gets no messages and no fixes:
+the extension only finds the signals in it, so a signal it declares is known where another file reads
+it.
+
+- Gone with it: the messages `unescaped-interpolation`, `interpolate-template`,
+  `interpolate-placeholders`, `trusted-outside-text`, `missing-id`, `unclosed`, `stray-close` and
+  `top-level-text`, and the fixes that wrote `interpolate` or `Trusted`.
+  `kotlin-interpolation` and `unsafe-interpolation` stay, for an expression in the DSL and a script sent with
+  `executeScript`.
+- HTML in Kotlin strings is no longer coloured.
+- The refactoring that rewrote a string to `interpolate { }`, and the snippets `patchElementsHtml`
+  and `htmlFunction`. The Spring endpoint snippet writes its patch with the DSL.
+
 **Fixes**
 
 - The Stream Inspector shows a message with no data and no event name, such as the id `sendLatest`
@@ -26,8 +42,6 @@ All notable changes to the Streamlord extension are recorded here.
 - "Apply recommended colors" and "Remove recommended colors" no longer fail on an
   `editor.tokenColorCustomizations` that is not written as rules, and leave such entries of other
   themes as they are.
-- A Kotlin string that opens with an end tag, `append("</td><td>$name</td>")`, is coloured and
-  checked as HTML.
 - Reading the workspace twice at once, as when the attribute prefix is typed in the settings, keeps
   the last read, whichever ends last. Renaming a folder onto another forgets what lay there.
 - The Stream Inspector keeps the newest 500 lines of a stream, as the IntelliJ panel does, so a

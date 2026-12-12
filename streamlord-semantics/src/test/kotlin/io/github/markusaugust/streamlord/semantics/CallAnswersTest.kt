@@ -34,7 +34,6 @@ class CallAnswersTest {
             "fun f(s: io.github.markusaugust.streamlordish.Ish) { s./*@*/patchElements(\"x\") }" to true,
             "fun f() = /*@*/interpolate(\"%s\", 1)\nfun interpolate(a: String, b: Int) = a + b" to true,
             "fun f() = /*@*/Html(\"x\")\nclass Html(val s: String)" to true,
-            "fun f() = /*@*/Trusted(\"x\")" to false,
             "fun f() { class L { fun patchElements(s: String) {} }; L()./*@*/patchElements(\"x\") }" to true,
             // One that overrides Streamlord's is called as Streamlord's is.
             "abstract class M : DatastarStream { override suspend fun patchElements(elements: String, selector: String?, " +
@@ -78,8 +77,7 @@ class CallAnswersTest {
     fun `a call is whose its declaration is, and a literal is marked as what it is handed to is`() {
         val dir = createTempDirectory("calls").toFile()
         val imports =
-            "import org.intellij.lang.annotations.Language\nimport io.github.markusaugust.streamlord.core.port.driving.DatastarStream\n" +
-                "import io.github.markusaugust.streamlord.core.domain.Trusted\n"
+            "import org.intellij.lang.annotations.Language\nimport io.github.markusaugust.streamlord.core.port.driving.DatastarStream\n"
 
         fun write(
             name: String,

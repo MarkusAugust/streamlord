@@ -515,24 +515,3 @@ internal fun lexKotlin(src: String): KotlinLex {
 /** IntelliJ's injection annotation for HTML, by its short name or its qualified one, on a use site and with a prefix or a suffix too. */
 internal const val HTML_LANGUAGE =
     """@(?:[a-z]+:\s*)?(?:org\.intellij\.lang\.annotations\.)?Language\s*\(\s*(?:value\s*=\s*)?"html"\s*(?:,[^()]*)?\)"""
-
-/**
- * Does a string literal hold HTML? Yes when its text opens with a tag, a comment or a doctype, or when IntelliJ's mark
- * reaches it as the Kotlin plugin reads one ([FileFacts.languageMarks]): `@Language("HTML")` on what it is the value of
- * or a `// language=HTML` comment before what it stands in. A literal handed straight to a parameter of the file's own
- * function that carries the mark is HTML too, and so is one that is markup by where it stands, in the block of
- * `interpolate` or handed to `Trusted`. No literal of an annotation's arguments is. Of a literal the host tells a mark of,
- * [marked] ([Source.markedHtml]), its answer comes before what the text tells of marks, but for the first value of a var
- * given another one ([FileFacts.givenAgain]), which no mark reaches by where the var goes.
- */
-public fun isHtmlString(
-    src: String,
-    s: KotlinString,
-    marked: (literalStart: Int) -> Boolean? = { null },
-): Boolean {
-    val facts = fileFacts(src)
-    // An annotation's arguments say something of the code: no literal of them is markup.
-    if (facts.inAnnotation(s.start)) return false
-    return textOpensWithTag(markupView(src, s)) || s.start in facts.markupLiterals ||
-        (marked(s.start).takeUnless { s.start in facts.givenAgain } ?: (s.start in facts.htmlArguments || s.start in facts.languageMarks))
-}

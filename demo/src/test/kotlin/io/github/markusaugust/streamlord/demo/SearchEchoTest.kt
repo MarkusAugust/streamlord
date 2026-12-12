@@ -9,8 +9,7 @@ import kotlin.test.assertTrue
 
 /**
  * The search echoes the reader's words back into the page, which is the one place this service
- * puts untrusted input into markup. The line is built as a string and filled by `interpolate`,
- * so what this holds is that a hostile query comes back as text and not as markup.
+ * puts untrusted input into markup: a hostile query comes back as text and not as markup.
  */
 class SearchEchoTest {
     @Test

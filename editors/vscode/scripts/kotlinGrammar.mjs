@@ -14,13 +14,11 @@ const DQ_END = "punctuation.definition.string.end.kotlin string.quoted.double.ko
 const FN = { name: "entity.name.function.kotlin" };
 /** How many dollars open a template in a string, as its prefix says: the marker the template injections read. Kotlin has no use for more than three. */
 const MARKERS = { 3: "meta.kotlin-template.three.streamlord", 2: "meta.kotlin-template.two.streamlord", 1: "meta.kotlin-template.one.streamlord" };
-const ONE = MARKERS[1];
 /** The text before a string's body that says it opens with [n] dollars: a lookbehind at the body's start. */
 const opened = (n, quote) => (n === 1 ? "" : r`(?<=` + "\\$".repeat(n) + quote + ")");
 const EMB = "meta.embedded.inline.datastar";
 /** Every string this grammar opens has it, so no injected rule starts at its closing quote: an injection wins over a rule's end at the same place. */
 const STRING = "meta.kotlin-string.streamlord";
-const MARKER = "meta.language-marker.streamlord";
 const SIGNAL = "variable.other.constant.signal.datastar";
 const PATH = "variable.other.property.signal-path.datastar";
 
@@ -56,32 +54,6 @@ function opening(begin, captures, quote) {
 }
 const SIGNAL_NAME = r`([A-Za-z_][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+)*)((?:\.[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*)*)`;
 const RAW_QUOTE = r`(\$*""")`;
-/** A tag, an end tag, a comment or a doctype: what a literal opens with where the analysis reads it as HTML. */
-const TAG_OPEN = r`<(?:/?[A-Za-z]|!--|!(?i:doctype))`;
-/** Both kinds of literal, HTML however they open, each with [before] its quote and [after] it what its place asks for. */
-const htmlLiterals = (before, after) =>
-  [true, false].map((raw) =>
-    embedded(before + r`(\$*` + (raw ? '"""' : '"') + ")" + after(raw ? '"""' : '"'), { 1: { name: raw ? RAW_START : DQ_START } }, raw, "meta.embedded.block.html", "text.html.basic"),
-  );
-/**
- * Just after the brace of interpolate's block, by the qualified name and after prefixes too, read behind the literal so
- * that Kotlin's grammar keeps the name and the brace, and the brackets it opens.
- */
-const AFTER_INTERPOLATE = r`(?:^|[^\w.\x60])(?:io\.github\.markusaugust\.streamlord\.core\.domain\.)?interpolate[ \t]{0,4}(?:\([^()\n]{0,60}(?:\([^()\n]{0,60}\)[^()\n]{0,20})?\)[ \t]{0,4})?\{[ \t]{0,8}`;
-/** Core's `Trusted`, by its name or its qualified name: not called on a receiver of somebody else's. */
-const TRUSTED = r`(?:^|[^\w.\x60])(?:io\.github\.markusaugust\.streamlord\.core\.domain\.)?Trusted`;
-/** Just after `Trusted(` and its argument's name: a literal there is an argument, so this is a call and no declaration. */
-const AFTER_TRUSTED = TRUSTED + r`[ \t]{0,4}\([ \t]{0,4}(?:html[ \t]{0,4}=[ \t]{0,4})?`;
-/** What makes Trusted's argument markup, as the analysis reads it: a tag on its line. */
-const TRUSTED_TAG = r`(?=(?:[^"\\\n]|\\.)*<[A-Za-z/!])`;
-/** Not the first argument of an annotation, `@Deprecated("<b>x</b>")`, which says something of the code; `this@Page.f(` names a label. */
-const ANNOTATION_HEAD = r`(?:^|[^\w.>\x60])@(?:[a-z]{1,8}:)?[A-Za-z_][\w.]{0,60}[ \t]{0,4}\([ \t]{0,4}(?:[A-Za-z_]\w{0,30}[ \t]{0,4}=[ \t]{0,4})?`;
-/**
- * The quote [quote], opening a literal that [ahead] says is HTML and that is no annotation's argument. What lies ahead is
- * read first and then what lies behind, the cheap test first, so the look behind runs at few quotes.
- */
-const notAnnotation = (quote, ahead) =>
-  r`(\$*` + quote + ")" + ahead + r`(?:(?<![(=][ \t]{0,4}\${0,4}` + quote + r`)|(?<!` + ANNOTATION_HEAD + r`\${0,4}` + quote + "))";
 const QUOTE = r`(\$*"(?!""))`;
 
 /** Longest first, so that no name is taken for the start of a longer one. */
@@ -117,19 +89,6 @@ const inTemplate = (depth) =>
   r`)*"` +
   (depth > 0 ? r`|\{` + inTemplate(depth - 1) + r`\}` : "") +
   ")*";
-/**
- * Values before an end tag, `$a</div>`, the last of an element's text, as the analysis reads them: templates of a string
- * its quote opens with [n] dollars, by name, in backticks or in braces read whole, but not `${'$'}`, a dollar. Before any
- * other `<` they could be a type, `$type<String>`. [space] is what may stand before and between them.
- */
-const valuesThenEndTag = (space, n) =>
-  r`${space}*(?:(?<!\$)` + r`\$`.repeat(n) + r`(?:[\p{L}_][\p{L}\p{Nd}_]*|\x60[^\x60\n]+\x60|(?!\{'\$'\})\{` + inTemplate(4) + r`\})${space}*)+</[A-Za-z]`;
-/** Right after a [quote] opened with exactly [n] dollars. */
-const openedWith = (n, quote) => (n === 1 ? r`(?<!\$` + quote + ")" : n === 2 ? r`(?<=(?:^|[^$])\$\$` + quote + ")" : r`(?<=\$\$\$` + quote + ")");
-/** Values before an end tag in a literal of one, two or three dollars, each read with its own. */
-const valuesAhead = (space, quote) => "(?:" + [1, 2, 3].map((n) => openedWith(n, quote) + valuesThenEndTag(space, n)).join("|") + ")";
-/** What opens HTML in a double-quoted literal, as the analysis reads it: a tag, a comment or a doctype, after white space or an escaped line break, or values before an end tag. */
-const DQ_TAG_AHEAD = r`(?=${TAG_OPEN}|(?:[ \t]|\\[nrt])+${TAG_OPEN}(?:[^"\\\n]|\\.)*"|${valuesAhead(r`(?:[ \t]|\\[nrt])`, '"')})`;
 /**
  * The text of a literal up to the quote that closes it on its line, where [dollars] open a template: a template is
  * passed whole, so a quote inside one ends nothing. Atomic, since what it passed is never read another way.
@@ -207,11 +166,10 @@ export function kotlinInjectionGrammar(catalog) {
   const last = at((a) => a === "last");
   const signalAttributes = alternation(catalog.attributes.filter((a) => a.valueKind === "signal").flatMap((a) => a.kotlin));
   const signalPairs = alternation(catalog.attributes.filter((a) => a.keyCase === "camel" && a.valueKind === "expression").flatMap((a) => a.kotlin));
-  // Core's calls that take markup or a script first, by that parameter's name; a companion's function is called on its class.
+  // Core's calls that take a script first, by that parameter's name; a companion's function is called on its class.
   const taking = (what) => Object.entries(sites.events).filter(([n, e]) => !n.startsWith("$") && !n.includes(".") && e.takes === what).map(([n]) => n);
   // What a call takes first is also the name of that parameter.
-  const [htmlNamed, scriptNamed] = ["elements", "script"];
-  const html = taking(htmlNamed);
+  const scriptNamed = "script";
   const script = taking(scriptNamed);
   const attributes = (kinds) => alternation(catalog.attributes.filter((a) => kinds(a.valueKind)).map((a) => a.name));
   const expressionAttributes = attributes((k) => k === "expression");
@@ -256,75 +214,6 @@ export function kotlinInjectionGrammar(catalog) {
           },
         },
       ],
-    },
-    "html-string": {
-      comment:
-        "HTML in a string that is not handed to a Streamlord call: a function that returns markup, a val with a fragment. Recognised by its first character, or by IntelliJ's injection marker (@Language(\"HTML\") or // language=HTML) before it.",
-      patterns: [
-        {
-          comment: "The annotation on a parameter (`@Language(\"HTML\") html: String,`): consumed, reaches nothing.",
-          match: r`(@(?:org\.intellij\.lang\.annotations\.)?Language\(\s*"(?i:html)"\s*\))(?=\s*(?:va[lr]\s+)?[A-Za-z_][A-Za-z0-9_]*\s*:)`,
-          captures: { 1: { name: "storage.type.annotation.kotlin" } },
-        },
-        {
-          comment:
-            "The annotation on a function or property: ends after the next triple-quoted literal, or after a double-quoted literal that ends the line (`val x = \"<b>\"`). A double-quoted string before that, such as a parameter default, is a plain string.",
-          begin: r`(@(?:org\.intellij\.lang\.annotations\.)?Language\(\s*"(?i:html)"\s*\))`,
-          beginCaptures: { 1: { name: "storage.type.annotation.kotlin" } },
-          end: r`(?<=""")|(?<=")\s*$|(?<=")(?=\s*\+)`,
-          patterns: [{ include: "#html-triple-string" }, { include: "#html-double-string" }, { include: "#marked-double-string" }, { include: "#plain-double-string" }],
-          name: MARKER,
-        },
-        {
-          begin: r`(//\s*language=(?i:html)\b[^\n]*)`,
-          beginCaptures: { 1: { name: "comment.line.double-slash.kotlin" } },
-          end: r`(?<=""")|(?<=")\s*$|(?<=")(?=\s*\+)`,
-          patterns: [{ include: "#html-triple-string" }, { include: "#html-double-string" }, { include: "#marked-double-string" }, { include: "#plain-double-string" }],
-          name: MARKER,
-        },
-        embedded(notAnnotation('"""', r`(?=\s*${TAG_OPEN}|${valuesAhead(r`[ \t]`, '"""')})`), { 1: { name: RAW_START } }, true, "meta.embedded.block.html", "text.html.basic"),
-        embedded(notAnnotation('"', DQ_TAG_AHEAD), { 1: { name: DQ_START } }, false, "meta.embedded.block.html", "text.html.basic"),
-      ],
-    },
-    "html-string-next-line": {
-      comment:
-        "A raw string that ends its first line: HTML when its next line opens with a tag, after trimMargin's `|` too, as `val h = \"\"\"` and `\"\"\".trimIndent()` write it, else a string. Its first line cannot tell which, so it is read here either way, with the templates its dollars open.",
-      patterns: [3, 2, 1].map((n) => ({
-        begin: r`(?<!\$)(` + "\\$".repeat(n === 1 ? 0 : n) + '""")' + r`[ \t]*$`,
-        beginCaptures: { 1: { name: RAW_START } },
-        end: '(""")',
-        endCaptures: { 1: { name: RAW_END } },
-        name: STRING,
-        patterns: [
-          {
-            begin: r`^(?=[ \t]*\|?(?:${TAG_OPEN}|${valuesThenEndTag(r`[ \t]`, n)}))`,
-            end: '(?=""")',
-            name: MARKERS[n],
-            contentName: "meta.embedded.block.html",
-            patterns: [...(n === 1 ? [{ include: "#dollar-escape" }] : []), { include: "text.html.basic" }],
-          },
-          { begin: r`^(?=[ \t]*\S)`, end: '(?=""")', name: MARKERS[n] + " string.quoted.triple.kotlin", patterns: n === 1 ? [{ include: "#dollar-escape" }] : [] },
-        ],
-      })),
-    },
-    "html-triple-string": embedded(r`(\$*""")`, { 1: { name: RAW_START } }, true, "meta.embedded.block.html", "text.html.basic"),
-    "html-double-string": {
-      comment: "A double-quoted literal that opens with a tag, under an HTML marker: HTML.",
-      ...embedded(r`(\$*")` + DQ_TAG_AHEAD, { 1: { name: DQ_START } }, false, "meta.embedded.block.html", "text.html.basic"),
-    },
-    "marked-double-string": {
-      comment: "The double-quoted literal the marker ends at, the one that ends the line or is joined to more: HTML, however it opens (`@Language(\"HTML\") val p = \"Hello <b>\" + rest`).",
-      ...embedded(r`(\$*")(?=(?:[^"\\\n]|\\.)*"[ \t]*(?:;[ \t]*|\+.*)?$)`, { 1: { name: DQ_START } }, false, "meta.embedded.block.html", "text.html.basic"),
-    },
-    "plain-double-string": {
-      comment:
-        "Any other double-quoted literal under an HTML marker, such as a parameter default: a string, nothing more. Listed after html-double-string, which wins at the same quote.",
-      begin: r`(\$*")`,
-      beginCaptures: { 1: { name: "punctuation.definition.string.begin.kotlin" } },
-      end: '(")',
-      endCaptures: { 1: { name: "punctuation.definition.string.end.kotlin" } },
-      name: "string.quoted.double.kotlin",
-      patterns: [{ include: "#kotlin-escapes" }],
     },
     "kotlin-escapes": {
       patterns: [
@@ -443,76 +332,6 @@ export function kotlinInjectionGrammar(catalog) {
         },
       ],
     },
-    "html-call": {
-      comment: "patchElements(\"\"\"<div>...</div>\"\"\") and friends: HTML inside the string.",
-      patterns: [true, false].map((raw) =>
-        embedded(
-          RECV + r`\b(` + html.join("|") + r`)(\s*\(\s*(?:(?:` + htmlNamed + r`)\s*=\s*)?\$*)` + (raw ? '(""")' : '(")'),
-          { 2: FN, 4: { name: raw ? RAW_START : DQ_START } },
-          raw,
-          "meta.embedded.block.html",
-          "text.html.basic",
-        ),
-      ),
-    },
-    "interpolate-call": {
-      comment:
-        "interpolate(\"Hello <b>...\", ...): core's format is HTML however it opens, first or after the prefixes the aliased bundle passes (`interpolate(listOf(\"data-star-\"), \"...\")`), or by name.",
-      patterns: [true, false].map((raw) =>
-        embedded(
-          RECV +
-            r`\b(interpolate)(\s*\(\s*)((?:(?:prefixes\s*=\s*)?listOf\s*\([^()\n]*\)\s*,\s*)?)((?:format\s*=\s*)?\$*)` +
-            (raw ? '(""")' : '(")'),
-          { 2: FN, 4: { patterns: [{ include: "source.kotlin" }] }, 6: { name: raw ? RAW_START : DQ_START } },
-          raw,
-          "meta.embedded.block.html",
-          "text.html.basic",
-        ),
-      ),
-    },
-    "interpolate-call-next-line": {
-      comment: "interpolate(\n    \"Hello <b>...\",\n): the format on a line of its own, as ktlint wraps a long call. The region ends after it, or at the closing parenthesis.",
-      begin: RECV + r`\b(interpolate)(\s*\()[ \t]*$`,
-      beginCaptures: { 2: FN },
-      end: r`(?<=")|(?=\))`,
-      patterns: [
-        ...[true, false].map((raw) =>
-          embedded(r`^\s*((?:format\s*=\s*)?\$*)` + (raw ? '(""")' : '(")'), { 2: { name: raw ? RAW_START : DQ_START } }, raw, "meta.embedded.block.html", "text.html.basic"),
-        ),
-        { include: "source.kotlin" },
-      ],
-    },
-    "interpolate-block": {
-      comment:
-        "interpolate { \"Hello <b>${+name}</b>\" }: the literal that opens the block on its line, after prefixes and by the qualified name too, is markup however it opens where it writes a tag or marks a value, as the analysis reads the block. A literal further into a block is HTML when it opens with a tag, as anywhere: a rule reads one line.",
-      patterns: [
-        embedded(
-          r`(\$*""")(?=(?:(?!""")[^\n])*?(?:<[A-Za-z/!]|\$\{\s*\+))(?<=\{[ \t]{0,8}\${0,4}""")(?<=` + AFTER_INTERPOLATE + r`\${0,4}""")`,
-          { 1: { name: RAW_START } },
-          true,
-          "meta.embedded.block.html",
-          "text.html.basic",
-        ),
-        embedded(
-          r`(\$*")(?=(?:[^"\\\n]|\\.)*(?:<[A-Za-z/!]|\$\{\s*\+))(?<=\{[ \t]{0,8}\${0,4}")(?<=` + AFTER_INTERPOLATE + r`\${0,4}")`,
-          { 1: { name: DQ_START } },
-          false,
-          "meta.embedded.block.html",
-          "text.html.basic",
-        ),
-      ],
-    },
-    "trusted-call": {
-      comment: "Trusted(\"bold <b>text</b>\"): core's markup, HTML however it opens.",
-      patterns: htmlLiterals("", (quote) => TRUSTED_TAG + r`(?<=[(=][ \t]{0,4}\${0,4}` + quote + r`)(?<=` + AFTER_TRUSTED + r`\${0,4}` + quote + ")"),
-    },
-    "trusted-call-next-line": {
-      comment:
-        "Trusted(\n    \"bold <b>text</b>\",\n): the argument on a line of its own. The region opens at the end of the line, after Kotlin's grammar has read `Trusted(`, and ends after the argument or at the closing parenthesis.",
-      begin: r`(?<=` + TRUSTED + r`[ \t]{0,4}\()(?<!(?:class|fun)[ \t]{1,4}Trusted[ \t]{0,4}\()(?=[ \t]*$)`,
-      end: r`(?<=")|(?=\))`,
-      patterns: [...htmlLiterals(r`^\s*(?:html\s*=\s*)?`, () => TRUSTED_TAG), { include: "source.kotlin" }],
-    },
     "script-call": {
       comment: "executeScript(\"\"\"...\"\"\"): JavaScript inside the string.",
       patterns: [true, false].map((raw) =>
@@ -531,19 +350,11 @@ export function kotlinInjectionGrammar(catalog) {
     $schema: "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
     comment: "Generated by scripts/kotlinGrammar.mjs (npm run generate) from catalog/datastar-1.0.5.json. Do not edit by hand.",
     scopeName: "streamlord.kotlin.injection",
-    injectionSelector: `L:source.kotlin -comment -string -meta.dsl-file.streamlord -${STRING} -${MARKER}`,
+    injectionSelector: `L:source.kotlin -comment -string -meta.dsl-file.streamlord -${STRING}`,
     patterns: [
       "dsl-file",
       "attributes-index",
-      "html-call",
-      "interpolate-call",
-      "interpolate-call-next-line",
-      "interpolate-block",
-      "trusted-call",
-      "trusted-call-next-line",
       "script-call",
-      "html-string",
-      "html-string-next-line",
     ].map((k) => ({ include: "#" + k })),
     repository,
   };
@@ -555,7 +366,7 @@ export function kotlinDslInjectionGrammar() {
     comment:
       "Generated by scripts/kotlinGrammar.mjs (npm run generate). Inside a file that imports the DSL (meta.dsl-file.streamlord, opened by streamlord.kotlin.injection): its calls, and everything else that grammar colours, from that grammar's own rules.",
     scopeName: "streamlord.kotlin.dsl.injection",
-    injectionSelector: `L:meta.dsl-file.streamlord -comment -string -${STRING} -${MARKER}`,
+    injectionSelector: `L:meta.dsl-file.streamlord -comment -string -${STRING}`,
     patterns: [
       "expression-call-every-arg",
       "expression-option",
@@ -567,15 +378,7 @@ export function kotlinDslInjectionGrammar() {
       "expression-call-next-line",
       "expression-call-named",
       "attributes-index",
-      "html-call",
-      "interpolate-call",
-      "interpolate-call-next-line",
-      "interpolate-block",
-      "trusted-call",
-      "trusted-call-next-line",
       "script-call",
-      "html-string",
-      "html-string-next-line",
     ].map((k) => ({ include: "streamlord.kotlin.injection#" + k })),
   };
 }

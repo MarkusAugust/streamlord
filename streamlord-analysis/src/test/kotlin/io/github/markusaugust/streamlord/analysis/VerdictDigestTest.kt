@@ -115,7 +115,6 @@ class VerdictDigestTest {
     }
 
     private fun cases() {
-        for (cell in ValueMatrix(analyzer).cells()) add("value-matrix.json: ${cell.name}", issues(cell.analyse(cell.source)))
         for (case in sharedCases("fixes.json")) {
             val source = case.string("source")!!
             val found =

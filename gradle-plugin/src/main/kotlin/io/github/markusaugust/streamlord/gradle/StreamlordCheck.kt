@@ -81,10 +81,6 @@ public abstract class StreamlordCheck
         @get:CompileClasspath
         public abstract val classPath: ConfigurableFileCollection
 
-        /** Whether each value written into HTML without its mark fails the build too. */
-        @get:Input
-        public abstract val strict: Property<Boolean>
-
         /** The prefix of Datastar's attributes. */
         @get:Input
         public abstract val prefix: Property<String>
@@ -123,7 +119,6 @@ public abstract class StreamlordCheck
                     for (file in leftOut(written + generated)) addAll(listOf("--exclude", file.path))
                     for (entry in classPath.files) addAll(listOf("--classpath", entry.path))
                     addAll(listOf("--prefix", prefix.get(), "--report", found.path))
-                    if (strict.get()) add("--strict")
                 }.joinToString("\n"),
             )
             val java = launcher.get()

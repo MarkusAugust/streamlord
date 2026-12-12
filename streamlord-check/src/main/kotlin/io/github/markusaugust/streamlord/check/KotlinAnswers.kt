@@ -26,7 +26,7 @@ import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import java.io.File
 import java.nio.file.Path
 
-private const val CORE = "io/github/markusaugust/streamlord/core/domain/Trusted"
+private const val CORE = "io/github/markusaugust/streamlord/core/domain/ElementPatchMode"
 private const val HTML = "io/github/markusaugust/streamlord/html/JsLiteral"
 
 /** [sources] as Kotlin is given them: whole folders, or file by file where some are [excluded]. */
@@ -97,12 +97,11 @@ internal class KotlinAnswers(
         }
     }
 
-    /** Which of Streamlord's modules the code can use, by a public class each has had since 0.10.0, and core's `Html`, which came in 0.16.0. */
+    /** Which of Streamlord's modules the code can use, by a public class each has had since 0.10.0. */
     private val modules: Modules by lazy {
         Modules.known(
             core = sees(CORE),
             htmlDsl = sees(HTML),
-            coreHtml = sees("io/github/markusaugust/streamlord/core/domain/Html"),
         )
     }
 

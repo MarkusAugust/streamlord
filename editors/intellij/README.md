@@ -8,23 +8,17 @@
 <!-- description -->
 Datastar 1.0.5 as a language in IntelliJ IDEA (Community and Ultimate), 2026.1 and newer. Half of
 the [Streamlord](https://github.com/MarkusAugust/streamlord) toolchain, and the half that needs no
-part of the other: it reads your HTML and template files whatever answers them, and your Kotlin
-strings alongside the Streamlord SDK.
+part of the other: it reads your HTML and template files whatever answers them, and the Datastar
+expressions of your kotlinx.html DSL alongside the Streamlord SDK.
 
-**Inspections** in Kotlin strings, whether passed to a Streamlord call or free-standing (a
-function that returns HTML, a `val` holding a fragment), and in HTML and template files:
+**Inspections** in the Datastar expressions of the DSL (`dataOnClick("...")`,
+`attributes["data-text"] = "..."`) and in HTML and template files:
 
 - Kotlin interpolation of signals: `"$count++"` becomes `"++"` at runtime. An error with the fix
-  spelled out. In HTML strings, `$name` inside a `data-*` expression is a warning, a weak warning
-  when `name` is a number or a boolean, which is safe written in.
-- A Kotlin value in an HTML string, judged by its Kotlin type and where it lands, as `interpolate`
-  judges it at run time: in text or a quoted attribute, where escaping saves it, a weak warning (a
-  warning for a `String`) with a fix that marks the values with `+` in `interpolate { }`; at the start
-  of a URL, in `style`, a `data-*` expression, a script or an event handler, a warning, since
-  escaping cannot help there. Constants, literals, numbers and booleans where they are safe, Kotlin enum
-  entries and markup built in the template say nothing. A call to `interpolate` is judged too: a
-  miscounted `%s` and a value it will refuse are errors, a Kotlin template in its format a warning
-  with a fix that makes it a `%s` placeholder.
+  spelled out.
+- A Kotlin value written into a Datastar expression, judged by its Kotlin type: a `String`, a call,
+  an index or a `var` is a warning, since a `'` in text from outside ends the string and the rest
+  runs. Constants, literals, numbers, booleans and the `name` of an enum value say nothing.
 - Datastar expression syntax, checked with a real JavaScript parser, with the error at the right
   column.
 - A comma at the top of an expression that a helper of the DSL writes as one value, which makes it
@@ -34,8 +28,8 @@ function that returns HTML, a `val` holding a fragment), and in HTML and templat
   is an error; one that is no base64 value, which a browser ignores in the policy, a warning; one
   a template fills in says nothing. `dataNonce` of such a literal, which throws as the page
   renders, is an error either way.
-- Markup in `patchElements(...)`: unclosed or stray tags, text outside elements, a missing `id`
-  on a top-level element when no selector is given, a mode that needs a selector.
+- A patch core refuses as it runs: a mode that needs a selector given none, and a literal handed
+  to `patchElements(...)` that it throws on.
 - `data-*` attributes: unknown names with "did you mean", unknown modifiers, wrong modifier
   arguments (`__debounce` without a duration, `__threshold.abc`), missing or unexpected keys,
   and a `data-indicator` on an element that sends no request.
@@ -64,22 +58,18 @@ function that returns HTML, a `val` holding a fragment), and in HTML and templat
   whose value is sure to be no function, and a `;` inside brackets in a value that is read, where
   the client splits it and loses the value.
 
-A string counts as HTML when it opens with a tag, a comment or a doctype, or when IntelliJ injects
-HTML into it: for `@Language("HTML")` on what it is or is given to, in this file or another, or for a
-`// language=HTML` comment. Multi-dollar literals (`$$"""..."""`,
-Kotlin 2.2+) are read as Kotlin reads them: a single `$` is text, so `$count` there is a signal.
-A call the Kotlin plugin resolves to something other than Streamlord is left alone.
+Multi-dollar literals (`$$"""..."""`, Kotlin 2.2+) are read as Kotlin reads them: a single `$` is
+text, so `$count` there is a signal. A call the Kotlin plugin resolves to something other than
+Streamlord is left alone.
 
 **Quick fixes** on Alt+Enter: `$count` becomes `increment("count")`, `signal("count")`,
 `toggle("open")`, a `$$` literal or an escaped `${'$'}count`; `__debunce` becomes `__debounce`,
 `__debounce_150ms` becomes `__debounce.150ms` and `__prevent.stop` becomes `__prevent__stop`;
-`@Post` becomes `@post`; `data-signal` becomes `data-signals`; a missing duration, `id` or
-`selector` is added; an HTML string with Kotlin values in it gets its values marked with `+` in `interpolate { }`,
-which is also a context action anywhere in a string that can take it. Every message links to its
-entry on Streamlord's page of editor messages.
+`@Post` becomes `@post`; `data-signal` becomes `data-signals`; a missing duration or
+`selector` is added. Every message links to its entry on Streamlord's page of editor messages.
 
 **Completion**: `$` offers every signal name declared anywhere in the project (Kotlin DSL calls,
-`@Serializable` classes, HTML strings and templates), this file's first; `@` offers actions;
+`@Serializable` classes and templates), this file's first; `@` offers actions;
 `data-` offers attributes; `__` offers modifiers and their values; `#` and `.` in any `selector`
 argument offer the ids and classes declared in the project; in the options object of a backend
 action, `@get('/x', {|})`, the options not yet written; after `data-on:`, Datastar's own events
@@ -111,14 +101,14 @@ with the call around the string. In Kotlin the help starts once the DSL call's p
 closed, as the IDE closes it for you.
 
 **Documentation** on hover (F1 on macOS, Ctrl+Q elsewhere) for every attribute, modifier, action
-and option of a backend action, in HTML files, templates and HTML strings in Kotlin alike, and for
+and option of a backend action, in HTML files and templates alike, and for
 the DSL functions where the Kotlin plugin has no KDoc to show.
 
-**Spelling**: in a Datastar expression, in HTML and in the DSL calls and HTML strings of Kotlin,
+**Spelling**: in a Datastar expression, in HTML and in the DSL calls of Kotlin,
 only the strings are checked, so a signal such as `$usrnm` is no typo and `'Sav'` still is. A
 template file IntelliJ reads as plain text is still spelled whole.
 
-**Highlighting** of Datastar expressions inside DSL strings and HTML strings, and of `data-*`
+**Highlighting** of Datastar expressions inside DSL strings, and of `data-*`
 attributes in HTML: prefix, plugin, key, modifiers and modifier arguments each get their own
 colour, and the attribute value is coloured as a Datastar expression. The plugin brings no colours
 of its own: each token takes the colour your theme gives a standard one. A signal has that of a
@@ -129,10 +119,6 @@ of IntelliJ's own schemes, classic Default, Darcula and the New UI's Light, Dark
 colours each of them; a name, a call and an operator stay as plain as they are in JavaScript.
 Settings | Editor | Color Scheme | Streamlord lets you give any of them a colour of your own.
 
-**HTML injection** into Kotlin strings that open with a tag but carry no `@Language("HTML")`, so
-tags complete and close as in an HTML file. Streamlord's own parameters carry the annotation
-already.
-
 **No namespace warning** on a key: IntelliJ reads the colon in `data-on:click` as an XML
 namespace and warns that `data-on` is not bound. In an HTML file that warning is gone for every
 Datastar attribute, and for `data-star-on:click` when the Attribute prefix in Settings | Tools |
@@ -140,9 +126,8 @@ Streamlord is `data-star-`. A name such as `foo:bar` is still reported, and so i
 in XHTML, where a parser that reads the page as XML (a browser given it as XML, or JSF Facelets)
 stops at it.
 
-**Live templates** for Ktor and Spring routes and the DSL calls in Kotlin, for a function that
-returns HTML as a `$$"""..."""` string (`htmlFunction`), and for every `data-*` attribute in
-HTML (`data-on` Tab).
+**Live templates** for Ktor and Spring routes and the DSL calls in Kotlin, and for every `data-*`
+attribute in HTML (`data-on` Tab).
 
 **Template languages**: the HTML side runs wherever IntelliJ shows an HTML tree: `.html`
 (Thymeleaf), and with their plugins FreeMarker, Velocity, JTE, Mustache, Pebble and the rest.
@@ -256,7 +241,6 @@ Settings | Tools | Streamlord:
 | Setting | Default | Meaning |
 |---|---|---|
 | Attribute prefix | `data-` | `data-star-` when you load the aliased bundle. |
-| Inject HTML into Kotlin strings | on | Strings that open with a tag, without `@Language("HTML")`. |
 | Leave attribute names to the Datastar plugin | on | No double listing of attribute names and DOM events in HTML files when the official plugin is installed. |
 | Default base URL | `http://localhost:8080/` | `{{baseUrl}}` unless `.streamlord/env.json` sets `baseUrl`. |
 | Saved requests file | `.streamlord/inspector.json` | Project-relative, written with `/`, and not `.streamlord/env.json`. A path that is refused says why in the field and in the panel, which then shows the default file. A file elsewhere gets no JSON schema. |

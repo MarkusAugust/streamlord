@@ -19,7 +19,7 @@ include(
     "demo",
     "docs-samples",
     "build-plugin-tests",
-    "rewrite-probes",
+    "compiled-cases",
     "streamlord-core",
     "streamlord-analysis",
     "streamlord-semantics",

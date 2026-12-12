@@ -3,7 +3,6 @@ package io.github.markusaugust.streamlord.core.domain
 import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.client.CODE_TEXT
 import io.github.markusaugust.streamlord.core.client.RAW_TEXT
-import io.github.markusaugust.streamlord.core.client.SCRIPTING_RAW_TEXT
 import io.github.markusaugust.streamlord.core.client.asciiLowercase
 import io.github.markusaugust.streamlord.core.client.commentClose
 import io.github.markusaugust.streamlord.core.client.isHtmlSpace
@@ -62,13 +61,6 @@ public interface MarkupVisitor {
         end: Int,
     ): Unit = Unit
 
-    /** Text between the tags, by [walkMarkup] and the walks that follow the element stack, and where it stands. */
-    public fun text(
-        start: Int,
-        end: Int,
-        place: TextPlace,
-    ): Unit = Unit
-
     /** The body of a `<script>` or `<style>`, which is code to the browser rather than text. */
     public fun code(
         start: Int,
@@ -104,7 +96,7 @@ public fun walkMarkup(
     visitor: MarkupVisitor,
     templates: Boolean = false,
 ) {
-    scanMarkupTracked(html, visitor, NS_HTML, scripting = false, htmlStaysOpen = true, templates = templates)
+    scanMarkupTracked(html, visitor, NS_HTML, templates)
 }
 
 /** [walkMarkup] of a patch the client parses inside an element of the [context] namespace, as it does an svg or mathml one. */
@@ -113,29 +105,8 @@ internal fun walkMarkup(
     visitor: MarkupVisitor,
     context: Int,
 ) {
-    scanMarkupTracked(html, visitor, context, scripting = false, htmlStaysOpen = true)
+    scanMarkupTracked(html, visitor, context)
 }
-
-/** Where a run of text stands among the elements open around it, as a walk that follows the element stack reports it. */
-@InternalStreamlordApi
-public class TextPlace(
-    /** How many elements are open around it. */
-    public val depth: Int,
-    /**
-     * The namespace of the open element it is inserted into: 0 for HTML, an integration point's
-     * included, 1 for svg and 2 for MathML, and -1 where none of the markup's own is open and it goes
-     * into the element the walk starts inside.
-     */
-    public val namespace: Int,
-    /** Whether that element is an svg or math one whose content is HTML, such as a `foreignObject`. */
-    public val integrationPoint: Boolean,
-    /** That element's name, lowercased, or null where none is open. */
-    public val parent: String?,
-    /** Whether the browser's form pointer is set there: a `form` started before it and not yet ended, even one its parent closed. */
-    public val formOpen: Boolean,
-    /** Whether a `p` is open there in button scope, which a `<div>`, a `<p>` or an `<li>` written there closes. */
-    public val paragraphInScope: Boolean,
-)
 
 /** The characters that end a tag name, and so an end tag's name as well. */
 private fun Char?.endsName(): Boolean = this == null || this.endsName()
@@ -156,15 +127,10 @@ private fun Char?.isAsciiLetter(): Boolean = this != null && (this in 'a'..'z' |
  * `textarea` and the like hold elements rather than text. With [cdata] as well, a `<![CDATA[`
  * there is a section of text that only `]]>` ends, where HTML, and an integration point such as
  * an svg's `title`, reads a bogus comment the first `>` ends. Markup can switch between them, so a
- * caller that has to be right walks it each way and takes the strictest answer. With [scripting],
- * a `noscript` is text, as a page the browser loads reads it, rather than markup, as the client
- * reads a patch. With [tracked], it follows the element stack instead (see scanMarkupTracked),
- * starting inside an element of the [context] namespace, and, without [htmlStaysOpen], letting no
- * HTML element opened straight from that context stay open, and with [templates] as well, it skips
- * the syntax of a template language as [walkMarkup] does. With [insideMarkup], the context is an
- * element of the markup around this one, as it is for a value written into an svg: a tag that
- * returns to HTML closes it, where a patch's own context element stays. With [closesAll], the
- * markup may leave no element open.
+ * caller that has to be right walks it each way and takes the strictest answer. With [tracked], it
+ * follows the element stack instead (see scanMarkupTracked), starting inside an element of the
+ * [context] namespace, and with [templates] as well, it skips the syntax of a template language as
+ * [walkMarkup] does. A `noscript` is markup, as the client reads a patch.
  *
  * @return Whether the markup ends in the data state, with no tag, attribute value, comment, CDATA
  *   section or raw-text body left open, and so whether markup written after it is read as written.
@@ -176,22 +142,11 @@ internal fun scanMarkup(
     foreign: Boolean = false,
     cdata: Boolean = false,
     tracked: Boolean = false,
-    scripting: Boolean = false,
     context: Int = NS_HTML,
-    htmlStaysOpen: Boolean = true,
     templates: Boolean = false,
-    insideMarkup: Boolean = false,
-    closesAll: Boolean = false,
 ): Boolean {
-    if (tracked) return scanMarkupTracked(html, visitor, context, scripting, htmlStaysOpen, templates, insideMarkup, closesAll)
-    val rawText =
-        if (foreign) {
-            CODE_TEXT
-        } else if (scripting) {
-            SCRIPTING_RAW_TEXT
-        } else {
-            RAW_TEXT
-        }
+    if (tracked) return scanMarkupTracked(html, visitor, context, templates)
+    val rawText = if (foreign) CODE_TEXT else RAW_TEXT
     var i = 0
     val n = html.length
     while (i < n) {
@@ -365,31 +320,19 @@ internal val EXITS_FOREIGN =
  * Of the tree builder's implied end tags it knows those by which a `<p>` closes the `<p>` before it,
  * a `<div>` closes an open `<p>` and an `<li>` the `<li>` before it, but not the table modes'. Inside
  * an svg or a math that matters, since once the HTML element opened from the context is closed, the
- * tags after it are svg or math again. So it is walked both ways: with [htmlStaysOpen], every HTML element stays
- * open to its end tag, and without, none opened straight from a foreign [context] does, which is
- * where the browser's stack is when every such element has been closed by the next.
+ * tags after it are svg or math again. Every HTML element stays open to its end tag.
  *
  * @return Whether the markup ends in the data state, leaves open no element that changes how the
  *   markup after it is read (one of another namespace than [context], an integration point, a
  *   `template` or a `select`), and has no end tag for an element it did not open, which would close
- *   one of the markup around it. Without [htmlStaysOpen], an end tag for an HTML element it never
- *   kept open does not count as such, since the walk with it judges that. With [insideMarkup], a
- *   tag that returns a foreign [context] to HTML, such as `<em>` or `</p>`, with none of the
- *   markup's own svg or math open, closes the context and so the markup around it as well. With
- *   [closesAll], it also leaves no element open at all, as markup written into other markup has to:
- *   the end tags around it do not all reach what it leaves open.
+ *   one of the markup around it.
  */
 private fun scanMarkupTracked(
     html: String,
     visitor: MarkupVisitor,
     context: Int,
-    scripting: Boolean,
-    htmlStaysOpen: Boolean,
     templates: Boolean = false,
-    insideMarkup: Boolean = false,
-    closesAll: Boolean = false,
 ): Boolean {
-    val rawText = if (scripting) SCRIPTING_RAW_TEXT else RAW_TEXT
     val stackNs = ArrayList<Int>()
     val stackName = ArrayList<String>()
     val stackHtmlContent = ArrayList<Boolean>() // Whether this element's children are HTML (an integration point).
@@ -397,14 +340,7 @@ private fun scanMarkupTracked(
     val open = HashMap<String, Int>()
     // How many special elements are open, so an end tag for none open knows whether one would stop it.
     var specialOpen = 0
-    // The browser's form pointer: a form started and not yet ended, though its parent may have closed it.
-    var formPointer = false
-
-    // How many `html`, `head` and `body` start tags are open: the tree builder drops them, but the text after one is inside it.
-    var documentOpen = 0
     var stray = false
-    // Whether a tag closed the foreign [context] itself, as it does when the markup is a value inside an svg or math.
-    var leftContext = false
     // An svg or math `script` or `style` holds elements, but the text in it is still a program,
     // so all of it, from the first one opened to the last one closed, is reported as code.
     var foreignCode = 0
@@ -470,7 +406,6 @@ private fun scanMarkupTracked(
     // none of the markup's own open, the browser closes the context's.
     fun exitForeign(at: Int) {
         while (stackNs.isNotEmpty() && stackNs.last() != NS_HTML && !stackHtmlContent.last()) pop(at)
-        if (insideMarkup && context != NS_HTML && stackNs.isEmpty()) leftContext = true
     }
 
     // The end tags the tree builder implies before it inserts the HTML element [name]: a `p` in
@@ -534,37 +469,7 @@ private fun scanMarkupTracked(
         return NOT_OPEN
     }
 
-    // Whether a `p` is open in button scope, as closeImplied looks for one.
-    fun paragraphInScope(): Boolean {
-        for (k in stackName.indices.reversed()) {
-            if (stackNs[k] == NS_HTML && stackName[k] == "p") return true
-            if (boundsScope(k)) return false
-        }
-        return false
-    }
-
     val n = html.length
-
-    // Where the text since the last tag, comment or raw-text body began.
-    var textStart = 0
-
-    fun text(to: Int) {
-        if (to > textStart) {
-            val top = stackName.lastIndex
-            visitor.text(
-                textStart,
-                to,
-                TextPlace(
-                    depth = top + 1 + documentOpen,
-                    namespace = if (top < 0) -1 else insertionNs(),
-                    integrationPoint = top >= 0 && stackNs[top] != NS_HTML && stackHtmlContent[top],
-                    parent = stackName.lastOrNull(),
-                    formOpen = formPointer,
-                    paragraphInScope = paragraphInScope(),
-                ),
-            )
-        }
-    }
 
     fun walk(): Boolean {
         var i = 0
@@ -577,62 +482,47 @@ private fun scanMarkupTracked(
                     i = lt + 1
                     continue
                 }
-                text(lt)
                 visitor.declaration(lt, end)
                 i = end
-                textStart = i
                 continue
             }
             val foreignNow = insertionNs() != NS_HTML
             if (html.startsWith("<!--", lt)) {
                 val close = commentClose(html, lt)
-                text(lt)
                 visitor.declaration(lt, if (close < 0) n else close)
                 skipCode(lt, if (close < 0) n else close)
                 if (close < 0) return false
                 i = close
-                textStart = i
                 continue
             }
             val templateTag = if (templates) templateTagAt(html, lt) else null
             if (templateTag != null) {
                 val (opener, closer) = templateTag
                 val close = html.indexOf(closer, lt + opener.length)
-                text(lt)
                 visitor.declaration(lt, if (close < 0) n else close + closer.length)
                 if (close < 0) return false
                 i = close + closer.length
-                textStart = i
                 continue
             }
             if (foreignNow && html.startsWith("<![CDATA[", lt)) {
                 val close = html.indexOf("]]>", lt + 9)
-                text(lt)
                 visitor.declaration(lt, if (close < 0) n else close + 3)
                 if (close < 0) return false
                 i = close + 3
-                textStart = i
                 continue
             }
-            val first =
-                html.getOrNull(lt + 1) ?: run {
-                    text(n)
-                    return false
-                }
+            val first = html.getOrNull(lt + 1) ?: return false
             if (first == '!' || first == '?' ||
                 (first == '/' && !html.getOrNull(lt + 2).isAsciiLetter() && html.getOrNull(lt + 2) != '>')
             ) {
                 val close = html.indexOf('>', lt + 2)
-                text(lt)
                 visitor.declaration(lt, if (close < 0) n else close + 1)
                 skipCode(lt, if (close < 0) n else close + 1)
                 if (close < 0) return false
                 i = close + 1
-                textStart = i
                 continue
             }
             if (first == '/' && html.getOrNull(lt + 2).isAsciiLetter()) {
-                text(lt)
                 val end = scanTag(html, lt + 2, Discard, templates)
                 visitor.tag(lt, if (end < 0) n else end)
                 val name = tagName(html, lt + 2)
@@ -640,16 +530,13 @@ private fun scanMarkupTracked(
                 if (end < 0) return false
                 // A `</p>` or `</br>` in foreign content closes the foreign elements, as an exiting tag does.
                 if (foreignNow && (name == "p" || name == "br")) exitForeign(lt)
-                if (name in IGNORED_IN_BODY && documentOpen > 0) documentOpen--
-                if (name == "form") formPointer = false
                 val at = if (name == "br") -1 else endTagTarget(name)
                 if (at >= 0) {
                     popTo(at, lt)
-                } else if (at == NOT_OPEN && htmlStaysOpen) {
+                } else if (at == NOT_OPEN) {
                     stray = true
                 }
                 i = end
-                textStart = i
                 continue
             }
             if (!first.isAsciiLetter()) {
@@ -657,7 +544,6 @@ private fun scanMarkupTracked(
                 continue
             }
 
-            text(lt)
             val name = tagName(html, lt + 1)
             val snoop = EncodingSnoop(html, visitor, name)
             val end = scanTag(html, lt + 1, snoop, templates)
@@ -669,7 +555,6 @@ private fun scanMarkupTracked(
             // A `/` that ends an unquoted value is part of the value, not a self-closing mark.
             val selfClosing = end >= 2 && html[end - 2] == '/' && snoop.unquotedEnd != end - 1
             i = end
-            textStart = i
 
             // In foreign content, an HTML tag such as <p> or <img> closes the foreign elements first.
             val exits = foreignNow && (name in EXITS_FOREIGN || snoop.fontExits)
@@ -681,14 +566,11 @@ private fun scanMarkupTracked(
             val svgInAnnotation =
                 !exits && name == "svg" && stackNs.isNotEmpty() && stackNs.last() == NS_MATH && stackName.last() == "annotation-xml"
             val html5 = exits || svgInAnnotation || (insertionNs() == NS_HTML && !mathInText)
-            val raw = if (html5) rawText.firstOrNull { it == name } else null
+            val raw = if (html5) RAW_TEXT.firstOrNull { it == name } else null
             visitor.startTag(name, lt, end, selfClosing, raw != null)
 
             if (html5) {
-                if (name in IGNORED_IN_BODY) {
-                    documentOpen++
-                    continue
-                }
+                if (name in IGNORED_IN_BODY) continue
                 if (name in TABLE_PARTS && context != NS_HTML && (open["table"] ?: 0) == 0 && (open["template"] ?: 0) == 0) continue
                 if (name != "svg" && name != "math") closeImplied(name, lt)
                 // HTML raw-text and code elements swallow their body to their own close tag.
@@ -700,14 +582,10 @@ private fun scanMarkupTracked(
                     // Open until the end tag the body ends at, which closes it.
                     push(NS_HTML, raw, false, i)
                     i = close
-                    textStart = i
                     continue
                 }
                 // HTML ignores a self-closing mark on its own elements; only an svg or a math takes one.
                 if (name in VOID || (selfClosing && (name == "svg" || name == "math"))) continue
-                // In a template the browser leaves the form pointer alone.
-                if (name == "form" && (open["template"] ?: 0) == 0) formPointer = true
-                if (!htmlStaysOpen && stackNs.isEmpty() && context != NS_HTML && name != "svg" && name != "math") continue
                 val ns =
                     if (name == "svg") {
                         NS_SVG
@@ -729,14 +607,12 @@ private fun scanMarkupTracked(
                 push(ns, name, integration, i)
             }
         }
-        text(n)
         return true
     }
 
     val ended = walk()
     if (foreignCode > 0) visitor.code(foreignCodeStart, n)
-    if (closesAll && stackName.isNotEmpty()) return false
-    return ended && !stray && !leftContext && foreignCode == 0 &&
+    return ended && !stray && foreignCode == 0 &&
         stackName.indices.all { stackNs[it] == context && !stackHtmlContent[it] && stackName[it] !in CHANGES_MODE }
 }
 

@@ -178,7 +178,12 @@ tasks.withType<Test>().configureEach {
 // KotlinParserFasitTest reads every Kotlin file of the repository, so it runs on its own: a change to any of them runs
 // it again, and the module's other tests stay up to date. `-PfasitExtra=<dirs>` reads more beside them, and
 // `-PrecordFasit=true` takes out of fasit-known.txt what is gone (`all` writes what is found).
-tasks.named<Test>("test") { filter { excludeTestsMatching("*KotlinParserFasitTest") } }
+tasks.named<Test>("test") {
+    filter {
+        excludeTestsMatching("*KotlinParserFasitTest")
+        excludeTestsMatching("*SuppressionFasitTest")
+    }
+}
 
 val fasitTest = tasks.register<Test>("fasitTest") {
     description = "Holds the analysis's reading of Kotlin's structure to Kotlin's own parser."
@@ -186,7 +191,10 @@ val fasitTest = tasks.register<Test>("fasitTest") {
     val test = tasks.test.get()
     testClassesDirs = test.testClassesDirs
     classpath = test.classpath
-    filter { includeTestsMatching("*KotlinParserFasitTest") }
+    filter {
+        includeTestsMatching("*KotlinParserFasitTest")
+        includeTestsMatching("*SuppressionFasitTest")
+    }
     val root = rootProject.layout.projectDirectory
     inputs
         .files(root.asFileTree.matching { include("**/*.kt").exclude("**/build/**", "**/node_modules/**", ".claude/**", "**/.gradle/**", "**/.idea/**", "**/out/**") })

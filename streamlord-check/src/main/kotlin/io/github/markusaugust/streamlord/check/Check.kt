@@ -58,7 +58,7 @@ private fun check(arguments: Arguments): Int {
         val file = folders.file(issue.path)
         return issue.copy(path = (file.relativeToOrNull(here) ?: file).invariantSeparatorsPath).format()
     }
-    val failing = found.failures(arguments.strict)
+    val failing = found.failures()
     if (failing.isNotEmpty()) {
         println(if (failing.size == 1) "1 finding" else "${failing.size} findings")
         failing.forEach { println(shown(it)) }

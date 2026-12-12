@@ -10,7 +10,6 @@ internal const val USAGE: String = """
 --classpath <path>    what the code is compiled against, each jar and folder by its name
 --resolve <folder>    a folder of Java or generated code the checked code uses, not checked itself; may be given more than once
 --exclude <file>      a file in these folders that the build leaves out; may be given more than once
---strict              fail on each value written into HTML without its mark too
 --prefix <prefix>     the prefix of Datastar's attributes, where it is not data-
 --report <file>       where to write every finding, those that fail nothing among them
 @<file>               the arguments, one to a line"""
@@ -31,7 +30,6 @@ internal class Arguments(
     /** By the path each is read at, and not by what a link leads to: that may be a file to check. */
     val excluded: Set<File>,
     val classPath: List<File>,
-    val strict: Boolean,
     val prefix: String,
     val report: File?,
 ) {
@@ -45,14 +43,9 @@ internal class Arguments(
             val arguments = given.flatMap { if (it.startsWith("@")) File(it.drop(1)).readLines() else listOf(it) }
             val values = HashMap<String, MutableList<String>>()
             val checked = ArrayList<Pair<String, Told?>>()
-            var strict = false
             val rest = arguments.iterator()
             while (rest.hasNext()) {
                 val option = rest.next()
-                if (option == "--strict") {
-                    strict = true
-                    continue
-                }
                 if (option !in VALUED && option !in CHECKED) throw UsageException("$option is no option", options = true)
                 val value = if (rest.hasNext()) rest.next() else ""
                 if (value.isEmpty() || value.startsWith("--")) throw UsageException("$option is given nothing", options = true)
@@ -70,7 +63,6 @@ internal class Arguments(
                 resolved,
                 values["--exclude"].orEmpty().mapTo(HashSet()) { File(it).absoluteFile.normalize() },
                 classPath(values["--classpath"].orEmpty()),
-                strict,
                 prefix,
                 values["--report"]?.last()?.let(::File),
             )

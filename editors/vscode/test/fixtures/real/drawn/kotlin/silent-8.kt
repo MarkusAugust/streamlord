@@ -1,6 +1,8 @@
-import io.github.markusaugust.streamlord.core.domain.interpolate
-import io.github.markusaugust.streamlord.html.*
-fun f(q: String): String {
-    val e = elements { p { +q } }
-    return "<div>$e</div>"
+import io.github.markusaugust.streamlord.core.port.driving.DatastarStream
+fun f(o: com.example.Other, router: com.example.Router) {
+  o.removeElements("")
+  o.patchSignals("[1]")
+  router.redirect("javascript:x")
+  o.remove("")
+  Other.remove("first-name")
 }

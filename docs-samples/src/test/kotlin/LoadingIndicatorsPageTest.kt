@@ -5,7 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * The live views page shows each sample in three tabs. A reader copies one, so the three
+ * The live views page shows each sample in two tabs. A reader copies one, so the two
  * have to be the same markup: the same tags, the same attributes in the same order, since the order
  * is one of the page's rules, and the same text. A value broken over lines reads as it would on one.
  * The Template tabs are read from the page in order.
@@ -20,16 +20,7 @@ class LoadingIndicatorsPageTest {
 
     @Test
     fun `the archive button is the same in every tab`() {
-        assertSame(fromDsl { archiveOrders() }, archiveOrdersHtml, templates[0])
-    }
-
-    private fun assertSame(
-        dsl: List<String>,
-        string: String,
-        template: String,
-    ) {
-        assertEquals(markup(string), dsl, "the DSL tab against the String tab")
-        assertEquals(markup(string), markup(template), "the Template tab against the String tab")
+        assertEquals(markup(templates[0]), fromDsl { archiveOrders() }, "the DSL tab against the Template tab")
     }
 
     // What the DSL writes inside a wrapping div, so a sample with two elements at the top renders.

@@ -68,11 +68,6 @@ class AnalyzerTest {
                 mapOf("texts" to analyzer.lex(source).strings.map { it.text })
             }
 
-            "html-string-at" -> {
-                val needles = case.array("at")!!.objects().map { it.string("needle")!! }
-                mapOf("at" to needles.map { mapOf("needle" to it, "raw" to analyzer.htmlStringAt(source, source.indexOf(it) + 1)?.raw) })
-            }
-
             "signals" -> {
                 val language = SourceLanguage.valueOf(case.string("language")!!.uppercase())
                 mapOf("signals" to collectSignals(Source(source, language)).sorted())
@@ -134,7 +129,7 @@ class AnalyzerTest {
     fun `an aliased attribute under the default prefix names the setting as the editor names it`() {
         val said = "This is an aliased Datastar attribute, but the prefix is set to data-. Check"
         val html = "<div data-star-on:click=\"x()\"></div>"
-        val kotlin = "fun f() = \"\"\"<p data-star-text=\"1\"></p>\"\"\""
+        val kotlin = "fun FlowContent.f() = p { attributes[\"data-star-text\"] = \"1\" }"
 
         fun message(issues: List<Issue>) = issues.single { it.code == IssueCode.PREFIX_MISMATCH }.message
 
@@ -155,9 +150,9 @@ class AnalyzerTest {
     fun `an issue links to its entry in the editor messages at Streamlord's own domain`() {
         val issues =
             analyzer.analyzeHtml("<html data-nonce=\"\"></html><div data-nonce=\"x\"></div>") +
-                analyzer.analyzeKotlin("fun f(name: String) = \"<p title=\\\"\$name\\\">x</p>\"")
+                analyzer.analyzeKotlin("fun f(name: String) = p { dataOnClick(\"go('\$name')\") }")
         assertEquals(
-            listOf("missing-nonce", "wrong-element", "unescaped-interpolation").map { "https://streamlord.sobernetics.no/messages/#$it" },
+            listOf("missing-nonce", "wrong-element", "unsafe-interpolation").map { "https://streamlord.sobernetics.no/messages/#$it" },
             issues.map { it.link },
         )
     }

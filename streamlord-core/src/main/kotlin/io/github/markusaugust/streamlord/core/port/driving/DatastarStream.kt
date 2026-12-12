@@ -4,11 +4,9 @@ import io.github.markusaugust.streamlord.core.domain.DatastarEvent
 import io.github.markusaugust.streamlord.core.domain.ElementNamespace
 import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
 import io.github.markusaugust.streamlord.core.domain.ExecuteScript
-import io.github.markusaugust.streamlord.core.domain.Html
 import io.github.markusaugust.streamlord.core.domain.PatchElements
 import io.github.markusaugust.streamlord.core.domain.PatchSignals
 import io.github.markusaugust.streamlord.core.domain.SignalNames
-import io.github.markusaugust.streamlord.core.domain.interpolate
 import io.github.markusaugust.streamlord.core.domain.withEventId
 import io.github.markusaugust.streamlord.core.json.JsonWriter
 import io.github.markusaugust.streamlord.core.port.driven.SignalsCodec
@@ -148,28 +146,6 @@ public interface DatastarStream {
     }
 
     /**
-     * [patchElements] for markup [interpolate] built. A member rather than an extension, so that
-     * inside `respondDatastar {}` it is found without an import, where the [String] one would
-     * otherwise be chosen and refuse an [Html].
-     *
-     * ```kotlin
-     * patchElements(interpolate("""<li id="hit">%s</li>""", query))
-     * ```
-     */
-    public suspend fun patchElements(
-        elements: Html,
-        selector: String? = null,
-        mode: ElementPatchMode = ElementPatchMode.DEFAULT,
-        namespace: ElementNamespace = ElementNamespace.DEFAULT,
-        useViewTransition: Boolean = false,
-        viewTransitionSelector: String? = null,
-        eventId: String? = null,
-        retry: Duration? = null,
-    ) {
-        patchElements(elements.text, selector, mode, namespace, useViewTransition, viewTransitionSelector, eventId, retry)
-    }
-
-    /**
      * Remove every element matching [selector], in a view transition with [useViewTransition], run
      * on the element [viewTransitionSelector] names or on the document.
      */
@@ -246,7 +222,7 @@ public interface DatastarStream {
      *
      * @throws io.github.markusaugust.streamlord.core.DatastarEventValidationException for a URL with a scheme that does
      *   more than navigate, such as `javascript:`, which the browser would run on the page: only a relative URL or an
-     *   `http`, `https`, `mailto` or `tel` one is followed, as [interpolate] has it.
+     *   `http`, `https`, `mailto` or `tel` one is followed.
      */
     public suspend fun redirect(url: String) {
         send(ExecuteScript.redirect(url))

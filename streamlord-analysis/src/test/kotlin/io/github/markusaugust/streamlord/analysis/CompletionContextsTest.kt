@@ -52,33 +52,16 @@ class CompletionContextsTest {
     fun `which action call a caret stands in`() =
         offered("action-calls.json") { asked(it, "<div data-on:click=\"" + it.string("before")!!, "\"></div>") }
 
-    // An attribute only the html element takes is offered in its tag, which escaped quotes and a > in a value do not hide.
+    // An attribute only the html element takes is offered in its tag, which a > in a value does not hide.
     @Test
-    fun `the tag of a name in a Kotlin string is read from its opening bracket`() {
+    fun `the tag of a name is read from its opening bracket`() {
         fun names(tag: String): List<String> {
-            val src = "val x = \"<$tag data-show=\\\"\\\$a > 1\\\" data-\""
+            val src = "<$tag data-show=\"\$a > 1\" data-"
             val offset = src.lastIndexOf("data-") + "data-".length
-            return analyzer.complete(Source(src, SourceLanguage.KOTLIN), offset, workspace).items.map { it.label }
+            return analyzer.complete(Source(src, SourceLanguage.HTML), offset, workspace).items.map { it.label }
         }
         assertTrue("data-nonce" in names("html"), names("html").toString())
         assertTrue("data-nonce" !in names("div"), names("div").toString())
-    }
-
-    @Test
-    fun `the name in a Kotlin string is read decoded, in its tag from its opening bracket`() {
-        // The caret just after `data-on:click__` in the string of the source: its modifiers are offered.
-        fun at(src: String): List<String> {
-            val offset = src.indexOf("data-on:click__") + "data-on:click__".length
-            return analyzer.complete(Source(src, SourceLanguage.KOTLIN), offset, workspace).items.map { it.label }
-        }
-        for (src in listOf(
-            "val x = \"<div data-show=\\\"\\\$a > 1\\\" data-on:click__\"",
-            "fun side() = \"\"\"\n<div class=\"card\"\n     data-on:click__\n\"\"\"",
-            // A sum is markup whole, a later literal marked by the comment as well: it stands in the first one's tag.
-            "// language=HTML\nval s = \"<div\" + \" data-on:click__\"",
-        )) {
-            assertTrue("debounce" in at(src), src)
-        }
     }
 
     @Test

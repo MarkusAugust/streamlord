@@ -39,8 +39,8 @@ get("/feed") {
 ## Why use it
 
 **Everything is Kotlin.** You write both the page and the code that answers it in Kotlin. You use
-the framework you already have, Ktor or Spring. The HTML can be written with the kotlinx.html DSL,
-as a plain string, or with a template engine.
+the framework you already have, Ktor or Spring. The HTML can be written with the kotlinx.html DSL
+or with a template engine.
 
 **Mistakes show up while you type.** Datastar code is text inside HTML attributes, such as
 `data-on:click="@get('/feed')"`. The Kotlin compiler does not check that text, so a mistake there

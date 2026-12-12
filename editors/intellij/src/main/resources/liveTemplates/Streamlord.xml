@@ -16,29 +16,17 @@
     <variable name="EVENTS" expression="" defaultValue="&quot;events&quot;" alwaysStopAt="true" />
     <context><option name="STREAMLORD_KTOR_HTML_STATEMENT" value="true" /><option name="STREAMLORD_KTOR_HTML_EXPRESSION" value="true" /></context>
   </template>
-  <template name="spring-datastar-endpoint" value="@$MAPPING$(&quot;$PATH$&quot;)&#10;fun $NAME$(request: HttpServletRequest, response: HttpServletResponse): StreamingResponseBody =&#10;    response.datastarStream(streamlord) {&#10;        patchElements(&quot;&quot;&quot;$HTML$&quot;&quot;&quot;)&#10;    }" description="Spring WebMVC Datastar endpoint" toReformat="true" toShortenFQNames="true">
+  <template name="spring-datastar-endpoint" value="@$MAPPING$(&quot;$PATH$&quot;)&#10;fun $NAME$(request: HttpServletRequest, response: HttpServletResponse): StreamingResponseBody =&#10;    response.datastarStream(streamlord) {&#10;        patchElements(selector = &quot;#$TARGET$&quot;) {&#10;            $END$&#10;        }&#10;    }" description="Spring WebMVC Datastar endpoint" toReformat="true" toShortenFQNames="true">
     <variable name="MAPPING" expression="enum(&quot;GetMapping&quot;, &quot;PostMapping&quot;)" defaultValue="&quot;GetMapping&quot;" alwaysStopAt="true" />
     <variable name="PATH" expression="" defaultValue="&quot;/path&quot;" alwaysStopAt="true" />
     <variable name="NAME" expression="" defaultValue="&quot;name&quot;" alwaysStopAt="true" />
-    <variable name="HTML" expression="" defaultValue="&quot;&lt;div id=\&quot;target\&quot;&gt;&lt;/div&gt;&quot;" alwaysStopAt="true" />
+    <variable name="TARGET" expression="" defaultValue="&quot;target&quot;" alwaysStopAt="true" />
     <context><option name="STREAMLORD_SPRING_CLASS" value="true" /><option name="STREAMLORD_SPRING_TOPLEVEL" value="true" /></context>
   </template>
   <template name="patchElements" value="patchElements(selector = &quot;#$TARGET$&quot;, mode = ElementPatchMode.$MODE$) {&#10;    $END$&#10;}" description="patchElements with the DSL" toReformat="true" toShortenFQNames="true">
     <variable name="TARGET" expression="" defaultValue="&quot;target&quot;" alwaysStopAt="true" />
     <variable name="MODE" expression="enum(&quot;OUTER&quot;, &quot;INNER&quot;, &quot;APPEND&quot;, &quot;PREPEND&quot;)" defaultValue="&quot;OUTER&quot;" alwaysStopAt="true" />
     <context><option name="STREAMLORD_HTML_STATEMENT" value="true" /><option name="STREAMLORD_HTML_EXPRESSION" value="true" /></context>
-  </template>
-  <template name="patchElementsHtml" value="patchElements(&quot;&quot;&quot;&lt;$TAG$ id=&quot;$ID$&quot;&gt;$END$&lt;/$TAG$&gt;&quot;&quot;&quot;)" description="patchElements with an HTML string" toReformat="false" toShortenFQNames="true">
-    <variable name="TAG" expression="" defaultValue="&quot;div&quot;" alwaysStopAt="true" />
-    <variable name="ID" expression="" defaultValue="&quot;id&quot;" alwaysStopAt="true" />
-    <context><option name="STREAMLORD_CORE_STATEMENT" value="true" /><option name="STREAMLORD_CORE_EXPRESSION" value="true" /></context>
-  </template>
-  <template name="htmlFunction" value="@Language(&quot;HTML&quot;)&#10;fun $NAME$($PARAMS$): String = $$&quot;&quot;&quot;&#10;    &lt;$TAG$ id=&quot;$ID$&quot;&gt;$END$&lt;/$TAG$&gt;&#10;&quot;&quot;&quot;.trimIndent()" description="Function returning HTML as a $$ string" toReformat="false" toShortenFQNames="true">
-    <variable name="NAME" expression="" defaultValue="&quot;name&quot;" alwaysStopAt="true" />
-    <variable name="PARAMS" expression="" defaultValue="" alwaysStopAt="true" />
-    <variable name="TAG" expression="" defaultValue="&quot;div&quot;" alwaysStopAt="true" />
-    <variable name="ID" expression="" defaultValue="&quot;id&quot;" alwaysStopAt="true" />
-    <context><option name="KOTLIN_CLASS" value="true" /><option name="KOTLIN_TOPLEVEL" value="true" /></context>
   </template>
   <template name="patchSignals" value="patchSignals(&quot;$NAME$&quot; to $VALUE$)" description="patchSignals" toReformat="false" toShortenFQNames="true">
     <variable name="NAME" expression="" defaultValue="&quot;name&quot;" alwaysStopAt="true" />

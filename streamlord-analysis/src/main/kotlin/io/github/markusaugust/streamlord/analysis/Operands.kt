@@ -54,7 +54,7 @@ internal class Operands(
     types: IntArray? = null,
 ) {
     // The file's type brackets, read only where a `<` follows a value.
-    private val types by lazy { types ?: fileFacts(src).types }
+    private val types by lazy { types ?: fileCode(src).types }
 
     private fun ch(k: Int): Char? = src.getOrNull(k)
 

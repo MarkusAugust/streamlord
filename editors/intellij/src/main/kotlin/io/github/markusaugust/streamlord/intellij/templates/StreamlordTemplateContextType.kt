@@ -62,7 +62,15 @@ class StreamlordKtorHtmlExpressionContextType :
     )
 
 class StreamlordSpringClassContextType :
-    StreamlordTemplateContextType("Class, with streamlord-spring", KotlinTemplateContextType.Class(), listOf(SPRING))
+    StreamlordTemplateContextType(
+        "Class, with streamlord-spring and streamlord-html",
+        KotlinTemplateContextType.Class(),
+        listOf(SPRING, HTML),
+    )
 
 class StreamlordSpringTopLevelContextType :
-    StreamlordTemplateContextType("Top level, with streamlord-spring", KotlinTemplateContextType.TopLevel(), listOf(SPRING))
+    StreamlordTemplateContextType(
+        "Top level, with streamlord-spring and streamlord-html",
+        KotlinTemplateContextType.TopLevel(),
+        listOf(SPRING, HTML),
+    )

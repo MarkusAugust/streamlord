@@ -1,1 +1,0 @@
-executeScript("İİ x</SCRIPT>")

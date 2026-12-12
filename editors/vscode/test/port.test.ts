@@ -91,7 +91,7 @@ describe("the corpus through the port", () => {
       }
     });
   }
-  it("reaches most of the corpus", () => assert.ok(judged > 500, `judged ${judged} cases`));
+  it("reaches most of the corpus", () => assert.ok(judged > 400, `judged ${judged} cases`));
 });
 
 describe("what crosses the port", () => {

@@ -4,6 +4,24 @@ All notable changes to the Streamlord plugin for IntelliJ IDEA are recorded here
 
 ## Unreleased
 
+**HTML in Kotlin strings is no longer checked**
+
+Streamlord now checks markup written with the kotlinx.html DSL and in HTML and template files.
+HTML written by hand in a Kotlin string still compiles, but it gets no messages and no fixes:
+the plugin only finds the signals in it, so a signal it declares is known where another file reads
+it.
+
+- Gone with it: the messages `unescaped-interpolation`, `interpolate-template`,
+  `interpolate-placeholders`, `trusted-outside-text`, `missing-id`, `unclosed`, `stray-close` and
+  `top-level-text`, and the fixes that wrote `interpolate` or `Trusted`.
+  `kotlin-interpolation` and `unsafe-interpolation` stay, for an expression in the DSL and a script sent with
+  `executeScript`.
+- HTML is no longer injected into a Kotlin string that carries no `@Language("HTML")`, so such a
+  string gets no tag colours or completion, and the setting for it is gone.
+- The intention that rewrote a string to `interpolate { }`, and the live templates
+  `patchElementsHtml` and `htmlFunction`. The Spring endpoint template writes its patch with the
+  DSL, and is offered only where the project has streamlord-html.
+
 **Fixes**
 
 - The Stream Inspector shows a message with no data and no event name, such as the id `sendLatest`
@@ -19,8 +37,6 @@ All notable changes to the Streamlord plugin for IntelliJ IDEA are recorded here
   results of Inspect Code: it ran fixes that were not chosen, and wrote them over each other.
 - Renaming a signal says which reads in Kotlin strings it cannot reach, as a conflict, where it
   left them unrenamed without a word.
-- A Kotlin string that opens with an end tag, `append("</td><td>$name</td>")`, is coloured and
-  checked as HTML.
 - A message says the text it quotes as written. One that quoted `#location`, `#refresh`, `<code>`
   or `&lt;` lost part of it or showed other text in its place, since IntelliJ reads those in a
   message as marks of its own.

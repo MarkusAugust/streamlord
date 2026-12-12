@@ -105,16 +105,21 @@ For one piece of HTML, or one set of signals, answer once instead of opening a s
 @RestController
 class PanelController(private val streamlord: Streamlord) {
     @GetMapping("/panel")
-    fun panel(): ResponseEntity<String> = datastarElements("""<div id="panel">Quiet.</div>""")
+    fun panel(): ResponseEntity<String> =
+        datastarElements(
+            elements {
+                div {
+                    id = "panel"
+                    +"Quiet."
+                }
+            },
+        )
 
     @GetMapping("/gorvek/health")
     fun health(): ResponseEntity<String> =
         datastarSignals(mapOf("gorvekHealth" to 80), streamlord = streamlord)
 }
 ```
-
-Do not return an `Html` from `interpolate` as it is, with `ResponseEntity.ok(html)`. Spring writes
-it as JSON, and Datastar reads JSON as signals. Pass it to `datastarElements`.
 
 ## WebFlux
 

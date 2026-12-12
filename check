@@ -110,7 +110,7 @@ parts_for() {
                 build-plugin-tests/*) kotlin=true ;;
                 # The IntelliJ plugin compiles the answers of Kotlin's Analysis API from this source.
                 streamlord-semantics/*) kotlin=true intellij=true ;;
-                streamlord-*/* | docs-samples/* | rewrite-probes/*) kotlin=true ;;
+                streamlord-*/* | docs-samples/* | compiled-cases/*) kotlin=true ;;
                 # The README carries coordinates checkDocSamples verifies, and LICENSE goes into every jar.
                 README.md | LICENSE) kotlin=true ;;
                 # The version catalog and the settings scripts are the plugin's build too.

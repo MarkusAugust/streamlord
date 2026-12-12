@@ -1,7 +1,6 @@
 package io.github.markusaugust.streamlord.core
 
 import io.github.markusaugust.streamlord.core.domain.ElementsGuard
-import io.github.markusaugust.streamlord.core.domain.interpolate
 import io.github.markusaugust.streamlord.fixtures.assertGrowsLinearly
 import kotlin.test.Test
 
@@ -14,22 +13,6 @@ class MarkupScanTimingTest {
     fun `many comments are walked once`() {
         assertGrowsLinearly("the guard over comments", 1_500, { "<!--a-->".repeat(it) }) { ElementsGuard.check(it) }
         assertGrowsLinearly("the guard over comments closed by --!>", 1_500, { "<!--a--!>".repeat(it) }) { ElementsGuard.check(it) }
-        assertGrowsLinearly("interpolate after comments", 1_500, { "<!--a-->".repeat(it) + "<p>%s</p>" }) { interpolate(it, "x") }
-    }
-
-    @Test
-    fun `many Html values are each judged without reading the markup before them again`() {
-        val row = interpolate("<b>%s</b>", "x")
-        assertGrowsLinearly("Html values", 300, { n -> "<p>%s</p>".repeat(n) to Array(n) { row } }) { (markup, values) ->
-            interpolate(markup, *values)
-        }
-    }
-
-    @Test
-    fun `end tags that match nothing open do not search the open elements each time`() {
-        assertGrowsLinearly("unmatched end tags under as many open elements", 300, { n -> "<b>".repeat(n) + "</i>".repeat(n) + "%s" }) {
-            interpolate(it, "x")
-        }
     }
 
     @Test

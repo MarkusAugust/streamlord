@@ -34,20 +34,6 @@ class ExpressionHelpTest : StreamlordTestCase() {
         assertContainsElements(lookups("b.html", signals + "<div data-text='\$<caret>'></div>"), "\$busy")
     }
 
-    fun `test a signal in an ordinary kotlin string keeps its escaped dollar`() {
-        myFixture.configureByText(
-            "View.kt",
-            "val signals = \"<div data-signals:busy=\\\"0\\\" data-signals:bubble=\\\"0\\\"></div>\"\nval x = \"<div data-text=\\\"\\\$bu<caret>\\\"></div>\"",
-        )
-        // One item is inserted at once; with more, the signal is picked from the list.
-        val items = myFixture.completeBasic()
-        if (items != null) {
-            myFixture.lookup.currentItem = items.first { it.lookupString.endsWith("busy") }
-            myFixture.finishLookup(Lookup.NORMAL_SELECT_CHAR)
-        }
-        assertTrue(myFixture.file.text, myFixture.file.text.contains("\\\$busy\\\""))
-    }
-
     fun `test the options of a backend action not yet written`() {
         val options = lookups("c.html", "<div data-on:click=\"@get('/x', {retry: 'never', re<caret>})\"></div>")
         assertContainsElements(options, "retryInterval", "retryScaler")
@@ -119,12 +105,6 @@ class ExpressionHelpTest : StreamlordTestCase() {
         myFixture.configureByText("call.ftl", "<div data-on:click=\"@get('/x', <caret>)\"></div>")
         val create = MockCreateParameterInfoContext(myFixture.editor, myFixture.file)
         assertNotNull(DatastarParameterInfoHandler().findElementForParameterInfo(create))
-    }
-
-    // HTML injected into a Kotlin string is read from the string, decoded.
-    fun `test options in html injected into a kotlin string`() {
-        val options = lookups("Page.kt", "fun page() = \"\"\"<div data-on:click=\"@get('/x', {ret<caret>})\"></div>\"\"\"")
-        assertContainsElements(options, "retry", "retryInterval")
     }
 
     // The documentation of the lookup's items (F1 or Ctrl+Q while the list is open).
