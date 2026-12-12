@@ -4,7 +4,9 @@ import io.github.markusaugust.streamlord.core.catalog.CatalogNames
 import io.github.markusaugust.streamlord.core.client.CLIENT_SIGNAL
 import io.github.markusaugust.streamlord.core.client.ClientCasing
 import io.github.markusaugust.streamlord.core.client.regex
+import io.github.markusaugust.streamlord.core.domain.MarkupVisitor
 import io.github.markusaugust.streamlord.core.domain.SignalNames
+import io.github.markusaugust.streamlord.core.domain.walkMarkup
 import kotlin.concurrent.Volatile
 
 /*
@@ -936,7 +938,10 @@ private fun declared(
     }
     // A keyed attribute may carry modifiers after the key: data-signals:foo-bar__ifmissing, and
     // `__case` names the signal: data-signals:my-value__case.snake is `$my_value`.
+    // In an HTML file, markup written where the browser reads text declares nothing (#411).
+    val text = if (language == SourceLanguage.HTML) markupText(src) else emptyList()
     for (m in attributes.keyed.findAll(src)) {
+        if (text.holds(m.range.first)) continue
         val written = attributes.keyed.groupAt(src, m, 1)!!
         val key = written.value.substringBefore("__")
         val name = ClientCasing.readKey(written.value)
@@ -951,9 +956,11 @@ private fun declared(
         }
     }
     for (m in attributes.value.findAll(src)) {
+        if (text.holds(m.range.first)) continue
         out += declarationAt(attributes.value.groupAt(src, m, 1) ?: attributes.value.groupAt(src, m, 2)!!, 0)
     }
     for (m in attributes.objectForm.findAll(src)) {
+        if (text.holds(m.range.first)) continue
         val body = attributes.objectForm.groupAt(src, m, 1) ?: attributes.objectForm.groupAt(src, m, 2)!!
         for (k in objectKeys(body.value, spread)) {
             val start = body.range.first + k.nameStart
@@ -977,6 +984,86 @@ private fun declared(
         out.removeAll { d -> skipped.any { d.start in it } }
     }
     return out
+}
+
+/** The comments of Razor, Smarty and Velocity, which catalog/template-syntax.json leaves out, as none writes into a value. */
+private val TEMPLATE_COMMENT = regex("""@\*|\{\*|#\*|##""")
+
+/**
+ * What in a start tag may be a template's or a component's code, whose own `>` the walk may have taken for the tag's
+ * end: `<textarea <?= $attrs ?> data-bind="note">`, `<textarea value={a > b} data-bind="q">`.
+ */
+private const val CODE_IN_TAG = "<{(@$%#"
+
+/**
+ * Where [html] holds text that may look like an attribute and that no script makes markup: an HTML comment, and the
+ * body of a `<textarea>`, a `<title>` or another element the browser reads as text. Not a `<script>`'s, which may
+ * write what it holds into the page, where the client applies it. Not such a body where its start tag may hold code,
+ * nor where it closes itself, `<textarea v-model="a" />`, which a component's compiler reads as closed. In a file with
+ * template syntax, the walk may have been misled by the template's own text, so neither is taken as text where it is
+ * left open, as `{{ "<textarea>" }}` leaves one.
+ */
+private fun markupText(html: String): List<IntRange> {
+    val spans = ArrayList<IntRange>()
+    val templated = hasTemplateSyntax(html) || TEMPLATE_COMMENT.containsMatchIn(html)
+
+    fun add(
+        start: Int,
+        end: Int,
+    ) {
+        if (end < html.length || !templated) spans += start until end
+    }
+    walkMarkup(
+        withTemplateTagNames(html),
+        object : MarkupVisitor {
+            var bodyIsText = true
+
+            override fun startTag(
+                name: String,
+                start: Int,
+                end: Int,
+                selfClosing: Boolean,
+                rawText: Boolean,
+            ) {
+                if (rawText) bodyIsText = name != "script" && !selfClosing && html.substring(start + 1, end).none { it in CODE_IN_TAG }
+            }
+
+            override fun attribute(
+                tag: String,
+                name: String,
+                nameStart: Int,
+                valueStart: Int,
+                valueEnd: Int,
+                quoted: Boolean,
+            ) = Unit
+
+            // A raw-text body, which runs to the end of the file where it is left open.
+            override fun opaque(
+                start: Int,
+                end: Int,
+            ) {
+                if (bodyIsText) add(start, end)
+            }
+
+            // Of the spans that start at their own `<`, only an HTML comment: a template's tags are reported here too.
+            override fun declaration(
+                start: Int,
+                end: Int,
+            ) {
+                if (html.startsWith("<!--", start)) add(start, end)
+            }
+        },
+        templates = true,
+    )
+    return spans.sortedBy { it.first }
+}
+
+/** Whether [at] lies in one of these spans, which are in order and do not overlap. */
+private fun List<IntRange>.holds(at: Int): Boolean {
+    if (isEmpty()) return false
+    // The span that can hold it is the last to start at or before it.
+    val i = binarySearch { if (it.first > at) 1 else -1 }.let { -(it + 1) - 1 }
+    return i >= 0 && at in this[i]
 }
 
 /** The text of each start tag of [html] the client applies nothing of, as [appliedTags] reads them. */
