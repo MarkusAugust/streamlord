@@ -4,7 +4,7 @@ kotlin = "2.5.0"
 analysisApi = "2.5.0"
 # A floor, the newest patch of the oldest Maven line the docs promise (3.9): the Maven plugin
 # compiles against it and the tests run on it. mavenNewest, which only tests run on, is raised by hand.
-maven = "3.9.16"
+maven = "3.10.3"
 mavenNewest = "3.10.2"
 mavenNext = "4.0.0-rc-7"
 # The standard library kotlin-analysis-api asks for; raise the two together.
@@ -35,7 +35,7 @@ ktorOldest = "3.0.0"
 # has known vulnerabilities; this is the 4.1 release install.md tells a user on Ktor 3.0 to raise
 # it to, so the promise is tested on what users are told to run. It stays on 4.1, the line
 # Ktor 3.0 was built against.
-nettyOldestKtor = "4.1.141.Final"
+nettyOldestKtor = "4.1.142.Final"
 # The same for Ktor 3.0's Tomcat and Jetty engines, which bring Tomcat 10.1.30 and Jetty 11.0.24.
 # 11.0.26 is the last Jetty 11 on Maven Central, and it still has advisories install.md names.
 tomcatOldestKtor = "10.1.61"
