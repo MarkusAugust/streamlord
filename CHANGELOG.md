@@ -137,6 +137,14 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis, in both editors and the build
 
+- A number or a boolean that may be null, `Int?`, written into a Datastar expression is let be, as one
+  that cannot be null is: it writes its digits or `null` (#497).
+- `attributes["data-signals"] = "{shopCount: 1}"`, kotlinx.html's object form, declares its keys as signals,
+  as the keyed form and `dataSignals` do (#495).
+- `attributes["..."]` in Kotlin is read with the prefix the build's check is given, `attributes["sl-text"]`
+  under `--prefix sl-`, as an HTML file is; it was read only as `data-` (#496).
+- A comment in a template's code is no part of the value: `${a /* note */}` with `a: Int` is a number, where
+  the text reading warned of it (#501).
 - Markup the author wrote is judged inside a Datastar expression or a script as any other text of the
   same shape. `val page = "<b>x</b>"` read in `dataOnClick("go('$page')")` is the author's own and gets no
   message, where it was warned of as markup; a property set to `"<b>" + name + "</b>"` is warned of in an

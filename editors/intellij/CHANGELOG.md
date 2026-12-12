@@ -24,6 +24,8 @@ it.
 
 **Fixes**
 
+- `Int?` written into a Datastar expression gets no message (#497).
+- kotlinx.html's `attributes["data-signals"] = "{...}"` declares its keys as signals (#495).
 - Markup the author wrote, `val page = "<b>x</b>"`, read in a Datastar expression is the author's own
   text, as a literal without a tag is, and gets no message. It was warned of.
 - A template whose values are a date and a number, `${if (b) day else n}`, no longer makes the

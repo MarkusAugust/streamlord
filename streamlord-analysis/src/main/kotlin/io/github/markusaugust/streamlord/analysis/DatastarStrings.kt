@@ -63,7 +63,7 @@ public fun Analyzer.datastarStrings(source: Source): List<DatastarString> = hold
 private fun Analyzer.readDatastarStrings(source: Source): List<DatastarString> {
     val src = source.text
     val lex = lex(src)
-    val indexes = attributesIndexes(src)
+    val indexes = attributesIndexes(src, source.prefix)
     val values = indexes.mapNotNull { at -> at.value?.let { it.start to at } }.toMap()
     val keys = indexes.associateBy { it.nameStart }
     val modules = settle(source)

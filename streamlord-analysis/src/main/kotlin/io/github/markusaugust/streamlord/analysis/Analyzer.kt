@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.catalog.CatalogNames
 import io.github.markusaugust.streamlord.core.client.ClientCasing
 import io.github.markusaugust.streamlord.core.client.asciiLowercase
 import io.github.markusaugust.streamlord.core.client.indexOfAsciiIgnoreCase
@@ -206,9 +207,24 @@ private val KOTLIN_OWN =
 /** The words every message of a refusal of the DSL's as the page renders has. */
 private val STREAMLORD_REFUSES = regex("""Streamlord (?:refuses|throws)|as the page renders""")
 
-/** kotlinx.html's own way to write any attribute: `attributes["data-on:click"] = "..."`. */
-private val ATTRIBUTES_KEY = regex("""\battributes\s*\[\s*"(data-[^"\\]*)"\s*]""")
-private val ATTRIBUTES_INDEX = regex("""\battributes\s*\[\s*"(data-[^"\\]*)"\s*]\s*=\s*""")
+/**
+ * kotlinx.html's own way to write any attribute, `attributes["data-on:click"] = "..."`, of the bundle's [prefix] or the default
+ * bundle's, as an HTML file is read: the key alone, as it stands while it is typed, and the assignment (#496).
+ */
+private class AttributesForm(
+    val prefix: String,
+) {
+    private val name = if (prefix == CatalogNames.PREFIX) Regex.escape(prefix) else "(?:${Regex.escape(prefix)}|${CatalogNames.PREFIX})"
+    val key = regex("""\battributes\s*\[\s*"($name[^"\\]*)"\s*]""")
+    val index = regex("""\battributes\s*\[\s*"($name[^"\\]*)"\s*]\s*=\s*""")
+}
+
+// A file is read with one prefix, so the form of the last one is kept.
+@Volatile
+private var lastAttributesForm: AttributesForm? = null
+
+private fun attributesForm(prefix: String): AttributesForm =
+    lastAttributesForm?.takeIf { it.prefix == prefix } ?: AttributesForm(prefix).also { lastAttributesForm = it }
 
 /** What may follow the value of an assignment: the end of the statement, nothing more of an expression. */
 private val STATEMENT_END = regex("""[ \t]*(?:[;}\n\r]|$)""")
@@ -460,7 +476,7 @@ public class Analyzer(
         for ((site, issues) in hyphenSites) {
             out += SiteIssues(site, null, issues)
         }
-        for (m in ATTRIBUTES_INDEX.findAll(src)) {
+        for (m in attributesForm(opts.prefix).index.findAll(src)) {
             if (!lex.mask[m.range.first]) continue
             val value = attributesIndexValue(src, m, lex)
             val issues = checkAttributesIndex(m, value, opts, src, hyphenated, helpers)
@@ -660,24 +676,31 @@ public class Analyzer(
      * Each `attributes["data-..."] = "..."` in [src], kotlinx.html's own way to write an attribute, for completion and colouring:
      * the name, where it starts, and the literal that follows the `=`, unterminated while it is typed.
      */
-    internal fun attributesIndexes(src: String): List<AttributesIndex> {
-        lastIndexes?.takeIf { it.first == src }?.let { return it.second }
-        return readAttributesIndexes(src).also { lastIndexes = src to it }
+    internal fun attributesIndexes(
+        src: String,
+        prefix: String,
+    ): List<AttributesIndex> {
+        lastIndexes?.takeIf { it.first.first == src && it.first.second == prefix }?.let { return it.second }
+        return readAttributesIndexes(src, prefix).also { lastIndexes = (src to prefix) to it }
     }
 
     // Completion and hover ask for the same file's several times in one question.
     @Volatile
-    private var lastIndexes: Pair<String, List<AttributesIndex>>? = null
+    private var lastIndexes: Pair<Pair<String, String>, List<AttributesIndex>>? = null
 
-    private fun readAttributesIndexes(src: String): List<AttributesIndex> {
+    private fun readAttributesIndexes(
+        src: String,
+        prefix: String,
+    ): List<AttributesIndex> {
         val lex = lex(src)
         val out = ArrayList<AttributesIndex>()
-        for (m in ATTRIBUTES_KEY.findAll(src)) {
+        val form = attributesForm(prefix)
+        for (m in form.key.findAll(src)) {
             if (!lex.mask[m.range.first]) continue
             val nameStart = m.range.first + m.value.indexOf('"') + 1
             // While the assignment is still being typed the key stands alone, with no value.
             val assigned =
-                ATTRIBUTES_INDEX.matchAt(src, m.range.first) ?: run {
+                form.index.matchAt(src, m.range.first) ?: run {
                     out += AttributesIndex(m.groupValues[1], nameStart, null, false)
                     continue
                 }
@@ -1011,7 +1034,7 @@ public class Analyzer(
             val s = arg?.string?.takeUnless { it.unterminated } ?: continue
             add(s, listOfNotNull(helperSignalReference(s.text)), site)
         }
-        for (m in ATTRIBUTES_INDEX.findAll(src)) {
+        for (m in attributesForm(opts.prefix).index.findAll(src)) {
             if (!lex.mask[m.range.first]) continue
             val s = attributesIndexValue(src, m, lex) ?: continue
             claimed += s.start
@@ -1226,8 +1249,8 @@ public class Analyzer(
                 continue
             }
             val fact = factOf(s, src, opts, ip).plain()
-            // Kotlin writes the digits of an unsigned number.
-            if (fact.writesItself()) continue
+            // Kotlin writes the digits of an unsigned number, and `null` of a number or a boolean that may be null (#497).
+            if (fact.writesItself() || fact == ValueFact.NULLABLE) continue
             out += datastarIssue(ip, attribute, hintOrWarning(src, opts, ip, fact))
         }
         return out

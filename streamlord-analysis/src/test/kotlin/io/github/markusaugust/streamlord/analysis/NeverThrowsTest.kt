@@ -129,7 +129,7 @@ class NeverThrowsTest {
                 (s as? DatastarString.Expression)?.prose
             }
         }
-        analyzer.attributesIndexes(src)
+        analyzer.attributesIndexes(src, "data-")
         collectSignals(Source(src, SourceLanguage.KOTLIN))
         collectSignalDefinitions(Source(src, SourceLanguage.KOTLIN))
         declaredNames(src)
