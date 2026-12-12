@@ -498,8 +498,8 @@ jobs:
 
           # The Run buttons on the reference pages. A POST from the docs' origin is preflighted,
           # the reader's values arrive nested under run.<id> through a serializer the image must
-          # carry, and the answer is a report of real Streamlord code: a name escaped, and the
-          # same name refused in onclick. An id that is not an example is a 404.
+          # carry, and the answer is a report of real Streamlord code: a name escaped by the
+          # DSL, and a javascript: URL refused by redirect. An id that is not an example is a 404.
           preflight=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 \
             -X OPTIONS \
             -H "Origin: $ORIGIN" \
@@ -525,17 +525,19 @@ jobs:
           refused=$(curl -s --max-time 5 -X POST \
             -H 'Content-Type: application/json' \
             -H "Origin: $ORIGIN" \
-            -d '{"run":{"onclick":{"name":"Merigall"}}}' \
-            http://localhost:8080/run/onclick)
+            -d '{"run":{"redirect":{"url":"javascript:alert(1)"}}}' \
+            http://localhost:8080/run/redirect)
 
-          echo "$refused" | grep -q 'would land inside onclick' \
-            || { echo "::error::/run/onclick was not refused by interpolate"; echo "$refused" | head -8; exit 1; }
+          echo "$refused" | grep -q 'runnable__refused' \
+            || { echo "::error::/run/redirect did not report a refusal"; echo "$refused" | head -8; exit 1; }
+          echo "$refused" | grep -q 'redirect follows a relative URL' \
+            || { echo "::error::/run/redirect did not refuse a javascript: URL"; echo "$refused" | head -8; exit 1; }
 
           missing=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -X POST \
             -H 'Content-Type: application/json' -d '{}' http://localhost:8080/run/nothing)
           [ "$missing" = "404" ] \
             || { echo "::error::/run/nothing returned $missing, not 404"; exit 1; }
-          echo "  a Run button escaped a name, refused it in onclick, and knew no other example"
+          echo "  a Run button escaped a name, refused a javascript: redirect, and knew no other example"
 
       # Known vulnerabilities in the image. On master this is the last point at which one can
       # still be kept out of production; on a release branch it is the warning before
