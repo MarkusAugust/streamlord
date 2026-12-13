@@ -334,8 +334,15 @@ private fun scanMarkupTracked(
     templates: Boolean = false,
 ): Boolean {
     val stackNs = ArrayList<Int>()
+    val ends = if (templates) TemplateEnds(html) else null
     val stackName = ArrayList<String>()
     val stackHtmlContent = ArrayList<Boolean>() // Whether this element's children are HTML (an integration point).
+    // For each open element, the one the tree builder's search from there finds, or -1: the `p` in
+    // button scope, and the `li`, or the `dd` or `dt`, of the list item loop. Kept as elements open,
+    // so a search costs nothing however deep the stack is.
+    val stackP = ArrayList<Int>()
+    val stackLi = ArrayList<Int>()
+    val stackDefinition = ArrayList<Int>()
     // How many elements of each name are open, so an end tag that matches none costs nothing.
     val open = HashMap<String, Int>()
     // How many special elements are open, so an end tag for none open knows whether one would stop it.
@@ -352,6 +359,13 @@ private fun scanMarkupTracked(
         htmlContent: Boolean,
         at: Int,
     ) {
+        val k = stackName.size
+        val html = ns == NS_HTML
+        val bounds = if (html) name in BUTTON_SCOPE else htmlContent || name == "annotation-xml"
+        val stopsItems = (if (html) name in SPECIAL else bounds) && !(html && name in LIST_LOOP_PASSES)
+        stackP += if (html && name == "p") k else if (bounds) -1 else stackP.lastOrNull() ?: -1
+        stackLi += if (html && name in LIST_ITEM) k else if (stopsItems) -1 else stackLi.lastOrNull() ?: -1
+        stackDefinition += if (html && name in DEFINITION_ITEMS) k else if (stopsItems) -1 else stackDefinition.lastOrNull() ?: -1
         stackNs += ns
         stackName += name
         stackHtmlContent += htmlContent
@@ -364,6 +378,9 @@ private fun scanMarkupTracked(
         val name = stackName.removeAt(stackName.size - 1)
         val ns = stackNs.removeAt(stackNs.size - 1)
         val htmlContent = stackHtmlContent.removeAt(stackHtmlContent.size - 1)
+        stackP.removeAt(stackP.size - 1)
+        stackLi.removeAt(stackLi.size - 1)
+        stackDefinition.removeAt(stackDefinition.size - 1)
         open[name] = open.getValue(name) - 1
         if (if (ns == NS_HTML) name in SPECIAL else htmlContent || name == "annotation-xml") specialOpen--
         if (ns != NS_HTML && name in CODE_TEXT && --foreignCode == 0) visitor.code(foreignCodeStart, at)
@@ -417,28 +434,12 @@ private fun scanMarkupTracked(
     ) {
         val items =
             when (name) {
-                "li" -> LIST_ITEM
-                "dd", "dt" -> DEFINITION_ITEMS
+                "li" -> stackLi
+                "dd", "dt" -> stackDefinition
                 else -> null
             }
-        if (items != null) {
-            for (k in stackName.indices.reversed()) {
-                if (stackNs[k] == NS_HTML && stackName[k] in items) {
-                    popTo(k, at)
-                    break
-                }
-                if (special(k) && !(stackNs[k] == NS_HTML && stackName[k] in LIST_LOOP_PASSES)) break
-            }
-        }
-        if (items != null || name in CLOSES_P) {
-            for (k in stackName.indices.reversed()) {
-                if (stackNs[k] == NS_HTML && stackName[k] == "p") {
-                    popTo(k, at)
-                    break
-                }
-                if (boundsScope(k)) break
-            }
-        }
+        items?.lastOrNull()?.takeIf { it >= 0 }?.let { popTo(it, at) }
+        if (items != null || name in CLOSES_P) stackP.lastOrNull()?.takeIf { it >= 0 }?.let { popTo(it, at) }
         val top = stackName.lastOrNull()
         val topHtml = stackNs.lastOrNull() == NS_HTML
         if (name in HEADINGS && topHtml && top in HEADINGS) pop(at)
@@ -523,7 +524,7 @@ private fun scanMarkupTracked(
                 continue
             }
             if (first == '/' && html.getOrNull(lt + 2).isAsciiLetter()) {
-                val end = scanTag(html, lt + 2, Discard, templates)
+                val end = scanTag(html, lt + 2, Discard, ends)
                 visitor.tag(lt, if (end < 0) n else end)
                 val name = tagName(html, lt + 2)
                 visitor.endTag(name, lt, if (end < 0) n else end)
@@ -546,7 +547,7 @@ private fun scanMarkupTracked(
 
             val name = tagName(html, lt + 1)
             val snoop = EncodingSnoop(html, visitor, name)
-            val end = scanTag(html, lt + 1, snoop, templates)
+            val end = scanTag(html, lt + 1, snoop, ends)
             visitor.tag(lt, if (end < 0) n else end)
             if (end < 0) {
                 visitor.startTag(name, lt, n, selfClosing = false, rawText = false)
@@ -930,7 +931,7 @@ private fun scanTag(
     html: String,
     from: Int,
     visitor: MarkupVisitor,
-    templates: Boolean = false,
+    templates: TemplateEnds? = null,
 ): Int {
     var i = from
     val n = html.length
@@ -938,13 +939,13 @@ private fun scanTag(
     val tag = html.substring(from, i)
     while (i < n) {
         val c = html[i]
-        val construct = if (templates) templateConstructEnd(html, i) else i
+        val construct = templates?.end(i) ?: i
         when {
             construct > i -> {
                 i = construct
             }
 
-            templates && (c == '{' || c == '<') -> {
+            templates != null && (c == '{' || c == '<') -> {
                 i++
             }
 
@@ -961,7 +962,7 @@ private fun scanTag(
                 // takes as part of the name here; only after it does an `=` end the name and open a value.
                 val nameStart = i++
                 while (i < n && !html[i].isHtmlSpace() && html[i] != '>' && html[i] != '=' && html[i] != '/' &&
-                    !(templates && (html[i] == '{' || html[i] == '<'))
+                    !(templates != null && (html[i] == '{' || html[i] == '<'))
                 ) {
                     i++
                 }
@@ -1048,43 +1049,72 @@ private val TEMPLATE_CALL = regex("""^[@#][A-Za-z]+\s*\(""")
 public fun templateConstructEnd(
     html: String,
     at: Int,
-): Int {
-    fun after(
+): Int = TemplateEnds(html).end(at)
+
+/**
+ * [templateConstructEnd] over one [html], which keeps what it found: a walk asks at every character
+ * of every tag, and each ask for a construct that never closes would otherwise search to the end.
+ */
+internal class TemplateEnds(
+    private val html: String,
+) {
+    /** Where each `(` is closed, as a count of the brackets from it finds it, or -1 where none closes it. */
+    private val closingBracket: IntArray by lazy(LazyThreadSafetyMode.NONE) {
+        val closing = IntArray(html.length) { -1 }
+        val open = ArrayList<Int>()
+        for (i in html.indices) {
+            if (html[i] == '(') {
+                open += i
+            } else if (html[i] == ')' && open.isNotEmpty()) {
+                closing[open.removeAt(open.size - 1)] = i
+            }
+        }
+        closing
+    }
+
+    /** For each closer, the last search: where it started and what it found. */
+    private val searched = HashMap<String, Pair<Int, Int>>()
+
+    /** `html.indexOf(close, from)`, answered from the last search for [close] where that one covers [from]. */
+    private fun indexOf(
         close: String,
         from: Int,
-    ): Int = html.indexOf(close, from).let { if (it < 0) at else it + close.length }
-    return when {
-        html.startsWith("<%", at) -> {
-            after("%>", at + 2)
-        }
+    ): Int {
+        searched[close]?.let { (start, found) -> if (from >= start && (found < 0 || from <= found)) return found }
+        return html.indexOf(close, from).also { searched[close] = from to it }
+    }
 
-        html.startsWith("{{", at) -> {
-            after("}}", at + 2)
-        }
-
-        html.startsWith("{%", at) -> {
-            after("%}", at + 2)
-        }
-
-        html.startsWith("{#", at) -> {
-            after("#}", at + 2)
-        }
-
-        html.startsWith("<#", at) || html.startsWith("</#", at) || html.startsWith("<@", at) -> {
-            after(">", at + 2)
-        }
-
-        else -> {
-            val call = TEMPLATE_CALL.find(html.substring(at, minOf(html.length, at + 32))) ?: return at
-            var depth = 0
-            for (i in at + call.value.length - 1 until html.length) {
-                if (html[i] == '(') {
-                    depth++
-                } else if (html[i] == ')' && --depth == 0) {
-                    return i + 1
-                }
+    /** Where a template construct that starts at [at] ends, or [at] when none starts there. */
+    fun end(at: Int): Int {
+        fun after(
+            close: String,
+            from: Int,
+        ): Int = indexOf(close, from).let { if (it < 0) at else it + close.length }
+        return when {
+            html.startsWith("<%", at) -> {
+                after("%>", at + 2)
             }
-            at
+
+            html.startsWith("{{", at) -> {
+                after("}}", at + 2)
+            }
+
+            html.startsWith("{%", at) -> {
+                after("%}", at + 2)
+            }
+
+            html.startsWith("{#", at) -> {
+                after("#}", at + 2)
+            }
+
+            html.startsWith("<#", at) || html.startsWith("</#", at) || html.startsWith("<@", at) -> {
+                after(">", at + 2)
+            }
+
+            else -> {
+                val call = TEMPLATE_CALL.find(html.substring(at, minOf(html.length, at + 32))) ?: return at
+                closingBracket[at + call.value.length - 1].let { if (it < 0) at else it + 1 }
+            }
         }
     }
 }
