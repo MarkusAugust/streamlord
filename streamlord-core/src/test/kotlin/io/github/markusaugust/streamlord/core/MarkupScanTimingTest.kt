@@ -26,7 +26,7 @@ class MarkupScanTimingTest {
     @OptIn(InternalStreamlordApi::class)
     @Test
     fun `template constructs that never close in many tags are walked in time that grows with the markup`() {
-        for (opener in listOf("@get(", "#if(", "{{", "{%", "{#", "<%")) {
+        for (opener in listOf("@get(", "#if(", "{{", "{%", "{#", "<%", "<?", "\${", "[#")) {
             assertGrowsLinearly("tags with an unclosed $opener", 1_000, { "<div $opener data-bind=\"q\"></div>\n".repeat(it) }) {
                 walkMarkup(it, Discard, templates = true)
             }
