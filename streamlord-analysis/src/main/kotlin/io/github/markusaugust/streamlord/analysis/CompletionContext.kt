@@ -159,9 +159,8 @@ private fun Analyzer.expressionInMarkup(
     markup: String,
     caret: Int,
     prefix: String,
-    templates: Boolean = true,
 ): ExpressionAtCaret? {
-    val at = valueAtCaret(markup, caret, templates) ?: return null
+    val at = valueAtCaret(markup, caret, templates = true) ?: return null
     val spec = catalog.parseAttributeName(at.attribute.lowercase(), prefix)?.spec ?: return null
     if (spec.valueKind != ValueKind.EXPRESSION && spec.valueKind != ValueKind.SIGNAL) return null
     val quote = if (markup.getOrNull(at.valueStart - 1) == '\'') '"' else '\''

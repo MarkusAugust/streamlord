@@ -1,5 +1,5 @@
 {
-  "$comment": "What completion offers where a caret stands in markup, read as the browser reads it: the markup is before + after, the caret between them, prefix the attribute prefix (data- when left out), and a workspace that defines the signal count. A quoted attribute value is an expression to complete in, element text, a comment, raw text and the space between attributes are not, and an attribute name gets its modifiers from the tag it stands in. templates false reads the markup as an HTML string in Kotlin does, without template comments. labels are the items in order, alone whether no other completion belongs there.",
+  "$comment": "What completion offers where a caret stands in markup, read as the browser reads it: the markup is before + after, the caret between them, prefix the attribute prefix (data- when left out), and a workspace that defines the signal count. A quoted attribute value is an expression to complete in, element text, a comment, raw text and the space between attributes are not, and an attribute name gets its modifiers from the tag it stands in. labels are the items in order, alone whether no other completion belongs there.",
   "cases": [
     {
       "name": "a value over several lines",
@@ -276,14 +276,6 @@
         "window"
       ],
       "alone": true
-    },
-    {
-      "name": "a template comment opens a tag without templates",
-      "templates": false,
-      "before": "{{!-- <i --}}<div data-on:click__",
-      "after": "></div>",
-      "labels": [],
-      "alone": false
     }
   ]
 }
