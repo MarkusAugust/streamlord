@@ -343,10 +343,15 @@ private fun scanMarkupTracked(
     val stackP = ArrayList<Int>()
     val stackLi = ArrayList<Int>()
     val stackDefinition = ArrayList<Int>()
-    // How many elements of each name are open, so an end tag that matches none costs nothing.
-    val open = HashMap<String, Int>()
-    // How many special elements are open, so an end tag for none open knows whether one would stop it.
-    var specialOpen = 0
+    // The nearest special element, which stops an end tag's search; and the lowest element of the
+    // run of foreign ones an end tag in foreign content searches before the HTML rule takes over.
+    val stackSpecial = ArrayList<Int>()
+    val stackForeignRun = ArrayList<Int>()
+    // Where the open elements of each name stand, of any namespace and of HTML, nearest last.
+    val open = HashMap<String, ArrayList<Int>>()
+    val openHtml = HashMap<String, ArrayList<Int>>()
+
+    fun opened(name: String): Int = open[name]?.size ?: 0
     var stray = false
     // An svg or math `script` or `style` holds elements, but the text in it is still a program,
     // so all of it, from the first one opened to the last one closed, is reported as code.
@@ -360,9 +365,10 @@ private fun scanMarkupTracked(
         at: Int,
     ) {
         val k = stackName.size
-        val html = ns == NS_HTML
-        val bounds = if (html) name in BUTTON_SCOPE else htmlContent || name == "annotation-xml"
-        val stopsItems = (if (html) name in SPECIAL else bounds) && !(html && name in LIST_LOOP_PASSES)
+        val inHtml = ns == NS_HTML
+        val bounds = if (inHtml) name in BUTTON_SCOPE else htmlContent || name == "annotation-xml"
+        val special = if (inHtml) name in SPECIAL else bounds
+        val stopsItems = special && !(inHtml && name in LIST_LOOP_PASSES)
 
         // The new element where it is the one sought, none where it stops the search, else what the search below finds.
         fun found(
@@ -375,26 +381,30 @@ private fun scanMarkupTracked(
                 stops -> -1
                 else -> below.lastOrNull() ?: -1
             }
-        stackP += found(stackP, html && name == "p", bounds)
-        stackLi += found(stackLi, html && name in LIST_ITEM, stopsItems)
-        stackDefinition += found(stackDefinition, html && name in DEFINITION_ITEMS, stopsItems)
+        stackP += found(stackP, inHtml && name == "p", bounds)
+        stackLi += found(stackLi, inHtml && name in LIST_ITEM, stopsItems)
+        stackDefinition += found(stackDefinition, inHtml && name in DEFINITION_ITEMS, stopsItems)
+        stackSpecial += found(stackSpecial, special, false)
+        stackForeignRun += found(stackForeignRun, k > 0 && stackNs[k - 1] == NS_HTML, false)
         stackNs += ns
         stackName += name
         stackHtmlContent += htmlContent
-        open[name] = (open[name] ?: 0) + 1
-        if (if (ns == NS_HTML) name in SPECIAL else htmlContent || name == "annotation-xml") specialOpen++
+        open.getOrPut(name) { ArrayList() } += k
+        if (inHtml) openHtml.getOrPut(name) { ArrayList() } += k
         if (ns != NS_HTML && name in CODE_TEXT && foreignCode++ == 0) foreignCodeStart = at
     }
 
     fun pop(at: Int) {
         val name = stackName.removeAt(stackName.size - 1)
         val ns = stackNs.removeAt(stackNs.size - 1)
-        val htmlContent = stackHtmlContent.removeAt(stackHtmlContent.size - 1)
+        stackHtmlContent.removeAt(stackHtmlContent.size - 1)
         stackP.removeAt(stackP.size - 1)
         stackLi.removeAt(stackLi.size - 1)
         stackDefinition.removeAt(stackDefinition.size - 1)
-        open[name] = open.getValue(name) - 1
-        if (if (ns == NS_HTML) name in SPECIAL else htmlContent || name == "annotation-xml") specialOpen--
+        stackSpecial.removeAt(stackSpecial.size - 1)
+        stackForeignRun.removeAt(stackForeignRun.size - 1)
+        open.getValue(name).let { it.removeAt(it.size - 1) }
+        if (ns == NS_HTML) openHtml.getValue(name).let { it.removeAt(it.size - 1) }
         if (ns != NS_HTML && name in CODE_TEXT && --foreignCode == 0) visitor.code(foreignCodeStart, at)
     }
 
@@ -417,12 +427,6 @@ private fun scanMarkupTracked(
         } else {
             stackNs.last()
         }
-
-    // Whether the open element at [k] bounds a search in button scope, or is special to the list item loop.
-    fun boundsScope(k: Int): Boolean =
-        if (stackNs[k] == NS_HTML) stackName[k] in BUTTON_SCOPE else stackHtmlContent[k] || stackName[k] == "annotation-xml"
-
-    fun special(k: Int): Boolean = if (stackNs[k] == NS_HTML) stackName[k] in SPECIAL else boundsScope(k)
 
     fun popTo(
         k: Int,
@@ -462,24 +466,28 @@ private fun scanMarkupTracked(
     // HTML element of the name, unless a special one stands nearer, which leaves it closing nothing.
     // The end tags it has a rule for, `</ul>`, `</p>`, `</b>`, close the nearest open element of the name.
     fun htmlEndTagTarget(name: String): Int {
-        if ((open[name] ?: 0) == 0) return if (name in OWN_END_TAG_RULE || specialOpen == 0) NOT_OPEN else BLOCKED
-        for (k in stackName.indices.reversed()) {
-            if (stackNs[k] == NS_HTML && stackName[k] == name) return k
-            if (name !in OWN_END_TAG_RULE && special(k)) return BLOCKED
+        val nearest = openHtml[name]?.lastOrNull() ?: -1
+        if (name in OWN_END_TAG_RULE) return if (nearest >= 0) nearest else NOT_OPEN
+        val special = stackSpecial.lastOrNull() ?: -1
+        return when {
+            nearest >= 0 && nearest >= special -> nearest
+            special >= 0 -> BLOCKED
+            else -> NOT_OPEN
         }
-        return NOT_OPEN
     }
 
     // Where an end tag closes to, or BLOCKED or NOT_OPEN. In foreign content, the nearest open element
     // of the name, until an HTML element is open, whose rule takes over from there.
     fun endTagTarget(name: String): Int {
         if (stackName.isEmpty() || stackNs.last() == NS_HTML) return htmlEndTagTarget(name)
-        if ((open[name] ?: 0) == 0) return NOT_OPEN
-        for (k in stackName.indices.reversed()) {
-            if (stackName[k] == name) return k
-            if (k > 0 && stackNs[k - 1] == NS_HTML) return htmlEndTagTarget(name)
+        if (opened(name) == 0) return NOT_OPEN
+        val nearest = open.getValue(name).last()
+        val run = stackForeignRun.last()
+        return when {
+            nearest >= run -> nearest
+            run > 0 -> htmlEndTagTarget(name)
+            else -> NOT_OPEN
         }
-        return NOT_OPEN
     }
 
     val n = html.length
@@ -490,7 +498,7 @@ private fun scanMarkupTracked(
             val lt = if (templates) nextTagOrBrace(html, i) else html.indexOf('<', i)
             if (lt < 0) break
             if (html[lt] == '{') {
-                val end = templateCommentEnd(html, lt)
+                val end = ends?.commentEnd(lt) ?: -1
                 if (end < 0) {
                     i = lt + 1
                     continue
@@ -584,7 +592,7 @@ private fun scanMarkupTracked(
 
             if (html5) {
                 if (name in IGNORED_IN_BODY) continue
-                if (name in TABLE_PARTS && context != NS_HTML && (open["table"] ?: 0) == 0 && (open["template"] ?: 0) == 0) continue
+                if (name in TABLE_PARTS && context != NS_HTML && opened("table") == 0 && opened("template") == 0) continue
                 if (name != "svg" && name != "math") closeImplied(name, lt)
                 // HTML raw-text and code elements swallow their body to their own close tag.
                 if (raw != null) {
@@ -1015,26 +1023,6 @@ private fun nextTagOrBrace(
 }
 
 /**
- * Where a Pebble or Twig comment, or a Mustache or Handlebars one, that starts at [at] ends, or -1
- * where none does: one is skipped only when it closes, because `{#` also opens a block in other
- * template languages.
- */
-private fun templateCommentEnd(
-    html: String,
-    at: Int,
-): Int {
-    val close =
-        when {
-            html.startsWith("{#", at) -> "#}"
-            html.startsWith("{{!--", at) -> "--}}"
-            html.startsWith("{{!", at) -> "}}"
-            else -> return -1
-        }
-    val end = html.indexOf(close, at + 2)
-    return if (end < 0) -1 else end + close.length
-}
-
-/**
  * The opening and the closing of a template tag at [at]: a FreeMarker comment, which only `-->`
  * ends, a JSP comment, and FreeMarker's directives and macro calls (`<#if>`, `</#if>`, `<@row/>`).
  */
@@ -1064,13 +1052,14 @@ public fun templateConstructEnd(
 ): Int = TemplateEnds(html).end(at)
 
 /**
- * [templateConstructEnd] over one [html], which keeps what it found: a walk asks at every character
- * of every tag, and each ask for a construct that never closes would otherwise search to the end.
+ * [templateConstructEnd], and where a template comment in text ends, over one [html], which keeps what
+ * it found: a walk asks at every character of every tag and every brace of text, and each ask for a
+ * construct that never closes would otherwise search to the end.
  */
 internal class TemplateEnds(
     private val html: String,
 ) {
-    /** Where each `(` is closed, as a count of the brackets from it finds it, or -1 where none closes it. */
+    /** Where the `)` that closes each `(` stands, counting brackets from it, or -1 where none does. */
     private val closingBracket: IntArray by lazy(LazyThreadSafetyMode.NONE) {
         val closing = IntArray(html.length) { -1 }
         val open = ArrayList<Int>()
@@ -1094,6 +1083,23 @@ internal class TemplateEnds(
     ): Int {
         searched[close]?.let { (start, found) -> if (from >= start && (found < 0 || from <= found)) return found }
         return html.indexOf(close, from).also { searched[close] = from to it }
+    }
+
+    /**
+     * Where a Pebble or Twig comment, or a Mustache or Handlebars one, that starts at [at] in text ends,
+     * or -1 where none does: one is skipped only when it closes, because `{#` also opens a block in
+     * other template languages.
+     */
+    fun commentEnd(at: Int): Int {
+        val close =
+            when {
+                html.startsWith("{#", at) -> "#}"
+                html.startsWith("{{!--", at) -> "--}}"
+                html.startsWith("{{!", at) -> "}}"
+                else -> return -1
+            }
+        val end = indexOf(close, at + 2)
+        return if (end < 0) -1 else end + close.length
     }
 
     /** Where a template construct that starts at [at] ends, or [at] when none starts there. */
