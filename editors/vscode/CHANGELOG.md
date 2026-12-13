@@ -24,6 +24,9 @@ the project, so declare it with the DSL or in a template.
 
 **Fixes**
 
+- A large HTML or template file is no longer slow to read where it has many `@get(` that never
+  close, many Handlebars or Mustache blocks such as `{{#if x}}`, or thousands of elements left open:
+  8,000 lines with a `@get(` took 1.3 to 2.4 s, now about 0.1 s (#505).
 - `Int?` written into a Datastar expression gets no message (#497).
 - kotlinx.html's `attributes["data-signals"] = "{...}"` declares its keys as signals (#495).
 - `attributes["data-bind"] = "query"`, `attributes.put(...)` and a helper of your own,

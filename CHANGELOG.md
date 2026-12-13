@@ -144,6 +144,17 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### The analysis, in both editors and the build
 
+- Four shapes no longer make the markup reading, which the editors, the check and the SDK share,
+  slow down with the square of the file (#505). Each searched to the end of the file, or through
+  every open element, each time it met one:
+  - a template construct in a tag that never closes, `@get(`, `#if(`, `{{` or `<%`;
+  - a template comment in text that never closes, `{#` or `{{!`, which every Handlebars or Mustache
+    block, `{{#if x}}`, starts like;
+  - an element that closes a `<p>`, `<li>` or `<dd>`, under thousands of elements left open;
+  - an end tag that a special element stops, `</span>` past a `<div>`, under thousands of elements.
+
+  8,000 lines with a `@get(` that never closes took 1.3 s to check in IntelliJ and the build and
+  2.4 s in VS Code; now about 0.1 s. Every answer is the same as before.
 - A number or a boolean that may be null, `Int?`, written into a Datastar expression is let be, as one
   that cannot be null is: it writes its digits or `null` (#497).
 - `attributes["data-signals"] = "{shopCount: 1}"`, kotlinx.html's object form, declares its keys as signals,
