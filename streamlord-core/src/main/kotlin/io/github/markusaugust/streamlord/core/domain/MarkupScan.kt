@@ -495,18 +495,41 @@ private fun scanMarkupTracked(
 
     fun walk(): Boolean {
         var i = 0
+        // Where the last template comment, and the last template construct, in text that closes on
+        // its line ends. A comment's or a raw-text element's opener in one, `@* <textarea> *@` or
+        // `{{ "<!--" }}`, may never reach the page: where it does not close in there too, it opens nothing.
+        var commentSpan = -1
+        var constructSpan = -1
+        // The end of the span an opener at this `<` stands in, or -1 where it opens as ever.
+        var within = -1
         while (i < n) {
             val lt = if (templates) nextTagOrBrace(html, i) else html.indexOf('<', i)
             if (lt < 0) break
-            if (html[lt] == '{') {
-                val end = ends?.commentEnd(lt) ?: -1
-                if (end < 0) {
+            within = -1
+            if (ends != null) {
+                val end = ends.commentEnd(lt)
+                if (end >= 0) {
+                    visitor.declaration(lt, end)
+                    i = end
+                    continue
+                }
+                commentSpan = maxOf(commentSpan, ends.lineCommentEnd(lt))
+                if (html[lt] == '{' || html.startsWith("<%", lt)) constructSpan = maxOf(constructSpan, ends.lineConstructEnd(lt))
+                if (html[lt] != '<') {
                     i = lt + 1
                     continue
                 }
-                visitor.declaration(lt, end)
-                i = end
-                continue
+                // In a construct, only an opener a string starts, `"<!--"`, is the construct's own text.
+                within =
+                    when {
+                        lt < commentSpan -> commentSpan
+                        lt < constructSpan && html.getOrNull(lt - 1).let { it == '"' || it == '\'' || it == '`' } -> constructSpan
+                        else -> -1
+                    }
+                if (within >= 0 && html.startsWith("<!--", lt) && !ends.closesBefore("-->", lt + 4, within)) {
+                    i = lt + 1
+                    continue
+                }
             }
             val foreignNow = insertionNs() != NS_HTML
             if (html.startsWith("<!--", lt)) {
@@ -588,7 +611,9 @@ private fun scanMarkupTracked(
             val svgInAnnotation =
                 !exits && name == "svg" && stackNs.isNotEmpty() && stackNs.last() == NS_MATH && stackName.last() == "annotation-xml"
             val html5 = exits || svgInAnnotation || (insertionNs() == NS_HTML && !mathInText)
-            val raw = if (html5) RAW_TEXT.firstOrNull { it == name } else null
+            val raw =
+                (if (html5) RAW_TEXT.firstOrNull { it == name } else null)
+                    ?.takeUnless { within >= 0 && ends?.closesBefore("</$it", i, within, ignoreCase = true) == false }
             visitor.startTag(name, lt, end, selfClosing, raw != null)
 
             if (html5) {
@@ -1015,12 +1040,15 @@ private fun scanTag(
     return -1
 }
 
-/** Where the next `<` or `{` at or after [from] is, or -1. */
+/** Where the next `<` or `{`, or the `@*` or `#*` of a Razor or Velocity comment, at or after [from] is, or -1. */
 private fun nextTagOrBrace(
     html: String,
     from: Int,
 ): Int {
-    for (i in from until html.length) if (html[i] == '<' || html[i] == '{') return i
+    for (i in from until html.length) {
+        val c = html[i]
+        if (c == '<' || c == '{' || ((c == '@' || c == '#') && html.getOrNull(i + 1) == '*')) return i
+    }
     return -1
 }
 
@@ -1055,6 +1083,30 @@ private val TEMPLATE_PAIRS = CatalogTemplateSyntax.pairs.sortedByDescending { it
  * hides no tag after it.
  */
 private val CLOSE_ANYWHERE = setOf("{{", "{%", "<%", "<#", "</#", "<@")
+
+/**
+ * Template comments, which write nothing, the longest opener first: Handlebars `{{!-- --}}` and `{{! }}`,
+ * Go `{{/* */}}`, Blade `{{-- --}}`, ERB `<%# %>`, Pebble and Twig `{# #}`, Smarty `{* *}`, Razor `@* *@`
+ * and Velocity `#* *#`.
+ */
+private val TEMPLATE_COMMENTS =
+    listOf(
+        "{{!--" to "--}}",
+        "{{/*" to "*/}}",
+        "{{--" to "--}}",
+        "{{!" to "}}",
+        "<%#" to "%>",
+        "{#" to "#}",
+        "{*" to "*}",
+        "@*" to "*@",
+        "#*" to "*#",
+    )
+
+/**
+ * The comments a tag's walk reads itself: not those the catalog's `{{` and `<%` end, nor `{#`, which
+ * [TemplateEnds.end] ends at its closer wherever that stands. Each ends only where no tag starts before its closer.
+ */
+private val TAG_COMMENTS = TEMPLATE_COMMENTS.filter { (open) -> !open.startsWith("{{") && !open.startsWith("<%") && open != "{#" }
 
 /**
  * Where a template construct that starts at [at] between a tag's attributes ends, or [at] when none
@@ -1137,10 +1189,58 @@ internal class TemplateEnds(
         return if (end < 0) -1 else end + close.length
     }
 
+    /** Where the line that holds [at] ends. */
+    private fun lineEnd(at: Int): Int = indexOf("\n", at).let { if (it < 0) html.length else it }
+
+    /** Where a comment of [TEMPLATE_COMMENTS] that starts at [at] in text ends, where it closes on its line; or -1. */
+    fun lineCommentEnd(at: Int): Int {
+        val (open, close) = TEMPLATE_COMMENTS.firstOrNull { html.startsWith(it.first, at) } ?: return -1
+        val found = indexOf(close, at + open.length)
+        return if (found in 0 until lineEnd(at)) found + close.length else -1
+    }
+
+    /**
+     * Where a construct of the catalog that the walk meets at [at] in text ends, where it closes on its
+     * line; or -1. A brace construct starts at its sigil, `${`, before the `{` the walk meets.
+     */
+    fun lineConstructEnd(at: Int): Int {
+        val line = lineEnd(at)
+        for ((open, close) in TEMPLATE_PAIRS) {
+            if (!html.startsWith(open, at)) continue
+            val found = indexOf(close, at + open.length)
+            if (found in 0 until line) return found + close.length
+        }
+        if (html[at] == '{') {
+            for (open in CatalogTemplateSyntax.braces) {
+                val start = at - open.length + 1
+                if (start < 0 || !html.startsWith(open, start)) continue
+                val close = closingBrace[at]
+                if (close in 0 until line) return close + 1
+            }
+        }
+        return -1
+    }
+
+    /** Whether [close] stands in [html] from [from] and before [end]. */
+    fun closesBefore(
+        close: String,
+        from: Int,
+        end: Int,
+        ignoreCase: Boolean = false,
+    ): Boolean {
+        for (k in from..end - close.length) if (html.regionMatches(k, close, 0, close.length, ignoreCase)) return true
+        return false
+    }
+
     /** Where a template construct that starts at [at] between attributes ends, or [at] when none starts there. */
     fun end(at: Int): Int {
         // `{#` is a Pebble or Twig comment, which the catalog leaves out: other languages open a block with it.
         if (html.startsWith("{#", at)) return indexOf("#}", at + 2).let { if (it < 0) at else it + 2 }
+        for ((open, close) in TAG_COMMENTS) {
+            if (!html.startsWith(open, at)) continue
+            val found = indexOf(close, at + 2)
+            if (found >= 0 && found < tagStarts[at + open.length]) return found + close.length
+        }
         val catalog = catalogEnd(at, anywhere = true)
         if (catalog > at) return catalog
         val call = TEMPLATE_CALL.find(html.substring(at, minOf(html.length, at + 32))) ?: return at

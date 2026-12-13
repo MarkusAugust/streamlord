@@ -168,6 +168,12 @@ All notable changes to Streamlord are recorded here. The format follows
   `!{ }`, FreeMarker's `[#if ]`, `[= ]` and `</@macro>`, and in a value `{{ }}` and `<%= %>` too. One
   it did not read before is passed over only where it closes before the next tag starts, so code left
   open while it is typed hides no tag after it.
+- A comment's or a raw-text element's opener in a template comment, `@* <textarea> *@`, or written as a
+  string by template output, `{{ "<!--" }}`, no longer hides the checks after it (#505). The page may
+  never get that opener, so where the comment or the output closes on its line and the opener does not
+  close in it too, it opens no comment and no raw text; the tag is still read. The comments are those of
+  Handlebars, Go, Blade, ERB, Pebble, Smarty, Razor and Velocity. Smarty, Razor and Velocity comments
+  with a `>` in them no longer end a tag either, where they close before the next tag starts.
 - A number or a boolean that may be null, `Int?`, written into a Datastar expression is let be, as one
   that cannot be null is: it writes its digits or `null` (#497).
 - `attributes["data-signals"] = "{shopCount: 1}"`, kotlinx.html's object form, declares its keys as signals,
