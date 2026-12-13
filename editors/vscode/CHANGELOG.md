@@ -36,6 +36,9 @@ the project, so declare it with the DSL or in a template.
 - A `<textarea>` or `<!--` in a template comment, `@* <textarea> *@`, or written by template output,
   `{{ "<!--" }}`, no longer hides the checks after it, and a template comment with a `>` in it, such as
   `<div @* a > b *@ data-text="$a-b">`, no longer ends the tag (#505).
+- A class read without `@Serializable` gets the hint that signals are written at run time only where
+  a page's tag that writes them is read: one in a `<textarea>`, or in a comment in a tag,
+  `<div @* data-signals="{{ x }}" *@>`, no longer counts, and one after a `{#` that never closes does (#513).
 - `Int?` written into a Datastar expression gets no message (#497).
 - kotlinx.html's `attributes["data-signals"] = "{...}"` declares its keys as signals (#495).
 - `attributes["data-bind"] = "query"`, `attributes.put(...)` and a helper of your own,

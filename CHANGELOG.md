@@ -174,6 +174,12 @@ All notable changes to Streamlord are recorded here. The format follows
   close in it too, it opens no comment and no raw text; the tag is still read. The comments are those of
   Handlebars, Go, Blade, ERB, Pebble, Smarty, Razor and Velocity. Smarty, Razor and Velocity comments
   with a `>` in them no longer end a tag either, where they close before the next tag starts.
+- Whether a page writes signals at run time, which leaves a class read without `@Serializable`
+  unjudged, is read in the tags core's walk reads, as every other check of the page is, and no longer
+  by a list of template comments of the analysis's own (#513). A `data-signals` a template writes in a
+  `<textarea>` or a `<title>`, in a comment in a tag, `<div @* data-signals="{{ x }}" *@>`, or in a
+  `{{!-- --}}` after a `}}` in it no longer counts, and one after a `{#` or a `{{!--` that never closes
+  does.
 - A number or a boolean that may be null, `Int?`, written into a Datastar expression is let be, as one
   that cannot be null is: it writes its digits or `null` (#497).
 - `attributes["data-signals"] = "{shopCount: 1}"`, kotlinx.html's object form, declares its keys as signals,
