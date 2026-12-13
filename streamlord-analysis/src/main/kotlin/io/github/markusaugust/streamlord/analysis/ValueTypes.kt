@@ -4,8 +4,8 @@ import io.github.markusaugust.streamlord.core.client.regex
 
 /*
  * What a Kotlin type or string literal, as the source writes it, tells of a value joined into
- * HTML. The analysis reads declarations with these, and the types an editor resolved, and the IntelliJ
- * plugin reads with them the literals it finds, so each rule is written once. The cases are in cases/value-types.json.
+ * HTML. The analysis reads declarations with these, and the types an editor resolved, so each rule is
+ * written once. The cases are in cases/value-types.json.
  */
 
 private val NUMBER_TYPE = regex("""(?:kotlin\.)?(?:Int|Long|Short|Byte|Double|Float)""")
@@ -38,19 +38,6 @@ private val COLLECTIONS: Set<String> =
             listOf("", "Int", "Long", "Short", "Byte", "Double", "Float", "Boolean", "Char").map { "kotlin.${it}Array" } +
             "kotlin.sequences.Sequence"
     ).toSet()
-
-/**
- * A tag, a comment or a doctype first, in a literal's text at runtime, [KotlinString.text], where each template is
- * `__kt__`: one may name the tag when a space, `>` or `/` follows it. Values before an end tag too, `$a</div>`, the
- * last of an element's text; before any other `<` they could be a type, `$type<String>`. Whitespace and letters as
- * HTML has them, ASCII only, so that it means the same on the JVM and in JavaScript; at most 64 values, as a longer
- * run would overflow the JVM's stack.
- */
-private val TEXT_TAG_START =
-    regex(
-        """^[ \t\n\f\r]*(?:<(?:/?[A-Za-z]|__kt__(?=[ \t\n\f\r>/])|!--|![Dd][Oo][Cc][Tt][Yy][Pp][Ee])""" +
-            """|(?:__kt__[ \t\n\f\r]*){1,64}</[A-Za-z])""",
-    )
 
 /** The fact of what an editor answered of a value: a constant is one whatever its type, and any other value is what its type says. */
 internal fun ValueAnswer.fact(): ValueFact? = if (constant) ValueFact.CONSTANT else type?.let(::resolvedFact)
@@ -132,6 +119,3 @@ internal fun declaredFact(
 
         else -> fact
     }
-
-/** Whether a literal's text at runtime, [KotlinString.text], starts with a tag, a comment or a doctype, as markup does. */
-internal fun textOpensWithTag(text: String): Boolean = TEXT_TAG_START.containsMatchIn(text)

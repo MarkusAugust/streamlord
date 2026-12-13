@@ -25,7 +25,6 @@ class DatastarStringsTest {
             is DatastarString.Expression -> "Expression"
             is DatastarString.SignalName -> "SignalName"
             is DatastarString.AttributeName -> "AttributeName"
-            is DatastarString.Html -> "Html"
         } to text.substring(it.string.contentStart, it.string.contentEnd)
     }
 
