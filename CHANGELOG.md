@@ -1268,6 +1268,11 @@ now requires Trusted Types. Several signatures changed: read Breaking changes fi
 
 ### Fixed
 
+- The markup walk the editors, the check and the SDK share takes time that grows with the markup
+  (#505). A `@get(` or `#if(` in a tag that never closed made it search to the end of the file
+  each time it met one, and elements left open, thousands of `<div>`, made each new element search
+  all of them for a `<p>` to close. 8,000 lines of the first took 2.4 s to check, now 0.1 s. Every
+  answer is the same as before.
 - In both editors, an attribute on a line of its own, in a tag opened on a line above, gets its
   completions: the events after `data-on:`, the modifiers after `__` and their values, and in a
   Kotlin string the attribute names as well. Completion read only the caret's line, so it found
