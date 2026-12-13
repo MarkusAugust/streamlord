@@ -39,22 +39,11 @@ public sealed interface DatastarString {
         override val string: KotlinString,
         override val parts: List<NameToken>,
     ) : DatastarString
-
-    /** Markup, with the names of its Datastar attributes and what Datastar reads in their values. */
-    public class Html internal constructor(
-        override val string: KotlinString,
-        painted: () -> Pair<List<NameToken>, List<Token>>,
-    ) : DatastarString {
-        private val painted by lazy(painted)
-        override val parts: List<NameToken> get() = painted.first
-        override val tokens: List<Token> get() = painted.second
-    }
 }
 
 /**
  * Every string of the Kotlin file [source] that is Datastar's, in the order of the file: what colouring and spelling
- * ask of a string. kotlinx.html's `attributes["data-..."]` is Datastar whatever the file can call, and so is a string
- * that reads as HTML; the markup handed to a call is where the file has core. A DSL call's string is where the file can
+ * ask of a string. kotlinx.html's `attributes["data-..."]` is Datastar whatever the file can call. A DSL call's string is where the file can
  * call the DSL and [Source.foreign] does not say the call is somebody else's; an option such as `payloadExpr` is taken by
  * its name, wherever the file can call the DSL.
  */

@@ -949,7 +949,10 @@ private fun declared(
         // Markup written in a string is no DSL's, and declares nothing.
         for ((i, s) in lex.strings.withIndex()) {
             if (s.unterminated) continue
-            val value = lex.strings.getOrNull(i + 1)?.takeIf { !it.unterminated && ATTRIBUTE_VALUE_AFTER.matches(src.substring(s.end, it.start)) }
+            val value =
+                lex.strings.getOrNull(i + 1)?.takeIf {
+                    !it.unterminated && ATTRIBUTE_VALUE_AFTER.matchEntire(src.substring(s.end, it.start)) != null
+                }
             attributes.keyedName.matchEntire(s.text)?.let { m ->
                 val written = attributes.keyedName.groupAt(s.text, m, 1)!!
                 val key = written.value.substringBefore("__")
@@ -960,13 +963,13 @@ private fun declared(
                 if (value != null && attributes.signals(m.value)) out += objectDeclarations(value, "$name.", spread)
             }
             if (value == null) continue
-            if (attributes.valueName.matches(s.text)) {
+            if (attributes.valueName.matchEntire(s.text) != null) {
                 NAME_VALUE.matchEntire(value.text)?.let {
                     val at = value.toSource(0, it.value.length)
                     out += SignalDeclaration(at.first, at.last + 1, it.value)
                 }
             }
-            if (attributes.objectName.matches(s.text)) out += objectDeclarations(value, "", spread)
+            if (attributes.objectName.matchEntire(s.text) != null) out += objectDeclarations(value, "", spread)
         }
     }
     // In markup, a keyed attribute may carry modifiers after the key: data-signals:foo-bar__ifmissing, and

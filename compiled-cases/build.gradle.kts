@@ -13,22 +13,18 @@ kotlin.compilerOptions.optIn.add("io.github.markusaugust.streamlord.core.Interna
 
 /*
  * The cases are text. Each value of nullable-values.json is written as a function the compiler types,
- * so the test can ask whether it may be null. Each call of call-resolution.json is a file of its own,
- * run, so the test can ask which function Kotlin calls.
+ * so the test can ask whether it may be null.
  */
 val cases = rootProject.layout.projectDirectory.dir("editors/vscode/test/fixtures/cases")
 val probes = layout.buildDirectory.dir("generated/probes")
 val generateProbes =
     tasks.register<JavaExec>("generateProbes") {
-        description = "Writes each value and each call of the tables as Kotlin the test compiles."
+        description = "Writes each value of the table as Kotlin the test compiles."
         group = "build"
         classpath = generator.runtimeClasspath
         mainClass.set("io.github.markusaugust.streamlord.probes.GenerateKt")
         inputs
-            .files(
-                cases.file("nullable-values.json"),
-                cases.file("call-resolution.json"),
-            )
+            .file(cases.file("nullable-values.json"))
             .withPathSensitivity(PathSensitivity.RELATIVE)
         outputs.dir(probes)
         args(cases.asFile.path, probes.get().asFile.path)

@@ -508,7 +508,3 @@ internal fun lexKotlin(src: String): KotlinLex {
     }
     return KotlinLex(strings, mask, comments)
 }
-
-/** IntelliJ's injection annotation for HTML, by its short name or its qualified one, on a use site and with a prefix or a suffix too. */
-internal const val HTML_LANGUAGE =
-    """@(?:[a-z]+:\s*)?(?:org\.intellij\.lang\.annotations\.)?Language\s*\(\s*(?:value\s*=\s*)?"html"\s*(?:,[^()]*)?\)"""
