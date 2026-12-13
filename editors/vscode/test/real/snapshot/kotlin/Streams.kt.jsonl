@@ -8,27 +8,19 @@
 {"what":"diagnostic","code":"unsafe-interpolation","link":"https://streamlord.sobernetics.no/messages/#unsafe-interpolation","message":"Write $name with JsonWriter.writeString, outside the script's own quotes, as in 'Hi ' + it. The browser runs the script, so text in $name could be code.","range":"37:36-37:41","severity":"Warning","source":"streamlord"}
 {"what":"action","at":"1:1-39:1","n":0,"after":{"value":"324b1df482b4"},"edits":[{"file":"kotlin/Streams.kt","range":"26:33-26:33","text":"selector = \"\", "}],"kind":"quickfix","preferred":true,"title":"Add selector = \"\""}
 {"what":"action","at":"26:5-26:18","n":0,"after":{"value":"324b1df482b4"},"edits":[{"file":"kotlin/Streams.kt","range":"26:33-26:33","text":"selector = \"\", "}],"kind":"quickfix","preferred":true,"title":"Add selector = \"\""}
-{"what":"definition","at":"9:53-9:58","answers":[{"file":"kotlin/Streams.kt","range":"9:53-9:58"},{"file":"kotlin/Streams.kt","range":"17:19-17:24"},{"file":"kotlin/Streams.kt","range":"18:23-18:28"}]}
-{"what":"definition","at":"9:83-9:88","answers":[{"file":"kotlin/Streams.kt","range":"9:53-9:58"},{"file":"kotlin/Streams.kt","range":"17:19-17:24"},{"file":"kotlin/Streams.kt","range":"18:23-18:28"}]}
-{"what":"definition","at":"17:19-17:24","answers":[{"file":"kotlin/Streams.kt","range":"9:53-9:58"},{"file":"kotlin/Streams.kt","range":"17:19-17:24"},{"file":"kotlin/Streams.kt","range":"18:23-18:28"}]}
+{"what":"definition","at":"17:19-17:24","answers":[{"file":"kotlin/Streams.kt","range":"17:19-17:24"},{"file":"kotlin/Streams.kt","range":"18:23-18:28"}]}
 {"what":"definition","at":"17:41-17:50","answers":[{"file":"kotlin/Streams.kt","range":"17:41-17:50"},{"file":"kotlin/Streams.kt","range":"19:20-19:29"}]}
-{"what":"definition","at":"18:23-18:28","answers":[{"file":"kotlin/Streams.kt","range":"9:53-9:58"},{"file":"kotlin/Streams.kt","range":"17:19-17:24"},{"file":"kotlin/Streams.kt","range":"18:23-18:28"}]}
+{"what":"definition","at":"18:23-18:28","answers":[{"file":"kotlin/Streams.kt","range":"17:19-17:24"},{"file":"kotlin/Streams.kt","range":"18:23-18:28"}]}
 {"what":"definition","at":"18:35-18:41","answers":[{"file":"kotlin/Streams.kt","range":"18:35-18:41"}]}
 {"what":"definition","at":"18:46-18:50","answers":[{"file":"kotlin/Streams.kt","range":"18:46-18:50"}]}
 {"what":"definition","at":"19:20-19:29","answers":[{"file":"kotlin/Streams.kt","range":"17:41-17:50"},{"file":"kotlin/Streams.kt","range":"19:20-19:29"}]}
-{"what":"references","at":"9:53-9:58","answers":[{"file":"kotlin/Streams.kt","range":"9:53-9:58"},{"file":"kotlin/Streams.kt","range":"9:83-9:88"},{"file":"kotlin/Streams.kt","range":"17:19-17:24"},{"file":"kotlin/Streams.kt","range":"18:23-18:28"}]}
-{"what":"references","at":"9:83-9:88","answers":[{"file":"kotlin/Streams.kt","range":"9:53-9:58"},{"file":"kotlin/Streams.kt","range":"9:83-9:88"},{"file":"kotlin/Streams.kt","range":"17:19-17:24"},{"file":"kotlin/Streams.kt","range":"18:23-18:28"}]}
-{"what":"references","at":"17:19-17:24","answers":[{"file":"kotlin/Streams.kt","range":"9:53-9:58"},{"file":"kotlin/Streams.kt","range":"9:83-9:88"},{"file":"kotlin/Streams.kt","range":"17:19-17:24"},{"file":"kotlin/Streams.kt","range":"18:23-18:28"}]}
+{"what":"references","at":"17:19-17:24","answers":[{"file":"kotlin/Streams.kt","range":"17:19-17:24"},{"file":"kotlin/Streams.kt","range":"18:23-18:28"}]}
 {"what":"references","at":"17:41-17:50","answers":[{"file":"kotlin/Streams.kt","range":"17:41-17:50"},{"file":"kotlin/Streams.kt","range":"19:20-19:29"}]}
-{"what":"references","at":"18:23-18:28","answers":[{"file":"kotlin/Streams.kt","range":"9:53-9:58"},{"file":"kotlin/Streams.kt","range":"9:83-9:88"},{"file":"kotlin/Streams.kt","range":"17:19-17:24"},{"file":"kotlin/Streams.kt","range":"18:23-18:28"}]}
+{"what":"references","at":"18:23-18:28","answers":[{"file":"kotlin/Streams.kt","range":"17:19-17:24"},{"file":"kotlin/Streams.kt","range":"18:23-18:28"}]}
 {"what":"references","at":"18:35-18:41","answers":[{"file":"kotlin/Streams.kt","range":"18:35-18:41"}]}
 {"what":"references","at":"18:46-18:50","answers":[{"file":"kotlin/Streams.kt","range":"18:46-18:50"}]}
 {"what":"references","at":"19:20-19:29","answers":[{"file":"kotlin/Streams.kt","range":"17:41-17:50"},{"file":"kotlin/Streams.kt","range":"19:20-19:29"}]}
-{"what":"rename","at":"1:1-9:52","error":"No signal here to rename."}
-{"what":"rename","at":"9:53-9:58","placeholder":"shown","range":"9:53-9:58"}
-{"what":"rename","at":"9:59-9:82","error":"No signal here to rename."}
-{"what":"rename","at":"9:83-9:88","placeholder":"shown","range":"9:83-9:88"}
-{"what":"rename","at":"9:89-17:18","error":"No signal here to rename."}
+{"what":"rename","at":"1:1-17:18","error":"No signal here to rename."}
 {"what":"rename","at":"17:19-17:24","placeholder":"shown","range":"17:19-17:24"}
 {"what":"rename","at":"17:25-17:40","error":"No signal here to rename."}
 {"what":"rename","at":"17:41-17:50","placeholder":"lastQuery","range":"17:41-17:50"}
@@ -41,11 +33,9 @@
 {"what":"rename","at":"18:51-19:19","error":"No signal here to rename."}
 {"what":"rename","at":"19:20-19:29","placeholder":"lastQuery","range":"19:20-19:29"}
 {"what":"rename","at":"19:30-39:1","error":"No signal here to rename."}
-{"what":"renamed","at":"9:53-9:58","edits":[{"file":"kotlin/Streams.kt","range":"9:53-9:58","text":"renamed-signal"},{"file":"kotlin/Streams.kt","range":"9:83-9:88","text":"renamedSignal"},{"file":"kotlin/Streams.kt","range":"17:19-17:24","text":"renamedSignal"},{"file":"kotlin/Streams.kt","range":"18:23-18:28","text":"renamedSignal"}],"to":"renamedSignal"}
-{"what":"renamed","at":"9:83-9:88","edits":[{"file":"kotlin/Streams.kt","range":"9:53-9:58","text":"renamed-signal"},{"file":"kotlin/Streams.kt","range":"9:83-9:88","text":"renamedSignal"},{"file":"kotlin/Streams.kt","range":"17:19-17:24","text":"renamedSignal"},{"file":"kotlin/Streams.kt","range":"18:23-18:28","text":"renamedSignal"}],"to":"renamedSignal"}
-{"what":"renamed","at":"17:19-17:24","edits":[{"file":"kotlin/Streams.kt","range":"9:53-9:58","text":"renamed-signal"},{"file":"kotlin/Streams.kt","range":"9:83-9:88","text":"renamedSignal"},{"file":"kotlin/Streams.kt","range":"17:19-17:24","text":"renamedSignal"},{"file":"kotlin/Streams.kt","range":"18:23-18:28","text":"renamedSignal"}],"to":"renamedSignal"}
+{"what":"renamed","at":"17:19-17:24","edits":[{"file":"kotlin/Streams.kt","range":"17:19-17:24","text":"renamedSignal"},{"file":"kotlin/Streams.kt","range":"18:23-18:28","text":"renamedSignal"}],"to":"renamedSignal"}
 {"what":"renamed","at":"17:41-17:50","edits":[{"file":"kotlin/Streams.kt","range":"17:41-17:50","text":"renamedSignal"},{"file":"kotlin/Streams.kt","range":"19:20-19:29","text":"renamedSignal"}],"to":"renamedSignal"}
-{"what":"renamed","at":"18:23-18:28","edits":[{"file":"kotlin/Streams.kt","range":"9:53-9:58","text":"renamed-signal"},{"file":"kotlin/Streams.kt","range":"9:83-9:88","text":"renamedSignal"},{"file":"kotlin/Streams.kt","range":"17:19-17:24","text":"renamedSignal"},{"file":"kotlin/Streams.kt","range":"18:23-18:28","text":"renamedSignal"}],"to":"renamedSignal"}
+{"what":"renamed","at":"18:23-18:28","edits":[{"file":"kotlin/Streams.kt","range":"17:19-17:24","text":"renamedSignal"},{"file":"kotlin/Streams.kt","range":"18:23-18:28","text":"renamedSignal"}],"to":"renamedSignal"}
 {"what":"renamed","at":"18:35-18:41","edits":[{"file":"kotlin/Streams.kt","range":"18:35-18:41","text":"renamedSignal"}],"to":"renamedSignal"}
 {"what":"renamed","at":"18:46-18:50","error":"'deep' in Streams.kt cannot be written so that it names 'renamedSignal'.","to":"renamedSignal"}
 {"what":"renamed","at":"19:20-19:29","edits":[{"file":"kotlin/Streams.kt","range":"17:41-17:50","text":"renamedSignal"},{"file":"kotlin/Streams.kt","range":"19:20-19:29","text":"renamedSignal"}],"to":"renamedSignal"}
