@@ -10056,6 +10056,55 @@ signal-kebab 180-184 warning: Datastar reads $a-b as one signal named a-b, and n
 signal-kebab 223-227 warning: Datastar reads $a-b as one signal named a-b, and nothing here declares it: a key a-b is the signal $aB. For a subtraction write $a - b, with spaces.
   fix "Change to $aB" 223-227 "$aB"
   fix "Write $a - b" 223-227 "$a - b"
+== corpus/html.json: a template comment in text that holds a raw-text element's opener hides nothing after it, and markup in it is read: Razor, Go, Blade, Smarty, Velocity, ERB
+signal-kebab 32-36 warning: Datastar reads $a-b as one signal named a-b, and nothing here declares it: a key a-b is the signal $aB. For a subtraction write $a - b, with spaces.
+  fix "Change to $aB" 32-36 "$aB"
+  fix "Write $a - b" 32-36 "$a - b"
+signal-kebab 103-107 warning: Datastar reads $a-b as one signal named a-b, and nothing here declares it: a key a-b is the signal $aB. For a subtraction write $a - b, with spaces.
+  fix "Change to $aB" 103-107 "$aB"
+  fix "Write $a - b" 103-107 "$a - b"
+signal-kebab 174-178 warning: Datastar reads $a-b as one signal named a-b, and nothing here declares it: a key a-b is the signal $aB. For a subtraction write $a - b, with spaces.
+  fix "Change to $aB" 174-178 "$aB"
+  fix "Write $a - b" 174-178 "$a - b"
+signal-kebab 241-245 warning: Datastar reads $a-b as one signal named a-b, and nothing here declares it: a key a-b is the signal $aB. For a subtraction write $a - b, with spaces.
+  fix "Change to $aB" 241-245 "$aB"
+  fix "Write $a - b" 241-245 "$a - b"
+signal-kebab 308-312 warning: Datastar reads $a-b as one signal named a-b, and nothing here declares it: a key a-b is the signal $aB. For a subtraction write $a - b, with spaces.
+  fix "Change to $aB" 308-312 "$aB"
+  fix "Write $a - b" 308-312 "$a - b"
+signal-kebab 376-380 warning: Datastar reads $a-b as one signal named a-b, and nothing here declares it: a key a-b is the signal $aB. For a subtraction write $a - b, with spaces.
+  fix "Change to $aB" 376-380 "$aB"
+  fix "Write $a - b" 376-380 "$a - b"
+signal-kebab 430-434 warning: Datastar reads $c-d as one signal named c-d, and nothing here declares it: a key c-d is the signal $cD. For a subtraction write $c - d, with spaces.
+  fix "Change to $cD" 430-434 "$cD"
+  fix "Write $c - d" 430-434 "$c - d"
+== corpus/html.json: template output in text that writes a comment's or a raw-text element's opener as a string hides nothing after it
+signal-kebab 28-32 warning: Datastar reads $a-b as one signal named a-b, and nothing here declares it: a key a-b is the signal $aB. For a subtraction write $a - b, with spaces.
+  fix "Change to $aB" 28-32 "$aB"
+  fix "Write $a - b" 28-32 "$a - b"
+signal-kebab 82-86 warning: Datastar reads $a-b as one signal named a-b, and nothing here declares it: a key a-b is the signal $aB. For a subtraction write $a - b, with spaces.
+  fix "Change to $aB" 82-86 "$aB"
+  fix "Write $a - b" 82-86 "$a - b"
+signal-kebab 149-153 warning: Datastar reads $a-b as one signal named a-b, and nothing here declares it: a key a-b is the signal $aB. For a subtraction write $a - b, with spaces.
+  fix "Change to $aB" 149-153 "$aB"
+  fix "Write $a - b" 149-153 "$a - b"
+signal-kebab 203-207 warning: Datastar reads $e-f as one signal named e-f, and nothing here declares it: a key e-f is the signal $eF. For a subtraction write $e - f, with spaces.
+  fix "Change to $eF" 203-207 "$eF"
+  fix "Write $e - f" 203-207 "$e - f"
+signal-kebab 229-233 warning: Datastar reads $a-b as one signal named a-b, and nothing here declares it: a key a-b is the signal $aB. For a subtraction write $a - b, with spaces.
+  fix "Change to $aB" 229-233 "$aB"
+  fix "Write $a - b" 229-233 "$a - b"
+== corpus/html.json: an opener outside a string, or in output that closes on a later line, opens as before
+== corpus/html.json: a template comment with a greater-than in a tag leaves the attributes after it read: Smarty, Razor, Velocity
+signal-kebab 28-32 warning: Datastar reads $a-b as one signal named a-b, and nothing here declares it: a key a-b is the signal $aB. For a subtraction write $a - b, with spaces.
+  fix "Change to $aB" 28-32 "$aB"
+  fix "Write $a - b" 28-32 "$a - b"
+signal-kebab 69-73 warning: Datastar reads $a-b as one signal named a-b, and nothing here declares it: a key a-b is the signal $aB. For a subtraction write $a - b, with spaces.
+  fix "Change to $aB" 69-73 "$aB"
+  fix "Write $a - b" 69-73 "$a - b"
+signal-kebab 110-114 warning: Datastar reads $a-b as one signal named a-b, and nothing here declares it: a key a-b is the signal $aB. For a subtraction write $a - b, with spaces.
+  fix "Change to $aB" 110-114 "$aB"
+  fix "Write $a - b" 110-114 "$a - b"
 == corpus/html.json: an indicator written in capitals
 indicator-without-action 6-25 warning: data-indicator tracks the requests this element sends, and nothing on it sends one. Put it on the element whose attribute calls @get, @post, @put, @patch, @delete, @query.
 == corpus/html.json: an indicator with neither key nor value, which Datastar refuses before it tracks anything

@@ -26,7 +26,7 @@ class MarkupScanTimingTest {
     @OptIn(InternalStreamlordApi::class)
     @Test
     fun `template constructs that never close in many tags are walked in time that grows with the markup`() {
-        for (opener in listOf("@get(", "#if(", "{{", "{%", "{#", "<%", "<?", "\${", "[#")) {
+        for (opener in listOf("@get(", "#if(", "{{", "{%", "{#", "<%", "<?", "\${", "[#", "{*", "@*", "#*")) {
             assertGrowsLinearly("tags with an unclosed $opener", 1_000, { "<div $opener data-bind=\"q\"></div>\n".repeat(it) }) {
                 walkMarkup(it, Discard, templates = true)
             }
@@ -66,7 +66,25 @@ class MarkupScanTimingTest {
     @OptIn(InternalStreamlordApi::class)
     @Test
     fun `template comments that never close in text are walked in time that grows with the markup`() {
-        for (line in listOf("<p>{{#if x}}y{{/if}}</p>\n", "<p>{# x</p>\n", "<p>{{! x</p>\n")) {
+        val lines =
+            listOf(
+                "<p>{{#if x}}y{{/if}}</p>\n",
+                "<p>{# x</p>\n",
+                "<p>{{! x</p>\n",
+                "<p>@* x</p>\n",
+                "<p>#* x</p>\n",
+                "<p>{* x</p>\n",
+                "<p>{{/* x</p>\n",
+                "<p>{{-- x</p>\n",
+                "<p><%# x</p>\n",
+                "<p>{{ x</p>\n",
+                "<p>\${ x</p>\n",
+                "<p>{{ \"<textarea>\" }}</p>\n",
+                "<p>@* <!-- *@</p>\n",
+                // One line, as a minified page is: what is searched to the line's end is searched once.
+                "<p>{{ \"<title>\" }}</p>",
+            )
+        for (line in lines) {
             assertGrowsLinearly(line.trim(), 1_000, { line.repeat(it) }) { walkMarkup(it, Discard, templates = true) }
         }
     }
