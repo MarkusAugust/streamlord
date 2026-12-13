@@ -1,7 +1,9 @@
 package io.github.markusaugust.streamlord.core
 
 import io.github.markusaugust.streamlord.core.catalog.CatalogNames
+import io.github.markusaugust.streamlord.core.catalog.CatalogTemplateSyntax
 import io.github.markusaugust.streamlord.core.domain.ElementsGuard
+import io.github.markusaugust.streamlord.core.json.JsonArray
 import io.github.markusaugust.streamlord.core.json.JsonObject
 import io.github.markusaugust.streamlord.core.json.JsonParser
 import io.github.markusaugust.streamlord.core.protocol.DatastarAttributes
@@ -10,7 +12,7 @@ import io.github.markusaugust.streamlord.fixtures.fixtureText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The names generated from the catalog, held to the file as core's own JSON parser reads it. */
+/** The names generated from the catalog, held to the files as core's own JSON parser reads them. */
 class CatalogNamesTest {
     private val catalog: JsonObject = JsonParser.parseObject(fixtureText("catalog/datastar-${DatastarProtocol.VERSION}.json"))
 
@@ -41,5 +43,15 @@ class CatalogNamesTest {
         // Longest first: the guard takes the first prefix a name starts with.
         assertEquals(listOf("data-star-", "data-"), ElementsGuard.defaultPrefixes)
         assertEquals("data-", DatastarAttributes.prefix)
+    }
+
+    @Test
+    fun `the generated template constructs are catalog template-syntax's, in its order`() {
+        val syntax = JsonParser.parseObject(fixtureText("catalog/template-syntax.json"))
+        assertEquals(
+            syntax.array("pairs")!!.map { (it as JsonArray).strings().let { (open, close) -> open to close } },
+            CatalogTemplateSyntax.pairs,
+        )
+        assertEquals(syntax.array("braces")!!.strings(), CatalogTemplateSyntax.braces)
     }
 }

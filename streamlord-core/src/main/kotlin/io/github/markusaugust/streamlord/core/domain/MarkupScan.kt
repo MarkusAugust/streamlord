@@ -1,6 +1,7 @@
 package io.github.markusaugust.streamlord.core.domain
 
 import io.github.markusaugust.streamlord.core.InternalStreamlordApi
+import io.github.markusaugust.streamlord.core.catalog.CatalogTemplateSyntax
 import io.github.markusaugust.streamlord.core.client.CODE_TEXT
 import io.github.markusaugust.streamlord.core.client.RAW_TEXT
 import io.github.markusaugust.streamlord.core.client.asciiLowercase
@@ -1000,7 +1001,8 @@ private fun scanTag(
                         i = if (close < 0) n else close + 1
                     } else {
                         val start = k
-                        while (k < n && !html[k].isHtmlSpace() && html[k] != '>') k++
+                        // A template's code in the value is part of it: `href=<%= url %>`.
+                        while (k < n && !html[k].isHtmlSpace() && html[k] != '>') k = templates?.valueEnd(k)?.takeIf { it > k } ?: (k + 1)
                         visitor.attribute(tag, name, nameStart, start, k, quoted = false)
                         i = k
                     }
@@ -1041,9 +1043,24 @@ private fun templateTagAt(
 private val TEMPLATE_CALL = regex("""^[@#][A-Za-z]+\s*\(""")
 
 /**
- * Where a template construct that starts at [at] inside a tag ends, or [at] when none starts
- * there: `<% %>`, `{{ }}`, `{% %}`, `{# #}`, a FreeMarker directive, or a JTE or Velocity
- * directive with its parenthesised condition. Its `>` does not end the tag.
+ * The constructs of catalog/template-syntax.json that end at a closer, the longest opener first, so
+ * that `{{{` is tried before `{{`.
+ */
+private val TEMPLATE_PAIRS = CatalogTemplateSyntax.pairs.sortedByDescending { it.first.length }
+
+/**
+ * The openers the walk passed over between attributes before it read the catalog, each of which ends at
+ * its closer wherever that stands, as it did. Any other construct ends there only where no tag starts
+ * before its closer: code that it does not close, `<?= $a` while it is typed or a `{` in a string, then
+ * hides no tag after it.
+ */
+private val CLOSE_ANYWHERE = setOf("{{", "{%", "<%", "<#", "</#", "<@")
+
+/**
+ * Where a template construct that starts at [at] between a tag's attributes ends, or [at] when none
+ * starts there: one of catalog/template-syntax.json, `<?= ?>`, `{{ }}`, `${ }` or a FreeMarker
+ * directive among them, a `{# #}` comment, or a JTE or Velocity directive with its parenthesised
+ * condition. Its `>` does not end the tag.
  */
 @InternalStreamlordApi
 public fun templateConstructEnd(
@@ -1060,17 +1077,35 @@ internal class TemplateEnds(
     private val html: String,
 ) {
     /** Where the `)` that closes each `(` stands, counting brackets from it, or -1 where none does. */
-    private val closingBracket: IntArray by lazy(LazyThreadSafetyMode.NONE) {
+    private val closingBracket: IntArray by lazy(LazyThreadSafetyMode.NONE) { closing('(', ')') }
+
+    /** Where the `}` that closes each `{` stands, as [closingBracket]. */
+    private val closingBrace: IntArray by lazy(LazyThreadSafetyMode.NONE) { closing('{', '}') }
+
+    /** Where the first tag at or after each offset starts, a `<` before a letter, `/`, `!` or `?`, or the end. */
+    private val tagStarts: IntArray by lazy(LazyThreadSafetyMode.NONE) {
+        val next = IntArray(html.length + 1) { html.length }
+        for (i in html.length - 1 downTo 0) {
+            val c = html.getOrNull(i + 1) ?: ' '
+            next[i] = if (html[i] == '<' && (c in 'a'..'z' || c in 'A'..'Z' || c in "/!?")) i else next[i + 1]
+        }
+        next
+    }
+
+    private fun closing(
+        opening: Char,
+        closer: Char,
+    ): IntArray {
         val closing = IntArray(html.length) { -1 }
         val open = ArrayList<Int>()
         for (i in html.indices) {
-            if (html[i] == '(') {
+            if (html[i] == opening) {
                 open += i
-            } else if (html[i] == ')' && open.isNotEmpty()) {
+            } else if (html[i] == closer && open.isNotEmpty()) {
                 closing[open.removeAt(open.size - 1)] = i
             }
         }
-        closing
+        return closing
     }
 
     /** For each closer, the last search: where it started and what it found. */
@@ -1102,37 +1137,38 @@ internal class TemplateEnds(
         return if (end < 0) -1 else end + close.length
     }
 
-    /** Where a template construct that starts at [at] ends, or [at] when none starts there. */
+    /** Where a template construct that starts at [at] between attributes ends, or [at] when none starts there. */
     fun end(at: Int): Int {
-        fun after(
-            close: String,
-            from: Int,
-        ): Int = indexOf(close, from).let { if (it < 0) at else it + close.length }
-        return when {
-            html.startsWith("<%", at) -> {
-                after("%>", at + 2)
-            }
+        // `{#` is a Pebble or Twig comment, which the catalog leaves out: other languages open a block with it.
+        if (html.startsWith("{#", at)) return indexOf("#}", at + 2).let { if (it < 0) at else it + 2 }
+        val catalog = catalogEnd(at, anywhere = true)
+        if (catalog > at) return catalog
+        val call = TEMPLATE_CALL.find(html.substring(at, minOf(html.length, at + 32))) ?: return at
+        return closingBracket[at + call.value.length - 1].let { if (it < 0) at else it + 1 }
+    }
 
-            html.startsWith("{{", at) -> {
-                after("}}", at + 2)
-            }
+    /**
+     * Where a construct of the catalog that starts at [at] in a value without quotes ends, or [at]: only
+     * where no tag starts before its closer, since the walk read none there before. A Datastar action,
+     * `@get(`, is the value's own.
+     */
+    fun valueEnd(at: Int): Int = catalogEnd(at, anywhere = false)
 
-            html.startsWith("{%", at) -> {
-                after("%}", at + 2)
-            }
-
-            html.startsWith("{#", at) -> {
-                after("#}", at + 2)
-            }
-
-            html.startsWith("<#", at) || html.startsWith("</#", at) || html.startsWith("<@", at) -> {
-                after(">", at + 2)
-            }
-
-            else -> {
-                val call = TEMPLATE_CALL.find(html.substring(at, minOf(html.length, at + 32))) ?: return at
-                closingBracket[at + call.value.length - 1].let { if (it < 0) at else it + 1 }
-            }
+    /** Where a construct of the catalog at [at] ends, or [at]; with [anywhere], one of [CLOSE_ANYWHERE] ends past a tag. */
+    private fun catalogEnd(
+        at: Int,
+        anywhere: Boolean,
+    ): Int {
+        for ((open, close) in TEMPLATE_PAIRS) {
+            if (!html.startsWith(open, at)) continue
+            val found = indexOf(close, at + open.length)
+            if (found >= 0 && ((anywhere && open in CLOSE_ANYWHERE) || found < tagStarts[at + open.length])) return found + close.length
         }
+        for (open in CatalogTemplateSyntax.braces) {
+            if (!html.startsWith(open, at)) continue
+            val close = closingBrace[at + open.length - 1]
+            if (close >= 0 && close < tagStarts[at + open.length]) return close + 1
+        }
+        return at
     }
 }
