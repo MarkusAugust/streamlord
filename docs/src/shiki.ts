@@ -30,18 +30,9 @@ import kotlinInjection from "../../editors/vscode/syntaxes/kotlin-injection.tmLa
  * data today, and there is no reason for it to become anything else.
  */
 /**
- * `"html"` has to come first, and that is not a style choice.
- *
- * The Kotlin injection includes `text.html.basic`, so that HTML inside a
- * triple-quoted Kotlin string is highlighted as HTML. If Shiki compiles the
- * Kotlin grammar before the HTML one, `text.html.basic` is built as a
- * dependency with no injections attached, and the compiled grammar is cached,
- * after which our HTML injection never applies and every Datastar attribute in
- * an HTML block renders as a plain attribute. Loading the base HTML language
- * first means it is compiled with the injection in place.
- *
- * Measured, not guessed: with the order reversed, `data-on:input__debounce.300ms`
- * comes out as one span instead of prefix, plugin, separator and modifier.
+ * `"html"` comes first, so that the base HTML grammar is compiled with our
+ * injection in place before anything that includes it is: Shiki caches a
+ * compiled grammar, and one compiled as a dependency has no injections.
  */
 // Astro types `langs` as registration objects only, while Shiki also accepts
 // the name of a bundled language at runtime. The cast is for that one string.

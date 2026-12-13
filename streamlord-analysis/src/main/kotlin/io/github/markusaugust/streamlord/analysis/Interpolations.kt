@@ -49,7 +49,7 @@ internal fun valueShown(ip: Interpolation): String {
 internal fun KotlinString.rawAt(ip: Interpolation): Boolean = literals.firstOrNull { ip.start >= it.start && ip.end <= it.end }?.raw ?: raw
 
 /**
- * The string's text as `trimMargin` leaves it for the markup checks: each margin marker at the
+ * The string's text as `trimMargin` leaves it, for a script's values: each margin marker at the
  * start of a line becomes a space, so nothing moves and the map still holds. In a `+` chain each
  * literal is trimmed by the call after it alone, as Kotlin binds it.
  */

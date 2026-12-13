@@ -43,7 +43,7 @@ private fun DatastarResponse.entity(
  *   [io.github.markusaugust.streamlord.core.domain.ElementsGuard] first.
  */
 public fun datastarElements(
-    @Language("HTML") elements: String,
+    elements: String,
     selector: String? = null,
     mode: ElementPatchMode = ElementPatchMode.DEFAULT,
     namespace: ElementNamespace = ElementNamespace.DEFAULT,

@@ -222,13 +222,15 @@ class SignalDriftTest {
     }
 
     @Test
-    fun `markup inside Kotlin declares signals like any other markup`() {
+    fun `an attribute the DSL writes declares signals like any other markup`() {
         val both =
             """
             @Serializable
             data class ModeSignals(val mode: String = "inner")
 
-            fun page(): String = ""${'"'}<div data-signals="{mode: 'inner'}"></div>""${'"'}
+            fun FlowContent.page() {
+                div { attributes["data-signals"] = "{mode: 'inner'}" }
+            }
 
             fun route() {
                 val signals = call.readSignalsOr(ModeSignals())

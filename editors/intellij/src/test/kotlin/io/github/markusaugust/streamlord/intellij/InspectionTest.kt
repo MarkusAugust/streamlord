@@ -119,7 +119,6 @@ class InspectionTest : StreamlordTestCase() {
         myFixture.configureByText(
             "Sse.kt",
             """
-            import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
             import io.github.markusaugust.streamlord.core.domain.PatchElements
             import io.github.markusaugust.streamlord.core.domain.PatchSignals
             import io.github.markusaugust.streamlord.core.domain.ScriptResponse
@@ -130,7 +129,6 @@ class InspectionTest : StreamlordTestCase() {
                 executeScript("x()", attributes = mapOf("data-effect" to "y()"))
                 send(PatchElements.remove(""))
                 send(PatchSignals.remove("first-name"))
-                patchElements("<circle id=\"c\"/>", selector = "#sky", mode = ElementPatchMode.APPEND)
                 val answer = ScriptResponse("x()", attributes = mapOf("type" to "a\nb"))
                 o.removeElements("")
             }
@@ -147,7 +145,6 @@ class InspectionTest : StreamlordTestCase() {
                 "\"data-effect\"" to "executeScript throws",
                 "\"\"" to "PatchElements.remove throws",
                 "\"first-name\"" to "A signal name holds no hyphen",
-                "\"<circle id=\\\"c\\\"/>\"" to "patchElements throws",
                 "\"a\\nb\"" to "ScriptResponse throws",
             ),
             shown,
@@ -164,11 +161,11 @@ class InspectionTest : StreamlordTestCase() {
     }
 
     fun `test a signal no file defines is a warning`() {
-        val q = "\"\"\""
         myFixture.configureByText(
             "Demo.kt",
-            "fun f(): String = \$\$$q<div data-signals:teller=\"0\"><button data-on:click=\"\$telefon + 1\">x</button>" +
-                "<span data-text=\"\$teller\"></span></div>$q",
+            "fun FlowContent.f() { div { attributes[\"data-signals:teller\"] = \"0\"\n" +
+                "button { attributes[\"data-on:click\"] = \$\$\"\$telefon + 1\" }\n" +
+                "span { attributes[\"data-text\"] = \$\$\"\$teller\" } } }",
         )
         val highlights = myFixture.doHighlighting().filter { it.description?.contains("defines the signal") == true }
         assertEquals(listOf("\$telefon"), highlights.map { it.text })

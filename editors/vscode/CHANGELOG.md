@@ -4,12 +4,12 @@ All notable changes to the Streamlord extension are recorded here.
 
 ## Unreleased
 
-**HTML in Kotlin strings is no longer checked**
+**HTML in Kotlin strings is no longer read**
 
-Streamlord now checks markup written with the kotlinx.html DSL and in HTML and template files.
-HTML written by hand in a Kotlin string still compiles, but it gets no messages and no fixes:
-the extension only finds the signals in it, so a signal it declares is known where another file reads
-it.
+Streamlord now reads markup written with the kotlinx.html DSL and in HTML and template files.
+HTML written by hand in a Kotlin string still compiles, but the extension does not read it: no
+messages, no fixes, and no signals found in it. A signal declared there is unknown to the rest of
+the project, so declare it with the DSL or in a template.
 
 - Gone with it: the messages `unescaped-interpolation`, `interpolate-template`,
   `interpolate-placeholders`, `trusted-outside-text`, `missing-id`, `unclosed`, `stray-close` and
@@ -17,6 +17,8 @@ it.
   `kotlin-interpolation` and `unsafe-interpolation` stay, for an expression in the DSL and a script sent with
   `executeScript`.
 - HTML in Kotlin strings is no longer coloured.
+- The markup of a literal handed to `patchElements` is not judged: no `event-refused` for SVG
+  outside an `<svg>` there. A blank literal, `patchElements("")`, is still an error.
 - The refactoring that rewrote a string to `interpolate { }`, and the snippets `patchElementsHtml`
   and `htmlFunction`. The Spring endpoint snippet writes its patch with the DSL.
 
@@ -24,6 +26,8 @@ it.
 
 - `Int?` written into a Datastar expression gets no message (#497).
 - kotlinx.html's `attributes["data-signals"] = "{...}"` declares its keys as signals (#495).
+- `attributes["data-bind"] = "query"`, `attributes.put(...)` and a helper of your own,
+  `attr("data-bind", "query")`, declare the signal they name. A read of it was warned of.
 - A comment in a template's code, `${a /* note */}`, no longer hides what the value is (#501).
 - Markup the author wrote, `val page = "<b>x</b>"`, read in a Datastar expression is the author's own
   text, as a literal without a tag is, and gets no message. It was warned of.

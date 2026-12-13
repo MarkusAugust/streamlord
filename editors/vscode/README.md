@@ -287,7 +287,7 @@ never finds it by itself, as any file in a window without a folder. A code lens 
 the request it fills the inspector with.
 
 The workspace holds HTML and template files, the kotlinx.html DSL, and HTML in Kotlin strings,
-where the extension only finds the signals. The files under `drawn` are cases of `test/fixtures/corpus`,
+which the extension leaves alone. The files under `drawn` are cases of `test/fixtures/corpus`,
 each as a file of its own (`drawn/origin.json` says which), and those under `aliased` are read with
 the prefix `data-star-`. `test/real/languages` declares the template languages, which other
 extensions bring. It leaves Kotlin out: the extension declares `kotlin` itself, since VS Code

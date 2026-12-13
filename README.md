@@ -166,7 +166,7 @@ for signals a handler reads that no page declares.
 Write HTML with the kotlinx.html DSL above, or with a template engine (Pebble, Thymeleaf, JTE, kte,
 FreeMarker, Velocity, Mustache). Every entry point that takes HTML takes a `String`, so what a
 template renders goes straight in, and both editors check Datastar in both. HTML you write by hand
-in a Kotlin string still compiles, but the editors do not check it.
+in a Kotlin string still compiles, but the editors do not read it.
 [Pick a markup style](https://streamlord.sobernetics.no/markup/) helps you pick.
 
 ## Install

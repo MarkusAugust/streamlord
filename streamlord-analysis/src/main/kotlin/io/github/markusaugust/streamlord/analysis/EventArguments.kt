@@ -2,7 +2,6 @@ package io.github.markusaugust.streamlord.analysis
 
 import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.client.regex
-import io.github.markusaugust.streamlord.core.domain.ElementNamespace
 import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
 import io.github.markusaugust.streamlord.core.domain.EventRules
 import kotlin.time.Duration
@@ -60,7 +59,7 @@ private fun literal(arg: Arg?): KotlinString? = plain(arg?.string)
 /**
  * The issues of the literal arguments of [site], an SSE call or an answer, that core refuses as it
  * runs, where [calls] says it is Streamlord's. The selector of a patch is read where [selector]
- * says, as the markup's check reads it; the markup itself [elementsIssue] judges. [prefix] is the
+ * says, as the markup's check reads it. [prefix] is the
  * attribute prefix, which names the effect attribute that removes a script once it has run.
  */
 @OptIn(InternalStreamlordApi::class)
@@ -181,24 +180,22 @@ private fun transitionOff(
 }
 
 /**
- * The issue of [elements], the literal markup of [site], where core refuses it: as nothing to patch
- * in [mode], or, in [namespace] where it is known, as SVG or MathML outside its root or HTML inside one.
+ * The issue of [elements] where it is blank and core refuses it as nothing to patch in [mode]. Only
+ * its blankness is read: the markup of a Kotlin string is not.
  */
 @OptIn(InternalStreamlordApi::class)
-internal fun elementsIssue(
+internal fun blankElementsIssue(
     site: CallSite,
     calls: EventCalls,
     elements: KotlinString,
     mode: ElementPatchMode,
     selector: Arg?,
-    namespace: ElementNamespace?,
 ): Issue? {
     val name = calls.nameOf(site) ?: return null
-    val call = EVENT_CALLS.getValue(name)
-    if (elements.unterminated || elements.interpolations.isNotEmpty()) return null
+    if (plain(elements)?.text?.isBlank() != true) return null
     // A selector the code computes is taken to be one, which judges the fewest elements as none.
     val given = selector?.text?.takeIf { it != "null" }?.let { literal(selector)?.text ?: "#" }
-    val problem = EventRules.elements(elements.text, mode, given, namespace, call.response) ?: return null
+    val problem = EventRules.elements(elements.text, mode, given, null, EVENT_CALLS.getValue(name).response) ?: return null
     return Issue(elements.start, elements.end, "$name throws: $problem.", Severity.ERROR, IssueCode.EVENT_REFUSED)
 }
 

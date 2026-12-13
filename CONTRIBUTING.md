@@ -18,7 +18,7 @@ A security flaw goes through [SECURITY.md](SECURITY.md), never a public issue.
 | `conformance/` | what the client and the servers actually do, as fixtures the tests hold Streamlord to; see below |
 | `docs/` | this project's documentation site (Astro, LO-TEK, Datastar) |
 | `demo/` | `streamlord-live`, the service behind the site's live examples and search |
-| `compiled-cases/` | compiles and runs the shared tables the analysis reads Kotlin by, `nullable-values.json` and `call-resolution.json` in `editors/vscode/test/fixtures/cases/`, and holds each to what the Kotlin compiler does |
+| `compiled-cases/` | compiles and runs the shared table the analysis reads Kotlin by, `nullable-values.json` in `editors/vscode/test/fixtures/cases/`, and holds it to what the Kotlin compiler does |
 | `docs-samples/` | compiles every Kotlin example in the documentation, and generates the wire examples the pages show |
 
 ## Before calling work done

@@ -141,7 +141,7 @@ describe("what crosses the port", () => {
   });
 
   it("reads what the file itself declares with the prefix it is given, as IntelliJ does", () => {
-    const file = `fun Route.search() {\n    get("/s") { val q = call.readSignals().string("query") }\n}\nval page = "<input data-ds-bind:query>"`;
+    const file = `fun Route.search() {\n    get("/s") { val q = call.readSignals().string("query") }\n}\nfun FlowContent.page() { input { attributes["data-ds-bind:query"] = "" } }`;
     assert.deepEqual(diagnose(file, true, "data-ds-", [], [], []).map((i) => i.code), []);
   });
 

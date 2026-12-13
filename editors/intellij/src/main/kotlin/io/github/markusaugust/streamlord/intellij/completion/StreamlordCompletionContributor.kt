@@ -33,7 +33,7 @@ import io.github.markusaugust.streamlord.intellij.index.SignalIndex
 import io.github.markusaugust.streamlord.intellij.settings.StreamlordSettings
 import org.jetbrains.kotlin.psi.KtFile
 
-/** Completions for Datastar in markup, Kotlin strings, the DSL and its attributes form: the analysis's items, as lookup elements. */
+/** Completions for Datastar in markup, the DSL and its attributes form: the analysis's items, as lookup elements. */
 class StreamlordCompletionContributor : CompletionContributor() {
     override fun fillCompletionVariants(
         parameters: CompletionParameters,
@@ -41,7 +41,7 @@ class StreamlordCompletionContributor : CompletionContributor() {
     ) {
         if (parameters.completionType != CompletionType.BASIC) return
         val file = parameters.originalFile
-        // A string with HTML injected into it is completed inside the injection; the Kotlin pass stays quiet there.
+        // A string with a language injected into it is that language's; the Kotlin pass stays quiet there.
         if (file is KtFile && injectedAt(file, parameters.offset)) return
         val asked = DatastarCaret.at(file, parameters.offset) ?: return
         val project = file.project

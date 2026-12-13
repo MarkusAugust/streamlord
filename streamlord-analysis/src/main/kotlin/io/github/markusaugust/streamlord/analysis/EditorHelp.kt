@@ -13,8 +13,8 @@ import io.github.markusaugust.streamlord.core.client.regex
 /**
  * A file as an editor or a build hands it to the analysis: its [text], how it is written, and what
  * the host knows of the module and the project. Every entry reads a file through this one
- * description. A Kotlin file holds the kotlinx.html DSL, its `attributes["data-..."]` form and HTML
- * strings, each found by where it stands.
+ * description. A Kotlin file holds the kotlinx.html DSL and its `attributes["data-..."]` form, each
+ * found by where it stands; markup written in a string is no DSL's, and is not read.
  */
 public data class Source(
     val text: String,
@@ -36,13 +36,6 @@ public data class Source(
     val prefixSetting: String = PREFIX_SETTING,
     /** The engine that writes into the file before the browser reads it, where its rules are its own, as the editor knows it from the file's type. */
     val engine: TemplateEngine? = null,
-    /**
-     * Whether the literal that starts there is marked as HTML, by `@Language("HTML")` or `// language=HTML`, as a host that
-     * resolves the code says: false where it is marked as another language, or the host knows that what it is handed to has no
-     * mark. A literal starts at the first of its dollars, and each of a sum is asked of. Null where the host cannot say: then
-     * the text decides, as far as it tells.
-     */
-    val markedHtml: (literalStart: Int) -> Boolean? = NO_MARK_TOLD,
     /**
      * Whether a `@Suppress` that names [inspection] stands on what holds the offset [at], or on the file, as a host that reads
      * Kotlin's tree says: false where none does. Null where the host cannot say: then the text decides, as far as it tells.
@@ -89,9 +82,6 @@ internal val NOT_FOREIGN: (name: String, nameStart: Int) -> Boolean = { _, _ -> 
 
 /** No host that resolves calls: [Source.foreign] of a source read by its text alone, told apart by being this very function. */
 internal val NO_HOST: (name: String, nameStart: Int) -> Boolean? = { _, _ -> null }
-
-/** No mark is told of: what a host that resolves nothing says. */
-internal val NO_MARK_TOLD: (literalStart: Int) -> Boolean? = { null }
 
 /** No `@Suppress` is told of: what a host that reads no tree says. */
 internal val NO_SUPPRESSION_TOLD: (at: Int, inspection: String) -> Boolean? = { _, _ -> null }
@@ -414,8 +404,8 @@ private class Asked(
         }
         // A value that is a signal's name, data-bind="query": the name as written, without a dollar.
         if (!expression.allowActions) return SIGNAL_NAME_TYPED.matchEntire(before)?.let { signals(it.groupValues[1], null) } ?: NOTHING
-        // A string is quoted with the quote the attribute around it leaves free, escaped where the Kotlin string needs it.
-        val q = if (expression.escaped) "\\${expression.quote}" else expression.quote.toString()
+        // A string is quoted with the quote the attribute around it leaves free.
+        val q = expression.quote.toString()
         val call = actionCallAt(before, before.length)
         call?.option?.let { option ->
             // The colon is written only where none follows yet, after the rest of the name, which the item replaces.

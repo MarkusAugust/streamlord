@@ -1,9 +1,0 @@
-{
-  "$comment": "A Kotlin value in a tag of an HTML string, judged by both editors alike: in an end tag, which takes no attributes, and `<$name`, which is a tag only when what follows the value could go on one.",
-  "kind": "kotlin",
-  "cases": [
-    {"name":"<$name before a backslash is a search pattern, not a tag","source":"fun f(tagg: String, html: String) = Regex(\"<$tagg\\\\b[^>]*\").find(html)","issues":[]},
-    {"name":"<$name at the end of a literal is a search pattern, not a tag","source":"fun f(tagg: String, html: String) = html.indexOf(\"<$tagg\")","issues":[]},
-    {"name":"<${name} before another character is not a tag","source":"fun f(tagg: String, html: String) = html.indexOf(\"<${tagg}-x\")","issues":[]}
-  ]
-}

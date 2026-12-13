@@ -260,16 +260,12 @@ class CompletionTest : StreamlordTestCase() {
         return InjectedLanguageManager.getInstance(project).isInjectedFragment(file) && file.language.isKindOf(HTMLLanguage.INSTANCE)
     }
 
-    /** That each Kotlin source puts its caret in injected HTML and gets the modifiers of data-on, listing every one that does not. */
-    private fun assertModifiersInjected(sources: List<String>) {
-        val wrong =
-            sources.mapIndexedNotNull { n, source ->
-                myFixture.configureByText("Injected$n.kt", source)
-                val injected = caretInInjectedHtml()
-                val items = myFixture.completeBasic()?.map { it.lookupString } ?: emptyList()
-                if (injected && items == onModifiers) null else "$source -> injected $injected, $items"
-            }
-        assertEmpty(wrong.joinToString("\n"), wrong)
+    fun `test HTML injected into a Kotlin string gets no Datastar completion`() {
+        myFixture.addFileToProject("page.html", "<div data-signals:counter=\"0\"></div>")
+        myFixture.configureByText("Injected.kt", "fun f() {\n    // language=HTML\n    val s = \"<div data-text='\\${'$'}cou<caret>'>\"\n}")
+        assertTrue("the caret stands in injected HTML", caretInInjectedHtml())
+        val items = myFixture.completeBasic()?.map { it.lookupString } ?: emptyList()
+        assertFalse(items.toString(), items.any { "counter" in it } || "counter" in myFixture.editor.document.text)
     }
 
     fun `test patch is offered only in data-on-signal-patch, where the client defines it`() {

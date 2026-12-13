@@ -34,7 +34,7 @@ public sealed interface DatastarResponse {
  *   document when `null`. Sent only with [useViewTransition], as in [PatchElements].
  */
 public data class ElementsResponse(
-    @Language("HTML") val elements: String,
+    val elements: String,
     val selector: String? = null,
     val mode: ElementPatchMode = ElementPatchMode.DEFAULT,
     val namespace: ElementNamespace = ElementNamespace.DEFAULT,

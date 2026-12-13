@@ -361,10 +361,10 @@ class KotlinParserFasitTest {
                             )
                         }
                     if (values.isEmpty()) {
-                        // What a function of the top level or of a block gives, written with its type, is read, unless
-                        // it is marked HTML; a member another may stand in for is not.
+                        // What a function of the top level or of a block gives, written with its type, is read; a member another
+                        // may stand in for is not.
                         val member = function.parent !is KtFile && !function.isLocal
-                        if (!member && function.typeReference != null && declared?.html.isNullOrEmpty() && given.isNotEmpty()) {
+                        if (!member && function.typeReference != null && given.isNotEmpty()) {
                             difference("returns", name, "analysis reads none, parser «${given.joinToString(" | ").oneLine()}»")
                         }
                         return

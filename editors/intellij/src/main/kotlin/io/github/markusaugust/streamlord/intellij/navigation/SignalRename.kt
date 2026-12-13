@@ -29,7 +29,7 @@ import io.github.markusaugust.streamlord.intellij.index.SignalIndex
 import org.jetbrains.kotlin.psi.KtFile
 
 /**
- * Rename on a signal: on a read or a defining place, in HTML or in a Kotlin string. The platform's
+ * Rename on a signal: on a read or a defining place, in markup or in a string the DSL is handed. The platform's
  * own handler gives up on a reference with more than one target, which a signal defined on a page
  * and patched by a handler has, so this one takes the first: the rename renames them all.
  */
@@ -75,7 +75,7 @@ class SignalRenameHandler : RenameHandler {
     private fun referenceAt(dataContext: DataContext): SignalPsiReference? = CommonDataKeys.EDITOR.getData(dataContext)?.let(::referenceIn)
 
     private fun referenceIn(editor: Editor): SignalPsiReference? {
-        // In HTML injected into a Kotlin string the reference is the string's.
+        // In a language injected into a Kotlin string the reference is the string's.
         for (e in listOf(editor, InjectedLanguageEditorUtil.getTopLevelEditor(editor)).distinct()) {
             val file = e.project?.let { PsiDocumentManager.getInstance(it).getPsiFile(e.document) }
             file?.let { SignalSites.textReferenceAt(it, e.caretModel.offset, start = false) }?.let { return it }
@@ -147,8 +147,8 @@ class SignalRenameProcessor : RenamePsiElementProcessor() {
     /**
      * The places the index knows that hold no reference a rename can rewrite, each a conflict, so
      * that a rename never stops halfway without saying so: a template IntelliJ reads as plain text,
-     * a property of a signals class, which Kotlin's own rename renames, and a Kotlin literal the file's
-     * own reading takes for no markup. A call to something other than Streamlord is left alone.
+     * a property of a signals class, which Kotlin's own rename renames, and a read in Kotlin that has
+     * no reference to rewrite. A call to something other than Streamlord is left alone.
      */
     private fun unreached(
         target: SignalTarget,
@@ -158,7 +158,7 @@ class SignalRenameProcessor : RenamePsiElementProcessor() {
         val project = target.project
         val index = SignalIndex.getInstance(project)
         val manager = PsiManager.getInstance(project)
-        // Where each file reads a signal with every literal taken for markup, worked out once for its places.
+        // Where each file reads a signal by Streamlord's calls, worked out once for its places.
         val reads = HashMap<KtFile, Set<Int>>()
         for (place in index.declarationsOf(old, inside = true) + index.readsOf(old)) {
             val file = SignalSites.psiOf(manager, place.file) ?: continue
@@ -188,7 +188,7 @@ class SignalRenameProcessor : RenamePsiElementProcessor() {
                 reads.getOrPut(file) {
                     StreamlordAnalysis
                         .getInstance(file.project)
-                        .signalReferencesInEveryLiteral(file)
+                        .streamlordSignalReferences(file)
                         .mapTo(HashSet()) { it.start }
                 }
         }

@@ -101,7 +101,7 @@ Both work in a project with Datastar's official SDK for Kotlin too, without the 
 
 It works in Kotlin, HTML and template files of every common engine, from JTE and Thymeleaf to Twig,
 Razor and PHP, with the engine's tags left unchecked; in Razor, write Datastar's actions as
-`@@post(...)`. In HTML written by hand in a Kotlin string they only find the signals, as
+`@@post(...)`. HTML written by hand in a Kotlin string gets no help, as
 [Write markup](/markup/) says.
 Each message links to its entry in [Editor messages](/messages/).
 

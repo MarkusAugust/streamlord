@@ -56,8 +56,6 @@ internal class FileModules(
     val htmlDsl: Boolean?,
     /** Whether a call found by its name is somebody else's, as [Source.foreign] says: never, where no host reads the file. */
     val foreign: (name: String, nameStart: Int) -> Boolean,
-    /** Whether a literal is marked as HTML, as [Source.markedHtml] says. */
-    val markedHtml: (literalStart: Int) -> Boolean?,
     /** Whether a `patchElements` or an `executeScript` here that is nobody else's is the official SDK's, as the project's imports say or the file's own. */
     val officialSdk: Boolean = false,
     /** Whether a host resolved the call found by its name to Streamlord's, as [Source.foreign] says. */
@@ -79,7 +77,7 @@ internal class FileModules(
         }
 
     companion object {
-        val DEFAULT = FileModules(true, null, NOT_FOREIGN, NO_MARK_TOLD)
+        val DEFAULT = FileModules(true, null, NOT_FOREIGN)
     }
 }
 
@@ -125,7 +123,6 @@ internal fun settle(
         core,
         htmlDsl,
         foreign,
-        source.markedHtml,
         officialSdk,
         streamlord,
         hosted = whose !== NO_HOST,
@@ -185,7 +182,7 @@ internal fun Analyzer.expressionAtCaret(
     prefix: String,
     modules: FileModules,
 ): ExpressionAtCaret? {
-    val expression = expressionAtCaret(src, offset, kotlin = true, prefix = prefix, marked = modules.markedHtml) ?: return null
+    val expression = expressionAtCaret(src, offset, kotlin = true, prefix = prefix) ?: return null
     if (inAttributesIndex(src, offset, prefix)) return expression
     if (!modules.dsl) return null
     val call = callAround(src, offset, catalog.expressionCallSites.keys)

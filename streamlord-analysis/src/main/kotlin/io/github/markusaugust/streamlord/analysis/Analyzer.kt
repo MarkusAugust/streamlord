@@ -7,7 +7,6 @@ import io.github.markusaugust.streamlord.core.client.indexOfAsciiIgnoreCase
 import io.github.markusaugust.streamlord.core.client.regex
 import io.github.markusaugust.streamlord.core.domain.AttributeKeys
 import io.github.markusaugust.streamlord.core.domain.CspNonce
-import io.github.markusaugust.streamlord.core.domain.ElementNamespace
 import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
 import io.github.markusaugust.streamlord.core.domain.ModifierRules
 import kotlin.concurrent.Volatile
@@ -503,36 +502,9 @@ public class Analyzer(
     private fun ownIssue(issue: Issue): Boolean = issue.code in KOTLIN_OWN || STREAMLORD_REFUSES.containsMatchIn(issue.message)
 
     /**
-     * The strings [site] judges: the markup, the expression, the script or the selector it is handed,
-     * a `+` chain whole, and the key or the name of a helper that takes only that.
-     */
-    private fun judgedStrings(
-        site: CallSite,
-        src: String,
-        lex: KotlinLex,
-    ): List<KotlinString> {
-        val out = ArrayList<KotlinString>(1)
-        catalog.expressionCallSites[site.name]?.let { spec ->
-            if (!(spec.onlyIfStringArgs && site.args.any { it.named == null && it.string == null })) {
-                expressionString(site, spec, src, lex)?.let { out += it }
-                out += site.moreStrings(spec)
-            }
-        }
-        catalog.scriptCallSites[site.name]?.let { spec -> markupString(site, spec, src, lex)?.let { out += it } }
-        catalog.selectorCallSites[site.name]?.let { spec -> site.selectString(spec)?.let { out += it } }
-        if (site.name in keyOnlyHelpers) {
-            (KEY_PARAMETERS.firstNotNullOfOrNull { site.named(it) } ?: site.positional.firstOrNull())?.string?.let { out += it }
-        }
-        if (site.name in valueNameHelpers) {
-            (site.named("signal") ?: site.named("name") ?: site.positional.firstOrNull())?.string?.let { out += it }
-        }
-        return out
-    }
-
-    /**
      * The arguments of a call that takes markup, by [spec]: a mode that needs a selector given none, with the fix that adds
-     * one by name, the event's own arguments, and a literal core refuses as it runs. The markup is not read as HTML: a
-     * string handed to the call is the caller's to get right, and markup a DSL block writes is checked as it renders.
+     * one by name, and the event's own arguments. The markup is not read as HTML: a string handed to the call is the
+     * caller's to get right, and markup a DSL block writes is checked as it renders.
      */
     private fun checkPatchSite(
         site: CallSite,
@@ -582,20 +554,8 @@ public class Analyzer(
                 )
         }
         issues += eventArgumentIssues(site, selectorArg, eventCalls, opts.prefix)
-        // Markup core refuses as it runs: nothing to patch, or elements outside the namespace they are patched into.
         if (s != null && modeKnown != null && eventCalls.ours(site)) {
-            // A namespace the code computes is not known here.
-            val namespaceArg = argument("namespace", 3)
-            val named = namespaceArg?.let(::constantName)?.let { n -> if (n == "DEFAULT") ElementNamespace.DEFAULT.name else n }
-            val namespace =
-                if (namespaceArg ==
-                    null
-                ) {
-                    ElementNamespace.DEFAULT
-                } else {
-                    ElementNamespace.entries.firstOrNull { it.name == named }
-                }
-            elementsIssue(site, eventCalls, s, modeKnown, selectorArg, namespace)?.let { issues += it }
+            blankElementsIssue(site, eventCalls, s, modeKnown, selectorArg)?.let { issues += it }
         }
         return issues
     }
@@ -911,9 +871,9 @@ public class Analyzer(
     }
 
     /**
-     * The markup handed to an HTML call site, or null when the markup is a trailing lambda: in the
-     * kotlinx.html form, `patchElements(selector, mode, ...) { li { } }`, the first string is the selector.
-     * With [src], a `+` chain is the markup too.
+     * The string handed to a call site that takes markup or a script, by [spec], or null when the markup is a
+     * trailing lambda: in the kotlinx.html form, `patchElements(selector, mode, ...) { li { } }`, the first string
+     * is the selector. With [src], a `+` chain is the string too.
      */
     private fun markupString(
         site: CallSite,
@@ -980,8 +940,8 @@ public class Analyzer(
     /**
      * Every signal the Datastar expressions of a file read. In markup, those of its attributes; in
      * Kotlin, those in the expression handed to a DSL call, in the name handed to a helper such as
-     * `signal("count")`, and in the attributes of HTML strings, handed to a call or free-standing. A
-     * Kotlin template (`$count` in a plain literal) is not a signal and is left out; the
+     * `signal("count")`, and in the value of an attribute the DSL writes. Markup written in a string is
+     * no DSL's and is not searched. A Kotlin template (`$count` in a plain literal) is not a signal and is left out; the
      * interpolation check speaks for it.
      */
     public fun signalReferences(source: Source): List<SignalReference> {
@@ -989,7 +949,6 @@ public class Analyzer(
         if (source.language == SourceLanguage.SETTINGS) return emptyList()
         if (source.language != SourceLanguage.KOTLIN) return markupSignalReferences(src, catalog, source.prefix, engine = source.engine)
         val out = ArrayList<SignalReference>()
-        val claimed = HashSet<Int>()
         val lex = lex(src)
         val opts = Reading(source, settle(source))
         val foreign = foreignCalls(opts)
@@ -1006,18 +965,9 @@ public class Analyzer(
         }
         for (site in findCallSites(src, allSiteNames, lex)) {
             if (foreign(site.name, site.nameStart)) continue
-            // The literals the analysis judges at the site are the site's; a `+` chain's are read as free strings, as ever.
-            for (judged in judgedStrings(site, src, lex)) {
-                if (site.args.any { it.string?.start == judged.start && it.string.end == judged.end }) claimed += judged.start
-            }
             catalog.expressionCallSites[site.name]?.let { spec ->
                 if (spec.onlyIfStringArgs && site.args.any { it.named == null && it.string == null }) return@let
                 for (s in site.expressionStrings(spec)) if (!s.unterminated) add(s, expressionSignalReferences(s.text), site)
-            }
-            catalog.htmlCallSites[site.name]?.let { spec ->
-                val s = markupString(site, spec)?.takeUnless { it.unterminated } ?: return@let
-                claimed += s.start
-                add(s, markupSignalReferences(s.text, catalog, opts.prefix, templates = false), site)
             }
         }
         // A helper in a template's code is a call too, `"${signal("shown")}"`, as the readings of signals take it.
@@ -1037,30 +987,13 @@ public class Analyzer(
         for (m in attributesForm(opts.prefix).index.findAll(src)) {
             if (!lex.mask[m.range.first]) continue
             val s = attributesIndexValue(src, m, lex) ?: continue
-            claimed += s.start
             if (catalog.parseAttributeName(m.groupValues[1].asciiLowercase(), opts.prefix)?.spec?.valueKind == ValueKind.EXPRESSION) {
                 add(s, expressionSignalReferences(s.text), null)
             }
         }
         for (o in expressionOptions(src, lex)) {
             if (foreign(o.name, o.nameStart)) continue
-            claimed += o.value.start
             if (!o.value.unterminated) add(o.value, expressionSignalReferences(o.value.text), null)
-        }
-        // Markup written in any other literal is searched for the signals its attributes read: one that opens with a tag once
-        // a margin is left out, or one the host says is HTML, save one a local var is given again after; where the host says
-        // nothing, one a mark of the language reaches or that is handed to a parameter so marked. No annotation holds markup.
-        val facts by lazy(LazyThreadSafetyMode.NONE) { fileFacts(src) }
-        for (s in lex.strings) {
-            if (s.start in claimed || s.unterminated || facts.inAnnotation(s.start)) continue
-            val html =
-                textOpensWithTag(markupView(src, s)) ||
-                    (
-                        source.markedHtml(s.start).takeUnless { s.start in facts.givenAgain }
-                            ?: (s.start in facts.htmlArguments || s.start in facts.languageMarks)
-                    )
-            if (!html) continue
-            add(s, markupSignalReferences(s.text, catalog, opts.prefix, templates = false), null)
         }
         val ignored = dslIgnored(src, lex, namesakes(opts), opts.prefix)
         return out.filter { !ignored(it.start) }

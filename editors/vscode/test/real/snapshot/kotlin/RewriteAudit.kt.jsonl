@@ -1,9 +1,4 @@
 {"what":"file","language":"kotlin"}
 {"what":"hover","at":"48:48-48:53","answers":[{"contents":[{"value":"2ac987a2dca5"}],"range":"48:48-48:53"}]}
 {"what":"hover","at":"50:47-50:52","answers":[{"contents":[{"value":"2ac987a2dca5"}],"range":"50:47-50:52"}]}
-{"what":"definition","at":"98:45-98:51","answers":[{"file":"html/shop.html","range":"62:66-62:72"},{"file":"kotlin/RewriteAudit.kt","range":"98:45-98:51"},{"file":"kotlin/Views.kt","range":"80:29-80:35"}]}
-{"what":"references","at":"98:45-98:51","answers":[{"file":"html/shop.html","range":"62:66-62:72"},{"file":"kotlin/RewriteAudit.kt","range":"98:45-98:51"},{"file":"kotlin/Views.kt","range":"80:29-80:35"}]}
-{"what":"rename","at":"1:1-98:44","error":"No signal here to rename."}
-{"what":"rename","at":"98:45-98:51","placeholder":"narrow","range":"98:45-98:51"}
-{"what":"rename","at":"98:52-99:1","error":"No signal here to rename."}
-{"what":"renamed","at":"98:45-98:51","edits":[{"file":"html/shop.html","range":"62:66-62:72","text":"renamed-signal"},{"file":"kotlin/RewriteAudit.kt","range":"98:45-98:51","text":"renamed-signal"},{"file":"kotlin/Views.kt","range":"80:29-80:35","text":"renamedSignal"}],"to":"renamedSignal"}
+{"what":"rename","at":"1:1-99:1","error":"No signal here to rename."}

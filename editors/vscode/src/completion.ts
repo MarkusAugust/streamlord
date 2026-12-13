@@ -15,7 +15,7 @@ const KINDS: Record<string, vscode.CompletionItemKind> = {
   class: vscode.CompletionItemKind.Color,
 };
 
-/** Completions for Datastar in markup, in Kotlin strings, in the DSL and its attributes form: the analysis's items, as VS Code shows them. */
+/** Completions for Datastar in markup, in the DSL and its attributes form: the analysis's items, as VS Code shows them. */
 export class StreamlordCompletionProvider implements vscode.CompletionItemProvider {
   constructor(private readonly signals: SignalIndex, private readonly prefix: () => string) {}
 

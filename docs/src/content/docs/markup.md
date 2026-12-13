@@ -33,8 +33,9 @@ same way.
 Most projects mix them: templates for whole pages, the DSL for the pieces a stream sends.
 
 HTML you write by hand in a Kotlin string still compiles, since `patchElements` takes the string a
-template gives. But the editors and the check in CI do not check it. They only find the signals in
-it, so a signal it declares is known where another file reads it.
+template gives. But Streamlord does not read it: the editors and the check in CI neither check it nor
+find the signals in it. A signal declared there is unknown to the rest of the project, so declare it
+with the DSL or in a template.
 
 ## The kotlinx.html DSL
 

@@ -4,20 +4,23 @@ All notable changes to the Streamlord plugin for IntelliJ IDEA are recorded here
 
 ## Unreleased
 
-**HTML in Kotlin strings is no longer checked**
+**HTML in Kotlin strings is no longer read**
 
-Streamlord now checks markup written with the kotlinx.html DSL and in HTML and template files.
-HTML written by hand in a Kotlin string still compiles, but it gets no messages and no fixes:
-the plugin only finds the signals in it, so a signal it declares is known where another file reads
-it.
+Streamlord now reads markup written with the kotlinx.html DSL and in HTML and template files.
+HTML written by hand in a Kotlin string still compiles, but the plugin does not read it: no
+messages, no fixes, and no signals found in it. A signal declared there is unknown to the rest of
+the project, so declare it with the DSL or in a template.
 
 - Gone with it: the messages `unescaped-interpolation`, `interpolate-template`,
   `interpolate-placeholders`, `trusted-outside-text`, `missing-id`, `unclosed`, `stray-close` and
   `top-level-text`, and the fixes that wrote `interpolate` or `Trusted`.
   `kotlin-interpolation` and `unsafe-interpolation` stay, for an expression in the DSL and a script sent with
   `executeScript`.
-- HTML is no longer injected into a Kotlin string that carries no `@Language("HTML")`, so such a
-  string gets no tag colours or completion, and the setting for it is gone.
+- HTML is no longer injected into a Kotlin string, not even one handed to `patchElements`, and the
+  setting for it is gone. Where you inject HTML yourself, with `// language=HTML`, the plugin
+  stays quiet: no completion, colours, navigation or rename of Datastar there.
+- The markup of a literal handed to `patchElements` is not judged: no `event-refused` for SVG
+  outside an `<svg>` there. A blank literal, `patchElements("")`, is still an error.
 - The intention that rewrote a string to `interpolate { }`, and the live templates
   `patchElementsHtml` and `htmlFunction`. The Spring endpoint template writes its patch with the
   DSL, and is offered only where the project has streamlord-html.
@@ -26,6 +29,8 @@ it.
 
 - `Int?` written into a Datastar expression gets no message (#497).
 - kotlinx.html's `attributes["data-signals"] = "{...}"` declares its keys as signals (#495).
+- `attributes["data-bind"] = "query"`, `attributes.put(...)` and a helper of your own,
+  `attr("data-bind", "query")`, declare the signal they name. A read of it was warned of.
 - Markup the author wrote, `val page = "<b>x</b>"`, read in a Datastar expression is the author's own
   text, as a literal without a tag is, and gets no message. It was warned of.
 - A template whose values are a date and a number, `${if (b) day else n}`, no longer makes the
