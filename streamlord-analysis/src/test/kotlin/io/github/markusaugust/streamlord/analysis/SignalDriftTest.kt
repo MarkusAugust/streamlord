@@ -393,4 +393,35 @@ class SignalDriftTest {
         val both = drift("Form.kt" to kotlin(form), "Twin.kt" to kotlin(twin), "Read.kt" to kotlin(reader("package app.forms\n")))
         assertEquals(emptyMap(), both)
     }
+
+    // A page writes signals at run time only in a tag core's walk reads: one past a template comment
+    // the walk passes over writes none, and one after a comment that never closes, which the walk reads, does.
+    @Test
+    fun `a page writes signals at run time in the tags core's walk reads, past the comments it passes over`() {
+        val tag = """<div data-signals="{{ x }}"></div>"""
+        assertEquals(true, html("{# open $tag").writesAtRunTime)
+        assertEquals(true, html("{{!-- open $tag").writesAtRunTime)
+        assertEquals(false, html("{{!-- a }} $tag --}}").writesAtRunTime)
+        // As before: a comment that closes hides the tag, and markup in a Razor comment is read, as core reads it.
+        assertEquals(false, html("{# $tag #}").writesAtRunTime)
+        assertEquals(false, html("<!-- $tag -->").writesAtRunTime)
+        assertEquals(true, html("@* $tag *@").writesAtRunTime)
+        assertEquals(false, html("""<div {# data-signals="{{ x }}" #}></div>""").writesAtRunTime)
+    }
+
+    @Test
+    fun `whether a page writes signals at run time follows the tags core's walk reads, for every template comment`() {
+        val comments =
+            listOf(
+                "{#" to "#}", "{{!--" to "--}}", "{{!" to "}}", "{{/*" to "*/}}", "{{--" to "--}}", "<%#" to "%>",
+                "<%--" to "--%>", "<#--" to "-->", "{*" to "*}", "@*" to "*@", "#*" to "*#", "<!--" to "-->",
+            )
+        val tag = """<div data-signals="{{ x }}"></div>"""
+        for ((open, close) in comments) {
+            for (src in listOf("$open $tag $close<p></p>", "$open q }} $tag $close<p></p>", "$open $tag<p></p>")) {
+                val read = tokenize(src).tags.any { t -> t.attributes.any { it.name == "data-signals" } }
+                assertEquals(read, html(src).writesAtRunTime, src)
+            }
+        }
+    }
 }
