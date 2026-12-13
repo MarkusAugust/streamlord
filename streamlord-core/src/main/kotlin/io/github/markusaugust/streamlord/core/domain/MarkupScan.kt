@@ -363,9 +363,21 @@ private fun scanMarkupTracked(
         val html = ns == NS_HTML
         val bounds = if (html) name in BUTTON_SCOPE else htmlContent || name == "annotation-xml"
         val stopsItems = (if (html) name in SPECIAL else bounds) && !(html && name in LIST_LOOP_PASSES)
-        stackP += if (html && name == "p") k else if (bounds) -1 else stackP.lastOrNull() ?: -1
-        stackLi += if (html && name in LIST_ITEM) k else if (stopsItems) -1 else stackLi.lastOrNull() ?: -1
-        stackDefinition += if (html && name in DEFINITION_ITEMS) k else if (stopsItems) -1 else stackDefinition.lastOrNull() ?: -1
+
+        // The new element where it is the one sought, none where it stops the search, else what the search below finds.
+        fun found(
+            below: ArrayList<Int>,
+            sought: Boolean,
+            stops: Boolean,
+        ): Int =
+            when {
+                sought -> k
+                stops -> -1
+                else -> below.lastOrNull() ?: -1
+            }
+        stackP += found(stackP, html && name == "p", bounds)
+        stackLi += found(stackLi, html && name in LIST_ITEM, stopsItems)
+        stackDefinition += found(stackDefinition, html && name in DEFINITION_ITEMS, stopsItems)
         stackNs += ns
         stackName += name
         stackHtmlContent += htmlContent

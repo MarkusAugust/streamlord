@@ -39,7 +39,11 @@ class MarkupScanTimingTest {
         for (tag in listOf("div", "li", "dd", "h2")) {
             assertGrowsLinearly("<$tag> left open", 1_000, { "<$tag data-bind=\"q\">\n".repeat(it) }) { walkMarkup(it, Discard) }
         }
-        assertGrowsLinearly("<div> left open in a button in a p", 1_000, { "<p><button>" + "<div>\n".repeat(it) }) { walkMarkup(it, Discard) }
+        assertGrowsLinearly(
+            "<div> left open in a button in a p",
+            1_000,
+            { "<p><button>" + "<div>\n".repeat(it) },
+        ) { walkMarkup(it, Discard) }
         assertGrowsLinearly("<li> left open in divs", 1_000, { "<ul>" + "<li><div>\n".repeat(it) }) { walkMarkup(it, Discard) }
     }
 }
