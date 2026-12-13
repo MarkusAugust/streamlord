@@ -97,9 +97,9 @@ const bodyOf = (raw, dollars) =>
   "(?>(?:" + (raw ? r`[^"\n$]|"(?!""(?!"))` : r`[^"\\\n$]|\\.`) + "|" + r`\$`.repeat(dollars) + r`\{` + inTemplate(4) + r`\}|\$)*)`;
 
 /**
- * A string that holds HTML or JavaScript: raw or plain, its templates marked. One that ends on its line is a single
- * match with its text in a capture, since the grammar included there reads no further than the capture: a tag, a
- * comment or a script it has open at the closing quote ends with the literal. In a region it would take the quote and
+ * A string that holds JavaScript, as executeScript's does: raw or plain, its templates marked. One that ends on its
+ * line is a single match with its text in a capture, since the grammar included there reads no further than the
+ * capture: a comment or a script it has open at the closing quote ends with the literal. In a region it would take the quote and
  * the lines after it. A raw literal that goes on past its line can only be a region.
  */
 function embedded(begin, captures, raw, content, inner) {

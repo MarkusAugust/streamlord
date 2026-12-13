@@ -69,7 +69,7 @@ public sealed interface DatastarEvent {
  *   else, so `useViewTransition = animate` can name the element whatever `animate` is.
  */
 public data class PatchElements(
-    @Language("HTML") val elements: String? = null,
+    val elements: String? = null,
     val selector: String? = null,
     val mode: ElementPatchMode = ElementPatchMode.DEFAULT,
     val namespace: ElementNamespace = ElementNamespace.DEFAULT,

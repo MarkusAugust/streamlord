@@ -24,7 +24,7 @@ class SkippedFoldersTest : StreamlordTestCase() {
     fun `test a signal defined in a package named as build output is known`() {
         myFixture.addFileToProject(
             "src/main/kotlin/com/acme/adapter/out/Page.kt",
-            "package com.acme.adapter.out\nfun page() = \"<div data-signals:total='0'></div>\"\n",
+            "package com.acme.adapter.out\nfun FlowContent.page() { div { attributes[\"data-signals:total\"] = \"0\" } }\n",
         )
         myFixture.configureByText("cart.html", "<p data-text=\"\$total\"></p>")
         assertEquals(emptyList<String>(), unknown())

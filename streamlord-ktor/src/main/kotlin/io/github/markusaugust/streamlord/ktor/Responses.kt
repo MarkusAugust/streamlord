@@ -289,7 +289,7 @@ private suspend fun ApplicationCall.respondResponse(
 
 /** Respond with HTML to be patched as elements, without opening a stream. Always `200 OK`, as [respondDatastar]. */
 public suspend fun ApplicationCall.respondElements(
-    @Language("HTML") elements: String,
+    elements: String,
     selector: String? = null,
     mode: ElementPatchMode = ElementPatchMode.DEFAULT,
     namespace: ElementNamespace = ElementNamespace.DEFAULT,

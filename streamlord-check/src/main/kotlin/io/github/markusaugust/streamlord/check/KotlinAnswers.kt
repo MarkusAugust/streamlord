@@ -4,9 +4,7 @@ import com.intellij.openapi.util.Disposer
 import io.github.markusaugust.streamlord.analysis.Analyzer
 import io.github.markusaugust.streamlord.analysis.Modules
 import io.github.markusaugust.streamlord.analysis.Source
-import io.github.markusaugust.streamlord.semantics.LanguageMarks
 import io.github.markusaugust.streamlord.semantics.foreign
-import io.github.markusaugust.streamlord.semantics.markedHtml
 import io.github.markusaugust.streamlord.semantics.valueAnswers
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.session.analyze
@@ -150,7 +148,6 @@ internal class KotlinAnswers(
                 parsed.copy(
                     modules = modules,
                     foreign = { _, start -> foreign(start) },
-                    markedHtml = LanguageMarks(file).let { marks -> answers(at, file, null) { f, start -> markedHtml(f, start, marks) } },
                 )
             val values = analyzer.answered(known) { asked -> analyze(file) { contextOf<KaSession>().valueAnswers(file, asked) } }
             known.copy(valueAnswer = { start, end -> values[start to end] })

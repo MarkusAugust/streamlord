@@ -122,7 +122,7 @@ public interface DatastarStream {
      * ```
      */
     public suspend fun patchElements(
-        @Language("HTML") elements: String,
+        elements: String,
         selector: String? = null,
         mode: ElementPatchMode = ElementPatchMode.DEFAULT,
         namespace: ElementNamespace = ElementNamespace.DEFAULT,
