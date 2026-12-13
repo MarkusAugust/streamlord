@@ -401,7 +401,6 @@ class JacksonSignalNamesTest {
             "src/main/resources/templates/h.html" to "<div {{#if a}}hidden{{/if}} data-signals=\"{{json}}\"></div>",
             "src/main/resources/templates/i.ftl" to "<input <#if on>checked</#if> data-signals=\"${'$'}{json}\">",
             "src/main/resources/templates/j.jte" to "<div @if(a > 1)hidden@endif data-signals=\"${'$'}{json}\"></div>",
-            "src/main/kotlin/app/K1.kt" to "package app\n\nfun p(json: String) = \"<div data-signals=\\\"${'$'}json\\\"></div>\"\n",
             "src/main/kotlin/app/K2.kt" to "package app\n\nfun FlowContent.p(json: String) = div { dataSignals(json) }\n",
             "src/main/kotlin/app/K3.kt" to "package app\n\nfun FlowContent.p() = div { dataSignals(mapper.writeValueAsString(Form())) }\n",
             "src/main/kotlin/app/K4.kt" to "package app\n\nfun FlowContent.p(json: String) = div { attributes[\"data-signals\"] = json }\n",

@@ -167,7 +167,7 @@ internal fun corpusIssues(
             unknown(analyzer.signalReferences(read(SourceLanguage.HTML)), defined)
         }
 
-        // The same of a Kotlin source: the signals its DSL calls and HTML strings read that it does not declare.
+        // The same of a Kotlin source: the signals its DSL calls read that it does not declare.
         "kotlin-references" -> {
             val defined = collectSignalDefinitions(Source(source, SourceLanguage.KOTLIN))
             unknown(analyzer.signalReferences(read(SourceLanguage.KOTLIN)), defined)

@@ -9,17 +9,13 @@ class CompletionContextsTest {
     private val analyzer = Analyzer()
     private val workspace = Workspace(listOf("count"), emptyList(), emptyList(), called = "workspace")
 
-    /** The source a case describes and its caret: an HTML string in Kotlin where it reads markup without templates. */
+    /** The source a case describes and its caret. */
     private fun asked(
         case: JsonObject,
         before: String = case.string("before")!!,
         after: String = case.string("after") ?: "",
     ): Pair<Source, Int> {
         val prefix = case.string("prefix") ?: "data-"
-        if (case.boolean("templates") == false) {
-            val head = "val p = \"\"\""
-            return Source(head + before + after + "\"\"\"", SourceLanguage.KOTLIN, prefix) to head.length + before.length
-        }
         val language = if (case.boolean("kotlin") == true) SourceLanguage.KOTLIN else SourceLanguage.HTML
         return Source(before + after, language, prefix) to before.length
     }

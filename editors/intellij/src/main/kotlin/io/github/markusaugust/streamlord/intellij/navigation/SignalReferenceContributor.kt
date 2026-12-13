@@ -19,8 +19,8 @@ import io.github.markusaugust.streamlord.analysis.SignalSite as AnalysedSite
 
 /**
  * A reference on each `$name` an expression reads and on each place a signal is defined, so that
- * go to declaration, find usages and rename know signals. A Kotlin string holds all of its own: the
- * HTML injected into it drops what `${'$'}` writes, so its offsets are not the file's.
+ * go to declaration, find usages and rename know signals. A Kotlin string holds all of its own: a
+ * language injected into it drops what `${'$'}` writes, so its offsets are not the file's.
  */
 class SignalReferenceContributor : PsiReferenceContributor() {
     override fun registerReferenceProviders(registrar: PsiReferenceRegistrar) {

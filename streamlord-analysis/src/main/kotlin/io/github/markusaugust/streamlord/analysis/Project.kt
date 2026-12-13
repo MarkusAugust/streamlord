@@ -52,7 +52,7 @@ public fun List<ProjectIssue>.failures(): List<ProjectIssue> = filter { it.fails
  * order, then by offset; [failures] keeps those that should fail a build.
  *
  * A host that resolves Kotlin says what it knows in [resolved], which is called once for each Kotlin file, in path order, after
- * all files are read. It gives the source back with [Source.modules], [Source.foreign], [Source.markedHtml] and
+ * all files are read. It gives the source back with [Source.modules], [Source.foreign] and
  * [Source.valueAnswer], the last gathered with [Analyzer.answered], or as it was where it knows nothing. The text must stay as
  * it is: every answer is asked for by its place in what [ProjectTree.read] gave. The signals a file defines are found by its
  * text alone.

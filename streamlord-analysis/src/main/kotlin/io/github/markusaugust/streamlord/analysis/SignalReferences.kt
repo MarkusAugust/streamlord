@@ -12,8 +12,8 @@ import kotlin.concurrent.Volatile
 
 /**
  * `$name` or `$name.path` in a Datastar expression; offsets are the source's, and [name] is the
- * whole path without the dollar. [site] is the DSL call the expression or markup is handed to, or
- * null for a free-standing HTML string or a markup file.
+ * whole path without the dollar. [site] is the DSL call the expression is handed to, or null for
+ * an attribute the DSL writes by its name, an option, or a markup file.
  */
 public data class SignalReference(
     val start: Int,
@@ -100,11 +100,10 @@ internal fun markupSignalReferences(
     html: String,
     catalog: Catalog,
     prefix: String,
-    templates: Boolean = true,
     engine: TemplateEngine? = null,
 ): List<SignalReference> {
     val out = ArrayList<SignalReference>()
-    for (tag in appliedTags(tokenize(html, templates).tags, prefix)) {
+    for (tag in appliedTags(tokenize(html, templates = true).tags, prefix)) {
         for (attr in tag.attributes) {
             val spec = catalog.parseAttributeName(attr.name.lowercase(), prefix)?.spec ?: continue
             val value = attr.value ?: continue

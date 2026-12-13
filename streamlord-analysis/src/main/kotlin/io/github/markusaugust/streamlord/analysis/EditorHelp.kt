@@ -13,8 +13,8 @@ import io.github.markusaugust.streamlord.core.client.regex
 /**
  * A file as an editor or a build hands it to the analysis: its [text], how it is written, and what
  * the host knows of the module and the project. Every entry reads a file through this one
- * description. A Kotlin file holds the kotlinx.html DSL, its `attributes["data-..."]` form and HTML
- * strings, each found by where it stands.
+ * description. A Kotlin file holds the kotlinx.html DSL and its `attributes["data-..."]` form, each
+ * found by where it stands; markup written in a string is no DSL's, and is not read.
  */
 public data class Source(
     val text: String,
