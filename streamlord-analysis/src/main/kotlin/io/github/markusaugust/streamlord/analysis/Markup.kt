@@ -421,8 +421,9 @@ private fun readTokens(
  * The open elements as [parents] reads them. A start tag closes the open elements whose end tag was
  * left out: `<li>` closes the `<li>` before it, `<tbody>` closes the cell, the row and the `<thead>`
  * above it. The search stops at the first element that needs its end tag. An end tag closes the
- * nearest open element of its name and all above it. Each element keeps, as it opens, where its
- * searches would end, so none goes through the stack.
+ * nearest open element of its name and all above it. Each element keeps where the run it ends starts,
+ * and is listed under its name and under the start tags that close it, so no search goes through the
+ * stack.
  */
 private class OpenElements {
     private val open = ArrayList<Tag>()
@@ -454,7 +455,7 @@ private class OpenElements {
         }
     }
 
-    /** Closes what a start tag of [name] implies: the lowest element it closes in the run on top. */
+    /** Closes what a start tag of [name] implies: the lowest element it closes in the run on top, and all above it. */
     fun closeImplied(name: String) {
         val from = runStart.lastOrNull() ?: return
         val at = closedBy[name] ?: return

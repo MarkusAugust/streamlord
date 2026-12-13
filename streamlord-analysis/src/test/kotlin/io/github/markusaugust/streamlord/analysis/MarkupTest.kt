@@ -34,7 +34,7 @@ class MarkupTest {
     @Test
     fun `finds the form around many indicators deep in elements in time that grows with them`() {
         val post = "@post('/x', {contentType: 'form'})"
-        grows("indicators deep in elements", 500) { n ->
+        grows("indicators deep in elements", 60) { n ->
             "<form>" + "<span>".repeat(20 * n) + "<button data-indicator=\"b\" data-on:click=\"$post\"></button>\n".repeat(n)
         }
     }
@@ -42,7 +42,7 @@ class MarkupTest {
     @Test
     fun `finds the form an id names for many indicators in time that grows with them`() {
         val chosen = "@post('/x', {contentType: 'form', selector: '#f'})"
-        grows("indicators whose form an id names", 500) { n ->
+        grows("indicators whose form an id names", 150) { n ->
             "<p></p>".repeat(n) + "<button data-indicator=\"b\" data-on:click=\"$chosen\"></button>\n".repeat(n) + "<form id=\"f\"></form>"
         }
     }

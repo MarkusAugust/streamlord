@@ -25,7 +25,8 @@ the project, so declare it with the DSL or in a template.
 **Fixes**
 
 - A large HTML or template file with thousands of `<thead>` left open, end tags that close
-  nothing, or indicators beside a request that sends a form is no longer slow to read (#509).
+  nothing, or indicators beside a request that sends a form, deep in elements or naming their form
+  by id, is no longer slow to read (#509).
 - `Int?` written into a Datastar expression gets no message (#497).
 - kotlinx.html's `attributes["data-signals"] = "{...}"` declares its keys as signals (#495).
 - `attributes["data-bind"] = "query"`, `attributes.put(...)` and a helper of your own,
