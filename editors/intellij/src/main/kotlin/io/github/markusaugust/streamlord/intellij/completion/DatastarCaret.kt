@@ -32,7 +32,8 @@ object DatastarCaret {
         val manager = InjectedLanguageManager.getInstance(file.project)
         val host = if (manager.isInjectedFragment(file)) manager.getInjectionHost(file)?.containingFile else null
         if (host is KtFile) {
-            return if (file.language.isKindOf(HTMLLanguage.INSTANCE)) null else inKotlin(analysis, host, manager.injectedToHost(file, offset))
+            if (file.language.isKindOf(HTMLLanguage.INSTANCE)) return null
+            return inKotlin(analysis, host, manager.injectedToHost(file, offset))
         }
         // Markup: an HTML file, a template read as text, or a template whose plugin gives it an HTML view beside its own
         // language (FreeMarker, Thymeleaf), where parameter info and hover are handed the template's file and not the view.
