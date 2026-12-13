@@ -147,8 +147,8 @@ All notable changes to Streamlord are recorded here. The format follows
 - The analysis's own reading of which element holds which no longer slows down with the square of
   the file (#509). Thousands of `<thead>` left open, end tags that close nothing, and
   indicators deep in elements beside a request that sends a form each went through every open
-  element: 8,000 lines of the first took 2.4 s to check in VS Code, now under 0.1 s. Every
-  answer is the same as before.
+  element, and an indicator whose form `selector: '#id'` names went through every tag: 8,000 lines
+  of the first took 2.4 s to check in VS Code, now under 0.1 s. Every answer is the same as before.
 - A number or a boolean that may be null, `Int?`, written into a Datastar expression is let be, as one
   that cannot be null is: it writes its digits or `null` (#497).
 - `attributes["data-signals"] = "{shopCount: 1}"`, kotlinx.html's object form, declares its keys as signals,
