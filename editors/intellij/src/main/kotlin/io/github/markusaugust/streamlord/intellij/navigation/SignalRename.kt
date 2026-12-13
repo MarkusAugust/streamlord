@@ -29,7 +29,7 @@ import io.github.markusaugust.streamlord.intellij.index.SignalIndex
 import org.jetbrains.kotlin.psi.KtFile
 
 /**
- * Rename on a signal: on a read or a defining place, in HTML or in a Kotlin string. The platform's
+ * Rename on a signal: on a read or a defining place, in markup or in a string the DSL is handed. The platform's
  * own handler gives up on a reference with more than one target, which a signal defined on a page
  * and patched by a handler has, so this one takes the first: the rename renames them all.
  */

@@ -61,9 +61,6 @@ internal class Span(
     /** For a `return`'s value, the `if`s in it still without their `else`: an `else` beyond them ends it. */
     var ifs = 0
 
-    /** Whether it is what a `val` or `var` is set to where it is declared. */
-    var initialiser = false
-
     /** For a value an assignment gives, where the name it gives it to starts; -1 for any other. */
     var assignedAt = -1
 }
@@ -1709,7 +1706,7 @@ private fun declarations(
             val listStart = end + destructured.value.indexOf('(') + 1
             // What it is set to is its value.
             SET_TO.matchAt(src, end + destructured.value.length)?.let {
-                f.begin(Span(it.range.last + 1)).initialiser = true
+                f.begin(Span(it.range.last + 1))
             }
             for (n in NAMES.findAll(destructured.groupValues[1])) {
                 val at = listStart + n.range.first
@@ -1757,10 +1754,7 @@ private fun declarations(
                         ),
                     )
                 if (owner.kind != "top") owner.ends += d
-                initialised?.let {
-                    it.initialiser = true
-                    if (d.mutable) d.assigned += it
-                }
+                initialised?.let { if (d.mutable) d.assigned += it }
             }
         }
     }

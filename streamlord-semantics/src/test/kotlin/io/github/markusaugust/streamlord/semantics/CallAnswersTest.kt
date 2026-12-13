@@ -1,6 +1,5 @@
 package io.github.markusaugust.streamlord.semantics
 
-import io.github.markusaugust.streamlord.core.json.JsonParser
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.psi.KtFile
@@ -43,12 +42,12 @@ class CallAnswersTest {
     fun `a call is whose its declaration is`() {
         val dir = createTempDirectory("calls").toFile()
         val imports =
-            "import org.intellij.lang.annotations.Language\nimport io.github.markusaugust.streamlord.core.port.driving.DatastarStream\n"
+            "import io.github.markusaugust.streamlord.core.port.driving.DatastarStream\n"
 
         fun write(
             name: String,
             source: String,
-            imports: String = "import org.intellij.lang.annotations.Language\n",
+            imports: String = "",
         ) = File(dir, "$name.kt").writeText("package $name\n$imports$source\n")
         foreign.keys.forEachIndexed { k, source -> write("foreign$k", source, imports) }
         File(dir, "Other.kt").writeText("package other\nfun show(h: String) = \"imported\"\n")

@@ -40,9 +40,8 @@ private val KOTLIN_READS =
 private val HELPER_READS = regex("""\b(?:${HELPER_READ_CALLS.joinToString("|")})\(\s*"([A-Za-z_][A-Za-z0-9_.-]*)"""")
 
 /*
- * Declarations in markup, read as the client stores them. These also run over Kotlin, where they
- * only ever match inside HTML strings. The browser lowercases an attribute name, so the name is
- * matched in any case and its key is lowercased: `data-signals:fooBar` declares `foobar`.
+ * Declarations in markup, read as the client stores them. The browser lowercases an attribute name,
+ * so the name is matched in any case and its key is lowercased: `data-signals:fooBar` declares `foobar`.
  */
 
 /** What stands between an attribute's name and its value in the DSL: `attributes["data-bind"] = "x"`, `put("data-bind", "x")`. */
@@ -82,7 +81,7 @@ private class DeclaringAttributes(
         )
 
     // The object form may sit in either kind of quote, and its keys may be bare or quoted: JSON written
-    // by hand is `data-signals='{"query": ""}'`. Inside a Kotlin string the key's quotes are escaped.
+    // by hand is `data-signals='{"query": ""}'`.
     // data-computed="{total: () => ...}" declares its keys the same way.
     val objectForm = regex("""(?i)$written(?:signals|computed)(?:__[^=\s>]*)?=(?:"\{([^"]*)\}"|'\{([^']*)\}')""")
 
@@ -497,9 +496,9 @@ internal fun collectDeclaredSignals(
 /**
  * Whether [src] writes signals whose names are known only at run time: a `data-signals` a template
  * writes, Thymeleaf's `th:data-signals` or `th:attr`, a key with template syntax in it, or a value
- * that is no object (`data-signals="{{ signals | raw }}"`, `"${'$'}{json}"`), in markup or in an HTML
- * string of Kotlin; in Kotlin also `dataSignals(json)` or `attributes["data-signals"] = json` with
- * JSON text, and a patch of JSON written at run time. A mention in a comment or in text writes none.
+ * that is no object (`data-signals="{{ signals | raw }}"`, `"${'$'}{json}"`), in markup; in Kotlin
+ * `dataSignals(json)` or `attributes["data-signals"] = json` with JSON text, and a patch of JSON
+ * written at run time. A mention in a comment or in text writes none.
  */
 internal fun writesSignalsAtRunTime(
     src: String,
@@ -512,12 +511,7 @@ internal fun writesSignalsAtRunTime(
     if (language == SourceLanguage.HTML) return tagsWriteSignals(src, prefix, templates = true)
     if (language != SourceLanguage.KOTLIN) return false
     val code = lex ?: lexKotlin(src)
-    val inStrings =
-        code.strings.any {
-            it.text.contains("signals", ignoreCase = true) &&
-                tagsWriteSignals(it.text, prefix, templates = false)
-        }
-    if (inStrings || ANY_SIGNAL in (patched ?: patchedSignalTypes(src, code))) return true
+    if (ANY_SIGNAL in (patched ?: patchedSignalTypes(src, code))) return true
     val declarations by lazy(LazyThreadSafetyMode.NONE) { Declarations(src) }
     for (site in findCallSites(src, setOf("dataSignals"), code)) {
         val a = site.positional.singleOrNull() ?: continue
@@ -947,8 +941,9 @@ private fun declared(
         // kotlinx.html writes an attribute as a string that is its whole name, and its value as the literal after it:
         // `attributes["data-bind"] = "count"`, `attributes.put("data-bind", "count")`, an own `attr("data-bind", "count")`.
         // Markup written in a string is no DSL's, and declares nothing.
+        // A name or a value with a template in it is known only at run time, `"data-signals:$name"`, and declares nothing.
         for ((i, s) in lex.strings.withIndex()) {
-            if (s.unterminated) continue
+            if (s.unterminated || s.interpolations.isNotEmpty()) continue
             val value =
                 lex.strings.getOrNull(i + 1)?.takeIf {
                     !it.unterminated && ATTRIBUTE_VALUE_AFTER.matchEntire(src.substring(s.end, it.start)) != null
@@ -963,7 +958,7 @@ private fun declared(
                 if (value != null && attributes.signals(m.value)) out += objectDeclarations(value, "$name.", spread)
             }
             if (value == null) continue
-            if (attributes.valueName.matchEntire(s.text) != null) {
+            if (attributes.valueName.matchEntire(s.text) != null && value.interpolations.isEmpty()) {
                 NAME_VALUE.matchEntire(value.text)?.let {
                     val at = value.toSource(0, it.value.length)
                     out += SignalDeclaration(at.first, at.last + 1, it.value)

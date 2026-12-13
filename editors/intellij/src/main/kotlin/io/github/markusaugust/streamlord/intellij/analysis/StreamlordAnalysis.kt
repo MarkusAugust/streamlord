@@ -245,7 +245,7 @@ class StreamlordAnalysis(
             if (!file.language.isKindOf(HTMLLanguage.INSTANCE)) return false
             val manager = InjectedLanguageManager.getInstance(file.project)
             if (!manager.isInjectedFragment(file)) return true
-            // Inside a Kotlin string the Kotlin side judges the text, with the exact offsets; the injected copy stays quiet.
+            // HTML injected into a Kotlin string is no DSL's, and stays quiet.
             return manager.getInjectionHost(file)?.containingFile !is KtFile
         }
 

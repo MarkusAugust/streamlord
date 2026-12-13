@@ -7,7 +7,6 @@ import io.github.markusaugust.streamlord.core.client.indexOfAsciiIgnoreCase
 import io.github.markusaugust.streamlord.core.client.regex
 import io.github.markusaugust.streamlord.core.domain.AttributeKeys
 import io.github.markusaugust.streamlord.core.domain.CspNonce
-import io.github.markusaugust.streamlord.core.domain.ElementNamespace
 import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
 import io.github.markusaugust.streamlord.core.domain.ModifierRules
 import kotlin.concurrent.Volatile
@@ -504,8 +503,8 @@ public class Analyzer(
 
     /**
      * The arguments of a call that takes markup, by [spec]: a mode that needs a selector given none, with the fix that adds
-     * one by name, the event's own arguments, and a literal core refuses as it runs. The markup is not read as HTML: a
-     * string handed to the call is the caller's to get right, and markup a DSL block writes is checked as it renders.
+     * one by name, and the event's own arguments. The markup is not read as HTML: a string handed to the call is the
+     * caller's to get right, and markup a DSL block writes is checked as it renders.
      */
     private fun checkPatchSite(
         site: CallSite,
@@ -869,9 +868,9 @@ public class Analyzer(
     }
 
     /**
-     * The markup handed to an HTML call site, or null when the markup is a trailing lambda: in the
-     * kotlinx.html form, `patchElements(selector, mode, ...) { li { } }`, the first string is the selector.
-     * With [src], a `+` chain is the markup too.
+     * The string handed to a call site that takes markup or a script, by [spec], or null when the markup is a
+     * trailing lambda: in the kotlinx.html form, `patchElements(selector, mode, ...) { li { } }`, the first string
+     * is the selector. With [src], a `+` chain is the string too.
      */
     private fun markupString(
         site: CallSite,

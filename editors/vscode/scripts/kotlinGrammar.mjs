@@ -1,7 +1,7 @@
 /**
  * The Kotlin injection grammars, syntaxes/kotlin-injection.tmLanguage.json and
  * syntaxes/kotlin-dsl-injection.tmLanguage.json, built from the catalog: the attribute names, the
- * DSL's expression calls and the server's HTML and script calls are its lists. Written by
+ * DSL's expression calls and the server's script calls are its lists. Written by
  * `npm run generate`; test/generated.test.ts fails when a committed file is not what this writes.
  */
 
@@ -394,7 +394,7 @@ export function kotlinTemplateInjectionGrammar(n) {
     scopeName: `streamlord.kotlin.template${n === 1 ? "" : n}.injection`,
     injectionSelector: `L:${MARKERS[n]} -meta.template.expression.kotlin`,
     patterns: [
-      // trimMargin's | before a line of the string is the string's, at any depth of the HTML read inside it.
+      // trimMargin's | before a line of the string is the string's, at any depth of what is read inside it.
       { match: r`^[ \t]*(\|)`, captures: { 1: { name: "string.quoted.triple.kotlin" } } },
       {
         match: before + "(" + dollars + r`)([A-Za-z_][A-Za-z0-9_]*)`,
