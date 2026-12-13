@@ -24,7 +24,7 @@ class ProjectIndexTest {
     @Test
     fun `knows the signals every file defines, and the reads beside them only as names`() {
         html("pages/cart.html", """<div data-signals:count="0"><p data-text="${'$'}total"></p></div>""")
-        kotlin("src/Page.kt", "fun page() = \"\"\"<div data-signals:open=\"false\"></div>\"\"\"")
+        kotlin("src/Page.kt", "fun FlowContent.page() { div { attributes[\"data-signals:open\"] = \"false\" } }")
         assertEquals(setOf("count", "open"), index.definitions())
         assertEquals(setOf("count", "open", "total"), index.signals())
     }
