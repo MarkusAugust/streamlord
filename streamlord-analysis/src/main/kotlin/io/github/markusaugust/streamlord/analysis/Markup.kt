@@ -525,9 +525,12 @@ private fun nestedForm(tags: List<Tag>): Int {
  * The nearest `<form>` of each opening tag, the tag itself or an element it stands in as [parents] gives them, or
  * null. What is found is kept for every tag on the way, so each element is gone through once.
  */
-private fun formsAround(parents: Map<Int, Tag?>): (Tag) -> Tag? {
-    val found = HashMap<Int, Tag?>()
-    return { tag ->
+private class FormsAround(
+    private val parents: Map<Int, Tag?>,
+) {
+    private val found = HashMap<Int, Tag?>()
+
+    fun of(tag: Tag): Tag? {
         val path = ArrayList<Tag>()
         var at: Tag? = tag
         var form: Tag? = null
@@ -544,7 +547,7 @@ private fun formsAround(parents: Map<Int, Tag?>): (Tag) -> Tag? {
             at = parents.getValue(at.start)
         }
         for (t in path) found[t.start] = form
-        form
+        return form
     }
 }
 
@@ -1415,7 +1418,7 @@ public class MarkupValidator(
     ): List<Issue> {
         val nested = nestedForm(tags)
         val known = applied.takeWhile { it.start < nested }
-        return sharedIndicators(src, tags, known, prefix) + indicatorsWithInvalidForm(src, tags, known, prefix, formsAround(parents)) +
+        return sharedIndicators(src, tags, known, prefix) + indicatorsWithInvalidForm(src, tags, known, prefix, FormsAround(parents)) +
             metaPolicy(src, tags, applied, prefix, movable)
     }
 
@@ -1601,7 +1604,7 @@ public class MarkupValidator(
      * `data-on:submit`: while the form is invalid the client returns before the request ends and never
      * dispatches its end (fetch.ts), so the indicator stays on. The browser fires submit only for a
      * valid form. The form is the one the `selector` option names, or else the closest around the
-     * element ([formAround], the element itself or one it stands in); one with `novalidate` the client
+     * element ([forms], the element itself or one it stands in); one with `novalidate` the client
      * does not check, and with none it throws and the request ends. A selector that is no id of an
      * element of the document is not followed.
      */
@@ -1610,7 +1613,7 @@ public class MarkupValidator(
         tags: List<Tag>,
         applied: List<Tag>,
         prefix: String,
-        formAround: (Tag) -> Tag?,
+        forms: FormsAround,
     ): List<Issue> {
         fun judged(tag: Tag) = !tagHasTemplateSyntax(tag, src.substring(tag.start, tag.end))
 
@@ -1634,7 +1637,7 @@ public class MarkupValidator(
             val found =
                 when {
                     selector == null || selector.written in setOf(Written.NULL, Written.UNDEFINED) || selector.text == "" -> {
-                        formAround(tag)
+                        forms.of(tag)
                     }
 
                     id != null -> {
