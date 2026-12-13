@@ -547,7 +547,6 @@ private fun KaSession.declared(expr: KtExpression): KaSymbol? {
     }
 }
 
-
 /**
  * A declaration of another file as the analysis reads one: after its file's package and imports, which say what its
  * names mean, and in the head of the class that holds it, which says whether another may stand in for it. A property

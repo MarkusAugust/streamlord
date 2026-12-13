@@ -43,8 +43,6 @@ internal fun judgedAsOfficial(
                 .startsWith(STREAMLORD)
         }
 
-
-
 /**
  * Whose the call in [file] whose name starts at [nameStart] is: true where it is of something else than Streamlord's, false for
  * Streamlord's, a function that overrides one of Streamlord's, and a call of the official SDK's that is [judgedAsOfficial], and null
