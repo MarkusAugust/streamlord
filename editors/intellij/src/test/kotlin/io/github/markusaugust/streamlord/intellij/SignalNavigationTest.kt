@@ -46,7 +46,7 @@ class SignalNavigationTest : StreamlordTestCase() {
                 myFixture.caretOffset,
             )
         assertEquals(GotoDeclarationOrUsageHandler2.GTDUOutcome.GTD, outcome)
-        // In HTML injected into a Kotlin string the reference is the string's, at the offset in the file.
+        // In a language injected into a Kotlin string the reference is the string's, at the offset in the file.
         val editor = InjectedLanguageEditorUtil.getTopLevelEditor(myFixture.editor)
         val reference = TargetElementUtil.findReference(editor, editor.caretModel.offset)!!
         return TargetElementUtil.getInstance().getTargetCandidates(reference).map {
@@ -62,12 +62,10 @@ class SignalNavigationTest : StreamlordTestCase() {
         assertEquals(listOf("Handler.kt" to "count", "page.html" to "count"), targets().sortedBy { it.first })
     }
 
-    fun `test go to declaration from a Kotlin string, plain and with HTML in it`() {
+    fun `test go to declaration from a Kotlin string the DSL is handed`() {
         myFixture.addFileToProject("page.html", "<div data-signals=\"{user: {name: ''}}\"></div>")
         myFixture.configureByText("View.kt", dsl + "fun f() = span { dataText(\"\${'\$'}user.na<caret>me.length\") }")
         assertEquals(listOf("page.html" to "name"), targets())
-        myFixture.configureByText("Free.kt", "fun g() = \"\"\"<span data-text=\"\${'\$'}us<caret>er\"></span>\"\"\"")
-        assertEquals(listOf("page.html" to "user"), targets())
     }
 
     fun `test ctrl+click on a defining place lists every place the signal is defined`() {
@@ -119,14 +117,11 @@ class SignalNavigationTest : StreamlordTestCase() {
     fun `test rename of an object moves what is under it`() {
         val page = myFixture.addFileToProject("page.html", "<div data-signals=\"{user: {name: ''}}\"></div>")
         val view = myFixture.addFileToProject("View.kt", dsl + "fun h() = patchSignals(mapOf(\"user.name\" to 1))")
-        myFixture.configureByText("Free.kt", "fun g() = \"\"\"<span data-text=\"\${'\$'}us<caret>er.name\"></span>\"\"\"")
+        myFixture.configureByText("Free.kt", dsl + "fun g() = span { dataText(\"\${'\$'}us<caret>er.name\") }")
         myFixture.renameElementAtCaretUsingHandler("account")
         assertEquals("<div data-signals=\"{account: {name: ''}}\"></div>", page.text)
         assertEquals(dsl + "fun h() = patchSignals(mapOf(\"account.name\" to 1))", view.text)
-        assertEquals(
-            "fun g() = \"\"\"<span data-text=\"\${'\$'}account.name\"></span>\"\"\"",
-            InjectedLanguageEditorUtil.getTopLevelEditor(myFixture.editor).document.text,
-        )
+        assertEquals(dsl + "fun g() = span { dataText(\"\${'\$'}account.name\") }", myFixture.file.text)
     }
 
     fun `test each part of a read names its own signal`() {
@@ -210,22 +205,6 @@ class SignalNavigationTest : StreamlordTestCase() {
             fail("a property of a signals class is Kotlin's to rename")
         } catch (e: com.intellij.refactoring.BaseRefactoringProcessor.ConflictsInTestsException) {
             assertTrue(e.messages.joinToString(), e.messages.any { "property of a signals class" in it })
-        }
-    }
-
-    fun `test a read in a Kotlin literal that holds no reference is a conflict`() {
-        val view =
-            myFixture.addFileToProject(
-                "View.kt",
-                "fun c() = buildString {\n    append(\"<i data-text=\\\"\\\$count\\\">\")\n" +
-                    "    append(\"and <b data-show=\\\"\\\$count > 1\\\"></b>\")\n}",
-            )
-        myFixture.configureByText("page.html", "<div data-signals:count=\"0\" data-text=\"\$co<caret>unt\"></div>")
-        try {
-            myFixture.renameElementAtCaretUsingHandler("total")
-            fail("renamed all but one read without a word: " + view.text)
-        } catch (e: com.intellij.refactoring.BaseRefactoringProcessor.ConflictsInTestsException) {
-            assertTrue(e.messages.joinToString(), e.messages.any { "'\\\$count' in View.kt is not renamed" in it })
         }
     }
 

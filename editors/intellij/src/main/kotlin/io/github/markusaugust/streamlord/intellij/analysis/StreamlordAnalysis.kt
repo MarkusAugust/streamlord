@@ -41,8 +41,6 @@ private typealias LastRead<T> = CachedValue<AtomicReference<Pair<Source, T>>>
 
 private typealias StringsByStartAndEnd = Pair<Map<Int, DatastarString>, Map<Int, DatastarString>>
 
-private val NOTHING_INJECTED: (Int) -> Boolean? = { null }
-
 /**
  * The analysis, bound to the project's settings and cached per file: every inspection, the
  * annotator and the quick fixes read the same result for the same text.
@@ -73,9 +71,8 @@ class StreamlordAnalysis(
         return Modules.known(core, html)
     }
 
-    /** A Kotlin file as the analysis reads it, with each call and each literal it asks about resolved by the Kotlin plugin. */
-    private fun source(file: KtFile): Source =
-        source(file.text, SourceLanguage.KOTLIN, file).copy(foreign = resolving(file), markedHtml = injected(file))
+    /** A Kotlin file as the analysis reads it, with each call it asks about resolved by the Kotlin plugin. */
+    private fun source(file: KtFile): Source = source(file.text, SourceLanguage.KOTLIN, file).copy(foreign = resolving(file))
 
     /**
      * [file] as the analysis reads it for colouring, spelling, completion and hover, by the verdicts the issues are found by.
@@ -83,36 +80,6 @@ class StreamlordAnalysis(
      */
     fun sourceIn(file: KtFile): Source =
         if (ApplicationManager.getApplication().isDispatchThread) source(file.text, SourceLanguage.KOTLIN, file) else source(file)
-
-    /**
-     * What the Kotlin plugin injects into the literals of [file], each asked of once. A mark may be written in another file, so an
-     * edit anywhere asks of those again, and the same function is kept while the answers are the same: the file is then not
-     * judged again. Nothing is told while the IDE indexes. On the UI thread the Kotlin plugin answers what it last knew, so what
-     * is told there is kept apart: it must not answer for a highlighting pass.
-     */
-    private fun injected(file: KtFile): (literalStart: Int) -> Boolean? =
-        if (ApplicationManager.getApplication().isDispatchThread) {
-            CachedValuesManager.getCachedValue(file) {
-                askInjected(file, CachedValuesManager.getCachedValue(file) { CachedValueProvider.Result.create(AtomicReference(), file) })
-            }
-        } else {
-            CachedValuesManager.getCachedValue(file) {
-                askInjected(file, CachedValuesManager.getCachedValue(file) { CachedValueProvider.Result.create(AtomicReference(), file) })
-            }
-        }
-
-    private fun askInjected(
-        file: KtFile,
-        kept: AtomicReference<InjectedHtml>,
-    ): CachedValueProvider.Result<(Int) -> Boolean?> {
-        val dumb = DumbService.getInstance(project)
-        return CachedValueProvider.Result.create(
-            if (dumb.isDumb) NOTHING_INJECTED else kept.get()?.takeIf { it.holds() } ?: InjectedHtml(file).also(kept::set),
-            PsiModificationTracker.getInstance(project),
-            ProjectRootManager.getInstance(project),
-            dumb.modificationTracker,
-        )
-    }
 
     /** What [find] reads in [file], read again only when [source] comes out different: an edit elsewhere may change an answer in it. */
     private fun <T> bySource(
@@ -255,13 +222,6 @@ class StreamlordAnalysis(
      */
     fun streamlordSignalReferences(file: KtFile): List<SignalReference> =
         bySource(file, REFERENCES, source(file), analyzer::signalReferences)
-
-    /**
-     * The same with every literal read for markup, as the project's index reads a file: what it finds beyond
-     * [streamlordSignalReferences] stands in a literal this file's own reading takes for no markup.
-     */
-    fun signalReferencesInEveryLiteral(file: KtFile): List<SignalReference> =
-        analyzer.signalReferences(source(file).copy(markedHtml = { true }))
 
     /** The signals the expressions of an HTML document or template read. */
     fun htmlSignalReferences(file: PsiFile): List<SignalReference> =

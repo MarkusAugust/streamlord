@@ -60,7 +60,7 @@ private fun literal(arg: Arg?): KotlinString? = plain(arg?.string)
 /**
  * The issues of the literal arguments of [site], an SSE call or an answer, that core refuses as it
  * runs, where [calls] says it is Streamlord's. The selector of a patch is read where [selector]
- * says, as the markup's check reads it; the markup itself [elementsIssue] judges. [prefix] is the
+ * says, as the markup's check reads it. [prefix] is the
  * attribute prefix, which names the effect attribute that removes a script once it has run.
  */
 @OptIn(InternalStreamlordApi::class)
@@ -178,28 +178,6 @@ private fun transitionOff(
         IssueCode.SELECTOR_WITHOUT_TRANSITION,
         listOf(fix),
     )
-}
-
-/**
- * The issue of [elements], the literal markup of [site], where core refuses it: as nothing to patch
- * in [mode], or, in [namespace] where it is known, as SVG or MathML outside its root or HTML inside one.
- */
-@OptIn(InternalStreamlordApi::class)
-internal fun elementsIssue(
-    site: CallSite,
-    calls: EventCalls,
-    elements: KotlinString,
-    mode: ElementPatchMode,
-    selector: Arg?,
-    namespace: ElementNamespace?,
-): Issue? {
-    val name = calls.nameOf(site) ?: return null
-    val call = EVENT_CALLS.getValue(name)
-    if (elements.unterminated || elements.interpolations.isNotEmpty()) return null
-    // A selector the code computes is taken to be one, which judges the fewest elements as none.
-    val given = selector?.text?.takeIf { it != "null" }?.let { literal(selector)?.text ?: "#" }
-    val problem = EventRules.elements(elements.text, mode, given, namespace, call.response) ?: return null
-    return Issue(elements.start, elements.end, "$name throws: $problem.", Severity.ERROR, IssueCode.EVENT_REFUSED)
 }
 
 /** The message of a patch in [mode] that [site] makes without a selector, in core's words. */

@@ -11028,23 +11028,13 @@ modifier-args 410-430 error: Streamlord throws at render: duration must be posit
 computed-value 95-106 warning: data-computed must not change signals, and this changes $count: Datastar runs it again each time a signal it reads changes. Use data-effect for a side effect.
 == corpus/kotlin-modifiers.json: a modifier set in a comment is not set
 == corpus/kotlin-numbers.json: a number joined with + into a DSL expression is safe
-== corpus/kotlin-references.json: a signal read inside a Pebble comment in a patch's markup, which the browser reads as text
-unknown-signal 94-103 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
-== corpus/kotlin-references.json: a signal read inside a Pebble comment in a Kotlin string, which the browser reads as text
-unknown-signal 33-42 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-references.json: an expression handed to a DSL call reads its signals
 unknown-signal 20-29 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-references.json: the same call is somebody else's without the DSL, and its string is no HTML
 == corpus/kotlin-references.json: a file that imports the DSL, when the host knows it is missing, reads no helper
 == corpus/kotlin-references.json: the same file when nothing says it is missing reads the helper
 unknown-signal 65-72 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
-== corpus/kotlin-references.json: markup handed to a foreign call is read as a free HTML string
-unknown-signal 73-82 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-references.json: text handed to a foreign call is not HTML, so nothing is read
-== corpus/kotlin-references.json: text handed to Streamlord's patchElements is markup, and read
-unknown-signal 75-84 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
-== corpus/kotlin-references.json: an HTML argument a Streamlord call does not read is read as a free string
-unknown-signal 97-106 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-references.json: a script is no HTML string, whatever it holds, so nothing is read
 == corpus/kotlin-references.json: a helper reads its signal when the host knows the DSL is there
 unknown-signal 16-23 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
@@ -11057,8 +11047,6 @@ unknown-signal 155-164 warning: No markup or code in the project defines the sig
 unknown-signal 120-129 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-references.json: a value of headerExprs reads its signals
 unknown-signal 130-139 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
-== corpus/kotlin-references.json: in an HTML string, a signal declared after an element with data-ignore is declared
-unknown-signal 121-126 warning: No markup or code in the project defines the signal 'inA'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-references.json: in the DSL, a signal declared after an element with dataIgnore is declared, and none inside it
 unknown-signal 274-279 warning: No markup or code in the project defines the signal 'inA'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-review.json: a Streamlord helper in a DSL call is the author's code
@@ -11335,8 +11323,6 @@ event-refused 323-327 error: patchSignals throws: eventId must not start or end 
 event-refused 337-346 error: patchSignals throws: retry must be a whole number of milliseconds from 1 to 2147483647, not 0s.
 == corpus/kotlin.json: signals, a script, a redirect and elements an SSE call refuses as it runs
 event-refused 194-198 error: executeScript throws: script must not be blank.
-event-refused 250-252 error: patchElements throws: Patch mode 'outer' requires elements.
-event-refused 270-278 error: patchElements throws: Patch mode 'outer' requires elements.
 mode-needs-selector 325-338 error: patchElements throws: Patch mode 'inner' requires a selector.
   fix "Add selector = \"\"" 353-353 "selector = \"\", "
 event-refused 122-130 error: patchSignals throws: signals must be one JSON object, not an array: the client patches its items as signals named 0, 1 and on.
@@ -11687,10 +11673,8 @@ script-close 327-335 warning: `</script` inside a script body. Streamlord escape
 event-refused 149-159 error: executeScript throws: 'bad name' is not a valid HTML attribute name.
 event-refused 211-224 error: executeScript throws: autoRemove's el.remove() would be dropped in favour of your effect attribute; pass autoRemove = false.
 event-refused 378-391 error: executeScript throws: autoRemove's el.remove() would be dropped in favour of your effect attribute; pass autoRemove = false.
-event-refused 494-514 error: patchElements throws: <circle> is an SVG element, and outside an <svg> the browser makes it an HTML element that draws nothing. Send it with namespace = ElementNamespace.SVG, or inside an <svg>.
 blank-selector 815-817 error: removeElements throws: viewTransitionSelector must not be blank.
 event-refused 934-940 error: ScriptResponse throws: script attribute must not contain line breaks or NUL characters.
-event-refused 1018-1036 error: respondElements throws: <path> is an SVG element, and outside an <svg> the browser makes it an HTML element that draws nothing. Send it with namespace = ElementNamespace.SVG, or inside an <svg>.
 blank-selector 431-433 error: PatchElements.remove throws: selector must not be blank.
 signal-name-hyphen 463-475 error: A signal name holds no hyphen: Datastar's client reads one as a capital in an attribute key and as a hyphen in an expression or a patch, so Streamlord refuses "first-name" at runtime. Write firstName.
   fix "Change to firstName" 464-474 "firstName"
@@ -13640,7 +13624,6 @@ unknown-attribute 582-595 warning: Unknown Datastar attribute data-no. Did you m
 == real/kotlin/SseRefusals.kt
 event-refused 585-595 error: executeScript throws: 'bad name' is not a valid HTML attribute name.
 event-refused 649-662 error: executeScript throws: autoRemove's el.remove() would be dropped in favour of your effect attribute; pass autoRemove = false.
-event-refused 909-929 error: patchElements throws: <circle> is an SVG element, and outside an <svg> the browser makes it an HTML element that draws nothing. Send it with namespace = ElementNamespace.SVG, or inside an <svg>.
 event-refused 1201-1207 error: ScriptResponse throws: script attribute must not contain line breaks or NUL characters.
 blank-selector 793-795 error: PatchElements.remove throws: selector must not be blank.
 event-refused 874-888 error: ExecuteScript.redirect throws: redirect follows a relative URL or an http, https, mailto or tel one, not 'javascript:x'.

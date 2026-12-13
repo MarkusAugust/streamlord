@@ -85,13 +85,6 @@ internal class FileFacts(
     val names: Map<String, List<Declaration>>,
     /** Every function the file declares, by its name. */
     val functions: Map<String, List<FunctionDeclaration>> = emptyMap(),
-    /** Where each literal starts that `@Language("HTML")` or `// language=HTML` reaches, as the Kotlin plugin reads a mark. */
-    val languageMarks: Set<Int> = emptySet(),
-    /**
-     * Where each literal starts that a local var is first set to and given another value after by `=`: the analysis does not
-     * follow such a var to where it goes, whatever a host tells of the literal's mark (#436).
-     */
-    val givenAgain: Set<Int> = emptySet(),
     /** Where the constructor's brackets and the body of each class the file declares open, by the class's name. */
     val classes: Map<String, ClassOpens> = emptyMap(),
     /** What `this` is in each class body, function on a receiver and lambda, by where it is in sight: the class, or null. */
@@ -109,59 +102,6 @@ internal class FileFacts(
     ): Declaration? {
         val c = classes[cls]?.takeIf { it.declared == 1 } ?: return null
         return names[name]?.firstOrNull { it.start == c.body || (it.start == c.ctor && it.property) }
-    }
-
-    /**
-     * Where each literal starts that the file hands straight to a parameter marked `@Language("HTML")`
-     * of the function the call means, as far as the text tells: one called without a receiver, a
-     * member of the class the call is in before one of the top level.
-     */
-    val htmlArguments: Set<Int> by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        val marked = functions.filterValues { list -> list.any { it.html.isNotEmpty() } }.keys
-        val out = HashSet<Int>()
-        for (site in if (marked.isEmpty()) emptyList() else findCallSites(src, marked, lexKotlin(src))) {
-            if (src.getOrNull(codeBefore(src, code, site.nameStart)) == '.') continue
-            val candidates = functions[site.name].orEmpty()
-            val meant =
-                candidates.filter { f -> f.owner?.let { site.nameStart in it } == true }.minByOrNull { it.owner!!.last - it.owner.first }
-                    ?: candidates.firstOrNull { it.owner == null }
-                    ?: continue
-            // An argument without a name stands at its parameter's place, those after a named one too, which Kotlin lets stand
-            // only at its own; from a `vararg` on, each is the vararg's.
-            site.args.forEachIndexed { k, a ->
-                if (a.named == null && (if (meant.vararg in 0..k) meant.vararg else k) in meant.html) a.string?.let { out += it.start }
-            }
-            for (a in site.args) if (a.named != null && a.named in meant.html) a.string?.let { out += it.start }
-        }
-        out
-    }
-
-    /** Each annotation, `@Deprecated("<b>x</b>")`, to its end: its arguments say something of the code and hold no markup. */
-    private val annotations: List<IntRange> by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        val out = ArrayList<IntRange>()
-        var at = src.indexOf('@')
-        while (at >= 0) {
-            // An annotation in another's arguments lies in it.
-            val end = if (code[at] && !labelAt(src, at)) annotationEnd(src, code, types, at) else at
-            if (end > at) out += at until end
-            at = src.indexOf('@', maxOf(end, at + 1))
-        }
-        out
-    }
-
-    /** Whether [at] stands in an annotation: its name, its type arguments or its arguments. */
-    fun inAnnotation(at: Int): Boolean {
-        val k =
-            annotations.binarySearch {
-                if (it.last < at) {
-                    -1
-                } else if (it.first > at) {
-                    1
-                } else {
-                    0
-                }
-            }
-        return k >= 0
     }
 
     /** Each `import` line of the file, read once: each fix that may take out an import asks for them. */
@@ -282,14 +222,12 @@ internal fun fileFacts(
     val (code, comments) = codeMask(src, l)
     val types = typeBrackets(src, code, comments)
     val functions = HashMap<String, MutableList<FunctionDeclaration>>()
-    val marks = HashSet<Int>()
-    val givenAgain = HashSet<Int>()
     val classes = HashMap<String, ClassOpens>()
     val receivers = ArrayList<Declaration>()
     val suppressions = ArrayList<WalkerSuppression>()
-    val names = declarations(src, code, comments, types, functions, marks, classes, receivers, givenAgain, suppressions)
+    val names = declarations(src, code, comments, types, functions, classes = classes, receivers = receivers, suppressions = suppressions)
     receivers.sortBy { it.start }
-    val facts = FileFacts(src, code, comments, types, names, functions, marks, givenAgain, classes, receivers, suppressions)
+    val facts = FileFacts(src, code, comments, types, names, functions, classes, receivers, suppressions)
     lastFacts = facts
     return facts
 }

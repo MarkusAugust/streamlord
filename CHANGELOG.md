@@ -33,8 +33,12 @@ All notable changes to Streamlord are recorded here. The format follows
   markup with the kotlinx.html DSL or a template, as
   [Write markup](https://streamlord.sobernetics.no/markup/) shows. `patchElements`,
   `respondElements` and `datastarElements` still take a `String`, so HTML written by hand in one
-  still compiles, but nothing judges it: the editors and the check only find the signals in it, so
-  a signal it declares is known where another file reads it.
+  still compiles, but nothing reads it: the editors and the check neither judge it nor find the
+  signals in it. A signal declared there is unknown to the rest of the project, so declare it with
+  the DSL or in a template.
+  - core, streamlord-ktor and streamlord-spring: the `elements` of `patchElements`,
+    `respondElements`, `datastarElements`, `DatastarResponse` and `DatastarEvent` is no longer
+    marked `@Language("HTML")`, so IntelliJ injects no HTML into a string handed to them.
   - core: `interpolate` in every form, `Html`, `Trusted`, `InterpolationScope`, `Placed`, `Position`,
     `joinToHtml`, `InterpolationMismatchException` and `UnsafeInterpolationException`, with the
     `PatchElements`, `ElementsResponse`, `patchElements`, `respondElements` and `datastarElements`
@@ -47,11 +51,14 @@ All notable changes to Streamlord are recorded here. The format follows
     `unsafe-interpolation` stay, for an expression in the DSL and a script sent with
     `executeScript`.
   - streamlord-analysis: `validateMarkup`, `MarkupOptions`, `TextRun`, `Tokens.topLevelText`,
-    `isHtmlString`, `rewriteAt`, `SiteIssues.rewrite`, `ValueAnswer.map` and `ValueAnswer.language`,
-    which nothing reads now that a value is never judged as markup.
+    `isHtmlString`, `rewriteAt`, `SiteIssues.rewrite`, `ValueAnswer.map`, `ValueAnswer.language`
+    and `Source.markedHtml`, which nothing reads now that a string is never read as markup. The
+    elements written as a literal in a `patchElements` call are not judged either: no
+    `event-refused` for empty elements or for SVG outside an `<svg>` there.
   - The editors: IntelliJ no longer injects HTML into a Kotlin string that carries no
-    `@Language("HTML")`, so such a string gets no tag colours or completion, and its setting is
-    gone; VS Code no longer colours HTML in Kotlin strings. The intention and the VS Code
+    `@Language("HTML")`, and its setting is gone. Where you inject HTML yourself, with
+    `// language=HTML`, Streamlord stays quiet: no completion, colours, navigation or rename of
+    Datastar there. VS Code no longer colours HTML in Kotlin strings. The intention and the VS Code
     refactoring that rewrote a string to `interpolate { }` are gone, as are the live templates and
     VS Code snippets `patchElementsHtml` and `htmlFunction`. The Spring endpoint template writes its
     patch with the DSL, and is offered only where the project has streamlord-html.
@@ -141,6 +148,11 @@ All notable changes to Streamlord are recorded here. The format follows
   that cannot be null is: it writes its digits or `null` (#497).
 - `attributes["data-signals"] = "{shopCount: 1}"`, kotlinx.html's object form, declares its keys as signals,
   as the keyed form and `dataSignals` do (#495).
+- An attribute the DSL writes declares its signal however it is written: the value form,
+  `attributes["data-bind"] = "query"`, and `attributes.put(...)` or a helper of your own,
+  `attr("data-signals", "{query: ''}")`, as `attributes["data-signals:query"]` did. They declared
+  nothing, and a read of the signal was warned of. A keyed signal given an object,
+  `attributes["data-signals:hero"] = "{strength: 1}"`, declares its keys under it.
 - `attributes["..."]` in Kotlin is read with the prefix the build's check is given, `attributes["sl-text"]`
   under `--prefix sl-`, as an HTML file is; it was read only as `data-` (#496).
 - A comment in a template's code is no part of the value: `${a /* note */}` with `a: Int` is a number, where

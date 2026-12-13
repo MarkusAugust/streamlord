@@ -88,8 +88,6 @@ internal data class ExpressionAtCaret(
     val patchInScope: Boolean,
     /** The quote a string written there takes: the one the attribute around it does not use. */
     val quote: Char = '\'',
-    /** Whether that quote is written escaped, `\"`, as a Kotlin string that is not raw needs it. */
-    val escaped: Boolean = false,
     /** The event a data-on listens for, as the client recases its key, where the expression is one's. */
     val event: String? = null,
     /** Whether `evt` is the event: in data-on, the one attribute the client hands it to. */
@@ -100,7 +98,7 @@ internal data class ExpressionAtCaret(
 
 /**
  * The Datastar expression [offset] stands in, in [src], read as Kotlin when [kotlin] and as markup
- * otherwise: an attribute value by [valueAtCaret], in markup or in an HTML string in Kotlin, the value of
+ * otherwise: an attribute value by [valueAtCaret] in markup, the value of
  * an `attributes["data-..."] =`, or the string handed to a DSL expression call. Kotlin's escapes and character references are decoded.
  */
 internal fun Analyzer.expressionAtCaret(
@@ -108,7 +106,6 @@ internal fun Analyzer.expressionAtCaret(
     offset: Int,
     kotlin: Boolean,
     prefix: String,
-    marked: (literalStart: Int) -> Boolean? = NO_MARK_TOLD,
 ): ExpressionAtCaret? {
     if (offset !in 0..src.length) return null
     if (!kotlin) return expressionInMarkup(src, offset, prefix)
@@ -163,7 +160,6 @@ private fun Analyzer.expressionInMarkup(
     caret: Int,
     prefix: String,
     templates: Boolean = true,
-    kotlinEscapes: Boolean = false,
 ): ExpressionAtCaret? {
     val at = valueAtCaret(markup, caret, templates) ?: return null
     val spec = catalog.parseAttributeName(at.attribute.lowercase(), prefix)?.spec ?: return null
@@ -174,7 +170,6 @@ private fun Analyzer.expressionInMarkup(
         spec.valueKind == ValueKind.EXPRESSION,
         spec.name == "on-signal-patch",
         quote,
-        escaped = quote == '"' && kotlinEscapes,
         event = catalog.listensFor(at.attribute, prefix),
         evtInScope = EVT in spec.argNames,
         after = at.after,

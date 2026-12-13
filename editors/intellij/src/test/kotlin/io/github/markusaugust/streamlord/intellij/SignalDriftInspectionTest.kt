@@ -54,7 +54,7 @@ class SignalDriftInspectionTest : StreamlordTestCase() {
             state.attributePrefix = "data-ds-"
             myFixture.configureByText(
                 "Search.kt",
-                "fun f(signals: Signals) { signals.string(\"query\") }\nval page = \"<input data-ds-bind:query>\"",
+                "fun f(signals: Signals) { signals.string(\"query\") }\nfun FlowContent.page() { input { attributes[\"data-ds-bind:query\"] = \"\" } }",
             )
             assertEquals(emptyList<String>(), drift().map { it.text })
         } finally {

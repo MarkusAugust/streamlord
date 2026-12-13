@@ -45,6 +45,12 @@ private val HELPER_READS = regex("""\b(?:${HELPER_READ_CALLS.joinToString("|")})
  * matched in any case and its key is lowercased: `data-signals:fooBar` declares `foobar`.
  */
 
+/** What stands between an attribute's name and its value in the DSL: `attributes["data-bind"] = "x"`, `put("data-bind", "x")`. */
+private val ATTRIBUTE_VALUE_AFTER = regex("""\s*(?:]\s*=|,)\s*""")
+
+/** A value that names a signal as written, and nothing a template writes. */
+private val NAME_VALUE = regex("""[\p{L}\p{N}_.-]+""")
+
 /** The object value of a keyed attribute, after its key: `="{...}"`, `='{...}'`, its quotes escaped in a Kotlin string. */
 private val KEYED_OBJECT = regex("""\s*=\s*(?:\\?"\{([^"]*)\}\\?"|'\{([^']*)\}')""")
 
@@ -80,8 +86,18 @@ private class DeclaringAttributes(
     // data-computed="{total: () => ...}" declares its keys the same way.
     val objectForm = regex("""(?i)$written(?:signals|computed)(?:__[^=\s>]*)?=(?:"\{([^"]*)\}"|'\{([^']*)\}')""")
 
-    /** The same in kotlinx.html's own form, `attributes["data-signals"] = `, before the literal that holds the object (#495). */
-    val attributesObject = regex("""(?i)\battributes\s*\[\s*"$written(?:signals|computed)(?:__[^"\\]*)?"\s*]\s*=\s*""")
+    /** A keyed attribute's whole name, as the DSL writes it in a string of its own: `"data-signals:count__ifmissing"`. */
+    val keyedName = regex("""(?i)$written(?:${Catalog.default.signalKeyAttributes.joinToString("|")}):([\p{L}\p{N}_.-]+)""")
+
+    /** The whole name of an attribute whose value names a signal, `"data-bind"`, as the DSL writes it. */
+    val valueName =
+        regex(
+            """(?i)$written(?:${Catalog.default.attributes.filter { it.valueKind == ValueKind.SIGNAL }.joinToString("|") { it.name }})""" +
+                """(?:__[^\s"'=>]*)?""",
+        )
+
+    /** The whole name of an attribute whose object value declares its keys, `"data-signals"`, as the DSL writes it. */
+    val objectName = regex("""(?i)$written(?:signals|computed)(?:__[^\s"'=>]*)?""")
 
     /** Whether the keyed attribute [matched] is `data-signals`, whose object value declares signals under its key. */
     fun signals(matched: String): Boolean {
@@ -928,14 +944,55 @@ private fun declared(
                 named(declarationAt(re.groupAt(src, m, 1)!!, 0))
             }
         }
-        // kotlinx.html's own form, `attributes["data-signals"] = "{...}"`: the object's keys are the signals, as in markup (#495).
-        for (m in attributes.attributesObject.findAll(src)) {
-            if (!code[m.range.first]) continue
-            lex.strings.firstOrNull { it.start == m.range.last + 1 }?.let { out += objectDeclarations(it, "", spread) }
+        // kotlinx.html writes an attribute as a string that is its whole name, and its value as the literal after it:
+        // `attributes["data-bind"] = "count"`, `attributes.put("data-bind", "count")`, an own `attr("data-bind", "count")`.
+        // Markup written in a string is no DSL's, and declares nothing.
+        for ((i, s) in lex.strings.withIndex()) {
+            if (s.unterminated) continue
+            val value = lex.strings.getOrNull(i + 1)?.takeIf { !it.unterminated && ATTRIBUTE_VALUE_AFTER.matches(src.substring(s.end, it.start)) }
+            attributes.keyedName.matchEntire(s.text)?.let { m ->
+                val written = attributes.keyedName.groupAt(s.text, m, 1)!!
+                val key = written.value.substringBefore("__")
+                val at = s.toSource(written.range.first, written.range.first + key.length)
+                val name = ClientCasing.readKey(written.value)
+                out += SignalDeclaration(at.first, at.last + 1, name, SignalDeclaration.Kind.KEY)
+                // An object as the value is merged in under the key: attributes["data-signals:hero"] = "{strength: 1}".
+                if (value != null && attributes.signals(m.value)) out += objectDeclarations(value, "$name.", spread)
+            }
+            if (value == null) continue
+            if (attributes.valueName.matches(s.text)) {
+                NAME_VALUE.matchEntire(value.text)?.let {
+                    val at = value.toSource(0, it.value.length)
+                    out += SignalDeclaration(at.first, at.last + 1, it.value)
+                }
+            }
+            if (attributes.objectName.matches(s.text)) out += objectDeclarations(value, "", spread)
         }
     }
-    // A keyed attribute may carry modifiers after the key: data-signals:foo-bar__ifmissing, and
+    // In markup, a keyed attribute may carry modifiers after the key: data-signals:foo-bar__ifmissing, and
     // `__case` names the signal: data-signals:my-value__case.snake is `$my_value`.
+    if (language != SourceLanguage.KOTLIN) declaredInMarkup(src, attributes, spread, out)
+    // The client applies no attribute of an element data-ignore covers, so it declares nothing there.
+    if (language == SourceLanguage.KOTLIN) {
+        val lex = given ?: lexKotlin(src)
+        val ignored = dslIgnored(src, lex, foreign, prefix)
+        // Markup written in a comment, `// <div data-signals:count="1">`, is no page's.
+        val comments = codeMask(src, lex).second
+        out.removeAll { d -> comments.getOrElse(d.start) { false } || ignored(d.start) }
+    } else if (src.contains(prefix + "ignore", ignoreCase = true)) {
+        val skipped = ignoredTags(src, prefix)
+        out.removeAll { d -> skipped.any { d.start in it } }
+    }
+    return out
+}
+
+/** The signals the attributes in the markup [src] declare, into [out]. */
+private fun declaredInMarkup(
+    src: String,
+    attributes: DeclaringAttributes,
+    spread: Spread,
+    out: MutableList<SignalDeclaration>,
+) {
     for (m in attributes.keyed.findAll(src)) {
         val written = attributes.keyed.groupAt(src, m, 1)!!
         val key = written.value.substringBefore("__")
@@ -960,23 +1017,6 @@ private fun declared(
             out += SignalDeclaration(start, start + k.key.length, k.path, SignalDeclaration.Kind.OBJECT_KEY)
         }
     }
-    // The client applies no attribute of an element data-ignore covers, so it declares nothing there.
-    if (language == SourceLanguage.KOTLIN) {
-        val lex = given ?: lexKotlin(src)
-        val ignored = dslIgnored(src, lex, foreign, prefix)
-        // And in the HTML strings, the elements data-ignore covers, at their offsets in the file.
-        val inStrings =
-            lex.strings
-                .filter { !it.unterminated && it.text.contains(prefix + "ignore", ignoreCase = true) }
-                .flatMap { s -> ignoredTags(s.text, prefix, templates = false).map { s.toSource(it.first, it.last) } }
-        // Markup written in a comment, `// <div data-signals:count="1">`, is no page's.
-        val comments = codeMask(src, lex).second
-        out.removeAll { d -> comments.getOrElse(d.start) { false } || ignored(d.start) || inStrings.any { d.start in it } }
-    } else if (src.contains(prefix + "ignore", ignoreCase = true)) {
-        val skipped = ignoredTags(src, prefix)
-        out.removeAll { d -> skipped.any { d.start in it } }
-    }
-    return out
 }
 
 /** The text of each start tag of [html] the client applies nothing of, as [appliedTags] reads them. */

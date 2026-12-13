@@ -351,7 +351,7 @@ describe("signal index", () => {
     const inPackage = `${root}/app/src/main/kotlin/com/acme/adapter/out/Page.kt`;
     const left = ["build", "node_modules", ".gradle", "dist", "out", "target", ".idea", "src/.cache", "src/target", "build/generated/src/main/kotlin/out", "src/java/svc/target"];
     const skipped = left.map((f) => `${root}/${f}/Page.kt`);
-    const page = (name: string) => `fun page() = """<div data-signals:${name}="1"></div>"""`;
+    const page = (name: string) => `fun FlowContent.page() { div { attributes["data-signals:${name}"] = "1" } }`;
     files.set(kept, encode(page("kept")));
     files.set(inPackage, encode(page("packaged")));
     for (const p of skipped) files.set(p, encode(page("skipped")));

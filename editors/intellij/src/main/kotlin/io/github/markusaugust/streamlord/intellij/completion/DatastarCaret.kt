@@ -27,11 +27,9 @@ object DatastarCaret {
     ): Asked? {
         val analysis = StreamlordAnalysis.getInstance(file.project)
         if (file is KtFile) return inKotlin(analysis, file, offset)
-        // HTML injected into a Kotlin string is read on the Kotlin side, where the string is decoded: the
-        // injected text keeps Kotlin's escapes and leaves out what a template writes.
+        // HTML injected into a Kotlin string is no DSL's: Streamlord reads the DSL and HTML files, and stays quiet there.
         val manager = InjectedLanguageManager.getInstance(file.project)
-        val host = if (manager.isInjectedFragment(file)) manager.getInjectionHost(file)?.containingFile else null
-        if (host is KtFile) return inKotlin(analysis, host, manager.injectedToHost(file, offset))
+        if (manager.isInjectedFragment(file) && manager.getInjectionHost(file)?.containingFile is KtFile) return null
         // Markup: an HTML file, a template read as text, or a template whose plugin gives it an HTML view beside its own
         // language (FreeMarker, Thymeleaf), where parameter info and hover are handed the template's file and not the view.
         val markup =

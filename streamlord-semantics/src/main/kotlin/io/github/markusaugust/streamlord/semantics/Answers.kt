@@ -547,34 +547,6 @@ private fun KaSession.declared(expr: KtExpression): KaSymbol? {
     }
 }
 
-/** The language [target] is marked with, a function, a parameter, a variable or a property. */
-internal fun KaSession.languageOn(target: KaCallableSymbol): String? {
-    // A property of a constructor and the `component1()` a data class has of it are both the parameter.
-    val marked: List<KaAnnotated?> =
-        listOf(target, (target.psi as? KtParameter)?.symbol) +
-            if (target is KaPropertySymbol) listOf(target.backingFieldSymbol, target.getter) else emptyList()
-    return marked.firstNotNullOfOrNull { on -> on?.annotations?.firstNotNullOfOrNull(::languageOf) }
-}
-
-/**
- * The language [mark] names, unless it is the receiver's, which Kotlin has on the function. One that resolves to no class,
- * as before the project's libraries are in place, is read as it is written.
- */
-private fun languageOf(mark: KaAnnotation): String? {
-    val written = mark.psi as? KtAnnotationEntry
-    if (written?.useSiteTarget?.getAnnotationUseSiteTarget() == AnnotationUseSiteTarget.RECEIVER) return null
-    if (mark.classId == LANGUAGE) {
-        val value = mark.arguments.firstOrNull { it.name.asString() == "value" }?.expression
-        return (value as? KaAnnotationValue.ConstantValue)?.value?.value as? String
-    }
-    // What does not resolve has a class of a special name, `<error>`.
-    if (mark.classId?.shortClassName?.isSpecial == false || written?.shortName != LANGUAGE.shortClassName) return null
-    val arguments = written.valueArguments
-    val value = arguments.firstOrNull { it.getArgumentName()?.asName?.asString() == "value" } ?: arguments.firstOrNull { !it.isNamed() }
-    return (value?.getArgumentExpression() as? KtStringTemplateExpression)?.entries?.singleOrNull()?.text
-}
-
-private val LANGUAGE = ClassId.fromString("org/intellij/lang/annotations/Language")
 
 /**
  * A declaration of another file as the analysis reads one: after its file's package and imports, which say what its
