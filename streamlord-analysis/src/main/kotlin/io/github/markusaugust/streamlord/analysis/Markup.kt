@@ -418,22 +418,58 @@ private fun readTokens(
 }
 
 /**
- * A start tag closes the open elements whose end tag was left out: `<li>` closes the `<li>`
- * before it, `<tbody>` closes the cell, the row and the `<thead>` above it. The search stops
- * at the first element that needs its end tag.
+ * The open elements as [parents] reads them. A start tag closes the open elements whose end tag was
+ * left out: `<li>` closes the `<li>` before it, `<tbody>` closes the cell, the row and the `<thead>`
+ * above it. The search stops at the first element that needs its end tag. An end tag closes the
+ * nearest open element of its name and all above it. Each element keeps, as it opens, where its
+ * searches would end, so none goes through the stack.
  */
-private fun <T> closeImplied(
-    stack: MutableList<T>,
-    opening: String,
-    name: (T) -> String,
-) {
-    var i = stack.size - 1
-    while (i >= 0) {
-        val closers = OPTIONAL_END[name(stack[i])] ?: return
-        if (opening in closers) {
-            while (stack.size > i) stack.removeAt(stack.size - 1)
+private class OpenElements {
+    private val open = ArrayList<Tag>()
+
+    // Where the run of elements without a required end tag that ends at each element starts.
+    private val runStart = ArrayList<Int>()
+
+    // For each name, where its open elements stand; for each start tag, where the elements it closes stand.
+    private val byName = HashMap<String, ArrayList<Int>>()
+    private val closedBy = HashMap<String, ArrayList<Int>>()
+
+    val top: Tag? get() = open.lastOrNull()
+
+    fun push(tag: Tag) {
+        val k = open.size
+        val closers = OPTIONAL_END[tag.name]
+        runStart += if (closers == null) k + 1 else runStart.lastOrNull()?.takeIf { it < k } ?: k
+        open += tag
+        byName.getOrPut(tag.name) { ArrayList() } += k
+        closers?.forEach { closedBy.getOrPut(it) { ArrayList() } += k }
+    }
+
+    private fun popTo(k: Int) {
+        while (open.size > k) {
+            val tag = open.removeAt(open.size - 1)
+            runStart.removeAt(runStart.size - 1)
+            byName.getValue(tag.name).let { it.removeAt(it.size - 1) }
+            OPTIONAL_END[tag.name]?.forEach { name -> closedBy.getValue(name).let { it.removeAt(it.size - 1) } }
         }
-        i--
+    }
+
+    /** Closes what a start tag of [name] implies: the lowest element it closes in the run on top. */
+    fun closeImplied(name: String) {
+        val from = runStart.lastOrNull() ?: return
+        val at = closedBy[name] ?: return
+        var low = 0
+        var high = at.size
+        while (low < high) {
+            val mid = (low + high) ushr 1
+            if (at[mid] < from) low = mid + 1 else high = mid
+        }
+        if (low < at.size) popTo(at[low])
+    }
+
+    /** Closes the nearest open element of [name] and those above it. */
+    fun close(name: String) {
+        byName[name]?.lastOrNull()?.let { popTo(it) }
     }
 }
 
@@ -485,19 +521,45 @@ private fun nestedForm(tags: List<Tag>): Int {
     return Int.MAX_VALUE
 }
 
+/**
+ * The nearest `<form>` of each opening tag, the tag itself or an element it stands in as [parents] gives them, or
+ * null. What is found is kept for every tag on the way, so each element is gone through once.
+ */
+private fun formsAround(parents: Map<Int, Tag?>): (Tag) -> Tag? {
+    val found = HashMap<Int, Tag?>()
+    return { tag ->
+        val path = ArrayList<Tag>()
+        var at: Tag? = tag
+        var form: Tag? = null
+        while (at != null) {
+            if (at.name == "form") {
+                form = at
+                break
+            }
+            if (found.containsKey(at.start)) {
+                form = found[at.start]
+                break
+            }
+            path += at
+            at = parents.getValue(at.start)
+        }
+        for (t in path) found[t.start] = form
+        form
+    }
+}
+
 /** The element each opening tag of [tags] stands in, by where the tag starts, or null for one at the top. */
 internal fun parents(tags: List<Tag>): Map<Int, Tag?> {
-    val open = ArrayList<Tag>()
+    val open = OpenElements()
     val out = HashMap<Int, Tag?>()
     for (tag in tags) {
         if (tag.closing) {
-            val idx = open.indexOfLast { it.name == tag.name }
-            if (idx >= 0) while (open.size > idx) open.removeAt(open.size - 1)
+            open.close(tag.name)
             continue
         }
-        closeImplied(open, tag.name) { it.name }
-        out[tag.start] = open.lastOrNull()
-        if (!tag.selfClosing) open += tag
+        open.closeImplied(tag.name)
+        out[tag.start] = open.top
+        if (!tag.selfClosing) open.push(tag)
     }
     return out
 }
@@ -1351,10 +1413,9 @@ public class MarkupValidator(
         prefix: String,
         movable: Boolean,
     ): List<Issue> {
-        val around = { tag: Tag -> generateSequence(tag) { parents.getValue(it.start) } }
         val nested = nestedForm(tags)
         val known = applied.takeWhile { it.start < nested }
-        return sharedIndicators(src, tags, known, prefix) + indicatorsWithInvalidForm(src, tags, known, prefix, around) +
+        return sharedIndicators(src, tags, known, prefix) + indicatorsWithInvalidForm(src, tags, known, prefix, formsAround(parents)) +
             metaPolicy(src, tags, applied, prefix, movable)
     }
 
@@ -1540,18 +1601,28 @@ public class MarkupValidator(
      * `data-on:submit`: while the form is invalid the client returns before the request ends and never
      * dispatches its end (fetch.ts), so the indicator stays on. The browser fires submit only for a
      * valid form. The form is the one the `selector` option names, or else the closest around the
-     * element ([around], from it out); one with `novalidate` the client does not check, and with none
-     * it throws and the request ends. A selector that is no id of an element of the document is not
-     * followed.
+     * element ([formAround], the element itself or one it stands in); one with `novalidate` the client
+     * does not check, and with none it throws and the request ends. A selector that is no id of an
+     * element of the document is not followed.
      */
     private fun indicatorsWithInvalidForm(
         src: String,
         tags: List<Tag>,
         applied: List<Tag>,
         prefix: String,
-        around: (Tag) -> Sequence<Tag>,
+        formAround: (Tag) -> Tag?,
     ): List<Issue> {
         fun judged(tag: Tag) = !tagHasTemplateSyntax(tag, src.substring(tag.start, tag.end))
+
+        // The first opening tag with each id, as the document's `#id` finds it.
+        val byId by lazy(LazyThreadSafetyMode.NONE) {
+            val out = HashMap<String, Tag>()
+            for (t in tags) {
+                if (t.closing) continue
+                for (a in t.attributes) if (a.name.asciiLowercase() == "id") out.getOrPut(decodeEntities(a.value.orEmpty()).text) { t }
+            }
+            out
+        }
 
         // The form the client validates for a call of [options], where it is known.
         fun form(
@@ -1563,14 +1634,11 @@ public class MarkupValidator(
             val found =
                 when {
                     selector == null || selector.written in setOf(Written.NULL, Written.UNDEFINED) || selector.text == "" -> {
-                        around(tag).firstOrNull { it.name == "form" }
+                        formAround(tag)
                     }
 
                     id != null -> {
-                        tags.firstOrNull { t ->
-                            !t.closing &&
-                                t.attributes.any { it.name.asciiLowercase() == "id" && decodeEntities(it.value.orEmpty()).text == id }
-                        }
+                        byId[id]
                     }
 
                     else -> {
