@@ -22,6 +22,32 @@ class MarkupTest {
     ) = assertGrowsLinearly(what, size, page) { html(it) }
 
     @Test
+    fun `reads elements left open whose end tag may be left out in time that grows with them`() {
+        grows("<thead> after <thead>", 1_000) { n -> "<table>" + "<thead>\n".repeat(n) }
+    }
+
+    @Test
+    fun `reads end tags that close nothing in time that grows with them`() {
+        grows("end tags that close nothing", 1_000) { n -> "<span></i>\n".repeat(n) }
+    }
+
+    @Test
+    fun `finds the form around many indicators deep in elements in time that grows with them`() {
+        val post = "@post('/x', {contentType: 'form'})"
+        grows("indicators deep in elements", 60) { n ->
+            "<form>" + "<span>".repeat(20 * n) + "<button data-indicator=\"b\" data-on:click=\"$post\"></button>\n".repeat(n)
+        }
+    }
+
+    @Test
+    fun `finds the form an id names for many indicators in time that grows with them`() {
+        val chosen = "@post('/x', {contentType: 'form', selector: '#f'})"
+        grows("indicators whose form an id names", 150) { n ->
+            "<p></p>".repeat(n) + "<button data-indicator=\"b\" data-on:click=\"$chosen\"></button>\n".repeat(n) + "<form id=\"f\"></form>"
+        }
+    }
+
+    @Test
     fun `reads a filter string full of escapes without backtracking`() {
         grows("a filter of escapes", 300) { n -> "<pre data-json-signals=\"{include: '/${"\\\\".repeat(n)}x'}\"></pre>" }
         grows("a filter of escaped dots", 150) { n ->
