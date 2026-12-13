@@ -33,6 +33,9 @@ the project, so declare it with the DSL or in a template.
 - The attributes after PHP's `<?= ?>`, or other server code with a `>` in it, in a tag are checked:
   `<div <?= $attrs ?> data-text="$a-b">` and `<div class=${a > b ? 'x' : ''} data-text="$a-b">`
   reported nothing (#505).
+- A `<textarea>` or `<!--` in a template comment, `@* <textarea> *@`, or written by template output,
+  `{{ "<!--" }}`, no longer hides the checks after it, and a template comment with a `>` in it, such as
+  `<div @* a > b *@ data-text="$a-b">`, no longer ends the tag (#505).
 - `Int?` written into a Datastar expression gets no message (#497).
 - kotlinx.html's `attributes["data-signals"] = "{...}"` declares its keys as signals (#495).
 - `attributes["data-bind"] = "query"`, `attributes.put(...)` and a helper of your own,
