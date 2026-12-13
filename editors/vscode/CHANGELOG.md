@@ -30,6 +30,9 @@ the project, so declare it with the DSL or in a template.
 - A large HTML or template file with thousands of `<thead>` left open, end tags that close
   nothing, or indicators beside a request that sends a form, deep in elements or naming their form
   by id, is no longer slow to read (#509).
+- The attributes after PHP's `<?= ?>`, or other server code with a `>` in it, in a tag are checked:
+  `<div <?= $attrs ?> data-text="$a-b">` and `<div class=${a > b ? 'x' : ''} data-text="$a-b">`
+  reported nothing (#505).
 - `Int?` written into a Datastar expression gets no message (#497).
 - kotlinx.html's `attributes["data-signals"] = "{...}"` declares its keys as signals (#495).
 - `attributes["data-bind"] = "query"`, `attributes.put(...)` and a helper of your own,

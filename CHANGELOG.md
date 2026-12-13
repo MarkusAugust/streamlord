@@ -160,6 +160,14 @@ All notable changes to Streamlord are recorded here. The format follows
   indicators deep in elements beside a request that sends a form each went through every open
   element, and an indicator whose form `selector: '#id'` names went through every tag: 8,000 lines
   of the first took 2.4 s to check in VS Code, now under 0.1 s. Every answer is the same as before.
+- PHP's `<?= ?>`, or other server code with a `>` in it, in a tag no longer ends the tag, so the
+  attributes after it are checked (#505): `<div <?= $attrs ?> data-text="$a-b">` and
+  `<div class=${a > b ? 'x' : ''} data-text="$a-b">` reported nothing for `$a-b`. The markup reading
+  now passes over the constructs of catalog/template-syntax.json between attributes and in a value
+  without quotes: `<?= ?>`, `${ }`, `$!{ }`, `#{ }`, `*{ }`, `@{ }`,
+  `!{ }`, FreeMarker's `[#if ]`, `[= ]` and `</@macro>`, and in a value `{{ }}` and `<%= %>` too. One
+  it did not read before is passed over only where it closes before the next tag starts, so code left
+  open while it is typed hides no tag after it.
 - A number or a boolean that may be null, `Int?`, written into a Datastar expression is let be, as one
   that cannot be null is: it writes its digits or `null` (#497).
 - `attributes["data-signals"] = "{shopCount: 1}"`, kotlinx.html's object form, declares its keys as signals,
