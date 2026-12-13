@@ -19,8 +19,8 @@ the project, so declare it with the DSL or in a template.
 - HTML is no longer injected into a Kotlin string, not even one handed to `patchElements`, and the
   setting for it is gone. Where you inject HTML yourself, with `// language=HTML`, the plugin
   stays quiet: no completion, colours, navigation or rename of Datastar there.
-- The literal elements of a `patchElements` call are not judged: no `event-refused` for empty
-  elements or SVG outside an `<svg>` there.
+- The markup of a literal handed to `patchElements` is not judged: no `event-refused` for SVG
+  outside an `<svg>` there. A blank literal, `patchElements("")`, is still an error.
 - The intention that rewrote a string to `interpolate { }`, and the live templates
   `patchElementsHtml` and `htmlFunction`. The Spring endpoint template writes its patch with the
   DSL, and is offered only where the project has streamlord-html.

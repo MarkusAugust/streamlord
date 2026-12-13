@@ -53,8 +53,8 @@ All notable changes to Streamlord are recorded here. The format follows
   - streamlord-analysis: `validateMarkup`, `MarkupOptions`, `TextRun`, `Tokens.topLevelText`,
     `isHtmlString`, `rewriteAt`, `SiteIssues.rewrite`, `ValueAnswer.map`, `ValueAnswer.language`
     and `Source.markedHtml`, which nothing reads now that a string is never read as markup. The
-    elements written as a literal in a `patchElements` call are not judged either: no
-    `event-refused` for empty elements or for SVG outside an `<svg>` there.
+    markup of a literal handed to `patchElements` is not judged either: no `event-refused` for
+    SVG outside an `<svg>` there. Only a blank literal, `patchElements("")`, is still an error.
   - The editors: IntelliJ no longer injects HTML into a Kotlin string that carries no
     `@Language("HTML")`, and its setting is gone. Where you inject HTML yourself, with
     `// language=HTML`, Streamlord stays quiet: no completion, colours, navigation or rename of

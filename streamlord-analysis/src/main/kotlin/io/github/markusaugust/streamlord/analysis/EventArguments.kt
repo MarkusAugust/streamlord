@@ -179,6 +179,26 @@ private fun transitionOff(
     )
 }
 
+/**
+ * The issue of [elements] where it is blank and core refuses it as nothing to patch in [mode]. Only
+ * its blankness is read: the markup of a Kotlin string is not.
+ */
+@OptIn(InternalStreamlordApi::class)
+internal fun blankElementsIssue(
+    site: CallSite,
+    calls: EventCalls,
+    elements: KotlinString,
+    mode: ElementPatchMode,
+    selector: Arg?,
+): Issue? {
+    val name = calls.nameOf(site) ?: return null
+    if (plain(elements)?.text?.isBlank() != true) return null
+    // A selector the code computes is taken to be one, which judges the fewest elements as none.
+    val given = selector?.text?.takeIf { it != "null" }?.let { literal(selector)?.text ?: "#" }
+    val problem = EventRules.elements(elements.text, mode, given, null, EVENT_CALLS.getValue(name).response) ?: return null
+    return Issue(elements.start, elements.end, "$name throws: $problem.", Severity.ERROR, IssueCode.EVENT_REFUSED)
+}
+
 /** The message of a patch in [mode] that [site] makes without a selector, in core's words. */
 @OptIn(InternalStreamlordApi::class)
 internal fun modeWithoutSelector(

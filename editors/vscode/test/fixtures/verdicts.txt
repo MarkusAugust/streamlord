@@ -11005,11 +11005,16 @@ event-refused 323-327 error: patchSignals throws: eventId must not start or end 
 event-refused 337-346 error: patchSignals throws: retry must be a whole number of milliseconds from 1 to 2147483647, not 0s.
 == corpus/kotlin.json: signals, a script, a redirect and elements an SSE call refuses as it runs
 event-refused 194-198 error: executeScript throws: script must not be blank.
+event-refused 250-252 error: patchElements throws: Patch mode 'outer' requires elements.
+event-refused 270-278 error: patchElements throws: Patch mode 'outer' requires elements.
 mode-needs-selector 325-338 error: patchElements throws: Patch mode 'inner' requires a selector.
   fix "Add selector = \"\"" 353-353 "selector = \"\", "
 event-refused 122-130 error: patchSignals throws: signals must be one JSON object, not an array: the client patches its items as signals named 0, 1 and on.
 event-refused 147-176 error: patchSignals throws: signals hold the key '__proto__': the client never stores __proto__: with some objects under it its merge throws and the page's bindings stop redrawing, and a second __proto__ under it writes into String.prototype.
 event-refused 211-232 error: redirect throws: redirect follows a relative URL or an http, https, mailto or tel one, not 'javascript:alert(1)'.
+== corpus/kotlin.json: a blank string of elements, which core refuses as it runs, and only that is read of the string
+event-refused 132-137 error: patchElements throws: Patch mode 'outer' requires elements.
+event-refused 333-335 error: respondElements throws: elements must not be blank.
 == corpus/kotlin.json: a file that imports nothing of Streamlord's is not judged by core's rules
 == corpus/kotlin.json: a stream, an answer and a companion of Streamlord's on a receiver are judged
 event-refused 155-159 error: executeScript throws: script must not be blank.

@@ -554,6 +554,9 @@ public class Analyzer(
                 )
         }
         issues += eventArgumentIssues(site, selectorArg, eventCalls, opts.prefix)
+        if (s != null && modeKnown != null && eventCalls.ours(site)) {
+            blankElementsIssue(site, eventCalls, s, modeKnown, selectorArg)?.let { issues += it }
+        }
         return issues
     }
 

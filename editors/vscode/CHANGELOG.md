@@ -17,8 +17,8 @@ the project, so declare it with the DSL or in a template.
   `kotlin-interpolation` and `unsafe-interpolation` stay, for an expression in the DSL and a script sent with
   `executeScript`.
 - HTML in Kotlin strings is no longer coloured.
-- The literal elements of a `patchElements` call are not judged: no `event-refused` for empty
-  elements or SVG outside an `<svg>` there.
+- The markup of a literal handed to `patchElements` is not judged: no `event-refused` for SVG
+  outside an `<svg>` there. A blank literal, `patchElements("")`, is still an error.
 - The refactoring that rewrote a string to `interpolate { }`, and the snippets `patchElementsHtml`
   and `htmlFunction`. The Spring endpoint snippet writes its patch with the DSL.
 
