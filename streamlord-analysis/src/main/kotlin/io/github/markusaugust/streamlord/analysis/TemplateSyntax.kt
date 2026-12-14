@@ -9,22 +9,36 @@ import io.github.markusaugust.streamlord.core.json.JsonParser
  * The template engine that writes into a file before the browser reads it, where its rules are its
  * own. Every other engine's syntax, Pebble's, Twig's, PHP's, Thymeleaf's among them, is the same in
  * every HTML-side file (catalog/template-syntax.json). Each editor names it from its own file type.
+ *
+ * @property comment The opener of the engine's comment, which it removes with the markup in it: in a file
+ *   of no known engine the same opener may be other code, `${arg#*=}` or `{{--count}}`, and is read.
  */
-public enum class TemplateEngine {
+public enum class TemplateEngine(
+    internal val comment: String?,
+) {
     /** jte and kte: `${...}` is the engine's inside a JavaScript template too. */
-    JTE,
+    JTE(null),
 
     /** FreeMarker: as jte. */
-    FREEMARKER,
+    FREEMARKER(null),
 
-    /** Velocity: as jte. */
-    VELOCITY,
+    /** Velocity: as jte, and `#* *#` is a comment. */
+    VELOCITY("#*"),
 
     /** Razor reads every `@` itself: `@name`, `@(...)`, `@{...}` and `@* *@` are C#, and `@@` writes the `@` Datastar reads. */
-    RAZOR,
+    RAZOR("@*"),
+
+    /** Blade: `{{-- --}}` is a comment. */
+    BLADE("{{--"),
+
+    /** Go's html/template: `{{/* */}}` is a comment. */
+    GO("{{/*"),
+
+    /** ERB and EJS: `<%# %>` is a comment. */
+    ERB("<%#"),
     ;
 
-    internal val writesDollarBraces: Boolean get() = this != RAZOR
+    internal val writesDollarBraces: Boolean get() = this == JTE || this == FREEMARKER || this == VELOCITY
 }
 
 /** The constructs of catalog/template-syntax.json: those that end at a closer, those that open a brace, and the directive words. */

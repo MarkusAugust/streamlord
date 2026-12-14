@@ -105,7 +105,7 @@ public fun collectSignalFacts(source: Source): SignalFacts {
             emptySet(),
             emptyMap(),
             emptyList(),
-            writesAtRunTime = writesSignalsAtRunTime(src, language, source.prefix),
+            writesAtRunTime = writesSignalsAtRunTime(src, language, source.prefix, engine = source.engine),
         )
     }
 

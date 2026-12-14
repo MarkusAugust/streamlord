@@ -98,15 +98,19 @@ public interface MarkupVisitor {
  * one reading of markup the editors' checks and their caret share. With [templates], the comments
  * and tags of a template language are skipped as the template engine removes them before the browser
  * sees the page, and so are the template constructs inside a tag: `{# #}`, `{{! }}`, `<#-- -->`,
- * `<%-- --%>`, `<#if>`, `<@macro/>`, `<div {{#if x}}hidden{{/if}}>`.
+ * `<%-- --%>`, `<#if>`, `<@macro/>`, `<div {{#if x}}hidden{{/if}}>`. With [comments], the openers of the
+ * template comments the file's own engine removes, `@*` in Razor or `{{--` in Blade, each that closes is
+ * passed over in text as `{# #}` is, over lines too: where the engine is not known, such an opener may be
+ * other code, `${arg#*=}` or `{{--count}}`, and the markup after it is read.
  */
 @InternalStreamlordApi
 public fun walkMarkup(
     html: String,
     visitor: MarkupVisitor,
     templates: Boolean = false,
+    comments: Set<String> = emptySet(),
 ) {
-    scanMarkupTracked(html, visitor, NS_HTML, templates)
+    scanMarkupTracked(html, visitor, NS_HTML, templates, comments)
 }
 
 /** [walkMarkup] of a patch the client parses inside an element of the [context] namespace, as it does an svg or mathml one. */
@@ -342,9 +346,10 @@ private fun scanMarkupTracked(
     visitor: MarkupVisitor,
     context: Int,
     templates: Boolean = false,
+    comments: Set<String> = emptySet(),
 ): Boolean {
     val stackNs = ArrayList<Int>()
-    val ends = if (templates) TemplateEnds(html) else null
+    val ends = if (templates) TemplateEnds(html, comments) else null
     val stackName = ArrayList<String>()
     val stackHtmlContent = ArrayList<Boolean>() // Whether this element's children are HTML (an integration point).
     // For each open element, the one the tree builder's search from there finds, or -1: the `p` in
@@ -1148,7 +1153,11 @@ public fun templateConstructEnd(
  */
 internal class TemplateEnds(
     private val html: String,
+    comments: Set<String> = emptySet(),
 ) {
+    /** The comments of [TEMPLATE_COMMENTS] the file's engine removes, which end in text wherever they close. */
+    private val own = TEMPLATE_COMMENTS.filter { it.first in comments }
+
     /** Where the `)` that closes each `(` stands, counting brackets from it, or -1 where none does. */
     private val closingBracket: IntArray by lazy(LazyThreadSafetyMode.NONE) { closing('(', ')') }
 
@@ -1194,19 +1203,19 @@ internal class TemplateEnds(
     }
 
     /**
-     * Where a Pebble or Twig comment, or a Mustache or Handlebars one, that starts at [at] in text ends,
-     * or -1 where none does: one is skipped only when it closes, because `{#` also opens a block in
-     * other template languages.
+     * Where a Pebble or Twig comment, a Mustache or Handlebars one, or one the file's engine removes, that
+     * starts at [at] in text ends, or -1 where none does: one is skipped only when it closes, because `{#`
+     * also opens a block in other template languages.
      */
     fun commentEnd(at: Int): Int {
-        val close =
+        val (close, from) =
             when {
-                html.startsWith("{#", at) -> "#}"
-                html.startsWith("{{!--", at) -> "--}}"
-                html.startsWith("{{!", at) -> "}}"
-                else -> return -1
+                html.startsWith("{#", at) -> "#}" to at + 2
+                html.startsWith("{{!--", at) -> "--}}" to at + 2
+                html.startsWith("{{!", at) -> "}}" to at + 2
+                else -> own.firstOrNull { html.startsWith(it.first, at) }?.let { (open, close) -> close to at + open.length } ?: return -1
             }
-        val end = indexOf(close, at + 2)
+        val end = indexOf(close, from)
         return if (end < 0) -1 else end + close.length
     }
 

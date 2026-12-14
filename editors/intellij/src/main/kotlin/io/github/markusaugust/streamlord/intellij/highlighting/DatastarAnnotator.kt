@@ -71,7 +71,7 @@ class TemplateTextAnnotator : Annotator {
         val analysis = StreamlordAnalysis.getInstance(file.project)
         val text = element.text
         val base = element.textRange.startOffset
-        for (tag in tokenize(text).tags) {
+        for (tag in tokenize(text, true, templateEngine(file)).tags) {
             for (attr in tag.attributes) {
                 // The page's own data-color, or a typo, is left alone, as in HTML.
                 val name = analysis.analyzer.datastarName(attr.name, analysis.prefix) ?: continue

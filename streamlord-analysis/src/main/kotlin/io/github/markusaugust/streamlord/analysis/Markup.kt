@@ -363,6 +363,16 @@ public fun tokenize(
 ): Tokens = walked(html, templates).tokens
 
 /**
+ * [tokenize] of a file [engine] writes into: a comment of the engine's own, `@* *@` in Razor or `{{-- --}}` in
+ * Blade, holds no tags either. In a file of no known engine such an opener may be other code, and is read.
+ */
+public fun tokenize(
+    html: String,
+    templates: Boolean,
+    engine: TemplateEngine?,
+): Tokens = walked(html, templates, engine).tokens
+
+/**
  * What one walk of a page gives: its [tokens], and the [code] the template engine runs where the walk
  * reads no markup, which may write attributes of its own: template code between a tag's attributes,
  * `<div <%= attrs %>>`, and PHP in text, `<?php echo "<div ...>" ?>`, each from its start to its end.
@@ -376,18 +386,27 @@ internal class Walked(
 internal fun walked(
     html: String,
     templates: Boolean = true,
+    engine: TemplateEngine? = null,
 ): Walked {
     // A file's reads and what it writes at run time both read its tags: they are kept for the text last read.
-    lastWalk?.let { (key, walk) -> if (key.second == templates && key.first == html) return walk }
-    return readTokens(html, templates).also { lastWalk = (html to templates) to it }
+    val comments = if (templates) setOfNotNull(engine?.comment) else emptySet()
+    lastWalk?.let { (key, walk) -> if (key.templates == templates && key.comments == comments && key.html == html) return walk }
+    return readTokens(html, templates, comments).also { lastWalk = WalkKey(html, templates, comments) to it }
 }
 
+private class WalkKey(
+    val html: String,
+    val templates: Boolean,
+    val comments: Set<String>,
+)
+
 @Volatile
-private var lastWalk: Pair<Pair<String, Boolean>, Walked>? = null
+private var lastWalk: Pair<WalkKey, Walked>? = null
 
 private fun readTokens(
     html: String,
     templates: Boolean,
+    comments: Set<String>,
 ): Walked {
     val tags = ArrayList<Tag>()
     val code = ArrayList<IntRange>()
@@ -444,6 +463,7 @@ private fun readTokens(
             }
         },
         templates,
+        comments,
     )
     return Walked(Tokens(tags), code)
 }

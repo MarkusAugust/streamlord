@@ -558,6 +558,7 @@ public final class io/github/markusaugust/streamlord/analysis/KotlinStringsKt {
 
 public final class io/github/markusaugust/streamlord/analysis/MarkupKt {
 	public static final fun tokenize (Ljava/lang/String;Z)Lio/github/markusaugust/streamlord/analysis/Tokens;
+	public static final fun tokenize (Ljava/lang/String;ZLio/github/markusaugust/streamlord/analysis/TemplateEngine;)Lio/github/markusaugust/streamlord/analysis/Tokens;
 	public static synthetic fun tokenize$default (Ljava/lang/String;ZILjava/lang/Object;)Lio/github/markusaugust/streamlord/analysis/Tokens;
 }
 
@@ -1396,7 +1397,10 @@ public final class io/github/markusaugust/streamlord/analysis/Tag {
 }
 
 public final class io/github/markusaugust/streamlord/analysis/TemplateEngine : java/lang/Enum {
+	public static final field BLADE Lio/github/markusaugust/streamlord/analysis/TemplateEngine;
+	public static final field ERB Lio/github/markusaugust/streamlord/analysis/TemplateEngine;
 	public static final field FREEMARKER Lio/github/markusaugust/streamlord/analysis/TemplateEngine;
+	public static final field GO Lio/github/markusaugust/streamlord/analysis/TemplateEngine;
 	public static final field JTE Lio/github/markusaugust/streamlord/analysis/TemplateEngine;
 	public static final field RAZOR Lio/github/markusaugust/streamlord/analysis/TemplateEngine;
 	public static final field VELOCITY Lio/github/markusaugust/streamlord/analysis/TemplateEngine;

@@ -918,7 +918,7 @@ public class Analyzer(
         templates: Boolean = true,
     ): List<Issue> {
         val issues = ArrayList<Issue>()
-        val tags = tokenize(src, templates).tags
+        val tags = tokenize(src, templates, opts.source.engine).tags
         val parents = parents(tags)
         val applied = appliedTags(tags, opts.prefix, parents)
         for (tag in applied) {

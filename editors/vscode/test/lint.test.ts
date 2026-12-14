@@ -45,6 +45,15 @@ describe("what the analysis finds in the open documents", () => {
     assert.deepEqual(issues("razor", `<div data-on:click="@@post('/save'"></div>`), ["expression-syntax"], "Razor's @@post( is Datastar's @post(");
     // Only the engine's placeholder is left out: what is around it is still judged.
     assert.deepEqual(issues("jte", "<div data-text=\"`Hi ${name}` + ((\"></div>"), ["expression-syntax"], "the rest of a jte value");
+    // A comment of the engine's own holds no markup; where the engine is not known, the markup in it is read.
+    const shw = `<div data-shw="$a"></div>`;
+    assert.deepEqual(issues("razor", `@* ${shw} *@`), [], "a Razor comment");
+    assert.deepEqual(issues("blade", `{{--\n${shw}\n--}}`), [], "a Blade comment over lines");
+    assert.deepEqual(issues("erb", `<%# ${shw} %>`), [], "an ERB comment");
+    assert.deepEqual(issues("ejs", `<%# ${shw} %>`), [], "an EJS comment");
+    assert.deepEqual(issues("gotemplate", `{{/* ${shw} */}}`), [], "a Go template comment");
+    assert.deepEqual(issues("html", `{{-- ${shw} --}}`, "file:///t/page.blade.php"), [], "a Blade file VS Code calls HTML, by its name");
+    assert.deepEqual(issues("html", `@* ${shw} *@`), ["unknown-attribute"], "an HTML file");
   });
 
   it("names the setting that turns off the check of signals the project does not declare", () => {

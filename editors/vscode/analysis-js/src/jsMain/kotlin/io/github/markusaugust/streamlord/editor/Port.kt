@@ -145,6 +145,9 @@ private fun engineOf(languageId: String?): TemplateEngine? =
         "freemarker", "ftl" -> TemplateEngine.FREEMARKER
         "velocity" -> TemplateEngine.VELOCITY
         "razor", "aspnetcorerazor" -> TemplateEngine.RAZOR
+        "blade" -> TemplateEngine.BLADE
+        "gotemplate" -> TemplateEngine.GO
+        "erb", "ejs" -> TemplateEngine.ERB
         else -> null
     }
 

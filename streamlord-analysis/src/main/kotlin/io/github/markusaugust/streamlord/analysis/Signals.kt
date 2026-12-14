@@ -507,9 +507,10 @@ internal fun writesSignalsAtRunTime(
     prefix: String,
     lex: KotlinLex? = null,
     patched: Set<String>? = null,
+    engine: TemplateEngine? = null,
 ): Boolean {
     if (!src.contains("signals", ignoreCase = true)) return false
-    if (language == SourceLanguage.HTML) return tagsWriteSignals(src, prefix)
+    if (language == SourceLanguage.HTML) return tagsWriteSignals(src, prefix, engine)
     if (language != SourceLanguage.KOTLIN) return false
     val code = lex ?: lexKotlin(src)
     if (ANY_SIGNAL in (patched ?: patchedSignalTypes(src, code))) return true
@@ -539,9 +540,10 @@ private val ATTRIBUTES_SET = regex("""\battributes\s*\[\s*"[\w-]*signals"\s*\]\s
 private fun tagsWriteSignals(
     html: String,
     prefix: String,
+    engine: TemplateEngine?,
 ): Boolean {
     val text = html.asciiLowercase()
-    val walk = walked(html)
+    val walk = walked(html, engine = engine)
     return walk.code.any { writesIn(text, it.first, it.last + 1, it.first, prefix) } ||
         walk.tokens.tags.any { tag ->
             tag.attributes.any {

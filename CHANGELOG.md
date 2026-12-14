@@ -184,6 +184,13 @@ All notable changes to Streamlord are recorded here. The format follows
   with the page, where a page with one `data-signals` and many rows took time that grew with its square.
 - The attributes after a FreeMarker comment with a `>` in it, `<div <#-- a > b --> data-text="$a-b">`,
   are checked: the `>` no longer ends the tag (#513).
+- A comment of the file's own template engine holds no markup: `@* *@` in Razor, `{{-- --}}` in Blade,
+  `{{/* */}}` in Go's templates, `<%# %>` in ERB and EJS and `#* *#` in Velocity, on one line or over
+  several, where it closes (#515). Nothing in it is checked, read as a signal or counted as writing
+  signals at run time. The engine is named by the file, `.cshtml`, `.blade.php`, `.gohtml`, `.erb`, `.vm`
+  and the rest, or by the editor's language for it. In a file of no known engine the same opener may be
+  other code, `${arg#*=}` or `{{--count}}`, and the markup after it is read as before. `TemplateEngine`
+  gains `BLADE`, `GO` and `ERB`, and `tokenize` an overload that takes the engine.
 - A number or a boolean that may be null, `Int?`, written into a Datastar expression is let be, as one
   that cannot be null is: it writes its digits or `null` (#497).
 - `attributes["data-signals"] = "{shopCount: 1}"`, kotlinx.html's object form, declares its keys as signals,

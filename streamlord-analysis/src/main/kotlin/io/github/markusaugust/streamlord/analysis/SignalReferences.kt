@@ -103,7 +103,7 @@ internal fun markupSignalReferences(
     engine: TemplateEngine? = null,
 ): List<SignalReference> {
     val out = ArrayList<SignalReference>()
-    for (tag in appliedTags(tokenize(html, templates = true).tags, prefix)) {
+    for (tag in appliedTags(tokenize(html, templates = true, engine).tags, prefix)) {
         for (attr in tag.attributes) {
             val spec = catalog.parseAttributeName(attr.name.lowercase(), prefix)?.spec ?: continue
             val value = attr.value ?: continue
