@@ -176,10 +176,14 @@ All notable changes to Streamlord are recorded here. The format follows
   with a `>` in them no longer end a tag either, where they close before the next tag starts.
 - Whether a page writes signals at run time, which leaves a class read without `@Serializable`
   unjudged, is read in the tags core's walk reads, as every other check of the page is, and no longer
-  by a list of template comments of the analysis's own (#513). A `data-signals` a template writes in a
-  `<textarea>` or a `<title>`, in a comment in a tag, `<div @* data-signals="{{ x }}" *@>`, or in a
-  `{{!-- --}}` after a `}}` in it no longer counts, and one after a `{#` or a `{{!--` that never closes
-  does.
+  by a list of template comments of the analysis's own (#513). A `data-signals` a template writes in
+  raw text such as `<textarea>` or `<title>`, in a comment in a tag, `<div @* data-signals="{{ x }}" *@>`,
+  or in a `{{!-- --}}` after a `}}` in it no longer counts, and one after a `{#` or a `{{!--` that never
+  closes does. Template code that writes the attribute itself counts as before, in a tag,
+  `<div <%= "data-signals=#{json}" %>>`, and in PHP in text. The page is read for it in time that grows
+  with the page, where a page with one `data-signals` and many rows took time that grew with its square.
+- The attributes after a FreeMarker comment with a `>` in it, `<div <#-- a > b --> data-text="$a-b">`,
+  are checked: the `>` no longer ends the tag (#513).
 - A number or a boolean that may be null, `Int?`, written into a Datastar expression is let be, as one
   that cannot be null is: it writes its digits or `null` (#497).
 - `attributes["data-signals"] = "{shopCount: 1}"`, kotlinx.html's object form, declares its keys as signals,

@@ -2,8 +2,8 @@ package io.github.markusaugust.streamlord.analysis
 
 import io.github.markusaugust.streamlord.core.catalog.CatalogNames
 import io.github.markusaugust.streamlord.core.client.CLIENT_SIGNAL
-import io.github.markusaugust.streamlord.core.client.asciiLowercase
 import io.github.markusaugust.streamlord.core.client.ClientCasing
+import io.github.markusaugust.streamlord.core.client.asciiLowercase
 import io.github.markusaugust.streamlord.core.client.regex
 import io.github.markusaugust.streamlord.core.domain.SignalNames
 import kotlin.concurrent.Volatile
@@ -533,20 +533,22 @@ private val ATTRIBUTES_SET = regex("""\battributes\s*\[\s*"[\w-]*signals"\s*\]\s
 /**
  * Whether a start tag of [html] writes signals whose names are known only at run time (see
  * [writesSignalsAtRunTime]): in the tags core's walk reads, past the comments, raw text and template
- * comments it passes over, where `signals` stands in an attribute's name or value.
+ * comments it passes over, where `signals` stands in an attribute's name or value; or in template code
+ * that may write attributes of its own, in a tag or in PHP in text.
  */
 private fun tagsWriteSignals(
     html: String,
     prefix: String,
 ): Boolean {
-    if (!html.contains("signals", ignoreCase = true)) return false
     val text = html.asciiLowercase()
-    return tokenize(html).tags.any { tag ->
-        tag.attributes.any {
-            writesIn(text, it.nameStart, it.nameEnd, tag.start, prefix) ||
-                (it.value != null && writesIn(text, it.valueStart, it.valueEnd, tag.start, prefix))
+    val walk = walked(html)
+    return walk.code.any { writesIn(text, it.first, it.last + 1, it.first, prefix) } ||
+        walk.tokens.tags.any { tag ->
+            tag.attributes.any {
+                writesIn(text, it.nameStart, it.nameEnd, tag.start, prefix) ||
+                    (it.value != null && writesIn(text, it.valueStart, it.valueEnd, tag.start, prefix))
+            }
         }
-    }
 }
 
 /** Whether a `signals` of [text] from [from] to [to], in the start tag from [tagStart], writes signals at run time. */
@@ -557,13 +559,13 @@ private fun writesIn(
     tagStart: Int,
     prefix: String,
 ): Boolean {
-    var at = text.indexOf("signals", from)
-    while (at in from until to) {
-        if (writesAt(text, at, tagStart, prefix)) return true
-        at = text.indexOf("signals", at + 7)
+    for (at in from..to - SIGNALS.length) {
+        if (text.startsWith(SIGNALS, at) && writesAt(text, at, tagStart, prefix)) return true
     }
     return false
 }
+
+private const val SIGNALS = "signals"
 
 /** Whether the `signals` at [at], in the start tag from [tagStart], names an attribute that writes signals at run time. */
 private fun writesAt(

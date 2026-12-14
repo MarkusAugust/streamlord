@@ -360,20 +360,37 @@ public data class Tokens(
 public fun tokenize(
     html: String,
     templates: Boolean = true,
-): Tokens {
+): Tokens = walked(html, templates).tokens
+
+/**
+ * What one walk of a page gives: its [tokens], and the [code] the template engine runs where the walk
+ * reads no markup, which may write attributes of its own: template code between a tag's attributes,
+ * `<div <%= attrs %>>`, and PHP in text, `<?php echo "<div ...>" ?>`, each from its start to its end.
+ */
+internal class Walked(
+    val tokens: Tokens,
+    val code: List<IntRange>,
+)
+
+/** [tokenize]'s walk of [html] with what it passes over as code. */
+internal fun walked(
+    html: String,
+    templates: Boolean = true,
+): Walked {
     // A file's reads and what it writes at run time both read its tags: they are kept for the text last read.
-    lastTokens?.let { (key, tokens) -> if (key.first === html && key.second == templates) return tokens }
-    return readTokens(html, templates).also { lastTokens = (html to templates) to it }
+    lastWalk?.let { (key, walk) -> if (key.second == templates && key.first == html) return walk }
+    return readTokens(html, templates).also { lastWalk = (html to templates) to it }
 }
 
 @Volatile
-private var lastTokens: Pair<Pair<String, Boolean>, Tokens>? = null
+private var lastWalk: Pair<Pair<String, Boolean>, Walked>? = null
 
 private fun readTokens(
     html: String,
     templates: Boolean,
-): Tokens {
+): Walked {
     val tags = ArrayList<Tag>()
+    val code = ArrayList<IntRange>()
     walkMarkup(
         withTemplateTagNames(html),
         object : MarkupVisitor {
@@ -411,10 +428,24 @@ private fun readTokens(
                 attributes.clear()
                 tags += Tag(html.substring(start + 2, start + 2 + name.length).asciiLowercase(), start, end, true, false, emptyList())
             }
+
+            override fun templateCode(
+                start: Int,
+                end: Int,
+            ) {
+                code += start until end
+            }
+
+            override fun declaration(
+                start: Int,
+                end: Int,
+            ) {
+                if (templates && html.startsWith("<?", start)) code += start until end
+            }
         },
         templates,
     )
-    return Tokens(tags)
+    return Walked(Tokens(tags), code)
 }
 
 /**

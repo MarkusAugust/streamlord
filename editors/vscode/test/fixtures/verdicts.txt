@@ -10105,6 +10105,16 @@ signal-kebab 69-73 warning: Datastar reads $a-b as one signal named a-b, and not
 signal-kebab 110-114 warning: Datastar reads $a-b as one signal named a-b, and nothing here declares it: a key a-b is the signal $aB. For a subtraction write $a - b, with spaces.
   fix "Change to $aB" 110-114 "$aB"
   fix "Write $a - b" 110-114 "$a - b"
+== corpus/html.json: a FreeMarker comment with a greater-than in a tag leaves the attributes after it read
+signal-kebab 31-35 warning: Datastar reads $a-b as one signal named a-b, and nothing here declares it: a key a-b is the signal $aB. For a subtraction write $a - b, with spaces.
+  fix "Change to $aB" 31-35 "$aB"
+  fix "Write $a - b" 31-35 "$a - b"
+signal-kebab 96-100 warning: Datastar reads $c-d as one signal named c-d, and nothing here declares it: a key c-d is the signal $cD. For a subtraction write $c - d, with spaces.
+  fix "Change to $cD" 96-100 "$cD"
+  fix "Write $c - d" 96-100 "$c - d"
+signal-kebab 136-140 warning: Datastar reads $e-f as one signal named e-f, and nothing here declares it: a key e-f is the signal $eF. For a subtraction write $e - f, with spaces.
+  fix "Change to $eF" 136-140 "$eF"
+  fix "Write $e - f" 136-140 "$e - f"
 == corpus/html.json: an indicator written in capitals
 indicator-without-action 6-25 warning: data-indicator tracks the requests this element sends, and nothing on it sends one. Put it on the element whose attribute calls @get, @post, @put, @patch, @delete, @query.
 == corpus/html.json: an indicator with neither key nor value, which Datastar refuses before it tracks anything
