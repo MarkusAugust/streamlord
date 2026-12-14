@@ -363,8 +363,9 @@ public fun tokenize(
 ): Tokens = walked(html, templates).tokens
 
 /**
- * [tokenize] of a file [engine] writes into: a comment of the engine's own, `@* *@` in Razor or `{{-- --}}` in
- * Blade, holds no tags either. In a file of no known engine such an opener may be other code, and is read.
+ * [tokenize] of a file [engine] writes into: with [templates], a comment of the engine's own that closes,
+ * `@* *@` in Razor or `{{-- --}}` in Blade, holds no tags either, over lines too. In a file of no known
+ * engine such an opener may be other code, and is read; without [templates] the engine is not asked.
  */
 public fun tokenize(
     html: String,

@@ -52,6 +52,8 @@ describe("what the analysis finds in the open documents", () => {
     assert.deepEqual(issues("erb", `<%# ${shw} %>`), [], "an ERB comment");
     assert.deepEqual(issues("ejs", `<%# ${shw} %>`), [], "an EJS comment");
     assert.deepEqual(issues("gotemplate", `{{/* ${shw} */}}`), [], "a Go template comment");
+    assert.deepEqual(issues("aspnetcorerazor", `@*\n${shw}\n*@`), [], "a Razor comment over lines");
+    assert.deepEqual(issues("velocity", `#* ${shw} *#`), [], "a Velocity comment");
     assert.deepEqual(issues("html", `{{-- ${shw} --}}`, "file:///t/page.blade.php"), [], "a Blade file VS Code calls HTML, by its name");
     assert.deepEqual(issues("html", `@* ${shw} *@`), ["unknown-attribute"], "an HTML file");
   });

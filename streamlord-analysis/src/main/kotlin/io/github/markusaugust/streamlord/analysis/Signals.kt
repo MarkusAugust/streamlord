@@ -472,7 +472,7 @@ public fun collectSignals(source: Source): Set<String> {
     val foreign = foreignHelpers(source)
     val src = source.text
     val language = source.language
-    val out = LinkedHashSet(collect(src, language, reads = true, { name, _ -> name in foreign }, source.prefix))
+    val out = LinkedHashSet(collect(src, language, reads = true, { name, _ -> name in foreign }, source.prefix, source.engine))
     if (language == SourceLanguage.KOTLIN) {
         for (properties in serializableProperties(src).values) for (property in properties) out += property.name
     }
@@ -492,7 +492,8 @@ internal fun collectDeclaredSignals(
     src: String,
     language: SourceLanguage,
     prefix: String,
-): Set<String> = collect(src, language, reads = true, NOT_FOREIGN, prefix)
+    engine: TemplateEngine? = null,
+): Set<String> = collect(src, language, reads = true, NOT_FOREIGN, prefix, engine)
 
 /**
  * Whether [src] writes signals whose names are known only at run time: a `data-signals` a template
@@ -628,7 +629,7 @@ private val KEY_OPENERS = listOf("\${", "{{", "{%", "<%", "[[", "th:", PLACEHOLD
 public fun collectSignalDefinitions(source: Source): Set<String> {
     if (source.language == SourceLanguage.SETTINGS) return if (settingsRenameSignals(source.text)) setOf(RENAMED_CLASSES) else emptySet()
     val foreign = foreignHelpers(source)
-    return collectSignalDefinitions(source.text, source.language, { name, _ -> name in foreign }, prefix = source.prefix)
+    return collectSignalDefinitions(source.text, source.language, { name, _ -> name in foreign }, prefix = source.prefix, engine = source.engine)
 }
 
 /**
@@ -641,13 +642,14 @@ internal fun collectSignalDefinitions(
     foreign: (name: String, nameStart: Int) -> Boolean,
     given: KotlinLex? = null,
     prefix: String,
+    engine: TemplateEngine? = null,
 ): Set<String> {
     val out = LinkedHashSet<String>()
     val spread = Spread()
     // One reading of a Kotlin file for every call looked for in it.
     val lex = given ?: if (language == SourceLanguage.KOTLIN) lexKotlin(src) else null
     val refused = HashSet<SignalDeclaration>()
-    for (d in definedAt(src, language, spread, foreign, lex, prefix, refused)) out += if (d in refused) REFUSED + d.name else d.name
+    for (d in definedAt(src, language, spread, foreign, lex, prefix, refused, engine)) out += if (d in refused) REFUSED + d.name else d.name
     if (spread.any) out += ANY_SIGNAL
     if (language == SourceLanguage.KOTLIN) {
         val own = packageOf(src, lex!!)
@@ -689,7 +691,7 @@ internal fun collectSignalDefinitions(
 public fun signalDeclarations(source: Source): List<SignalDeclaration> {
     if (source.language == SourceLanguage.SETTINGS) return emptyList()
     val foreign = foreignHelpers(source)
-    return definedAt(source.text, source.language, Spread(), { name, _ -> name in foreign }, prefix = source.prefix).sortedWith(
+    return definedAt(source.text, source.language, Spread(), { name, _ -> name in foreign }, prefix = source.prefix, engine = source.engine).sortedWith(
         compareBy({
             it.start
         }, { it.end }),
@@ -775,8 +777,9 @@ private fun definedAt(
     lex: KotlinLex? = null,
     prefix: String = CatalogNames.PREFIX,
     refused: MutableSet<SignalDeclaration>? = null,
+    engine: TemplateEngine? = null,
 ): List<SignalDeclaration> {
-    val out = ArrayList(declared(src, language, spread, foreign, lex, prefix, refused))
+    val out = ArrayList(declared(src, language, spread, foreign, lex, prefix, refused, engine))
     if (language == SourceLanguage.KOTLIN) {
         for (properties in serializableProperties(src, lex ?: lexKotlin(src)).values) {
             // Under @SerialName the name is the annotation's string, which a rename may rewrite.
@@ -821,6 +824,7 @@ private fun declared(
     given: KotlinLex? = null,
     prefix: String = CatalogNames.PREFIX,
     refused: MutableSet<SignalDeclaration>? = null,
+    engine: TemplateEngine? = null,
 ): List<SignalDeclaration> {
     val attributes = declaring(prefix)
     val out = ArrayList<SignalDeclaration>()
@@ -919,7 +923,7 @@ private fun declared(
         val comments = codeMask(src, lex).second
         out.removeAll { d -> comments.getOrElse(d.start) { false } || ignored(d.start) }
     } else if (src.contains(prefix + "ignore", ignoreCase = true)) {
-        val skipped = ignoredTags(src, prefix)
+        val skipped = ignoredTags(src, prefix, engine)
         out.removeAll { d -> skipped.any { d.start in it } }
     }
     return out
@@ -962,9 +966,9 @@ private fun declaredInMarkup(
 private fun ignoredTags(
     html: String,
     prefix: String,
-    templates: Boolean = true,
+    engine: TemplateEngine?,
 ): List<IntRange> {
-    val tags = tokenize(html, templates).tags
+    val tags = tokenize(html, true, engine).tags
     val applied = appliedTags(tags, prefix).associateBy { it.start }
     return tags.filter { !it.closing && applied[it.start]?.attributes?.size != it.attributes.size }.map { it.start until it.end }
 }
@@ -989,10 +993,11 @@ private fun collect(
     reads: Boolean,
     foreign: (String, Int) -> Boolean,
     prefix: String,
+    engine: TemplateEngine? = null,
 ): Set<String> {
     val out = LinkedHashSet<String>()
     val spread = Spread()
-    for (d in declared(src, language, spread, foreign, prefix = prefix)) out += d.name
+    for (d in declared(src, language, spread, foreign, prefix = prefix, engine = engine)) out += d.name
     if (spread.any) out += ANY_SIGNAL
     if (language == SourceLanguage.KOTLIN) {
         val lex by lazy(LazyThreadSafetyMode.NONE) { lexKotlin(src) }

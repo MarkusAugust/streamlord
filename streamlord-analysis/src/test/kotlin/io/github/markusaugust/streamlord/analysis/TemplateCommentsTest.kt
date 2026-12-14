@@ -35,6 +35,10 @@ class TemplateCommentsTest {
             "<%# $tag %>" to "page.erb",
             "<%#\n  $tag\n%>" to "page.ejs",
             "#* $tag *#" to "page.vm",
+            // Go's comment that trims the space beside it, and Blade's that closes at once only after its own opener.
+            "{{- /* $tag */ -}}" to "page.gohtml",
+            "{{- /* $tag */}}" to "page.gohtml",
+            "{{--}} $tag --}}" to "page.blade.php",
         )) {
             assertEquals(emptyList(), codes("$src<p></p>", file), "$file: $src")
         }
@@ -51,6 +55,18 @@ class TemplateCommentsTest {
         assertEquals(read, codes("{{--\n$tag", "page.blade.php"))
         assertEquals(read, codes("#* $tag *#", "page.cshtml"))
         assertEquals(read, codes("{{-- $tag --}}", "page.gohtml"))
+        // A Go comment that trims only after it ends there, and Razor's `@@*` writes `@*`: the tag after each is read.
+        assertEquals(read, codes("{{/* a */ -}}\n$tag\n{{/* b */}}", "page.gohtml"))
+        assertEquals(read, codes("<p>@@* $tag @* x *@</p>", "page.cshtml"))
+    }
+
+    // An element a comment holds is no page's: a `data-ignore` written there leaves what follows declared.
+    @Test
+    fun `a data-ignore in such a comment ignores nothing`() {
+        val src = "@* <div data-ignore> *@\n<div data-signals:count=\"1\"></div>\n<span data-text=\"${'$'}count\"></span>"
+        assertEquals(true, "count" in collectSignalDefinitions(source(src, "page.cshtml")))
+        assertEquals(listOf("count"), signalDeclarations(source(src, "page.cshtml")).map { it.name })
+        assertEquals(listOf("count"), analyzer.signalReferences(source(src, "page.cshtml")).map { it.name })
     }
 
     @Test
@@ -71,6 +87,10 @@ class TemplateCommentsTest {
         index.put("views/page.html", src, SourceLanguage.HTML)
         assertEquals(false, index.signalsFor("views/page.cshtml").own()?.writesAtRunTime)
         assertEquals(true, index.signalsFor("views/page.html").own()?.writesAtRunTime)
+        // An open file's facts are read again when it changes.
+        index.put("views/open.cshtml", src, SourceLanguage.HTML, facts = false)
+        index.readFacts("views/open.cshtml", src)
+        assertEquals(false, index.signalsFor("views/open.cshtml").own()?.writesAtRunTime)
     }
 
     @Test

@@ -10,8 +10,9 @@ import io.github.markusaugust.streamlord.core.json.JsonParser
  * own. Every other engine's syntax, Pebble's, Twig's, PHP's, Thymeleaf's among them, is the same in
  * every HTML-side file (catalog/template-syntax.json). Each editor names it from its own file type.
  *
- * @property comment The opener of the engine's comment, which it removes with the markup in it: in a file
- *   of no known engine the same opener may be other code, `${arg#*=}` or `{{--count}}`, and is read.
+ * @property comment The opener of the engine's comment, which it removes with the markup in it, or null where
+ *   the engine's comments are those every template file has (`{# #}`, `<#-- -->`). In a file of no known
+ *   engine the same opener may be other code, `${arg#*=}` or `{{--count}}`, and is read.
  */
 public enum class TemplateEngine(
     internal val comment: String?,

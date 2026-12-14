@@ -28,7 +28,8 @@ private const val CARET = 'x'
  * The reading is core's [landingAsParsed], the browser's as it parses a patch and the one [tokenize]
  * gives the checks, so a value over several lines, in single quotes or in a script's text is found,
  * and the text of a `<textarea>` or a `<title>` is text. With [templates], as in a template file, a value in
- * a template comment is not found, as the checks skip it.
+ * a template comment every template file has, `{# #}`, is not found, as the checks skip it; one in a comment
+ * of the file's own engine, `@* *@`, is.
  */
 internal fun valueAtCaret(
     markup: String,

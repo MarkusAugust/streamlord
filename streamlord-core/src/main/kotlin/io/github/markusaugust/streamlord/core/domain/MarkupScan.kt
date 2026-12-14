@@ -99,8 +99,8 @@ public interface MarkupVisitor {
  * and tags of a template language are skipped as the template engine removes them before the browser
  * sees the page, and so are the template constructs inside a tag: `{# #}`, `{{! }}`, `<#-- -->`,
  * `<%-- --%>`, `<#if>`, `<@macro/>`, `<div {{#if x}}hidden{{/if}}>`. With [comments], the openers of the
- * template comments the file's own engine removes, `@*` in Razor or `{{--` in Blade, each that closes is
- * passed over in text as `{# #}` is, over lines too: where the engine is not known, such an opener may be
+ * template comments the file's own engine removes, `@*` in Razor or `{{--` in Blade (Go's takes the forms
+ * that trim the space beside it too), each that closes is passed over in text as `{# #}` is, over lines too: where the engine is not known, such an opener may be
  * other code, `${arg#*=}` or `{{--count}}`, and the markup after it is read.
  */
 @InternalStreamlordApi
@@ -1128,6 +1128,9 @@ private fun isTemplateComment(
     at: Int,
 ): Boolean = html.startsWith("<#--", at) || html.startsWith("<%--", at) || TEMPLATE_COMMENTS.any { html.startsWith(it.first, at) }
 
+/** Where Go's comment ends: at its closing braces, or at ` -}}` where it trims the space after it. */
+private val GO_COMMENT_CLOSERS = listOf("*/}}", "*/ -}}")
+
 /**
  * The comments a tag's walk reads itself: not those the catalog's `{{` and `<%` end, nor `{#`, which
  * [TemplateEnds.end] ends at its closer wherever that stands. Each ends only where no tag starts before its closer.
@@ -1155,8 +1158,14 @@ internal class TemplateEnds(
     private val html: String,
     comments: Set<String> = emptySet(),
 ) {
-    /** The comments of [TEMPLATE_COMMENTS] the file's engine removes, which end in text wherever they close. */
-    private val own = TEMPLATE_COMMENTS.filter { it.first in comments }
+    /**
+     * The comments of [TEMPLATE_COMMENTS] the file's engine removes, each with the closers that end it, which end
+     * in text wherever they close: Go's trims the space beside it too, `{{- /* */ -}}`.
+     */
+    private val own: List<Pair<String, List<String>>> =
+        TEMPLATE_COMMENTS.filter { it.first in comments }.flatMap { (open, close) ->
+            if (open == "{{/*") listOf(open to GO_COMMENT_CLOSERS, "{{- /*" to GO_COMMENT_CLOSERS) else listOf(open to listOf(close))
+        }
 
     /** Where the `)` that closes each `(` stands, counting brackets from it, or -1 where none does. */
     private val closingBracket: IntArray by lazy(LazyThreadSafetyMode.NONE) { closing('(', ')') }
@@ -1208,15 +1217,23 @@ internal class TemplateEnds(
      * also opens a block in other template languages.
      */
     fun commentEnd(at: Int): Int {
-        val (close, from) =
+        val close =
             when {
-                html.startsWith("{#", at) -> "#}" to at + 2
-                html.startsWith("{{!--", at) -> "--}}" to at + 2
-                html.startsWith("{{!", at) -> "}}" to at + 2
-                else -> own.firstOrNull { html.startsWith(it.first, at) }?.let { (open, close) -> close to at + open.length } ?: return -1
+                html.startsWith("{#", at) -> "#}"
+                html.startsWith("{{!--", at) -> "--}}"
+                html.startsWith("{{!", at) -> "}}"
+                else -> return ownCommentEnd(at)
             }
-        val end = indexOf(close, from)
+        val end = indexOf(close, at + 2)
         return if (end < 0) -1 else end + close.length
+    }
+
+    /** Where a comment the file's engine removes that starts at [at] ends, at the first of its closers; or -1. Razor's `@@*` writes `@*`. */
+    private fun ownCommentEnd(at: Int): Int {
+        val (open, closers) = own.firstOrNull { html.startsWith(it.first, at) } ?: return -1
+        if (open == "@*" && html.getOrNull(at - 1) == '@') return -1
+        return closers.minOf { close -> indexOf(close, at + open.length).let { if (it < 0) Int.MAX_VALUE else it + close.length } }
+            .takeIf { it != Int.MAX_VALUE } ?: -1
     }
 
     /** Where the line that holds [at] ends. */
