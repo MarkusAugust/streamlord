@@ -82,6 +82,15 @@ public interface MarkupVisitor {
         start: Int,
         end: Int,
     ): Unit = opaque(start, end)
+
+    /**
+     * Template code between a tag's attributes, which [walkMarkup] passes over with templates and which
+     * may write attributes of its own, `<div <%= attrs %>>`. A template comment there is not reported.
+     */
+    public fun templateCode(
+        start: Int,
+        end: Int,
+    ): Unit = Unit
 }
 
 /**
@@ -954,6 +963,11 @@ private class EncodingSnoop(
         start: Int,
         end: Int,
     ) = delegate.opaque(start, end)
+
+    override fun templateCode(
+        start: Int,
+        end: Int,
+    ) = delegate.templateCode(start, end)
 }
 
 /** A visitor that wants nothing: for the attributes of an end tag, and for a walk asked only whether markup closes. */
@@ -988,6 +1002,7 @@ private fun scanTag(
         val construct = templates?.end(i) ?: i
         when {
             construct > i -> {
+                if (!isTemplateComment(html, i)) visitor.templateCode(i, construct)
                 i = construct
             }
 
@@ -1101,6 +1116,12 @@ private val TEMPLATE_COMMENTS =
         "@*" to "*@",
         "#*" to "*#",
     )
+
+/** Whether a template comment starts at [at]: one of [TEMPLATE_COMMENTS], FreeMarker's `<#-- -->` or JSP's `<%-- --%>`. */
+private fun isTemplateComment(
+    html: String,
+    at: Int,
+): Boolean = html.startsWith("<#--", at) || html.startsWith("<%--", at) || TEMPLATE_COMMENTS.any { html.startsWith(it.first, at) }
 
 /**
  * The comments a tag's walk reads itself: not those the catalog's `{{` and `<%` end, nor `{#`, which
@@ -1236,6 +1257,8 @@ internal class TemplateEnds(
     fun end(at: Int): Int {
         // `{#` is a Pebble or Twig comment, which the catalog leaves out: other languages open a block with it.
         if (html.startsWith("{#", at)) return indexOf("#}", at + 2).let { if (it < 0) at else it + 2 }
+        // A FreeMarker comment ends at `-->`, not at the first `>` as its `<#` directives do.
+        if (html.startsWith("<#--", at)) indexOf("-->", at + 4).let { if (it >= 0) return it + 3 }
         for ((open, close) in TAG_COMMENTS) {
             if (!html.startsWith(open, at)) continue
             val found = indexOf(close, at + 2)

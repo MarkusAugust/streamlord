@@ -3,6 +3,7 @@ package io.github.markusaugust.streamlord.analysis
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.TimeSource
 
 class SignalDriftTest {
     private val page =
@@ -392,5 +393,73 @@ class SignalDriftTest {
         val twin = "package app.forms\n@Serializable\ndata class Form(val mail: String = \"\")\n"
         val both = drift("Form.kt" to kotlin(form), "Twin.kt" to kotlin(twin), "Read.kt" to kotlin(reader("package app.forms\n")))
         assertEquals(emptyMap(), both)
+    }
+
+    // A page writes signals at run time only in a tag core's walk reads: one past a template comment
+    // the walk passes over writes none, and one after a comment that never closes, which the walk reads, does.
+    @Test
+    fun `a page writes signals at run time in the tags core's walk reads, past the comments it passes over`() {
+        val tag = """<div data-signals="{{ x }}"></div>"""
+        assertEquals(true, html("{# open $tag").writesAtRunTime)
+        assertEquals(true, html("{{!-- open $tag").writesAtRunTime)
+        assertEquals(false, html("{{!-- a }} $tag --}}").writesAtRunTime)
+        // As before: a comment that closes hides the tag, and markup in a Razor comment is read, as core reads it.
+        assertEquals(false, html("{# $tag #}").writesAtRunTime)
+        assertEquals(false, html("<!-- $tag -->").writesAtRunTime)
+        assertEquals(true, html("@* $tag *@").writesAtRunTime)
+        assertEquals(false, html("""<div {# data-signals="{{ x }}" #}></div>""").writesAtRunTime)
+        // Raw text is text to the browser, and a comment in a tag is the engine's to remove.
+        assertEquals(false, html("<textarea>$tag</textarea><title>$tag</title><xmp>$tag</xmp>").writesAtRunTime)
+        assertEquals(false, html("""<div @* data-signals="{{ x }}" *@ {{/* data-signals="{{ x }}" */}}></div>""").writesAtRunTime)
+        // A FreeMarker comment with a `>` in it ends no tag.
+        assertEquals(true, html("""<div <#-- a > b --> data-signals="${'$'}{x}"></div>""").writesAtRunTime)
+    }
+
+    // Template code that writes the attribute itself, in a tag or in PHP in text, writes signals too.
+    @Test
+    fun `template code that writes a data-signals attribute writes signals at run time`() {
+        assertEquals(true, html("""<div <%= "data-signals=#{json}" %>></div>""").writesAtRunTime)
+        assertEquals(true, html("""<div ${'$'}{"data-signals=" + json}></div>""").writesAtRunTime)
+        assertEquals(true, html("""<?php echo "<div data-signals=\"${'$'}json\">"; ?>""").writesAtRunTime)
+        assertEquals(false, html("""<div <%= "data-text=#{json}" %> {# data-signals=#{json} #}></div>""").writesAtRunTime)
+        assertEquals(false, html("""<?xml version="1.0"?><div data-signals="{a: 1}"></div>""").writesAtRunTime)
+    }
+
+    // The check looks only where `signals` stands in a tag: a page with one declaration and many rows
+    // is read in time that grows with the page.
+    @Test
+    fun `whether a long page writes signals at run time is read in time`() {
+        val row = """<tr><td data-text="${'$'}name" class="cell">x</td><td><button data-on:click="@get('/r')">go</button></td></tr>"""
+        val page = """<div data-signals="{a: 1}"></div><table>""" + row.repeat(8000) + "</table>"
+        val started = TimeSource.Monotonic.markNow()
+        assertEquals(false, html(page).writesAtRunTime)
+        assertTrue(started.elapsedNow().inWholeMilliseconds < 1500, "took ${started.elapsedNow()}")
+    }
+
+    @Test
+    fun `whether a page writes signals at run time follows the tags core's walk reads, for every template comment`() {
+        val comments =
+            listOf(
+                "{#" to "#}",
+                "{{!--" to "--}}",
+                "{{!" to "}}",
+                "{{/*" to "*/}}",
+                "{{--" to "--}}",
+                "<%#" to "%>",
+                "<%--" to "--%>",
+                "<#--" to "-->",
+                "{*" to "*}",
+                "@*" to "*@",
+                "#*" to "*#",
+                "<!--" to "-->",
+            )
+        val tag = """<div data-signals="{{ x }}"></div>"""
+        for ((open, close) in comments) {
+            val inTag = """<div $open data-signals="{{ x }}" $close></div>"""
+            for (src in listOf("$open $tag $close<p></p>", "$open q }} $tag $close<p></p>", "$open $tag<p></p>", inTag)) {
+                val read = tokenize(src).tags.any { t -> t.attributes.any { it.name == "data-signals" } }
+                assertEquals(read, html(src).writesAtRunTime, src)
+            }
+        }
     }
 }

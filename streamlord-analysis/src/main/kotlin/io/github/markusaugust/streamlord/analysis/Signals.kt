@@ -3,6 +3,7 @@ package io.github.markusaugust.streamlord.analysis
 import io.github.markusaugust.streamlord.core.catalog.CatalogNames
 import io.github.markusaugust.streamlord.core.client.CLIENT_SIGNAL
 import io.github.markusaugust.streamlord.core.client.ClientCasing
+import io.github.markusaugust.streamlord.core.client.asciiLowercase
 import io.github.markusaugust.streamlord.core.client.regex
 import io.github.markusaugust.streamlord.core.domain.SignalNames
 import kotlin.concurrent.Volatile
@@ -508,7 +509,7 @@ internal fun writesSignalsAtRunTime(
     patched: Set<String>? = null,
 ): Boolean {
     if (!src.contains("signals", ignoreCase = true)) return false
-    if (language == SourceLanguage.HTML) return tagsWriteSignals(src, prefix, templates = true)
+    if (language == SourceLanguage.HTML) return tagsWriteSignals(src, prefix)
     if (language != SourceLanguage.KOTLIN) return false
     val code = lex ?: lexKotlin(src)
     if (ANY_SIGNAL in (patched ?: patchedSignalTypes(src, code))) return true
@@ -531,102 +532,40 @@ private val ATTRIBUTES_SET = regex("""\battributes\s*\[\s*"[\w-]*signals"\s*\]\s
 
 /**
  * Whether a start tag of [html] writes signals whose names are known only at run time (see
- * [writesSignalsAtRunTime]): read in one pass that keeps to start tags, past comments, scripts and
- * styles, and looks only where `signals` stands.
+ * [writesSignalsAtRunTime]): in the tags core's walk reads, past the comments, raw text and template
+ * comments it passes over, where `signals` stands in an attribute's name or value; or in template code
+ * that may write attributes of its own, in a tag or in PHP in text.
  */
 private fun tagsWriteSignals(
     html: String,
     prefix: String,
-    templates: Boolean,
 ): Boolean {
-    if (!html.contains("signals", ignoreCase = true)) return false
-    val text = withoutComments(html.lowercase(), templates)
-    for (tag in startTags(text, templates)) {
-        var at = text.indexOf("signals", tag.first)
-        while (at in tag) {
-            if (writesAt(text, at, tag.first, prefix)) return true
-            at = text.indexOf("signals", at + 7)
+    val text = html.asciiLowercase()
+    val walk = walked(html)
+    return walk.code.any { writesIn(text, it.first, it.last + 1, it.first, prefix) } ||
+        walk.tokens.tags.any { tag ->
+            tag.attributes.any {
+                writesIn(text, it.nameStart, it.nameEnd, tag.start, prefix) ||
+                    (it.value != null && writesIn(text, it.valueStart, it.valueEnd, tag.start, prefix))
+            }
         }
+}
+
+/** Whether a `signals` of [text] from [from] to [to], in the start tag from [tagStart], writes signals at run time. */
+private fun writesIn(
+    text: String,
+    from: Int,
+    to: Int,
+    tagStart: Int,
+    prefix: String,
+): Boolean {
+    for (at in from..to - SIGNALS.length) {
+        if (text.startsWith(SIGNALS, at) && writesAt(text, at, tagStart, prefix)) return true
     }
     return false
 }
 
-/** [lower] with each comment blanked out, a template's too with [templates], every offset kept. */
-private fun withoutComments(
-    lower: String,
-    templates: Boolean,
-): String {
-    val pairs = if (templates) COMMENTS + TEMPLATE_COMMENTS else COMMENTS
-    if (pairs.none { lower.contains(it.first) }) return lower
-    val chars = lower.toCharArray()
-    for ((open, close) in pairs) {
-        var at = lower.indexOf(open)
-        while (at >= 0) {
-            // `{{#if}}` opens a Mustache section, not a `{#` comment.
-            if (open == "{#" && at > 0 && lower[at - 1] == '{') {
-                at = lower.indexOf(open, at + 1)
-                continue
-            }
-            val end = lower.indexOf(close, at + open.length).let { if (it < 0) lower.length else it + close.length }
-            for (k in at until end) chars[k] = ' '
-            at = lower.indexOf(open, end)
-        }
-    }
-    return chars.concatToString()
-}
-
-/** Where a template construct that starts at [at] of [text] ends, or null for none there. */
-private fun constructEnd(
-    text: String,
-    at: Int,
-): Int? = TEMPLATE_SYNTAX.matchAt(text, at)?.let { placeholderEnd(text, at) }
-
-private const val CONSTRUCT_STARTS = "{<[$!*#@"
-
-private val COMMENTS = listOf("<!--" to "-->")
-private val TEMPLATE_COMMENTS = listOf("{#" to "#}", "<#--" to "-->", "{{!" to "}}", "<%--" to "--%>")
-
-/** The start tags of [text], each from its `<` to its `>`, a quoted `>` inside it; a script's or a style's body is passed over. */
-private fun startTags(
-    text: String,
-    templates: Boolean,
-): List<IntRange> {
-    val out = ArrayList<IntRange>()
-    var i = text.indexOf('<')
-    while (i >= 0 && i < text.length) {
-        if (i + 1 >= text.length || !text[i + 1].isLetter()) {
-            i = text.indexOf('<', i + 1)
-            continue
-        }
-        var j = i + 1
-        var quote = ' '
-        while (j < text.length) {
-            val c = text[j]
-            if (quote != ' ') {
-                if (c == quote) quote = ' '
-            } else if (c == '"' || c == '\'') {
-                quote = c
-            } else if (templates && c in CONSTRUCT_STARTS) {
-                // A template's own construct in a tag, `<#if on>` or `@if(a > 1)`, ends no tag with its `>`.
-                val end = constructEnd(text, j)
-                if (end != null) {
-                    j = end
-                    continue
-                }
-            } else if (c == '>') {
-                break
-            }
-            j++
-        }
-        out += i..minOf(j, text.length - 1)
-        var end = i + 1
-        while (end < text.length && (text[end].isLetterOrDigit() || text[end] == '-')) end++
-        val name = text.substring(i + 1, end)
-        val next = if (name == "script" || name == "style") text.indexOf("</$name", j) else j
-        i = if (next < 0) -1 else text.indexOf('<', next + 1)
-    }
-    return out
-}
+private const val SIGNALS = "signals"
 
 /** Whether the `signals` at [at], in the start tag from [tagStart], names an attribute that writes signals at run time. */
 private fun writesAt(
