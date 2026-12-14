@@ -54,6 +54,13 @@ the project, so declare it with the DSL or in a template.
   that holds a `<!--` or a `<textarea>` no longer hides the checks after it. In a file of no known engine,
   plain HTML or PHP among them, the markup is read as before, since the same opener may be other code
   there.
+- `data-ignore` hides what the browser puts in its element, read as the browser builds the page and no
+  longer as the tags are written (#411). `<table data-ignore><div data-signals:count="1">` declares
+  `count`, since the browser puts the `<div>` before the table, and so do a `<p data-ignore>` that a
+  `<form>` or a `<div>` closes, a `<form data-ignore>` in a table, and a `<b data-signals:count="1">` the
+  browser opens again after a `</p>`. What `data-ignore` no longer hides is checked, as Datastar runs it.
+  A file that holds `</html>`, `</head>` or `</body>` is read as a page and any other as a patch, as
+  Datastar reads them; on a page a `</form>` closes the form alone.
 - `Int?` written into a Datastar expression gets no message (#497).
 - kotlinx.html's `attributes["data-signals"] = "{...}"` declares its keys as signals (#495).
 - `attributes["data-bind"] = "query"`, `attributes.put(...)` and a helper of your own,
