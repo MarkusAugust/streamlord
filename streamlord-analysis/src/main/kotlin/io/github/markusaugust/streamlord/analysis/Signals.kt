@@ -629,7 +629,13 @@ private val KEY_OPENERS = listOf("\${", "{{", "{%", "<%", "[[", "th:", PLACEHOLD
 public fun collectSignalDefinitions(source: Source): Set<String> {
     if (source.language == SourceLanguage.SETTINGS) return if (settingsRenameSignals(source.text)) setOf(RENAMED_CLASSES) else emptySet()
     val foreign = foreignHelpers(source)
-    return collectSignalDefinitions(source.text, source.language, { name, _ -> name in foreign }, prefix = source.prefix, engine = source.engine)
+    return collectSignalDefinitions(
+        source.text,
+        source.language,
+        { name, _ -> name in foreign },
+        prefix = source.prefix,
+        engine = source.engine,
+    )
 }
 
 /**
@@ -691,7 +697,14 @@ internal fun collectSignalDefinitions(
 public fun signalDeclarations(source: Source): List<SignalDeclaration> {
     if (source.language == SourceLanguage.SETTINGS) return emptyList()
     val foreign = foreignHelpers(source)
-    return definedAt(source.text, source.language, Spread(), { name, _ -> name in foreign }, prefix = source.prefix, engine = source.engine).sortedWith(
+    return definedAt(
+        source.text,
+        source.language,
+        Spread(),
+        { name, _ -> name in foreign },
+        prefix = source.prefix,
+        engine = source.engine,
+    ).sortedWith(
         compareBy({
             it.start
         }, { it.end }),

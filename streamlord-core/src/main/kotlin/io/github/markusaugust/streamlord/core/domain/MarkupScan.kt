@@ -1232,7 +1232,8 @@ internal class TemplateEnds(
     private fun ownCommentEnd(at: Int): Int {
         val (open, closers) = own.firstOrNull { html.startsWith(it.first, at) } ?: return -1
         if (open == "@*" && html.getOrNull(at - 1) == '@') return -1
-        return closers.minOf { close -> indexOf(close, at + open.length).let { if (it < 0) Int.MAX_VALUE else it + close.length } }
+        return closers
+            .minOf { close -> indexOf(close, at + open.length).let { if (it < 0) Int.MAX_VALUE else it + close.length } }
             .takeIf { it != Int.MAX_VALUE } ?: -1
     }
 
