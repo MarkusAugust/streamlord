@@ -79,7 +79,7 @@ public class ProjectIndex(
         facts: Boolean = true,
     ): Boolean {
         val previous = entries[path]
-        val source = source(text, language)
+        val source = source(path, text, language)
         val withoutDsl =
             if (hasDsl != null && language == SourceLanguage.KOTLIN &&
                 callsShortHelper(text)
@@ -130,7 +130,7 @@ public class ProjectIndex(
     ): Boolean {
         val e = entries[path]?.takeIf { it.stale && it.readFrom(text) } ?: return false
         val before = e.facts
-        e.facts = collectSignalFacts(source(text, e.language))
+        e.facts = collectSignalFacts(source(path, text, e.language))
         factsRead++
         e.stale = false
         return factsMatter(path, before, e.facts)
@@ -231,7 +231,7 @@ public class ProjectIndex(
             without =
                 e.language == SourceLanguage.KOTLIN && callsShortHelper(current) && hasDsl?.invoke(path) == false
         }
-        val found = signalDeclarations(source(current, e.language).let { if (without) it.copy(modules = WITHOUT_DSL) else it })
+        val found = signalDeclarations(source(path, current, e.language).let { if (without) it.copy(modules = WITHOUT_DSL) else it })
         if (e.readFrom(current)) {
             if (without) {
                 e.declarationsWithoutDsl = found
@@ -313,10 +313,12 @@ public class ProjectIndex(
         definitionsUnion = null
     }
 
+    /** The file at [path] as the analysis reads it, with the template engine its name names. */
     private fun source(
+        path: String,
         text: String,
         language: SourceLanguage,
-    ) = Source(text, language, prefix, if (hasDsl == null) Modules.FROM_IMPORTS else Modules.UNKNOWN)
+    ) = Source(text, language, prefix, if (hasDsl == null) Modules.FROM_IMPORTS else Modules.UNKNOWN, engine = ProjectFiles.engineOf(path))
 
     private fun names(source: Source) = Names(collectSignals(source), collectSignalDefinitions(source))
 

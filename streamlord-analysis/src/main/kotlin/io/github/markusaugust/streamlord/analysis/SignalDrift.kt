@@ -101,11 +101,11 @@ public fun collectSignalFacts(source: Source): SignalFacts {
     }
     if (language == SourceLanguage.HTML) {
         return SignalFacts(
-            collectDeclaredSignals(src, language, source.prefix),
+            collectDeclaredSignals(src, language, source.prefix, source.engine),
             emptySet(),
             emptyMap(),
             emptyList(),
-            writesAtRunTime = writesSignalsAtRunTime(src, language, source.prefix),
+            writesAtRunTime = writesSignalsAtRunTime(src, language, source.prefix, engine = source.engine),
         )
     }
 

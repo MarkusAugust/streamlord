@@ -761,8 +761,16 @@ public class Analyzer(
         prefix: String,
         foreign: (String, Int) -> Boolean = { _, _ -> false },
         lex: KotlinLex? = null,
+        engine: TemplateEngine? = null,
     ): Set<String> =
-        collectSignalDefinitions(src, language, foreign, lex, prefix).filter { '-' in it }.mapTo(HashSet()) { it.removePrefix(REFUSED) }
+        collectSignalDefinitions(
+            src,
+            language,
+            foreign,
+            lex,
+            prefix,
+            engine,
+        ).filter { '-' in it }.mapTo(HashSet()) { it.removePrefix(REFUSED) }
 
     /**
      * `attributes["data-on:click"] = "$count++"` judged as the attribute it writes: the name as in
@@ -909,7 +917,11 @@ public class Analyzer(
 
     /** As [analyzeHtml], for markup the host knows more of: its prefix, and how it names the prefix setting. */
     public fun analyzeHtml(source: Source): List<Issue> =
-        analyzeHtml(source.text, Reading(source, settle(source)), hyphenatedSignals(source.text, SourceLanguage.HTML, source.prefix))
+        analyzeHtml(
+            source.text,
+            Reading(source, settle(source)),
+            hyphenatedSignals(source.text, SourceLanguage.HTML, source.prefix, engine = source.engine),
+        )
 
     internal fun analyzeHtml(
         src: String,
@@ -918,7 +930,7 @@ public class Analyzer(
         templates: Boolean = true,
     ): List<Issue> {
         val issues = ArrayList<Issue>()
-        val tags = tokenize(src, templates).tags
+        val tags = tokenize(src, templates, opts.source.engine).tags
         val parents = parents(tags)
         val applied = appliedTags(tags, opts.prefix, parents)
         for (tag in applied) {

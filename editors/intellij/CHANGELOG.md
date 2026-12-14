@@ -46,6 +46,14 @@ the project, so declare it with the DSL or in a template.
   A long page is read for this in time that grows with the page, not with its square.
 - The attributes after a FreeMarker comment with a `>` in it, `<div <#-- a > b --> data-text="$a-b">`,
   are checked (#513).
+- In a Razor, Blade, Go template, ERB, EJS or Velocity file, the markup in a comment of the engine's own,
+  `@* <div data-shw="$a"></div> *@` or a `{{-- --}}` over several lines, is no longer checked, nor
+  coloured in a template IntelliJ reads as text (#515). A signal it reads is not reported as unknown,
+  found or renamed, a `data-signals` in it no longer gives the hint that signals are written at run time,
+  and a `data-ignore` in it no longer leaves the signals after it undeclared. A comment over several lines
+  that holds a `<!--` or a `<textarea>` no longer hides the checks after it. In a file of no known engine,
+  plain HTML or PHP among them, the markup is read as before, since the same opener may be other code
+  there.
 - `Int?` written into a Datastar expression gets no message (#497).
 - kotlinx.html's `attributes["data-signals"] = "{...}"` declares its keys as signals (#495).
 - `attributes["data-bind"] = "query"`, `attributes.put(...)` and a helper of your own,
