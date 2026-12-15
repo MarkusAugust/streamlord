@@ -9,6 +9,7 @@ import {
   driftFactsOf,
   environment,
   findRoutes,
+  hover,
   parseHeaderLines,
   signalPlaces,
   signalSiteAt,
@@ -187,6 +188,23 @@ describe("what crosses the port", () => {
       detail: "__debounce.<duration>",
     });
     assert.deepEqual(signatureHelp("<div data-on:click=\"@get('/x', ", 30, false, "data-")?.parameters, [[5, 8], [10, 18]]);
+  });
+
+  it("gives no help in a comment of the engine the document's language or its path names (#517)", () => {
+    const text = "@* <div data-text=\"$co\" data-on:load=\"@get('/x')\"></div> *@";
+    const value = text.indexOf("$co") + 3;
+    const call = text.indexOf("@get(") + 5;
+    for (const [languageId, path, answers] of [
+      ["razor", "/w/page.html", false],
+      ["html", "/w/page.cshtml", false],
+      ["html", "/w/page.html", true],
+    ] as const) {
+      const what = `${languageId} ${path}`;
+      assert.equal(complete(text, value, false, "data-", ["count"], [], [], true, languageId, path).length > 0, answers, `completion, ${what}`);
+      assert.equal(hover(text, call - 2, false, "data-", languageId, path) !== null, answers, `hover, ${what}`);
+      assert.equal(signatureHelp(text, call, false, "data-", languageId, path) !== null, answers, `parameter help, ${what}`);
+      assert.equal(signalPlaces(text, false, "data-", path, languageId).reads.length > 0, answers, `reads, ${what}`);
+    }
   });
 
   it("opens a route as the request the inspector sends", () => {

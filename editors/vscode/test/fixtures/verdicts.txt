@@ -13531,6 +13531,7 @@ pro-attribute 1581-1593 hint: data-persist is a Datastar Pro attribute; it needs
 == real/templates/card.mustache
 unknown-attribute 284-298 warning: Unknown Datastar attribute data-onn. Did you mean data-on?
   fix "Change to data-on" 284-292 "data-on"
+== real/templates/comment.cshtml
 == real/templates/highlight.ftl
 == real/templates/list.jte
 wrong-element 110-120 warning: data-nonce only works on <html>.

@@ -360,6 +360,8 @@ public fun tokenize(
 internal class Walked(
     val tokens: Tokens,
     val code: List<IntRange>,
+    /** The template comments the walk passes over, `{# #}` or `@* *@`, which hold nothing of the page. */
+    val templateComments: List<IntRange> = emptyList(),
     /** Each tag's elements in the browser's tree, by where the tag starts: its own first, then its copies. */
     val elements: Map<Int, List<Placed>> = emptyMap(),
 ) {
@@ -385,6 +387,20 @@ internal class Placed(
     val parent: Int,
     val parentCopy: Int,
 )
+
+/**
+ * Whether a template comment the walk passes over starts at [at] in [html]: one every template file has, `{# #}`,
+ * `{{! }}`, `<#-- -->` or `<%-- --%>`, or one of the engine's own [comments], Go's in the form that trims the space too.
+ */
+private fun isTemplateComment(
+    html: String,
+    at: Int,
+    comments: Set<String>,
+): Boolean =
+    TEMPLATE_COMMENT_OPENERS.any { html.startsWith(it, at) } || comments.any { html.startsWith(it, at) } ||
+        ("{{/*" in comments && html.startsWith("{{- /*", at))
+
+private val TEMPLATE_COMMENT_OPENERS = listOf("{#", "{{!", "<#--", "<%--")
 
 /** [tokenize]'s walk of [html] with what it passes over as code. */
 internal fun walked(
@@ -414,6 +430,7 @@ private fun readTokens(
 ): Walked {
     val tags = ArrayList<Tag>()
     val code = ArrayList<IntRange>()
+    val skipped = ArrayList<IntRange>()
     val elements = HashMap<Int, ArrayList<Placed>>()
     walkMarkup(
         withTemplateTagNames(html),
@@ -476,13 +493,14 @@ private fun readTokens(
                 end: Int,
             ) {
                 if (templates && html.startsWith("<?", start)) code += start until end
+                if (templates && isTemplateComment(html, start, comments)) skipped += start until end
             }
         },
         templates,
         comments,
         parents = true,
     )
-    return Walked(Tokens(tags), code, elements)
+    return Walked(Tokens(tags), code, skipped, elements)
 }
 
 /**

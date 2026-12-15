@@ -25,7 +25,7 @@ export class StreamlordCompletionProvider implements vscode.CompletionItemProvid
     // In plain HTML files VS Code's own HTML service offers the attribute names, from html-customdata.json, for the catalog's prefix.
     const names = !(document.languageId === "html" && prefix === defaultPrefix());
     const kotlin = document.languageId === "kotlin";
-    return complete(document.getText(), document.offsetAt(position), kotlin, prefix, this.signals.allDefinitions(), [...selectors.ids], [...selectors.classes], names).map((i, rank) => item(i, rank, document, position));
+    return complete(document.getText(), document.offsetAt(position), kotlin, prefix, this.signals.allDefinitions(), [...selectors.ids], [...selectors.classes], names, document.languageId, document.uri.path).map((i, rank) => item(i, rank, document, position));
   }
 }
 

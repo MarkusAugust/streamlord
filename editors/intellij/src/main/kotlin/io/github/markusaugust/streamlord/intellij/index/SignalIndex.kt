@@ -146,7 +146,7 @@ class SignalIndex(
             reads(key) {
                 textOf(vf)?.let { text ->
                     languageOf(vf)?.let {
-                        analysis.source(text, it).copy(engine = ProjectFiles.engineOf(vf.name))
+                        analysis.source(text, it).copy(engine = templateEngine(vf))
                     }
                 }
             }?.filter { it.name == name || it.name.startsWith(inside) }
@@ -327,7 +327,7 @@ class SignalIndex(
         text: String,
         language: SourceLanguage,
     ) {
-        put(key, text, language, facts = false)
+        put(key, text, language, facts = false, engine = file?.let(::templateEngine) ?: ProjectFiles.engineOf(key))
         files[key] = Held(file, stamp, text.length)
     }
 

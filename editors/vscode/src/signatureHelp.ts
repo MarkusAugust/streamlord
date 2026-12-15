@@ -6,7 +6,7 @@ export class StreamlordSignatureHelpProvider implements vscode.SignatureHelpProv
   constructor(private readonly prefix: () => string) {}
 
   provideSignatureHelp(document: vscode.TextDocument, position: vscode.Position): vscode.SignatureHelp | null {
-    const found = signatureHelp(document.getText(), document.offsetAt(position), document.languageId === "kotlin", this.prefix());
+    const found = signatureHelp(document.getText(), document.offsetAt(position), document.languageId === "kotlin", this.prefix(), document.languageId, document.uri.path);
     if (!found) return null;
     const signature = new vscode.SignatureInformation(found.label, new vscode.MarkdownString(found.doc));
     signature.parameters = found.parameters.map((p, n) => new vscode.ParameterInformation(p as [number, number], new vscode.MarkdownString(found.parameterDocs[n])));

@@ -61,6 +61,10 @@ the project, so declare it with the DSL or in a template.
   browser opens again after a `</p>`. What `data-ignore` no longer hides is checked, as Datastar runs it.
   A file that holds `</html>`, `</head>` or `</body>` is read as a page and any other as a patch, as
   Datastar reads them; on a page a `</form>` closes the form alone.
+- Completion, hover and parameter help give nothing in a comment of a Razor, Blade, Go template, ERB, EJS or
+  Velocity file's own, `@* <div data-text="$co"></div> *@`, as the checks skip it (#517). Hover gives nothing
+  in any template comment the checks skip, and keeps its answer in a template's own tags. Unknown signals,
+  find usages and rename name a file's engine as its checks do, by the language set for the file first.
 - `Int?` written into a Datastar expression gets no message (#497).
 - kotlinx.html's `attributes["data-signals"] = "{...}"` declares its keys as signals (#495).
 - `attributes["data-bind"] = "query"`, `attributes.put(...)` and a helper of your own,

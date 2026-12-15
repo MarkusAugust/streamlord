@@ -78,6 +78,28 @@ class TemplateCommentsTest {
         assertEquals(listOf("cuont"), analyzer.signalReferences(source(src, "page.html")).map { it.name })
     }
 
+    // Completion, hover and parameter help read the file as its checks do (#517).
+    @Test
+    fun `completion, hover and parameter help give nothing in such a comment`() {
+        val workspace = Workspace(listOf("count"), emptyList(), emptyList(), "workspace")
+        val text = "@* <div data-text=\"${'$'}co\" data-on:load=\"@get('/x')\"></div> <div data-sh></div> *@"
+        val inValue = text.indexOf("${'$'}co") + 3
+        val inCall = text.indexOf("@get(") + 5
+        val inName = text.indexOf("data-sh") + 7
+        val inAttribute = text.indexOf("data-on") + 2
+        for ((file, answers) in listOf("page.cshtml" to false, "page.html" to true)) {
+            val src = source(text, file)
+            assertEquals(answers, analyzer.complete(src, inValue, workspace).items.isNotEmpty(), "$file: completion in a value")
+            assertEquals(answers, analyzer.complete(src, inName, workspace).items.isNotEmpty(), "$file: completion of a name")
+            assertEquals(answers, analyzer.offers(src, inName, names = true), "$file: offers")
+            assertEquals(answers, analyzer.hover(src, inAttribute) != null, "$file: hover")
+            assertEquals(answers, analyzer.signatureHelp(src, inCall) != null, "$file: parameter help")
+        }
+        // A template's own tag is no comment: a Datastar attribute handed to a FreeMarker macro keeps its help.
+        val macro = "<@ui.button onclick=\"@get('/x')\"/>"
+        assertEquals(true, analyzer.hover(source(macro, "page.ftl"), macro.indexOf("get") + 1) != null)
+    }
+
     // Both editors keep a project's files in the index, which names each one's engine by its path.
     @Test
     fun `the project's index reads each file with the engine its name names`() {
@@ -91,6 +113,9 @@ class TemplateCommentsTest {
         index.put("views/open.cshtml", src, SourceLanguage.HTML, facts = false)
         index.readFacts("views/open.cshtml", src)
         assertEquals(false, index.signalsFor("views/open.cshtml").own()?.writesAtRunTime)
+        // The engine the editor names, a Razor file saved as .html, goes before the name (#517).
+        index.put("views/razor.html", src, SourceLanguage.HTML, engine = TemplateEngine.RAZOR)
+        assertEquals(false, index.signalsFor("views/razor.html").own()?.writesAtRunTime)
     }
 
     @Test

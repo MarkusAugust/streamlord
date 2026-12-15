@@ -25,6 +25,8 @@ export type Language = "kotlin" | "html" | "settings";
 interface FileEntry {
   version: number | null;
   language: Language;
+  /** An open document's language id, which names the engine that writes into it; null for the disk's. */
+  languageId: string | null;
   /** Where the file defines and reads signals: worked out on the first search, which completion never asks for. */
   places?: Places;
 }
@@ -125,8 +127,8 @@ export class SignalIndex implements vscode.Disposable {
           const bytes = await vscode.workspace.fs.readFile(uri);
           if (bytes.length > SIZE_CAP) return;
           const language = languageByExtension(uri) ?? "html";
-          index.put(uri.toString(), decode(bytes), language, true);
-          next.set(uri.toString(), { version: null, language });
+          index.put(uri.toString(), decode(bytes), language, true, null);
+          next.set(uri.toString(), { version: null, language, languageId: null });
         } catch {
           // unreadable file: skip
         }
@@ -169,7 +171,7 @@ export class SignalIndex implements vscode.Disposable {
       this.remove(key);
       return;
     }
-    this.set(key, decode(bytes), language, null);
+    this.set(key, decode(bytes), language, null, null);
   }
 
   /** Read a document again, unless this version of it is already read. */
@@ -178,8 +180,9 @@ export class SignalIndex implements vscode.Disposable {
     if (!language) return;
     const key = document.uri.toString();
     const previous = this.byFile.get(key);
-    if (previous?.version === document.version) return;
-    this.set(key, document.getText(), language, document.version);
+    // A document set to another language keeps its version, and is read again for the engine that language names.
+    if (previous && previous.version === document.version && previous.languageId === document.languageId) return;
+    this.set(key, document.getText(), language, document.version, document.languageId);
   }
 
   /** Read what a document tells the others about the signals the server reads, when its text has changed since. */
@@ -191,11 +194,12 @@ export class SignalIndex implements vscode.Disposable {
 
   /**
    * Hand the analysis a file's text. Read from disk it is read whole; an open document's change keeps
-   * what it said about server reads before until the document is linted ([readDrift]), not on each keystroke.
+   * what it said about server reads before until the document is linted ([readDrift]), not on each keystroke. An open
+   * document's `languageId` names the engine that writes into it, as its checks have it.
    */
-  private set(key: string, text: string, language: Language, version: number | null): void {
-    this.byFile.set(key, { version, language });
-    if (this.index.put(key, text, language, version === null)) this.changed.fire();
+  private set(key: string, text: string, language: Language, version: number | null, languageId: string | null): void {
+    this.byFile.set(key, { version, language, languageId });
+    if (this.index.put(key, text, language, version === null, languageId)) this.changed.fire();
   }
 
   /** Forget a file, or every file under a folder that was deleted or renamed, and say which they were. */
@@ -263,7 +267,7 @@ export class SignalIndex implements vscode.Disposable {
     if (e.places?.prefix === this.prefix()) return e.places;
     const text = await textOf(uri);
     if (text === null) return null;
-    const places = placesIn(text, e.language, this.prefix(), vscode.Uri.parse(uri).path);
+    const places = placesIn(text, e.language, this.prefix(), vscode.Uri.parse(uri).path, e.languageId);
     // Kept only while the entry is the index's: an edit meanwhile has put a new one in its place.
     if (this.byFile.get(uri) === e) e.places = places;
     return places;
@@ -302,10 +306,10 @@ export async function textOf(uri: string): Promise<string | null> {
 }
 
 /** Where `text` defines and reads signals. */
-export function placesIn(text: string, language: Language, prefix: string, path?: string): Places {
+export function placesIn(text: string, language: Language, prefix: string, path?: string, languageId?: string | null): Places {
   const lineStarts = [0];
   for (let i = 0; i < text.length; i++) if (text[i] === "\n") lineStarts.push(i + 1);
   // Settings name no signal: they only say how the codec names the others.
-  const names = language === "settings" ? { declarations: [], reads: [] } : signalPlaces(text, language === "kotlin", prefix, path);
+  const names = language === "settings" ? { declarations: [], reads: [] } : signalPlaces(text, language === "kotlin", prefix, path, languageId ?? null);
   return { prefix, names, lineStarts };
 }
