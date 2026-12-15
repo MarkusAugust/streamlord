@@ -802,10 +802,12 @@ public final class io/github/markusaugust/streamlord/analysis/Requests {
 	public static final field REQUESTS_FILE Ljava/lang/String;
 	public final fun baseUrlSuggestion (Ljava/util/List;Lio/github/markusaugust/streamlord/analysis/RunningServer;)Ljava/lang/String;
 	public final fun compactSignals (Ljava/lang/String;)Ljava/lang/String;
+	public final fun connectionRefused (Ljava/lang/String;)Ljava/lang/String;
 	public final fun describeVariables (Ljava/util/List;)Ljava/lang/String;
 	public final fun emptyBodyHint (ILjava/lang/String;)Ljava/lang/String;
 	public final fun environment (Ljava/lang/String;Ljava/lang/String;Lio/github/markusaugust/streamlord/analysis/RunningServer;)Lio/github/markusaugust/streamlord/analysis/Requests$Environment;
 	public final fun getMETHODS ()Ljava/util/List;
+	public final fun hostNotFound (Ljava/lang/String;)Ljava/lang/String;
 	public final fun newRequestLabel (II)Ljava/lang/String;
 	public final fun parseHeaderLines (Ljava/lang/String;)Ljava/util/Map;
 	public final fun parseRequestsFile (Ljava/lang/String;Ljava/lang/String;)Lio/github/markusaugust/streamlord/analysis/RequestsFile;
@@ -827,6 +829,7 @@ public final class io/github/markusaugust/streamlord/analysis/Requests {
 	public static synthetic fun saveRequest$default (Lio/github/markusaugust/streamlord/analysis/Requests;Ljava/lang/String;Lio/github/markusaugust/streamlord/analysis/SavedRequest;Ljava/lang/String;ILjava/lang/Object;)Lio/github/markusaugust/streamlord/analysis/RequestsEdit;
 	public final fun signalsProblem (Ljava/lang/String;)Ljava/lang/String;
 	public final fun streamRequest (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lio/github/markusaugust/streamlord/analysis/Requests$StreamRequest;
+	public final fun suggestName (Lio/github/markusaugust/streamlord/analysis/SavedRequest;)Ljava/lang/String;
 	public final fun toCurl (Lio/github/markusaugust/streamlord/analysis/SavedRequest;)Ljava/lang/String;
 	public final fun unreachableHint (Ljava/lang/String;Ljava/util/List;Lio/github/markusaugust/streamlord/analysis/RunningServer;)Ljava/lang/String;
 	public static synthetic fun unreachableHint$default (Lio/github/markusaugust/streamlord/analysis/Requests;Ljava/lang/String;Ljava/util/List;Lio/github/markusaugust/streamlord/analysis/RunningServer;ILjava/lang/Object;)Ljava/lang/String;
