@@ -84,6 +84,24 @@ public interface MarkupVisitor {
     ): Unit = opaque(start, end)
 
     /**
+     * An element the browser's tree holds, by the tag it was made for, and the element of a tag it stands in, or -1
+     * for none, past those the tree builder makes up, as the `<tbody>` of a `<tr>` in a `<table>`. [copy] says which
+     * of a tag's elements it is: 0 for the tag's own, 1 and on for the copies the tree builder makes of a formatting
+     * element left open, `<b>` opened again after a `</p>`; [parentCopy] says the same of the parent. It follows the
+     * HTML standard's tree construction, where the walk's own stack of open elements does not: a `<div>` in a table
+     * stands before the table, a `<form>` in one holds nothing. A tag the tree builder drops is reported where it
+     * would have stood. The markup is read as Datastar reads a patch: as a page where it holds `</html>`, `</head>`
+     * or `</body>` outside an svg, and otherwise inside `<body><template>`. Reported, once the markup is walked, only
+     * when [walkMarkup] is asked for it.
+     */
+    public fun parent(
+        start: Int,
+        copy: Int,
+        parent: Int,
+        parentCopy: Int,
+    ): Unit = Unit
+
+    /**
      * Template code between a tag's attributes, which [walkMarkup] passes over with templates and which
      * may write attributes of its own, `<div <%= attrs %>>`. A template comment there is not reported.
      */
@@ -101,7 +119,8 @@ public interface MarkupVisitor {
  * `<%-- --%>`, `<#if>`, `<@macro/>`, `<div {{#if x}}hidden{{/if}}>`. With [comments], the openers of the
  * template comments the file's own engine removes, `@*` in Razor or `{{--` in Blade (Go's takes the forms
  * that trim the space beside it too), each that closes is passed over in text as `{# #}` is, over lines too: where the engine is not known, such an opener may be
- * other code, `${arg#*=}` or `{{--count}}`, and the markup after it is read.
+ * other code, `${arg#*=}` or `{{--count}}`, and the markup after it is read. With [parents], where the browser's tree
+ * puts each start tag's element is reported to [MarkupVisitor.parent] at the end.
  */
 @InternalStreamlordApi
 public fun walkMarkup(
@@ -109,8 +128,9 @@ public fun walkMarkup(
     visitor: MarkupVisitor,
     templates: Boolean = false,
     comments: Set<String> = emptySet(),
+    parents: Boolean = false,
 ) {
-    scanMarkupTracked(html, visitor, NS_HTML, templates, comments)
+    scanMarkupTracked(html, visitor, NS_HTML, templates, comments, parents)
 }
 
 /** [walkMarkup] of a patch the client parses inside an element of the [context] namespace, as it does an svg or mathml one. */
@@ -325,12 +345,13 @@ internal val EXITS_FOREIGN =
  * namespace is parsed inside an `<svg>`: no end tag closes it, and an exiting tag only steps out
  * into HTML until the element it opened is closed again.
  *
- * It is not a parser: it keeps only each open element's namespace and whether its content is HTML,
- * enough to know the context. An end tag closes the nearest open element of its name, unless a
- * special element stands nearer for one the tree builder has no rule of its own for. A formatting
- * element's closes everything opened inside it, where the adoption agency would keep some of it
- * open, so a later end tag for one of those finds nothing open and counts as closing the markup
- * around it.
+ * Its own stack is not the tree builder's: it keeps only each open element's namespace and whether its
+ * content is HTML, enough to know the context. Where the browser's tree puts each element is the
+ * [TreeBuilder]'s, run beside the walk when [parents] asks for it. An end tag closes the nearest open
+ * element of its name, unless a special element stands nearer for one the tree builder has no rule of
+ * its own for. A formatting element's closes everything opened inside it, where the adoption agency
+ * would keep some of it open, so a later end tag for one of those finds nothing open and counts as
+ * closing the markup around it.
  *
  * Of the tree builder's implied end tags it knows those by which a `<p>` closes the `<p>` before it,
  * a `<div>` closes an open `<p>` and an `<li>` the `<li>` before it, but not the table modes'. Inside
@@ -348,7 +369,9 @@ private fun scanMarkupTracked(
     context: Int,
     templates: Boolean = false,
     comments: Set<String> = emptySet(),
+    parents: Boolean = false,
 ): Boolean {
+    val tree = if (parents && context == NS_HTML) TreeBuilder(visitor::parent, TreeBuilder.readsAsPage(html)) else null
     val stackNs = ArrayList<Int>()
     val ends = if (templates) TemplateEnds(html, comments) else null
     val stackName = ArrayList<String>()
@@ -519,6 +542,7 @@ private fun scanMarkupTracked(
         var within = -1
         while (i < n) {
             val lt = if (templates) nextTagOrBrace(html, i) else html.indexOf('<', i)
+            if (tree != null && (if (lt < 0) n else lt) > i) text(tree, html, i, if (lt < 0) n else lt)
             if (lt < 0) break
             within = -1
             if (ends != null) {
@@ -576,6 +600,9 @@ private fun scanMarkupTracked(
                 (first == '/' && !html.getOrNull(lt + 2).isAsciiLetter() && html.getOrNull(lt + 2) != '>')
             ) {
                 val close = html.indexOf('>', lt + 2)
+                if (tree != null && first == '!' && html.regionMatchesAsciiIgnoreCase(lt + 2, "doctype")) {
+                    tree.doctype(html.substring(lt, if (close < 0) n else close + 1))
+                }
                 visitor.declaration(lt, if (close < 0) n else close + 1)
                 skipCode(lt, if (close < 0) n else close + 1)
                 if (close < 0) return false
@@ -588,6 +615,7 @@ private fun scanMarkupTracked(
                 val name = tagName(html, lt + 2)
                 visitor.endTag(name, lt, if (end < 0) n else end)
                 if (end < 0) return false
+                tree?.endTag(name)
                 // A `</p>` or `</br>` in foreign content closes the foreign elements, as an exiting tag does.
                 if (foreignNow && (name == "p" || name == "br")) exitForeign(lt)
                 val at = if (name == "br") -1 else endTagTarget(name)
@@ -600,16 +628,23 @@ private fun scanMarkupTracked(
                 continue
             }
             if (!first.isAsciiLetter()) {
+                // A `<` that opens no tag is text, and a `</>` is nothing.
+                if (html.startsWith("</>", lt)) {
+                    i = lt + 3
+                    continue
+                }
+                tree?.text(visible = true, spaces = false)
                 i = lt + 1
                 continue
             }
 
             val name = tagName(html, lt + 1)
-            val snoop = EncodingSnoop(html, visitor, name)
+            val snoop = EncodingSnoop(html, visitor, name, tree != null)
             val end = scanTag(html, lt + 1, snoop, ends)
             visitor.tag(lt, if (end < 0) n else end)
             if (end < 0) {
                 visitor.startTag(name, lt, n, selfClosing = false, rawText = false)
+                tree?.startTag(name, lt, false, snoop.attributes, false)
                 return false
             }
             // A `/` that ends an unquoted value is part of the value, not a self-closing mark.
@@ -630,6 +665,7 @@ private fun scanMarkupTracked(
                 (if (html5) RAW_TEXT.firstOrNull { it == name } else null)
                     ?.takeUnless { within >= 0 && ends?.closesBefore("</$it", i, within, ignoreCase = true) == false }
             visitor.startTag(name, lt, end, selfClosing, raw != null)
+            tree?.startTag(name, lt, selfClosing, snoop.attributes, raw != null)
 
             if (html5) {
                 if (name in IGNORED_IN_BODY) continue
@@ -673,9 +709,30 @@ private fun scanMarkupTracked(
     }
 
     val ended = walk()
+    tree?.finish()
     if (foreignCode > 0) visitor.code(foreignCodeStart, n)
     return ended && !stray && foreignCode == 0 &&
         stackName.indices.all { stackNs[it] == context && !stackHtmlContent[it] && stackName[it] !in CHANGES_MODE }
+}
+
+/** Tells [tree] of the text from [from] to [to]: whether it holds more than spaces, a NUL left out, and any space. */
+private fun text(
+    tree: TreeBuilder,
+    html: String,
+    from: Int,
+    to: Int,
+) {
+    var visible = false
+    var spaces = false
+    for (k in from until to) {
+        val c = html[k]
+        if (c.isHtmlSpace()) {
+            spaces = true
+        } else if (c != '\u0000') {
+            visible = true
+        }
+    }
+    tree.text(visible, spaces)
 }
 
 /**
@@ -934,7 +991,12 @@ private class EncodingSnoop(
     private val markup: String,
     private val delegate: MarkupVisitor,
     private val tagName: String,
+    collect: Boolean = false,
 ) : MarkupVisitor {
+    // Each attribute's name and value, the first of each name only, as the tokenizer drops a repeated one.
+    val attributes: MutableList<Pair<String, String>> = if (collect) ArrayList() else mutableListOf()
+    private val collect = collect
+    private val seen = HashSet<String>()
     var value: String? = null
     var fontExits = false
     var unquotedEnd = -1
@@ -952,6 +1014,13 @@ private class EncodingSnoop(
         }
         if (tagName == "font" && name.asciiLowercase() in FONT_EXITS) fontExits = true
         if (!quoted && valueStart >= 0) unquotedEnd = valueEnd
+        if (collect) {
+            val lower = name.asciiLowercase()
+            if (seen.add(lower)) {
+                attributes +=
+                    lower to (if (valueStart >= 0) markup.substring(valueStart, valueEnd) else "")
+            }
+        }
         delegate.attribute(tag, name, nameStart, valueStart, valueEnd, quoted)
     }
 

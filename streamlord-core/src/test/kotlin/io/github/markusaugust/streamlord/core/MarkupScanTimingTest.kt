@@ -50,6 +50,38 @@ class MarkupScanTimingTest {
 
     @OptIn(InternalStreamlordApi::class)
     @Test
+    fun `where the browser's tree puts each element is found in time that grows with the markup`() {
+        val shapes =
+            mapOf(
+                "<div> left open" to { n: Int -> "<div data-bind=\"q\">\n".repeat(n) },
+                "<li> in a <span> left open" to { n: Int -> "<span><li></li>\n".repeat(n) },
+                "<div> left open in a button in a p" to { n: Int -> "<p><button>" + "<div>\n".repeat(n) },
+                "<b> left open, then text" to { n: Int -> "<b>x".repeat(n) },
+                "<b> closed past a <div>" to { n: Int -> "<b><div>x</b>".repeat(n) },
+                "<a> in an <a>" to { n: Int -> "<a>x".repeat(n) },
+                "<i> left open, then </span>" to { n: Int -> "<span><div>" + "<i>".repeat(n) + "</span>".repeat(n) },
+                "tables left open" to { n: Int -> "<div><table><tr><td>x\n".repeat(n) },
+                "<div> in a table" to { n: Int -> "<table>" + "<div>x".repeat(n) },
+                "</table> after many <div>" to { n: Int -> "<div>".repeat(n) + "<table></table>".repeat(n) },
+                "<select> after many <div>" to { n: Int -> "<div>".repeat(n) + "<select></select>".repeat(n) },
+                "<td> after many <div>" to { n: Int -> "<table><tr><td>" + "<div>".repeat(n) + "<td>".repeat(n) },
+                "<dd> after many <div>" to { n: Int -> "<dl>" + "<div>".repeat(n) + "<dd>".repeat(n) },
+                "</p> after many <span>" to { n: Int -> "<p>" + "<span>".repeat(n) + "</p>".repeat(n) },
+                "</x> after many <span>" to { n: Int -> "<span>".repeat(n) + "</x>".repeat(n) },
+                "a formatting element closed past many <span>" to { n: Int -> "<b>" + "<span>".repeat(n) + "<div></b>" },
+                "</x> in an svg after many <g>" to { n: Int -> "<svg>" + "<g>".repeat(n) + "</x>".repeat(n) },
+                "formatting elements with attributes of their own" to { n: Int -> (0 until n).joinToString("") { "<b id=$it>" } },
+                "</i> after formatting elements with attributes of their own" to
+                    { n: Int -> (0 until n).joinToString("") { "<b id=$it>" } + "</i>".repeat(n) },
+                "one tag with many attributes" to { n: Int -> "<div " + (0 until n).joinToString(" ") { "a$it" } + ">" },
+            )
+        for ((name, markup) in shapes) {
+            assertGrowsLinearly(name, 1_000, markup) { walkMarkup(it, Discard, parents = true) }
+        }
+    }
+
+    @OptIn(InternalStreamlordApi::class)
+    @Test
     fun `end tags a special element blocks, over many elements left open, are walked in time that grows with the markup`() {
         assertGrowsLinearly("</span> blocked by a <div>", 1_000, { "<span><div>" + "<i>".repeat(it) + "</span>".repeat(it) }) {
             walkMarkup(it, Discard)

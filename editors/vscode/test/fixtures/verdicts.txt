@@ -13302,6 +13302,7 @@ expression-syntax 46-52 error: Datastar expression: Unterminated string constant
 expression-syntax 158-161 error: Datastar expression: Unterminated template
 expression-syntax 203-205 error: Datastar expression: Unterminated comment
 signal-name 666-668 warning: Datastar's client reads this key as the signal år, which no $name reaches: Datastar reads only ASCII letters, digits and _ after a $, so the browser looks for a JavaScript variable instead; only the bracket form $['år'] reads it.
+== real/html/ignore-placement.html
 == real/html/jackson.html
 == real/html/mistakes.html
 unknown-action 107-111 warning: Unknown action @GET. Did you mean @get?

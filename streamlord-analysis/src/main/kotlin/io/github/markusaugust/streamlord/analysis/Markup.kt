@@ -77,27 +77,6 @@ private fun clientMs(tag: String): Double? {
 /** [ms] as JavaScript writes a number of no more than fifteen digits: `5`, `1.5`. */
 private fun jsFormat(ms: Double): String = if (ms % 1 == 0.0) ms.toLong().toString() else ms.toString()
 
-/**
- * The elements whose end tag HTML lets the author leave out, each with the start tags that close
- * it. `<p>` is closed by another `<p>` only: the block elements that also close it in a browser
- * are left alone, so that `<p><div></div></p>` reads the way its author meant it.
- */
-private val OPTIONAL_END: Map<String, Set<String>> =
-    mapOf(
-        "li" to setOf("li"),
-        "p" to setOf("p"),
-        "dt" to setOf("dt", "dd"),
-        "dd" to setOf("dt", "dd"),
-        "option" to setOf("option", "optgroup"),
-        "optgroup" to setOf("optgroup"),
-        "td" to setOf("td", "th"),
-        "th" to setOf("td", "th"),
-        "tr" to setOf("tr"),
-        "thead" to setOf("tbody", "tfoot"),
-        "tbody" to setOf("tbody", "tfoot"),
-        "tfoot" to setOf("tbody"),
-    )
-
 /** Datastar reads `500ms`, `1s`, and a bare number as milliseconds. */
 private val DURATION = regex("""^\d+(ms|s)?$""")
 private val WHOLE_NUMBER = regex("""^\d+$""")
@@ -383,6 +362,30 @@ internal class Walked(
     val code: List<IntRange>,
     /** The template comments the walk passes over, `{# #}` or `@* *@`, which hold nothing of the page. */
     val templateComments: List<IntRange> = emptyList(),
+    /** Each tag's elements in the browser's tree, by where the tag starts: its own first, then its copies. */
+    val elements: Map<Int, List<Placed>> = emptyMap(),
+) {
+    /** The element the browser's tree puts each opening tag's own element in, by where the tag starts, or null at the top. */
+    val parents: Map<Int, Tag?>
+
+    init {
+        // Built here, not on first use: a walk is kept for the text last read and read from several threads.
+        val byStart = tokens.tags.filter { !it.closing }.associateBy { it.start }
+        parents =
+            byStart.keys.associateWith { start ->
+                elements[start]
+                    ?.firstOrNull()
+                    ?.parent
+                    ?.takeIf { it >= 0 }
+                    ?.let(byStart::get)
+            }
+    }
+}
+
+/** An element in the browser's tree: the tag of the element it stands in, or -1 for none, and which of that tag's elements. */
+internal class Placed(
+    val parent: Int,
+    val parentCopy: Int,
 )
 
 /**
@@ -428,6 +431,7 @@ private fun readTokens(
     val tags = ArrayList<Tag>()
     val code = ArrayList<IntRange>()
     val skipped = ArrayList<IntRange>()
+    val elements = HashMap<Int, ArrayList<Placed>>()
     walkMarkup(
         withTemplateTagNames(html),
         object : MarkupVisitor {
@@ -473,6 +477,17 @@ private fun readTokens(
                 code += start until end
             }
 
+            override fun parent(
+                start: Int,
+                copy: Int,
+                parent: Int,
+                parentCopy: Int,
+            ) {
+                val list = elements.getOrPut(start) { ArrayList() }
+                while (list.size <= copy) list += Placed(-1, 0)
+                list[copy] = Placed(parent, parentCopy)
+            }
+
             override fun declaration(
                 start: Int,
                 end: Int,
@@ -483,88 +498,69 @@ private fun readTokens(
         },
         templates,
         comments,
+        parents = true,
     )
-    return Walked(Tokens(tags), code, skipped)
-}
-
-/**
- * The open elements as [parents] reads them. A start tag closes the open elements whose end tag was
- * left out: `<li>` closes the `<li>` before it, `<tbody>` closes the cell, the row and the `<thead>`
- * above it. The search stops at the first element that needs its end tag. An end tag closes the
- * nearest open element of its name and all above it. Each element keeps where the run it ends starts,
- * and is listed under its name and under the start tags that close it, so no search goes through the
- * stack.
- */
-private class OpenElements {
-    private val open = ArrayList<Tag>()
-
-    // Where the run of elements without a required end tag that ends at each element starts.
-    private val runStart = ArrayList<Int>()
-
-    // For each name, where its open elements stand; for each start tag, where the elements it closes stand.
-    private val byName = HashMap<String, ArrayList<Int>>()
-    private val closedBy = HashMap<String, ArrayList<Int>>()
-
-    val top: Tag? get() = open.lastOrNull()
-
-    fun push(tag: Tag) {
-        val k = open.size
-        val closers = OPTIONAL_END[tag.name]
-        runStart += if (closers == null) k + 1 else runStart.lastOrNull()?.takeIf { it < k } ?: k
-        open += tag
-        byName.getOrPut(tag.name) { ArrayList() } += k
-        closers?.forEach { closedBy.getOrPut(it) { ArrayList() } += k }
-    }
-
-    private fun popTo(k: Int) {
-        while (open.size > k) {
-            val tag = open.removeAt(open.size - 1)
-            runStart.removeAt(runStart.size - 1)
-            byName.getValue(tag.name).let { it.removeAt(it.size - 1) }
-            OPTIONAL_END[tag.name]?.forEach { name -> closedBy.getValue(name).let { it.removeAt(it.size - 1) } }
-        }
-    }
-
-    /** Closes what a start tag of [name] implies: the lowest element it closes in the run on top, and all above it. */
-    fun closeImplied(name: String) {
-        val from = runStart.lastOrNull() ?: return
-        val at = closedBy[name] ?: return
-        var low = 0
-        var high = at.size
-        while (low < high) {
-            val mid = (low + high) ushr 1
-            if (at[mid] < from) low = mid + 1 else high = mid
-        }
-        if (low < at.size) popTo(at[low])
-    }
-
-    /** Closes the nearest open element of [name] and those above it. */
-    fun close(name: String) {
-        byName[name]?.lastOrNull()?.let { popTo(it) }
-    }
+    return Walked(Tokens(tags), code, skipped, elements)
 }
 
 /**
  * The start tags of [tags] whose attributes the client applies: not an element with
  * `data-ignore`, nor one inside it, nor one with `data-ignore__self` (shouldIgnore in engine.ts).
  * An element that carries the ignore attribute itself keeps that attribute alone, so that what is
- * wrong with it is still said. [parents] gives each tag's element, as `parents` reads it.
+ * wrong with it is still said. [elements] gives each tag's elements in the browser's tree, as core's walk reads
+ * them: its own, and the copies the tree builder makes of a formatting element left open, each of which carries the
+ * tag's attributes. A tag is applied where any of its elements stands outside every element with `data-ignore`.
  */
 internal fun appliedTags(
     tags: List<Tag>,
     prefix: String,
-    parents: Map<Int, Tag?> = parents(tags),
+    elements: Map<Int, List<Placed>>,
 ): List<Tag> {
     val ignore = prefix + "ignore"
     val self = ignore + "__self"
+    val ignoring =
+        tags
+            .filter { tag ->
+                !tag.closing && tag.attributes.any { it.name.asciiLowercase() == ignore }
+            }.mapTo(HashSet()) { it.start }
 
-    // Whether each element, by where it starts, has data-ignore or stands in one that has.
-    val ignored = HashMap<Int, Boolean>()
+    // Whether an element, by its tag's start and which of the tag's elements it is, has data-ignore or stands in one
+    // that has. The tree has no cycle, but a copy may stand in an element whose tag starts after its own: each answer
+    // is found by going up and kept for every element on the way.
+    val hidden = HashMap<Long, Boolean>()
+
+    fun hides(
+        start: Int,
+        copy: Int,
+    ): Boolean {
+        val path = ArrayList<Long>()
+        var s = start
+        var c = copy
+        var answer = false
+        while (s >= 0) {
+            val key = (s.toLong() shl 32) or c.toLong()
+            val known = hidden[key]
+            if (known != null) {
+                answer = known
+                break
+            }
+            path += key
+            if (s in ignoring) {
+                answer = true
+                break
+            }
+            val placed = elements[s]?.getOrNull(c) ?: break
+            s = placed.parent
+            c = placed.parentCopy
+        }
+        for (key in path) hidden[key] = answer
+        return answer
+    }
     return tags.mapNotNull { tag ->
         if (tag.closing) return@mapNotNull null
         val names = tag.attributes.map { it.name.asciiLowercase() }
-        val inIgnored = ignore in names || parents.getValue(tag.start)?.let { ignored.getValue(it.start) } == true
-        ignored[tag.start] = inIgnored
+        val inIgnored =
+            ignore in names || elements[tag.start].orEmpty().ifEmpty { listOf(Placed(-1, 0)) }.all { hides(it.parent, it.parentCopy) }
         when {
             !inIgnored && self !in names -> {
                 tag
@@ -620,22 +616,6 @@ private class FormsAround(
         for (t in path) found[t.start] = form
         return form
     }
-}
-
-/** The element each opening tag of [tags] stands in, by where the tag starts, or null for one at the top. */
-internal fun parents(tags: List<Tag>): Map<Int, Tag?> {
-    val open = OpenElements()
-    val out = HashMap<Int, Tag?>()
-    for (tag in tags) {
-        if (tag.closing) {
-            open.close(tag.name)
-            continue
-        }
-        open.closeImplied(tag.name)
-        out[tag.start] = open.top
-        if (!tag.selfClosing) open.push(tag)
-    }
-    return out
 }
 
 /**
@@ -1474,10 +1454,10 @@ public class MarkupValidator(
     /**
      * The checks that read the whole document [src] of [tags], of which the client applies [applied]: a
      * signal two indicators write, an indicator beside a form that may never end its request, and a
-     * `<meta>` policy Datastar cannot run under. [parents] gives each tag's element, as `parents` reads it. The fix that
-     * adds the nonce is offered where the text is [movable], as in [validateAttributes]. The indicator checks judge
-     * no element from the first `<form>` inside a form ([nestedForm]) on: the parser drops one of the two and ends
-     * the other where [parents] does not follow it.
+     * `<meta>` policy Datastar cannot run under. [parents] gives the element each tag's element stands in, as core's
+     * walk reads it. The fix that adds the nonce is offered where the text is [movable], as in [validateAttributes].
+     * The indicator checks judge no element from the first `<form>` inside a form ([nestedForm]) on: a page drops
+     * the inner one, a patch keeps both, and which the file is cannot always be told.
      */
     internal fun documentIssues(
         src: String,

@@ -1,0 +1,182 @@
+package io.github.markusaugust.streamlord.core
+
+import io.github.markusaugust.streamlord.core.domain.MarkupVisitor
+import io.github.markusaugust.streamlord.core.domain.walkMarkup
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/**
+ * Where the walk says the browser's tree puts each element (#411). Each tag is named by its `id`, and each answer is
+ * the one parse5 gives; treeBuilder.test.ts in the VS Code tests holds the analysis to parse5 over generated markup.
+ */
+@OptIn(InternalStreamlordApi::class)
+class TreeBuilderTest {
+    // Each tag with an id, by its id, to the id of the nearest element with one it stands in, or "-" for none; where
+    // its copies stand after a "+", and where what stands in a copy stands as the id and a "'".
+    private fun tree(html: String): Map<String, String> {
+        val ids = HashMap<Int, String>()
+        val placed = HashMap<Pair<Int, Int>, Pair<Int, Int>>()
+        var id: String? = null
+        walkMarkup(
+            html,
+            object : MarkupVisitor {
+                override fun attribute(
+                    tag: String,
+                    name: String,
+                    nameStart: Int,
+                    valueStart: Int,
+                    valueEnd: Int,
+                    quoted: Boolean,
+                ) {
+                    if (name == "id") id = html.substring(valueStart, valueEnd)
+                }
+
+                override fun startTag(
+                    name: String,
+                    start: Int,
+                    end: Int,
+                    selfClosing: Boolean,
+                    rawText: Boolean,
+                ) {
+                    id?.let { ids[start] = it }
+                    id = null
+                }
+
+                override fun parent(
+                    start: Int,
+                    copy: Int,
+                    parent: Int,
+                    parentCopy: Int,
+                ) {
+                    placed[start to copy] = parent to parentCopy
+                }
+            },
+            parents = true,
+        )
+
+        fun named(element: Pair<Int, Int>): String {
+            var at = element
+            while (at.first >= 0 && at.first !in ids) at = placed.getValue(at)
+            return if (at.first < 0) "-" else ids.getValue(at.first) + "'".repeat(at.second)
+        }
+        return ids.entries.sortedBy { it.key }.associate { (start, name) ->
+            name to
+                generateSequence(
+                    0,
+                ) { it + 1 }.takeWhile { (start to it) in placed }.joinToString("+") { named(placed.getValue(start to it)) }
+        }
+    }
+
+    @Test
+    fun `what a table cannot hold stands before it, and what a cell holds stands in the cell`() {
+        assertEquals(mapOf("t" to "-", "d" to "-"), tree("""<table id=t><div id=d></div></table>"""))
+        assertEquals(mapOf("s" to "-", "t" to "s", "d" to "s"), tree("""<section id=s><table id=t><tr><div id=d>"""))
+        assertEquals(mapOf("t" to "-", "c" to "t", "d" to "c"), tree("""<table id=t><tr><td id=c><div id=d>"""))
+        assertEquals(mapOf("t" to "-", "i" to "t"), tree("""<table id=t><input type=hidden id=i></table>"""))
+        assertEquals(mapOf("t" to "-", "i" to "-"), tree("""<table id=t><input type=" hidden" id=i></table>"""))
+    }
+
+    @Test
+    fun `a form in a table holds nothing, and a second form is none`() {
+        assertEquals(mapOf("t" to "-", "f" to "t", "d" to "-"), tree("""<table id=t><form id=f><div id=d>"""))
+        assertEquals(mapOf("a" to "-", "b" to "a", "d" to "a"), tree("""<!DOCTYPE html><form id=a><form id=b><div id=d></body>"""))
+    }
+
+    @Test
+    fun `an end tag of a form closes the form alone`() {
+        assertEquals(mapOf("f" to "-", "s" to "f", "d" to "s"), tree("""<!DOCTYPE html><form id=f><span id=s></form><div id=d></body>"""))
+    }
+
+    @Test
+    fun `a template bounds the form an end tag closes`() {
+        assertEquals(
+            mapOf("f" to "-", "t" to "f", "d" to "f"),
+            tree("""<!DOCTYPE html><form id=f><template id=t></form></template><div id=d></body>"""),
+        )
+    }
+
+    @Test
+    fun `a block closes the paragraph it stands in`() {
+        assertEquals(mapOf("p" to "-", "f" to "-", "d" to "-"), tree("""<p id=p>x<form id=f>y</form><div id=d>"""))
+    }
+
+    @Test
+    fun `a formatting element left open is opened again as a copy, and what follows stands in the copy`() {
+        assertEquals(mapOf("p" to "-", "b" to "p+-", "d" to "b'"), tree("""<p id=p><b id=b></p><span id=d>"""))
+        // A block opens no copy.
+        assertEquals(mapOf("p" to "-", "b" to "p", "d" to "-"), tree("""<p id=p><b id=b></p><div id=d>"""))
+    }
+
+    @Test
+    fun `a patch that opens with a row keeps it, one that opens with anything else drops it where it stands`() {
+        assertEquals(mapOf("r" to "-", "c" to "r"), tree("""<tr id=r><td id=c>"""))
+        assertEquals(mapOf("p" to "-", "r" to "-", "d" to "-"), tree("""<p id=p></p><tr id=r><div id=d>"""))
+    }
+
+    @Test
+    fun `a page's own elements hold the rest`() {
+        assertEquals(mapOf("h" to "-", "b" to "h", "d" to "b"), tree("""<html id=h><body id=b><div id=d></body>"""))
+        assertEquals(mapOf("h" to "-", "d" to "-"), tree("""<head id=h></head><div id=d>"""))
+    }
+
+    @Test
+    fun `markup is a page where it ends the page's own elements, outside an svg`() {
+        assertEquals(mapOf("h" to "-", "d" to "-"), tree("""<html id=h><div id=d>"""))
+        assertEquals(mapOf("h" to "-", "d" to "-"), tree("""<html id=h><svg><desc></body></desc></svg><div id=d>"""))
+        assertEquals(mapOf("h" to "-", "d" to "h"), tree("""<html id=h><div id=d></html>"""))
+    }
+
+    @Test
+    fun `a table in an svg leaves the svg`() {
+        assertEquals(mapOf("s" to "-", "t" to "-"), tree("""<svg id=s><table id=t>"""))
+    }
+
+    @Test
+    fun `an element the walk and the tree builder read differently as text holds nothing after its end tag`() {
+        // The walk takes the <svg> or <math> as closed, the tree builder does not: <style> is text to the one only.
+        assertEquals(
+            mapOf("b" to "-", "o" to "b", "s" to "o", "x" to "s", "y" to "s", "p" to "o"),
+            tree("""<b id=b><object id=o><svg id=s></b><style id=x></style><style id=y></style><p id=p>"""),
+        )
+        assertEquals(
+            mapOf("l" to "-", "m" to "l", "t" to "m", "x" to "t", "y" to "t", "d" to "m"),
+            tree("""<li id=l><marquee id=m><math id=t></li><textarea id=x></textarea><textarea id=y></textarea><div id=d>"""),
+        )
+        // The other way round: the tree builder reads the <script> as text, the walk does not.
+        assertEquals(
+            mapOf("h" to "-", "s" to "-", "m" to "s", "x" to "s", "r" to "s"),
+            tree("""<head id=h><select id=s><math id=m><script id=x></script><hr id=r></head>"""),
+        )
+    }
+
+    @Test
+    fun `an end tag of an svg element whose name has capitals closes nothing in HTML`() {
+        assertEquals(
+            mapOf("s" to "-", "f" to "s", "a" to "f", "b" to "a"),
+            tree("""<!DOCTYPE html><svg id=s><foreignObject id=f><span id=a></foreignObject><i id=b></body>"""),
+        )
+    }
+
+    @Test
+    fun `a page's doctype decides whether a table closes the paragraph, as the standard says`() {
+        val p = mapOf("p" to "-", "t" to "p")
+        val top = mapOf("p" to "-", "t" to "-")
+        assertEquals(top, tree("""<!DOCTYPE html><p id=p><table id=t></body>"""))
+        assertEquals(top, tree("""<!DOCTYPE html SYSTEM "about:legacy-compat"><p id=p><table id=t></body>"""))
+        assertEquals(
+            top,
+            tree(
+                """<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd"><p id=p><table id=t></body>""",
+            ),
+        )
+        assertEquals(p, tree("""<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN"><p id=p><table id=t></body>"""))
+        assertEquals(p, tree("""<!DOCTYPE><p id=p><table id=t></body>"""))
+        assertEquals(p, tree("""x<!DOCTYPE html><p id=p><table id=t></body>"""))
+        assertEquals(p, tree("""<p id=p><table id=t>"""))
+    }
+
+    @Test
+    fun `text before the page's own elements opens its body`() {
+        assertEquals(mapOf("e" to "-", "t" to "-"), tree("""x<html><head id=e><title id=t></title></html>"""))
+    }
+}
