@@ -23,7 +23,7 @@ declared in it is unknown to the rest of the project.
 `JsonParser`, `mergePatch` and the rest that CHANGELOG.md lists need
 `@OptIn(InternalStreamlordApi::class)`. `ServletIncomingRequest`, `WebFluxIncomingRequest`,
 `ServletSseSink`, `prepareForSse` and the constructor of `DatastarEvents` are internal: write
-`request.asIncomingRequest()` and `datastarEvents(wire)`.
+`request.asIncomingRequest()`, `exchange.asIncomingRequest()` on WebFlux, and `datastarEvents(wire)`.
 
 **The strict check is gone.** Remove `strict` from `streamlord { }`, `<strict>` from the Maven
 plugin, `--strict`, and `strict = true` from `checkProject` and `failures`. The check fails on what
@@ -38,8 +38,9 @@ a module wins over the BOM.
 
 **A few analysis signatures changed.** A `when` over `TemplateEngine` needs `BLADE`, `GO` and
 `ERB`. Rebuild code compiled against `ProjectIndex.put`, which takes the file's engine.
-`SseMessage.isComment` is `SseMessage.quiet`, the message as it was written. `Modules.known` takes
-two flags.
+`SseMessage.isComment` is gone: `SseMessage.quiet` is a message with no data and no event name as
+it was written, or null, so `m.isComment` becomes `m.quiet != null`, which also holds for the bare
+`id:` that `sendLatest` now sends. `Modules.known` takes two flags.
 
 ## 0.24.0
 

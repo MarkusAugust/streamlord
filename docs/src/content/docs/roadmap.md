@@ -112,12 +112,15 @@ The editors read the markup of templates and HTML files as the browser does, but
 
 - Inside a `<select>`, the browser drops tags such as `<title>` or `<style>` that the reading
   takes as the start of text. Only markup you write can do this, never a value.
-- A tag the browser drops, such as a `<td>` outside a table, still declares its signals.
+- A table part the browser drops, such as a `<td>`, `<tr>` or `<caption>` outside a table, still
+  declares its signals.
 
 Planned: the rest of the pass that measures the reading against a real HTML parser, so 1.0 has no
-known place where it is wrong.
+known place where it is wrong, apart from markup in raw text, such as `<textarea>` or `<script>`,
+which is read as markup on purpose.
 
-**Until then:** leave `<title>` and `<style>` out of a `<select>`, and keep table cells in a table.
+**Until then:** leave `<title>` and `<style>` out of a `<select>`, and keep rows, cells, captions
+and column groups inside a table.
 
 ## Starter templates
 
