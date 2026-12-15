@@ -50,6 +50,10 @@ the project, so declare it with the DSL or in a template.
   it undeclared. A comment over several lines that holds a `<!--` or a `<textarea>` no longer hides the
   checks after it. In a file of no known engine, plain HTML or PHP among them, the markup is read as
   before, since the same opener may be other code there.
+- Completion, hover and parameter help give nothing in a comment of a Razor, Blade, Go template, ERB, EJS or
+  Velocity file's own, `@* <div data-text="$co"></div> *@`, as the checks skip it (#517). Hover gives nothing
+  in any template comment the checks skip, and keeps its answer in a template's own tags. Unknown signals,
+  find usages and rename name an open file's engine as its checks do, by the language set for it first.
 - `Int?` written into a Datastar expression gets no message (#497).
 - kotlinx.html's `attributes["data-signals"] = "{...}"` declares its keys as signals (#495).
 - `attributes["data-bind"] = "query"`, `attributes.put(...)` and a helper of your own,

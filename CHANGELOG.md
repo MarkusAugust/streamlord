@@ -10,6 +10,8 @@ All notable changes to Streamlord are recorded here. The format follows
 
 - `TemplateEngine` gains `BLADE`, `GO` and `ERB` (#515): a `when` over it that names every entry needs
   the new ones.
+- `ProjectIndex.put` takes the file's `engine` (#517), by default the one its path names: a call compiles as
+  before, but code built against the old signature is built again.
 - Kotlin 2.3 or newer, up from 2.2: the modules are built to Kotlin 2.3, what Spring Boot 4.1
   manages, since Kotlin 2.5 deprecates building to 2.2. A Kotlin 2.2 compiler still reads them, but
   2.2 is no longer tested, and a later release may call what its standard library lacks; an older
@@ -196,6 +198,14 @@ All notable changes to Streamlord are recorded here. The format follows
   editor's language for it. In a file of no known engine, plain HTML or PHP among them, the same opener
   may be other code, `${arg#*=}` or `{{--count}}`, and the markup after it is read as before.
   `tokenize` gains an overload that takes the engine.
+- Completion, hover and parameter help give nothing in a comment of the file's engine's own, `@* *@` in Razor
+  or `{{-- --}}` in Blade, as the checks skip it, in both editors (#517); hover gives nothing in any
+  template comment the checks skip, `{# #}` among them, and keeps its answer in a template's own tags,
+  `<@macro onclick="@get('/x')"/>`. The project index names a file's engine as the open file's checks do:
+  by the editor's language for it, and otherwise by its name: in IntelliJ by the file type, as the checks
+  name it, for every file; in VS Code by an open document's language id, read again when the language is
+  changed, for unknown signals, find usages and rename alike. `ProjectIndex.put` takes the engine, and
+  `landingAsParsed` the comments.
 - A number or a boolean that may be null, `Int?`, written into a Datastar expression is let be, as one
   that cannot be null is: it writes its digits or `null` (#497).
 - `attributes["data-signals"] = "{shopCount: 1}"`, kotlinx.html's object form, declares its keys as signals,
