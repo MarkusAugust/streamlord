@@ -21,6 +21,7 @@ of the work, and nothing has a date.
 | 6 | [Replay in the Stream Inspector](#replay-in-the-stream-inspector) | watch the stream arrive live |
 | 7 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the two habits in that section |
 | 8 | [Starter templates](#starter-templates) | copy the `demo` module |
+| 9 | [Stricter checks of Streamlord's own code](#stricter-checks-of-streamlords-own-code) | nothing |
 
 ## Findings as JSON and the rules, for coding agents
 
@@ -129,6 +130,15 @@ a search that answers over the wire. It waits because a template that falls behi
 wrong API.
 
 **Until then:** copy the `demo` module in this repository. It is a real application.
+
+## Stricter checks of Streamlord's own code
+
+Streamlord's build already fails on any compiler warning, and reads the nullability annotations of
+the Java libraries it calls as strictly as Kotlin's own types. Planned: Detekt in the build, with
+only the rules that stop a crash before it ships, a `!!` or a cast that can fail. It waits for a
+stable Detekt 2.0, the first version built for Kotlin 2.5.
+
+**Until then:** nothing. It changes Streamlord's code, not yours.
 
 ## Considered, not prioritised
 
