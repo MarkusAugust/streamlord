@@ -10,7 +10,7 @@ All notable changes to Streamlord are recorded here. The format follows
 
 - The Stream Inspector offers a saved request the same name in both editors, from one rule in
   `streamlord-analysis`: `GET /` for a URL with no path, where IntelliJ offered `GET ` with nothing
-  after it, and `GET /orders/{{id}}` for a variable in the path, where VS Code offered
+  after it, and `GET /orders/{{id}}` for a variable in the path, where both offered
   `GET /orders/http://x`.
 
 ## [0.26.0] - 2026-12-15

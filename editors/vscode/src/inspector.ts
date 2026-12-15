@@ -6,9 +6,10 @@ import {
   emptyBodyHint,
   inspectorFiles,
   newRequestLabel,
-  suggestName,
   parseHeaderLines,
   resolveRequest,
+  saysUnreachable,
+  suggestName,
   toCurl,
   unreachableHint,
   variableCompletions,
@@ -249,7 +250,7 @@ export class Inspector {
         },
         onError: (message) => {
           if (!current()) return;
-          const unreachable = /^(Connection refused|Host not found)/.test(message);
+          const unreachable = saysUnreachable(message);
           const server = this.running.current();
           const hint = unreachable ? (unreachableHint(raw.url, vars, server?.url, server?.name) ?? null) : null;
           const elsewhere = unreachable ? (baseUrlSuggestion(vars, server?.url, server?.name) ?? null) : null;

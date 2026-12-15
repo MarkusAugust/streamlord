@@ -902,7 +902,7 @@ class InspectorPanel(
                     override fun onError(message: String) =
                         later {
                             if (!current()) return@later
-                            val unreachable = message.startsWith("Connection refused") || message.startsWith("Host not found")
+                            val unreachable = Requests.saysUnreachable(message)
                             val server = running.current()
                             val hint = if (unreachable) Requests.unreachableHint(raw.url, vars, server) else null
                             val elsewhere = if (unreachable) Requests.baseUrlSuggestion(vars, server) else null

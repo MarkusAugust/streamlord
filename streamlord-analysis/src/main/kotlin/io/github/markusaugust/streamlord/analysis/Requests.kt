@@ -427,27 +427,42 @@ public object Requests {
     }
 
     /**
-     * The name a request is offered when it is saved: its method and the path the server is asked
-     * for. A variable that opens the URL, such as `{{baseUrl}}`, stands for its start; one inside
-     * the path stays as written. An empty path is `/`, as every client sends it.
+     * The name a request is offered when it is saved: its method and the path written in its URL.
+     * The scheme and host are left out, and so is a variable that opens the URL, such as
+     * `{{baseUrl}}`, with what follows it up to the path; a variable inside the path stays as
+     * written. A URL with a host and no path is named `/`, as every client sends it, and one with
+     * neither by its method alone.
      */
     public fun suggestName(r: SavedRequest): String {
         val url = r.url.trim()
-        val afterStart =
-            LEADING_VARIABLE.find(url)?.let { url.substring(it.value.length) }
-                ?: ABSOLUTE.find(url)?.let { m ->
-                    val rest = url.substring(m.value.length)
-                    rest.substring(rest.indexOfAny(charArrayOf('/', '?', '#')).let { if (it < 0) rest.length else it })
-                }
-        val path = (afterStart ?: url).substringBefore('#').substringBefore('?')
-        return "${r.method} ${if (afterStart != null && path.isEmpty()) "/" else path}"
+        val start = ABSOLUTE.find(url)?.value?.length ?: LEADING_VARIABLE.find(url)?.value?.length
+        val path =
+            if (start == null) {
+                url
+            } else {
+                // A variable may stand for the scheme alone, so its `://` is part of the start.
+                val rest = url.substring(start).removePrefix("://")
+                val end = rest.indexOfAny(charArrayOf('/', '?', '#'))
+                if (end < 0) "" else rest.substring(end)
+            }.substringBefore('#').substringBefore('?')
+        return when {
+            path.isNotEmpty() -> "${r.method} $path"
+            start != null -> "${r.method} /"
+            else -> r.method
+        }
     }
 
+    private const val REFUSED = "Connection refused at "
+    private const val NOT_FOUND = "Host not found: "
+
     /** What the inspector says when nothing listens at [where], a host and its port. */
-    public fun connectionRefused(where: String): String = "Connection refused at $where. Is the server running?"
+    public fun connectionRefused(where: String): String = "$REFUSED$where. Is the server running?"
 
     /** What the inspector says when [host] has no address. */
-    public fun hostNotFound(host: String): String = "Host not found: $host."
+    public fun hostNotFound(host: String): String = "$NOT_FOUND$host."
+
+    /** Whether [message] is one of the two that say the server cannot be reached, so the inspector can say where it might be. */
+    public fun saysUnreachable(message: String): Boolean = message.startsWith(REFUSED) || message.startsWith(NOT_FOUND)
 
     /** The variables with a field of their own, in the order the inspector lists them. Every other name is a param. */
     internal val ENV_KEYS: List<String> = listOf("baseUrl", "signals", "headers")

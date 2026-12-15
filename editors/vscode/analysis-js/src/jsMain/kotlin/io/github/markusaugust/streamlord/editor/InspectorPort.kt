@@ -311,6 +311,10 @@ fun connectionRefused(where: String): String = Requests.connectionRefused(where)
 @JsExport
 fun hostNotFound(host: String): String = Requests.hostNotFound(host)
 
+/** Whether [message] is one of the two that say the server cannot be reached. */
+@JsExport
+fun saysUnreachable(message: String): Boolean = Requests.saysUnreachable(message)
+
 /** The signals as they go out: the JSON without the white space around it. */
 @JsExport
 fun compactSignals(signals: String): String = Requests.compactSignals(signals)

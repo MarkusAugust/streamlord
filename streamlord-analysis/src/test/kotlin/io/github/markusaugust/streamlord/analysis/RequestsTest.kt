@@ -25,6 +25,12 @@ class RequestsTest {
         assertTrue(cases.isNotEmpty())
     }
 
+    @Test
+    fun `the messages for a server that cannot be reached are the ones read as such`() {
+        assertTrue(Requests.saysUnreachable(Requests.connectionRefused("127.0.0.1:1")))
+        assertTrue(Requests.saysUnreachable(Requests.hostNotFound("no.such.host")))
+    }
+
     private fun request(r: JsonObject?) =
         SavedRequest(
             r?.string("name") ?: "counter",
@@ -138,6 +144,7 @@ class RequestsTest {
             "suggestName" to { c -> Requests.suggestName(request(c.obj("request"))) },
             "connectionRefused" to { c -> Requests.connectionRefused(c.string("where")!!) },
             "hostNotFound" to { c -> Requests.hostNotFound(c.string("host")!!) },
+            "saysUnreachable" to { c -> Requests.saysUnreachable(c.string("message")!!) },
             "parseEnv" to { c ->
                 // As the variables a request may name: the file's own, each by its key.
                 val env = Requests.environment(c.string("text")!!, "http://default", null)
