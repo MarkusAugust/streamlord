@@ -35,7 +35,7 @@ kotlin {
         languageVersion.set(floor)
         apiVersion.set(floor)
         allWarningsAsErrors.set(true)
-        freeCompilerArgs.add("-Xjdk-release=17")
+        freeCompilerArgs.addAll("-Xjdk-release=17", "-Xjsr305=strict")
     }
 }
 
