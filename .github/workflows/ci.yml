@@ -262,10 +262,16 @@ jobs:
         with:
           persist-credentials: false
 
-      # GraalVM rather than Temurin: this job compiles the service to a native image.
+      # GraalVM rather than Temurin: this job compiles the service to a native image, and the
+      # JDK it is built on is the JDK it runs. CE for JDK 21 ended at 21.0.2, so 25.
+      #
+      # `version` and not only `java-version`: CE's JDK 25 updates are tagged graal-25.x, and
+      # java-version alone looks for jdk-25.x tags, which stop at 25.0.2. "25" takes the
+      # newest graal-25 release.
       - uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1.6.11
         with:
-          java-version: "21"
+          version: "25"
+          java-version: "25"
           distribution: graalvm-community
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -277,7 +283,8 @@ jobs:
       # the Gradle cache lives in this runner, and a failure belongs in a log somebody
       # reads rather than in a docker build nobody can cache.
       - name: Compile the native image
-        run: ./gradlew :demo:nativeCompile --no-daemon
+        # The modules compile on the build's toolchain, 21, which JAVA_HOME no longer is.
+        run: ./gradlew :demo:nativeCompile --no-daemon -Porg.gradle.java.installations.paths="$JAVA_HOME_21_X64"
 
       # GHCR takes only lowercase, and the account is MarkusAugust. Computed rather than
       # written out, so a renamed account or a fork still pushes to the right place.

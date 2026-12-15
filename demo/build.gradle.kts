@@ -131,15 +131,13 @@ graalvmNative {
              * such a base the container exits at startup with "libz.so.1: cannot open shared
              * object file", which no build step sees.
              *
-             * The flag name is version-specific. GraalVM for JDK 21, which CI installs and which
-             * the plugin here is pinned for, calls it -H:+StaticExecutableWithDynamicLibC;
-             * graalvm.org/latest names --static-nolibc, which JDK 21 rejects by name. Read the
-             * guide for the version in the toolchain, not the one at /latest.
+             * The flag name is version-specific: GraalVM 25, which CI installs, takes
+             * --static-nolibc, and GraalVM for JDK 21 knows only -H:+StaticExecutableWithDynamicLibC.
              *
              * Linux only: native-image rejects it on macOS.
              */
             if (System.getProperty("os.name").startsWith("Linux")) {
-                buildArgs.add("-H:+StaticExecutableWithDynamicLibC")
+                buildArgs.add("--static-nolibc")
             }
         }
     }
@@ -353,7 +351,7 @@ val checkDocBuildArgs =
         group = "verification"
         page.set(rootProject.layout.projectDirectory.file("docs/src/content/docs/native-image.md"))
         resolved.set(graalvmNative.binaries.named("main").flatMap { it.buildArgs })
-        documentedElsewhere.set(setOf("-H:+StaticExecutableWithDynamicLibC"))
+        documentedElsewhere.set(setOf("--static-nolibc"))
     }
 
 tasks.named("check") { dependsOn(checkDocBuildArgs) }
