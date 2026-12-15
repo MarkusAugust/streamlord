@@ -6,14 +6,15 @@ description: "Streamlord in a GraalVM native image: the build file, the serializ
 > *I carry what I need and leave the rest at the gate.*
 
 Streamlord's core uses no reflection, so it goes into a GraalVM native image unchanged. Four things
-need attention.
+need attention. The build file below is for GraalVM 25; on GraalVM for JDK 21, use the plugin's
+0.11.5.
 
 ## 1. The build file
 
 ```kotlin buildargs=demo sample=none
 // build.gradle.kts
 plugins {
-    id("org.graalvm.buildtools.native") version "0.11.5"
+    id("org.graalvm.buildtools.native") version "1.1.20"
     application
 }
 

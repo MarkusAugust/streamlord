@@ -265,13 +265,13 @@ jobs:
       # GraalVM rather than Temurin: this job compiles the service to a native image, and the
       # JDK it is built on is the JDK it runs. CE for JDK 21 ended at 21.0.2, so 25.
       #
-      # `version` and not only `java-version`: CE's JDK 25 updates are tagged graal-25.x, and
-      # java-version alone looks for jdk-25.x tags, which stop at 25.0.2. "25" takes the
-      # newest graal-25 release.
+      # `version` and not `java-version`: CE's JDK 25 updates are tagged graal-25.x, and
+      # java-version looks for jdk-25.x tags, which stop at 25.0.2. "25i-latest" asks Oracle's
+      # download service for the newest of them; a bare "25" makes this version of the action
+      # compare a four-part tag as semver and fail.
       - uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1.6.11
         with:
-          version: "25"
-          java-version: "25"
+          version: "25i-latest"
           distribution: graalvm-community
           github-token: ${{ secrets.GITHUB_TOKEN }}
 

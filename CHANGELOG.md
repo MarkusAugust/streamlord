@@ -281,6 +281,8 @@ All notable changes to Streamlord are recorded here. The format follows
 
 - Production: what a request timer and a trace record of an open stream, measured, and how to
   leave a stream out of them on Ktor, Spring WebMVC and WebFlux.
+- [Native image](https://streamlord.sobernetics.no/native-image/) uses the native build tools plugin
+  1.1.20, which needs GraalVM 25; on GraalVM for JDK 21, stay on 0.11.5.
 
 ### Security
 
@@ -289,9 +291,9 @@ All notable changes to Streamlord are recorded here. The format follows
   CVE-2026-59949 and CVE-2026-106449 to CVE-2026-106453. The Analysis API brought in older
   releases. lz4-java now comes from `at.yawk.lz4`, where the project moved. The check runs in a
   process of its own in the build, never on an application's class path.
-- streamlord-live, the service behind the documentation site, is compiled with GraalVM CE 25.0.5.1
-  instead of 21.0.2. A native image carries the JDK it was built with, and CE for JDK 21 has had no
-  update since January 2024.
+- streamlord-live, the service behind the documentation site, is compiled with GraalVM CE 25.6.5.1
+  (JDK 25.0.5.1) instead of 21.0.2. A native image carries the JDK it was built with, and CE for
+  JDK 21 has had no update since January 2024.
 
 ## [0.25.0] - 2026-12-07
 

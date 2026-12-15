@@ -86,7 +86,7 @@ graalvmNative {
              * GraalVM for JDK 22 and newer allow an object in the image heap only when its class
              * is named for build-time initialization (the strict image heap, GR-48612 in GraalVM's
              * changelog), where 21 let the classes it reached ride along. The lines below that
-             * say what 25 asked for are why. The list builds on 21 and on 25.
+             * say what 25 asked for are why.
              *
              * checkDocBuildArgs, below, holds the native-image page to this list.
              */
@@ -134,7 +134,7 @@ graalvmNative {
              * The flag name is version-specific: GraalVM 25, which CI installs, takes
              * --static-nolibc, and GraalVM for JDK 21 knows only -H:+StaticExecutableWithDynamicLibC.
              *
-             * Linux only: native-image rejects it on macOS.
+             * Linux only: on macOS, 25 accepts it and still links zlib dynamically.
              */
             if (System.getProperty("os.name").startsWith("Linux")) {
                 buildArgs.add("--static-nolibc")
