@@ -9,7 +9,7 @@ description: "Add the adapter for your framework to your build and the Datastar 
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 dependencies {
-    implementation(platform("io.github.markusaugust.streamlord:streamlord-bom:0.25.0"))
+    implementation(platform("io.github.markusaugust.streamlord:streamlord-bom:0.26.0"))
     implementation("io.github.markusaugust.streamlord:streamlord-ktor")
     implementation("io.github.markusaugust.streamlord:streamlord-html")
 }
@@ -21,7 +21,7 @@ dependencies {
     <dependency>
       <groupId>io.github.markusaugust.streamlord</groupId>
       <artifactId>streamlord-bom</artifactId>
-      <version>0.25.0</version>
+      <version>0.26.0</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
@@ -46,7 +46,7 @@ Ktor itself is not included: your build has `ktor-server-core` and an engine, su
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 dependencies {
-    implementation(platform("io.github.markusaugust.streamlord:streamlord-bom:0.25.0"))
+    implementation(platform("io.github.markusaugust.streamlord:streamlord-bom:0.26.0"))
     implementation("io.github.markusaugust.streamlord:streamlord-spring")
     implementation("io.github.markusaugust.streamlord:streamlord-html")
 }
@@ -58,7 +58,7 @@ dependencies {
     <dependency>
       <groupId>io.github.markusaugust.streamlord</groupId>
       <artifactId>streamlord-bom</artifactId>
-      <version>0.25.0</version>
+      <version>0.26.0</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
@@ -110,7 +110,7 @@ Datastar expression or an unescaped value as you type. See [Install the plugin](
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 plugins {
-    id("io.github.markusaugust.streamlord") version "0.25.0"
+    id("io.github.markusaugust.streamlord") version "0.26.0"
 }
 ```
 
@@ -118,7 +118,7 @@ plugins {
 <plugin>
   <groupId>io.github.markusaugust.streamlord</groupId>
   <artifactId>streamlord-check</artifactId>
-  <version>0.25.0</version>
+  <version>0.26.0</version>
   <executions>
     <execution>
       <goals><goal>check</goal></goals>

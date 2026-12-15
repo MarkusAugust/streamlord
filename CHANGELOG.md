@@ -6,6 +6,8 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-15
+
 This release reads only the markup you write with the kotlinx.html DSL and in templates, and reads
 it as the browser does in more places. Read Breaking changes: HTML in a Kotlin string is no longer
 checked and `interpolate` is gone, Kotlin 2.3 is the oldest supported, and what only Streamlord's

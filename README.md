@@ -176,7 +176,7 @@ kotlinx.html DSL, at the release `streamlord-bom` names. For Ktor:
 
 ```kotlin sample=none
 dependencies {
-    implementation(platform("io.github.markusaugust.streamlord:streamlord-bom:0.25.0"))
+    implementation(platform("io.github.markusaugust.streamlord:streamlord-bom:0.26.0"))
     implementation("io.github.markusaugust.streamlord:streamlord-ktor")
     implementation("io.github.markusaugust.streamlord:streamlord-html")
 }
@@ -186,7 +186,7 @@ For Spring Boot 4:
 
 ```kotlin sample=none
 dependencies {
-    implementation(platform("io.github.markusaugust.streamlord:streamlord-bom:0.25.0"))
+    implementation(platform("io.github.markusaugust.streamlord:streamlord-bom:0.26.0"))
     implementation("io.github.markusaugust.streamlord:streamlord-spring")
     implementation("io.github.markusaugust.streamlord:streamlord-html")
 }
