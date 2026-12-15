@@ -8,6 +8,8 @@ import {
   newRequestLabel,
   parseHeaderLines,
   resolveRequest,
+  saysUnreachable,
+  suggestName,
   toCurl,
   unreachableHint,
   variableCompletions,
@@ -248,7 +250,7 @@ export class Inspector {
         },
         onError: (message) => {
           if (!current()) return;
-          const unreachable = /^(Connection refused|Host not found)/.test(message);
+          const unreachable = saysUnreachable(message);
           const server = this.running.current();
           const hint = unreachable ? (unreachableHint(raw.url, vars, server?.url, server?.name) ?? null) : null;
           const elsewhere = unreachable ? (baseUrlSuggestion(vars, server?.url, server?.name) ?? null) : null;
@@ -282,14 +284,6 @@ type Message =
   | { type: "defineVariables"; names: string[] }
   | { type: "useBaseUrl"; url: string }
   | { type: "complete"; seq: number; field: "url" | "signals" | "headers"; text: string; caret: number };
-
-function suggestName(r: SavedRequest): string {
-  try {
-    return `${r.method} ${new URL(r.url.replace(/\{\{[^}]+\}\}/g, "http://x")).pathname}`;
-  } catch {
-    return `${r.method} ${r.url}`;
-  }
-}
 
 function html(cspSource: string): string {
   return /* html */ `<!DOCTYPE html>

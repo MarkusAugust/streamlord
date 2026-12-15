@@ -773,7 +773,7 @@ class InspectorPanel(
                 "Name for this request",
                 "Save Request",
                 null,
-                current.name.ifEmpty { suggestName(current) },
+                current.name.ifEmpty { Requests.suggestName(current) },
                 null,
             )
                 ?: return
@@ -902,7 +902,7 @@ class InspectorPanel(
                     override fun onError(message: String) =
                         later {
                             if (!current()) return@later
-                            val unreachable = message.startsWith("Connection refused") || message.startsWith("Host not found")
+                            val unreachable = Requests.saysUnreachable(message)
                             val server = running.current()
                             val hint = if (unreachable) Requests.unreachableHint(raw.url, vars, server) else null
                             val elsewhere = if (unreachable) Requests.baseUrlSuggestion(vars, server) else null
@@ -1220,10 +1220,5 @@ class InspectorPanel(
         private val TIME = DateTimeFormatter.ofPattern("HH:mm:ss.SSS")
 
         fun time(at: Long): String = TIME.format(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()))
-
-        fun suggestName(r: SavedRequest): String =
-            runCatching {
-                "${r.method} ${java.net.URI(r.url.replace(Regex("""\{\{[^}]+\}\}"""), "http://x")).path}"
-            }.getOrDefault("${r.method} ${r.url}")
     }
 }

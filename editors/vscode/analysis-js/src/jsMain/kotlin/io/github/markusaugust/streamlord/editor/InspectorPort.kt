@@ -299,6 +299,22 @@ interface ResponseReading {
 @JsExport
 fun toCurl(request: SavedRequest): String = Requests.toCurl(analysed(request))
 
+/** The name a request is offered when it is saved: its method and the path the server is asked for. */
+@JsExport
+fun suggestName(request: SavedRequest): String = Requests.suggestName(analysed(request))
+
+/** What the inspector says when nothing listens at [where], a host and its port. */
+@JsExport
+fun connectionRefused(where: String): String = Requests.connectionRefused(where)
+
+/** What the inspector says when [host] has no address. */
+@JsExport
+fun hostNotFound(host: String): String = Requests.hostNotFound(host)
+
+/** Whether [message] is one of the two that say the server cannot be reached. */
+@JsExport
+fun saysUnreachable(message: String): Boolean = Requests.saysUnreachable(message)
+
 /** The signals as they go out: the JSON without the white space around it. */
 @JsExport
 fun compactSignals(signals: String): String = Requests.compactSignals(signals)

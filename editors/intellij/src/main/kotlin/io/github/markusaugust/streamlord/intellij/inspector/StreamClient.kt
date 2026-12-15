@@ -263,11 +263,11 @@ class StreamClient(
             while (cause != null) {
                 when (cause) {
                     is ConnectException -> {
-                        return "Connection refused at $host. Is the server running?"
+                        return Requests.connectionRefused(host)
                     }
 
                     is UnknownHostException, is UnresolvedAddressException -> {
-                        return "Host not found: ${runCatching { URI(url).host }.getOrNull() ?: url}."
+                        return Requests.hostNotFound(runCatching { URI(url).host }.getOrNull() ?: url)
                     }
 
                     else -> {}
