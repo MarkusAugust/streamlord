@@ -2,7 +2,7 @@
 
 All notable changes to the Streamlord extension are recorded here.
 
-## Unreleased
+## 0.21.0
 
 **HTML in Kotlin strings is no longer read**
 
