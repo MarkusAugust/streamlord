@@ -112,13 +112,12 @@ The editors read the markup of templates and HTML files as the browser does, but
 
 - Inside a `<select>`, the browser drops tags such as `<title>` or `<style>` that the reading
   takes as the start of text. Only markup you write can do this, never a value.
-- Some of the browser's rules for elements that close others are not followed. Which ones has not
-  been measured.
+- A tag the browser drops, such as a `<td>` outside a table, still declares its signals.
 
-Planned: one pass before 1.0 that measures the reading against a real HTML parser, so 1.0 has no
+Planned: the rest of the pass that measures the reading against a real HTML parser, so 1.0 has no
 known place where it is wrong.
 
-**Until then:** leave `<title>` and `<style>` out of a `<select>`, and close every element you open.
+**Until then:** leave `<title>` and `<style>` out of a `<select>`, and keep table cells in a table.
 
 ## Starter templates
 

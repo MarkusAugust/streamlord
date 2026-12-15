@@ -6,6 +6,21 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ## [Unreleased]
 
+This release reads only the markup you write with the kotlinx.html DSL and in templates, and reads
+it as the browser does in more places. Read Breaking changes: HTML in a Kotlin string is no longer
+checked and `interpolate` is gone, Kotlin 2.3 is the oldest supported, and what only Streamlord's
+own modules call needs an opt-in or is internal.
+
+- New: `streamlord-bom`, which holds the modules at one release; a template engine's own comments,
+  in Razor, Blade, Go, ERB, EJS and Velocity, hold no markup; and `data-ignore` hides what the
+  browser puts in its element.
+- Faster: files that made the markup reading slow down with the square of their size, such as
+  8,000 lines with a `@get(` that never closes, are checked in about 0.1 s.
+- Fixed in the SDK: `sendLatest`'s resume id, signals sent back with any codec, `HEAD` on WebMVC,
+  `NaN` in the Jackson codecs, and the test helpers' comparisons.
+- The check in a build no longer fails on Kotlin the build does not compile, or on a package named
+  `build`.
+
 ### Breaking changes
 
 - `TemplateEngine` gains `BLADE`, `GO` and `ERB` (#515): a `when` over it that names every entry needs
@@ -23,9 +38,10 @@ All notable changes to Streamlord are recorded here. The format follows
     `ExpressionGuard`, `SseDecoder`, `SseReader`, `SseFrame`, `SseEncoder.frame`,
     `DatastarProtocol.acceptsGzip`, `JsonParser`, `mergePatch`, `mergePatchAsClient`,
     `SignalPatchException`, `CspNonce.checked` and `problem`, `JsonWriter.writeExpression`,
-    `ElementsGuard.attributes`, `expressionAttributes` and `evaluatedAttributes`, and
-    `ExecuteScript.scriptTag`; in streamlord-html `Casing`, `JsLiteral.string` and `write`,
-    `SignalFilter.toJs` and `regexLiteral`. The published API reference marks each one;
+    `ElementsGuard.attributes`, `expressionAttributes` and `evaluatedAttributes`,
+    `ExecuteScript.scriptTag`, and `ClientCasing.KeyChoice`, as `ClientCasing` already was; in
+    streamlord-html `Casing`, `JsLiteral.string` and `write`, `SignalFilter.toJs` and
+    `regexLiteral`. The published API reference marks each one;
   - `internal`: in core `SseEncoder.fingerprint`, `IncomingRequest.carriesSignalsInQuery`,
     `DatastarProtocol.BODYLESS_METHODS` and `ExecuteScript.toPatchElements`; in streamlord-html
     `FetchOptions.toJs`; in streamlord-spring `ServletSseSink`, `prepareForSse`,
@@ -55,8 +71,9 @@ All notable changes to Streamlord are recorded here. The format follows
     `unsafe-interpolation` stay, for an expression in the DSL and a script sent with
     `executeScript`.
   - streamlord-analysis: `validateMarkup`, `MarkupOptions`, `TextRun`, `Tokens.topLevelText`,
-    `isHtmlString`, `rewriteAt`, `SiteIssues.rewrite`, `ValueAnswer.map`, `ValueAnswer.language`
-    and `Source.markedHtml`, which nothing reads now that a string is never read as markup. The
+    `isHtmlString`, `rewriteAt`, `SiteIssues.rewrite`, `ValueAnswer.map`, `ValueAnswer.language`,
+    `Source.markedHtml` and `DatastarString.Html`, which nothing reads now that a string is never
+    read as markup. `Modules.known` takes two flags: the third, for a core with `Html`, is gone. The
     markup of a literal handed to `patchElements` is not judged either: no `event-refused` for
     SVG outside an `<svg>` there. Only a blank literal, `patchElements("")`, is still an error.
   - The editors: IntelliJ no longer injects HTML into a Kotlin string that carries no
@@ -198,20 +215,18 @@ All notable changes to Streamlord are recorded here. The format follows
   editor's language for it. In a file of no known engine, plain HTML or PHP among them, the same opener
   may be other code, `${arg#*=}` or `{{--count}}`, and the markup after it is read as before.
   `tokenize` gains an overload that takes the engine.
-- `data-ignore` hides what the browser puts in its element (#411). The analysis read which element holds
-  which with a stack of its own; core's walk now runs the HTML standard's tree construction beside it, as
-  parse5 does, and the analysis reads that. A `<div>` in a table stands before the table, a `<form>` in a
-  table holds nothing, a `<form>` or a `<div>` closes the `<p>` it stands in, an element a `<head>` cannot
-  hold closes the head, and a formatting element the browser opens again, `<b>` after a `</p>`, counts
-  where each copy stands, with the copy's own `data-ignore`. `<table data-ignore><div data-signals:count="1">`
-  declares `count`, and what `data-ignore` no longer hides is checked, as Datastar runs it. The markup is
-  read as Datastar reads a patch: as a page where it holds `</html>`, `</head>` or `</body>` outside an
-  `<svg>`, where a second `<form>` is none and a `</form>` closes the form alone, and otherwise inside
-  `<body><template>`, where both forms stand and a `</form>` closes what its form holds. A tag the browser
-  drops, a `<td>` outside a table, still declares, and a `</template>` with no template of the markup's own
-  open is passed over. In the tests' 2,021 generated pieces of markup, the signals declared differ from
+- `data-ignore` hides what the browser puts in its element (#411). Core's walk now runs the HTML
+  standard's tree construction beside it, as parse5 does, and the analysis reads where each element
+  stands: a `<div>` in a table stands before the table, a `<form>` or a `<div>` closes the `<p>` it
+  stands in, and a formatting element the browser opens again, `<b>` after a `</p>`, counts where
+  each copy stands, with the copy's own `data-ignore`. `<table data-ignore><div data-signals:count="1">`
+  declares `count`, and what `data-ignore` no longer hides is checked. The markup is read as
+  Datastar reads a patch: as a page where it holds `</html>`, `</head>` or `</body>` outside an
+  `<svg>`, and otherwise inside `<body><template>`. A tag the browser drops, a `<td>` outside a
+  table, still declares. In the tests' 2,021 generated pieces of markup, the signals declared differ from
   the browser's in 1,137, where they differed in 1,402; most of what is left is raw text, which the
-  analysis reads as markup on purpose. `walkMarkup` gains `parents`, and `MarkupVisitor` gains `parent`.
+  analysis reads as markup on purpose. `walkMarkup` gains `parents`, and `MarkupVisitor` gains
+  `parent`.
 - Completion, hover and parameter help give nothing in a comment of the file's engine's own, `@* *@` in Razor
   or `{{-- --}}` in Blade, as the checks skip it, in both editors (#517); hover gives nothing in any
   template comment the checks skip, `{# #}` among them, and keeps its answer in a template's own tags,
