@@ -67,7 +67,22 @@ describe("signal index", () => {
     assert.equal(fired, 3);
   });
 
-  it("says when definitions change, and only then", () => {
+  it("reads a document again for the engine its new language names, at the same version (#517)", async () => {
+    const index = new SignalIndex(new Set());
+    const text = `@* <p data-text="$hidden"></p> *@ <p data-text="$shown"></p>`;
+    const reads = async () => [...(await index.allPlaces()).values()].flatMap((p) => p.names.reads.map((r) => r.name));
+    files.set("/t/page.html", encode(text));
+    try {
+      index.update(doc("/t/page.html", "html", text, 1));
+      assert.deepEqual(await reads(), ["hidden", "shown"]);
+      index.update(doc("/t/page.html", "razor", text, 1));
+      assert.deepEqual(await reads(), ["shown"]);
+    } finally {
+      files.delete("/t/page.html");
+    }
+  });
+
+    it("says when definitions change, and only then", () => {
     const index = new SignalIndex(new Set());
     let fired = 0;
     index.onDidChangeDefinitions(() => fired++);

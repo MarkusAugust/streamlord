@@ -107,6 +107,18 @@ class ExpressionHelpTest : StreamlordTestCase() {
         assertNotNull(DatastarParameterInfoHandler().findElementForParameterInfo(create))
     }
 
+    // A comment of the file's own engine holds nothing to help with, as the checks skip it (#517).
+    fun `test no options or parameter info in a comment of the file's engine`() {
+        val text = "@* <div data-on:click=\"@get('/x', {ret<caret>})\"></div> *@"
+        assertEmpty(lookups("page.cshtml", text))
+        myFixture.configureByText("call.cshtml", "@* <div data-on:click=\"@get('/x', <caret>)\"></div> *@")
+        assertNull(
+            DatastarParameterInfoHandler().findElementForParameterInfo(MockCreateParameterInfoContext(myFixture.editor, myFixture.file)),
+        )
+        // A Razor comment is no comment in a plain HTML file.
+        assertContainsElements(lookups("page.html", text), "retry", "retryInterval")
+    }
+
     // The documentation of the lookup's items (F1 or Ctrl+Q while the list is open).
     fun `test options and events are documented in the list`() {
         val provider = StreamlordLookupDocumentationTargetProvider()
