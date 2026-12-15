@@ -100,6 +100,7 @@ public object Requests {
     private val PATH_VARIABLE = regex("""\{([A-Za-z_][A-Za-z0-9_]*)(?::[^{}]*)?\}""")
     private val OPTIONAL_SEGMENT = regex("""/\{([A-Za-z_][A-Za-z0-9_]*)\?\}""")
     private val ABSOLUTE = regex("""^([A-Za-z][A-Za-z0-9+.-]*)://""")
+    private val LEADING_VARIABLE = regex("""^\{\{\s*[A-Za-z_][A-Za-z0-9_.-]*\s*\}\}""")
     private val PATH_PARAM_TEXT = regex("""\{[^{}]*\}""")
     private const val NOT_SENDABLE = "\"<>\\^`|"
 
@@ -424,6 +425,29 @@ public object Requests {
         val counts = listOfNotNull(if (saved > 0) "$saved saved" else null, if (recent > 0) "$recent recent" else null)
         return if (counts.isEmpty()) "New request…" else "New request… (${counts.joinToString(", ")})"
     }
+
+    /**
+     * The name a request is offered when it is saved: its method and the path the server is asked
+     * for. A variable that opens the URL, such as `{{baseUrl}}`, stands for its start; one inside
+     * the path stays as written. An empty path is `/`, as every client sends it.
+     */
+    public fun suggestName(r: SavedRequest): String {
+        val url = r.url.trim()
+        val afterStart =
+            LEADING_VARIABLE.find(url)?.let { url.substring(it.value.length) }
+                ?: ABSOLUTE.find(url)?.let { m ->
+                    val rest = url.substring(m.value.length)
+                    rest.substring(rest.indexOfAny(charArrayOf('/', '?', '#')).let { if (it < 0) rest.length else it })
+                }
+        val path = (afterStart ?: url).substringBefore('#').substringBefore('?')
+        return "${r.method} ${if (afterStart != null && path.isEmpty()) "/" else path}"
+    }
+
+    /** What the inspector says when nothing listens at [where], a host and its port. */
+    public fun connectionRefused(where: String): String = "Connection refused at $where. Is the server running?"
+
+    /** What the inspector says when [host] has no address. */
+    public fun hostNotFound(host: String): String = "Host not found: $host."
 
     /** The variables with a field of their own, in the order the inspector lists them. Every other name is a param. */
     internal val ENV_KEYS: List<String> = listOf("baseUrl", "signals", "headers")

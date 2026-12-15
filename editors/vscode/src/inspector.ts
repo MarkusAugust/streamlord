@@ -6,6 +6,7 @@ import {
   emptyBodyHint,
   inspectorFiles,
   newRequestLabel,
+  suggestName,
   parseHeaderLines,
   resolveRequest,
   toCurl,
@@ -282,14 +283,6 @@ type Message =
   | { type: "defineVariables"; names: string[] }
   | { type: "useBaseUrl"; url: string }
   | { type: "complete"; seq: number; field: "url" | "signals" | "headers"; text: string; caret: number };
-
-function suggestName(r: SavedRequest): string {
-  try {
-    return `${r.method} ${new URL(r.url.replace(/\{\{[^}]+\}\}/g, "http://x")).pathname}`;
-  } catch {
-    return `${r.method} ${r.url}`;
-  }
-}
 
 function html(cspSource: string): string {
   return /* html */ `<!DOCTYPE html>

@@ -773,7 +773,7 @@ class InspectorPanel(
                 "Name for this request",
                 "Save Request",
                 null,
-                current.name.ifEmpty { suggestName(current) },
+                current.name.ifEmpty { Requests.suggestName(current) },
                 null,
             )
                 ?: return
@@ -1220,10 +1220,5 @@ class InspectorPanel(
         private val TIME = DateTimeFormatter.ofPattern("HH:mm:ss.SSS")
 
         fun time(at: Long): String = TIME.format(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()))
-
-        fun suggestName(r: SavedRequest): String =
-            runCatching {
-                "${r.method} ${java.net.URI(r.url.replace(Regex("""\{\{[^}]+\}\}"""), "http://x")).path}"
-            }.getOrDefault("${r.method} ${r.url}")
     }
 }

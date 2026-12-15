@@ -135,6 +135,9 @@ class RequestsTest {
             // The two older messages say "project" here and "workspace" in the extension, so a case names the part they share.
             "requestsPathProblemSays" to { c -> Requests.requestsPathProblem(c.string("path")!!)?.contains(c.string("says")!!) ?: false },
             "newRequestLabel" to { c -> Requests.newRequestLabel(c.int("saved")!!, c.int("recent")!!) },
+            "suggestName" to { c -> Requests.suggestName(request(c.obj("request"))) },
+            "connectionRefused" to { c -> Requests.connectionRefused(c.string("where")!!) },
+            "hostNotFound" to { c -> Requests.hostNotFound(c.string("host")!!) },
             "parseEnv" to { c ->
                 // As the variables a request may name: the file's own, each by its key.
                 val env = Requests.environment(c.string("text")!!, "http://default", null)

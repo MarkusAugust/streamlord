@@ -1,4 +1,4 @@
-import { responseReading, streamRequest, StreamReader, type DatastarFrame, type StreamEvent } from "./analysis.ts";
+import { connectionRefused, hostNotFound, responseReading, streamRequest, StreamReader, type DatastarFrame, type StreamEvent } from "./analysis.ts";
 
 /**
  * The network half of the Stream Inspector, free of any editor API so it can be tested against a
@@ -94,8 +94,8 @@ export function describeError(e: unknown): string {
   // A refused connection to localhost is an AggregateError over ::1 and 127.0.0.1; the details sit in errors[].
   const first = cause?.errors?.[0] ?? cause;
   const where = first?.address ? `${first.address}:${first.port ?? "?"}` : new URL(err.message.startsWith("http") ? err.message : "http://unknown").host;
-  if (cause?.code === "ECONNREFUSED") return `Connection refused at ${where}. Is the server running?`;
-  if (cause?.code === "ENOTFOUND") return `Host not found: ${first?.address ?? cause.message ?? err.message}.`;
+  if (cause?.code === "ECONNREFUSED") return connectionRefused(where);
+  if (cause?.code === "ENOTFOUND") return hostNotFound(first?.address ?? cause.message ?? err.message);
   if (cause?.code) return `${cause.code}: ${cause.message || err.message}`;
   if (cause?.message) return `${err.message}: ${cause.message}`;
   return err.message;
