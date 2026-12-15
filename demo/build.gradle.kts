@@ -86,7 +86,7 @@ graalvmNative {
              * GraalVM for JDK 22 and newer allow an object in the image heap only when its class
              * is named for build-time initialization (the strict image heap, GR-48612 in GraalVM's
              * changelog), where 21 let the classes it reached ride along. The lines below that
-             * say what 25 asked for are why. The list builds on 21 and on 25.
+             * say what 25 asked for are why.
              *
              * checkDocBuildArgs, below, holds the native-image page to this list.
              */
@@ -131,15 +131,13 @@ graalvmNative {
              * such a base the container exits at startup with "libz.so.1: cannot open shared
              * object file", which no build step sees.
              *
-             * The flag name is version-specific. GraalVM for JDK 21, which CI installs and which
-             * the plugin here is pinned for, calls it -H:+StaticExecutableWithDynamicLibC;
-             * graalvm.org/latest names --static-nolibc, which JDK 21 rejects by name. Read the
-             * guide for the version in the toolchain, not the one at /latest.
+             * The flag name is version-specific: GraalVM 25, which CI installs, takes
+             * --static-nolibc, and GraalVM for JDK 21 knows only -H:+StaticExecutableWithDynamicLibC.
              *
-             * Linux only: native-image rejects it on macOS.
+             * Linux only: on macOS, 25 accepts it and still links zlib dynamically.
              */
             if (System.getProperty("os.name").startsWith("Linux")) {
-                buildArgs.add("-H:+StaticExecutableWithDynamicLibC")
+                buildArgs.add("--static-nolibc")
             }
         }
     }
@@ -353,7 +351,7 @@ val checkDocBuildArgs =
         group = "verification"
         page.set(rootProject.layout.projectDirectory.file("docs/src/content/docs/native-image.md"))
         resolved.set(graalvmNative.binaries.named("main").flatMap { it.buildArgs })
-        documentedElsewhere.set(setOf("-H:+StaticExecutableWithDynamicLibC"))
+        documentedElsewhere.set(setOf("--static-nolibc"))
     }
 
 tasks.named("check") { dependsOn(checkDocBuildArgs) }
