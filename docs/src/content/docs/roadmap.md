@@ -130,6 +130,12 @@ wrong API.
 
 **Until then:** copy the `demo` module in this repository. It is a real application.
 
+## Streamlord's own build
+
+This is not part of the order above: it waits for another project, and it changes nothing you
+write. Planned: Detekt in the build, with two rules only, one against `!!` and one against a cast
+that can fail. It comes once Detekt 2.0, which runs on Kotlin 2.5, is a stable release.
+
 ## Considered, not prioritised
 
 - **A Kotlin compiler plugin for unmarked values.** The check in the build knows the type of every value
