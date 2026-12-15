@@ -196,6 +196,20 @@ All notable changes to Streamlord are recorded here. The format follows
   editor's language for it. In a file of no known engine, plain HTML or PHP among them, the same opener
   may be other code, `${arg#*=}` or `{{--count}}`, and the markup after it is read as before.
   `tokenize` gains an overload that takes the engine.
+- `data-ignore` hides what the browser puts in its element (#411). The analysis read which element holds
+  which with a stack of its own; core's walk now runs the HTML standard's tree construction beside it, as
+  parse5 does, and the analysis reads that. A `<div>` in a table stands before the table, a `<form>` in a
+  table holds nothing, a `<form>` or a `<div>` closes the `<p>` it stands in, an element a `<head>` cannot
+  hold closes the head, and a formatting element the browser opens again, `<b>` after a `</p>`, counts
+  where each copy stands, with the copy's own `data-ignore`. `<table data-ignore><div data-signals:count="1">`
+  declares `count`, and what `data-ignore` no longer hides is checked, as Datastar runs it. The markup is
+  read as Datastar reads a patch: as a page where it holds `</html>`, `</head>` or `</body>` outside an
+  `<svg>`, where a second `<form>` is none and a `</form>` closes the form alone, and otherwise inside
+  `<body><template>`, where both forms stand and a `</form>` closes what its form holds. A tag the browser
+  drops, a `<td>` outside a table, still declares, and a `</template>` with no template of the markup's own
+  open is passed over. In the tests' 2,021 generated pieces of markup, the signals declared differ from
+  the browser's in 1,137, where they differed in 1,402; most of what is left is raw text, which the
+  analysis reads as markup on purpose. `walkMarkup` gains `parents`, and `MarkupVisitor` gains `parent`.
 - A number or a boolean that may be null, `Int?`, written into a Datastar expression is let be, as one
   that cannot be null is: it writes its digits or `null` (#497).
 - `attributes["data-signals"] = "{shopCount: 1}"`, kotlinx.html's object form, declares its keys as signals,

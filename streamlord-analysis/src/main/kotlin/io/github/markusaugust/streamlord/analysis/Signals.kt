@@ -981,8 +981,9 @@ private fun ignoredTags(
     prefix: String,
     engine: TemplateEngine?,
 ): List<IntRange> {
-    val tags = tokenize(html, true, engine).tags
-    val applied = appliedTags(tags, prefix).associateBy { it.start }
+    val walk = walked(html, true, engine)
+    val tags = walk.tokens.tags
+    val applied = appliedTags(tags, prefix, walk.elements).associateBy { it.start }
     return tags.filter { !it.closing && applied[it.start]?.attributes?.size != it.attributes.size }.map { it.start until it.end }
 }
 

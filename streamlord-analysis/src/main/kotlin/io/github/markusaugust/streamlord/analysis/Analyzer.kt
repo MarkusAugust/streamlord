@@ -930,9 +930,10 @@ public class Analyzer(
         templates: Boolean = true,
     ): List<Issue> {
         val issues = ArrayList<Issue>()
-        val tags = tokenize(src, templates, opts.source.engine).tags
-        val parents = parents(tags)
-        val applied = appliedTags(tags, opts.prefix, parents)
+        val walk = walked(src, templates, opts.source.engine)
+        val tags = walk.tokens.tags
+        val parents = walk.parents
+        val applied = appliedTags(tags, opts.prefix, walk.elements)
         for (tag in applied) {
             issues +=
                 markup.validateAttributes(

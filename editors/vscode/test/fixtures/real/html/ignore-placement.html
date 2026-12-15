@@ -1,0 +1,16 @@
+<!-- What data-ignore hides is what the browser puts in its element (#411). -->
+<table data-ignore><div data-signals:fostered="1"></div></table>
+<span data-text="$fostered"></span>
+
+<p data-ignore>x<form>y</form><div data-signals:afterform="1"></div>
+<span data-text="$afterform"></span>
+
+<table><form data-ignore><tr><td><div data-signals:informform="1"></div></td></tr></form></table>
+<span data-text="$informform"></span>
+
+<div data-ignore><a data-signals:copied="1"></div><div>x</div>
+<span data-text="$copied"></span>
+
+<!-- A hidden input stays in the table, so this one is still hidden. -->
+<table data-ignore><input type="hidden" data-signals:hidden="1"></table>
+<span data-text="$hidden"></span>
