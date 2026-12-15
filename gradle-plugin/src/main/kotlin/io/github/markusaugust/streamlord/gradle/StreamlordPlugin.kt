@@ -23,7 +23,6 @@ private const val OLDEST_JAVA = 17
 public class StreamlordPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         val extension = project.extensions.create("streamlord", StreamlordExtension::class.java)
-        extension.strict.convention(false)
         extension.prefix.convention("data-")
         extension.maxHeapSize.convention("512m")
         project.pluginManager.withPlugin(KOTLIN) { project.registerCheck(extension) }
@@ -76,7 +75,6 @@ public class StreamlordPlugin : Plugin<Project> {
                     },
                 )
                 task.classPath.from(compiled("getLibraries"))
-                task.strict.set(extension.strict)
                 task.prefix.set(extension.prefix)
                 task.maxHeapSize.set(extension.maxHeapSize)
                 // The JDK the code is compiled against, whose types the check reads, where it is one the check runs on.

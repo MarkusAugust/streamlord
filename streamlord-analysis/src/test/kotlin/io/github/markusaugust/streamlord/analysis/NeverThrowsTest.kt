@@ -120,7 +120,6 @@ class NeverThrowsTest {
         for (opts in OPTIONS) {
             val sites = analyzer.analyzeKotlinSites(opts.copy(text = src))
             for (site in sites) for (issue in site.issues) for (fix in issue.fixes) fix.apply(src)
-            for (at in 0..src.length step 5) rewriteAt(sites, at)?.apply(src)
             analyzer.signalReferences(opts.copy(text = src))
         }
         for (opts in OPTIONS) {
@@ -130,8 +129,7 @@ class NeverThrowsTest {
                 (s as? DatastarString.Expression)?.prose
             }
         }
-        analyzer.attributesIndexes(src)
-        for (at in 0..src.length step 5) analyzer.htmlStringAt(src, at)
+        analyzer.attributesIndexes(src, "data-")
         collectSignals(Source(src, SourceLanguage.KOTLIN))
         collectSignalDefinitions(Source(src, SourceLanguage.KOTLIN))
         declaredNames(src)

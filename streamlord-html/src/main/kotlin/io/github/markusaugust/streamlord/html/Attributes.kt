@@ -138,7 +138,7 @@ public fun HTMLTag.dataSignals(
 /**
  * `data-signals:name="expression"`. Dotted names create nested signals. A camelCase [name] is
  * written in kebab-case, which Datastar reads back as the same camelCase signal, and a name with
- * a hyphen is refused, since it would not come back as written; see [Casing].
+ * a hyphen is refused, since it would not come back as written; see [Names](https://streamlord.sobernetics.no/signals/#names).
  */
 public fun HTMLTag.dataSignals(
     name: String,
@@ -243,7 +243,7 @@ public fun HTMLTag.dataEffect(expression: String) {
 /**
  * `data-on:event="expression"` with optional modifiers. A camelCase [event] such as
  * `widgetLoaded` is written as `widget-loaded__case.camel`, which is how Datastar listens to
- * it; see [Casing].
+ * it; see [Names](https://streamlord.sobernetics.no/signals/#names).
  */
 public fun HTMLTag.dataOn(
     event: String,
@@ -364,7 +364,7 @@ public fun HTMLTag.dataClass(expression: String) {
     write("class", expr(expression))
 }
 
-/** `data-class:name="expression"`. A camelCase [name] is written as `is-open__case.camel`, so the class stays `isOpen`; see [Casing]. */
+/** `data-class:name="expression"`. A camelCase [name] is written as `is-open__case.camel`, so the class stays `isOpen`; see [Names](https://streamlord.sobernetics.no/signals/#names). */
 public fun HTMLTag.dataClass(
     name: String,
     expression: String,

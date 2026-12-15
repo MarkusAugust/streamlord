@@ -13,6 +13,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.net.Socket
 import java.net.SocketTimeoutException
+import java.nio.charset.Charset
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.GZIPInputStream
@@ -36,6 +37,8 @@ data class WireCase(
     val body: String? = null,
     /** Sent to the instance with `compress = true`. */
     val compressed: Boolean = false,
+    /** What [body] is sent in; the transcript shows it as text. */
+    val charset: Charset = Charsets.UTF_8,
 )
 
 /** The requests, and the events and responses their handlers answer with. */
@@ -55,7 +58,8 @@ object WireCases {
         path: String = "/signals",
         contentType: String = JSON,
         body: String? = null,
-    ) = WireCase(name, method, path, listOfNotNull(body?.let { "Content-Type" to contentType }), body)
+        charset: Charset = Charsets.UTF_8,
+    ) = WireCase(name, method, path, listOfNotNull(body?.let { "Content-Type" to contentType }), body, charset = charset)
 
     val all: List<WireCase> =
         listOf(
@@ -78,6 +82,15 @@ object WireCases {
             signals("signals-post-empty", "POST", body = ""),
             signals("signals-post-form", "POST", contentType = "application/x-www-form-urlencoded", body = "hp=100"),
             signals("signals-post-too-large", "POST", body = """{"saga":"${"x".repeat(MAX_SIGNALS_SIZE)}"}"""),
+            // A client of your own may declare a charset; Datastar's sends UTF-8 and names none.
+            signals(
+                "signals-post-charset",
+                "POST",
+                contentType = "application/json; charset=ISO-8859-1",
+                body = """{"name":"Blåbær"}""",
+                charset = Charsets.ISO_8859_1,
+            ),
+            signals("signals-post-charset-unknown", "POST", contentType = "application/json; charset=runes", body = """{"hp":100}"""),
             WireCase("gzip-stream", "GET", "/gzip/stream", listOf("Accept-Encoding" to "gzip"), compressed = true),
             WireCase("csp-page", "GET", "/csp/page"),
             WireCase("script-aliased", "GET", "/stream/script-aliased"),
@@ -204,7 +217,7 @@ object WireTranscript {
         case: WireCase,
         port: Int,
     ): Pair<String, String> {
-        val body = case.body?.toByteArray(Charsets.UTF_8)
+        val body = case.body?.toByteArray(case.charset)
         val requestHeaders =
             buildList {
                 add("Host" to "127.0.0.1:$port")

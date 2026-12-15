@@ -5,12 +5,23 @@ import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 import io.github.markusaugust.streamlord.core.SignalsCodecException
 import io.github.markusaugust.streamlord.core.SignalsDecodeException
+import io.github.markusaugust.streamlord.core.json.JsonArray
+import io.github.markusaugust.streamlord.core.json.JsonNull
+import io.github.markusaugust.streamlord.core.json.JsonObject
+import io.github.markusaugust.streamlord.core.json.JsonParser
+import io.github.markusaugust.streamlord.core.json.JsonValue
 import io.github.markusaugust.streamlord.core.port.driven.decode
 import io.github.markusaugust.streamlord.core.port.driven.encode
 import io.github.markusaugust.streamlord.core.port.driven.toJsonValue
+import tools.jackson.core.JsonGenerator
 import tools.jackson.databind.DeserializationFeature
+import tools.jackson.databind.SerializationContext
+import tools.jackson.databind.ValueSerializer
+import tools.jackson.databind.annotation.JsonSerialize
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.KotlinModule
+import java.io.IOException
+import java.util.concurrent.atomic.DoubleAdder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -41,6 +52,72 @@ class JacksonSignalsCodecTest {
     @Test
     fun `encodes with nulls`() {
         assertEquals("""{"search":"ash","count":0,"gone":null}""", codec.encode(Signals(search = "ash")))
+    }
+
+    // What readSignals() hands a handler is JSON already, and goes back to the page as it stands.
+    @Test
+    fun `Streamlord's own JSON is written as it stands`() {
+        val read = JsonParser.parseObject("""{"name":"Gorvek","hp":100,"tags":[true,null],"at":{"x":1.5}}""")
+        assertEquals(read.toJson(), codec.encode(read))
+        assertEquals(read.toJson(), codec.encode<JsonValue>(read))
+        assertEquals("""{"user":${read.toJson()}}""", codec.encode(mapOf("user" to read)))
+    }
+
+    data class Ratio(
+        val ratio: Double,
+    )
+
+    // JSON has neither, and the built-in codec refuses both; Jackson alone writes the string "NaN".
+    @Test
+    fun `NaN and the infinities are refused`() {
+        for (n in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+            assertFailsWith<SignalsCodecException>("$n") { codec.encode(mapOf("ratio" to n)) }
+            assertFailsWith<SignalsCodecException>("$n") { codec.encode(Ratio(n)) }
+        }
+        assertFailsWith<SignalsCodecException> { codec.encode(mapOf("ratio" to Float.NaN)) }
+        // An array of them is written in one call, and a number Jackson does not know by its own text.
+        assertFailsWith<SignalsCodecException> { codec.encode(mapOf("xs" to doubleArrayOf(1.0, Double.NaN))) }
+        assertFailsWith<SignalsCodecException> { codec.encode(mapOf("xs" to floatArrayOf(Float.NaN))) }
+        assertFailsWith<SignalsCodecException> { codec.encode(mapOf("sum" to DoubleAdder().apply { add(Double.NaN) })) }
+        val finite = mapOf("xs" to doubleArrayOf(1.5, 2.0), "sum" to DoubleAdder().apply { add(1.5) })
+        assertEquals("""{"xs":[1.5,2.0],"sum":1.5}""", codec.encode(finite))
+        assertEquals("""{"ratio":1.5}""", codec.encode(Ratio(1.5)))
+    }
+
+    class Unwritable : ValueSerializer<Unreadable>() {
+        override fun serialize(
+            value: Unreadable,
+            gen: JsonGenerator,
+            provider: SerializationContext,
+        ): Unit = throw IOException("the value could not be read")
+    }
+
+    @JsonSerialize(using = Unwritable::class)
+    class Unreadable
+
+    // A serializer of the application's own may throw what it likes; the caller sees one kind of failure.
+    @Test
+    fun `a serializer that throws an IOException fails as any other encoding does`() {
+        assertFailsWith<SignalsCodecException> { codec.encode(Unreadable()) }
+        assertFailsWith<SignalsCodecException> { codec.encode(mapOf("held" to Unreadable())) }
+    }
+
+    data class Extra(
+        val extra: JsonObject,
+        val any: JsonValue = JsonNull,
+    )
+
+    // As the kotlinx codec reads it.
+    @Test
+    fun `Streamlord's own JSON inside a type is read as the JSON it is`() {
+        val body = """{"extra":{"n":12345678901234567890123,"f":1.50,"tags":[true,null,"a"]},"any":null}"""
+        assertEquals(Extra(JsonParser.parseObject(body).obj("extra")!!), codec.decode<Extra>(body))
+        assertEquals(listOf(JsonParser.parse("1e400"), JsonParser.parse("[]")), codec.decode<List<JsonValue>>("[1e400,[]]"))
+        // Without the Kotlin module too: the codec reads it, not Jackson.
+        val bare = JacksonSignalsCodec(JsonMapper.builder().build())
+        assertEquals(mapOf("a" to JsonParser.parse("[1]")), bare.decode<Map<String, JsonArray>>("""{"a":[1]}"""))
+        assertFailsWith<SignalsDecodeException> { codec.decode<Extra>("""{"extra":[1]}""") }
+        assertFailsWith<SignalsDecodeException> { codec.decode<Extra>("""{"extra":null}""") }
     }
 
     @Test

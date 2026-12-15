@@ -46,13 +46,6 @@ class StreamlordConfigurable(
                         .bindItem(state::attributePrefix.toNullableProperty())
                         .comment("data-star- when you load the aliased bundle.")
                 }
-                row {
-                    checkBox("Inject HTML into Kotlin strings that open with a tag")
-                        .bindSelected(state::injectHtml)
-                        .comment(
-                            "Strings with @Language(\"HTML\") are injected by the Kotlin plugin already; this covers the ones without it.",
-                        )
-                }
                 row("Template file extensions:") {
                     textField()
                         .bindText(

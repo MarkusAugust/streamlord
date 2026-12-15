@@ -105,7 +105,8 @@ on the release branch.
    changelogs never carry an `[Unreleased]` section: the IntelliJ build takes the first `## `
    section as the Marketplace change notes.
 4. The ABI gate: read every removed line in `git diff v<previous> -- '*/api/*.api'`. A removal
-   is a binary break and needs a reason in the changelog.
+   is a binary break and needs a reason in the changelog. From 0.26.0 the dumps leave out what
+   carries `InternalStreamlordApi`, so at 0.26.0 alone the lines of what was already marked go too.
 5. Run `./gradlew build` locally on the release commit.
 6. Push the tag `v<version>` on the release commit, on its own. CI builds everything, including
    the native image, then publishes every module to Maven Central and announces the release on

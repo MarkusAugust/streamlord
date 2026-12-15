@@ -16,7 +16,7 @@ import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
 import com.intellij.util.PathUtil
-import io.github.markusaugust.streamlord.core.domain.Trusted
+import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
 import io.github.markusaugust.streamlord.html.Casing
 import io.github.markusaugust.streamlord.intellij.analysis.StreamlordLibrary
 import kotlinx.html.TagConsumer
@@ -32,7 +32,7 @@ import java.util.jar.JarOutputStream
  */
 object StreamlordProject : LibrariesProject(
     "kotlin-stdlib" to jarOf(KotlinVersion::class.java),
-    "streamlord-core" to jarOf(Trusted::class.java),
+    "streamlord-core" to jarOf(ElementPatchMode::class.java),
     "streamlord-html" to jarOf(Casing::class.java),
     "kotlinx-html" to jarOf(TagConsumer::class.java),
 )
@@ -46,14 +46,15 @@ object KotlinxHtmlProject : LibrariesProject(
 /** A Ktor user without the DSL: the standard library, streamlord-core and streamlord-ktor. */
 object CoreKtorProject : LibrariesProject(
     "kotlin-stdlib" to jarOf(KotlinVersion::class.java),
-    "streamlord-core" to jarOf(Trusted::class.java),
+    "streamlord-core" to jarOf(ElementPatchMode::class.java),
     "streamlord-ktor" to { markerJar(StreamlordLibrary.KTOR)!! },
 )
 
-/** A core from before 0.16.0, which had no `Html`: today's core with that class left out. */
-object CoreBeforeHtmlProject : LibrariesProject(
+/** A Spring user without the DSL: the standard library, streamlord-core and streamlord-spring. */
+object CoreSpringProject : LibrariesProject(
     "kotlin-stdlib" to jarOf(KotlinVersion::class.java),
-    "streamlord-core" to { coreWithoutHtml(jarOf(Trusted::class.java)()) },
+    "streamlord-core" to jarOf(ElementPatchMode::class.java),
+    "streamlord-spring" to { markerJar(StreamlordLibrary.SPRING)!! },
 )
 
 /** Every module of Streamlord the plugin knows, with kotlinx.html. */
@@ -85,35 +86,6 @@ abstract class LibrariesProject(
 }
 
 private fun jarOf(type: Class<*>): () -> File = { File(PathUtil.getJarPathForClass(type)) }
-
-/** A copy of [core], a jar or a folder of classes, as a jar without core's `Html`. */
-private fun coreWithoutHtml(core: File): File {
-    val html = Regex("""io/github/markusaugust/streamlord/core/domain/Html(\$.*)?\.class""")
-    val jar = File.createTempFile("streamlord-core-before-html", ".jar").also { it.deleteOnExit() }
-    JarOutputStream(jar.outputStream()).use { out ->
-        fun entry(
-            name: String,
-            bytes: () -> ByteArray,
-        ) {
-            if (html.matches(name)) return
-            out.putNextEntry(JarEntry(name))
-            out.write(bytes())
-            out.closeEntry()
-        }
-        if (core.isDirectory) {
-            core.walkTopDown().filter { it.isFile }.forEach { entry(it.relativeTo(core).invariantSeparatorsPath) { it.readBytes() } }
-        } else {
-            JarFile(core).use { source ->
-                source.entries().asSequence().filter { !it.isDirectory }.forEach {
-                    entry(
-                        it.name,
-                    ) { source.getInputStream(it).readBytes() }
-                }
-            }
-        }
-    }
-    return jar
-}
 
 /** The jar or folder that holds [library]'s marker class on the test's class path, found by its class file. */
 fun markerJar(library: StreamlordLibrary): File? =

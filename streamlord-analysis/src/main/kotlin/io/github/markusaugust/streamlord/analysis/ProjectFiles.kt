@@ -79,6 +79,9 @@ public object ProjectFiles {
             "ftl", "ftlh", "ftlx" -> TemplateEngine.FREEMARKER
             "vm", "vtl" -> TemplateEngine.VELOCITY
             "cshtml", "razor" -> TemplateEngine.RAZOR
+            "php" -> if (path.lowercase().endsWith(".blade.php")) TemplateEngine.BLADE else null
+            "gohtml", "gotmpl", "tmpl" -> TemplateEngine.GO
+            "erb", "ejs" -> TemplateEngine.ERB
             else -> null
         }
 

@@ -69,7 +69,6 @@ class ValueAnswersTest {
                                 answer?.constant == true,
                                 answer?.declaration,
                                 answer?.declaredAt?.let { at -> file.text.substring(at).substringBefore('\n') },
-                                answer?.language,
                             )
                         }
                     val answered =
@@ -80,7 +79,6 @@ class ValueAnswersTest {
                                 it.boolean("constant") == true,
                                 it.string("declaration"),
                                 it.string("declaredAt"),
-                                it.string("language"),
                             )
                         }
                     // What the analysis then shows, which is what the answers are for: the same as in IntelliJ.

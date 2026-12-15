@@ -13,7 +13,6 @@ class PortNeverThrowsTest {
                 runCatching {
                     val issues = diagnose(src, true, "data-", arrayOf("A"), arrayOf("count"), emptyArray())
                     for (issue in issues) issue.fixes?.forEach { it.text }
-                    rewriteAt(src, src.length / 2, src.length / 2, "data-", emptyArray())?.text
                 }.exceptionOrNull()?.let { "$it in:\n$src" }
             }
         assertEquals(emptyList(), thrown.take(5).toList())

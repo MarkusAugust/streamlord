@@ -59,10 +59,17 @@ class SseTest {
         kotlin.test.assertTrue(millis < 2_000, "took $millis ms")
     }
 
-    // The inspector shows comments alone as a keep-alive; with an id or a retry they are a frame.
+    // A message with no data and no event name is shown as written; one with either is a frame.
     @Test
-    fun `comments with an id are not a keep-alive`() {
-        assertEquals(false, SseParser().feed(": c\nid: 7\n\n").single().isComment)
-        assertEquals(true, SseParser().feed(": c\n\n").single().isComment)
+    fun `comments, an id or a retry alone are shown as written, not as a frame`() {
+        assertEquals(": c", SseParser().feed(": c\n\n").single().quiet)
+        assertEquals("id: Zm9v", SseParser().feed("id: Zm9v\n\n").single().quiet)
+        assertEquals("id:", SseParser().feed("id: \n\n").single().quiet)
+        assertEquals("id: a ", SseParser().feed("id: a \n\n").single().quiet)
+        assertEquals(": a\n: b\nid: 7\nretry: 10", SseParser().feed(": a\nretry: 10\nid: 7\n: b\n\n").single().quiet)
+        assertEquals("retry: 10", SseParser().feed("retry: 10\n\n").single().quiet)
+        for (frame in listOf("id: 7\ndata: x\n\n", "event: e\nid: 7\n\n", "event: datastar-patch-signals\nretry: 10\n\n")) {
+            assertEquals(null, SseParser().feed(frame).single().quiet, frame)
+        }
     }
 }

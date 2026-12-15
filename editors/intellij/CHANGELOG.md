@@ -2,6 +2,99 @@
 
 All notable changes to the Streamlord plugin for IntelliJ IDEA are recorded here.
 
+## 0.19.0
+
+**HTML in Kotlin strings is no longer read**
+
+Streamlord now reads markup written with the kotlinx.html DSL and in HTML and template files.
+HTML written by hand in a Kotlin string still compiles, but the plugin does not read it: no
+messages, no fixes, and no signals found in it. A signal declared there is unknown to the rest of
+the project, so declare it with the DSL or in a template.
+
+- Gone with it: the messages `unescaped-interpolation`, `interpolate-template`,
+  `interpolate-placeholders`, `trusted-outside-text`, `missing-id`, `unclosed`, `stray-close` and
+  `top-level-text`, and the fixes that wrote `interpolate` or `Trusted`.
+  `kotlin-interpolation` and `unsafe-interpolation` stay, for an expression in the DSL and a script sent with
+  `executeScript`.
+- HTML is no longer injected into a Kotlin string, not even one handed to `patchElements`, and the
+  setting for it is gone. Where you inject HTML yourself, with `// language=HTML`, the plugin
+  stays quiet: no completion, colours, navigation or rename of Datastar there.
+- The markup of a literal handed to `patchElements` is not judged: no `event-refused` for SVG
+  outside an `<svg>` there. A blank literal, `patchElements("")`, is still an error.
+- The intention that rewrote a string to `interpolate { }`, and the live templates
+  `patchElementsHtml` and `htmlFunction`. The Spring endpoint template writes its patch with the
+  DSL, and is offered only where the project has streamlord-html.
+
+**Fixes**
+
+- A large HTML or template file is no longer slow to read where it has many `@get(` that never
+  close, many Handlebars or Mustache blocks such as `{{#if x}}`, or thousands of elements left open:
+  8,000 lines with a `@get(` took 1.3 to 2.4 s, now about 0.1 s (#505).
+- A large HTML or template file with thousands of `<thead>` left open, end tags that close
+  nothing, or indicators beside a request that sends a form, deep in elements or naming their form
+  by id, is no longer slow to read (#509).
+- The attributes after PHP's `<?= ?>`, or other server code with a `>` in it, in a tag are checked:
+  `<div <?= $attrs ?> data-text="$a-b">` and `<div class=${a > b ? 'x' : ''} data-text="$a-b">`
+  reported nothing (#505).
+- A `<textarea>` or `<!--` in a template comment, `@* <textarea> *@`, or written by template output,
+  `{{ "<!--" }}`, no longer hides the checks after it, and a template comment with a `>` in it, such as
+  `<div @* a > b *@ data-text="$a-b">`, no longer ends the tag (#505).
+- A class read without `@Serializable` is judged against the pages, where before it got the hint that
+  signals are written at run time, when the only `data-signals` a template writes stands in raw text
+  such as `<textarea>`, in a comment in a tag, `<div @* data-signals="{{ x }}" *@>`, or in a
+  `{{!-- --}}` after a `}}` in it; after a `{#` or `{{!--` that never closes, it gets the hint (#513).
+  A long page is read for this in time that grows with the page, not with its square.
+- The attributes after a FreeMarker comment with a `>` in it, `<div <#-- a > b --> data-text="$a-b">`,
+  are checked (#513).
+- In a Razor, Blade, Go template, ERB, EJS or Velocity file, the markup in a comment of the engine's own,
+  `@* <div data-shw="$a"></div> *@` or a `{{-- --}}` over several lines, is no longer checked, nor
+  coloured in a template IntelliJ reads as text (#515). A signal it reads is not reported as unknown,
+  found or renamed, a `data-signals` in it no longer gives the hint that signals are written at run time,
+  and a `data-ignore` in it no longer leaves the signals after it undeclared. A comment over several lines
+  that holds a `<!--` or a `<textarea>` no longer hides the checks after it. In a file of no known engine,
+  plain HTML or PHP among them, the markup is read as before, since the same opener may be other code
+  there.
+- `data-ignore` hides what the browser puts in its element, read as the browser builds the page and no
+  longer as the tags are written (#411). `<table data-ignore><div data-signals:count="1">` declares
+  `count`, since the browser puts the `<div>` before the table, and so do a `<p data-ignore>` that a
+  `<form>` or a `<div>` closes, a `<form data-ignore>` in a table, and a `<b data-signals:count="1">` the
+  browser opens again after a `</p>`. What `data-ignore` no longer hides is checked, as Datastar runs it.
+  A file that holds `</html>`, `</head>` or `</body>` is read as a page and any other as a patch, as
+  Datastar reads them; on a page a `</form>` closes the form alone.
+- Completion, hover and parameter help give nothing in a comment of a Razor, Blade, Go template, ERB, EJS or
+  Velocity file's own, `@* <div data-text="$co"></div> *@`, as the checks skip it (#517). Hover gives nothing
+  in any template comment the checks skip, and keeps its answer in a template's own tags. Unknown signals,
+  find usages and rename name a file's engine as its checks do, by the language set for the file first.
+- `Int?` written into a Datastar expression gets no message (#497).
+- kotlinx.html's `attributes["data-signals"] = "{...}"` declares its keys as signals (#495).
+- `attributes["data-bind"] = "query"`, `attributes.put(...)` and a helper of your own,
+  `attr("data-bind", "query")`, declare the signal they name. A read of it was warned of.
+- Markup the author wrote, `val page = "<b>x</b>"`, read in a Datastar expression is the author's own
+  text, as a literal without a tag is, and gets no message. It was warned of.
+- A template whose values are a date and a number, `${if (b) day else n}`, no longer makes the
+  analysis throw.
+- The Stream Inspector shows a message with no data and no event name, such as the id `sendLatest`
+  now sends after each render, as a dim line as it was written, `id: ...`, like a keep-alive
+  comment. It was a numbered frame with an empty row. A comment of several lines is shown on as
+  many lines.
+- `data-signals:name` with no value, an empty one, `null` or `undefined` gets the warning
+  `signal-null`: the client removes the signal and declares nothing. It had no message, or only
+  "Empty Datastar expression."
+- A quick fix applied after an edit above it is made where the text now is. Pressed before the
+  highlighting had caught up, it wrote at the old place and mangled the call.
+- "Fix all problems in file" is no longer offered for Streamlord's fixes, in the editor or in the
+  results of Inspect Code: it ran fixes that were not chosen, and wrote them over each other.
+- Renaming a signal says which reads in Kotlin strings it cannot reach, as a conflict, where it
+  left them unrenamed without a word.
+- A message says the text it quotes as written. One that quoted `#location`, `#refresh`, `<code>`
+  or `&lt;` lost part of it or showed other text in its place, since IntelliJ reads those in a
+  message as marks of its own.
+- The Stream Inspector says when `.streamlord/inspector.json` or `.streamlord/env.json` cannot be
+  read, and saves nothing over it. It stopped following its files without a word, and reported an
+  error of the plugin.
+- Output of a run configuration that never ends its line, a progress bar say, is no longer kept in
+  memory whole for as long as the process runs.
+
 ## 0.18.0
 
 - Streamlord 0.25.0's analysis: far fewer messages on code that is right, and new ones on scripts

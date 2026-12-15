@@ -9,6 +9,7 @@ import {
   driftFactsOf,
   environment,
   findRoutes,
+  hover,
   parseHeaderLines,
   signalPlaces,
   signalSiteAt,
@@ -91,7 +92,7 @@ describe("the corpus through the port", () => {
       }
     });
   }
-  it("reaches most of the corpus", () => assert.ok(judged > 500, `judged ${judged} cases`));
+  it("reaches most of the corpus", () => assert.ok(judged > 400, `judged ${judged} cases`));
 });
 
 describe("what crosses the port", () => {
@@ -141,7 +142,7 @@ describe("what crosses the port", () => {
   });
 
   it("reads what the file itself declares with the prefix it is given, as IntelliJ does", () => {
-    const file = `fun Route.search() {\n    get("/s") { val q = call.readSignals().string("query") }\n}\nval page = "<input data-ds-bind:query>"`;
+    const file = `fun Route.search() {\n    get("/s") { val q = call.readSignals().string("query") }\n}\nfun FlowContent.page() { input { attributes["data-ds-bind:query"] = "" } }`;
     assert.deepEqual(diagnose(file, true, "data-ds-", [], [], []).map((i) => i.code), []);
   });
 
@@ -189,6 +190,23 @@ describe("what crosses the port", () => {
     assert.deepEqual(signatureHelp("<div data-on:click=\"@get('/x', ", 30, false, "data-")?.parameters, [[5, 8], [10, 18]]);
   });
 
+  it("gives no help in a comment of the engine the document's language or its path names (#517)", () => {
+    const text = "@* <div data-text=\"$co\" data-on:load=\"@get('/x')\"></div> *@";
+    const value = text.indexOf("$co") + 3;
+    const call = text.indexOf("@get(") + 5;
+    for (const [languageId, path, answers] of [
+      ["razor", "/w/page.html", false],
+      ["html", "/w/page.cshtml", false],
+      ["html", "/w/page.html", true],
+    ] as const) {
+      const what = `${languageId} ${path}`;
+      assert.equal(complete(text, value, false, "data-", ["count"], [], [], true, languageId, path).length > 0, answers, `completion, ${what}`);
+      assert.equal(hover(text, call - 2, false, "data-", languageId, path) !== null, answers, `hover, ${what}`);
+      assert.equal(signatureHelp(text, call, false, "data-", languageId, path) !== null, answers, `parameter help, ${what}`);
+      assert.equal(signalPlaces(text, false, "data-", path, languageId).reads.length > 0, answers, `reads, ${what}`);
+    }
+  });
+
   it("opens a route as the request the inspector sends", () => {
     const [route] = findRoutes(`fun Route.x() { get("/items/{id}") { call.respondText("") } }`);
     assert.deepEqual(route && { method: route.method, path: route.path, url: route.request.url }, { method: "GET", path: "/items/{id}", url: "{{baseUrl}}/items/{{id}}" });
@@ -196,7 +214,7 @@ describe("what crosses the port", () => {
 
   it("reads a stream chunk by chunk and folds a patch into the store", () => {
     const reader = new StreamReader();
-    assert.deepEqual(reader.feed(": hello\n\nevent: datastar-patch-signals\ndata: signals {\"a\""), [{ comment: "hello" }]);
+    assert.deepEqual(reader.feed(": hello\n\nevent: datastar-patch-signals\ndata: signals {\"a\""), [{ quiet: ": hello" }]);
     const [event] = reader.feed(": 1}\n\n");
     assert.equal(event?.frame?.event, "datastar-patch-signals");
     assert.equal(event?.frame?.id, null);

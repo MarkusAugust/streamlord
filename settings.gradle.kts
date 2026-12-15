@@ -19,7 +19,7 @@ include(
     "demo",
     "docs-samples",
     "build-plugin-tests",
-    "rewrite-probes",
+    "compiled-cases",
     "streamlord-core",
     "streamlord-analysis",
     "streamlord-semantics",
@@ -32,6 +32,7 @@ include(
     "streamlord-ktor",
     "streamlord-spring",
     "streamlord-test",
+    "streamlord-bom",
 )
 
 // The analysis compiled to JavaScript for the VS Code extension. Never published.

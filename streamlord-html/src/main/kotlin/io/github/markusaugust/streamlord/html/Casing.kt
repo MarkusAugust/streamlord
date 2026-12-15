@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.html
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.StreamlordException
 import io.github.markusaugust.streamlord.core.client.ClientCasing
 import io.github.markusaugust.streamlord.core.domain.AttributeKeys
@@ -37,6 +38,7 @@ public class InvalidSignalNameException(
  * object form, `dataSignals("{'foo-bar': 1}")`, or from a codec. An expression reaches it with
  * brackets, `signal("user['first-name']")`.
  */
+@InternalStreamlordApi
 public object Casing {
     private val UPPER = Regex("[A-Z]")
 

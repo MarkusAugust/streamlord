@@ -42,7 +42,7 @@ fun main(args: Array<String>) {
 
 private fun check(arguments: Arguments): Int {
     // What the code uses is read too, for the signals it defines, and not judged.
-    val folders = SourceFolders(arguments.sources + arguments.resolved, arguments.excluded)
+    val folders = SourceFolders(arguments.sources + arguments.resolved, arguments.excluded, arguments.told)
     val kotlin = KotlinAnswers(arguments.sources + arguments.resolved, arguments.excluded, arguments.classPath)
 
     fun judged(path: String) = folders.folderOf(path) < arguments.sources.size
@@ -58,7 +58,7 @@ private fun check(arguments: Arguments): Int {
         val file = folders.file(issue.path)
         return issue.copy(path = (file.relativeToOrNull(here) ?: file).invariantSeparatorsPath).format()
     }
-    val failing = found.failures(arguments.strict)
+    val failing = found.failures()
     if (failing.isNotEmpty()) {
         println(if (failing.size == 1) "1 finding" else "${failing.size} findings")
         failing.forEach { println(shown(it)) }

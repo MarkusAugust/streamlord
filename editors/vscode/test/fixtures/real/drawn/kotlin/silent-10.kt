@@ -1,4 +1,5 @@
-import io.github.markusaugust.streamlord.core.domain.Trusted as T
-import io.github.markusaugust.streamlord.core.domain.interpolate
-
-fun f(x: String) = interpolate("<script>%s</script>", T(x))
+class PatchSignals { companion object { fun remove(vararg s: String) = s } }
+fun f(x: com.example.Store) {
+  PatchSignals.remove("first-name")
+  x.removeSignals("first-name")
+}

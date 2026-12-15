@@ -109,17 +109,6 @@ class ProjectTreeTest {
     }
 
     @Test
-    fun `a constant one file declares is known in another, until a third declares the name as something else`() {
-        val page = "import org.intellij.lang.annotations.Language\n\n@Language(\"html\")\nfun page() = \"\"\"<h1>\$title</h1>\"\"\"\n"
-        val keys = "Keys.kt" to "const val title = \"Home\"\n"
-        assertEquals(emptyList(), found("Page.kt" to page, keys))
-        assertEquals(
-            listOf(Triple("Page.kt", IssueCode.UNESCAPED_INTERPOLATION, "4:21")),
-            found("Page.kt" to page, keys, "Request.kt" to "val title get() = call.request.queryParameters[\"title\"]\n"),
-        )
-    }
-
-    @Test
     fun `a signal a file reads and no file defines is unknown, and known once another file defines it`() {
         val reads = "cart.html" to "<p data-text=\"\$total\"></p>\n"
         assertEquals(listOf(Triple("cart.html", IssueCode.UNKNOWN_SIGNAL, "1:15")), found(reads))
@@ -152,96 +141,6 @@ class ProjectTreeTest {
     }
 
     @Test
-    fun `fails a build on an error and on an unsafe interpolation that is a warning, not on a hint`() {
-        write("Click.kt", swallowed)
-        write("Link.kt", "fun link(url: String) = \"\"\"<a href=\"\$url\">x</a>\"\"\"\n")
-        write("Cell.kt", "fun cell(n: Int) = \"\"\"<td colspan=\$n>x</td>\"\"\"\n")
-        val all = project()
-        val failing = all.failures().map { Triple(it.name, it.issue.code, it.issue.severity) }
-        assertEquals(
-            listOf(
-                Triple("Click.kt", IssueCode.KOTLIN_INTERPOLATION, Severity.ERROR),
-                Triple("Link.kt", IssueCode.UNSAFE_INTERPOLATION, Severity.WARNING),
-            ),
-            failing,
-        )
-        assertTrue(all.any { it.name == "Cell.kt" && it.issue.severity == Severity.HINT }, all.toString())
-    }
-
-    @Test
-    fun `strict also fails a build on a value written without its mark, which failures alone lets through`() {
-        val head = "import io.github.markusaugust.streamlord.core.domain.interpolate\n\n"
-        // A value left unmarked in a block, a template in a format, and a String in a string that is not interpolate's.
-        write("Block.kt", head + "fun card(name: String) = interpolate { \"<p title=\\\"\$name\\\">x</p>\" }\n")
-        write("Format.kt", head + "fun row(name: String) = interpolate(\"<li>\$name</li>\")\n")
-        write("Plain.kt", "fun cell(name: String) = \"<td>\$name</td>\"\n")
-        // What strict lets through too: a marked value, and a hint.
-        write("Marked.kt", head + "fun card(name: String) = interpolate { \"<p title=\\\"\${+name}\\\">x</p>\" }\n")
-        write("Number.kt", "fun cell(n: Int) = \"\"\"<td colspan=\$n>x</td>\"\"\"\n")
-        val all = project()
-        assertEquals(emptyList(), all.failures())
-        assertEquals(emptyList(), all.failures(strict = false))
-        assertEquals(
-            listOf(
-                Triple("Block.kt", IssueCode.INTERPOLATE_TEMPLATE, Severity.WARNING),
-                Triple("Format.kt", IssueCode.INTERPOLATE_TEMPLATE, Severity.WARNING),
-                Triple("Plain.kt", IssueCode.UNESCAPED_INTERPOLATION, Severity.WARNING),
-            ),
-            all.failures(strict = true).map { Triple(it.name, it.issue.code, it.issue.severity) },
-        )
-    }
-
-    @Test
-    fun `strict fails on markup held as a String that interpolate would print as text`() {
-        val domain = "io.github.markusaugust.streamlord.core.domain"
-        val head = "import $domain.Html\nimport $domain.interpolate\n\n"
-        write("Held.kt", head + "fun list(row: Html) = interpolate { \"<ul>\${+row.text}</ul>\" }\n")
-        val all = project()
-        assertEquals(emptyList(), all.failures())
-        assertEquals(
-            listOf(IssueCode.INTERPOLATE_TEMPLATE to Severity.WARNING),
-            all.failures(strict = true).map {
-                it.issue.code to
-                    it.issue.severity
-            },
-        )
-    }
-
-    @Test
-    fun `strict fails on a value written with a bare dollar into a Datastar expression, which reads as a signal`() {
-        val head = "import io.github.markusaugust.streamlord.core.domain.interpolate\n\n"
-        write("Text.kt", head + "fun f(name: String) = interpolate { \"\"\"<div data-text=\"\$name\"></div>\"\"\" }\n")
-        val all = project()
-        val strict = all.failures(strict = true).map { it.issue.code to it.issue.severity }
-        assertEquals(listOf(IssueCode.KOTLIN_INTERPOLATION to Severity.WARNING), strict)
-        assertEquals(emptyList(), all.failures())
-    }
-
-    @Test
-    fun `strict fails on a Trusted of a String from outside, which a plain check lets through, and what a call gives says nothing`() {
-        val domain = "io.github.markusaugust.streamlord.core.domain"
-        val head = "import $domain.Trusted\nimport $domain.interpolate\n\n"
-        write("Vouched.kt", head + "fun card(name: String) = interpolate { \"<p>\${+Trusted(name)}</p>\" }\n")
-        write("Rendered.kt", head + "fun page(md: String) = interpolate { \"<article>\${+Trusted(markdownToHtml(md))}</article>\" }\n")
-        val all = project()
-        assertEquals(emptyList(), all.failures())
-        assertEquals(
-            listOf(Triple("Vouched.kt", IssueCode.TRUSTED_OUTSIDE_TEXT, Severity.WARNING)),
-            all.failures(strict = true).map { Triple(it.name, it.issue.code, it.issue.severity) },
-        )
-        assertEquals(emptyList(), all.filter { it.name == "Rendered.kt" })
-    }
-
-    @Test
-    fun `strict keeps what failures alone fails on`() {
-        write("Click.kt", swallowed)
-        write("Link.kt", "fun link(url: String) = \"\"\"<a href=\"\$url\">x</a>\"\"\"\n")
-        val all = project()
-        assertEquals(all.failures(), all.failures(strict = true))
-        assertEquals(2, all.failures().size)
-    }
-
-    @Test
     fun `places an issue by line and column from 1, a CRLF line ending being one line break`() {
         write("A.kt", swallowed)
         write("B.kt", "package p\r\n\r\n$swallowed")
@@ -251,7 +150,7 @@ class ProjectTreeTest {
 
     @Test
     fun `a host that resolves the code tells of each file by its path, and a file it knows nothing of is read as before`() {
-        val page = "fun f(q: Row) = \"\"\"<p>\${q.label}</p>\"\"\"\n"
+        val page = "fun f(q: Row) = p { dataOnClick(\"go('\${q.label}')\") }\n"
         val files = MemoryTree(mapOf("a/Page.kt" to page, "b/Page.kt" to page, "c/Page.kt" to page, "d.html" to "<p></p>"))
         val asked = ArrayList<String>()
         val found =
@@ -265,5 +164,22 @@ class ProjectTreeTest {
             }
         assertEquals(listOf("b/Page.kt" to Severity.WARNING, "c/Page.kt" to Severity.HINT), found.map { it.path to it.issue.severity })
         assertEquals(listOf("a/Page.kt", "b/Page.kt", "c/Page.kt"), asked)
+    }
+
+    @Test
+    fun `fails a build on an error and on an unsafe interpolation that is a warning, not on a hint`() {
+        write("Click.kt", swallowed)
+        write("Link.kt", "fun link(url: String) = a { dataOnClick(\"@get('\$url')\") }\n")
+        write("Cell.kt", "fun cell(r: Row) = td { dataOnClick(\"go(\${r.span})\") }\n")
+        val all = project()
+        val failing = all.failures().map { Triple(it.name, it.issue.code, it.issue.severity) }
+        assertEquals(
+            listOf(
+                Triple("Click.kt", IssueCode.KOTLIN_INTERPOLATION, Severity.ERROR),
+                Triple("Link.kt", IssueCode.UNSAFE_INTERPOLATION, Severity.WARNING),
+            ),
+            failing,
+        )
+        assertTrue(all.any { it.name == "Cell.kt" && it.issue.severity == Severity.HINT }, all.toString())
     }
 }

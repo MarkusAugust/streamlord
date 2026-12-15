@@ -39,9 +39,6 @@ public enum class ElementPatchMode(
     REMOVE("remove"),
     ;
 
-    /** `true` for the modes that morph rather than overwrite. */
-    public val isMorph: Boolean get() = this == OUTER || this == INNER
-
     /**
      * `true` for the modes that cannot work without a `selector`. Only [OUTER] and [REPLACE]
      * may target elements by their own `id`; the Datastar client rejects every other mode

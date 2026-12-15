@@ -32,11 +32,6 @@ class ForeignCallTest : StreamlordTestCase() {
         assertEquals(emptyList<String>(), codes(kotlin))
     }
 
-    fun `test a string handed to somebody else's call is a free one`() {
-        val kotlin = "import other.Script\nfun f(s: Script, x: String) { s.executeScript(\"<p>\$x</p>\") }\n"
-        assertEquals(listOf("unescaped-interpolation \$x"), codes(kotlin))
-    }
-
     fun `test somebody else's call defines no signal`() {
         val kotlin =
             "import io.github.markusaugust.streamlord.html.dataText\nimport kotlinx.html.*\nimport other.Feed\n" +

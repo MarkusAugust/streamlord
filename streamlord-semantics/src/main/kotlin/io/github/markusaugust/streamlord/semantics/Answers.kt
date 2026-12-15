@@ -9,9 +9,6 @@ import io.github.markusaugust.streamlord.analysis.ValueAnswer
 import io.github.markusaugust.streamlord.analysis.ValueQuestion
 import io.github.markusaugust.streamlord.analysis.scalarType
 import org.jetbrains.kotlin.analysis.api.KaSession
-import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotated
-import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotation
-import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotationValue
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaLibraryModule
 import org.jetbrains.kotlin.analysis.api.resolution.KaCallableMemberCall
 import org.jetbrains.kotlin.analysis.api.resolution.singleCallOrNull
@@ -30,24 +27,19 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaSyntheticJavaPropertySymbol
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
 import org.jetbrains.kotlin.analysis.api.types.KaFlexibleType
 import org.jetbrains.kotlin.analysis.api.types.KaType
-import org.jetbrains.kotlin.descriptors.annotations.AnnotationUseSiteTarget
 import org.jetbrains.kotlin.idea.references.KtReference
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.CallableId
-import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.StandardClassIds
-import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtArrayAccessExpression
 import org.jetbrains.kotlin.psi.KtBinaryExpression
-import org.jetbrains.kotlin.psi.KtBinaryExpressionWithTypeRHS
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtDestructuringDeclarationEntry
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtEnumEntry
-import org.jetbrains.kotlin.psi.KtEscapeStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtForExpression
@@ -57,11 +49,9 @@ import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtObjectDeclaration
 import org.jetbrains.kotlin.psi.KtParameter
-import org.jetbrains.kotlin.psi.KtPostfixExpression
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiUtil
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
-import org.jetbrains.kotlin.psi.KtReturnExpression
 import org.jetbrains.kotlin.psi.KtStringTemplateEntryWithExpression
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry
@@ -97,7 +87,7 @@ fun KaSession.valueAnswers(
                     else -> (target as? KaCallableSymbol)?.callableId?.let { "package ${it.packageName.asString()}\n" }
                 }
             val name = (here as? PsiNameIdentifierOwner)?.nameIdentifier?.textRange?.startOffset
-            (q.start to q.end) to ValueAnswer(type, constant, declaration, name, language(e), map = isMap(e.expressionType))
+            (q.start to q.end) to ValueAnswer(type, constant, declaration, name)
         }
 
 /**
@@ -138,12 +128,6 @@ private fun KaSession.written(
     val nullable = if (type is KaFlexibleType) !argument else type.isMarkedNullable
     return cls.classId.asFqNameString() + arguments.orEmpty() + if (nullable) "?" else ""
 }
-
-private val MAP = StandardClassIds.Map
-
-/** Whether [type] is a Map, or a class that is one, and not null. */
-private fun KaSession.isMap(type: KaType?): Boolean =
-    type != null && type.isSubtypeOf(MAP) && (type is KaFlexibleType || !type.isMarkedNullable)
 
 /** The declaration [ref] names, compiled or not. */
 private fun KaSession.symbol(ref: KtNameReferenceExpression): KaSymbol? =
@@ -193,8 +177,8 @@ private fun KaSession.enumName(expr: KtExpression): Boolean {
 
 /**
  * `Conf.mode`, `TOP` or a `var` of a function: a value that is only ever a word of the author's, a literal of words and numbers, as
- * [fixedValues] and [word] read it. Not one with a tag or an entity in it, which is markup, nor a property of an instance, which a JSON library
- * fills from a request though it is a `val`.
+ * [fixedValues] and [word] read it. Not a property of an instance, which a JSON library fills from a request though it is a
+ * `val`.
  */
 private fun KaSession.fixedText(expr: KtExpression): Boolean = fixedValues(expr) { word(it) }
 
@@ -255,19 +239,13 @@ private fun KaSession.lazyValue(property: KtProperty): KtExpression? {
 }
 
 /**
- * A literal without a tag or an entity in it, as Kotlin reads its escapes, whose templates are numbers, Booleans or values of an
- * enum of [ownEnum]: the author's words, and digits.
+ * A literal whose templates are numbers, Booleans or values of an enum of [ownEnum]: the author's words, and digits.
  */
 private fun KaSession.word(expr: KtExpression): Boolean {
     val text = KtPsiUtil.safeDeparenthesize(expr) as? KtStringTemplateExpression ?: return false
     return text.entries.all { entry ->
-        val value = (entry as? KtStringTemplateEntryWithExpression)?.expression
-        if (value != null) {
-            scalarType(written(value.expressionType) ?: return@all false) || ownEnum(value.expressionType)
-        } else {
-            val read = (entry as? KtEscapeStringTemplateEntry)?.unescapedValue ?: entry.text
-            '<' !in read && '&' !in read
-        }
+        val value = (entry as? KtStringTemplateEntryWithExpression)?.expression ?: return@all true
+        scalarType(written(value.expressionType) ?: return@all false) || ownEnum(value.expressionType)
     }
 }
 
@@ -562,87 +540,6 @@ private fun KaSession.declared(expr: KtExpression): KaSymbol? {
         }
     }
 }
-
-/**
- * The language of what gives [expr], the function it calls or what it reads, as Kotlin resolves both the call and the mark:
- * of `giver()`, which calls what a property holds, not the property [declared] finds. A call with an argument too few, as
- * while it is typed, is the one it would be. Kotlin compiles the mark of a property to its field or its getter, and one of a
- * constructor's to the parameter: of a compiled class nothing says which property that declares.
- */
-private fun KaSession.language(expr: KtExpression): String? {
-    var e = KtPsiUtil.safeDeparenthesize(expr)
-    while (true) {
-        val inner = if (e is KtPostfixExpression && e.operationToken == KtTokens.EXCLEXCL) e.baseExpression else givenBy(e)
-        e = KtPsiUtil.safeDeparenthesize(inner ?: break)
-    }
-    // A name a destructuring declaration declares is what the component it calls gives.
-    val entry = (e as? KtNameReferenceExpression)?.let { symbol(it)?.psi as? KtDestructuringDeclarationEntry }
-    val called = (entry ?: e).resolveToCall()?.singleCallOrNull<KaCallableMemberCall<*, *>>()?.symbol ?: return null
-    return (original(called) as? KaCallableSymbol)?.let { languageOn(it) }
-}
-
-/**
- * What gives the value of [e] whole, by what Kotlin resolves it to: what a cast is of, the receiver of a function of Kotlin's that
- * gives its receiver, and the last value of the lambda of one that gives its lambda's, unless a labelled `return` in the lambda
- * gives another (#438).
- */
-private fun KaSession.givenBy(e: KtExpression): KtExpression? {
-    if (e is KtBinaryExpressionWithTypeRHS && e.operationReference.getReferencedNameElementType() in CASTS) return e.left
-    val call = (e as? KtQualifiedExpression)?.selectorExpression as? KtCallExpression ?: e as? KtCallExpression ?: return null
-    val name = call.calleeExpression as? KtNameReferenceExpression ?: return null
-    return when (resolvedName(name)) {
-        in RECEIVER_GIVEN -> {
-            (e as? KtQualifiedExpression)?.receiverExpression
-        }
-
-        in LAMBDA_GIVEN -> {
-            val body =
-                call.lambdaArguments
-                    .singleOrNull()
-                    ?.getLambdaExpression()
-                    ?.bodyExpression ?: return null
-            if (PsiTreeUtil.findChildrenOfType(body, KtReturnExpression::class.java).any { it.getLabelName() != null }) return null
-            body.statements.lastOrNull()
-        }
-
-        else -> {
-            null
-        }
-    }
-}
-
-private val CASTS = setOf(KtTokens.AS_KEYWORD, KtTokens.AS_SAFE)
-private val RECEIVER_GIVEN = setOf("kotlin.also", "kotlin.apply", "kotlin.takeIf", "kotlin.takeUnless")
-private val LAMBDA_GIVEN = setOf("kotlin.run", "kotlin.let", "kotlin.with")
-
-/** The language [target] is marked with, a function, a parameter, a variable or a property. */
-internal fun KaSession.languageOn(target: KaCallableSymbol): String? {
-    // A property of a constructor and the `component1()` a data class has of it are both the parameter.
-    val marked: List<KaAnnotated?> =
-        listOf(target, (target.psi as? KtParameter)?.symbol) +
-            if (target is KaPropertySymbol) listOf(target.backingFieldSymbol, target.getter) else emptyList()
-    return marked.firstNotNullOfOrNull { on -> on?.annotations?.firstNotNullOfOrNull(::languageOf) }
-}
-
-/**
- * The language [mark] names, unless it is the receiver's, which Kotlin has on the function. One that resolves to no class,
- * as before the project's libraries are in place, is read as it is written.
- */
-private fun languageOf(mark: KaAnnotation): String? {
-    val written = mark.psi as? KtAnnotationEntry
-    if (written?.useSiteTarget?.getAnnotationUseSiteTarget() == AnnotationUseSiteTarget.RECEIVER) return null
-    if (mark.classId == LANGUAGE) {
-        val value = mark.arguments.firstOrNull { it.name.asString() == "value" }?.expression
-        return (value as? KaAnnotationValue.ConstantValue)?.value?.value as? String
-    }
-    // What does not resolve has a class of a special name, `<error>`.
-    if (mark.classId?.shortClassName?.isSpecial == false || written?.shortName != LANGUAGE.shortClassName) return null
-    val arguments = written.valueArguments
-    val value = arguments.firstOrNull { it.getArgumentName()?.asName?.asString() == "value" } ?: arguments.firstOrNull { !it.isNamed() }
-    return (value?.getArgumentExpression() as? KtStringTemplateExpression)?.entries?.singleOrNull()?.text
-}
-
-private val LANGUAGE = ClassId.fromString("org/intellij/lang/annotations/Language")
 
 /**
  * A declaration of another file as the analysis reads one: after its file's package and imports, which say what its

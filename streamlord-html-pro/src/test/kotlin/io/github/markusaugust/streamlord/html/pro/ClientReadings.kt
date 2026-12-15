@@ -283,7 +283,7 @@ internal class ClientReadings(
                     )
                 case.probe?.let { entry["probe"] = it }
                 entry["html"] = case.html
-                entry["read"] = if (same) stored!!["read"]?.toKotlin() else null
+                entry["read"] = if (same) stored["read"]?.toKotlin() else null
                 "    " + JsonWriter.write(entry)
             }
         val header = linkedMapOf<String, Any?>("\$comment" to comment)

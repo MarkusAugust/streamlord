@@ -1,6 +1,9 @@
 package io.github.markusaugust.streamlord.core.domain
 
 import io.github.markusaugust.streamlord.core.DatastarEventValidationException
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
+import io.github.markusaugust.streamlord.core.client.asciiLowercase
+import io.github.markusaugust.streamlord.core.client.regex
 import io.github.markusaugust.streamlord.core.json.JsonWriter
 import io.github.markusaugust.streamlord.core.protocol.DatastarAttributes
 import org.intellij.lang.annotations.Language
@@ -66,7 +69,7 @@ public sealed interface DatastarEvent {
  *   else, so `useViewTransition = animate` can name the element whatever `animate` is.
  */
 public data class PatchElements(
-    @Language("HTML") val elements: String? = null,
+    val elements: String? = null,
     val selector: String? = null,
     val mode: ElementPatchMode = ElementPatchMode.DEFAULT,
     val namespace: ElementNamespace = ElementNamespace.DEFAULT,
@@ -102,22 +105,6 @@ public data class PatchElements(
             )
     }
 }
-
-/**
- * A [PatchElements] of markup [interpolate] built, for code that builds the event itself, as a
- * `Flow` of events does. A function rather than a constructor, since one taking the [Html] would
- * clash on the JVM with the one taking its [String].
- */
-public fun PatchElements(
-    elements: Html,
-    selector: String? = null,
-    mode: ElementPatchMode = ElementPatchMode.DEFAULT,
-    namespace: ElementNamespace = ElementNamespace.DEFAULT,
-    useViewTransition: Boolean = false,
-    viewTransitionSelector: String? = null,
-    eventId: String? = null,
-    retry: Duration? = null,
-): PatchElements = PatchElements(elements.text, selector, mode, namespace, useViewTransition, viewTransitionSelector, eventId, retry)
 
 /**
  * Patch signals into the browser's signal store using RFC 7386 JSON Merge Patch semantics:
@@ -193,6 +180,7 @@ public data class ExecuteScript(
     }
 
     /** The script element exactly as it is sent to the browser. */
+    @InternalStreamlordApi
     public val scriptTag: String
         get() =
             buildString {
@@ -235,7 +223,7 @@ public data class ExecuteScript(
     }
 
     /** The wire-level event this script becomes. */
-    public fun toPatchElements(): PatchElements =
+    internal fun toPatchElements(): PatchElements =
         PatchElements(
             elements = scriptTag,
             selector = "body",
@@ -263,3 +251,17 @@ internal fun DatastarEvent.withEventId(id: String?): DatastarEvent =
 
 /** The names a removal of [names] removes: each once, and none under another name it removes. */
 internal fun removedNames(names: List<String>): List<String> = names.distinct().filter { name -> names.none { name.startsWith("$it.") } }
+
+private val SCHEME = regex("^([A-Za-z][A-Za-z0-9+.-]*):")
+private val SAFE_SCHEMES = setOf("http", "https", "mailto", "tel")
+
+/**
+ * Whether a URL is relative or carries a scheme that only navigates. Read the way a browser
+ * reads it: tabs and line breaks are dropped wherever they are and leading control characters
+ * and spaces are skipped, which is how `java\tscript:` gets past a naive check.
+ */
+internal fun safeUrl(url: String): Boolean {
+    val read = url.filterNot { it == '\t' || it == '\n' || it == '\r' }.trimStart { it <= ' ' }
+    val scheme = SCHEME.find(read)?.groupValues?.get(1) ?: return true
+    return scheme.asciiLowercase() in SAFE_SCHEMES
+}

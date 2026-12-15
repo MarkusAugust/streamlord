@@ -1,7 +1,1 @@
-import io.github.markusaugust.streamlord.core.domain.Trusted as T
-import io.github.markusaugust.streamlord.core.domain.interpolate
-
-fun f(x: String): String {
-    val t = T(x)
-    return interpolate("<script>%s</script>", t).text
-}
+fun render(@Language("HTML") html: String? = null, title: String = "Untitled $x") = title

@@ -12,36 +12,12 @@
   "case": "a blank selector by name"
  },
  "drawn/kotlin/expression-syntax-1.kt": {
-  "corpus": "kotlin.json",
-  "case": "a syntax error in a multi-dollar html string"
+  "corpus": "kotlin-expression-helpers.json",
+  "case": "the text clipboardExpr is handed is an expression"
  },
  "drawn/kotlin/expression-syntax-2.kt": {
-  "corpus": "kotlin.json",
-  "case": "a chain that opens with a doctype is markup"
- },
- "drawn/kotlin/interpolate-placeholders-1.kt": {
-  "corpus": "kotlin-interpolate.json",
-  "case": "a placeholder and no value"
- },
- "drawn/kotlin/interpolate-placeholders-2.kt": {
-  "corpus": "kotlin-review.json",
-  "case": "a format specifier other than %s is not a placeholder"
- },
- "drawn/kotlin/interpolate-placeholders-3.kt": {
-  "corpus": "kotlin-interpolate.json",
-  "case": "%%s is a per cent sign and an s, not a placeholder"
- },
- "drawn/kotlin/interpolate-template-1.kt": {
-  "corpus": "kotlin-interpolate.json",
-  "case": "a template in the format is filled before interpolate sees it"
- },
- "drawn/kotlin/interpolate-template-2.kt": {
-  "corpus": "kotlin-markup-strings.json",
-  "case": "a val set to elements { } is markup held as a String"
- },
- "drawn/kotlin/interpolate-template-3.kt": {
-  "corpus": "kotlin-sdk.json",
-  "case": "with core the same call is interpolate's, whose format Kotlin fills in first"
+  "corpus": "kotlin-expression-helpers.json",
+  "case": "the value fitExpr is handed is an expression"
  },
  "drawn/kotlin/kotlin-interpolation-1.kt": {
   "corpus": "kotlin-sdk.json",
@@ -52,20 +28,12 @@
   "case": "free html strings"
  },
  "drawn/kotlin/kotlin-interpolation-3.kt": {
-  "corpus": "kotlin-interpolate.json",
-  "case": "a signal Kotlin fills in a Datastar expression of the format is the trap"
- },
- "drawn/kotlin/missing-id-1.kt": {
   "corpus": "kotlin-sdk.json",
-  "case": "the same literal handed to Streamlord's patchElements is a patch, which asks for an id"
- },
- "drawn/kotlin/missing-id-3.kt": {
-  "corpus": "kotlin.json",
-  "case": "elements by name"
+  "case": "the import goes after a shebang line"
  },
  "drawn/kotlin/missing-nonce-1.kt": {
-  "corpus": "kotlin.json",
-  "case": "an empty data-nonce in an HTML string"
+  "corpus": "kotlin-sdk.json",
+  "case": "dataNonce of the DSL refuses an empty nonce"
  },
  "drawn/kotlin/mode-needs-selector-1.kt": {
   "corpus": "kotlin.json",
@@ -74,18 +42,6 @@
  "drawn/kotlin/mode-needs-selector-3.kt": {
   "corpus": "kotlin.json",
   "case": "a mode by position without a selector"
- },
- "drawn/kotlin/prefix-mismatch-1.kt": {
-  "corpus": "kotlin.json",
-  "case": "a template in an html string of the default prefix"
- },
- "drawn/kotlin/script-close-2.kt": {
-  "corpus": "kotlin.json",
-  "case": "a script by name"
- },
- "drawn/kotlin/script-close-3.kt": {
-  "corpus": "kotlin.json",
-  "case": "the end of a script after a character whose lowercase form is longer"
  },
  "drawn/kotlin/signal-kebab-1.kt": {
   "corpus": "kotlin.json",
@@ -103,53 +59,33 @@
   "corpus": "kotlin-sdk.json",
   "case": "the DSL's helper inside a template is checked for a hyphen"
  },
- "drawn/kotlin/unescaped-interpolation-1.kt": {
-  "corpus": "kotlin-sdk.json",
-  "case": "without that import the rewrite to interpolate is offered"
- },
- "drawn/kotlin/unescaped-interpolation-3.kt": {
-  "corpus": "kotlin-values.json",
-  "case": "a value of a type parameter may be null: the rewrite is offered all the same"
- },
  "drawn/kotlin/unknown-action-1.kt": {
-  "corpus": "kotlin.json",
-  "case": "an action fix in markup inside a raw string"
+  "corpus": "kotlin-attribute-names.json",
+  "case": "an attribute set through attributes is checked as that attribute with that value"
  },
  "drawn/kotlin/unknown-action-2.kt": {
-  "corpus": "kotlin-interpolate.json",
-  "case": "<%s is a tag whose name is a placeholder, not a template tag"
- },
- "drawn/kotlin/unknown-action-3.kt": {
-  "corpus": "kotlin-interpolate.json",
-  "case": "the format's attributes are checked"
+  "corpus": "kotlin.json",
+  "case": "an action in the wrong case in a kotlin string"
  },
  "drawn/kotlin/unknown-attribute-1.kt": {
-  "corpus": "kotlin.json",
-  "case": "an annotation on a function with string parameters"
- },
- "drawn/kotlin/unknown-attribute-2.kt": {
-  "corpus": "kotlin-sdk.json",
-  "case": "the same template handed to Streamlord's patchElements is one patch, its inner literal a free string"
+  "corpus": "kotlin-attribute-names.json",
+  "case": "a name one edit from a Datastar attribute in the attributes of the DSL, hinted where the author meant Datastar"
  },
  "drawn/kotlin/unknown-attribute-3.kt": {
   "corpus": "kotlin.json",
   "case": "the kotlinx attributes form with a near-miss name"
  },
- "drawn/kotlin/unknown-modifier-2.kt": {
-  "corpus": "kotlin.json",
-  "case": "markup to fix inside a raw string"
- },
  "drawn/kotlin/unsafe-interpolation-1.kt": {
-  "corpus": "kotlin-positions.json",
-  "case": "a number in an unquoted value is a hint with the same fix"
+  "corpus": "kotlin-actions.json",
+  "case": "a Kotlin template in an option's value in a raw string is an expression, not judged"
  },
  "drawn/kotlin/unsafe-interpolation-2.kt": {
-  "corpus": "kotlin-trusted.json",
-  "case": "a val set to a literal Trusted is read with its text"
+  "corpus": "kotlin-constants.json",
+  "case": "a val of an object that is not const is not the author's own"
  },
  "drawn/kotlin/unsafe-interpolation-3.kt": {
-  "corpus": "kotlin-tags.json",
-  "case": "a template in an end tag's name is the structure"
+  "corpus": "kotlin-helper-values.json",
+  "case": "setExpr with a String value is a String"
  },
  "drawn/html/computed-value-1.html": {
   "corpus": "html.json",
@@ -297,47 +233,47 @@
  },
  "drawn/kotlin/silent-2.kt": {
   "corpus": "kotlin.json",
-  "case": "a val set to Streamlord's Trusted under another name is let into a script beside another package's"
+  "case": "a key ending in _ with no modifier after it"
  },
  "drawn/kotlin/silent-3.kt": {
-  "corpus": "kotlin.json",
-  "case": "a val set to Streamlord's Trusted called in backticks is let into a script"
+  "corpus": "kotlin-modifiers.json",
+  "case": "a modifier set in a comment is not set"
  },
  "drawn/kotlin/silent-4.kt": {
   "corpus": "kotlin.json",
-  "case": "a val set to Streamlord's Trusted under another name is let into a script"
+  "case": "a parameter annotation with a default before a string"
  },
  "drawn/kotlin/silent-5.kt": {
   "corpus": "kotlin.json",
-  "case": "a Trusted with a comment before the next value is let into a script"
+  "case": "the kotlinx attributes form with a broken expression"
  },
  "drawn/kotlin/silent-6.kt": {
-  "corpus": "kotlin-review.json",
-  "case": "a Streamlord helper in a Datastar expression is the author's code"
+  "corpus": "kotlin-sdk.json",
+  "case": "a number there is no signal name to fix"
  },
  "drawn/kotlin/silent-7.kt": {
-  "corpus": "kotlin.json",
-  "case": "a Trusted with a line comment after it is let into a script"
+  "corpus": "kotlin-constants.json",
+  "case": "an enum entry of Streamlord's is the author's own, as in HtmlDslTest"
  },
  "drawn/kotlin/silent-8.kt": {
-  "corpus": "kotlin-markup-strings.json",
-  "case": "a val set to elements { } is markup in a Kotlin template"
+  "corpus": "kotlin.json",
+  "case": "a look-alike of an SSE call on a receiver of another declared type is not judged"
  },
  "drawn/kotlin/silent-9.kt": {
   "corpus": "kotlin.json",
-  "case": "a Trusted with a comment after it is let into a script"
+  "case": "a variable of the lambda is no modifier"
  },
  "drawn/kotlin/silent-10.kt": {
   "corpus": "kotlin.json",
-  "case": "a call to Streamlord's Trusted under another name is let into a script"
+  "case": "a removal of signals in a file that imports nothing of Streamlord is somebody else's"
  },
  "drawn/kotlin/silent-11.kt": {
   "corpus": "kotlin.json",
-  "case": "a val set to Streamlord's interpolate under another name is markup beside another package's"
+  "case": "declarations, comments and dsl-built html"
  },
  "drawn/kotlin/silent-12.kt": {
-  "corpus": "kotlin-trusted.json",
-  "case": "a local val set to Trusted is Trusted"
+  "corpus": "kotlin.json",
+  "case": "a file that imports nothing of Streamlord's is not judged by core's rules"
  },
  "drawn/html/silent-2.html": {
   "corpus": "html.json",
@@ -374,10 +310,6 @@
  "aliased/aliased-2.html": {
   "corpus": "html.json",
   "case": "an empty data-star-nonce under the aliased prefix"
- },
- "aliased/Aliased-3.kt": {
-  "corpus": "kotlin.json",
-  "case": "a template in an html string of an aliased prefix"
  },
  "aliased/aliased-4.html": {
   "corpus": "markup.json",

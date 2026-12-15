@@ -9,6 +9,7 @@ import io.github.markusaugust.streamlord.core.protocol.SseEncoder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class DatastarEventsTest {
@@ -31,6 +32,16 @@ class DatastarEventsTest {
     fun `it is a list, so your own assertions work on it`() {
         assertEquals(2, events.filterIsInstance<PatchSignals>().size)
         assertTrue(events.any { it is PatchElements })
+    }
+
+    @Test
+    fun `it equals a list of the same events, whichever side of the assertion it stands on`() {
+        val same = events.toList()
+        assertEquals(same, events)
+        assertEquals<List<DatastarEvent>>(events, same)
+        assertEquals(same.hashCode(), events.hashCode())
+        assertEquals(datastarEvents(stream), events)
+        assertNotEquals<List<DatastarEvent>>(events, same.drop(1))
     }
 
     @Test

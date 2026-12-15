@@ -3,7 +3,7 @@ description = "Streamlord core: the Datastar protocol, pure and without allegian
 dependencies {
     api(libs.kotlinx.coroutines.core)
 
-    // @Language on the HTML, JSON and JavaScript parameters, for IntelliJ. compileOnly: it never
+    // @Language on the JSON and JavaScript parameters, for IntelliJ. compileOnly: it never
     // reaches a consumer from here, and kotlin-stdlib ships the same artifact anyway.
     compileOnly(libs.jetbrains.annotations)
 
@@ -54,16 +54,19 @@ tasks.withType<Test>().configureEach {
     inputs.dir(root.dir("conformance/client")).withPropertyName("clientFixtures").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(root.dir("conformance/dom")).withPropertyName("domFixtures").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs
-        .files(root.file("editors/vscode/test/fixtures/cases/reference-hyphens.json"), root.file("editors/vscode/test/fixtures/cases/request-urls.json"))
-        .withPropertyName("editorFixtures")
+        .files(
+            root.file("editors/vscode/test/fixtures/cases/reference-hyphens.json"),
+            root.file("editors/vscode/test/fixtures/cases/request-urls.json"),
+        ).withPropertyName("editorFixtures")
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 /*
  * The names core reads from the catalog, written out as Kotlin when the module builds: the
- * attributes by what their value is, and the two prefixes. Literal sets, so a server neither
+ * attributes by what their value is, and the two prefixes; and from catalog/template-syntax.json
+ * the template constructs the markup walk passes over in a tag. Literals, so a server neither
  * parses JSON nor needs a resource for them, and a native image needs no configuration. The
- * analysis reads the whole catalog itself; CatalogNamesTest holds these to the file.
+ * analysis reads the whole catalog itself; CatalogNamesTest holds these to the files.
  */
 @CacheableTask
 abstract class GenerateCatalogNames : DefaultTask() {
@@ -76,6 +79,11 @@ abstract class GenerateCatalogNames : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val catalogs: ConfigurableFileCollection
 
+    /** catalog/template-syntax.json, the template engines' constructs. */
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val templateSyntax: RegularFileProperty
+
     @get:OutputDirectory
     abstract val output: DirectoryProperty
 
@@ -84,6 +92,7 @@ abstract class GenerateCatalogNames : DefaultTask() {
         val file =
             catalogs.files.singleOrNull()
                 ?: throw GradleException("catalog/ must hold one datastar-*.json, not ${catalogs.files.map { it.name }}")
+
         @Suppress("UNCHECKED_CAST")
         val json = groovy.json.JsonSlurper().parse(file) as Map<String, Any?>
         val version = json["version"] as String
@@ -92,11 +101,14 @@ abstract class GenerateCatalogNames : DefaultTask() {
         @Suppress("UNCHECKED_CAST")
         val attributes = (json["attributes"] as List<Map<String, Any?>>)
         val names = attributes.map { it["name"] as String }
+
         fun kind(kind: String) = attributes.filter { (it["valueKind"] ?: "none") == kind }.map { it["name"] as String }
+
         fun literal(value: String): String {
             check(value.all { it in 'a'..'z' || it in '0'..'9' || it == '-' || it == '.' }) { "unexpected catalog name $value" }
             return "\"$value\""
         }
+
         fun set(values: List<String>) = values.joinToString(",\n", "\n        setOf(\n", ",\n        )") { "            ${literal(it)}" }
 
         val text =
@@ -139,6 +151,44 @@ abstract class GenerateCatalogNames : DefaultTask() {
         val out = output.get().asFile.resolve("io/github/markusaugust/streamlord/core/catalog/CatalogNames.kt")
         out.parentFile.mkdirs()
         out.writeText(text)
+
+        val syntaxFile = templateSyntax.get().asFile
+
+        @Suppress("UNCHECKED_CAST")
+        val syntax = groovy.json.JsonSlurper().parse(syntaxFile) as Map<String, Any?>
+
+        // A Kotlin string literal of any text: the escapes a construct's opener can need.
+        fun string(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$") + "\""
+
+        @Suppress("UNCHECKED_CAST")
+        val pairs =
+            (syntax["pairs"] as List<List<String>>).joinToString(",\n", "\n        listOf(\n", ",\n        )") { (open, close) ->
+                "            ${string(open)} to ${string(close)}"
+            }
+
+        @Suppress("UNCHECKED_CAST")
+        val braces =
+            (syntax["braces"] as List<String>).joinToString(
+                ",\n",
+                "\n        listOf(\n",
+                ",\n        )",
+            ) { "            ${string(it)}" }
+        val syntaxText =
+            """
+            |// Generated from catalog/${syntaxFile.name} by :streamlord-core:generateCatalogNames. Do not edit.
+            |package io.github.markusaugust.streamlord.core.catalog
+            |
+            |/** The template engines' constructs in catalog/${syntaxFile.name}, in its order. */
+            |internal object CatalogTemplateSyntax {
+            |    /** The constructs that end at a closer: each opener and its closer. */
+            |    val pairs: List<Pair<String, String>> =$pairs
+            |
+            |    /** The constructs that open a brace and end at the brace that balances it. */
+            |    val braces: List<String> =$braces
+            |}
+            |
+            """.trimMargin()
+        out.resolveSibling("CatalogTemplateSyntax.kt").writeText(syntaxText)
     }
 }
 
@@ -151,6 +201,7 @@ val generateCatalogNames =
                 .asFileTree
                 .matching { include("datastar-*.json") },
         )
+        templateSyntax.set(rootProject.layout.projectDirectory.file("catalog/template-syntax.json"))
         output.set(layout.buildDirectory.dir("generated/catalogNames"))
     }
 

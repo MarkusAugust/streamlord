@@ -41,20 +41,6 @@ class MessagesPageJvmTest {
         return imports + wrong.joinToString("\n") to imports + right.joinToString("\n")
     }
 
-    private fun strictFailures(source: String) =
-        Analyzer()
-            .analyzeKotlin(source)
-            .map { ProjectIssue("Page.kt", 1, 1, it) }
-            .filter { it.failsStrict }
-            .map { it.issue.code.id }
-
-    @Test
-    fun `the trusted-outside-text example fails a strict build as wrong, and passes as right`() {
-        val (wrong, right) = example("trusted-outside-text")
-        assertEquals(listOf("trusted-outside-text"), strictFailures(wrong), wrong)
-        assertEquals(emptyList(), strictFailures(right), right)
-    }
-
     @Test
     fun `the HTML examples of the policy and indicator entries give their code as wrong, and nothing as right`() {
         for (code in listOf("indicator-shared", "indicator-invalid-form", "invalid-nonce", "unneeded-unsafe-eval")) {

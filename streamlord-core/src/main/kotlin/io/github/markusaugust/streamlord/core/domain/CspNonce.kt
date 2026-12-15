@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.core.domain
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.client.regex
 import io.github.markusaugust.streamlord.core.randomBase64
 
@@ -81,6 +82,7 @@ public object CspNonce {
      *
      * @throws IllegalArgumentException if the nonce is empty or is not a CSP base64-value.
      */
+    @InternalStreamlordApi
     public fun checked(nonce: String): String {
         problem(nonce)?.let { throw IllegalArgumentException(it) }
         return nonce
@@ -90,6 +92,7 @@ public object CspNonce {
      * Why [nonce] cannot be one, or null when it can: empty, or no CSP base64-value. [checked]
      * refuses it with this message, and the editors say it of a `data-nonce` in markup.
      */
+    @InternalStreamlordApi
     public fun problem(nonce: String): String? =
         when {
             nonce.isEmpty() -> "The CSP nonce is empty. Datastar raises NonceRequired for an empty data-nonce and does not start."

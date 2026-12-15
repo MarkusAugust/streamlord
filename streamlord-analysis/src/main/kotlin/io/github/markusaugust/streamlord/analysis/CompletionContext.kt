@@ -3,7 +3,6 @@ package io.github.markusaugust.streamlord.analysis
 import io.github.markusaugust.streamlord.core.client.asciiLowercase
 import io.github.markusaugust.streamlord.core.client.decodeEntities
 import io.github.markusaugust.streamlord.core.client.regex
-import io.github.markusaugust.streamlord.core.domain.Position
 import io.github.markusaugust.streamlord.core.domain.landingAsParsed
 
 /*
@@ -28,31 +27,37 @@ private const val CARET = 'x'
  * The quoted attribute value [offset] stands in, in [markup] read as the browser reads it, or null.
  * The reading is core's [landingAsParsed], the browser's as it parses a patch and the one [tokenize]
  * gives the checks, so a value over several lines, in single quotes or in a script's text is found,
- * and the text of a `<textarea>` or a `<title>` is text, though `interpolate`, which takes the
- * strictest reading, still judges a value there. With [templates], as in a template file, a value in
- * a template comment is not found, as the checks skip it.
+ * and the text of a `<textarea>` or a `<title>` is text. With [templates], as in a template file, a value in
+ * a template comment every template file has, `{# #}`, is not found, as the checks skip it, nor one in a comment
+ * of the [engine]'s own, `@* *@`.
  */
 internal fun valueAtCaret(
     markup: String,
     offset: Int,
-    prefix: String,
     templates: Boolean = true,
+    engine: TemplateEngine? = null,
 ): ValueAtCaret? {
     if (offset !in 0..markup.length) return null
     // A placeholder is at least one character wide, so the caret gets one of its own.
     val probe = StringBuilder(withTemplateTagNames(markup)).insert(offset, CARET).toString()
-    val landing = landingAsParsed(probe, offset..offset, listOf(prefix), templates)
+    val landing = landingAsParsed(probe, offset..offset, templates, ownComments(templates, engine))
     val attribute = landing.attribute ?: return null
     if (landing.valueStart !in 0..offset) return null
     // The rest of the value, to where the tokenizer the checks share ends it; none while it is not closed.
     val end =
-        tokenize(markup, templates)
+        tokenize(markup, templates, engine)
             .tags
             .firstNotNullOfOrNull { t -> t.attributes.firstOrNull { it.valueStart == landing.valueStart }?.valueEnd }
             ?.takeIf { it >= offset }
     val after = end?.let { decodeEntities(markup.substring(offset, it)).text }.orEmpty()
     return ValueAtCaret(attribute, landing.valueStart, decodeEntities(markup.substring(landing.valueStart, offset)).text, after)
 }
+
+/** The openers of the comments of [engine]'s own, which the walk passes over with [templates]. */
+private fun ownComments(
+    templates: Boolean,
+    engine: TemplateEngine?,
+): Set<String> = if (templates) setOfNotNull(engine?.comment) else emptySet()
 
 /** The attribute name a caret stands on in a tag: the tag's name, lowercased, and the name as written up to the caret. */
 internal class NameAtCaret(
@@ -71,24 +76,17 @@ private val TAG_NAME = regex("""<([A-Za-z][^\s/>]*)""")
 internal fun nameAtCaret(
     markup: String,
     offset: Int,
-    prefix: String,
     templates: Boolean = true,
+    engine: TemplateEngine? = null,
 ): NameAtCaret? {
     if (offset !in 0..markup.length) return null
     val probe = StringBuilder(withTemplateTagNames(markup)).insert(offset, CARET).toString()
-    val landing = landingAsParsed(probe, offset..offset, listOf(prefix), templates)
-    if (landing.position != Position.STRUCTURE || landing.attribute != null || landing.tagStart !in 0..offset) return null
+    val landing = landingAsParsed(probe, offset..offset, templates, ownComments(templates, engine))
+    if (landing.attribute != null || landing.tagStart !in 0..offset) return null
     if (landing.nameStart !in landing.tagStart..offset) return null
     val tag = TAG_NAME.matchAt(markup, landing.tagStart)?.groupValues?.get(1) ?: return null
     return NameAtCaret(tag.asciiLowercase(), markup.substring(landing.nameStart, offset))
 }
-
-/** [nameAtCaret] in an HTML string in Kotlin, read decoded, as its values are. */
-internal fun nameAtCaret(
-    html: KotlinString,
-    offset: Int,
-    prefix: String,
-): NameAtCaret? = nameAtCaret(html.text, decodedIndex(html, offset), prefix, templates = false)
 
 /** The Datastar expression before a caret, as Datastar is handed it, and what belongs there. */
 internal data class ExpressionAtCaret(
@@ -99,8 +97,6 @@ internal data class ExpressionAtCaret(
     val patchInScope: Boolean,
     /** The quote a string written there takes: the one the attribute around it does not use. */
     val quote: Char = '\'',
-    /** Whether that quote is written escaped, `\"`, as a Kotlin string that is not raw needs it. */
-    val escaped: Boolean = false,
     /** The event a data-on listens for, as the client recases its key, where the expression is one's. */
     val event: String? = null,
     /** Whether `evt` is the event: in data-on, the one attribute the client hands it to. */
@@ -111,7 +107,7 @@ internal data class ExpressionAtCaret(
 
 /**
  * The Datastar expression [offset] stands in, in [src], read as Kotlin when [kotlin] and as markup
- * otherwise: an attribute value by [valueAtCaret], in markup or in an HTML string in Kotlin, the value of
+ * otherwise: an attribute value by [valueAtCaret] in markup, the value of
  * an `attributes["data-..."] =`, or the string handed to a DSL expression call. Kotlin's escapes and character references are decoded.
  */
 internal fun Analyzer.expressionAtCaret(
@@ -119,12 +115,12 @@ internal fun Analyzer.expressionAtCaret(
     offset: Int,
     kotlin: Boolean,
     prefix: String,
-    marked: (literalStart: Int) -> Boolean? = NO_MARK_TOLD,
+    engine: TemplateEngine? = null,
 ): ExpressionAtCaret? {
     if (offset !in 0..src.length) return null
-    if (!kotlin) return expressionInMarkup(src, offset, prefix)
-    // The diagnostics read kotlinx.html's own form before a free HTML string, and so does the caret.
-    attributesIndexes(src).firstOrNull { it.nameStart <= offset && offset <= (it.value?.end ?: it.nameStart) }?.let { at ->
+    if (!kotlin) return expressionInMarkup(src, offset, prefix, engine)
+    // kotlinx.html's own form, `attributes["data-..."] = "..."`.
+    attributesIndexes(src, prefix).firstOrNull { it.nameStart <= offset && offset <= (it.value?.end ?: it.nameStart) }?.let { at ->
         val s = at.value ?: return null
         if (offset <= s.start || offset > s.contentEnd + (if (s.unterminated) 1 else 0)) return null
         val spec = catalog.parseAttributeName(at.name.asciiLowercase(), prefix)?.spec ?: return null
@@ -138,10 +134,6 @@ internal fun Analyzer.expressionAtCaret(
             evtInScope = EVT in spec.argNames,
             after = s.text.substring(before.length),
         )
-    }
-    htmlStringAt(src, offset, marked)?.let { html ->
-        if (offset <= html.contentStart || offset > html.contentEnd) return null
-        return expressionInMarkup(html.text, decodedIndex(html, offset), prefix, templates = false, kotlinEscapes = !html.raw)
     }
     expressionOptions(src).firstOrNull { it.value.start < offset && offset <= it.value.end }?.let { o ->
         val s = o.value
@@ -177,10 +169,9 @@ private fun Analyzer.expressionInMarkup(
     markup: String,
     caret: Int,
     prefix: String,
-    templates: Boolean = true,
-    kotlinEscapes: Boolean = false,
+    engine: TemplateEngine?,
 ): ExpressionAtCaret? {
-    val at = valueAtCaret(markup, caret, prefix, templates) ?: return null
+    val at = valueAtCaret(markup, caret, templates = true, engine) ?: return null
     val spec = catalog.parseAttributeName(at.attribute.lowercase(), prefix)?.spec ?: return null
     if (spec.valueKind != ValueKind.EXPRESSION && spec.valueKind != ValueKind.SIGNAL) return null
     val quote = if (markup.getOrNull(at.valueStart - 1) == '\'') '"' else '\''
@@ -189,7 +180,6 @@ private fun Analyzer.expressionInMarkup(
         spec.valueKind == ValueKind.EXPRESSION,
         spec.name == "on-signal-patch",
         quote,
-        escaped = quote == '"' && kotlinEscapes,
         event = catalog.listensFor(at.attribute, prefix),
         evtInScope = EVT in spec.argNames,
         after = at.after,

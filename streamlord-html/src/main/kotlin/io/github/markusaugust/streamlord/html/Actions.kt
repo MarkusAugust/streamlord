@@ -131,7 +131,7 @@ public class FetchOptions {
     }
 
     /** Render as a JavaScript object literal, or `null` when every option is at its default. */
-    public fun toJs(): String? {
+    internal fun toJs(): String? {
         val entries =
             buildList {
                 /** The option [name], written from its literal [written] or its expression [expr], which are one option. */

@@ -42,12 +42,6 @@ import java.util.concurrent.atomic.AtomicInteger
 private const val SIGNALS_SWITCH = "the inspection Streamlord | Unknown signals"
 
 /**
- * What a mark makes HTML is not resolved over a whole project: every literal is read for signals, and who uses a place asks
- * of it. As for calls, the index may then name a file too many, and never one too few.
- */
-private val ANY_LITERAL: (Int) -> Boolean? = { true }
-
-/**
  * Project-wide index of signal names and of element ids and classes, for completion. Heuristic
  * and generous, like the VS Code extension's: every Kotlin and HTML file in the project is read
  * once and again when it changes, up to a cap, and the names are offered with this file's first.
@@ -121,7 +115,7 @@ class SignalIndex(
                 StreamlordAnalysis
                     .getInstance(project)
                     .source(file.text, languageOf(vfOf(file))!!)
-                    .copy(engine = templateEngine(file), markedHtml = ANY_LITERAL)
+                    .copy(engine = templateEngine(file))
             }
         }
             ?: emptyList()
@@ -152,7 +146,7 @@ class SignalIndex(
             reads(key) {
                 textOf(vf)?.let { text ->
                     languageOf(vf)?.let {
-                        analysis.source(text, it).copy(engine = ProjectFiles.engineOf(vf.name), markedHtml = ANY_LITERAL)
+                        analysis.source(text, it).copy(engine = templateEngine(vf))
                     }
                 }
             }?.filter { it.name == name || it.name.startsWith(inside) }
@@ -333,7 +327,7 @@ class SignalIndex(
         text: String,
         language: SourceLanguage,
     ) {
-        put(key, text, language, facts = false)
+        put(key, text, language, facts = false, engine = file?.let(::templateEngine) ?: ProjectFiles.engineOf(key))
         files[key] = Held(file, stamp, text.length)
     }
 

@@ -45,7 +45,7 @@ class EditorFeaturesTest : StreamlordTestCase() {
         }
     }
 
-    fun `test datastar tokens are coloured in html and in kotlin strings`() {
+    fun `test datastar tokens are coloured in html and in the dsl`() {
         myFixture.configureByText("page.html", "<div data-on:click__debounce.500ms=\"\$count++; @post('/x')\"></div>")
         val html = myFixture.doHighlighting().filter { it.forcedTextAttributesKey != null }
         val keys = html.associate { it.text to it.forcedTextAttributesKey }
@@ -56,7 +56,7 @@ class EditorFeaturesTest : StreamlordTestCase() {
         assertEquals(DatastarColors.DURATION, keys["500ms"])
         myFixture.configureByText(
             "View.kt",
-            "fun f() { dataText(\"\${'\$'}count + \$\") }\nfun g() = \"\"\"<p data-text=\"\${'\$'}n\"></p>\"\"\"",
+            "fun f() { dataText(\"\${'\$'}count + \$\") }",
         )
         val kt =
             myFixture
@@ -66,8 +66,6 @@ class EditorFeaturesTest : StreamlordTestCase() {
                 }.associate { it.text to it.forcedTextAttributesKey }
         assertEquals(DatastarColors.KOTLIN_DOLLAR_ESCAPE, kt["\${'\$'}"])
         assertEquals(DatastarColors.SIGNAL, kt["count"])
-        assertEquals(DatastarColors.ATTRIBUTE_PLUGIN, kt["text"])
-        assertEquals(DatastarColors.SIGNAL, kt["n"])
     }
 
     fun `test only the catalog's attributes are coloured as datastar`() {
@@ -79,99 +77,9 @@ class EditorFeaturesTest : StreamlordTestCase() {
         assertEquals(1, html.count { it == "data-" })
         myFixture.configureByText(
             "View.kt",
-            "import kotlinx.html.*\nfun g() = \"\"\"<p data-color=\"red\" data-text=\"x\"></p>\"\"\"\n" +
-                "fun FlowContent.f() { div { attributes[\"data-color\"] = \"red\" } }",
+            "import kotlinx.html.*\nfun FlowContent.f() { div { attributes[\"data-color\"] = \"red\"; attributes[\"data-text\"] = \"x\" } }",
         )
         val kt = myFixture.doHighlighting().filter { it.forcedTextAttributesKey != null }.map { it.text }
         assertTrue(kt.toString(), "text" in kt && "color" !in kt)
-    }
-
-    fun `test html is injected into a free-standing html string`() {
-        myFixture.configureByText(
-            "View.kt",
-            "fun side(name: String) = \"\"\"<div id=\"a\"><b>\$name</b></div>\"\"\"\nval sql = \"\"\"select * from x\"\"\"",
-        )
-        val manager = InjectedLanguageManager.getInstance(project)
-
-        fun hostAt(needle: String) =
-            com.intellij.psi.util.PsiTreeUtil.getParentOfType(
-                myFixture.file.findElementAt(myFixture.file.text.indexOf(needle)),
-                org.jetbrains.kotlin.psi.KtStringTemplateExpression::class.java,
-            )!!
-        val injected = manager.getInjectedPsiFiles(hostAt("<div"))
-        assertNotNull(injected)
-        // One injected file in two shreds, around the `${'$'}name` template.
-        assertEquals(
-            "HTML",
-            injected!!
-                .first()
-                .first.language.id,
-        )
-        assertEquals(2, injected.size)
-        assertNull(manager.getInjectedPsiFiles(hostAt("select")))
-    }
-
-    fun `test html is injected wherever the kotlin plugin injects none, and only there`() {
-        myFixture.addFileToProject(
-            "stubs/Language.kt",
-            "package org.intellij.lang.annotations\nannotation class Language(val value: String, val prefix: String = \"\", val suffix: String = \"\")",
-        )
-        val src =
-            """
-            import org.intellij.lang.annotations.Language
-            import io.github.markusaugust.streamlord.core.domain.*
-
-            fun take(@Language("HTML", prefix = "<ul>", suffix = "</ul>") body: String) = body
-
-            fun wrap(@Language("HTML") body: String) = body
-
-            @Language("HTML")
-            val joined = "<p>one</p>" + "<i>two</i>"
-
-            fun wrapped(x: String) = wrap("<ul>" + x + "<li>mid</li></ul>")
-
-            fun bracketed() = wrap(("<p>alone</p>") + "<i>sum</i>")
-
-            fun page(name: String) = interpolate { "<p>${'$'}{+name}</p>" }
-
-            fun hello(name: String) = interpolate { "Hello <b>${'$'}{+name}</b>" }
-
-            fun bold() = Trusted("<b>bold</b>")
-
-            fun items() = listOf("<li>a</li>")
-
-            fun call() = take("<li>arg</li>")
-
-            @Deprecated("<b>not</b> markup")
-            fun old() = 1
-            """.trimIndent()
-        myFixture.configureByText("View.kt", src)
-        val manager = InjectedLanguageManager.getInstance(project)
-
-        fun injected(needle: String): String? {
-            val host =
-                com.intellij.psi.util.PsiTreeUtil.getParentOfType(
-                    myFixture.file.findElementAt(src.indexOf(needle)),
-                    org.jetbrains.kotlin.psi.KtStringTemplateExpression::class.java,
-                )!!
-            return manager
-                .getInjectedPsiFiles(host)
-                ?.first()
-                ?.first
-                ?.let { it.language.id + " " + it.text }
-        }
-        // A mark on another function's parameter says nothing of the literals after it.
-        assertEquals("HTML <p></p>", injected("<p>\${+name"))
-        assertEquals("HTML Hello <b></b>", injected("Hello"))
-        // A call's argument is the Kotlin plugin's only where the parameter is marked, with what the mark adds.
-        assertEquals("HTML <b>bold</b>", injected("<b>bold"))
-        assertEquals("HTML <li>a</li>", injected("<li>a"))
-        assertEquals("HTML <ul><li>arg</li></ul>", injected("<li>arg"))
-        assertEquals(null, injected("<b>not"))
-        // A sum under a mark is one injection of the Kotlin plugin's, all its literals in it.
-        assertEquals("HTML <p>one</p><i>two</i>", injected("<i>two"))
-        assertEquals("HTML <ul>x<li>mid</li></ul>", injected("<li>mid"))
-        // A literal in parentheses is none of the sum's literals to the Kotlin plugin, which takes it for a value.
-        assertEquals("HTML <p>alone</p>", injected("<p>alone"))
     }
 }

@@ -154,7 +154,7 @@ object SignalSites {
     /**
      * Is the definition at [at] in [file] Streamlord's? It is unless the nearest call around it that
      * defines signals resolves to something that does not, `headers { set("count", 1) }` say. A key
-     * in an HTML string or a property of a signals class has no such call, and a call that does not
+     * in markup written in a string or a property of a signals class has no such call, and a call that does not
      * resolve counts.
      */
     fun byStreamlord(

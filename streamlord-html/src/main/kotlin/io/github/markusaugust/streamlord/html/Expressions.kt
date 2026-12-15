@@ -10,7 +10,7 @@ package io.github.markusaugust.streamlord.html
 /**
  * `$name`: a reference to a signal, by the name it was declared with. Dotted names reach nested
  * signals, and brackets a key no name reaches: `signal("form['first-name']")`. A hyphen outside
- * brackets is refused; see [Casing.reference].
+ * brackets is refused; see [Names](https://streamlord.sobernetics.no/signals/#names).
  */
 public fun signal(name: String): String = "$" + Casing.reference(name)
 

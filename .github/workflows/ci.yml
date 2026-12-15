@@ -94,7 +94,7 @@ jobs:
 
       # :analysis-js runs the tests of core's client part and of the analysis on Node as well, on
       # the Node that is installed: the one the extension is built with.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -148,7 +148,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -262,10 +262,16 @@ jobs:
         with:
           persist-credentials: false
 
-      # GraalVM rather than Temurin: this job compiles the service to a native image.
-      - uses: graalvm/setup-graalvm@60e76998d25690099182b796e99b8804da582d90 # v1.6.10
+      # GraalVM rather than Temurin: this job compiles the service to a native image, and the
+      # JDK it is built on is the JDK it runs. CE for JDK 21 ended at 21.0.2, so 25.
+      #
+      # `version` and not `java-version`: CE's JDK 25 updates are tagged graal-25.x, and
+      # java-version looks for jdk-25.x tags, which stop at 25.0.2. "25i-latest" asks Oracle's
+      # download service for the newest of them; a bare "25" makes this version of the action
+      # compare a four-part tag as semver and fail.
+      - uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1.6.11
         with:
-          java-version: "21"
+          version: "25i-latest"
           distribution: graalvm-community
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -277,7 +283,8 @@ jobs:
       # the Gradle cache lives in this runner, and a failure belongs in a log somebody
       # reads rather than in a docker build nobody can cache.
       - name: Compile the native image
-        run: ./gradlew :demo:nativeCompile --no-daemon
+        # The modules compile on the build's toolchain, 21, which JAVA_HOME no longer is.
+        run: ./gradlew :demo:nativeCompile --no-daemon -Porg.gradle.java.installations.paths="$JAVA_HOME_21_X64"
 
       # GHCR takes only lowercase, and the account is MarkusAugust. Computed rather than
       # written out, so a renamed account or a fork still pushes to the right place.
@@ -498,8 +505,8 @@ jobs:
 
           # The Run buttons on the reference pages. A POST from the docs' origin is preflighted,
           # the reader's values arrive nested under run.<id> through a serializer the image must
-          # carry, and the answer is a report of real Streamlord code: a name escaped, and the
-          # same name refused in onclick. An id that is not an example is a 404.
+          # carry, and the answer is a report of real Streamlord code: a name escaped by the
+          # DSL, and a javascript: URL refused by redirect. An id that is not an example is a 404.
           preflight=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 \
             -X OPTIONS \
             -H "Origin: $ORIGIN" \
@@ -525,17 +532,19 @@ jobs:
           refused=$(curl -s --max-time 5 -X POST \
             -H 'Content-Type: application/json' \
             -H "Origin: $ORIGIN" \
-            -d '{"run":{"onclick":{"name":"Merigall"}}}' \
-            http://localhost:8080/run/onclick)
+            -d '{"run":{"redirect":{"url":"javascript:alert(1)"}}}' \
+            http://localhost:8080/run/redirect)
 
-          echo "$refused" | grep -q 'would land inside onclick' \
-            || { echo "::error::/run/onclick was not refused by interpolate"; echo "$refused" | head -8; exit 1; }
+          echo "$refused" | grep -q 'runnable__refused' \
+            || { echo "::error::/run/redirect did not report a refusal"; echo "$refused" | head -8; exit 1; }
+          echo "$refused" | grep -q 'redirect follows a relative URL' \
+            || { echo "::error::/run/redirect did not refuse a javascript: URL"; echo "$refused" | head -8; exit 1; }
 
           missing=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -X POST \
             -H 'Content-Type: application/json' -d '{}' http://localhost:8080/run/nothing)
           [ "$missing" = "404" ] \
             || { echo "::error::/run/nothing returned $missing, not 404"; exit 1; }
-          echo "  a Run button escaped a name, refused it in onclick, and knew no other example"
+          echo "  a Run button escaped a name, refused a javascript: redirect, and knew no other example"
 
       # Known vulnerabilities in the image. On master this is the last point at which one can
       # still be kept out of production; on a release branch it is the warning before
@@ -743,7 +752,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm

@@ -10,7 +10,7 @@ const doc = (path: string, languageId: string, text: string, version = 1, scheme
   ({ uri: { ...Uri.file(path), scheme }, languageId, version, getText: () => text }) as unknown as vscode.TextDocument;
 
 /** Install a stand-in for a workspace event, and hand back what fires it. */
-function capture<T>(name: "onDidRenameFiles" | "onDidDeleteFiles" | "onDidOpenTextDocument"): { fire: (e: T) => void; restore: () => void } {
+function capture<T>(name: "onDidRenameFiles" | "onDidDeleteFiles" | "onDidOpenTextDocument" | "onDidCloseTextDocument"): { fire: (e: T) => void; restore: () => void } {
   const original = workspace[name];
   let listener: ((e: T) => void) | null = null;
   (workspace as Record<string, unknown>)[name] = (l: (e: T) => void) => {
@@ -67,7 +67,22 @@ describe("signal index", () => {
     assert.equal(fired, 3);
   });
 
-  it("says when definitions change, and only then", () => {
+  it("reads a document again for the engine its new language names, at the same version (#517)", async () => {
+    const index = new SignalIndex(new Set());
+    const text = `@* <p data-text="$hidden"></p> *@ <p data-text="$shown"></p>`;
+    const reads = async () => [...(await index.allPlaces()).values()].flatMap((p) => p.names.reads.map((r) => r.name));
+    files.set("/t/page.html", encode(text));
+    try {
+      index.update(doc("/t/page.html", "html", text, 1));
+      assert.deepEqual(await reads(), ["hidden", "shown"]);
+      index.update(doc("/t/page.html", "razor", text, 1));
+      assert.deepEqual(await reads(), ["shown"]);
+    } finally {
+      files.delete("/t/page.html");
+    }
+  });
+
+    it("says when definitions change, and only then", () => {
     const index = new SignalIndex(new Set());
     let fired = 0;
     index.onDidChangeDefinitions(() => fired++);
@@ -204,6 +219,134 @@ describe("signal index", () => {
     }
   });
 
+  // The explorer reports a renamed folder once, and no watcher reports the files under it.
+  it("reads the files of a renamed folder where they lie now", async () => {
+    const rename = capture<{ files: { oldUri: unknown; newUri: unknown }[] }>("onDidRenameFiles");
+    try {
+      const index = new SignalIndex(new Set());
+      index.update(doc("/r/templates/forms/page.html", "html", `<div data-signals:count="0"></div>`));
+      files.set("/r/views/forms/page.html", encode(`<div data-signals:count="0"></div>`));
+      rename.fire({ files: [{ oldUri: Uri.file("/r/templates"), newUri: Uri.file("/r/views") }] });
+      await settle();
+      assert.deepEqual([...index.allDefinitions()], ["count"]);
+      assert.deepEqual([...(await index.allPlaces()).keys()], ["file:///r/views/forms/page.html"]);
+    } finally {
+      rename.restore();
+      files.clear();
+    }
+  });
+
+  it("forgets what lay in the folder another is renamed onto", async () => {
+    const rename = capture<{ files: { oldUri: unknown; newUri: unknown }[] }>("onDidRenameFiles");
+    try {
+      const index = new SignalIndex(new Set());
+      index.update(doc("/o/new/page.html", "html", `<div data-signals:kept="0"></div>`));
+      index.update(doc("/o/old/gone.html", "html", `<div data-signals:replaced="0"></div>`));
+      files.set("/o/old/page.html", encode(`<div data-signals:kept="0"></div>`));
+      rename.fire({ files: [{ oldUri: Uri.file("/o/new"), newUri: Uri.file("/o/old") }] });
+      await settle();
+      assert.deepEqual([...index.allDefinitions()], ["kept"]);
+    } finally {
+      rename.restore();
+      files.clear();
+    }
+  });
+
+  it("reads the disk again when a document that is markup by its language alone is closed with edits not saved", async () => {
+    const closed = capture<vscode.TextDocument>("onDidCloseTextDocument");
+    try {
+      const index = new SignalIndex(new Set(["smarty"]));
+      files.set("/t/page.tpl", encode(`<div data-signals:saved="1"></div>`));
+      const edited = doc("/t/page.tpl", "smarty", `<div data-signals:draft="1"></div>`, 2);
+      index.update(edited);
+      assert.deepEqual([...index.allDefinitions()], ["draft"]);
+      closed.fire(edited);
+      await settle();
+      assert.deepEqual([...index.allDefinitions()], ["saved"]);
+    } finally {
+      closed.restore();
+      files.clear();
+    }
+  });
+
+  // Each change of the prefix reads the workspace again, and typing one in the settings starts several reads.
+  it("keeps the last read of the workspace, whichever read ends last", async () => {
+    const { findFiles } = workspace;
+    const readFile = workspace.fs.readFile;
+    files.set("/g/page.html", encode(`<div x-signals:count="1"></div>`));
+    workspace.findFiles = async (include?: unknown) => (String(include) === "**/*.kt" ? [Uri.file("/g/page.html")] : []);
+    const held: (() => void)[] = [];
+    workspace.fs.readFile = async (u) => {
+      const bytes = await readFile(u);
+      await new Promise<void>((resolve) => held.push(resolve));
+      return bytes;
+    };
+    try {
+      let prefix = "data-";
+      const index = new SignalIndex(new Set(), () => prefix);
+      const first = index.rebuild();
+      await settle();
+      workspace.fs.readFile = readFile;
+      prefix = "x-";
+      await index.rebuild();
+      assert.deepEqual(index.allDefinitions(), ["count"]);
+      held.forEach((resolve) => resolve());
+      await first;
+      assert.deepEqual(index.allDefinitions(), ["count"]);
+    } finally {
+      workspace.findFiles = findFiles;
+      workspace.fs.readFile = readFile;
+      files.clear();
+    }
+  });
+
+  it("keeps what is created, changed and deleted on disk while the workspace is read", async () => {
+    const listeners: Record<string, (u: unknown) => void> = {};
+    const on = (name: string) => (l: (u: unknown) => void) => {
+      listeners[name] = l;
+      return { dispose: () => {} };
+    };
+    const { createFileSystemWatcher, findFiles } = workspace;
+    (workspace as Record<string, unknown>).createFileSystemWatcher = () => ({ onDidChange: on("change"), onDidCreate: on("create"), onDidDelete: on("delete"), dispose: () => {} });
+    const page = (name: string) => encode(`<div data-signals:${name}="1"></div>`);
+    files.set("/c/changed.html", page("before"));
+    files.set("/c/deleted.html", page("gone"));
+    files.set("/c/folder/deleted.html", page("gone-too"));
+    const listed = [Uri.file("/c/changed.html"), Uri.file("/c/deleted.html"), Uri.file("/c/folder/deleted.html")];
+    // The workspace is listed, and its files are read, before the changes below; the read ends after them.
+    const reads: (() => void)[] = [];
+    const readFile = workspace.fs.readFile;
+    workspace.findFiles = async (include?: unknown) => (String(include) === "**/*.kt" ? listed : []);
+    workspace.fs.readFile = async (u) => {
+      const bytes = await readFile(u);
+      await new Promise<void>((resolve) => reads.push(resolve));
+      return bytes;
+    };
+    try {
+      const index = new SignalIndex(new Set());
+      const building = index.rebuild();
+      await settle();
+      workspace.fs.readFile = readFile;
+      files.set("/c/created.html", page("created"));
+      listeners.create?.(Uri.file("/c/created.html"));
+      files.set("/c/changed.html", page("after"));
+      listeners.change?.(Uri.file("/c/changed.html"));
+      files.delete("/c/deleted.html");
+      listeners.delete?.(Uri.file("/c/deleted.html"));
+      files.delete("/c/folder/deleted.html");
+      listeners.delete?.(Uri.file("/c/folder"));
+      await settle();
+      reads.forEach((resolve) => resolve());
+      await building;
+      assert.deepEqual([...index.allDefinitions()].sort(), ["after", "created"]);
+    } finally {
+      workspace.createFileSystemWatcher = createFileSystemWatcher;
+      workspace.findFiles = findFiles;
+      workspace.fs.readFile = readFile;
+      files.clear();
+    }
+  });
+
   it("forgets every file under a deleted folder", () => {
     const remove = capture<{ files: unknown[] }>("onDidDeleteFiles");
     try {
@@ -223,7 +366,7 @@ describe("signal index", () => {
     const inPackage = `${root}/app/src/main/kotlin/com/acme/adapter/out/Page.kt`;
     const left = ["build", "node_modules", ".gradle", "dist", "out", "target", ".idea", "src/.cache", "src/target", "build/generated/src/main/kotlin/out", "src/java/svc/target"];
     const skipped = left.map((f) => `${root}/${f}/Page.kt`);
-    const page = (name: string) => `fun page() = """<div data-signals:${name}="1"></div>"""`;
+    const page = (name: string) => `fun FlowContent.page() { div { attributes["data-signals:${name}"] = "1" } }`;
     files.set(kept, encode(page("kept")));
     files.set(inPackage, encode(page("packaged")));
     for (const p of skipped) files.set(p, encode(page("skipped")));

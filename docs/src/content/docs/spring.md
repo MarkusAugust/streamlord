@@ -3,8 +3,9 @@ title: "Spring"
 description: "What is particular to Spring Boot 4, on WebMVC and on WebFlux: the bean, streams that stay open, and errors."
 ---
 
-Streamlord works with Spring Boot 4, on WebMVC and on WebFlux. Spring Boot 3 is not supported.
-Spring itself is not included, so you keep the Spring version your Boot brings.
+Streamlord works with Spring Boot 4.1 or newer, and with 4.0 once Kotlin is raised to 2.3 as
+[Install](/install/#later-if-you-need-it) shows, on WebMVC and on WebFlux. Spring Boot 3 is not
+supported. Spring itself is not included, so you keep the Spring version your Boot brings.
 
 ## Declare the bean
 
@@ -104,16 +105,21 @@ For one piece of HTML, or one set of signals, answer once instead of opening a s
 @RestController
 class PanelController(private val streamlord: Streamlord) {
     @GetMapping("/panel")
-    fun panel(): ResponseEntity<String> = datastarElements("""<div id="panel">Quiet.</div>""")
+    fun panel(): ResponseEntity<String> =
+        datastarElements(
+            elements {
+                div {
+                    id = "panel"
+                    +"Quiet."
+                }
+            },
+        )
 
     @GetMapping("/gorvek/health")
     fun health(): ResponseEntity<String> =
         datastarSignals(mapOf("gorvekHealth" to 80), streamlord = streamlord)
 }
 ```
-
-Do not return an `Html` from `interpolate` as it is, with `ResponseEntity.ok(html)`. Spring writes
-it as JSON, and Datastar reads JSON as signals. Pass it to `datastarElements`.
 
 ## WebFlux
 

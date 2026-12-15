@@ -3,7 +3,9 @@ package io.github.markusaugust.streamlord.intellij
 import com.intellij.codeHighlighting.HighlightDisplayLevel
 import com.intellij.codeInsight.daemon.HighlightDisplayKey
 import com.intellij.lang.annotation.HighlightSeverity
+import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.profile.codeInspection.InspectionProjectProfileManager
+import com.intellij.psi.PsiDocumentManager
 import io.github.markusaugust.streamlord.intellij.analysis.StreamlordAnalysis
 import io.github.markusaugust.streamlord.intellij.inspections.DatastarAttributeInspection
 import io.github.markusaugust.streamlord.intellij.inspections.DatastarExpressionInspection
@@ -43,23 +45,6 @@ class InspectionTest : StreamlordTestCase() {
         val highlights = myFixture.doHighlighting().filter { it.description?.contains("comma operator") == true }
         assertEquals(listOf(","), highlights.map { it.text })
         assertEquals(HighlightSeverity.WARNING, highlights.single().severity)
-    }
-
-    fun `test html strings in kotlin get the attribute checks with offsets`() {
-        myFixture.configureByText(
-            "View.kt",
-            "fun side(): String = \"\"\"<div data-on:click__debunce.500ms=\"@post('/x')\"><p data-text=\"\${'\$'}count +\"></p></div>\"\"\"",
-        )
-        val highlights = myFixture.doHighlighting()
-        assertEquals(listOf("debunce.500ms"), highlights.filter { it.description?.startsWith("Unknown modifier") == true }.map { it.text })
-        // The syntax error sits at the end of the expression, which is the closing quote of the attribute.
-        assertEquals(1, highlights.count { it.description?.startsWith("Datastar expression") == true })
-        val fix = myFixture.getAllQuickFixes().first { it.text == "Change to __debounce" }
-        myFixture.launchAction(fix)
-        assertTrue(
-            myFixture.editor.document.text
-                .contains("__debounce.500ms"),
-        )
     }
 
     // The project has the DSL, so a kotlinx.html attribute is offered its helper; WithoutStreamlordTest has the other side.
@@ -117,16 +102,16 @@ class InspectionTest : StreamlordTestCase() {
             "Mine.kt",
             """
             package mine
-            fun patchElements(html: String) = html
-            fun f() = patchElements("<div>no id</div>")
+            fun dataText(expression: String) = expression
+            fun f() = dataText("1 +")
             """.trimIndent(),
         )
-        assertEquals(
-            emptyList<String>(),
-            myFixture.doHighlighting().filter { it.description?.contains("has no id") == true }.map { it.text },
+        assertEquals(0, myFixture.doHighlighting().count { it.inspectionToolId == "DatastarExpressionInspection" })
+        myFixture.configureByText(
+            "Theirs.kt",
+            "import io.github.markusaugust.streamlord.html.dataText\nimport kotlinx.html.*\nfun FlowContent.f() = span { dataText(\"1 +\") }",
         )
-        myFixture.configureByText("Theirs.kt", "fun f() = patchElements(\"<div>no id</div>\")")
-        assertEquals(1, myFixture.doHighlighting().count { it.description?.contains("has no id") == true })
+        assertEquals(1, myFixture.doHighlighting().count { it.inspectionToolId == "DatastarExpressionInspection" })
     }
 
     // In core's words, the arguments the analysis holds to core; Ktor is not on this project's classpath.
@@ -134,7 +119,6 @@ class InspectionTest : StreamlordTestCase() {
         myFixture.configureByText(
             "Sse.kt",
             """
-            import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
             import io.github.markusaugust.streamlord.core.domain.PatchElements
             import io.github.markusaugust.streamlord.core.domain.PatchSignals
             import io.github.markusaugust.streamlord.core.domain.ScriptResponse
@@ -145,7 +129,6 @@ class InspectionTest : StreamlordTestCase() {
                 executeScript("x()", attributes = mapOf("data-effect" to "y()"))
                 send(PatchElements.remove(""))
                 send(PatchSignals.remove("first-name"))
-                patchElements("<circle id=\"c\"/>", selector = "#sky", mode = ElementPatchMode.APPEND)
                 val answer = ScriptResponse("x()", attributes = mapOf("type" to "a\nb"))
                 o.removeElements("")
             }
@@ -162,47 +145,10 @@ class InspectionTest : StreamlordTestCase() {
                 "\"data-effect\"" to "executeScript throws",
                 "\"\"" to "PatchElements.remove throws",
                 "\"first-name\"" to "A signal name holds no hyphen",
-                "\"<circle id=\\\"c\\\"/>\"" to "patchElements throws",
                 "\"a\\nb\"" to "ScriptResponse throws",
             ),
             shown,
         )
-    }
-
-    // The official Datastar SDK's patchElements is not Streamlord's, and the same client takes what it sends.
-    fun `test html handed to the official sdk is judged as a patch, and what a function of one's own is handed is not`() {
-        myFixture.addFileToProject(
-            "dev/datastar/kotlin/sdk/ServerSentEventGenerator.kt",
-            """
-            package dev.datastar.kotlin.sdk
-            class PatchElementsOptions(val selector: String? = null)
-            class ServerSentEventGenerator {
-                fun patchElements(elements: String, options: PatchElementsOptions = PatchElementsOptions()) {}
-                fun executeScript(script: String) {}
-            }
-            """.trimIndent(),
-        )
-        myFixture.configureByText(
-            "Official.kt",
-            """
-            import dev.datastar.kotlin.sdk.ServerSentEventGenerator
-            fun f(sse: ServerSentEventGenerator) = sse.patchElements("<div data-onn:x=\"1\">x</div>")
-            """.trimIndent(),
-        )
-        val shown = myFixture.doHighlighting().mapNotNull { it.description }
-        assertTrue(shown.toString(), shown.any { it.contains("Unknown Datastar attribute data-onn.") })
-        assertEquals(shown.toString(), 1, shown.count { it.contains("has no id") })
-        myFixture.configureByText(
-            "Script.kt",
-            "import dev.datastar.kotlin.sdk.*\nfun f(sse: ServerSentEventGenerator, q: String) = sse.executeScript(\"say('\$q')\")",
-        )
-        assertEquals(1, myFixture.doHighlighting().count { it.description?.contains("The browser runs the script") == true })
-        myFixture.addFileToProject("feed/Feed.kt", "package feed\nclass Feed { fun patchElements(html: String) {} }")
-        myFixture.configureByText(
-            "Own.kt",
-            "import dev.datastar.kotlin.sdk.*\nimport feed.Feed\nfun f(feed: Feed, o: PatchElementsOptions) = feed.patchElements(\"<li>x</li>\")",
-        )
-        assertTrue(myFixture.doHighlighting().mapNotNull { it.description }.none { it.contains("has no id") })
     }
 
     fun `test a dsl name of another library reads no signal`() {
@@ -215,11 +161,11 @@ class InspectionTest : StreamlordTestCase() {
     }
 
     fun `test a signal no file defines is a warning`() {
-        val q = "\"\"\""
         myFixture.configureByText(
             "Demo.kt",
-            "fun f(): String = \$\$$q<div data-signals:teller=\"0\"><button data-on:click=\"\$telefon + 1\">x</button>" +
-                "<span data-text=\"\$teller\"></span></div>$q",
+            "fun FlowContent.f() { div { attributes[\"data-signals:teller\"] = \"0\"\n" +
+                "button { attributes[\"data-on:click\"] = \$\$\"\$telefon + 1\" }\n" +
+                "span { attributes[\"data-text\"] = \$\$\"\$teller\" } } }",
         )
         val highlights = myFixture.doHighlighting().filter { it.description?.contains("defines the signal") == true }
         assertEquals(listOf("\$telefon"), highlights.map { it.text })
@@ -326,5 +272,50 @@ class InspectionTest : StreamlordTestCase() {
         } finally {
             profile.setErrorLevel(key, HighlightDisplayLevel.ERROR, project)
         }
+    }
+
+    // The fix was found for the text before the edit: applied, it is the fix of the text as it is now.
+    fun `test a fix applied after an edit above it is made where the text now is`() {
+        val source = "fun f() { dataOnClick(\"\$count++\") }"
+        myFixture.configureByText("Edited.kt", "// routes\n$source")
+        myFixture.doHighlighting()
+        myFixture.launchAction(myFixture.getAllQuickFixes().first { it.text == "Use increment(\"count\")" })
+        val wanted = myFixture.editor.document.text
+
+        myFixture.configureByText("Routes.kt", source)
+        myFixture.doHighlighting()
+        val fix = myFixture.getAllQuickFixes().first { it.text == "Use increment(\"count\")" }
+        WriteCommandAction.runWriteCommandAction(project) { myFixture.editor.document.insertString(0, "// routes\n") }
+        PsiDocumentManager.getInstance(project).commitAllDocuments()
+        myFixture.launchAction(fix)
+        assertEquals(wanted, myFixture.editor.document.text)
+    }
+
+    // The platform's "Fix all" takes the fixes of one class for one kind of fix, and here one class writes every fix there is.
+    fun `test no fix is offered for every problem of the file at once`() {
+        myFixture.configureByText(
+            "Three.kt",
+            "fun f() { dataOnClick(\"\$co<caret>unt++\") }\nfun g() { dataOnClick(\"\$count++\") }\nfun h() { dataOnClick(\"\$other = 1\") }",
+        )
+        myFixture.doHighlighting()
+        val offered = myFixture.availableIntentions.map { it.text }
+        assertContainsElements(offered, "Use increment(\"count\")")
+        assertEquals(emptyList<String>(), offered.filter { it.startsWith("Fix all 'Kotlin value in a Datastar expression") })
+    }
+
+    // The platform reads a description as a template: XML entities, <code>, and its marks #ref, #loc, #end and #treeend.
+    fun `test a message says the text it quotes as written, whatever a description template reads in it`() {
+        myFixture.configureByText(
+            "quoted.html",
+            "<div data-on:click=\"@post('/x', {'<code>': 1, '&amp;lt;': 2})\"></div>" +
+                "<div data-signals:#loc=\"1\"></div><div data-on:input__debounce.#ref=\"1\"></div>",
+        )
+        val wanted = StreamlordAnalysis.getInstance(project).htmlIssues(myFixture.file).map { it.message }
+        assertTrue(wanted.toString(), wanted.any { "<code>" in it } && wanted.any { "&lt;" in it } && wanted.any { "#loc" in it })
+        // A zero-width character sets a mark apart; it is not seen.
+        val said = myFixture.doHighlighting().mapNotNull { it.description }.map { it.replace("\u200C", "") }
+        assertEquals(emptyList<String>(), wanted.filter { message -> said.none { message in it } })
+        // The tooltip is made from the same reading, so no entity of the template is left in it for Swing to show.
+        assertEquals(emptyList<String>(), myFixture.doHighlighting().mapNotNull { it.toolTip }.filter { "apos;" in it || "amp;amp;" in it })
     }
 }

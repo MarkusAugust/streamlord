@@ -258,7 +258,53 @@ export const workspace = {
   }),
 };
 
-export const window = { showInformationMessage: () => {} };
+export const window = {
+  showInformationMessage: () => {},
+  createOutputChannel: () => ({ appendLine: () => {}, dispose: () => {} }),
+  onDidChangeActiveColorTheme: noop,
+};
+
+export const DiagnosticSeverity = { Error: 0, Warning: 1, Information: 2, Hint: 3 } as const;
+
+export class Diagnostic {
+  source?: string;
+  code?: unknown;
+  constructor(
+    readonly range: Range,
+    readonly message: string,
+    readonly severity?: number,
+  ) {}
+}
+
+/** The diagnostics an activated extension shows, by the document's uri. */
+export const shown = new Map<string, Diagnostic[]>();
+
+/** What an activated extension registered, by the name of the call and with its arguments. */
+export const registered = new Map<string, unknown[]>();
+const register = (name: string) => (...args: unknown[]) => {
+  registered.set(name, args);
+  return new Disposable();
+};
+
+export const languages = {
+  createDiagnosticCollection: () => ({
+    set: (u: MockUri, list: Diagnostic[]) => void shown.set(u.toString(), list),
+    delete: (u: MockUri) => void shown.delete(u.toString()),
+    dispose: () => shown.clear(),
+  }),
+  registerCodeLensProvider: register("registerCodeLensProvider"),
+  registerCompletionItemProvider: register("registerCompletionItemProvider"),
+  registerHoverProvider: register("registerHoverProvider"),
+  registerSignatureHelpProvider: register("registerSignatureHelpProvider"),
+  registerDefinitionProvider: register("registerDefinitionProvider"),
+  registerReferenceProvider: register("registerReferenceProvider"),
+  registerRenameProvider: register("registerRenameProvider"),
+  registerCodeActionsProvider: register("registerCodeActionsProvider"),
+};
+
+export const commands = { registerCommand: noop };
+
+export const debug = { registerDebugAdapterTrackerFactory: noop, onDidTerminateDebugSession: noop };
 
 /** A TextDocument over a string, with the two lookups the providers use. */
 export class MockDocument {

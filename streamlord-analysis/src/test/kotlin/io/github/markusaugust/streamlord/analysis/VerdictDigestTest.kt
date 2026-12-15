@@ -97,9 +97,8 @@ class VerdictDigestTest {
                     val page = judgedPage(attribute!!, value.substring(0, typed)).first
                     if (typedPages.add(page.text)) add("html: ${page.text}", issues(analyzer.analyzeHtml(page)))
                 }
-                // The whole value the two other ways markup is written: in a Kotlin string of HTML and through the DSL.
+                // The whole value the other way markup is written: through the DSL.
                 val page = judgedPage(attribute!!, value).first.text
-                add("string: $page", issues(analyzer.analyzeKotlin("fun f() = ${kotlinLiteral(page)}")))
                 add("dsl: $page", issues(analyzer.analyzeKotlin(judgedCall("attributes[\"$attribute\"] = ${kotlinLiteral(value)}"))))
             }
         }
@@ -115,7 +114,6 @@ class VerdictDigestTest {
     }
 
     private fun cases() {
-        for (cell in ValueMatrix(analyzer).cells()) add("value-matrix.json: ${cell.name}", issues(cell.analyse(cell.source)))
         for (case in sharedCases("fixes.json")) {
             val source = case.string("source")!!
             val found =

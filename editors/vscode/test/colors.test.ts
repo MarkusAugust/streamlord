@@ -30,6 +30,29 @@ describe("recommended colours", () => {
     assert.deepEqual(withoutRecommendedColors(applied), { textMateRules: [mine], "[Monokai]": { textMateRules: [mine] } });
   });
 
+  // The setting is the user's, hand-written: what is not written as rules is theirs to mend, and stays as it is.
+  it("leaves a setting that is not written as rules as it is, through apply and remove", async () => {
+    const { refreshedRecommendedColors } = await import("../src/colors.ts");
+    const written: Record<string, unknown>[] = [
+      { textMateRules: "comment" },
+      { textMateRules: { scope: "comment" } },
+      { textMateRules: [null, "comment", { name: 5, scope: "comment", settings: {} }, mine] },
+      { "[Monokai]": "#123456" },
+      { "[Monokai]": null },
+      { "[Monokai]": { textMateRules: { scope: "comment" } } },
+      { "[Monokai]": { textMateRules: [], comments: "#123456" }, comments: "#654321" },
+    ];
+    for (const current of written) {
+      const applied = withRecommendedColors(refreshedRecommendedColors(current), { name: "Quiet", dark: true });
+      assert.deepEqual(applied["[Quiet]"], { textMateRules: DARK_RULES });
+      assert.deepEqual(withoutRecommendedColors(applied), current);
+    }
+    // The theme in use gets the palette whatever stood in its place.
+    for (const own of ["#123456", null, { textMateRules: { scope: "comment" } }]) {
+      assert.deepEqual(withRecommendedColors({ "[Quiet]": own }, { name: "Quiet", dark: true }), { "[Quiet]": { textMateRules: DARK_RULES } });
+    }
+  });
+
   it("colours the scopes the grammars write", () => {
     const scopes = DARK_RULES.flatMap((r) => r.scope);
     assert.ok(scopes.includes("variable.other.enummember.modifier-arg.datastar"));

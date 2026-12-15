@@ -11,8 +11,8 @@ name or an object under it, a <code>$</code> or a letter beyond ASCII), a filter
 last slash, which the client matches as text, and <code>data-computed</code> without a key whose value is sure to be no function.
 <p>
 Datastar's client holds no null: in <code>data-signals</code> a null removes the key, and an expression that reads the signal gets
-<code>""</code>. So <code>dataSignals("selected" to null)</code> declares nothing and is flagged; declare the signal with the value it
-starts as.
+<code>""</code>. So <code>dataSignals("selected" to null)</code> declares nothing and is flagged, and so is <code>data-signals:selected</code>
+with no value, an empty one, <code>null</code> or <code>undefined</code>; declare the signal with the value it starts as.
 </p>
 <!-- tooltip end -->
 </body>

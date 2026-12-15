@@ -1,0 +1,2509 @@
+package io.github.markusaugust.streamlord.core.domain
+
+import io.github.markusaugust.streamlord.core.client.regex
+
+/**
+ * The HTML standard's tree construction, as far as it decides which element each element ends up in: the insertion
+ * modes, the stack of open elements and its scopes, the list of active formatting elements and the adoption agency,
+ * foster parenting, the form pointer and foreign content. It follows parse5, which the tests hold the walk to, step by
+ * step; text, comments and errors make no elements and are left out, but text still closes and reopens elements as
+ * the standard says.
+ *
+ * Markup is read as Datastar reads a patch ([page]): as a page where it holds `</html>`, `</head>` or `</body>`
+ * outside an svg, and otherwise inside `<body><template>`. [walkMarkup] tells it each tag and each run of text, and
+ * [finish] reports each element the tree holds by the tag it was made for, and the element of a tag it stands in:
+ * the tag's own element, and each copy the tree builder makes of a formatting element left open. A tag the tree
+ * builder drops is reported where it would have stood.
+ */
+internal class TreeBuilder(
+    private val report: (start: Int, copy: Int, parent: Int, parentCopy: Int) -> Unit,
+    private val page: Boolean,
+) {
+    private class Node(
+        val name: String,
+        val ns: Int,
+        val tag: Int,
+        val attrs: List<Pair<String, String>>,
+    ) {
+        var parent: Node? = null
+        val children = ArrayList<Node>()
+
+        // Its place on the stack of open elements, and what a search down the stack from it finds.
+        var key = 0L
+        var onStack = false
+        var item: Node? = null
+        var definition: Node? = null
+        var decider: Node? = null
+        var tableOrTemplate: Node? = null
+
+        // Its entry in the list of active formatting elements.
+        var entry: Entry? = null
+    }
+
+    // An entry of the list of active formatting elements, linked to the entries before and after it and ordered by
+    // a number that grows along the list; a marker has no node.
+    private class Entry(
+        var node: Node?,
+        val alike: String?,
+    ) {
+        var older: Entry? = null
+        var newer: Entry? = null
+        var order = 0.0
+        var linked = false
+    }
+
+    private val document = Node("#document", NS_HTML, -1, emptyList())
+    private val stack = ArrayList<Node>()
+
+    // The list of active formatting elements, its markers, and its entries by name and by what Noah's ark compares.
+    private var newest: Entry? = null
+    private val markers = ArrayList<Entry>()
+    private val entriesNamed = HashMap<String, ArrayList<Entry>>()
+    private val entriesAlike = HashMap<String, ArrayList<Entry>>()
+    private var runSpaces = false
+    private val templateModes = ArrayList<Int>() // Nearest last.
+    private var mode = INITIAL
+    private var original = INITIAL
+    private var head: Node? = null
+    private var form: Node? = null
+    private var quirks = true
+    private var framesetOk = true
+    private var fostering = false
+    private var templates = 0
+
+    // The template a patch is read in, which no end tag in the patch closes.
+    private var patchTemplate: Node? = null
+    private var started = false
+    private var bookmark: Entry? = null
+
+    private val starts = ArrayList<Int>()
+    private val fallback = HashMap<Int, Node?>()
+    private val first = HashMap<Int, Node>()
+
+    // The tag being processed.
+    private var tagStart = -1
+    private var tagAttrs: List<Pair<String, String>> = emptyList()
+
+    private val current: Node? get() = stack.lastOrNull()
+
+    /** A doctype, [declaration] from its `<` to past its `>`: before anything else of a page, it decides quirks mode. */
+    fun doctype(declaration: String) {
+        if (!started && page) {
+            started = true
+            quirks = quirksMode(declaration)
+            mode = BEFORE_HTML
+        }
+    }
+
+    /** A run of text; [visible] when it holds more than spaces, and [spaces] when it holds any. */
+    fun text(
+        visible: Boolean,
+        spaces: Boolean,
+    ) {
+        if (!started) {
+            // Text before anything else of a page opens it, in quirks mode.
+            if (!page || !visible) return
+            begin()
+        }
+        runSpaces = spaces
+        if (inForeignNode()) {
+            if (visible) framesetOk = false
+            return
+        }
+        character(visible)
+    }
+
+    fun startTag(
+        name: String,
+        start: Int,
+        selfClosing: Boolean,
+        attrs: List<Pair<String, String>>,
+        rawText: Boolean,
+    ) {
+        if (!started) begin()
+        tagStart = start
+        tagAttrs = attrs
+        starts += start
+        // On a page, a second `<html>` or `<body>` gives its attributes to the page's own, which nothing but the page holds.
+        fallback[start] = if (page && (name == "html" || name == "head" || name == "body")) null else insertionParent()
+        val before = current
+        processStartTag(name, selfClosing)
+        // The walk reads the body of a raw-text element as text, so the element stays current until its end tag; one the
+        // walk reads tags in, as where it takes an svg for closed, is closed by the first tag of it.
+        val top = current
+        if (top != null && top !== before && top.tag == start && top.ns == NS_HTML && (rawText || name in TEXT_ELEMENTS)) {
+            if (mode != TEXT) original = mode
+            mode = TEXT
+        }
+    }
+
+    fun endTag(name: String) {
+        if (!started) return
+        tagStart = -1
+        tagAttrs = emptyList()
+        if (currentNotInHtml()) endTagInForeign(name) else endTagOutsideForeign(name)
+    }
+
+    /**
+     * Reports each element the tree holds that a tag made: its tag, which of the tag's elements it is (0 for the
+     * tag's own, 1 and on for its copies), and the same of the nearest such element it stands in, or -1 for none.
+     */
+    fun finish() {
+        val copies = HashMap<Int, Int>()
+        val number = HashMap<Node, Int>()
+        val nodes = ArrayList<Node>()
+        val above = ArrayList<Node?>()
+        for (child in document.children) {
+            nodes += child
+            above += null
+        }
+        // The nearest element a tag made at or above each node, for the tags the tree builder drops.
+        val inside = HashMap<Node, Node?>()
+        while (nodes.isNotEmpty()) {
+            val node = nodes.removeAt(nodes.size - 1)
+            val parent = above.removeAt(above.size - 1)
+            var here = parent
+            if (node.tag >= 0) {
+                val n = if (first[node.tag] === node) 0 else (copies[node.tag] ?: 0) + 1
+                if (n > 0) copies[node.tag] = n
+                number[node] = n
+                report(node.tag, n, parent?.tag ?: -1, parent?.let { number.getValue(it) } ?: 0)
+                here = node
+            }
+            inside[node] = here
+            for (child in node.children) {
+                nodes += child
+                above += here
+            }
+        }
+        for (start in starts) {
+            if (first[start]?.let { it in number } == true) continue
+            val at = fallback[start]?.let { inside[it] }
+            report(start, 0, at?.tag ?: -1, at?.let { number.getValue(it) } ?: 0)
+        }
+    }
+
+    private fun begin() {
+        started = true
+        if (page) {
+            mode = BEFORE_HTML
+            return
+        }
+        val html = fake("html", document)
+        push(html)
+        head = fake("head", html)
+        val body = fake("body", html)
+        push(body)
+        val template = fake("template", body)
+        push(template)
+        patchTemplate = template
+        addMarker()
+        templateModes += IN_TEMPLATE
+        mode = IN_TEMPLATE
+        framesetOk = false
+    }
+
+    private fun fake(
+        name: String,
+        parent: Node,
+    ): Node = Node(name, NS_HTML, -1, emptyList()).also { append(parent, it) }
+
+    // Tree operations. The order of children does not decide a parent, so inserting before a node is appending.
+
+    private fun append(
+        parent: Node,
+        node: Node,
+    ) {
+        node.parent?.children?.remove(node)
+        node.parent = parent
+        parent.children += node
+    }
+
+    private fun detach(node: Node) {
+        node.parent?.children?.remove(node)
+        node.parent = null
+    }
+
+    private fun create(
+        name: String,
+        ns: Int,
+    ): Node {
+        val node = Node(name, ns, tagStart, tagAttrs)
+        if (tagStart >= 0) first.getOrPut(tagStart) { node }
+        return node
+    }
+
+    private fun insertionParent(): Node? = if (shouldFoster()) fosterParent() else current ?: document
+
+    private fun attach(node: Node) {
+        append(insertionParent() ?: document, node)
+    }
+
+    private fun insertElement(
+        name: String,
+        ns: Int = NS_HTML,
+    ) {
+        val node = create(name, ns)
+        attach(node)
+        push(node)
+    }
+
+    private fun appendElement(
+        name: String,
+        ns: Int = NS_HTML,
+    ) {
+        attach(create(name, ns))
+    }
+
+    private fun insertFake(name: String) {
+        val node = Node(name, NS_HTML, -1, emptyList())
+        attach(node)
+        push(node)
+    }
+
+    // The stack of open elements. Each open element has a key that grows up the stack, and keeps what a search down
+    // the stack from it finds; the open elements of each name, the special ones and those that bound each scope are
+    // kept in order besides, so that no search goes through the stack.
+
+    private val named = HashMap<String, ArrayList<Node>>()
+    private val namedAny = HashMap<String, ArrayList<Node>>()
+    private val htmlNodes = ArrayList<Node>()
+    private val namedHtml = HashMap<String, ArrayList<Node>>()
+    private val specials = ArrayList<Node>()
+    private val bounds = Array(SCOPES) { ArrayList<Node>() }
+
+    private fun isSpecial(node: Node): Boolean =
+        when (node.ns) {
+            NS_HTML -> node.name in SPECIAL_HTML
+            NS_SVG -> node.name in SCOPING_SVG
+            else -> node.name in SCOPING_MATH
+        }
+
+    private fun bounds(
+        node: Node,
+        scope: Int,
+    ): Boolean =
+        when (node.ns) {
+            NS_HTML -> {
+                when (scope) {
+                    TABLE_SCOPE -> node.name == "table" || node.name == "html"
+                    BUTTON_SCOPE -> node.name in SCOPING || node.name == "button"
+                    LIST_SCOPE -> node.name in SCOPING || node.name == "ol" || node.name == "ul"
+                    else -> node.name in SCOPING
+                }
+            }
+
+            NS_SVG -> {
+                scope != TABLE_SCOPE && node.name in SCOPING_SVG
+            }
+
+            else -> {
+                scope != TABLE_SCOPE && node.name in SCOPING_MATH
+            }
+        }
+
+    // Whether [node] changes what a search down the stack finds: the list item loop, a reset of the insertion mode,
+    // the search for a table or a template.
+    private fun decides(node: Node): Boolean =
+        node.name == "li" || node.name == "dd" || node.name == "dt" || isSpecial(node) || node.name in DECIDERS
+
+    private fun settle(
+        node: Node,
+        below: Node?,
+    ) {
+        val stops = isSpecial(node) && node.name != "address" && node.name != "div" && node.name != "p"
+        node.item =
+            if (node.name == "li") {
+                node
+            } else if (stops) {
+                null
+            } else {
+                below?.item
+            }
+        node.definition =
+            if (node.name == "dd" || node.name == "dt") {
+                node
+            } else if (stops) {
+                null
+            } else {
+                below?.definition
+            }
+        node.decider = if (node.name in DECIDERS) node else below?.decider
+        node.tableOrTemplate = if (node.name == "table" || node.name == "template") node else below?.tableOrTemplate
+    }
+
+    private fun lists(node: Node): List<ArrayList<Node>> {
+        val out = ArrayList<ArrayList<Node>>(6)
+        out += namedAny.getOrPut(node.name) { ArrayList() }
+        // An svg element whose name the tree builder writes with capitals is closed by no end tag in HTML.
+        if (!(node.ns == NS_SVG && node.name in SVG_CAPITALS)) out += named.getOrPut(node.name) { ArrayList() }
+        if (node.ns == NS_HTML) out += namedHtml.getOrPut(node.name) { ArrayList() }
+        if (isSpecial(node)) out += specials
+        for (scope in 0 until SCOPES) if (bounds(node, scope)) out += bounds[scope]
+        return out
+    }
+
+    private fun push(node: Node) {
+        val below = current
+        node.key = (below?.key ?: 0L) + KEY_STEP
+        node.onStack = true
+        settle(node, below)
+        stack += node
+        for (list in lists(node)) list += node
+        if (node.ns == NS_HTML) htmlNodes += node
+        if (node.name == "template" && node.ns == NS_HTML) templates++
+    }
+
+    private fun pop() {
+        val node = stack.removeAt(stack.size - 1)
+        node.onStack = false
+        for (list in lists(node)) list.removeAt(list.lastIndexOf(node))
+        if (node.name == "template" && node.ns == NS_HTML) templates--
+    }
+
+    private fun shortenTo(length: Int) {
+        while (stack.size > length) pop()
+    }
+
+    // Where [node] stands on the stack, by its key.
+    private fun indexOf(node: Node): Int {
+        if (!node.onStack) return -1
+        var low = 0
+        var high = stack.size - 1
+        while (low <= high) {
+            val mid = (low + high) ushr 1
+            val key = stack[mid].key
+            when {
+                key < node.key -> low = mid + 1
+                key > node.key -> high = mid - 1
+                else -> return mid
+            }
+        }
+        return -1
+    }
+
+    // What a search down from each element above [from] finds, after an element that decides one came or went.
+    private fun resettle(from: Int) {
+        for (i in maxOf(from, 0) until stack.size) settle(stack[i], stack.getOrNull(i - 1))
+    }
+
+    private fun removeFromStack(node: Node) {
+        val i = indexOf(node)
+        if (i < 0) return
+        if (i == stack.size - 1) {
+            pop()
+            return
+        }
+        stack.removeAt(i)
+        node.onStack = false
+        for (list in lists(node)) list.removeAt(list.lastIndexOf(node))
+        if (node.name == "template" && node.ns == NS_HTML) templates--
+        if (decides(node)) resettle(i)
+    }
+
+    // Puts [node] on the stack right after [after], as the adoption agency does with a formatting element's copy.
+    private fun insertAfter(
+        after: Node,
+        node: Node,
+    ) {
+        val i = indexOf(after) + 1
+        val next = stack.getOrNull(i)
+        if (next != null && next.key - after.key < 2) {
+            for ((k, n) in stack.withIndex()) n.key = (k + 1) * KEY_STEP
+        }
+        node.key = if (next == null) after.key + KEY_STEP else after.key + (next.key - after.key) / 2
+        node.onStack = true
+        stack.add(i, node)
+        settle(node, after)
+        for (list in lists(node)) list.add(insertionPoint(list, node.key), node)
+        if (node.name == "template" && node.ns == NS_HTML) templates++
+        if (decides(node)) resettle(i + 1)
+    }
+
+    private fun insertionPoint(
+        list: ArrayList<Node>,
+        key: Long,
+    ): Int {
+        var i = list.size
+        while (i > 0 && list[i - 1].key > key) i--
+        return i
+    }
+
+    // Puts [copy] where [node] stands on the stack.
+    private fun replaceOnStack(
+        node: Node,
+        copy: Node,
+    ) {
+        val i = indexOf(node)
+        copy.key = node.key
+        copy.onStack = true
+        node.onStack = false
+        stack[i] = copy
+        settle(copy, stack.getOrNull(i - 1))
+        for (list in lists(node)) list[list.lastIndexOf(node)] = copy
+    }
+
+    private fun popUntilNamePopped(name: String) {
+        var i = stack.size
+        do {
+            i = lastIndexOfName(name, i - 1)
+        } while (i > 0 && stack[i].ns != NS_HTML)
+        shortenTo(maxOf(i, 0))
+    }
+
+    private fun lastIndexOfName(
+        name: String,
+        from: Int,
+    ): Int {
+        var i = from
+        while (i >= 0 && stack[i].name != name) i--
+        return i
+    }
+
+    private fun popUntilPopped(names: Set<String>) {
+        var i = stack.size - 1
+        while (i >= 0 && !(stack[i].name in names && stack[i].ns == NS_HTML)) i--
+        shortenTo(maxOf(i, 0))
+    }
+
+    private fun clearBackTo(names: Set<String>) {
+        var i = stack.size - 1
+        while (i >= 0 && !(stack[i].name in names && stack[i].ns == NS_HTML)) i--
+        shortenTo(i + 1)
+    }
+
+    private fun currentName(): String? = current?.name
+
+    // Whether an open HTML element of one of [names] stands above every element that bounds [scope]. With none open
+    // and nothing that bounds it, the standard's search runs off the stack and says yes.
+    private fun inScope(
+        scope: Int,
+        vararg names: String,
+    ): Boolean {
+        val bound = bounds[scope].lastOrNull()
+        var nearest: Node? = null
+        for (name in names) {
+            val node = namedHtml[name]?.lastOrNull() ?: continue
+            if (nearest == null || node.key > nearest.key) nearest = node
+        }
+        if (nearest == null) return bound == null
+        return bound == null || nearest.key >= bound.key
+    }
+
+    private fun hasInScope(name: String) = inScope(DEFAULT_SCOPE, name)
+
+    private fun hasInButtonScope(name: String) = inScope(BUTTON_SCOPE, name)
+
+    private fun hasInListItemScope(name: String) = inScope(LIST_SCOPE, name)
+
+    private fun hasHeadingInScope() = inScope(DEFAULT_SCOPE, "h1", "h2", "h3", "h4", "h5", "h6")
+
+    private fun hasInTableScope(name: String) = inScope(TABLE_SCOPE, name)
+
+    private fun hasTableBodyContextInTableScope() = inScope(TABLE_SCOPE, "tbody", "thead", "tfoot")
+
+    private fun hasInSelectScope(name: String): Boolean {
+        for (i in stack.indices.reversed()) {
+            val node = stack[i]
+            if (node.ns != NS_HTML) continue
+            if (node.name == name) return true
+            if (node.name != "option" && node.name != "optgroup") return false
+        }
+        return true
+    }
+
+    private fun generateImpliedEndTags() {
+        while (currentName() in IMPLIED_END) pop()
+    }
+
+    private fun generateImpliedEndTagsThoroughly() {
+        while (currentName() in IMPLIED_END_THOROUGHLY) pop()
+    }
+
+    private fun generateImpliedEndTagsExcept(name: String) {
+        while (currentName().let { it != null && it != name && it in IMPLIED_END_THOROUGHLY }) pop()
+    }
+
+    // Foreign content.
+
+    private fun isHtmlIntegrationPoint(node: Node): Boolean =
+        if (node.ns == NS_MATH && node.name == "annotation-xml") {
+            node.attrs
+                .firstOrNull { it.first == "encoding" }
+                ?.second
+                ?.lowercase() in HTML_ANNOTATION_ENCODINGS
+        } else {
+            node.ns == NS_SVG && node.name in SCOPING_SVG
+        }
+
+    private fun isMathTextIntegrationPoint(node: Node): Boolean = node.ns == NS_MATH && node.name in MATH_TEXT_POINTS
+
+    private fun isIntegrationPoint(node: Node): Boolean = isHtmlIntegrationPoint(node) || isMathTextIntegrationPoint(node)
+
+    private fun currentNotInHtml(): Boolean = current.let { it != null && it.ns != NS_HTML }
+
+    private fun inForeignNode(): Boolean = current.let { it != null && it.ns != NS_HTML && !isIntegrationPoint(it) }
+
+    private fun shouldProcessInForeign(name: String): Boolean {
+        val node = current ?: return false
+        if (node.ns == NS_HTML) return false
+        if (name == "svg" && node.name == "annotation-xml" && node.ns == NS_MATH) return false
+        return inForeignNode() || ((name == "mglyph" || name == "malignmark") && !isHtmlIntegrationPoint(node))
+    }
+
+    private fun popUntilHtmlOrIntegrationPoint() {
+        while (current.let { it != null && it.ns != NS_HTML && !isIntegrationPoint(it) }) pop()
+    }
+
+    private fun causesExit(name: String): Boolean =
+        name in EXITS_FOREIGN_CONTENT ||
+            (name == "font" && tagAttrs.any { it.first == "color" || it.first == "size" || it.first == "face" })
+
+    // Active formatting elements.
+
+    private fun reconstructFormatting() {
+        val last = newest ?: return
+        if (last.node.let { it == null || it.onStack }) return
+        var entry: Entry = last
+        while (true) {
+            val older = entry.older ?: break
+            if (older.node.let { it == null || it.onStack }) break
+            entry = older
+        }
+        var at: Entry? = entry
+        while (at != null) {
+            val old = at.node!!
+            val node = Node(old.name, old.ns, old.tag, old.attrs)
+            attach(node)
+            push(node)
+            old.entry = null
+            node.entry = at
+            at.node = node
+            at = at.newer
+        }
+    }
+
+    private fun lastMarkerOrder(): Double = markers.lastOrNull()?.order ?: Double.NEGATIVE_INFINITY
+
+    private fun addMarker() {
+        val marker = Entry(null, null)
+        link(newest, marker)
+        markers += marker
+    }
+
+    // Links [entry] in after [after], or at the oldest end, and gives it an order between its neighbours.
+    private fun link(
+        after: Entry?,
+        entry: Entry,
+    ) {
+        val next = if (after == null) null else after.newer
+        entry.linked = true
+        entry.older = after
+        entry.newer = next
+        after?.newer = entry
+        next?.older = entry
+        if (after === newest) newest = entry
+        val low = after?.order ?: 0.0
+        entry.order = if (next == null) low + 1 else (low + next.order) / 2
+        if (next != null && !(entry.order > low && entry.order < next.order)) {
+            // The gap between two entries is used up: number the whole list again.
+            var oldest: Entry = entry
+            while (true) oldest = oldest.older ?: break
+            var n = 1.0
+            var e: Entry? = oldest
+            while (e != null) {
+                e.order = n++
+                e = e.newer
+            }
+        }
+        val node = entry.node ?: return
+        node.entry = entry
+        insertByOrder(entriesNamed.getOrPut(node.name) { ArrayList() }, entry)
+        insertByOrder(entriesAlike.getOrPut(entry.alike!!) { ArrayList() }, entry)
+    }
+
+    private fun insertByOrder(
+        list: ArrayList<Entry>,
+        entry: Entry,
+    ) {
+        var i = list.size
+        while (i > 0 && list[i - 1].order > entry.order) i--
+        list.add(i, entry)
+    }
+
+    // Takes [entry] out of the list; one already out stays out, as parse5's removeEntry does.
+    private fun unlink(entry: Entry) {
+        if (!entry.linked) return
+        entry.linked = false
+        entry.older?.newer = entry.newer
+        entry.newer?.older = entry.older
+        if (newest === entry) newest = entry.older
+        entry.older = null
+        entry.newer = null
+        val node = entry.node ?: return
+        if (node.entry === entry) node.entry = null
+        entriesNamed.getValue(node.name).let { it.removeAt(it.lastIndexOf(entry)) }
+        entriesAlike.getValue(entry.alike!!).let { it.removeAt(it.lastIndexOf(entry)) }
+    }
+
+    private fun clearFormattingToMarker() {
+        while (true) {
+            val entry = newest ?: return
+            unlink(entry)
+            if (entry.node == null) {
+                markers.removeAt(markers.size - 1)
+                return
+            }
+        }
+    }
+
+    private fun alikeKey(node: Node): String =
+        node.name + "\u0000" + node.ns + "\u0000" + node.attrs.sortedBy { it.first }.joinToString("\u0000") { it.first + "=" + it.second }
+
+    private fun pushFormatting(node: Node) {
+        // Noah's ark: of the like elements since the last marker, the two newest are kept.
+        val key = alikeKey(node)
+        val alike = entriesAlike[key]
+        if (alike != null) {
+            val after = lastMarkerOrder()
+            while (alike.size >= 3 && alike[alike.size - 3].order > after) unlink(alike[alike.size - 3])
+        }
+        link(newest, Entry(node, key))
+    }
+
+    private fun formattingInScopeNamed(name: String): Entry? = entriesNamed[name]?.lastOrNull()?.takeIf { it.order > lastMarkerOrder() }
+
+    private fun entryOf(node: Node): Entry? = node.entry
+
+    // The adoption agency.
+
+    private fun adoptionAgency(name: String) {
+        repeat(8) {
+            val entry = formattingInScopeNamed(name)
+            if (entry == null) {
+                genericEndTagInBody(name)
+                return
+            }
+            val element = entry.node!!
+            if (!element.onStack) {
+                unlink(entry)
+                return
+            }
+            if (!hasInScope(element.name)) return
+            // The lowest special element above the formatting element.
+            var low = 0
+            var high = specials.size
+            while (low < high) {
+                val mid = (low + high) ushr 1
+                if (specials[mid].key <= element.key) low = mid + 1 else high = mid
+            }
+            val furthest = specials.getOrNull(low)
+            if (furthest == null) {
+                shortenTo(maxOf(indexOf(element), 0))
+                unlink(entry)
+                return
+            }
+            bookmark = entry
+            var last: Node = furthest
+            var next = commonAncestor(furthest)
+            var i = 0
+            var node = next
+            while (node !== element) {
+                next = commonAncestor(node!!)
+                val nodeEntry = entryOf(node)
+                val overflow = nodeEntry != null && i >= 3
+                if (nodeEntry == null || overflow) {
+                    if (overflow) unlink(nodeEntry)
+                    removeFromStack(node)
+                } else {
+                    val copy = Node(node.name, node.ns, node.tag, node.attrs)
+                    replaceOnStack(node, copy)
+                    node.entry = null
+                    copy.entry = nodeEntry
+                    nodeEntry.node = copy
+                    if (last === furthest) bookmark = nodeEntry
+                    detach(last)
+                    append(copy, last)
+                    last = copy
+                }
+                i++
+                node = next
+            }
+            val ancestor = commonAncestor(element)
+            detach(last)
+            if (ancestor != null) {
+                if (ancestor.name in TABLE_STRUCTURE && ancestor.ns == NS_HTML) append(fosterParent(), last) else append(ancestor, last)
+            }
+            val copy = Node(element.name, element.ns, element.tag, element.attrs)
+            for (child in furthest.children) child.parent = copy
+            copy.children += furthest.children
+            furthest.children.clear()
+            append(furthest, copy)
+            link(bookmark, Entry(copy, entry.alike))
+            unlink(entry)
+            removeFromStack(element)
+            insertAfter(furthest, copy)
+        }
+    }
+
+    private fun commonAncestor(node: Node): Node? {
+        val i = indexOf(node) - 1
+        return if (i >= 0) stack[i] else null
+    }
+
+    // Foster parenting.
+
+    private fun shouldFoster(): Boolean = fostering && current.let { it != null && it.name in TABLE_STRUCTURE }
+
+    private fun fosterParent(): Node {
+        for (i in stack.indices.reversed()) {
+            val node = stack[i]
+            if (node.name == "template" && node.ns == NS_HTML) return node
+            if (node.name == "table") return node.parent ?: stack[i - 1]
+        }
+        return stack.firstOrNull() ?: document
+    }
+
+    // Insertion modes.
+
+    private fun resetInsertionMode() {
+        var node = current?.decider
+        while (node != null) {
+            val i = node.key
+            when (node.name) {
+                "tr" -> return run { mode = IN_ROW }
+                "tbody", "thead", "tfoot" -> return run { mode = IN_TABLE_BODY }
+                "caption" -> return run { mode = IN_CAPTION }
+                "colgroup" -> return run { mode = IN_COLUMN_GROUP }
+                "table" -> return run { mode = IN_TABLE }
+                "body" -> return run { mode = IN_BODY }
+                "frameset" -> return run { mode = IN_FRAMESET }
+                "select" -> return resetForSelect(node)
+                "template" -> return run { mode = templateModes.last() }
+                "html" -> return run { mode = if (head != null) AFTER_HEAD else BEFORE_HEAD }
+                "td", "th" -> if (i > stack[0].key) return run { mode = IN_CELL }
+                "head" -> if (i > stack[0].key) return run { mode = IN_HEAD }
+            }
+            node = stack.getOrNull(indexOf(node) - 1)?.decider
+        }
+        mode = IN_BODY
+    }
+
+    // A select in a table, short of a template, is read in the table's mode for it.
+    private fun resetForSelect(select: Node) {
+        val i = indexOf(select)
+        val found = if (i > 1) stack[i - 1].tableOrTemplate else null
+        mode = if (found != null && found.name == "table" && indexOf(found) >= 1) IN_SELECT_IN_TABLE else IN_SELECT
+    }
+
+    private fun closeTableCell() {
+        generateImpliedEndTags()
+        popUntilPopped(CELLS)
+        clearFormattingToMarker()
+        mode = IN_ROW
+    }
+
+    private fun closeP() {
+        generateImpliedEndTagsExcept("p")
+        popUntilNamePopped("p")
+    }
+
+    private fun closePInButtonScope() {
+        if (hasInButtonScope("p")) closeP()
+    }
+
+    // Text.
+
+    private fun character(visible: Boolean) {
+        when (mode) {
+            INITIAL, BEFORE_HTML, BEFORE_HEAD -> {
+                if (visible) reprocessText(visible)
+            }
+
+            IN_HEAD, IN_HEAD_NO_SCRIPT, AFTER_HEAD -> {
+                if (visible) reprocessText(visible)
+            }
+
+            IN_BODY, IN_CAPTION, IN_CELL, IN_TEMPLATE -> {
+                reconstructFormatting()
+                if (visible) framesetOk = false
+            }
+
+            IN_TABLE, IN_TABLE_BODY, IN_ROW -> {
+                if (current?.name in TABLE_STRUCTURE && visible) {
+                    withFostering { character(visible, IN_BODY) }
+                } else if (current?.name !in TABLE_STRUCTURE) {
+                    withFostering { character(visible, IN_BODY) }
+                }
+            }
+
+            IN_COLUMN_GROUP -> {
+                if (visible && currentName() == "colgroup") {
+                    pop()
+                    mode = IN_TABLE
+                    character(visible)
+                }
+            }
+
+            AFTER_BODY, AFTER_AFTER_BODY -> {
+                if (visible) {
+                    mode = IN_BODY
+                    character(visible)
+                } else {
+                    reconstructFormatting()
+                }
+            }
+
+            AFTER_AFTER_FRAMESET -> {
+                if (runSpaces) reconstructFormatting()
+            }
+        }
+    }
+
+    private fun character(
+        visible: Boolean,
+        inMode: Int,
+    ) {
+        val saved = mode
+        mode = inMode
+        character(visible)
+        if (mode == inMode) mode = saved
+    }
+
+    // The text before html, in or after the head, ends that part as any token there does.
+    private fun reprocessText(visible: Boolean) {
+        when (mode) {
+            INITIAL -> {
+                mode = BEFORE_HTML
+                character(visible)
+            }
+
+            BEFORE_HTML -> {
+                fakeRoot()
+                character(visible)
+            }
+
+            BEFORE_HEAD -> {
+                insertFake("head")
+                head = current
+                mode = IN_HEAD
+                character(visible)
+            }
+
+            IN_HEAD -> {
+                pop()
+                mode = AFTER_HEAD
+                character(visible)
+            }
+
+            IN_HEAD_NO_SCRIPT -> {
+                pop()
+                mode = IN_HEAD
+                character(visible)
+            }
+
+            AFTER_HEAD -> {
+                insertFake("body")
+                mode = IN_BODY
+                character(visible)
+            }
+        }
+    }
+
+    private fun fakeRoot() {
+        val html = Node("html", NS_HTML, -1, emptyList())
+        append(document, html)
+        push(html)
+        mode = BEFORE_HEAD
+    }
+
+    private inline fun withFostering(block: () -> Unit) {
+        val saved = fostering
+        fostering = true
+        block()
+        fostering = saved
+    }
+
+    // Start tags.
+
+    private fun processStartTag(
+        name: String,
+        selfClosing: Boolean,
+    ) {
+        if (shouldProcessInForeign(name)) startTagInForeign(name, selfClosing) else startTagOutsideForeign(name, selfClosing)
+    }
+
+    private fun startTagOutsideForeign(
+        name: String,
+        selfClosing: Boolean,
+    ) {
+        when (mode) {
+            INITIAL -> {
+                mode = BEFORE_HTML
+                startTagOutsideForeign(name, selfClosing)
+            }
+
+            BEFORE_HTML -> {
+                if (name == "html") {
+                    insertElement(name)
+                    mode = BEFORE_HEAD
+                } else {
+                    fakeRoot()
+                    startTagOutsideForeign(name, selfClosing)
+                }
+            }
+
+            BEFORE_HEAD -> {
+                when (name) {
+                    "html" -> {
+                        startTagInBody(name, selfClosing)
+                    }
+
+                    "head" -> {
+                        insertElement(name)
+                        head = current
+                        mode = IN_HEAD
+                    }
+
+                    else -> {
+                        insertFake("head")
+                        head = current
+                        mode = IN_HEAD
+                        startTagOutsideForeign(name, selfClosing)
+                    }
+                }
+            }
+
+            IN_HEAD -> {
+                startTagInHead(name, selfClosing)
+            }
+
+            IN_HEAD_NO_SCRIPT -> {
+                startTagInHeadNoScript(name, selfClosing)
+            }
+
+            AFTER_HEAD -> {
+                startTagAfterHead(name, selfClosing)
+            }
+
+            IN_BODY -> {
+                startTagInBody(name, selfClosing)
+            }
+
+            IN_TABLE -> {
+                startTagInTable(name, selfClosing)
+            }
+
+            IN_CAPTION -> {
+                startTagInCaption(name, selfClosing)
+            }
+
+            IN_COLUMN_GROUP -> {
+                startTagInColumnGroup(name, selfClosing)
+            }
+
+            IN_TABLE_BODY -> {
+                startTagInTableBody(name, selfClosing)
+            }
+
+            IN_ROW -> {
+                startTagInRow(name, selfClosing)
+            }
+
+            IN_CELL -> {
+                startTagInCell(name, selfClosing)
+            }
+
+            IN_SELECT -> {
+                startTagInSelect(name, selfClosing)
+            }
+
+            IN_SELECT_IN_TABLE -> {
+                startTagInSelectInTable(name, selfClosing)
+            }
+
+            IN_TEMPLATE -> {
+                startTagInTemplate(name, selfClosing)
+            }
+
+            AFTER_BODY, AFTER_AFTER_BODY -> {
+                if (name == "html") {
+                    startTagInBody(name, selfClosing)
+                } else {
+                    mode = IN_BODY
+                    startTagInBody(name, selfClosing)
+                }
+            }
+
+            IN_FRAMESET -> {
+                when (name) {
+                    "html" -> startTagInBody(name, selfClosing)
+                    "frameset" -> insertElement(name)
+                    "frame" -> appendElement(name)
+                    "noframes" -> startTagInHead(name, selfClosing)
+                }
+            }
+
+            AFTER_FRAMESET, AFTER_AFTER_FRAMESET -> {
+                when (name) {
+                    "html" -> startTagInBody(name, selfClosing)
+                    "noframes" -> startTagInHead(name, selfClosing)
+                }
+            }
+
+            TEXT -> {
+                // The walk read this as a tag, where the tree builder reads text: the text element ends here.
+                pop()
+                mode = original
+                startTagOutsideForeign(name, selfClosing)
+            }
+        }
+    }
+
+    private fun startTagInHead(
+        name: String,
+        selfClosing: Boolean,
+    ) {
+        when (name) {
+            "html" -> {
+                startTagInBody(name, selfClosing)
+            }
+
+            "base", "basefont", "bgsound", "link", "meta" -> {
+                appendElement(name)
+            }
+
+            "title", "noframes", "style", "script" -> {
+                insertElement(name)
+            }
+
+            "noscript" -> {
+                insertElement(name)
+                mode = IN_HEAD_NO_SCRIPT
+            }
+
+            "template" -> {
+                insertElement(name)
+                addMarker()
+                framesetOk = false
+                mode = IN_TEMPLATE
+                templateModes += IN_TEMPLATE
+            }
+
+            "head" -> {}
+
+            else -> {
+                pop()
+                mode = AFTER_HEAD
+                startTagOutsideForeign(name, selfClosing)
+            }
+        }
+    }
+
+    private fun startTagInHeadNoScript(
+        name: String,
+        selfClosing: Boolean,
+    ) {
+        when (name) {
+            "html" -> {
+                startTagInBody(name, selfClosing)
+            }
+
+            "basefont", "bgsound", "head", "link", "meta", "noframes", "style" -> {
+                startTagInHead(name, selfClosing)
+            }
+
+            "noscript" -> {}
+
+            else -> {
+                pop()
+                mode = IN_HEAD
+                startTagOutsideForeign(name, selfClosing)
+            }
+        }
+    }
+
+    private fun startTagAfterHead(
+        name: String,
+        selfClosing: Boolean,
+    ) {
+        when (name) {
+            "html" -> {
+                startTagInBody(name, selfClosing)
+            }
+
+            "body" -> {
+                insertElement(name)
+                framesetOk = false
+                mode = IN_BODY
+            }
+
+            "frameset" -> {
+                insertElement(name)
+                mode = IN_FRAMESET
+            }
+
+            "base", "basefont", "bgsound", "link", "meta", "noframes", "script", "style", "template", "title" -> {
+                val h = head!!
+                push(h)
+                startTagInHead(name, selfClosing)
+                removeFromStack(h)
+            }
+
+            "head" -> {}
+
+            else -> {
+                insertFake("body")
+                mode = IN_BODY
+                startTagInBody(name, selfClosing)
+            }
+        }
+    }
+
+    private fun startTagInBody(
+        name: String,
+        selfClosing: Boolean,
+    ) {
+        when (name) {
+            "i", "s", "b", "u", "em", "tt", "big", "code", "font", "small", "strike", "strong" -> {
+                reconstructFormatting()
+                insertElement(name)
+                pushFormatting(current!!)
+            }
+
+            "a" -> {
+                val active = formattingInScopeNamed("a")
+                if (active != null) {
+                    adoptionAgency("a")
+                    active.node?.let { removeFromStack(it) }
+                    unlink(active)
+                }
+                reconstructFormatting()
+                insertElement(name)
+                pushFormatting(current!!)
+            }
+
+            in HEADINGS -> {
+                closePInButtonScope()
+                if (currentName() in HEADINGS) pop()
+                insertElement(name)
+            }
+
+            in CLOSES_P_BLOCKS -> {
+                closePInButtonScope()
+                insertElement(name)
+            }
+
+            "li", "dd", "dt" -> {
+                framesetOk = false
+                val item = if (name == "li") current?.item else current?.definition
+                if (item != null) {
+                    generateImpliedEndTagsExcept(item.name)
+                    popUntilNamePopped(item.name)
+                }
+                closePInButtonScope()
+                insertElement(name)
+            }
+
+            "br", "img", "wbr", "area", "embed", "keygen" -> {
+                reconstructFormatting()
+                appendElement(name)
+                framesetOk = false
+            }
+
+            "hr" -> {
+                closePInButtonScope()
+                appendElement(name)
+                framesetOk = false
+            }
+
+            "rb", "rtc" -> {
+                if (hasInScope("ruby")) generateImpliedEndTags()
+                insertElement(name)
+            }
+
+            "rt", "rp" -> {
+                if (hasInScope("ruby")) generateImpliedEndTagsExcept("rtc")
+                insertElement(name)
+            }
+
+            "pre", "listing" -> {
+                closePInButtonScope()
+                insertElement(name)
+                framesetOk = false
+            }
+
+            "xmp" -> {
+                closePInButtonScope()
+                reconstructFormatting()
+                framesetOk = false
+                insertElement(name)
+            }
+
+            "svg", "math" -> {
+                reconstructFormatting()
+                val ns = if (name == "svg") NS_SVG else NS_MATH
+                if (selfClosing) appendElement(name, ns) else insertElement(name, ns)
+            }
+
+            "html" -> {}
+
+            // Its attributes go to the page's html element, which holds everything anyway.
+            "base", "link", "meta", "style", "title", "script", "bgsound", "basefont", "template" -> {
+                startTagInHead(name, selfClosing)
+            }
+
+            "body" -> {
+                if (stack.size > 1 && stack[1].name == "body" && templates == 0) framesetOk = false
+            }
+
+            "form" -> {
+                val inTemplate = templates > 0
+                if (form == null || inTemplate) {
+                    closePInButtonScope()
+                    insertElement(name)
+                    if (!inTemplate) form = current
+                }
+            }
+
+            "nobr" -> {
+                reconstructFormatting()
+                if (hasInScope("nobr")) {
+                    adoptionAgency("nobr")
+                    reconstructFormatting()
+                }
+                insertElement(name)
+                pushFormatting(current!!)
+            }
+
+            "table" -> {
+                if (!quirks) closePInButtonScope()
+                insertElement(name)
+                framesetOk = false
+                mode = IN_TABLE
+            }
+
+            "input" -> {
+                reconstructFormatting()
+                appendElement(name)
+                if (!hiddenInput()) framesetOk = false
+            }
+
+            "param", "track", "source" -> {
+                appendElement(name)
+            }
+
+            "image" -> {
+                reconstructFormatting()
+                appendElement("img")
+                framesetOk = false
+            }
+
+            "button" -> {
+                if (hasInScope("button")) {
+                    generateImpliedEndTags()
+                    popUntilNamePopped("button")
+                }
+                reconstructFormatting()
+                insertElement(name)
+                framesetOk = false
+            }
+
+            "applet", "object", "marquee" -> {
+                reconstructFormatting()
+                insertElement(name)
+                addMarker()
+                framesetOk = false
+            }
+
+            "iframe" -> {
+                framesetOk = false
+                insertElement(name)
+            }
+
+            "select" -> {
+                reconstructFormatting()
+                insertElement(name)
+                framesetOk = false
+                mode = if (mode in TABLE_MODES) IN_SELECT_IN_TABLE else IN_SELECT
+            }
+
+            "option", "optgroup" -> {
+                if (currentName() == "option") pop()
+                reconstructFormatting()
+                insertElement(name)
+            }
+
+            "noembed", "noframes" -> {
+                insertElement(name)
+            }
+
+            "frameset" -> {
+                if (framesetOk && stack.size > 1 && stack[1].name == "body") {
+                    detach(stack[1])
+                    shortenTo(1)
+                    insertElement(name)
+                    mode = IN_FRAMESET
+                }
+            }
+
+            "textarea" -> {
+                insertElement(name)
+                framesetOk = false
+            }
+
+            "plaintext" -> {
+                closePInButtonScope()
+                insertElement(name)
+            }
+
+            "col", "th", "td", "tr", "head", "frame", "tbody", "tfoot", "thead", "caption", "colgroup" -> {}
+
+            else -> {
+                reconstructFormatting()
+                insertElement(name)
+            }
+        }
+    }
+
+    private fun hiddenInput(): Boolean = tagAttrs.firstOrNull { it.first == "type" }?.second?.lowercase() == "hidden"
+
+    private fun startTagInTable(
+        name: String,
+        selfClosing: Boolean,
+    ) {
+        when (name) {
+            "td", "th", "tr" -> {
+                clearBackTo(TABLE_CONTEXT)
+                insertFake("tbody")
+                mode = IN_TABLE_BODY
+                startTagInTableBody(name, selfClosing)
+            }
+
+            "style", "script", "template" -> {
+                startTagInHead(name, selfClosing)
+            }
+
+            "col" -> {
+                clearBackTo(TABLE_CONTEXT)
+                insertFake("colgroup")
+                mode = IN_COLUMN_GROUP
+                startTagInColumnGroup(name, selfClosing)
+            }
+
+            "form" -> {
+                if (form == null && templates == 0) {
+                    insertElement(name)
+                    form = current
+                    pop()
+                }
+            }
+
+            "table" -> {
+                if (hasInTableScope("table")) {
+                    popUntilNamePopped("table")
+                    resetInsertionMode()
+                    processStartTag(name, selfClosing)
+                }
+            }
+
+            "tbody", "tfoot", "thead" -> {
+                clearBackTo(TABLE_CONTEXT)
+                insertElement(name)
+                mode = IN_TABLE_BODY
+            }
+
+            "input" -> {
+                if (hiddenInput()) appendElement(name) else withFostering { startTagInBody(name, selfClosing) }
+            }
+
+            "caption" -> {
+                clearBackTo(TABLE_CONTEXT)
+                addMarker()
+                insertElement(name)
+                mode = IN_CAPTION
+            }
+
+            "colgroup" -> {
+                clearBackTo(TABLE_CONTEXT)
+                insertElement(name)
+                mode = IN_COLUMN_GROUP
+            }
+
+            else -> {
+                withFostering { startTagInBody(name, selfClosing) }
+            }
+        }
+    }
+
+    private fun startTagInCaption(
+        name: String,
+        selfClosing: Boolean,
+    ) {
+        if (name in TABLE_VOID) {
+            if (hasInTableScope("caption")) {
+                generateImpliedEndTags()
+                popUntilNamePopped("caption")
+                clearFormattingToMarker()
+                mode = IN_TABLE
+                startTagInTable(name, selfClosing)
+            }
+        } else {
+            startTagInBody(name, selfClosing)
+        }
+    }
+
+    private fun startTagInColumnGroup(
+        name: String,
+        selfClosing: Boolean,
+    ) {
+        when (name) {
+            "html" -> {
+                startTagInBody(name, selfClosing)
+            }
+
+            "col" -> {
+                appendElement(name)
+            }
+
+            "template" -> {
+                startTagInHead(name, selfClosing)
+            }
+
+            else -> {
+                if (currentName() == "colgroup") {
+                    pop()
+                    mode = IN_TABLE
+                    processStartTag(name, selfClosing)
+                }
+            }
+        }
+    }
+
+    private fun startTagInTableBody(
+        name: String,
+        selfClosing: Boolean,
+    ) {
+        when (name) {
+            "tr" -> {
+                clearBackTo(TABLE_BODY_CONTEXT)
+                insertElement(name)
+                mode = IN_ROW
+            }
+
+            "th", "td" -> {
+                clearBackTo(TABLE_BODY_CONTEXT)
+                insertFake("tr")
+                mode = IN_ROW
+                startTagInRow(name, selfClosing)
+            }
+
+            "caption", "col", "colgroup", "tbody", "tfoot", "thead" -> {
+                if (hasTableBodyContextInTableScope()) {
+                    clearBackTo(TABLE_BODY_CONTEXT)
+                    pop()
+                    mode = IN_TABLE
+                    startTagInTable(name, selfClosing)
+                }
+            }
+
+            else -> {
+                startTagInTable(name, selfClosing)
+            }
+        }
+    }
+
+    private fun startTagInRow(
+        name: String,
+        selfClosing: Boolean,
+    ) {
+        when (name) {
+            "th", "td" -> {
+                clearBackTo(TABLE_ROW_CONTEXT)
+                insertElement(name)
+                mode = IN_CELL
+                addMarker()
+            }
+
+            "caption", "col", "colgroup", "tbody", "tfoot", "thead", "tr" -> {
+                if (hasInTableScope("tr")) {
+                    clearBackTo(TABLE_ROW_CONTEXT)
+                    pop()
+                    mode = IN_TABLE_BODY
+                    startTagInTableBody(name, selfClosing)
+                }
+            }
+
+            else -> {
+                startTagInTable(name, selfClosing)
+            }
+        }
+    }
+
+    private fun startTagInCell(
+        name: String,
+        selfClosing: Boolean,
+    ) {
+        if (name in TABLE_VOID) {
+            if (hasInTableScope("td") || hasInTableScope("th")) {
+                closeTableCell()
+                startTagInRow(name, selfClosing)
+            }
+        } else {
+            startTagInBody(name, selfClosing)
+        }
+    }
+
+    private fun startTagInSelect(
+        name: String,
+        selfClosing: Boolean,
+    ) {
+        when (name) {
+            "html" -> {
+                startTagInBody(name, selfClosing)
+            }
+
+            "option" -> {
+                if (currentName() == "option") pop()
+                insertElement(name)
+            }
+
+            "optgroup" -> {
+                if (currentName() == "option") pop()
+                if (currentName() == "optgroup") pop()
+                insertElement(name)
+            }
+
+            "hr" -> {
+                if (currentName() == "option") pop()
+                if (currentName() == "optgroup") pop()
+                appendElement(name)
+            }
+
+            "input", "keygen", "textarea", "select" -> {
+                if (hasInSelectScope("select")) {
+                    popUntilNamePopped("select")
+                    resetInsertionMode()
+                    if (name != "select") processStartTag(name, selfClosing)
+                }
+            }
+
+            "script", "template" -> {
+                startTagInHead(name, selfClosing)
+            }
+        }
+    }
+
+    private fun startTagInSelectInTable(
+        name: String,
+        selfClosing: Boolean,
+    ) {
+        if (name in SELECT_IN_TABLE_EXITS) {
+            popUntilNamePopped("select")
+            resetInsertionMode()
+            processStartTag(name, selfClosing)
+        } else {
+            startTagInSelect(name, selfClosing)
+        }
+    }
+
+    private fun startTagInTemplate(
+        name: String,
+        selfClosing: Boolean,
+    ) {
+        val next =
+            when (name) {
+                "base", "basefont", "bgsound", "link", "meta", "noframes", "script", "style", "template", "title" -> {
+                    startTagInHead(name, selfClosing)
+                    return
+                }
+
+                "caption", "colgroup", "tbody", "tfoot", "thead" -> {
+                    IN_TABLE
+                }
+
+                "col" -> {
+                    IN_COLUMN_GROUP
+                }
+
+                "tr" -> {
+                    IN_TABLE_BODY
+                }
+
+                "td", "th" -> {
+                    IN_ROW
+                }
+
+                else -> {
+                    IN_BODY
+                }
+            }
+        templateModes[templateModes.size - 1] = next
+        mode = next
+        startTagOutsideForeign(name, selfClosing)
+    }
+
+    private fun startTagInForeign(
+        name: String,
+        selfClosing: Boolean,
+    ) {
+        if (causesExit(name)) {
+            popUntilHtmlOrIntegrationPoint()
+            startTagOutsideForeign(name, selfClosing)
+            return
+        }
+        val ns = current!!.ns
+        if (selfClosing) appendElement(name, ns) else insertElement(name, ns)
+    }
+
+    // End tags.
+
+    private fun endTagInForeign(name: String) {
+        if (name == "p" || name == "br") {
+            popUntilHtmlOrIntegrationPoint()
+            endTagOutsideForeign(name)
+            return
+        }
+        // The nearest of an element of the name, of any namespace, and an HTML element, short of the stack's first.
+        val match = namedAny[name]?.lastOrNull()?.takeIf { indexOf(it) > 0 }
+        // The HTML elements in the order they were opened, those since closed taken off the end as they are met.
+        while (htmlNodes.lastOrNull()?.onStack == false) htmlNodes.removeAt(htmlNodes.size - 1)
+        val html = htmlNodes.lastOrNull()?.takeIf { indexOf(it) > 0 }
+        if (match != null && (html == null || match.key > html.key)) {
+            shortenTo(indexOf(match))
+        } else if (html != null) {
+            endTagOutsideForeign(name)
+        }
+    }
+
+    private fun endTagOutsideForeign(name: String) {
+        when (mode) {
+            INITIAL -> {
+                mode = BEFORE_HTML
+                endTagOutsideForeign(name)
+            }
+
+            BEFORE_HTML -> {
+                if (name == "html" || name == "head" || name == "body" || name == "br") {
+                    fakeRoot()
+                    endTagOutsideForeign(name)
+                }
+            }
+
+            BEFORE_HEAD -> {
+                if (name == "head" || name == "body" || name == "html" || name == "br") {
+                    insertFake("head")
+                    head = current
+                    mode = IN_HEAD
+                    endTagOutsideForeign(name)
+                }
+            }
+
+            IN_HEAD -> {
+                when (name) {
+                    "head" -> {
+                        pop()
+                        mode = AFTER_HEAD
+                    }
+
+                    "body", "br", "html" -> {
+                        pop()
+                        mode = AFTER_HEAD
+                        endTagOutsideForeign(name)
+                    }
+
+                    "template" -> {
+                        templateEndTag()
+                    }
+                }
+            }
+
+            IN_HEAD_NO_SCRIPT -> {
+                when (name) {
+                    "noscript" -> {
+                        pop()
+                        mode = IN_HEAD
+                    }
+
+                    "br" -> {
+                        pop()
+                        mode = IN_HEAD
+                        endTagOutsideForeign(name)
+                    }
+                }
+            }
+
+            AFTER_HEAD -> {
+                when (name) {
+                    "body", "html", "br" -> {
+                        insertFake("body")
+                        mode = IN_BODY
+                        endTagInBody(name)
+                    }
+
+                    "template" -> {
+                        templateEndTag()
+                    }
+                }
+            }
+
+            IN_BODY -> {
+                endTagInBody(name)
+            }
+
+            TEXT -> {
+                pop()
+                mode = original
+            }
+
+            IN_TABLE -> {
+                endTagInTable(name)
+            }
+
+            IN_CAPTION -> {
+                endTagInCaption(name)
+            }
+
+            IN_COLUMN_GROUP -> {
+                when (name) {
+                    "colgroup" -> {
+                        if (currentName() == "colgroup") {
+                            pop()
+                            mode = IN_TABLE
+                        }
+                    }
+
+                    "template" -> {
+                        templateEndTag()
+                    }
+
+                    "col" -> {}
+
+                    else -> {
+                        if (currentName() == "colgroup") {
+                            pop()
+                            mode = IN_TABLE
+                            endTagOutsideForeign(name)
+                        }
+                    }
+                }
+            }
+
+            IN_TABLE_BODY -> {
+                endTagInTableBody(name)
+            }
+
+            IN_ROW -> {
+                endTagInRow(name)
+            }
+
+            IN_CELL -> {
+                endTagInCell(name)
+            }
+
+            IN_SELECT -> {
+                endTagInSelect(name)
+            }
+
+            IN_SELECT_IN_TABLE -> {
+                if (name in SELECT_IN_TABLE_EXITS) {
+                    if (hasInTableScope(name)) {
+                        popUntilNamePopped("select")
+                        resetInsertionMode()
+                        endTag(name)
+                    }
+                } else {
+                    endTagInSelect(name)
+                }
+            }
+
+            IN_TEMPLATE -> {
+                if (name == "template") templateEndTag()
+            }
+
+            AFTER_BODY -> {
+                if (name == "html") {
+                    mode = AFTER_AFTER_BODY
+                } else {
+                    mode = IN_BODY
+                    endTagInBody(name)
+                }
+            }
+
+            IN_FRAMESET -> {
+                if (name == "frameset" && !(stack.size == 1 && stack[0].name == "html")) {
+                    pop()
+                    if (currentName() != "frameset") mode = AFTER_FRAMESET
+                }
+            }
+
+            AFTER_FRAMESET -> {
+                if (name == "html") mode = AFTER_AFTER_FRAMESET
+            }
+
+            AFTER_AFTER_BODY -> {
+                mode = IN_BODY
+                endTagInBody(name)
+            }
+        }
+    }
+
+    private fun templateEndTag() {
+        // The template a patch is read in is no element of the patch's: an end tag of it is read as a page reads one
+        // with no template open.
+        if (templates > (if (patchTemplate != null) 1 else 0)) {
+            generateImpliedEndTagsThoroughly()
+            popUntilNamePopped("template")
+            clearFormattingToMarker()
+            templateModes.removeAt(templateModes.size - 1)
+            resetInsertionMode()
+        }
+    }
+
+    private fun endTagInBody(name: String) {
+        when (name) {
+            "a", "b", "i", "s", "u", "em", "tt", "big", "code", "font", "nobr", "small", "strike", "strong" -> {
+                adoptionAgency(name)
+            }
+
+            "p" -> {
+                if (!hasInButtonScope("p")) insertFake("p")
+                closeP()
+            }
+
+            in CLOSES_BY_SCOPE -> {
+                if (hasInScope(name)) {
+                    generateImpliedEndTags()
+                    popUntilNamePopped(name)
+                }
+            }
+
+            "li" -> {
+                if (hasInListItemScope("li")) {
+                    generateImpliedEndTagsExcept("li")
+                    popUntilNamePopped("li")
+                }
+            }
+
+            "dd", "dt" -> {
+                if (hasInScope(name)) {
+                    generateImpliedEndTagsExcept(name)
+                    popUntilNamePopped(name)
+                }
+            }
+
+            in HEADINGS -> {
+                if (hasHeadingInScope()) {
+                    generateImpliedEndTags()
+                    popUntilPopped(HEADINGS)
+                }
+            }
+
+            "br" -> {
+                reconstructFormatting()
+                val node = Node("br", NS_HTML, -1, emptyList())
+                attach(node)
+                framesetOk = false
+            }
+
+            "body" -> {
+                if (hasInScope("body")) mode = AFTER_BODY
+            }
+
+            "html" -> {
+                if (hasInScope("body")) {
+                    mode = AFTER_BODY
+                    endTagOutsideForeign(name)
+                }
+            }
+
+            "form" -> {
+                val inTemplate = templates > 0
+                val element = form
+                if (!inTemplate) form = null
+                if ((element != null || inTemplate) && hasInScope("form")) {
+                    generateImpliedEndTags()
+                    if (inTemplate) {
+                        popUntilNamePopped("form")
+                    } else if (element != null) {
+                        removeFromStack(element)
+                    }
+                }
+            }
+
+            "applet", "object", "marquee" -> {
+                if (hasInScope(name)) {
+                    generateImpliedEndTags()
+                    popUntilNamePopped(name)
+                    clearFormattingToMarker()
+                }
+            }
+
+            "template" -> {
+                templateEndTag()
+            }
+
+            else -> {
+                genericEndTagInBody(name)
+            }
+        }
+    }
+
+    private fun genericEndTagInBody(name: String) {
+        val node = named[name]?.lastOrNull() ?: return
+        val special = specials.lastOrNull()
+        if (special != null && special.key > node.key) return
+        if (stack.isEmpty() || node === stack[0]) return
+        generateImpliedEndTagsExcept(name)
+        val i = indexOf(node)
+        if (i >= 0 && stack.size > i) shortenTo(i)
+    }
+
+    private fun endTagInTable(name: String) {
+        when (name) {
+            "table" -> {
+                if (hasInTableScope("table")) {
+                    popUntilNamePopped("table")
+                    resetInsertionMode()
+                }
+            }
+
+            "template" -> {
+                templateEndTag()
+            }
+
+            "body", "caption", "col", "colgroup", "html", "tbody", "td", "tfoot", "th", "thead", "tr" -> {}
+
+            else -> {
+                withFostering { endTagInBody(name) }
+            }
+        }
+    }
+
+    private fun endTagInCaption(name: String) {
+        when (name) {
+            "caption", "table" -> {
+                if (hasInTableScope("caption")) {
+                    generateImpliedEndTags()
+                    popUntilNamePopped("caption")
+                    clearFormattingToMarker()
+                    mode = IN_TABLE
+                    if (name == "table") endTagInTable(name)
+                }
+            }
+
+            "body", "col", "colgroup", "html", "tbody", "td", "tfoot", "th", "thead", "tr" -> {}
+
+            else -> {
+                endTagInBody(name)
+            }
+        }
+    }
+
+    private fun endTagInTableBody(name: String) {
+        when (name) {
+            "tbody", "tfoot", "thead" -> {
+                if (hasInTableScope(name)) {
+                    clearBackTo(TABLE_BODY_CONTEXT)
+                    pop()
+                    mode = IN_TABLE
+                }
+            }
+
+            "table" -> {
+                if (hasTableBodyContextInTableScope()) {
+                    clearBackTo(TABLE_BODY_CONTEXT)
+                    pop()
+                    mode = IN_TABLE
+                    endTagInTable(name)
+                }
+            }
+
+            "body", "caption", "col", "colgroup", "html", "td", "th", "tr" -> {}
+
+            else -> {
+                endTagInTable(name)
+            }
+        }
+    }
+
+    private fun endTagInRow(name: String) {
+        when (name) {
+            "tr" -> {
+                if (hasInTableScope("tr")) {
+                    clearBackTo(TABLE_ROW_CONTEXT)
+                    pop()
+                    mode = IN_TABLE_BODY
+                }
+            }
+
+            "table" -> {
+                if (hasInTableScope("tr")) {
+                    clearBackTo(TABLE_ROW_CONTEXT)
+                    pop()
+                    mode = IN_TABLE_BODY
+                    endTagInTableBody(name)
+                }
+            }
+
+            "tbody", "tfoot", "thead" -> {
+                if (hasInTableScope(name) || hasInTableScope("tr")) {
+                    clearBackTo(TABLE_ROW_CONTEXT)
+                    pop()
+                    mode = IN_TABLE_BODY
+                    endTagInTableBody(name)
+                }
+            }
+
+            "body", "caption", "col", "colgroup", "html", "td", "th" -> {}
+
+            else -> {
+                endTagInTable(name)
+            }
+        }
+    }
+
+    private fun endTagInCell(name: String) {
+        when (name) {
+            "td", "th" -> {
+                if (hasInTableScope(name)) {
+                    generateImpliedEndTags()
+                    popUntilNamePopped(name)
+                    clearFormattingToMarker()
+                    mode = IN_ROW
+                }
+            }
+
+            "table", "tbody", "tfoot", "thead", "tr" -> {
+                if (hasInTableScope(name)) {
+                    closeTableCell()
+                    endTagInRow(name)
+                }
+            }
+
+            "body", "caption", "col", "colgroup", "html" -> {}
+
+            else -> {
+                endTagInBody(name)
+            }
+        }
+    }
+
+    private fun endTagInSelect(name: String) {
+        when (name) {
+            "optgroup" -> {
+                if (stack.size > 1 && currentName() == "option" && stack[stack.size - 2].name == "optgroup") pop()
+                if (currentName() == "optgroup") pop()
+            }
+
+            "option" -> {
+                if (currentName() == "option") pop()
+            }
+
+            "select" -> {
+                if (hasInSelectScope("select")) {
+                    popUntilNamePopped("select")
+                    resetInsertionMode()
+                }
+            }
+
+            "template" -> {
+                templateEndTag()
+            }
+        }
+    }
+
+    companion object {
+        private val SVG_BLOCK = regex("""<svg(\s[^>]*>|>)([\s\S]*?)</svg>""", RegexOption.IGNORE_CASE)
+        private val DOCUMENT_END = regex("""</html>|</head>|</body>""")
+
+        /** Whether Datastar reads [html] as a page and not inside a template: it holds `</html>`, `</head>` or `</body>` outside an svg. */
+        fun readsAsPage(html: String): Boolean = DOCUMENT_END.containsMatchIn(SVG_BLOCK.replace(html, ""))
+
+        // The svg elements whose names the tree builder writes with capitals, as parse5 lists them.
+        val SVG_CAPITALS =
+            setOf(
+                "altglyph",
+                "altglyphdef",
+                "altglyphitem",
+                "animatecolor",
+                "animatemotion",
+                "animatetransform",
+                "clippath",
+                "feblend",
+                "fecolormatrix",
+                "fecomponenttransfer",
+                "fecomposite",
+                "feconvolvematrix",
+                "fediffuselighting",
+                "fedisplacementmap",
+                "fedistantlight",
+                "feflood",
+                "fefunca",
+                "fefuncb",
+                "fefuncg",
+                "fefuncr",
+                "fegaussianblur",
+                "feimage",
+                "femerge",
+                "femergenode",
+                "femorphology",
+                "feoffset",
+                "fepointlight",
+                "fespecularlighting",
+                "fespotlight",
+                "fetile",
+                "feturbulence",
+                "foreignobject",
+                "glyphref",
+                "lineargradient",
+                "radialgradient",
+                "textpath",
+            )
+
+        private val DOCTYPE =
+            regex(
+                """^<!doctype(?:\s+([^\s>]+))?\s*(?:(?:public\s*(["'])([\s\S]*?)\2\s*(?:(["'])([\s\S]*?)\4)?)|(?:system\s*(["'])([\s\S]*?)\6))?\s*>$""",
+                RegexOption.IGNORE_CASE,
+            )
+
+        private val QUIRKS_PUBLIC_PREFIXES =
+            listOf(
+                "+//silmaril//dtd html pro v0r11 19970101//",
+                "-//as//dtd html 3.0 aswedit + extensions//",
+                "-//advasoft ltd//dtd html 3.0 aswedit + extensions//",
+                "-//ietf//dtd html 2.0 level 1//",
+                "-//ietf//dtd html 2.0 level 2//",
+                "-//ietf//dtd html 2.0 strict level 1//",
+                "-//ietf//dtd html 2.0 strict level 2//",
+                "-//ietf//dtd html 2.0 strict//",
+                "-//ietf//dtd html 2.0//",
+                "-//ietf//dtd html 2.1e//",
+                "-//ietf//dtd html 3.0//",
+                "-//ietf//dtd html 3.2 final//",
+                "-//ietf//dtd html 3.2//",
+                "-//ietf//dtd html 3//",
+                "-//ietf//dtd html level 0//",
+                "-//ietf//dtd html level 1//",
+                "-//ietf//dtd html level 2//",
+                "-//ietf//dtd html level 3//",
+                "-//ietf//dtd html strict level 0//",
+                "-//ietf//dtd html strict level 1//",
+                "-//ietf//dtd html strict level 2//",
+                "-//ietf//dtd html strict level 3//",
+                "-//ietf//dtd html strict//",
+                "-//ietf//dtd html//",
+                "-//metrius//dtd metrius presentational//",
+                "-//microsoft//dtd internet explorer 2.0 html strict//",
+                "-//microsoft//dtd internet explorer 2.0 html//",
+                "-//microsoft//dtd internet explorer 2.0 tables//",
+                "-//microsoft//dtd internet explorer 3.0 html strict//",
+                "-//microsoft//dtd internet explorer 3.0 html//",
+                "-//microsoft//dtd internet explorer 3.0 tables//",
+                "-//netscape comm. corp.//dtd html//",
+                "-//netscape comm. corp.//dtd strict html//",
+                "-//o'reilly and associates//dtd html 2.0//",
+                "-//o'reilly and associates//dtd html extended 1.0//",
+                "-//o'reilly and associates//dtd html extended relaxed 1.0//",
+                "-//sq//dtd html 2.0 hotmetal + extensions//",
+                "-//softquad software//dtd hotmetal pro 6.0::19990601::extensions to html 4.0//",
+                "-//softquad//dtd hotmetal pro 4.0::19971010::extensions to html 4.0//",
+                "-//spyglass//dtd html 2.0 extended//",
+                "-//sun microsystems corp.//dtd hotjava html//",
+                "-//sun microsystems corp.//dtd hotjava strict html//",
+                "-//w3c//dtd html 3 1995-03-24//",
+                "-//w3c//dtd html 3.2 draft//",
+                "-//w3c//dtd html 3.2 final//",
+                "-//w3c//dtd html 3.2//",
+                "-//w3c//dtd html 3.2s draft//",
+                "-//w3c//dtd html 4.0 frameset//",
+                "-//w3c//dtd html 4.0 transitional//",
+                "-//w3c//dtd html experimental 19960712//",
+                "-//w3c//dtd html experimental 970421//",
+                "-//w3c//dtd w3 html//",
+                "-//w3o//dtd w3 html 3.0//",
+                "-//webtechs//dtd mozilla html 2.0//",
+                "-//webtechs//dtd mozilla html//",
+            )
+        private val QUIRKS_PUBLIC_IDS = setOf("-//w3o//dtd w3 html strict 3.0//en//", "-/w3c/dtd html 4.0 transitional/en", "html")
+        private val QUIRKS_WITHOUT_SYSTEM = listOf("-//w3c//dtd html 4.01 frameset//", "-//w3c//dtd html 4.01 transitional//")
+
+        /**
+         * Whether a page with the doctype [declaration] is read in quirks mode, as parse5's doctype.js says: a doctype
+         * whose name is not `html`, or that names an old public identifier, or one the tokenizer cannot read.
+         */
+        fun quirksMode(declaration: String): Boolean {
+            val m = DOCTYPE.find(declaration) ?: return true
+            val name = m.groupValues[1].lowercase()
+            if (name != "html") return true
+            val publicId = m.groups[3]?.value?.lowercase()
+            val systemId = (m.groups[5] ?: m.groups[7])?.value
+            if (systemId?.lowercase() == "http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd") return true
+            if (publicId == null) return false
+            if (publicId in QUIRKS_PUBLIC_IDS) return true
+            if (QUIRKS_PUBLIC_PREFIXES.any { publicId.startsWith(it) }) return true
+            return systemId == null && QUIRKS_WITHOUT_SYSTEM.any { publicId.startsWith(it) }
+        }
+
+        // The HTML elements whose content the tree builder reads as text.
+        val TEXT_ELEMENTS = setOf("title", "textarea", "style", "xmp", "iframe", "noembed", "noframes", "script", "plaintext")
+
+        const val DEFAULT_SCOPE = 0
+        const val BUTTON_SCOPE = 1
+        const val LIST_SCOPE = 2
+        const val TABLE_SCOPE = 3
+        const val SCOPES = 4
+        const val KEY_STEP = 1L shl 20
+
+        // The elements a reset of the insertion mode stops at.
+        val DECIDERS =
+            setOf(
+                "tr",
+                "tbody",
+                "thead",
+                "tfoot",
+                "caption",
+                "colgroup",
+                "table",
+                "body",
+                "frameset",
+                "select",
+                "template",
+                "html",
+                "td",
+                "th",
+                "head",
+            )
+
+        const val INITIAL = 0
+        const val BEFORE_HTML = 1
+        const val BEFORE_HEAD = 2
+        const val IN_HEAD = 3
+        const val IN_HEAD_NO_SCRIPT = 4
+        const val AFTER_HEAD = 5
+        const val IN_BODY = 6
+        const val TEXT = 7
+        const val IN_TABLE = 8
+        const val IN_CAPTION = 10
+        const val IN_COLUMN_GROUP = 11
+        const val IN_TABLE_BODY = 12
+        const val IN_ROW = 13
+        const val IN_CELL = 14
+        const val IN_SELECT = 15
+        const val IN_SELECT_IN_TABLE = 16
+        const val IN_TEMPLATE = 17
+        const val AFTER_BODY = 18
+        const val IN_FRAMESET = 19
+        const val AFTER_FRAMESET = 20
+        const val AFTER_AFTER_BODY = 21
+        const val AFTER_AFTER_FRAMESET = 22
+
+        val TABLE_MODES = setOf(IN_TABLE, IN_CAPTION, IN_TABLE_BODY, IN_ROW, IN_CELL)
+        val HEADINGS = setOf("h1", "h2", "h3", "h4", "h5", "h6")
+        val CELLS = setOf("td", "th")
+        val TABLE_SECTIONS = setOf("tbody", "thead", "tfoot")
+        val TABLE_STRUCTURE = setOf("table", "tbody", "tfoot", "thead", "tr")
+        val TABLE_CONTEXT = setOf("table", "template", "html")
+        val TABLE_BODY_CONTEXT = setOf("tbody", "tfoot", "thead", "template", "html")
+        val TABLE_ROW_CONTEXT = setOf("tr", "template", "html")
+        val TABLE_VOID = setOf("caption", "col", "colgroup", "tbody", "td", "tfoot", "th", "thead", "tr")
+        val SELECT_IN_TABLE_EXITS = setOf("caption", "table", "tbody", "tfoot", "thead", "tr", "td", "th")
+        val IMPLIED_END = setOf("dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc")
+        val IMPLIED_END_THOROUGHLY = IMPLIED_END + setOf("caption", "colgroup", "tbody", "td", "tfoot", "th", "thead", "tr")
+        val SCOPING = setOf("applet", "caption", "html", "marquee", "object", "table", "td", "template", "th")
+        val SCOPING_LIST = SCOPING + setOf("ol", "ul")
+        val SCOPING_BUTTON = SCOPING + "button"
+        val SCOPING_MATH = setOf("annotation-xml", "mi", "mn", "mo", "ms", "mtext")
+        val SCOPING_SVG = setOf("desc", "foreignobject", "title")
+        val MATH_TEXT_POINTS = setOf("mi", "mo", "mn", "ms", "mtext")
+        val CLOSES_P_BLOCKS =
+            setOf(
+                "p",
+                "dl",
+                "ol",
+                "ul",
+                "div",
+                "dir",
+                "nav",
+                "main",
+                "menu",
+                "aside",
+                "center",
+                "figure",
+                "footer",
+                "header",
+                "hgroup",
+                "dialog",
+                "details",
+                "address",
+                "article",
+                "search",
+                "section",
+                "summary",
+                "fieldset",
+                "blockquote",
+                "figcaption",
+            )
+        val CLOSES_BY_SCOPE =
+            setOf(
+                "dl",
+                "ul",
+                "ol",
+                "dir",
+                "div",
+                "nav",
+                "pre",
+                "main",
+                "menu",
+                "aside",
+                "button",
+                "center",
+                "figure",
+                "footer",
+                "header",
+                "hgroup",
+                "dialog",
+                "address",
+                "article",
+                "details",
+                "search",
+                "section",
+                "summary",
+                "listing",
+                "fieldset",
+                "blockquote",
+                "figcaption",
+            )
+        val SPECIAL_HTML =
+            setOf(
+                "address",
+                "applet",
+                "area",
+                "article",
+                "aside",
+                "base",
+                "basefont",
+                "bgsound",
+                "blockquote",
+                "body",
+                "br",
+                "button",
+                "caption",
+                "center",
+                "col",
+                "colgroup",
+                "dd",
+                "details",
+                "dir",
+                "div",
+                "dl",
+                "dt",
+                "embed",
+                "fieldset",
+                "figcaption",
+                "figure",
+                "footer",
+                "form",
+                "frame",
+                "frameset",
+                "h1",
+                "h2",
+                "h3",
+                "h4",
+                "h5",
+                "h6",
+                "head",
+                "header",
+                "hgroup",
+                "hr",
+                "html",
+                "iframe",
+                "img",
+                "input",
+                "li",
+                "link",
+                "listing",
+                "main",
+                "marquee",
+                "menu",
+                "meta",
+                "nav",
+                "noembed",
+                "noframes",
+                "noscript",
+                "object",
+                "ol",
+                "p",
+                "param",
+                "plaintext",
+                "pre",
+                "script",
+                "section",
+                "select",
+                "source",
+                "style",
+                "summary",
+                "table",
+                "tbody",
+                "td",
+                "template",
+                "textarea",
+                "tfoot",
+                "th",
+                "thead",
+                "title",
+                "tr",
+                "track",
+                "ul",
+                "wbr",
+                "xmp",
+            )
+        val EXITS_FOREIGN_CONTENT =
+            setOf(
+                "b",
+                "big",
+                "blockquote",
+                "body",
+                "br",
+                "center",
+                "code",
+                "dd",
+                "div",
+                "dl",
+                "dt",
+                "em",
+                "embed",
+                "h1",
+                "h2",
+                "h3",
+                "h4",
+                "h5",
+                "h6",
+                "head",
+                "hr",
+                "i",
+                "img",
+                "li",
+                "listing",
+                "menu",
+                "meta",
+                "nobr",
+                "ol",
+                "p",
+                "pre",
+                "ruby",
+                "s",
+                "small",
+                "span",
+                "strong",
+                "strike",
+                "sub",
+                "sup",
+                "table",
+                "tt",
+                "u",
+                "ul",
+                "var",
+            )
+    }
+}

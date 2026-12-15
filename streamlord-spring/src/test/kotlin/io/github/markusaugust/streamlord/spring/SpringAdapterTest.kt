@@ -9,7 +9,7 @@ import io.github.markusaugust.streamlord.core.domain.ExecuteScript
 import io.github.markusaugust.streamlord.core.domain.InterpolatedExpressionException
 import io.github.markusaugust.streamlord.core.domain.PatchElements
 import io.github.markusaugust.streamlord.core.domain.PatchSignals
-import io.github.markusaugust.streamlord.core.domain.interpolate
+import io.github.markusaugust.streamlord.core.json.JsonObject
 import io.github.markusaugust.streamlord.core.port.driving.DatastarStream
 import io.github.markusaugust.streamlord.core.port.driving.patchSignals
 import io.github.markusaugust.streamlord.json.jackson.JacksonSignalsCodec
@@ -239,6 +239,16 @@ class SpringAdapterTest {
     }
 
     @Test
+    fun `a typed read of Streamlord's own JSON is the parsed body`() {
+        val post =
+            MockHttpServletRequest("POST", "/x").apply {
+                setContent("""{"query":"fire","at":{"x":1.5}}""".toByteArray())
+                contentType = "application/json"
+            }
+        assertEquals("""{"query":"fire","at":{"x":1.5}}""", post.readSignals<JsonObject>(streamlord)?.toJson())
+    }
+
+    @Test
     fun `reads signals from query for GET and body for POST`() {
         val get =
             MockHttpServletRequest("GET", "/x").apply {
@@ -288,31 +298,6 @@ class SpringAdapterTest {
                 override fun getContentLengthLong(): Long = -1
             }.apply { setContent(body) }
         assertEquals(65L, assertFailsWith<SignalsTooLargeException> { chunked.readSignals(small) }.actualSize)
-    }
-
-    @Test
-    fun `response entities carry datastar headers`() {
-        val el = datastarElements("<li>x</li>", selector = "#list", mode = ElementPatchMode.APPEND)
-        assertEquals(
-            "text/html;charset=utf-8",
-            el.headers.contentType
-                .toString()
-                .replace(" ", ""),
-        )
-        assertEquals("#list", el.headers.getFirst("datastar-selector"))
-        assertEquals("append", el.headers.getFirst("datastar-mode"))
-
-        val built = datastarElements(interpolate("<li>%s</li>", "<b>"), selector = "#list")
-        assertEquals("<li>&lt;b&gt;</li>", built.body)
-        assertEquals("#list", built.headers.getFirst("datastar-selector"))
-
-        // The bean goes last, as in datastarElements.
-        val sig = datastarSignals(Search("q"), true, streamlord)
-        assertEquals("""{"query":"q","page":1}""", sig.body)
-        assertEquals("true", sig.headers.getFirst("datastar-only-if-missing"))
-
-        val js = datastarScript("1", mapOf("type" to "module"))
-        assertEquals("""{"type":"module"}""", js.headers.getFirst("datastar-script-attributes"))
     }
 
     @Test

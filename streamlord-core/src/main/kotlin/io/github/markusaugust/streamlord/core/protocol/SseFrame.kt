@@ -1,6 +1,7 @@
 package io.github.markusaugust.streamlord.core.protocol
 
 import io.github.markusaugust.streamlord.core.DatastarEventValidationException
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.domain.Wire
 import kotlin.time.Duration
 
@@ -13,6 +14,7 @@ import kotlin.time.Duration
  * A frame built by hand is held to what an event is: no field can carry a line break and so a
  * line of its own, the [id] is one the client can send back, and the [retry] is one it can use.
  */
+@InternalStreamlordApi
 public data class SseFrame(
     val event: String,
     val id: String? = null,

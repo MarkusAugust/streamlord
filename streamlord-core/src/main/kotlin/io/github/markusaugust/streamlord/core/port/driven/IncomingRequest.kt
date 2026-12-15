@@ -38,7 +38,7 @@ public val IncomingRequest.isDatastarRequest: Boolean
     get() = header(DatastarProtocol.Headers.REQUEST)?.equals("true", ignoreCase = true) == true
 
 /** `true` when this request's signals travel in the query string. */
-public val IncomingRequest.carriesSignalsInQuery: Boolean
+internal val IncomingRequest.carriesSignalsInQuery: Boolean
     get() = method.uppercase() in DatastarProtocol.BODYLESS_METHODS
 
 /**

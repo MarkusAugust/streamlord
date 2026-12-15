@@ -1,8 +1,8 @@
 {
   "name": "streamlord",
   "displayName": "Streamlord",
-  "description": "Datastar as a language in your editor: expression and markup diagnostics with quick fixes, completion, hover docs and a live SSE stream inspector, in HTML, template files and Kotlin strings. Half of the Streamlord toolchain, and it needs no part of the other.",
-  "version": "0.20.0",
+  "description": "Datastar as a language in your editor: expression and markup diagnostics with quick fixes, completion, hover docs and a live SSE stream inspector, in the kotlinx.html DSL, HTML and template files. Half of the Streamlord toolchain, and it needs no part of the other.",
+  "version": "0.21.0",
   "publisher": "MarkusAugust",
   "license": "MIT",
   "private": true,
@@ -74,7 +74,7 @@
         "streamlord.diagnostics.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Validate Datastar expressions and markup in Kotlin strings and HTML files."
+          "description": "Validate Datastar expressions and markup in the kotlinx.html DSL, HTML and template files."
         },
         "streamlord.diagnostics.html": {
           "type": "boolean",
@@ -159,7 +159,6 @@
         ],
         "embeddedLanguages": {
           "meta.embedded.inline.datastar": "datastar-expression",
-          "meta.embedded.block.html": "html",
           "meta.embedded.block.javascript": "javascript"
         }
       },
@@ -171,7 +170,6 @@
         ],
         "embeddedLanguages": {
           "meta.embedded.inline.datastar": "datastar-expression",
-          "meta.embedded.block.html": "html",
           "meta.embedded.block.javascript": "javascript"
         }
       },
@@ -351,9 +349,10 @@
     "@types/vscode": "1.105.0",
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
+    "parse5": "8.0.1",
     "typescript": "5.9.3",
     "vscode-oniguruma": "^2.0.1",
-    "vscode-textmate": "^9.3.2"
+    "vscode-textmate": "^9.4.1"
   },
   "icon": "media/icon.png",
   "galleryBanner": {

@@ -34,7 +34,7 @@ public sealed interface DatastarResponse {
  *   document when `null`. Sent only with [useViewTransition], as in [PatchElements].
  */
 public data class ElementsResponse(
-    @Language("HTML") val elements: String,
+    val elements: String,
     val selector: String? = null,
     val mode: ElementPatchMode = ElementPatchMode.DEFAULT,
     val namespace: ElementNamespace = ElementNamespace.DEFAULT,
@@ -63,16 +63,6 @@ public data class ElementsResponse(
                 }
             }
 }
-
-/** An [ElementsResponse] of markup [interpolate] built; a function for the reason [PatchElements] of an [Html] is one. */
-public fun ElementsResponse(
-    elements: Html,
-    selector: String? = null,
-    mode: ElementPatchMode = ElementPatchMode.DEFAULT,
-    namespace: ElementNamespace = ElementNamespace.DEFAULT,
-    useViewTransition: Boolean = false,
-    viewTransitionSelector: String? = null,
-): ElementsResponse = ElementsResponse(elements.text, selector, mode, namespace, useViewTransition, viewTransitionSelector)
 
 /** An `application/json` body patched as signals. Mirrors [PatchSignals]. */
 public data class SignalsResponse(

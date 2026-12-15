@@ -132,6 +132,8 @@ export class Inspector {
         // The route of the open is the form's once; a page loaded again later gets the request of the moment.
         const opening = this.opening;
         this.opening = undefined;
+        // A page that starts anew shows an empty store, and the next patch is laid on the one held here.
+        this.post({ type: "signals", signals: this.signals });
         return this.pushRequests(opening ?? this.store.lastUsed() ?? { url: "{{baseUrl}}/" });
       }
       case "connect":
@@ -230,7 +232,7 @@ export class Inspector {
       { url: request.url, method: request.method, signals: request.signals, headers: parseHeaderLines(request.headers) },
       {
         onStatus: (status, detail) => current() && this.post({ type: "status", status, resolvedUrl: request.url, ...(detail ?? {}) }),
-        onComment: (text) => this.post({ type: "comment", text, at: Date.now() }),
+        onQuiet: (text) => this.post({ type: "quiet", text, at: Date.now() }),
         onNonSse: (r) => {
           const status = Number.parseInt(r.http, 10);
           if (!(status >= 400)) return this.post({ type: "nonsse", ...r, problems: [], hint: null });
@@ -343,7 +345,7 @@ function html(cspSource: string): string {
   .frame dt { opacity: .7; font-family: var(--vscode-editor-font-family); }
   .frame dd { margin: 0; }
   pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: var(--vscode-editor-font-family); font-size: .95em; }
-  .comment { opacity: .6; font-style: italic; margin: 0 0 8px; font-family: var(--vscode-editor-font-family); }
+  .quiet { white-space: pre-wrap; opacity: .6; font-style: italic; margin: 0 0 8px; font-family: var(--vscode-editor-font-family); }
   aside h2 { font-size: 1em; margin: 0 0 6px; }
   aside pre { border: 1px solid var(--vscode-widget-border, #444); border-radius: 4px; padding: 8px; min-height: 60px; }
   aside details { margin-top: 10px; }
@@ -356,7 +358,7 @@ function html(cspSource: string): string {
   .completions .detail { opacity: .7; overflow: hidden; text-overflow: ellipsis; }
   /* A URL in a message has no spaces to break at, and is broken anywhere rather than run past the edge. */
   .error { color: var(--vscode-errorForeground); }
-  .error, .comment, button.link { overflow-wrap: anywhere; text-align: left; }
+  .error, .quiet, button.link { overflow-wrap: anywhere; text-align: left; }
   .empty { opacity: .6; }
 </style>
 </head>
@@ -409,7 +411,8 @@ function html(cspSource: string): string {
   let loaded = null; // the request as loaded from the list, to detect edits
   const loadedName = () => { const v = $('saved').value; return v.startsWith('s:') ? v.slice(2) : ''; };
   const fields = () => ({ name: loadedName(), url: $('url').value, method: $('method').value, signals: $('signals').value, headers: $('headers').value });
-  const clearEmpty = () => { const e = frames.querySelector('.empty'); if (e) e.remove(); };
+  // The newest on top and the oldest dropped past 500, as the IntelliJ panel has it: a stream left open would fill the page without end.
+  const show = (el) => { frames.querySelector('.empty')?.remove(); frames.prepend(el); while (frames.children.length > 500) frames.lastElementChild.remove(); };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const time = (t) => new Date(t).toLocaleTimeString(undefined, { hour12: false }) + '.' + String(t % 1000).padStart(3, '0');
   // The URL as it is sent, by the rule of the page's own previewUrl, held to cases/requests.json: baseUrl as it is, a param encoded, and what cannot be filled in left as written.
@@ -478,25 +481,25 @@ function html(cspSource: string): string {
     if (m.type === 'saved') { /* the file watcher refreshes the list; select the saved name once it arrives */ setTimeout(() => { renderList('s:' + m.name); loaded = fields(); refresh(); }, 300); }
     if (m.type === 'status') { const s = $('status'); s.textContent = m.status + (m.http ? ' · ' + m.http : '') + (m.contentType ? ' · ' + m.contentType : ''); s.className = 'status ' + (m.status === 'open' ? 'open' : ''); s.title = m.resolvedUrl ?? ''; }
     if (m.type === 'error') {
-      clearEmpty(); const p = document.createElement('p'); p.className = 'error'; p.textContent = m.message;
+      const p = document.createElement('p'); p.className = 'error'; p.textContent = m.message;
       // A missing variable is added to the env file in one click; an unreachable server opens it to change baseUrl.
       if (m.define) { const b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.textContent = m.define.length ? 'Add to .streamlord/env.json' : 'Edit variables'; b.addEventListener('click', () => vscode.postMessage({ type: 'defineVariables', names: m.define })); p.append(b); }
       if (m.useBaseUrl) { const b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.textContent = 'Use ' + m.useBaseUrl + ' in .streamlord/env.json'; b.addEventListener('click', () => vscode.postMessage({ type: 'useBaseUrl', url: m.useBaseUrl })); p.append(b); }
-      frames.prepend(p);
+      show(p);
       // An error of the request sent is its status; any other leaves the status of the stream as it is.
       if (m.requestUrl !== undefined) { const s = $('status'); s.className = 'status error'; s.textContent = 'error'; s.title = m.requestUrl; }
     }
     if (m.type === 'completions') showCompletions(m);
     if (m.type === 'signals') { $('store').textContent = JSON.stringify(m.signals, null, 2); }
-    if (m.type === 'comment') { clearEmpty(); const p = document.createElement('p'); p.className = 'comment'; p.textContent = time(m.at) + '  : ' + m.text; frames.prepend(p); }
-    if (m.type === 'nonsse') { clearEmpty(); const d = document.createElement('div'); d.className = 'frame'; d.innerHTML = '<header><span class="ev">' + esc(m.http) + '</span><span>' + esc(m.contentType || 'no content-type') + '</span><span class="t">non-SSE response</span></header><dl>' + Object.entries(m.headers).map(([k,v]) => '<dt>' + esc(k) + '</dt><dd><pre>' + esc(v) + '</pre></dd>').join('') + '<dt>body</dt><dd><pre>' + esc(m.body) + '</pre></dd>' + (m.problems.length ? '<dt>server log</dt><dd><pre>' + esc(m.problems.join('\\n')) + '</pre></dd>' : '') + (m.hint ? '<dt>note</dt><dd>' + esc(m.hint) + '</dd>' : '') + '</dl>'; frames.prepend(d); }
+    if (m.type === 'quiet') { const p = document.createElement('p'); p.className = 'quiet'; p.textContent = time(m.at) + '  ' + m.text; show(p); }
+    if (m.type === 'nonsse') { const d = document.createElement('div'); d.className = 'frame'; d.innerHTML = '<header><span class="ev">' + esc(m.http) + '</span><span>' + esc(m.contentType || 'no content-type') + '</span><span class="t">non-SSE response</span></header><dl>' + Object.entries(m.headers).map(([k,v]) => '<dt>' + esc(k) + '</dt><dd><pre>' + esc(v) + '</pre></dd>').join('') + '<dt>body</dt><dd><pre>' + esc(m.body) + '</pre></dd>' + (m.problems.length ? '<dt>server log</dt><dd><pre>' + esc(m.problems.join('\\n')) + '</pre></dd>' : '') + (m.hint ? '<dt>note</dt><dd>' + esc(m.hint) + '</dd>' : '') + '</dl>'; show(d); }
     if (m.type === 'frame') {
-      clearEmpty(); count++;
+      count++;
       const f = m.frame; const kind = f.event.endsWith('elements') ? 'elements' : f.event.endsWith('signals') ? 'signals' : '';
       const d = document.createElement('div'); d.className = 'frame';
       const rows = Object.entries(f.args).map(([k, v]) => '<dt>' + esc(k) + '</dt><dd><pre>' + esc(v) + '</pre></dd>').join('');
       d.innerHTML = '<header><span>#' + count + '</span><span class="ev ' + kind + '">' + esc(f.event) + '</span>' + (f.id !== null ? '<span>id ' + esc(f.id) + '</span>' : '') + (f.retry !== null ? '<span>retry ' + esc(f.retry) + 'ms</span>' : '') + '<span class="t">' + time(f.receivedAt) + '</span></header><dl>' + rows + '</dl>';
-      frames.prepend(d);
+      show(d);
     }
   });
   // Completion of {{name}}: the extension decides what fits, with the same code the IntelliJ plugin

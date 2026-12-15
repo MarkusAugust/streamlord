@@ -3,6 +3,7 @@ package io.github.markusaugust.streamlord.analysis
 import io.github.markusaugust.streamlord.core.catalog.CatalogNames
 import io.github.markusaugust.streamlord.core.client.CLIENT_SIGNAL
 import io.github.markusaugust.streamlord.core.client.ClientCasing
+import io.github.markusaugust.streamlord.core.client.asciiLowercase
 import io.github.markusaugust.streamlord.core.client.regex
 import io.github.markusaugust.streamlord.core.domain.SignalNames
 import kotlin.concurrent.Volatile
@@ -40,10 +41,15 @@ private val KOTLIN_READS =
 private val HELPER_READS = regex("""\b(?:${HELPER_READ_CALLS.joinToString("|")})\(\s*"([A-Za-z_][A-Za-z0-9_.-]*)"""")
 
 /*
- * Declarations in markup, read as the client stores them. These also run over Kotlin, where they
- * only ever match inside HTML strings. The browser lowercases an attribute name, so the name is
- * matched in any case and its key is lowercased: `data-signals:fooBar` declares `foobar`.
+ * Declarations in markup, read as the client stores them. The browser lowercases an attribute name,
+ * so the name is matched in any case and its key is lowercased: `data-signals:fooBar` declares `foobar`.
  */
+
+/** What stands between an attribute's name and its value in the DSL: `attributes["data-bind"] = "x"`, `put("data-bind", "x")`. */
+private val ATTRIBUTE_VALUE_AFTER = regex("""\s*(?:]\s*=|,)\s*""")
+
+/** A value that names a signal as written, and nothing a template writes. */
+private val NAME_VALUE = regex("""[\p{L}\p{N}_.-]+""")
 
 /** The object value of a keyed attribute, after its key: `="{...}"`, `='{...}'`, its quotes escaped in a Kotlin string. */
 private val KEYED_OBJECT = regex("""\s*=\s*(?:\\?"\{([^"]*)\}\\?"|'\{([^']*)\}')""")
@@ -76,9 +82,22 @@ private class DeclaringAttributes(
         )
 
     // The object form may sit in either kind of quote, and its keys may be bare or quoted: JSON written
-    // by hand is `data-signals='{"query": ""}'`. Inside a Kotlin string the key's quotes are escaped.
+    // by hand is `data-signals='{"query": ""}'`.
     // data-computed="{total: () => ...}" declares its keys the same way.
     val objectForm = regex("""(?i)$written(?:signals|computed)(?:__[^=\s>]*)?=(?:"\{([^"]*)\}"|'\{([^']*)\}')""")
+
+    /** A keyed attribute's whole name, as the DSL writes it in a string of its own: `"data-signals:count__ifmissing"`. */
+    val keyedName = regex("""(?i)$written(?:${Catalog.default.signalKeyAttributes.joinToString("|")}):([\p{L}\p{N}_.-]+)""")
+
+    /** The whole name of an attribute whose value names a signal, `"data-bind"`, as the DSL writes it. */
+    val valueName =
+        regex(
+            """(?i)$written(?:${Catalog.default.attributes.filter { it.valueKind == ValueKind.SIGNAL }.joinToString("|") { it.name }})""" +
+                """(?:__[^\s"'=>]*)?""",
+        )
+
+    /** The whole name of an attribute whose object value declares its keys, `"data-signals"`, as the DSL writes it. */
+    val objectName = regex("""(?i)$written(?:signals|computed)(?:__[^\s"'=>]*)?""")
 
     /** Whether the keyed attribute [matched] is `data-signals`, whose object value declares signals under its key. */
     fun signals(matched: String): Boolean {
@@ -453,7 +472,7 @@ public fun collectSignals(source: Source): Set<String> {
     val foreign = foreignHelpers(source)
     val src = source.text
     val language = source.language
-    val out = LinkedHashSet(collect(src, language, reads = true, { name, _ -> name in foreign }, source.prefix))
+    val out = LinkedHashSet(collect(src, language, reads = true, { name, _ -> name in foreign }, source.prefix, source.engine))
     if (language == SourceLanguage.KOTLIN) {
         for (properties in serializableProperties(src).values) for (property in properties) out += property.name
     }
@@ -473,14 +492,15 @@ internal fun collectDeclaredSignals(
     src: String,
     language: SourceLanguage,
     prefix: String,
-): Set<String> = collect(src, language, reads = true, NOT_FOREIGN, prefix)
+    engine: TemplateEngine? = null,
+): Set<String> = collect(src, language, reads = true, NOT_FOREIGN, prefix, engine)
 
 /**
  * Whether [src] writes signals whose names are known only at run time: a `data-signals` a template
  * writes, Thymeleaf's `th:data-signals` or `th:attr`, a key with template syntax in it, or a value
- * that is no object (`data-signals="{{ signals | raw }}"`, `"${'$'}{json}"`), in markup or in an HTML
- * string of Kotlin; in Kotlin also `dataSignals(json)` or `attributes["data-signals"] = json` with
- * JSON text, and a patch of JSON written at run time. A mention in a comment or in text writes none.
+ * that is no object (`data-signals="{{ signals | raw }}"`, `"${'$'}{json}"`), in markup; in Kotlin
+ * `dataSignals(json)` or `attributes["data-signals"] = json` with JSON text, and a patch of JSON
+ * written at run time. A mention in a comment or in text writes none.
  */
 internal fun writesSignalsAtRunTime(
     src: String,
@@ -488,17 +508,13 @@ internal fun writesSignalsAtRunTime(
     prefix: String,
     lex: KotlinLex? = null,
     patched: Set<String>? = null,
+    engine: TemplateEngine? = null,
 ): Boolean {
     if (!src.contains("signals", ignoreCase = true)) return false
-    if (language == SourceLanguage.HTML) return tagsWriteSignals(src, prefix, templates = true)
+    if (language == SourceLanguage.HTML) return tagsWriteSignals(src, prefix, engine)
     if (language != SourceLanguage.KOTLIN) return false
     val code = lex ?: lexKotlin(src)
-    val inStrings =
-        code.strings.any {
-            it.text.contains("signals", ignoreCase = true) &&
-                tagsWriteSignals(it.text, prefix, templates = false)
-        }
-    if (inStrings || ANY_SIGNAL in (patched ?: patchedSignalTypes(src, code))) return true
+    if (ANY_SIGNAL in (patched ?: patchedSignalTypes(src, code))) return true
     val declarations by lazy(LazyThreadSafetyMode.NONE) { Declarations(src) }
     for (site in findCallSites(src, setOf("dataSignals"), code)) {
         val a = site.positional.singleOrNull() ?: continue
@@ -518,102 +534,41 @@ private val ATTRIBUTES_SET = regex("""\battributes\s*\[\s*"[\w-]*signals"\s*\]\s
 
 /**
  * Whether a start tag of [html] writes signals whose names are known only at run time (see
- * [writesSignalsAtRunTime]): read in one pass that keeps to start tags, past comments, scripts and
- * styles, and looks only where `signals` stands.
+ * [writesSignalsAtRunTime]): in the tags core's walk reads, past the comments, raw text and template
+ * comments it passes over, where `signals` stands in an attribute's name or value; or in template code
+ * that may write attributes of its own, in a tag or in PHP in text.
  */
 private fun tagsWriteSignals(
     html: String,
     prefix: String,
-    templates: Boolean,
+    engine: TemplateEngine?,
 ): Boolean {
-    if (!html.contains("signals", ignoreCase = true)) return false
-    val text = withoutComments(html.lowercase(), templates)
-    for (tag in startTags(text, templates)) {
-        var at = text.indexOf("signals", tag.first)
-        while (at in tag) {
-            if (writesAt(text, at, tag.first, prefix)) return true
-            at = text.indexOf("signals", at + 7)
+    val text = html.asciiLowercase()
+    val walk = walked(html, engine = engine)
+    return walk.code.any { writesIn(text, it.first, it.last + 1, it.first, prefix) } ||
+        walk.tokens.tags.any { tag ->
+            tag.attributes.any {
+                writesIn(text, it.nameStart, it.nameEnd, tag.start, prefix) ||
+                    (it.value != null && writesIn(text, it.valueStart, it.valueEnd, tag.start, prefix))
+            }
         }
+}
+
+/** Whether a `signals` of [text] from [from] to [to], in the start tag from [tagStart], writes signals at run time. */
+private fun writesIn(
+    text: String,
+    from: Int,
+    to: Int,
+    tagStart: Int,
+    prefix: String,
+): Boolean {
+    for (at in from..to - SIGNALS.length) {
+        if (text.startsWith(SIGNALS, at) && writesAt(text, at, tagStart, prefix)) return true
     }
     return false
 }
 
-/** [lower] with each comment blanked out, a template's too with [templates], every offset kept. */
-private fun withoutComments(
-    lower: String,
-    templates: Boolean,
-): String {
-    val pairs = if (templates) COMMENTS + TEMPLATE_COMMENTS else COMMENTS
-    if (pairs.none { lower.contains(it.first) }) return lower
-    val chars = lower.toCharArray()
-    for ((open, close) in pairs) {
-        var at = lower.indexOf(open)
-        while (at >= 0) {
-            // `{{#if}}` opens a Mustache section, not a `{#` comment.
-            if (open == "{#" && at > 0 && lower[at - 1] == '{') {
-                at = lower.indexOf(open, at + 1)
-                continue
-            }
-            val end = lower.indexOf(close, at + open.length).let { if (it < 0) lower.length else it + close.length }
-            for (k in at until end) chars[k] = ' '
-            at = lower.indexOf(open, end)
-        }
-    }
-    return chars.concatToString()
-}
-
-/** Where a template construct that starts at [at] of [text] ends, or null for none there. */
-private fun constructEnd(
-    text: String,
-    at: Int,
-): Int? = TEMPLATE_SYNTAX.matchAt(text, at)?.let { placeholderEnd(text, at) }
-
-private const val CONSTRUCT_STARTS = "{<[$!*#@"
-
-private val COMMENTS = listOf("<!--" to "-->")
-private val TEMPLATE_COMMENTS = listOf("{#" to "#}", "<#--" to "-->", "{{!" to "}}", "<%--" to "--%>")
-
-/** The start tags of [text], each from its `<` to its `>`, a quoted `>` inside it; a script's or a style's body is passed over. */
-private fun startTags(
-    text: String,
-    templates: Boolean,
-): List<IntRange> {
-    val out = ArrayList<IntRange>()
-    var i = text.indexOf('<')
-    while (i >= 0 && i < text.length) {
-        if (i + 1 >= text.length || !text[i + 1].isLetter()) {
-            i = text.indexOf('<', i + 1)
-            continue
-        }
-        var j = i + 1
-        var quote = ' '
-        while (j < text.length) {
-            val c = text[j]
-            if (quote != ' ') {
-                if (c == quote) quote = ' '
-            } else if (c == '"' || c == '\'') {
-                quote = c
-            } else if (templates && c in CONSTRUCT_STARTS) {
-                // A template's own construct in a tag, `<#if on>` or `@if(a > 1)`, ends no tag with its `>`.
-                val end = constructEnd(text, j)
-                if (end != null) {
-                    j = end
-                    continue
-                }
-            } else if (c == '>') {
-                break
-            }
-            j++
-        }
-        out += i..minOf(j, text.length - 1)
-        var end = i + 1
-        while (end < text.length && (text[end].isLetterOrDigit() || text[end] == '-')) end++
-        val name = text.substring(i + 1, end)
-        val next = if (name == "script" || name == "style") text.indexOf("</$name", j) else j
-        i = if (next < 0) -1 else text.indexOf('<', next + 1)
-    }
-    return out
-}
+private const val SIGNALS = "signals"
 
 /** Whether the `signals` at [at], in the start tag from [tagStart], names an attribute that writes signals at run time. */
 private fun writesAt(
@@ -674,7 +629,13 @@ private val KEY_OPENERS = listOf("\${", "{{", "{%", "<%", "[[", "th:", PLACEHOLD
 public fun collectSignalDefinitions(source: Source): Set<String> {
     if (source.language == SourceLanguage.SETTINGS) return if (settingsRenameSignals(source.text)) setOf(RENAMED_CLASSES) else emptySet()
     val foreign = foreignHelpers(source)
-    return collectSignalDefinitions(source.text, source.language, { name, _ -> name in foreign }, prefix = source.prefix)
+    return collectSignalDefinitions(
+        source.text,
+        source.language,
+        { name, _ -> name in foreign },
+        prefix = source.prefix,
+        engine = source.engine,
+    )
 }
 
 /**
@@ -687,13 +648,14 @@ internal fun collectSignalDefinitions(
     foreign: (name: String, nameStart: Int) -> Boolean,
     given: KotlinLex? = null,
     prefix: String,
+    engine: TemplateEngine? = null,
 ): Set<String> {
     val out = LinkedHashSet<String>()
     val spread = Spread()
     // One reading of a Kotlin file for every call looked for in it.
     val lex = given ?: if (language == SourceLanguage.KOTLIN) lexKotlin(src) else null
     val refused = HashSet<SignalDeclaration>()
-    for (d in definedAt(src, language, spread, foreign, lex, prefix, refused)) out += if (d in refused) REFUSED + d.name else d.name
+    for (d in definedAt(src, language, spread, foreign, lex, prefix, refused, engine)) out += if (d in refused) REFUSED + d.name else d.name
     if (spread.any) out += ANY_SIGNAL
     if (language == SourceLanguage.KOTLIN) {
         val own = packageOf(src, lex!!)
@@ -735,7 +697,14 @@ internal fun collectSignalDefinitions(
 public fun signalDeclarations(source: Source): List<SignalDeclaration> {
     if (source.language == SourceLanguage.SETTINGS) return emptyList()
     val foreign = foreignHelpers(source)
-    return definedAt(source.text, source.language, Spread(), { name, _ -> name in foreign }, prefix = source.prefix).sortedWith(
+    return definedAt(
+        source.text,
+        source.language,
+        Spread(),
+        { name, _ -> name in foreign },
+        prefix = source.prefix,
+        engine = source.engine,
+    ).sortedWith(
         compareBy({
             it.start
         }, { it.end }),
@@ -821,8 +790,9 @@ private fun definedAt(
     lex: KotlinLex? = null,
     prefix: String = CatalogNames.PREFIX,
     refused: MutableSet<SignalDeclaration>? = null,
+    engine: TemplateEngine? = null,
 ): List<SignalDeclaration> {
-    val out = ArrayList(declared(src, language, spread, foreign, lex, prefix, refused))
+    val out = ArrayList(declared(src, language, spread, foreign, lex, prefix, refused, engine))
     if (language == SourceLanguage.KOTLIN) {
         for (properties in serializableProperties(src, lex ?: lexKotlin(src)).values) {
             // Under @SerialName the name is the annotation's string, which a rename may rewrite.
@@ -867,6 +837,7 @@ private fun declared(
     given: KotlinLex? = null,
     prefix: String = CatalogNames.PREFIX,
     refused: MutableSet<SignalDeclaration>? = null,
+    engine: TemplateEngine? = null,
 ): List<SignalDeclaration> {
     val attributes = declaring(prefix)
     val out = ArrayList<SignalDeclaration>()
@@ -925,9 +896,59 @@ private fun declared(
                 named(declarationAt(re.groupAt(src, m, 1)!!, 0))
             }
         }
+        // kotlinx.html writes an attribute as a string that is its whole name, and its value as the literal after it:
+        // `attributes["data-bind"] = "count"`, `attributes.put("data-bind", "count")`, an own `attr("data-bind", "count")`.
+        // Markup written in a string is no DSL's, and declares nothing.
+        // A name or a value with a template in it is known only at run time, `"data-signals:$name"`, and declares nothing.
+        for ((i, s) in lex.strings.withIndex()) {
+            if (s.unterminated || s.interpolations.isNotEmpty()) continue
+            val value =
+                lex.strings.getOrNull(i + 1)?.takeIf {
+                    !it.unterminated && ATTRIBUTE_VALUE_AFTER.matchEntire(src.substring(s.end, it.start)) != null
+                }
+            attributes.keyedName.matchEntire(s.text)?.let { m ->
+                val written = attributes.keyedName.groupAt(s.text, m, 1)!!
+                val key = written.value.substringBefore("__")
+                val at = s.toSource(written.range.first, written.range.first + key.length)
+                val name = ClientCasing.readKey(written.value)
+                out += SignalDeclaration(at.first, at.last + 1, name, SignalDeclaration.Kind.KEY)
+                // An object as the value is merged in under the key: attributes["data-signals:hero"] = "{strength: 1}".
+                if (value != null && attributes.signals(m.value)) out += objectDeclarations(value, "$name.", spread)
+            }
+            if (value == null) continue
+            if (attributes.valueName.matchEntire(s.text) != null && value.interpolations.isEmpty()) {
+                NAME_VALUE.matchEntire(value.text)?.let {
+                    val at = value.toSource(0, it.value.length)
+                    out += SignalDeclaration(at.first, at.last + 1, it.value)
+                }
+            }
+            if (attributes.objectName.matchEntire(s.text) != null) out += objectDeclarations(value, "", spread)
+        }
     }
-    // A keyed attribute may carry modifiers after the key: data-signals:foo-bar__ifmissing, and
+    // In markup, a keyed attribute may carry modifiers after the key: data-signals:foo-bar__ifmissing, and
     // `__case` names the signal: data-signals:my-value__case.snake is `$my_value`.
+    if (language != SourceLanguage.KOTLIN) declaredInMarkup(src, attributes, spread, out)
+    // The client applies no attribute of an element data-ignore covers, so it declares nothing there.
+    if (language == SourceLanguage.KOTLIN) {
+        val lex = given ?: lexKotlin(src)
+        val ignored = dslIgnored(src, lex, foreign, prefix)
+        // Markup written in a comment, `// <div data-signals:count="1">`, is no page's.
+        val comments = codeMask(src, lex).second
+        out.removeAll { d -> comments.getOrElse(d.start) { false } || ignored(d.start) }
+    } else if (src.contains(prefix + "ignore", ignoreCase = true)) {
+        val skipped = ignoredTags(src, prefix, engine)
+        out.removeAll { d -> skipped.any { d.start in it } }
+    }
+    return out
+}
+
+/** The signals the attributes in the markup [src] declare, into [out]. */
+private fun declaredInMarkup(
+    src: String,
+    attributes: DeclaringAttributes,
+    spread: Spread,
+    out: MutableList<SignalDeclaration>,
+) {
     for (m in attributes.keyed.findAll(src)) {
         val written = attributes.keyed.groupAt(src, m, 1)!!
         val key = written.value.substringBefore("__")
@@ -952,33 +973,17 @@ private fun declared(
             out += SignalDeclaration(start, start + k.key.length, k.path, SignalDeclaration.Kind.OBJECT_KEY)
         }
     }
-    // The client applies no attribute of an element data-ignore covers, so it declares nothing there.
-    if (language == SourceLanguage.KOTLIN) {
-        val lex = given ?: lexKotlin(src)
-        val ignored = dslIgnored(src, lex, foreign, prefix)
-        // And in the HTML strings, the elements data-ignore covers, at their offsets in the file.
-        val inStrings =
-            lex.strings
-                .filter { !it.unterminated && it.text.contains(prefix + "ignore", ignoreCase = true) }
-                .flatMap { s -> ignoredTags(s.text, prefix, templates = false).map { s.toSource(it.first, it.last) } }
-        // Markup written in a comment, `// <div data-signals:count="1">`, is no page's.
-        val comments = codeMask(src, lex).second
-        out.removeAll { d -> comments.getOrElse(d.start) { false } || ignored(d.start) || inStrings.any { d.start in it } }
-    } else if (src.contains(prefix + "ignore", ignoreCase = true)) {
-        val skipped = ignoredTags(src, prefix)
-        out.removeAll { d -> skipped.any { d.start in it } }
-    }
-    return out
 }
 
 /** The text of each start tag of [html] the client applies nothing of, as [appliedTags] reads them. */
 private fun ignoredTags(
     html: String,
     prefix: String,
-    templates: Boolean = true,
+    engine: TemplateEngine?,
 ): List<IntRange> {
-    val tags = tokenize(html, templates).tags
-    val applied = appliedTags(tags, prefix).associateBy { it.start }
+    val walk = walked(html, true, engine)
+    val tags = walk.tokens.tags
+    val applied = appliedTags(tags, prefix, walk.elements).associateBy { it.start }
     return tags.filter { !it.closing && applied[it.start]?.attributes?.size != it.attributes.size }.map { it.start until it.end }
 }
 
@@ -986,10 +991,11 @@ private fun ignoredTags(
 private fun objectDeclarations(
     s: KotlinString,
     under: String,
+    spread: Spread = Spread(),
 ): List<SignalDeclaration> {
     if (!OPENS_WITH_BRACE.containsMatchIn(s.text)) return emptyList()
     val open = s.text.indexOf('{') + 1
-    return objectKeys(s.text.substring(open, maxOf(open, s.text.lastIndexOf('}')))).map { k ->
+    return objectKeys(s.text.substring(open, maxOf(open, s.text.lastIndexOf('}'))), spread).map { k ->
         val at = s.toSource(open + k.nameStart, open + k.nameStart + k.key.length)
         SignalDeclaration(at.first, at.last + 1, under + k.path, SignalDeclaration.Kind.OBJECT_KEY)
     }
@@ -1001,10 +1007,11 @@ private fun collect(
     reads: Boolean,
     foreign: (String, Int) -> Boolean,
     prefix: String,
+    engine: TemplateEngine? = null,
 ): Set<String> {
     val out = LinkedHashSet<String>()
     val spread = Spread()
-    for (d in declared(src, language, spread, foreign, prefix = prefix)) out += d.name
+    for (d in declared(src, language, spread, foreign, prefix = prefix, engine = engine)) out += d.name
     if (spread.any) out += ANY_SIGNAL
     if (language == SourceLanguage.KOTLIN) {
         val lex by lazy(LazyThreadSafetyMode.NONE) { lexKotlin(src) }

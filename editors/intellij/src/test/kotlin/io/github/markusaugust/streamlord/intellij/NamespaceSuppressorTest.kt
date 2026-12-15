@@ -69,19 +69,6 @@ class NamespaceSuppressorTest : BasePlatformTestCase() {
         }
     }
 
-    // The platform does not run this inspection on injected HTML today; should it start to, the suppressor covers it.
-    fun `test html injected into a kotlin string is no namespace either`() {
-        assertEmpty(unbound("View.kt", "fun page() = \"\"\"<div data-on:click=\"\${'$'}n++\" data-signals:n=\"0\"></div>\"\"\""))
-        val injected =
-            InjectedLanguageManager
-                .getInstance(project)
-                .findInjectedElementAt(myFixture.file, myFixture.file.text.indexOf("data-on"))
-        assertNotNull(injected)
-        assertTrue(injected!!.containingFile.language.isKindOf(HTMLLanguage.INSTANCE))
-        val suppressors = LanguageInspectionSuppressors.INSTANCE.allForLanguage(HTMLLanguage.INSTANCE)
-        assertTrue(suppressors.any { it.isSuppressedFor(injected, "XmlUnboundNsPrefix") })
-    }
-
     // The browser lowercases a name, so the client reads DATA-TEXT as data-text; IntelliJ's own check takes it as written.
     fun `test a datastar attribute written in capitals is allowed in html`() {
         myFixture.enableInspections(HtmlUnknownAttributeInspection())

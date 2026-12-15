@@ -7,6 +7,7 @@ import io.github.markusaugust.streamlord.core.port.driven.isDatastarRequest
 import io.github.markusaugust.streamlord.core.port.driven.rejectDeclaredLengthAbove
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.RequestAlreadyConsumedException
+import io.ktor.server.request.contentCharset
 import io.ktor.server.request.contentLength
 import io.ktor.server.request.header
 import io.ktor.server.request.httpMethod
@@ -51,7 +52,8 @@ internal class KtorIncomingRequest(
         @Suppress("DEPRECATION")
         val bytes = channel.readRemaining(maxBytes.toLong() + 1).readByteArray()
         if (bytes.size > maxBytes) throw SignalsTooLargeException(bytes.size.toLong(), maxBytes)
-        return bytes.decodeToString()
+        // As on Spring: the charset the request declares, and UTF-8 for none or one the JVM does not know.
+        return String(bytes, runCatching { call.request.contentCharset() }.getOrNull() ?: Charsets.UTF_8)
     }
 }
 

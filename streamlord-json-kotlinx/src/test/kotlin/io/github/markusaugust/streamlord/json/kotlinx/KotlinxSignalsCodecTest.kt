@@ -2,6 +2,11 @@ package io.github.markusaugust.streamlord.json.kotlinx
 
 import io.github.markusaugust.streamlord.core.SignalsCodecException
 import io.github.markusaugust.streamlord.core.SignalsDecodeException
+import io.github.markusaugust.streamlord.core.json.JsonNull
+import io.github.markusaugust.streamlord.core.json.JsonNumber
+import io.github.markusaugust.streamlord.core.json.JsonObject
+import io.github.markusaugust.streamlord.core.json.JsonParser
+import io.github.markusaugust.streamlord.core.json.JsonValue
 import io.github.markusaugust.streamlord.core.port.driven.decode
 import io.github.markusaugust.streamlord.core.port.driven.encode
 import io.github.markusaugust.streamlord.core.port.driven.toJsonValue
@@ -17,6 +22,7 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.encoding.decodeStructure
 import kotlinx.serialization.encoding.encodeStructure
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlin.reflect.typeOf
 import kotlin.test.Test
@@ -38,6 +44,49 @@ class KotlinxSignalsCodecTest {
     @Test
     fun `encodes defaults and explicit nulls`() {
         assertEquals("""{"search":"ash","count":0,"gone":null}""", codec.encode(Signals(search = "ash")))
+    }
+
+    // What readSignals() hands a handler is JSON already, and goes back to the page as it stands.
+    @Test
+    fun `Streamlord's own JSON is written as it stands`() {
+        val read = JsonParser.parseObject("""{"name":"Gorvek","hp":100,"tags":[true,null],"at":{"x":1.5}}""")
+        assertEquals(read.toJson(), codec.encode(read))
+        assertEquals(read.toJson(), codec.encode<JsonValue>(read))
+    }
+
+    // Inside what kotlinx.serialization encodes and decodes too, a Map or a List of it.
+    @Test
+    fun `Streamlord's own JSON inside a Map or a List is the JSON it is`() {
+        val read = JsonParser.parseObject("""{"name":"Gorvek","hp":100,"tags":[true,null],"at":{"x":1.5}}""")
+        assertEquals("""{"user":${read.toJson()}}""", codec.encode(mapOf("user" to read)))
+        assertEquals("""[${read.toJson()},7]""", codec.encode(listOf<JsonValue>(read, JsonNumber("7"))))
+        assertEquals(mapOf("user" to read), codec.decode<Map<String, JsonObject>>("""{"user":${read.toJson()}}"""))
+        assertEquals(listOf(read, JsonNumber("7")), codec.decode<List<JsonValue>>("""[${read.toJson()},7]"""))
+        assertFailsWith<SignalsDecodeException> { codec.decode<Map<String, JsonObject>>("""{"user":7}""") }
+        // A number keeps its own text there too, one no Long and no Double holds among them.
+        val numbers = JsonParser.parseObject("""{"big":12345678901234567890123,"far":1e400,"kept":1.50,"none":null}""")
+        assertEquals("""{"held":${numbers.toJson()}}""", codec.encode(mapOf("held" to numbers)))
+        assertEquals("[null,1e400]", codec.encode(listOf(JsonNull, JsonNumber("1e400"))))
+    }
+
+    @Serializable
+    data class Ratio(
+        val ratio: Double,
+    )
+
+    // JSON has neither, and the built-in codec refuses both.
+    @Test
+    fun `NaN and the infinities are refused`() {
+        for (n in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+            assertFailsWith<SignalsCodecException>("$n") { codec.encode(mapOf("ratio" to n)) }
+            assertFailsWith<SignalsCodecException>("$n") { codec.encode(Ratio(n)) }
+        }
+        assertFailsWith<SignalsCodecException> { codec.encode(mapOf("ratio" to Float.NaN)) }
+        assertEquals("""{"ratio":1.5}""", codec.encode(Ratio(1.5)))
+        // Also with a Json that would write a bare NaN, which is no JSON and would cost the page the whole patch.
+        val special = KotlinxSignalsCodec(Json { allowSpecialFloatingPointValues = true })
+        assertFailsWith<SignalsCodecException> { special.encode(Ratio(Double.NaN)) }
+        assertFailsWith<SignalsDecodeException> { special.decode<Ratio>("""{"ratio":NaN}""") }
     }
 
     @Serializable

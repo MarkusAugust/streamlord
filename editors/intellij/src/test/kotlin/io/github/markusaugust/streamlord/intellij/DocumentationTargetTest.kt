@@ -47,24 +47,6 @@ class DocumentationTargetTest : StreamlordTestCase() {
         assertFalse(call.isEmpty())
     }
 
-    // With the caret in HTML injected into a string, the platform asks for the injected file at its own offset.
-    fun `test html inside a Kotlin string is documented, asked as the injected file and as the Kotlin file`() {
-        myFixture.configureByText("Page.kt", "fun page() = \"\"\"<div data-on:click=\"@post('/x')\"></div>\"\"\"")
-        val host = myFixture.file
-        for (word in listOf("data-on", "@post")) {
-            val offset = host.text.indexOf(word) + 2
-            assertEquals(word, 1, at(offset).streamlord().size)
-            val injected =
-                inBackground {
-                    val manager = InjectedLanguageManager.getInstance(project)
-                    val file = manager.findInjectedElementAt(host, offset)!!.containingFile
-                    val window = PsiDocumentManager.getInstance(project).getDocument(file) as DocumentWindow
-                    StreamlordDocumentationTargetProvider().documentationTargets(file, window.hostToInjected(offset))
-                }
-            assertEquals(word, 1, injected.size)
-        }
-    }
-
     fun `test a word that is no Datastar is nobody's`() {
         myFixture.configureByText("b.html", "<div title=\"plain\"></div>")
         assertEquals(emptyList<StreamlordDocumentationTarget>(), at(myFixture.file.text.indexOf("plain") + 2).streamlord())
@@ -78,15 +60,5 @@ class DocumentationTargetTest : StreamlordTestCase() {
         myFixture.completeBasic()
         val retry = of(myFixture.lookupElements!!.first { it.lookupString == "retry" })
         assertTrue(retry.streamlord().single().html, "<b>retry</b>" in retry.streamlord().single().html)
-    }
-
-    // `${'$'}` is Kotlin's way to write the dollar the client reads a signal after.
-    fun `test a signal written with Kotlin's dollar in an HTML string is documented, on the dollar and on the name`() {
-        myFixture.configureByText("Dollar.kt", "fun h() = \"<div data-on:click=\\\"\${'\$'}myCount++\\\"></div>\"")
-        val text = myFixture.file.text
-        for (offset in listOf(text.indexOf("\${'\$'}"), text.indexOf("myCount") + 3)) {
-            val doc = at(offset).streamlord().single().html
-            assertTrue(doc, "the signal path myCount" in doc)
-        }
     }
 }

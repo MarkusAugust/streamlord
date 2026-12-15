@@ -368,10 +368,10 @@ interface DatastarFrame {
     val receivedAt: Double
 }
 
-/** One thing a stream said: a [comment], or a [frame]. */
+/** One thing a stream said: a [quiet] message as it was written, or a [frame]. */
 @JsExport
 interface StreamEvent {
-    val comment: String?
+    val quiet: String?
     val frame: DatastarFrame?
 }
 
@@ -389,7 +389,7 @@ class StreamReader {
     private val parser = SseParser()
 
     private fun shown(message: SseMessage): StreamEvent {
-        if (message.isComment) return plain("comment" to message.comments.joinToString("\n"))
+        message.quiet?.let { return plain("quiet" to it) }
         val frame = decodeDatastar(message, 0)
         return plain(
             "frame" to

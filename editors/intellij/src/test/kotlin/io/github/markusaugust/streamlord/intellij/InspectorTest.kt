@@ -301,7 +301,7 @@ class InspectorTest : BasePlatformTestCase() {
                     "event: datastar-patch-elements\nid: 7\ndata: selector #a\ndata: elements <div>\ndata: elements </div>\n\n"
                         .toByteArray(),
                 )
-                out.write(": ping\n\n".toByteArray())
+                out.write("id: fp\n\n: ping\n\n".toByteArray())
                 out.write("event: datastar-patch-signals\ndata: signals {\"n\":1}\n\n".toByteArray())
             }
         }
@@ -340,7 +340,7 @@ class InspectorTest : BasePlatformTestCase() {
                         frames += frame
                     }
 
-                    override fun onComment(text: String) {
+                    override fun onQuiet(text: String) {
                         comments += text
                     }
 
@@ -353,7 +353,7 @@ class InspectorTest : BasePlatformTestCase() {
             assertEquals(2, frames.size)
             assertEquals(mapOf("selector" to "#a", "elements" to "<div>\n</div>"), frames[0].args)
             assertEquals("7", frames[0].id)
-            assertEquals(listOf("ping"), comments)
+            assertEquals(listOf("id: fp", ": ping"), comments)
             assertEquals("{\"n\":1}", frames[1].args["signals"])
 
             val nonSse = CountDownLatch(1)
@@ -629,6 +629,41 @@ class InspectorTest : BasePlatformTestCase() {
         assertEquals(2, changes)
     }
 
+    // The list steps through its items by their number, so it is never opened without one.
+    fun `test no list of variables is offered where none fits`() {
+        val token = Requests.Variable("token", "abc", Requests.VariableSource.DEFAULT)
+        assertNull(Requests.variableCompletions("{{", 2, Requests.Field.URL, emptyList()))
+        assertNull(Requests.variableCompletions("{{zz", 4, Requests.Field.URL, listOf(token)))
+    }
+
+    fun `test output that does not end its line is kept to its start, and the next line is read`() {
+        val servers = RunningServers()
+        val run = RunningServers.Run("Orders (dev)")
+        repeat(200) { servers.read(run, "#".repeat(8192)) }
+        assertTrue("${run.partial.length} characters kept", run.partial.length <= 20_000)
+        servers.read(run, "\nTomcat started on port 9090 (http) with context path '/'\n")
+        assertEquals("http://localhost:9090", run.url)
+    }
+
+    // A folder of the file's name is a file that cannot be read, as one the user may not read is, or one deleted outside the IDE.
+    fun `test a requests file or a variables file that cannot be read is said, and a save is refused`() {
+        val store = RequestStore.getInstance(project)
+        for (path in listOf(Requests.REQUESTS_FILE, Requests.ENV_FILE)) {
+            WriteCommandAction.runWriteCommandAction(project) { VfsUtil.createDirectoryIfMissing(store.baseDir()!!, path) }
+            try {
+                val panel = InspectorPanel(project, testRootDisposable)
+                await(panel.pushRequests(null))
+                assertEquals(notes(panel).toString(), 1, notes(panel).count { it.startsWith("$path cannot be read: ") })
+                if (path == Requests.REQUESTS_FILE) {
+                    val refused = assertFailsWith<IllegalStateException> { store.save(SavedRequest("feed", "/feed", "GET", "", "")) }
+                    assertTrue(refused.message, refused.message!!.startsWith("$path cannot be read: "))
+                }
+            } finally {
+                remove(path)
+            }
+        }
+    }
+
     fun `test a running server is the baseUrl unless the env file sets one`() {
         val process = FakeProcess()
         RunningServers.getInstance(project).track("Orders (dev)", process)
@@ -820,14 +855,14 @@ class InspectorTest : BasePlatformTestCase() {
         pump(
             "data: x\n\n: bye\n".byteInputStream(),
             object : StreamClient.Handlers {
-                override fun onComment(text: String) {
+                override fun onQuiet(text: String) {
                     comments += text
                 }
             },
             java.util.concurrent.atomic
                 .AtomicBoolean(false),
         )
-        assertEquals(listOf("bye"), comments)
+        assertEquals(listOf(": bye"), comments)
     }
 
     /** Every frame [StreamClient.pump] reads from [bytes], handed over one byte per read. */
@@ -1157,7 +1192,7 @@ class InspectorTest : BasePlatformTestCase() {
             .invoke(panel, frame)
         panel.javaClass
             .getDeclaredMethod(
-                "addComment",
+                "addQuiet",
                 String::class.java,
             ).apply { isAccessible = true }
             .invoke(panel, "<html><img src='x'>")
@@ -1676,7 +1711,7 @@ class InspectorTest : BasePlatformTestCase() {
 
         fun comment(text: String) {
             panel.javaClass
-                .getDeclaredMethod("addComment", String::class.java)
+                .getDeclaredMethod("addQuiet", String::class.java)
                 .apply { isAccessible = true }
                 .invoke(panel, text)
         }
@@ -1688,7 +1723,7 @@ class InspectorTest : BasePlatformTestCase() {
                 .invoke(panel, DatastarFrame(event, null, null, mapOf("elements" to "<p>x</p>"), "", 0L))
         }
 
-        comment("first comment")
+        comment(": first comment")
         assertEquals(1, list.componentCount)
         assertFalse(labels().toString(), labels().any { it.startsWith("No events yet") })
         frame("first-frame")
@@ -1700,15 +1735,21 @@ class InspectorTest : BasePlatformTestCase() {
         showError(panel, "an error")
         assertEquals(1, list.componentCount)
         assertFalse(labels().toString(), "Cleared." in labels())
-        comment("after the error")
+        comment(": after the error")
         assertEquals(2, list.componentCount)
         errorLine(events, "an error")
         assertTrue(labels().toString(), labels().any { it.endsWith(": after the error") })
 
         button(panel, "Clear").doClick()
-        comment("after Clear")
+        comment(": after Clear")
         assertEquals(1, list.componentCount)
         assertEquals(listOf(true), labels().map { it.endsWith(": after Clear") })
+
+        // A comment and an id in one message are two lines of one entry.
+        button(panel, "Clear").doClick()
+        comment(": c\nid: 7")
+        assertEquals(1, list.componentCount)
+        assertEquals(listOf(true, true), labels().let { listOf(it[0].endsWith("  : c"), it[1] == "id: 7") })
 
         // Each line added is one line more, whatever stood alone before it.
         val adds = listOf<() -> Unit>({ comment("a") }, { comment("b") }, { frame("c") }, { showError(panel, "d") }, { comment("e") })
@@ -1751,9 +1792,9 @@ class InspectorTest : BasePlatformTestCase() {
             .apply { isAccessible = true }
             .invoke(panel, DatastarFrame("datastar-patch-elements", "1", null, mapOf("elements" to "<p>x</p>"), "", 0L))
         panel.javaClass
-            .getDeclaredMethod("addComment", String::class.java)
+            .getDeclaredMethod("addQuiet", String::class.java)
             .apply { isAccessible = true }
-            .invoke(panel, "a comment")
+            .invoke(panel, ": a comment")
         showError(panel, "an error without a link")
         showError(panel, "an error with a link", listOf("id"))
         layOut(panel, 460)

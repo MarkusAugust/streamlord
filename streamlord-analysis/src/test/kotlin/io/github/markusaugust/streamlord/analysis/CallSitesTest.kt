@@ -21,7 +21,6 @@ class CallSitesTest {
                 val fix = assertNotNull(issue?.fixes?.firstOrNull { it.title.startsWith(want.string("title")!!) }, name)
                 assertEquals(want.string("result"), fix.apply(src), name)
             }
-            case.int("at")?.let { assertEquals(case.boolean("html"), analyzer.htmlStringAt(src, it) != null, name) }
         }
     }
 }

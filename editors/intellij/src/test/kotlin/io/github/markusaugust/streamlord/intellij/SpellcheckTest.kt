@@ -65,14 +65,6 @@ class SpellcheckTest : StreamlordTestCase() {
         }
     }
 
-    // ${'$'} writes the dollar, so the browser gets $usrnm: a plain $usrnm here would be Kotlin's.
-    fun `test only the strings of an expression in html injected into kotlin are spelled`() {
-        val found =
-            typos("Inj.kt", "fun page() = \"\"\"<div data-text=\"\${'\$'}usrnm + ' Lagree'\" title=\"Wrongg\"></div>\"\"\"")
-        assertTrue(found.toString(), found.any { "Lagree" in it })
-        assertTrue(found.toString(), found.none { "usrnm" in it })
-    }
-
     // A Kotlin template in a string of an expression is Kotlin's code, which Kotlin spells where it is declared.
     fun `test a kotlin template in a string of an expression is no prose`() {
         val found = typos("Tpl.kt", "fun f(usrnm: String) { dataText(\"'Hello \${usrnm}'\") }")

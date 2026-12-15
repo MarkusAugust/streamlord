@@ -39,22 +39,11 @@ public sealed interface DatastarString {
         override val string: KotlinString,
         override val parts: List<NameToken>,
     ) : DatastarString
-
-    /** Markup, with the names of its Datastar attributes and what Datastar reads in their values. */
-    public class Html internal constructor(
-        override val string: KotlinString,
-        painted: () -> Pair<List<NameToken>, List<Token>>,
-    ) : DatastarString {
-        private val painted by lazy(painted)
-        override val parts: List<NameToken> get() = painted.first
-        override val tokens: List<Token> get() = painted.second
-    }
 }
 
 /**
  * Every string of the Kotlin file [source] that is Datastar's, in the order of the file: what colouring and spelling
- * ask of a string. kotlinx.html's `attributes["data-..."]` is Datastar whatever the file can call, and so is a string
- * that reads as HTML; the markup handed to a call is where the file has core. A DSL call's string is where the file can
+ * ask of a string. kotlinx.html's `attributes["data-..."]` is Datastar whatever the file can call. A DSL call's string is where the file can
  * call the DSL and [Source.foreign] does not say the call is somebody else's; an option such as `payloadExpr` is taken by
  * its name, wherever the file can call the DSL.
  */
@@ -63,12 +52,11 @@ public fun Analyzer.datastarStrings(source: Source): List<DatastarString> = hold
 private fun Analyzer.readDatastarStrings(source: Source): List<DatastarString> {
     val src = source.text
     val lex = lex(src)
-    val indexes = attributesIndexes(src)
+    val indexes = attributesIndexes(src, source.prefix)
     val values = indexes.mapNotNull { at -> at.value?.let { it.start to at } }.toMap()
     val keys = indexes.associateBy { it.nameStart }
     val modules = settle(source)
     val dsl = modules.dsl
-    val html = htmlStrings(src, lex, source.markedHtml)
     val names = signalNameStrings(source).mapTo(HashSet()) { it.start }
     val options = if (dsl) expressionOptions(src, lex).mapTo(HashSet()) { it.value.start } else emptySet()
     // A string is the expression of the call it is an argument of, so of the innermost: `dataOnClick(getExpr("..."))` is getExpr's.
@@ -101,11 +89,6 @@ private fun Analyzer.readDatastarStrings(source: Source): List<DatastarString> {
                             name.parts.map { NameToken(key.nameStart + it.start, key.nameStart + it.end, it.part) },
                         )
                     }
-                }
-
-                // Markup that only a call makes HTML is that where the file has core: elsewhere the call is somebody else's.
-                html(s) && (modules.core || isHtmlString(src, s, source.markedHtml)) -> {
-                    DatastarString.Html(s) { paintedHtml(src, s, source.prefix) }
                 }
 
                 s.start in names -> {
@@ -208,37 +191,6 @@ private fun signalNameTokens(
         val r = s.toSource(from + it.start, from + it.end)
         Token(r.first, r.last + 1, it.kind)
     }
-}
-
-private fun Analyzer.paintedHtml(
-    src: String,
-    s: KotlinString,
-    prefix: String,
-): Pair<List<NameToken>, List<Token>> {
-    val names = ArrayList<NameToken>()
-    val tokens = ArrayList<Token>()
-    for (tag in tokenize(s.text, templates = false).tags) {
-        for (attr in tag.attributes) {
-            val name = datastarName(attr.name, prefix) ?: continue
-            for (p in name.parts) {
-                val r = s.toSource(attr.nameStart + p.start, attr.nameStart + p.end)
-                names += NameToken(r.first, r.last + 1, p.part)
-            }
-            val value = attr.value?.takeIf { it.isNotBlank() } ?: continue
-            when (name.spec.valueKind) {
-                in EXPRESSIONS -> {
-                    tokens += expressionTokens(src, s, attr.valueStart, attr.valueStart + value.length)
-                }
-
-                ValueKind.SIGNAL -> {
-                    tokens += signalNameTokens(s, attr.valueStart, value)
-                }
-
-                else -> {}
-            }
-        }
-    }
-    return names to tokens
 }
 
 /** The prose of the expression [s]: its strings as [proseRanges] finds them in the source, each cut at a Kotlin escape and around a Kotlin template. */

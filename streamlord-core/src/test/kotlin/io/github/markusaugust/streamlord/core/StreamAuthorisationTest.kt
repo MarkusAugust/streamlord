@@ -130,6 +130,33 @@ class StreamAuthorisationTest {
             assertEquals(1, asked, "the check ran once per write instead of once per interval")
         }
 
+    // A check that throws has given no answer, so the last one cannot stand for another interval.
+    @Test
+    fun `a check that throws is asked again at the next write`() =
+        runTest {
+            val sink = BufferedSseSink()
+            var asked = 0
+            val authorisation =
+                StreamAuthorisation(every = 50.milliseconds) {
+                    when (++asked) {
+                        1 -> true
+                        2 -> throw IllegalStateException("session store down")
+                        else -> false
+                    }
+                }
+
+            val finished =
+                streamlord.stream(sink, authorisation) {
+                    // The verdict's age is measured on the monotonic clock, not the test's.
+                    Thread.sleep(80)
+                    assertFailsWith<IllegalStateException> { patchSignals("count" to 1) }
+                    patchSignals("count" to 2)
+                }
+
+            assertFalse(finished, "the stream ran on after a check that gave no answer")
+            assertEquals("", sink.text())
+        }
+
     @Test
     fun `an interval of nothing is refused at construction`() {
         assertFailsWith<IllegalArgumentException> { StreamAuthorisation(every = 0.nanoseconds) { true } }

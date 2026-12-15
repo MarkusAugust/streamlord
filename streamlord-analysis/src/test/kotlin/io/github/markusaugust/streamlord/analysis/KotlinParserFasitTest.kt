@@ -11,8 +11,6 @@ import org.jetbrains.kotlin.com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.kotlin.config.CommonConfigurationKeys
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.lexer.KtTokens
-import org.jetbrains.kotlin.psi.KtAnnotated
-import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtCatchClause
@@ -205,9 +203,6 @@ class KotlinParserFasitTest {
         }
         mark(file)
 
-        // Each `@Suppress` the analysis reads where the parser has one too, at the same `@`; its reach is held where it is met.
-        val parsedSuppressions = HashSet<Suppression>()
-
         /** What the analysis wrote from [start] to [end], without the white space and comments around it. */
         fun written(
             start: Int,
@@ -264,7 +259,7 @@ class KotlinParserFasitTest {
 
         /**
          * What the modifiers of a property or a constructor's property say, as the parser reads them: whether it is a
-         * constant, whether it is marked HTML, and whether another declaration may stand in for it, a member of [cls].
+         * constant, and whether another declaration may stand in for it, a member of [cls].
          */
         fun modifiers(
             declaration: KtCallableDeclaration,
@@ -274,8 +269,6 @@ class KotlinParserFasitTest {
         ) {
             val const = declaration.hasModifier(KtTokens.CONST_KEYWORD)
             if (d.constant != const) difference("const", name, "analysis ${if (d.constant) "reads" else "misses"} const")
-            val html = declaration.annotationEntries.any { HTML_ANNOTATION.containsMatchIn(it.text) }
-            if (d.html != html) difference("html", name, "analysis ${if (d.html) "reads" else "misses"} the HTML mark")
             val contract = cls is KtClass && cls.isInterface()
             val extended = contract || (cls is KtClass && EXTENDABLE.any { cls.hasModifier(it) })
             val own = declaration.hasModifier(KtTokens.OPEN_KEYWORD) || declaration.hasModifier(KtTokens.ABSTRACT_KEYWORD)
@@ -298,10 +291,8 @@ class KotlinParserFasitTest {
                         d == null || init == null -> {}
 
                         value == null -> {
-                            // A number or a boolean is held as one, not as a value, a call of `interpolate` or `Trusted`
-                            // as markup, and a `var` or a lambda holds none.
-                            val held =
-                                d.literal != null || d.markup || d.trusted || init is KtConstantExpression || init is KtLambdaExpression
+                            // A number or a boolean is held as one, not as a value, and a `var` or a lambda holds none.
+                            val held = d.literal != null || init is KtConstantExpression || init is KtLambdaExpression
                             if (!property.isVar && !held) {
                                 difference("value", name, "analysis reads none, parser «${init.text.oneLine()}»")
                             }
@@ -370,10 +361,10 @@ class KotlinParserFasitTest {
                             )
                         }
                     if (values.isEmpty()) {
-                        // What a function of the top level or of a block gives, written with its type, is read, unless
-                        // it is marked HTML; a member another may stand in for is not.
+                        // What a function of the top level or of a block gives, written with its type, is read; a member another
+                        // may stand in for is not.
                         val member = function.parent !is KtFile && !function.isLocal
-                        if (!member && function.typeReference != null && declared?.html.isNullOrEmpty() && given.isNotEmpty()) {
+                        if (!member && function.typeReference != null && given.isNotEmpty()) {
                             difference("returns", name, "analysis reads none, parser «${given.joinToString(" | ").oneLine()}»")
                         }
                         return
@@ -424,31 +415,6 @@ class KotlinParserFasitTest {
                     }
                 }
 
-                // What a `@Suppress` silences: what Kotlin's parser hangs it on, or the file. One the analysis does not read
-                // silences nothing, which is no wrong reading but a difference too. Each one read is checked the other way below.
-                override fun visitAnnotationEntry(entry: KtAnnotationEntry) {
-                    super.visitAnnotationEntry(entry)
-                    if (entry.shortName?.asString() != "Suppress") return
-                    val owner = generateSequence(entry.parent) { it.parent }.first { it is KtAnnotated && entry in it.annotationEntries }
-                    val (start, end) = if (owner is KtFile) 0 to src.length else entry.textRange.startOffset to owner.textRange.endOffset
-                    val parsed = written(start, end).removeSuffix(",")
-                    val read = facts.suppressions.firstOrNull { it.start == start && (owner !is KtFile || it.end == end) }
-                    if (read != null) parsedSuppressions += read
-                    when {
-                        read == null -> {
-                            difference("suppress", entry, "analysis reads none, parser «${parsed.oneLine()}»")
-                        }
-
-                        owner !is KtFile && written(read.start, read.end) != parsed -> {
-                            difference(
-                                "suppress",
-                                entry,
-                                "analysis «${written(read.start, read.end).oneLine()}» parser «${parsed.oneLine()}»",
-                            )
-                        }
-                    }
-                }
-
                 override fun visitForExpression(expression: KtForExpression) {
                     super.visitForExpression(expression)
                     val p = expression.loopParameter ?: return
@@ -458,11 +424,6 @@ class KotlinParserFasitTest {
                 }
             },
         )
-        // A `@Suppress` the analysis reads where the parser hangs none silences what Kotlin does not: a wrong reading.
-        for (s in facts.suppressions - parsedSuppressions) {
-            val at = file.findElementAt(s.start)?.let { PsiTreeUtil.getParentOfType(it, KtAnnotationEntry::class.java, false) ?: it }
-            difference("suppress", at ?: file, "parser reads none, analysis «${written(s.start, s.end).oneLine()}»")
-        }
         return out.distinctBy { listOf(it.line, it.name, it.kind, it.detail) }
     }
 }

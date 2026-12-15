@@ -91,4 +91,24 @@ class PatchMarkupJvmTest {
         PatchElements("<math id=\"m\"><mfrac><mn>1</mn><mn>2</mn></mfrac></math>")
         PatchElements("<g-chart id=\"c\"></g-chart>")
     }
+
+    // Only an encoding of text/html or application/xhtml+xml makes it hold HTML (the HTML integration point).
+    @Test
+    fun `an annotation-xml holds MathML unless its encoding is an HTML one`() {
+        PatchElements(
+            "<math id=\"m\"><semantics><mi>x</mi><annotation-xml encoding=\"MathML-Presentation\"><mi>x</mi></annotation-xml></semantics></math>",
+        )
+        PatchElements("<math id=\"m\"><annotation-xml encoding=\"TEXT/HTML\"><b>x</b></annotation-xml><mi>y</mi></math>")
+        refused("<mi> is a MathML element") {
+            PatchElements("<math id=\"m\"><annotation-xml encoding=\"text/html\"><mi>x</mi></annotation-xml></math>")
+        }
+        refused("<b> is HTML") {
+            PatchElements(
+                "<annotation-xml><b>x</b></annotation-xml>",
+                selector = "#m",
+                mode = ElementPatchMode.INNER,
+                namespace = ElementNamespace.MATHML,
+            )
+        }
+    }
 }

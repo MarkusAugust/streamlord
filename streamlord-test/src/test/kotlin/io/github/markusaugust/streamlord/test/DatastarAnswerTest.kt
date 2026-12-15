@@ -52,6 +52,16 @@ class DatastarAnswerTest {
             .assertPatchElements(namespace = ElementNamespace.SVG)
     }
 
+    // A stream carries no CR, an answer that is no stream carries its body as sent, and the HTML parser reads both alike.
+    @Test
+    fun `HTML with CRLF line endings is matched by the markup that was sent`() {
+        val html = "<ul id=\"feed\">\r\n<li>Ashes</li>\r\n</ul>"
+        val events = read(ElementsResponse(html))
+        events.assertPatchElements(elements = html)
+        events.assertPatchElements(containing = "<li>Ashes</li>\r\n</ul>")
+        events.assertPatchElements(elements = html.replace("\r\n", "\n"))
+    }
+
     @Test
     fun `JSON is a signal patch, folded into the store as the client merges it`() {
         val events = read(SignalsResponse("""{"heads":13,"open":true}""", onlyIfMissing = true))
@@ -89,6 +99,11 @@ class DatastarAnswerTest {
         assertEquals(
             """<script data-g="0.000001" data-h="0.00002" data-i="1e+21" data-j="-2.5">go()</script>""",
             tag("""{"data-g":1e-6,"data-h":2e-5,"data-i":1e21,"data-j":-2.50}"""),
+        )
+        // Past 2^53 JavaScript writes the shortest digits that read back as the number, and zeros after them.
+        assertEquals(
+            """<script data-k="123456789012345680000" data-l="0" data-m="100">go()</script>""",
+            tag("""{"data-k":123456789012345680000,"data-l":-0.0,"data-m":1e2}"""),
         )
         for (refused in listOf("null", "\"ab\"", "[1]", "{")) {
             assertFailsWith<DatastarEventValidationException>(refused) { tag(refused) }

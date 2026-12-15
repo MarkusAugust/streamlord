@@ -21,29 +21,16 @@ internal class Declaration(
     /** The string literal a `const val` is set to, as written, when it holds no template. */
     val text: String? = null,
     val constant: Boolean = false,
-    val html: Boolean = false,
     /** Whether it is set to a string literal without a template, which makes it a String. */
     val string: Boolean = false,
-    /** Whether it is set to a call to `interpolate` or `Trusted` and nothing more: markup. */
-    val markup: Boolean = false,
-    /** What it is set to the `.text` of, `interpolate(...)` or a name: markup held as a String when that is an Html. */
-    val textOf: String? = null,
-    /** What the brackets after its type hold, `Html` of `List<Html>`. */
+    /** What the brackets after its type hold, `String` of `List<String>`. */
     val typeArguments: String? = null,
     /** Where the value a `val` is set to is written, when it is set to more than a number or a boolean. */
     val value: Span? = null,
     /** Whether another file can mean it by its bare name: a `val` or `var` at top level, in a class or a constructor, and not private. */
     val shared: Boolean = false,
-    /** Whether it is set to a call to `Trusted` and nothing more, which interpolate lets in wherever it lands. */
-    val trusted: Boolean = false,
-    /** The text a `val` set to `Trusted("...")` writes, the literal as the Kotlin compiler reads it. */
-    val trustedText: String? = null,
-    /** Whether the call it is set to names core's own under an alias the file imports, which no other import can take. */
-    val aliased: Boolean = false,
     /** Whether another declaration may stand in for it: see [overridable]. */
     val overridable: Boolean = false,
-    /** Where the call it is set to starts, where it is [markup]: its qualifier's first letter, or its name's. */
-    val markupAt: Int = -1,
     /** Whether it is a `var`, which may be given another value after the one it is declared with. */
     val mutable: Boolean = false,
     /** For a loop's variable or a lambda's parameter, `it` among them, the name whose elements it is given: `names.map { n -> }`. */
@@ -63,35 +50,19 @@ internal class Declaration(
 
 /**
  * Where a value is written: from [start] to just past it, [end], -1 until its statement has ended; [getter] where a `val`
- * has a getter after it; [html] where what it is the value of is marked `@Language("HTML")`; and [returned] where a
- * `return` gives it.
+ * has a getter after it; and [returned] where a `return` gives it.
  */
 internal class Span(
     val start: Int,
     var end: Int = -1,
     var getter: Boolean = false,
-    var html: Boolean = false,
     val returned: Boolean = false,
 ) {
     /** For a `return`'s value, the `if`s in it still without their `else`: an `else` beyond them ends it. */
     var ifs = 0
 
-    /** Whether it is what a `val` or `var` is set to where it is declared. */
-    var initialiser = false
-
     /** For a value an assignment gives, where the name it gives it to starts; -1 for any other. */
     var assignedAt = -1
-}
-
-/**
- * What a `@Suppress` silences: the inspections it [names], in what it stands on, from its `@` at [start] to just past the end of
- * that declaration, parameter, statement or expression, [end]. `@file:Suppress` stands on the whole file, from 0 to its length.
- */
-internal class Suppression(
-    val start: Int,
-    val names: List<String>,
-) {
-    var end = -1
 }
 
 /**
@@ -109,19 +80,12 @@ internal class FileFacts(
     val names: Map<String, List<Declaration>>,
     /** Every function the file declares, by its name. */
     val functions: Map<String, List<FunctionDeclaration>> = emptyMap(),
-    /** Where each literal starts that `@Language("HTML")` or `// language=HTML` reaches, as the Kotlin plugin reads a mark. */
-    val languageMarks: Set<Int> = emptySet(),
-    /**
-     * Where each literal starts that a local var is first set to and given another value after by `=`: the analysis does not
-     * follow such a var to where it goes, whatever a host tells of the literal's mark (#436).
-     */
-    val givenAgain: Set<Int> = emptySet(),
     /** Where the constructor's brackets and the body of each class the file declares open, by the class's name. */
     val classes: Map<String, ClassOpens> = emptyMap(),
     /** What `this` is in each class body, function on a receiver and lambda, by where it is in sight: the class, or null. */
     val receivers: List<Declaration> = emptyList(),
     /** Each `@Suppress` whose reach Kotlin's grammar proves from the text. */
-    val suppressions: List<Suppression> = emptyList(),
+    val suppressions: List<WalkerSuppression> = emptyList(),
 ) {
     /**
      * The property [name] the class named [cls] declares, a `val` or `var` of its constructor or one of its body; null where
@@ -135,119 +99,8 @@ internal class FileFacts(
         return names[name]?.firstOrNull { it.start == c.body || (it.start == c.ctor && it.property) }
     }
 
-    /**
-     * Where each literal starts that the file hands straight to a parameter marked `@Language("HTML")`
-     * of the function the call means, as far as the text tells: one called without a receiver, a
-     * member of the class the call is in before one of the top level.
-     */
-    val htmlArguments: Set<Int> by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        val marked = functions.filterValues { list -> list.any { it.html.isNotEmpty() } }.keys
-        val out = HashSet<Int>()
-        for (site in if (marked.isEmpty()) emptyList() else findCallSites(src, marked, lexKotlin(src))) {
-            if (src.getOrNull(codeBefore(src, code, site.nameStart)) == '.') continue
-            val candidates = functions[site.name].orEmpty()
-            val meant =
-                candidates.filter { f -> f.owner?.let { site.nameStart in it } == true }.minByOrNull { it.owner!!.last - it.owner.first }
-                    ?: candidates.firstOrNull { it.owner == null }
-                    ?: continue
-            // An argument without a name stands at its parameter's place, those after a named one too, which Kotlin lets stand
-            // only at its own; from a `vararg` on, each is the vararg's.
-            site.args.forEachIndexed { k, a ->
-                if (a.named == null && (if (meant.vararg in 0..k) meant.vararg else k) in meant.html) a.string?.let { out += it.start }
-            }
-            for (a in site.args) if (a.named != null && a.named in meant.html) a.string?.let { out += it.start }
-        }
-        out
-    }
-
-    /** Where the value of each `const val` starts, which a constant alone may be. */
-    val constantValues: Set<Int> by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        names.values
-            .flatten()
-            .filter { it.constant }
-            .mapNotNullTo(HashSet()) { it.value?.start }
-    }
-
-    /** Each annotation, `@Deprecated("<b>x</b>")`, to its end: its arguments say something of the code and hold no markup. */
-    private val annotations: List<IntRange> by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        val out = ArrayList<IntRange>()
-        var at = src.indexOf('@')
-        while (at >= 0) {
-            // An annotation in another's arguments lies in it.
-            val end = if (code[at] && !labelAt(src, at)) annotationEnd(src, code, types, at) else at
-            if (end > at) out += at until end
-            at = src.indexOf('@', maxOf(end, at + 1))
-        }
-        out
-    }
-
-    /** Whether [at] stands in an annotation: its name, its type arguments or its arguments. */
-    fun inAnnotation(at: Int): Boolean {
-        val k =
-            annotations.binarySearch {
-                if (it.last < at) {
-                    -1
-                } else if (it.first > at) {
-                    1
-                } else {
-                    0
-                }
-            }
-        return k >= 0
-    }
-
-    /**
-     * Where each literal starts that is markup by where it stands: one of the block of core's `interpolate` that writes a
-     * tag or marks a value and stands in no call's arguments, where a Datastar expression or a log message would, nor in
-     * the value of a `val` that goes into no markup ([offMarkup]), or one of [trustedLiterals] that writes a tag.
-     */
-    val markupLiterals: Set<Int> by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        val out = HashSet<Int>()
-        val lex = lexKotlin(src)
-        if ("interpolate" in src) {
-            for (b in interpolateBlocks(src, code)) {
-                val literals = lex.stringsIn(b.braces.first, b.braces.last)
-                val written =
-                    literals.filter {
-                        (TAG.containsMatchIn(it.text) && !offMarkup(it.start, b.braces)) ||
-                            it.interpolations.any { ip -> markedValue(ip) != null }
-                    }
-                out += outsideArguments(src, code, b.braces.first, written)
-            }
-        }
-        val lexed = withNested(lex.strings).associateBy { it.start }
-        out += trustedLiterals.filter { lexed[it]?.text?.let(TAG::containsMatchIn) == true }
-        out
-    }
-
-    /**
-     * Each call of core's `Trusted`, under its name, an alias or its package, in code or in a template's code, with its
-     * argument: markup the author vouches for, whatever it is built of.
-     */
-    val trustedCalls: List<Pair<CallSite, Arg>> by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        val out = ArrayList<Pair<CallSite, Arg>>()
-        val names = coreNames(src, "Trusted")
-        if (names.none { it in src }) return@lazy out
-        val lex = lexKotlin(src)
-        for (site in findCallSites(src, names, KotlinLex(lex.strings, code, lex.comments))) {
-            val dot = codeBefore(src, code, site.nameStart)
-            // Called on a receiver it is somebody else's, unless the receiver is core's package written out.
-            val qualified = src.getOrNull(dot) == '.' && site.name == "Trusted" && qualifiedByCore(src, code, dot)
-            if (!qualified && src.getOrNull(dot) == '.') continue
-            if (!coreCallAt(src, "Trusted", site.name, site.nameStart, qualified)) continue
-            val arg = site.named("html") ?: site.positional.firstOrNull() ?: continue
-            out += site to arg
-        }
-        out
-    }
-
     /** Each `import` line of the file, read once: each fix that may take out an import asks for them. */
     val importLines: List<KeywordLine> by lazy(LazyThreadSafetyMode.PUBLICATION) { keywordLines(src, code, "import") }
-
-    /** Each of [trustedCalls] by where it ends, past its closing bracket. */
-    val trustedCallsByEnd: Map<Int, List<Pair<CallSite, Arg>>> by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        trustedCalls.groupBy { it.first.closeParen + 1 }
-    }
 
     /**
      * Each enum class of the file by its name, read once: the `val`s of its primary constructor in order (a parameter that is
@@ -289,144 +142,10 @@ internal class FileFacts(
         if (all.any { it == null } || name in imports || (classes[name]?.declared ?: 0) > all.size) return null
         val around = all.filter { it!!.container?.let { c -> at in c } == true }
         if (around.isNotEmpty()) {
-            return around.maxByOrNull { it!!.container!!.first }.takeIf { a ->
-                around.count {
-                    it!!.container ==
-                        a!!.container
-                } ==
-                    1
-            }
+            val inner = around.maxByOrNull { it!!.container!!.first }
+            return inner.takeIf { a -> around.count { it!!.container == a!!.container } == 1 }
         }
         return all.singleOrNull { it!!.container == null }
-    }
-
-    /** Where the argument of each of [trustedCalls] stands. */
-    val trustedArguments: List<IntRange> by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        trustedCalls.map { (_, arg) -> arg.start until arg.end }
-    }
-
-    // The blocks of core's interpolate in the file.
-    private val blocks: List<InterpolateBlock> by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        if ("interpolate" in src) interpolateBlocks(src, code) else emptyList()
-    }
-
-    /** Where each literal starts that is [trustedArguments]' text: the argument or a literal of a sum that is, called in it by nothing else. */
-    val trustedLiterals: Set<Int> by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        // The literals in a template's code too: `Trusted("<p>${"<b>$x</b>"}</p>")`, or Trusted called in a template.
-        val all = withNested(lexKotlin(src).strings)
-        trustedArguments.flatMapTo(HashSet()) { arg ->
-            outsideArguments(src, code, arg.first - 1, literalsIn(all, arg.first, arg.last + 1))
-        }
-    }
-
-    /**
-     * The argument of core's `Trusted` that [at] stands in, where nothing stands between: a block of `interpolate` in the
-     * argument, the one a fix writes, `Trusted(interpolate { ... }.text)`, is that block's own markup.
-     */
-    fun trustedAt(at: Int): IntRange? {
-        val arg = trustedAround.around(at) ?: return null
-        val block = interpolateAround.around(at)
-        return arg.takeIf { block == null || block.braces.first < arg.first }
-    }
-
-    // The arguments of Trusted and the blocks of interpolate, each read for the innermost around an offset.
-    private val trustedAround by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        Innermost(trustedArguments) { it }
-    }
-    private val interpolateAround by lazy(LazyThreadSafetyMode.PUBLICATION) { Innermost(blocks) { it.braces } }
-
-    /** Whether [at] stands in the argument of core's `Trusted`, with no block of `interpolate` between: see [trustedAt]. */
-    fun inTrusted(at: Int): Boolean = trustedAt(at) != null
-
-    /**
-     * Whether the literal at [at] stands in the value of a `val` declared in the block of `interpolate` whose braces are
-     * [block] (the `val` itself not in a lambda or a function of the block; the literal anywhere in its value): where that
-     * string goes, to the markup or to a log, only the uses of the `val` tell, which the text cannot follow.
-     */
-    fun inBlockValue(
-        at: Int,
-        block: IntRange,
-    ): Boolean {
-        val (_, d) = valued.owner.getOrNull(at)?.let { valued.declarations.getOrNull(it) } ?: return false
-        return d.at in block && d.end >= block.last && d.end <= block.last + 1
-    }
-
-    /**
-     * Whether the literal at [at] stands in the value of a `val` of the block in [block] ([inBlockValue]) that cannot reach
-     * the block's markup unjudged: the block gives a literal of text and `${+name}` marks alone, none of them the `val`, and
-     * each name it marks a parameter of the function around. Whatever else the block does, its markup is that literal.
-     */
-    fun offMarkup(
-        at: Int,
-        block: IntRange,
-    ): Boolean = inBlockValue(at, block) && marksAlone[block.first]?.contains(valued.declarations[valued.owner[at]].first) == false
-
-    // The names the result of each block of `interpolate` marks, by where its braces open, where it is a literal of text
-    // and such marks alone ([offMarkup]).
-    private val marksAlone: Map<Int, Set<String>> by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        val lex = lexKotlin(src)
-        val out = HashMap<Int, Set<String>>()
-        for (b in blocks) {
-            val result = resultIn(src.substring(b.braces.first + 1, b.braces.last)) ?: continue
-            val (from, to) = b.braces.first + 1 + result.first to b.braces.first + 2 + result.last
-            val given = lex.stringsIn(from, to).singleOrNull { it.start == from && it.end == to } ?: continue
-            // A line before that ends in a name or an operator may go on into the literal: `part then`, `part +`.
-            var j = from - 1
-            while (j > b.braces.first && (src[j].isWhitespace() || comments[j])) j--
-            if (isWordPart(src[j]) || src[j] in GOES_ON) continue
-            val names = given.interpolations.map { markedValue(it)?.takeIf(KOTLIN_NAME::matches) }
-            val parameters = names.all { it != null && parameterAround(it, from, b.braces.first) }
-            if (parameters) out[b.braces.first] = names.filterNotNullTo(HashSet())
-        }
-        out
-    }
-
-    // Whether [name] means at [at] a parameter of a function whose brackets open before [block], typed a String, a number
-    // or a boolean the file does not shadow: what it holds was handed to the function, no code can set it, and no call can
-    // hand it a Trusted.
-    private fun parameterAround(
-        name: String,
-        at: Int,
-        block: Int,
-    ): Boolean {
-        val d = nearestDeclaration(names[name] ?: return false, at) ?: return false
-        // A type the file takes under the name of a plain one, `typealias String = Trusted`, may hold a Trusted.
-        val type = d.type?.filterNot { it == '`' || it == '?' || it.isWhitespace() } ?: return false
-        if (declaredKind(src, name, at) !in PLAIN || shadowsCore(src, type)) return false
-        return functions.values.any { list -> list.any { f -> f.open < block && d.at in f.open until matching(src, code, f.open) } }
-    }
-
-    /**
-     * Whether [at], in the block of `interpolate` whose braces are [block], stands in the value of a `val` that nothing in
-     * its sight reads after its name, or in the call of `Trusted` or `interpolate` one is set to: a value that goes
-     * nowhere, to no markup. A block that is itself in the value runs when the `val` is set, and so does every lambda or
-     * call that changes something there, which may take the value elsewhere: neither goes nowhere.
-     */
-    fun inUnusedValue(
-        at: Int,
-        block: IntRange,
-    ): Boolean = unused.any { at in it && block.first !in it }
-
-    // The values of the `val`s nothing reads and in which nothing runs, a lambda nobody calls among them, and the calls of
-    // `Trusted` or `interpolate` such a `val` is set to.
-    private val unused: List<IntRange> by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        names.flatMap { (name, list) ->
-            list.filter { !readAfter(name, it) }.mapNotNull { d ->
-                val value =
-                    d.value?.let { it.start until (if (it.end < 0) src.length else it.end) }
-                        ?: d.markupAt.takeIf { d.markup && it >= 0 }?.let { at -> callEnd(at)?.let { at until it } }
-                value?.takeIf { lambda(it) || quiet(it) }
-            }
-        }
-    }
-
-    // Whether [range] is a lambda and nothing more, which runs only where it is called.
-    private fun lambda(range: IntRange): Boolean {
-        var a = range.first
-        var b = minOf(range.last, src.length - 1)
-        while (a < b && src[a].isWhitespace()) a++
-        while (b > a && src[b].isWhitespace()) b--
-        return code[a] && src[a] == '{' && matching(src, code, a) == b
     }
 
     /** The block or the lambda [at] stands in, from its `{` to its `}`, past the templates around it; null at the top level. */
@@ -443,59 +162,12 @@ internal class FileFacts(
         range.none { code[it] && src[it] == '{' && src.getOrNull(it - 1) != '$' } &&
             CHANGES.findAll(src.substring(range.first, minOf(range.last + 1, src.length))).none { code[range.first + it.range.first] }
 
-    // Whether code reads [name] after [d] declares it, as far as [d] is in sight: a template's code and `$name` among it.
-    private fun readAfter(
-        name: String,
-        d: Declaration,
-    ): Boolean {
-        val to = minOf(d.end, src.length)
-        val from = d.at + name.length
-        if (from >= to) return false
-        return regex("""(?<![\p{L}\p{Nd}_])${Regex.escape(name)}(?![\p{L}\p{Nd}_])""")
-            .findAll(src.substring(from, to))
-            .any { m -> (from + m.range.first).let { code[it] || src.getOrNull(it - 1) == '$' } }
-    }
-
-    /** Just past the brackets of the call whose name, or qualifier, starts at [at]; null where none open after it or they never close. */
-    fun callEnd(at: Int): Int? {
-        var k = at
-        while (k < src.length && (isWordPart(src[k]) || src[k] == '.')) k++
-        while (k < src.length && src[k].isWhitespace()) k++
-        if (src.getOrNull(k) != '(') return null
-        return matching(src, code, k).takeIf { it >= 0 }?.plus(1)
-    }
-
-    // The `val`s of the file with a value, and at each offset the innermost whose value stands there, worked out once:
-    // each value painted over the ones it stands in, which start before it.
-    private val valued: Valued by lazy(LazyThreadSafetyMode.PUBLICATION) {
-        val declarations =
-            names
-                .flatMap { (name, list) -> list.filter { it.value != null }.map { name to it } }
-                .sortedBy { it.second.value!!.start }
-        val owner = IntArray(src.length) { -1 }
-        for ((k, entry) in declarations.withIndex()) {
-            val v = entry.second.value!!
-            val end = (if (v.end < 0) v.start + 1 else v.end).coerceAtMost(src.length)
-            for (j in v.start until end) owner[j] = k
-        }
-        Valued(declarations, owner)
-    }
-
     /** The edit that imports each name the fixes write, by its qualified name, empty where the file has the import. */
     val importEdits: MutableMap<String, List<Edit>> = sharedMap()
 
     /** The helpers a placeholder may call that no import from elsewhere shadows, whether or not the file uses the DSL. */
     @Volatile
     var helpers: Set<String>? = null
-
-    /** What the scope function each lambda is given to is called on, by where its brace opens, and the names it binds. */
-    val scopeCalls: MutableMap<Int, Pair<IntRange?, Set<String>>> = sharedMap()
-
-    /** Where each call of a name of core's domain starts, by the name. */
-    val coreCalls: MutableMap<String, List<Int>> = sharedMap()
-
-    /** Whether something other than core's domain takes each name in this file, by the name ([shadowedInFile]). */
-    val shadowed: MutableMap<String, Boolean> = sharedMap()
 
     /** The same with no star import counted, for what a name means here rather than what a fix may add ([shadowsCore]). */
     val taken: MutableMap<String, Boolean> = sharedMap()
@@ -512,24 +184,19 @@ internal class FileFacts(
 }
 
 /**
- * A function the file declares: the body of the class it is a member of, its parameters marked `@Language("HTML")`, by
- * place and by name, where its parameters open, whether it is declared inside a function, where no other can call it,
- * whether it is marked `@Language("HTML")`, which says what it gives whatever body it has, the type it is declared to
- * return, and where each value it can give is written: its expression, or what each `return` of its block gives. One that
- * has no body the text shows, returns to a label, or that another may stand in for ([overridable]), shows neither of the
- * last two, and one that takes markup by a marked parameter no values: what is handed to it is written as it is, and
- * nothing judges it there.
+ * A function the file declares: the body of the class it is a member of, where its parameters open, whether it is declared
+ * inside a function, where no other can call it, the type it is declared to return, and where each value it can give is
+ * written: its expression, or what each `return` of its block gives. One that has no body the text shows, returns to a
+ * label, or that another may stand in for ([overridable]), shows neither of the last two.
  */
 internal class FunctionDeclaration(
     val owner: IntRange?,
     /** Which of its parameters is a `vararg`, or -1: an unnamed argument from it on is the vararg's. */
     val vararg: Int,
-    val html: Set<Any>,
     val open: Int,
     val local: Boolean,
     /** Whether it is declared on a receiver, `fun Other.g()`. */
     val receiver: Boolean,
-    val marked: Boolean,
     val type: String?,
     val values: List<Span>,
 )
@@ -543,38 +210,18 @@ internal fun fileFacts(
     lex: KotlinLex? = null,
 ): FileFacts {
     lastFacts?.let { if (it.src == src) return it }
-    otherFacts?.let { if (it.src == src) return it }
     val l = lex ?: lexKotlin(src)
     val (code, comments) = codeMask(src, l)
     val types = typeBrackets(src, code, comments)
     val functions = HashMap<String, MutableList<FunctionDeclaration>>()
-    val marks = HashSet<Int>()
-    val givenAgain = HashSet<Int>()
     val classes = HashMap<String, ClassOpens>()
     val receivers = ArrayList<Declaration>()
-    val suppressions = ArrayList<Suppression>()
-    val names = declarations(src, code, comments, types, functions, marks, classes, receivers, givenAgain, suppressions)
+    val suppressions = ArrayList<WalkerSuppression>()
+    val names = declarations(src, code, comments, types, functions, classes = classes, receivers = receivers, suppressions = suppressions)
     receivers.sortBy { it.start }
-    val facts = FileFacts(src, code, comments, types, names, functions, marks, givenAgain, classes, receivers, suppressions)
+    val facts = FileFacts(src, code, comments, types, names, functions, classes, receivers, suppressions)
     lastFacts = facts
     return facts
-}
-
-@Volatile
-private var otherFacts: FileFacts? = null
-
-/** The facts of [text], a declaration of another file, kept beside those of the file being judged, which stay. */
-internal fun <T> besideFile(
-    text: String,
-    read: (FileFacts) -> T,
-): T {
-    val judged = lastFacts
-    val facts = fileFacts(text)
-    if (judged != null && facts !== judged) {
-        otherFacts = facts
-        lastFacts = judged
-    }
-    return read(facts)
 }
 
 /** The names a Kotlin file declares that other files can see, as [declaredNames] reads them. */
@@ -617,6 +264,36 @@ public fun projectConstants(files: Iterable<DeclaredNames>): Set<String> {
         others += file.others
     }
     return out - others
+}
+
+/** A `@Suppress` as the declaration walker follows it, which ends the elements it reads; what it silences is read by [suppressions]. */
+internal class WalkerSuppression(
+    val start: Int,
+    val names: List<String>,
+) {
+    var end = -1
+}
+
+/** Where the code of a Kotlin file is, template code included, and its type brackets, read when asked for. */
+internal class FileCode(
+    val src: String,
+    val code: BooleanArray,
+    val comments: BooleanArray,
+) {
+    val types: IntArray by lazy(LazyThreadSafetyMode.PUBLICATION) { typeBrackets(src, code, comments) }
+}
+
+@Volatile
+private var lastCode: FileCode? = null
+
+/** The [FileCode] of [src], kept for the last file read. */
+internal fun fileCode(
+    src: String,
+    lex: KotlinLex? = null,
+): FileCode {
+    lastCode?.let { if (it.src == src) return it }
+    val (code, comments) = codeMask(src, lex ?: lexKotlin(src))
+    return FileCode(src, code, comments).also { lastCode = it }
 }
 
 /**
@@ -901,7 +578,6 @@ private val NAMES = regex("""($NAME)(?:\s*:\s*($TYPE))?""")
 private val WHOLE_TYPE = regex(TYPE)
 private val PROPERTY_MODIFIERS = regex("""\b(?:val|var)\b""")
 private val VAR_MODIFIER = regex("""\bvar\b""")
-internal val HTML_ANNOTATION = regex(HTML_LANGUAGE, RegexOption.IGNORE_CASE)
 private val VARARG = regex("""\bvararg\b""")
 private val LAMBDA_NAME = regex("""^\S+?(?=\s*(?::|$))""")
 private val LAMBDA_TYPE = regex(""":\s*(.+)$""")
@@ -1054,15 +730,6 @@ private fun infixWaits(
 
 private val DO_BEFORE = regex("""(?:^|[^\p{L}\p{Nd}_.])do(?:\s|\{)""")
 
-/** The frames a mark on a declaration reaches through: brackets of a call, a condition, a loop or a `catch`, a `when`'s branches, the file. */
-private val REACHED_THROUGH = setOf("paren", "when", "top", "for", "catch")
-
-/** A `// language=` or `/* language= */` comment and the language it names. */
-private val LANGUAGE_COMMENT = regex("""(?://|/\*)\s*language=([\w-]+)(?=\s|\*/|$)""")
-
-/** How far past a `// language=` comment what it marks may begin, as far as the Kotlin plugin looks for it. */
-private const val LANGUAGE_COMMENT_REACH = 120
-
 private val CONDITION_HEAD = regex("""(?:^|[^\p{L}\p{Nd}_])(?:if|when|for|while|catch)\s*$""")
 
 /** Whether the `)` at [k] closes the condition of an `if`, a `when` or a loop, whose branch follows on the next line. */
@@ -1148,13 +815,6 @@ internal fun codeBefore(
     while (j >= 0 && (src[j].isWhitespace() || !code[j])) j--
     return j
 }
-
-/** What a parameter may be declared that no call can hand a Trusted: a String, a number or a boolean, nullable or not. */
-private val PLAIN =
-    setOf(ValueFact.STRING, ValueFact.NULLABLE_STRING, ValueFact.NUMBER, ValueFact.BOOLEAN, ValueFact.NULLABLE, ValueFact.UNSIGNED)
-
-/** What a line may end in that goes on with the next. */
-private const val GOES_ON = "-+*/%=<>&|?:.,(!`"
 
 /** A call that changes what it is called on, or what it is said of. */
 private val CHANGES = regex("""\.\s*(?:add|addAll|append|appendLine|put|putAll|set|remove|clear|insert)\s*\(|\+=|-=""")
@@ -1262,7 +922,7 @@ private class ScopeFrame(
     /** The same of the class last declared in this frame, until its body opens. */
     var declares = false to false
 
-    /** What is written before the declaration being read: each of [MODIFIER_WORDS] and the HTML mark, until anything else is. */
+    /** What is written before the declaration being read: each of [MODIFIER_WORDS], until anything else is. */
     var modifiers = 0
 
     /** The same of the `fun` last read in this frame, where a `fun interface` has its own, and for a function's parameters of its function. */
@@ -1271,29 +931,14 @@ private class ScopeFrame(
     /** The values that just ended in this frame, one in another, while only modifiers follow: a `get()` then is their getter. */
     var lastValues = emptyList<Span>()
 
-    /** How many of [values] are what a `val` or `var` is being set to. */
-    var initialising = 0
-
     /** The values written in this frame whose statements have not ended. */
     val values = ArrayList<Span>()
 
     /** For a block: whether it may be a lambda's, being no branch's, loop's or function's body. */
     var lambda = false
 
-    /** The `// language=` comment last read here, just past it and whether it names HTML, until what follows it begins. */
-    var comment: Pair<Int, Boolean>? = null
-
-    /** Whether the element a `// language=` comment stands before, to the end of its statement, is HTML. */
-    var element: Boolean? = null
-
-    /** The same of the frames around this one when it opened: their element holds in it too. */
-    var outerElement: Boolean? = null
-
-    /** Whether the statement [element] stands in has ended: what begins next is in it only if it is a property's getter. */
-    var elementEnded = false
-
-    /** Each `@Suppress` on the element being read, and whether its statement has ended as [elementEnded] tells of the element. */
-    val suppressing = ArrayList<Suppression>()
+    /** Each `@Suppress` on the element being read, and whether its statement has ended. */
+    val suppressing = ArrayList<WalkerSuppression>()
     var suppressingEnded = false
 
     /** Whether the last annotation read here stands first in an element, with those before it on the element. */
@@ -1305,19 +950,11 @@ private class ScopeFrame(
         suppressingEnded = false
     }
 
-    /** Whether a statement of this frame is being read whose end is wanted: one with a value, an element or an operand `if`. */
-    val reading: Boolean get() = values.isNotEmpty() || element != null || branchOperand || suppressing.isNotEmpty()
+    /** Whether a statement of this frame is being read whose end is wanted: one with a value or a `@Suppress`. */
+    val reading: Boolean get() = values.isNotEmpty() || suppressing.isNotEmpty()
 
-    /**
-     * Where a statement of this frame ends: its element has ended, but on the line of an annotation, [annotationLine], whose
-     * element goes on, a property's getter on the next line in it. Read once for each element, not at each blank line after it.
-     */
+    /** Where a statement of this frame ends: a `@Suppress`'s element has ended, but on the line of an annotation, [annotationLine], whose element goes on. */
     fun statementEnded(annotationLine: Boolean) {
-        if (element == null) {
-            elementEnded = false
-        } else if (!elementEnded && !annotationLine) {
-            elementEnded = true
-        }
         if (suppressing.isNotEmpty() && !annotationLine) suppressingEnded = true
     }
 
@@ -1326,9 +963,6 @@ private class ScopeFrame(
         if (kind != "top" && kind != "block") endSuppressing(at)
     }
 
-    /** For parameters: where each literal in them starts, the mark of its parameter read when they close. */
-    val literals = ArrayList<Int>()
-
     /** For a function's parameters: where its body is written, none once it returns to a label, and what each `return` of a block gives. */
     var body: Span? = null
     val returns = ArrayList<Span>()
@@ -1336,9 +970,6 @@ private class ScopeFrame(
     /** For a function's block: its parameters, and whether the block is surely that function's, with nothing but its type before it. */
     var function: ScopeFrame? = null
     var sure = false
-
-    /** Whether the statement has an `if` or a `when` that is an operand, `"a" + if (c) ...`: none of its branches is a whole value. */
-    var branchOperand = false
 
     /** The word last read in this frame with nothing but space after it, and for a function's parameters the function's name. */
     var word: String? = null
@@ -1360,7 +991,6 @@ private class ScopeFrame(
     fun endValues(at: Int) {
         val ended = values.filter { it.start <= at }
         for (v in ended) v.end = at
-        initialising -= ended.count { it.initialiser }
         lastValues = ended.ifEmpty { return }
         values.removeAll { it.start <= at }
     }
@@ -1493,52 +1123,6 @@ internal fun lineEnds(
     return !LINE_GOES_ON_AFTER.containsMatchIn(next)
 }
 
-private val MARKUP_INITIALISER = regex("""\s*=\s*(`?)([\p{L}_][\p{L}\p{Nd}_]*)\1\s*\(""")
-
-/** What may follow a value that is the whole of a declaration, read where the value ends: `$` is the end of the file. */
-private val STATEMENT_END = regex("""[ \t]*(?:[\n\r;})\],]|//|$)""")
-
-/**
- * Which of `interpolate` and `Trusted` what follows a declared name at [at] calls as the whole
- * value, `val row = interpolate(...)`, under its name or one of [aliases], where the call starts,
- * and whether it is called by an alias; null for any other value.
- */
-private fun markupInitialiser(
-    src: String,
-    at: Int,
-    aliases: Map<String, String>,
-): Triple<String, Int, Boolean>? {
-    val m = MARKUP_INITIALISER.matchAt(src, at) ?: return null
-    val callee = MARKUP_INITIALISER.groupAt(src, m, 2)!!
-    val name = aliases[callee.value] ?: callee.value
-    if (name != "interpolate" && name != "Trusted") return null
-    val open = m.range.last
-    val e = src.substring(open, minOf(src.length, open + 20_000))
-    val close = closing(e, depths(e), 0)
-    if (close <= 0 || !STATEMENT_END.matchesAt(src, open + close)) return null
-    return Triple(name, callee.range.first - m.groupValues[1].length, name != callee.value)
-}
-
-private val TEXT_OF_NAME = regex("""\s*=\s*($NAME)\s*\.\s*text""")
-private val TEXT_OF_CALL = regex("""\s*=\s*interpolate\s*\(""")
-private val TEXT_AFTER = regex("""\s*\.\s*text""")
-
-/** What a declared name at [at] is set to the `.text` of, when that is its whole value: `name` of `= name.text`, or `interpolate(...)`. */
-private fun textInitialiser(
-    src: String,
-    at: Int,
-): String? {
-    TEXT_OF_NAME.matchAt(src, at)?.let { if (STATEMENT_END.matchesAt(src, it.range.last + 1)) return it.groupValues[1] }
-    val call = TEXT_OF_CALL.matchAt(src, at) ?: return null
-    val open = call.range.last
-    val e = src.substring(open, minOf(src.length, open + 20_000))
-    val close = closing(e, depths(e), 0)
-    if (close < 0) return null
-    val text = TEXT_AFTER.matchAt(src, open + close) ?: return null
-    if (!STATEMENT_END.matchesAt(src, text.range.last + 1)) return null
-    return src.substring(at + call.value.indexOf("interpolate"), open + close)
-}
-
 /** [text], written at [offset] of the file, cut at each comma outside brackets, a type's of [types] among them. */
 internal fun splitTopLevel(
     text: String,
@@ -1566,7 +1150,6 @@ private const val PRIVATE = 1
 private const val CONST = 2
 private const val EXTENDED = 4
 private const val OVERRIDES = 8
-private const val HTML = 16
 private const val COMPANION = 32
 
 /**
@@ -1693,85 +1276,6 @@ private fun overridable(
     contract: Boolean?,
 ): Boolean = modifiers and EXTENDED != 0 || contract == true || (modifiers and OVERRIDES != 0 && extended != false)
 
-/** A tag, an end tag, a comment or a doctype, anywhere in a literal: `a < b` and `<3` are none. */
-private val TAG = regex("""<[A-Za-z/!]""")
-
-/** The `val`s of a file with a value, by name, and the index among them of the innermost whose value stands at each offset. */
-private class Valued(
-    val declarations: List<Pair<String, Declaration>>,
-    val owner: IntArray,
-)
-
-/** Whether the `.` at [dot] ends core's package written out, `io.github.markusaugust.streamlord.core.domain.Trusted`, blanks before it too. */
-internal fun qualifiedByCore(
-    src: String,
-    code: BooleanArray,
-    dot: Int,
-): Boolean {
-    val end = codeBefore(src, code, dot) + 1
-    val from = end - DOMAIN.length
-    return from >= 0 && src.startsWith(DOMAIN, from) && !isWordPart(src.getOrNull(from - 1)) && src.getOrNull(from - 1) != '.'
-}
-
-/**
- * Where those of [literals], in the order of the file, start that stand in no call's arguments within the bracket that
- * opens at [open]: in parentheses, square brackets, or a lambda handed to a call. The braces of a branch,
- * `if (c) { ... }`, `else { }`, `"a" -> { }`, are the block's own. One pass over the bracket.
- */
-
-private fun outsideArguments(
-    src: String,
-    code: BooleanArray,
-    open: Int,
-    literals: List<KotlinString>,
-): List<Int> {
-    val out = ArrayList<Int>()
-    // Each bracket open at k, and whether it holds arguments; how many of those are open.
-    val stack = ArrayList<Boolean>()
-    var arguments = 0
-    var k = open + 1
-    for (s in literals) {
-        while (k < s.start) {
-            val c = src[k]
-            if (code[k] && (c == '(' || c == '[' || c == '{')) {
-                // A parenthesis after a name or a bracket is a call's; one after an operator only groups.
-                val holds = if (c == '{') !branch(src, code, open, k) else c == '[' || calls(src, code, k)
-                stack += holds
-                if (holds) arguments++
-            } else if (code[k] && (c == ')' || c == ']' || c == '}') && stack.isNotEmpty()) {
-                if (stack.removeAt(stack.lastIndex)) arguments--
-            }
-            k++
-        }
-        if (arguments == 0 && !compared(src, code, s)) out += s.start
-    }
-    return out
-}
-
-/** Whether the parenthesis at [paren] holds a call's arguments: it follows a name, a closing bracket or `>` of type arguments. */
-private fun calls(
-    src: String,
-    code: BooleanArray,
-    paren: Int,
-): Boolean {
-    var k = paren - 1
-    while (k >= 0 && (!code[k] || src[k].isWhitespace())) k--
-    return k >= 0 && (isWordPart(src[k]) || src[k] == ')' || src[k] == ']' || src[k] == '>' || src[k] == '`')
-}
-
-/** Whether [s] is compared, not written: an operand of `==` or `!=`, or the condition of a `when` branch. */
-private fun compared(
-    src: String,
-    code: BooleanArray,
-    s: KotlinString,
-): Boolean {
-    var before = s.start - 1
-    while (before >= 0 && (!code[before] || src[before].isWhitespace())) before--
-    var after = s.end
-    while (after < src.length && (!code[after] || src[after].isWhitespace())) after++
-    return listOf("==", "!=").any { src.startsWith(it, before - 1) || src.startsWith(it, after) } || src.startsWith("->", after)
-}
-
 private val BRANCH_WORD = regex("""(?:^|[^\p{L}\p{Nd}_])(?:try|finally|do|when)\s*$""")
 
 /** Whether the brace at [brace] opens a branch: after `else`, `try`, `->`, or the parentheses of `if`, `when`, a loop or `catch`. */
@@ -1788,18 +1292,11 @@ private fun branch(
     return src[k] != ')' && BRANCH_WORD.containsMatchIn(src.substring(maxOf(open, k - 20, 0), k + 1))
 }
 
-/** The words after which a value begins whole: `return if (c) ...`. */
-private val VALUE_WORDS = setOf("return", "else", "throw")
-
 /** Whether the word `else` begins at [k]. */
 private fun elseAt(
     src: String,
     k: Int,
 ) = src.startsWith("else", k) && !isWordPart(src.getOrNull(k + 4))
-
-/** How far [declarations]'s `wholeBranch` follows a value: a `return`'s, or what a local is set to. */
-private const val RETURNED = 0
-private const val LOCAL_SET = 1
 
 /** Whether the code ending at [k] opens a branch of what follows: `else`, `->` or the `)` of a condition, its `(` after [open]. */
 private fun opensBranch(
@@ -1949,8 +1446,7 @@ internal fun typeBrackets(
 }
 
 /**
- * The function whose parameters [g] holds, up to [close]: its name, the class it is declared in, each parameter marked
- * `@Language("HTML")`, by place and by name, as [html] has them from the parameters' reading, and what the scanner kept
+ * The function whose parameters [g] holds, up to [close]: its name, the class it is declared in, and what the scanner kept
  * of its result.
  */
 private fun functionAt(
@@ -1958,7 +1454,6 @@ private fun functionAt(
     types: IntArray,
     g: ScopeFrame,
     close: Int,
-    html: Set<Any>,
 ): Pair<String, FunctionDeclaration>? {
     val name = g.name ?: return null
     val owner = g.owner?.let { it.open..(if (it.closeAt < 0) src.length else it.closeAt) }
@@ -1966,16 +1461,14 @@ private fun functionAt(
     // Between the parameters and the body stands the type or nothing, or the function is not read.
     val type = body?.takeIf { it.start - close < 1_000 }?.let { returnType(src, types, close + 1, it.start - 1) }
     val results = if (body != null && src[body.start - 1] == '{') g.returns else listOfNotNull(body)
-    val values = if (type == null || html.isNotEmpty()) emptyList() else results
+    val values = if (type == null) emptyList() else results
     return name to
         FunctionDeclaration(
             owner,
             g.vararg,
-            html,
             g.open,
             g.local,
             g.receiver,
-            g.funModifiers and HTML != 0,
             type?.ifEmpty { null },
             values,
         )
@@ -1993,16 +1486,13 @@ private fun declarations(
     comments: BooleanArray,
     types: IntArray,
     functions: MutableMap<String, MutableList<FunctionDeclaration>>? = null,
-    marks: MutableSet<Int> = HashSet(),
     classes: MutableMap<String, ClassOpens>? = null,
     receivers: MutableList<Declaration>? = null,
-    givenAgain: MutableSet<Int> = HashSet(),
-    suppressions: MutableList<Suppression> = ArrayList(),
+    suppressions: MutableList<WalkerSuppression> = ArrayList(),
 ): Map<String, List<Declaration>> {
-    // Each function's brackets, where they close and its marked parameters, by place and by name, read once the classes have closed.
-    val declared = ArrayList<Triple<ScopeFrame, Int, Set<Any>>>()
+    // Each function's brackets and where they close, read once the classes have closed.
+    val declared = ArrayList<Pair<ScopeFrame, Int>>()
     val names = HashMap<String, ArrayList<Declaration>>()
-    val aliases = coreAliasesOf(importsIn(src, code))
 
     // Parameters are read in the code alone: a comment among them, `a: String, // the a`, is blank.
     val blank by lazy { withoutComments(src, comments) }
@@ -2048,31 +1538,10 @@ private fun declarations(
 
     val breaks = LineBreaks(src, code, comments, types)
 
-    // The literals each value is set to whole, or as a sum's operands: a returned local's are marked.
-    val setTo = HashMap<Span, ArrayList<Int>>()
-
-    // Each name a marked `return` gives whole, `return s`, and where: the literal its local is set to is marked.
-    val returnedNames = ArrayList<Pair<String, Int>>()
-
     // Each assignment to a bare name, `m = +name`, and the value it gives, which the declaration the name is of takes.
     val assignedNames = ArrayList<Pair<String, Span>>()
 
-    // What each `val` or `var` is set to where it is declared.
-    val initialisers = HashMap<Declaration, Span>()
-
-    /** Whether the operand that ends at [end] ends there: a `)`, `]`, `}`, `,`, `else` or the statement's end follows it. */
-    fun endsOperand(end: Int): Boolean {
-        val after = pastBlanks(src, comments, end - 1)
-        val line = (end until after).firstOrNull { src[it] == '\n' }
-        // Asked on its own: the breaks the scan asks are asked in order, and this one is ahead of them.
-        return after >= src.length || src[after] in "});,]" || elseAt(src, after) ||
-            (line != null && lineEnds(src, code, comments, types, line))
-    }
-
-    /**
-     * Records in [f] an `if` or a `when` at [at] that is an operand, an operator standing before it, and for the innermost
-     * `return`'s value in [f] the `if`s and `else`s it holds: `if (c) return "a" else "b"` returns no `"b"`.
-     */
+    /** Records for the innermost `return`'s value in [f] the `if`s and `else`s it holds: `if (c) return "a" else "b"` returns no `"b"`. */
     fun branchWord(
         f: ScopeFrame,
         word: String,
@@ -2085,81 +1554,6 @@ private fun declarations(
             v.end = pastComments(src, comments, at) + 1
             f.values.remove(v)
         }
-        if (word != "if" && word != "when") return
-        // An operator ending the code before it, on its line or the one above, which a literal there is not.
-        val before = pastComments(src, comments, at)
-        val c = src.getOrNull(before)
-        if (c == null || !code[before]) return
-        // An infix word before it on its line, `"a" to if (c) ...`, is an operator too, but for the words that begin a value.
-        if (isWordPart(c) && (before until at).none { src[it] == '\n' }) {
-            var w = before
-            while (w > 0 && isWordPart(src[w - 1])) w--
-            if (src.substring(w, before + 1) !in VALUE_WORDS) f.branchOperand = true
-            return
-        }
-        if (!goesOn(src, code, comments, types, before)) return
-        val previous = src.getOrNull(before - 1)
-        if (c in "+-*/%|&<.!" || (c == '>' && previous != '-') || (c == '=' && previous != null && previous in "=!<>")) {
-            f.branchOperand = true
-        }
-    }
-
-    /**
-     * Whether the literal or name from [at] to [end], in [f] whose value begins at [from], is a whole branch of it as the
-     * Kotlin plugin follows one into a [RETURNED] value: through `if`, `?:` and a sum, not into a call, brackets or another
-     * operator; into what a local is [LOCAL_SET] through a sum alone. A name stands alone, and the plugin looks through
-     * `trimIndent()` and `trimMargin()`, a literal's then being no operand of a sum.
-     */
-    fun wholeBranch(
-        f: ScopeFrame,
-        from: Int,
-        at: Int,
-        end: Int,
-        mode: Int,
-    ): Boolean {
-        if (end < 0) return false
-        val trimmed = TRIM_CALL.matchAt(src, pastBlanks(src, comments, end - 1))
-        val operandEnd = trimmed?.range?.last?.plus(1) ?: end
-        val after = pastBlanks(src, comments, operandEnd - 1)
-        val before = codeBefore(src, code, at)
-        val sums = !isWordPart(src[at]) && trimmed == null
-        val branches = mode == RETURNED && !f.branchOperand
-        val opens =
-            before < from || (sums && plusAt(src, before) && src.getOrNull(before - 1) != '+') ||
-                (branches && ((before >= 1 && src.startsWith("?:", before - 1)) || opensBranch(src, code, from, before)))
-        val closes =
-            endsOperand(operandEnd) || (sums && plusAt(src, after)) ||
-                (branches && src.startsWith("?:", after))
-        return opens && closes && (branches || !elseAt(src, after))
-    }
-
-    /**
-     * Records whether a mark reaches the literal at [at], as the Kotlin plugin reads one: the closest `// language=`
-     * comment, before the element it stands in; else the declaration it is the value of, reached without passing a block,
-     * a lambda or a class's body; else the marked function a `return` it is a whole branch of returns from. In
-     * parameters it is the parameter's, read when they close.
-     */
-    fun reach(at: Int) {
-        stack.last().let { it.element ?: it.outerElement }?.let {
-            if (it) marks += at
-            return
-        }
-        for (k in stack.indices.reversed()) {
-            val f = stack[k]
-            val v = f.values.lastOrNull { it.start <= at }
-            if (v != null) {
-                // A return's value, and what a local is set to, is followed in its own frame alone, into no brackets.
-                val direct = k == stack.lastIndex
-                val end = if (direct && (v.returned || v.initialiser)) readKotlinStringAt(src, at)?.end ?: -1 else -1
-                if (v.html && (!v.returned || (direct && wholeBranch(f, v.start, at, end, RETURNED)))) marks += at
-                if (v.initialiser && direct && wholeBranch(f, v.start, at, end, LOCAL_SET)) setTo.getOrPut(v) { ArrayList() } += at
-                return
-            }
-            // A template's braces, `"${...}"`, are none of the literal's own.
-            val template = f.kind == "block" && f.open > 0 && src[f.open - 1] == '$' && !code[f.open - 1]
-            if (f.kind == "params" || f.kind == "ctor") f.literals += at
-            if (!template && f.kind !in REACHED_THROUGH) return
-        }
     }
 
     /** Whether the word at [at] begins a getter of a property in [f]: `get()`. After a value, `get("/")` is a call. */
@@ -2169,40 +1563,11 @@ private fun declarations(
     ) = (f.kind == "top" || f.kind == "class") && src.startsWith("get", at) && !isWordPart(src.getOrNull(at + 3)) &&
         GETTER_AFTER.matchAt(src, at + 3) != null
 
-    /**
-     * Whether a mark reaches what a `return` read now gives: in a local's value, `val a = if (c) "x" else return "<b>"`,
-     * the local's own; else that of [inner], the innermost function's block. A lambda between them stops either.
-     */
-    fun returnMarked(inner: ScopeFrame?): Boolean {
-        val local = stack.lastOrNull { it.initialising > 0 }?.takeIf { inner == null || stack.indexOf(it) >= stack.indexOf(inner) }
-        val owner = local ?: inner ?: return false
-        val marked = local?.values?.last { it.initialiser }?.html ?: (inner!!.function!!.funModifiers and HTML != 0)
-        return marked && stack.subList(stack.indexOf(owner) + 1, stack.size).none { it.lambda }
-    }
-
-    /** Records [word], from [at] to [end], where a marked `return` in [f] gives it whole: `return s`. */
-    fun returnedName(
-        f: ScopeFrame,
-        word: String,
-        at: Int,
-        end: Int,
-    ) {
-        val v = f.values.lastOrNull { it.start <= at } ?: return
-        if (v.html && v.returned && src.getOrNull(at - 1) != '.' && wholeBranch(f, v.start, at, end, RETURNED)) returnedNames += word to at
-    }
-
-    /**
-     * Ends the element a `// language=` comment marked in [f], and the one a `@Suppress` stands on, where what begins at [at]
-     * is no getter of it.
-     */
+    /** Ends the element a `@Suppress` stands on where what begins at [at] is no getter of it. */
     fun endElement(
         f: ScopeFrame,
         at: Int,
     ) {
-        if (f.elementEnded) {
-            f.elementEnded = false
-            if (!getterAt(f, at)) f.element = null
-        }
         if (f.suppressingEnded) {
             f.suppressingEnded = false
             if (!getterAt(f, at)) f.endSuppressing(at)
@@ -2260,27 +1625,20 @@ private fun declarations(
         return out.concatToString()
     }
 
-    /**
-     * Each parameter between the brackets of a function or a constructor; [visible] for a constructor other files can
-     * see the properties of. Each parameter marked HTML goes into [marked] by its place and its name.
-     */
+    /** Each parameter between the brackets of a function or a constructor; [visible] for a constructor other files can see the properties of. */
     fun parameters(
         f: ScopeFrame,
         close: Int,
         visible: Boolean = false,
         holder: ScopeFrame? = null,
-        marked: MutableSet<Any>? = null,
     ): List<Declaration> {
         val out = ArrayList<Declaration>()
         val cuts = listOf(f.open) + f.commas + close
         for (k in 0 until cuts.size - 1) {
-            val text = blank.substring(cuts[k] + 1, cuts[k + 1])
             val written = withoutAnnotations(cuts[k] + 1, cuts[k + 1])
             val m = PARAMETER.find(written)
             if (m == null) {
-                // A name the pattern does not read, `` `the body` ``, is not declared, but its mark still holds its place.
                 val colon = (0 until written.length).firstOrNull { written[it] == ':' && code[cuts[k] + 1 + it] } ?: written.length
-                if (HTML_ANNOTATION.findAll(text.substring(0, colon)).any { code[cuts[k] + 1 + it.range.first] }) marked?.add(k)
                 // A part with no type at all, `fun require(xs.isNotEmpty())`, is no parameter: the brackets are a call's.
                 if (colon == written.length && written.isNotBlank()) f.own = false
                 continue
@@ -2299,13 +1657,6 @@ private fun declarations(
                         withoutAnnotations(it.first + 1, it.last)
                     }
                 }
-            // The mark is one of the annotations before the name, in code: one in the default's text marks nothing.
-            val nameAt = PARAMETER.groupRange(written, m, 2)!!.first
-            val html = HTML_ANNOTATION.findAll(text.substring(0, nameAt)).any { code[cuts[k] + 1 + it.range.first] }
-            if (html && marked != null) {
-                marked += k
-                marked += m.groupValues[2]
-            }
             out +=
                 add(
                     m.groupValues[2],
@@ -2313,7 +1664,6 @@ private fun declarations(
                         cuts[k] + 1 + m.range.first,
                         f.open,
                         type,
-                        html = html,
                         overridable = holder != null && overridable(modifiers, holder.declares.first, holder.declares.second),
                         typeArguments = arguments,
                         shared =
@@ -2336,7 +1686,6 @@ private fun declarations(
         end: Int,
     ) {
         val constant = f.modifiers and CONST != 0
-        val html = f.modifiers and HTML != 0
         val local = f.kind != "top" && f.kind != "class"
         val cls = f.takeIf { it.kind == "class" }
         val overridable = !local && overridable(f.modifiers, cls?.extended, cls?.contract)
@@ -2355,17 +1704,16 @@ private fun declarations(
         val destructured = DESTRUCTURED.matchAt(src, end)
         if (destructured != null) {
             val listStart = end + destructured.value.indexOf('(') + 1
-            // What it is set to is its value, which its mark reaches as a `val`'s does.
+            // What it is set to is its value.
             SET_TO.matchAt(src, end + destructured.value.length)?.let {
-                f.begin(Span(it.range.last + 1, html = html)).initialiser = true
-                f.initialising++
+                f.begin(Span(it.range.last + 1))
             }
             for (n in NAMES.findAll(destructured.groupValues[1])) {
                 val at = listStart + n.range.first
                 val d =
                     add(
                         n.groupValues[1],
-                        Declaration(at, scopeStart(at), null, constant = constant, html = html, shared = shared),
+                        Declaration(at, scopeStart(at), null, constant = constant, shared = shared),
                     )
                 if (owner.kind != "top") owner.ends += d
             }
@@ -2380,18 +1728,13 @@ private fun declarations(
                 val at = VAL_AFTER.groupRange(src, m, 2)!!.first
                 val literal = if (m.groups[4] == null) plainLiteralAt(src, m.range.last + 1) else null
                 val bare = m.groups[4] == null && literal == null
-                val initialiser = if (bare) markupInitialiser(src, m.range.last + 1, aliases) else null
-                val markup = initialiser != null
-                val trusted = initialiser?.first == "Trusted"
-                val trustedText = if (trusted && word == "val") literalTrusted(src, initialiser.second) else null
                 val arguments = VAL_AFTER.groupRange(src, m, 3)?.let { typeArgumentsAt(blank, types, it.last + 1) }
                 // The value of a `val` set once, which a name then stands for.
                 val set = VALUE_AFTER.matchAt(src, arguments?.let { it.last + 1 } ?: (m.range.last + 1))?.range?.last
-                val valueAt = if (bare && !markup) set?.plus(1) else literal?.first
+                val valueAt = if (bare) set?.plus(1) else literal?.first
                 val value = valueAt?.takeIf { word == "val" }?.let { f.begin(Span(it)) }
-                // What it is set to is its value however it is written, which the mark on it reaches.
+                // What it is set to is its value however it is written.
                 val initialised = value ?: set?.let { f.begin(Span(it + 1)) }
-                initialised?.html = html
                 val d =
                     add(
                         m.groupValues[2].removeSurrounding("`"),
@@ -2402,46 +1745,18 @@ private fun declarations(
                             m.groups[4]?.value,
                             if (constant) literal?.let { src.substring(it) } else null,
                             constant,
-                            html,
                             literal != null,
-                            markup,
-                            if (bare && !markup) textInitialiser(src, m.range.last + 1) else null,
                             arguments?.let { withoutAnnotations(it.first + 1, it.last) },
                             value,
                             shared,
-                            trusted,
-                            trustedText,
-                            aliased = initialiser?.third == true,
                             overridable = overridable,
-                            markupAt = initialiser?.second ?: -1,
                             mutable = word == "var",
                         ),
                     )
                 if (owner.kind != "top") owner.ends += d
-                initialised?.let {
-                    initialisers[d] = it
-                    it.initialiser = true
-                    f.initialising++
-                    if (d.mutable) d.assigned += it
-                }
+                initialised?.let { if (d.mutable) d.assigned += it }
             }
         }
-    }
-
-    /** Where what follows a `// language=` comment in [f] begins at [at]: it is the element, within [LANGUAGE_COMMENT_REACH] characters. */
-    fun begins(
-        f: ScopeFrame,
-        at: Int,
-    ) {
-        val (end, html) = f.comment ?: return
-        // What touches the comment, `/* language=HTML */"..."`, is none it stands before.
-        f.element = html.takeIf { at - end in 1..LANGUAGE_COMMENT_REACH }
-        f.comment = null
-        // Inside an expression on its line, `c -> /* language=HTML */ "b"`, it marks what follows it alone, not the rest of
-        // the statement; after a sum's `+`, on its line or the next, it marks nothing.
-        val k = pastComments(src, comments, at)
-        f.elementEnded = k >= 0 && (k until at).none { src[it] == '\n' } && !(code[k] && src[k] in "{};=(,")
-        if (k >= 0 && code[k] && src[k] == '+') f.element = null
     }
 
     // Where the last annotation read ends: a modifier after its arguments is a declaration's.
@@ -2478,7 +1793,7 @@ private fun declarations(
         val m = SUPPRESS.matchAt(src, at)?.takeIf { it.range.last < end } ?: return
         val names = SUPPRESSED_NAME.findAll(src.substring(m.range.last + 1, end)).map { it.groupValues[1] }.toList()
         if (m.groups[1] != null) {
-            if (head) suppressions += Suppression(0, names).also { it.end = src.length }
+            if (head) suppressions += WalkerSuppression(0, names).also { it.end = src.length }
             return
         }
         if (!leads) return
@@ -2500,7 +1815,7 @@ private fun declarations(
                 if (next < src.length && src[next] !in ")]},;" && goesOn) return
             }
         }
-        f.suppressing += Suppression(at, names).also { suppressions += it }
+        f.suppressing += WalkerSuppression(at, names).also { suppressions += it }
     }
 
     // Just past the type's brackets the scanner is in, whose commas part no list: `Map<String, Int>`.
@@ -2517,28 +1832,12 @@ private fun declarations(
                 f.reset()
                 if (f.kind != "for") f.pending?.begun(brace = false)
                 endElement(f, i)
-                begins(f, i)
-                if (isStringStart(src, i)) reach(i)
-            } else if (comments[i] && (i == 0 || !comments[i - 1])) {
-                val m = LANGUAGE_COMMENT.matchAt(src, i)
-                if (m != null) {
-                    var end = i
-                    while (end < src.length && comments[end]) end++
-                    f.comment = end to m.groupValues[1].equals("html", ignoreCase = true)
-                    f.element = null
-                } else if (!src.startsWith("/**", i)) {
-                    // Another comment between a mark and what follows it, but a documentation comment, takes the mark away.
-                    f.comment = null
-                }
             }
             i++
             continue
         }
         val c = src[i]
-        if (!c.isWhitespace()) {
-            endElement(f, i)
-            begins(f, i)
-        }
+        if (!c.isWhitespace()) endElement(f, i)
         if ((c.isLetter() || c == '_') && !isWordPart(src.getOrNull(i - 1))) {
             // A loop's own brackets hold its variable, not its statement.
             if (f.kind != "for") f.pending?.begun(brace = false)
@@ -2551,7 +1850,6 @@ private fun declarations(
             val word = src.substring(i, end)
             // `Row::class` names a class and declares none.
             val reference = src.startsWith("::", i - 2)
-            returnedName(f, word, i, end)
             branchWord(f, word, i)
             val ctorOfClass = word == "constructor" && f.cls
             // In a function's expression an `object` or a `fun` without a name is a value, and the parameters are in sight in it.
@@ -2581,14 +1879,13 @@ private fun declarations(
                     // or a type the text does not read, it counts as the outer one's too, which can only make that less.
                     val blocks = stack.filter { it.function != null }
                     val into = blocks.drop(maxOf(0, blocks.indexOfLast { it.sure })).mapNotNull { it.function }
-                    val marked = returnMarked(blocks.lastOrNull())
                     val value =
                         if (src.getOrNull(end) == '@' ||
                             into.isEmpty()
                         ) {
                             null
                         } else {
-                            f.begin(Span(end, html = marked, returned = true))
+                            f.begin(Span(end, returned = true))
                         }
                     for (g in into) if (value == null) g.body = null else g.returns.add(value)
                 }
@@ -2598,8 +1895,6 @@ private fun declarations(
                 word == "get" -> {
                     if (getterAt(f, i)) {
                         for (v in f.lastValues) v.getter = true
-                        // A getter marked itself has its value, past `()`, marked: the property's mark reaches none of it.
-                        if (f.modifiers and HTML != 0) f.begin(Span(GETTER_AFTER.matchAt(src, end)!!.range.last + 1, html = true))
                     }
                 }
 
@@ -2656,7 +1951,6 @@ private fun declarations(
             // What an annotation stands first in has begun: a loop's statement, a function's expression.
             if (f.pending?.fn == null) f.pending?.state = "stmt"
             if (f.pending?.state == "expr") f.pending?.started = true
-            if (HTML_ANNOTATION.matchAt(src, i)?.range?.last == annotated - 1) f.modifiers = f.modifiers or HTML
             if (!label) suppression(f, i, annotated, annotationClosed)
             annotationClosed = annotated
             i = annotated
@@ -2665,7 +1959,6 @@ private fun declarations(
         if (c == '(' || c == '[' || c == '{') {
             if (f.kind != "for") f.pending?.begun(brace = c == '{')
             val g = ScopeFrame(i, if (c == '{') "block" else "paren")
-            g.outerElement = f.element ?: f.outerElement
             // A function type in the type parameters, `fun <T : (Int) -> Unit>`, is no parameter list.
             if (c == '(' && f.fn && i > typed && !receiverIn(i)) {
                 g.kind = "params"
@@ -2796,19 +2089,12 @@ private fun declarations(
             g.function?.body?.end = i + 1
             for (d in g.ends) d.end = i + 1
             g.closeAt = i + 1
-            val marked = HashSet<Any>()
             if (g.kind == "params") {
                 val around = outer.pending?.takeIf { it.unended }?.decls ?: emptyList()
-                handOver(PendingScope(parameters(g, i, marked = marked) + around + receiverOf(g, receivers), g))
-                if (functions != null) declared.add(Triple(g, i, marked))
+                handOver(PendingScope(parameters(g, i) + around + receiverOf(g, receivers), g))
+                if (functions != null) declared.add(g to i)
             } else if (g.kind == "ctor") {
-                outer.ctor = parameters(g, i, !classHidden(outer), outer, marked)
-            }
-            // A default's literal is its parameter's, marked where the parameter is.
-            var before = 0
-            for (literal in g.literals) {
-                while (before < g.commas.size && g.commas[before] < literal) before++
-                if (before in marked) marks += literal
+                outer.ctor = parameters(g, i, !classHidden(outer), outer)
             }
             if (g.kind == "catch" && c == ')') {
                 catchVariable(blank, g.open, i)?.let { (name, type) ->
@@ -2826,16 +2112,13 @@ private fun declarations(
                 f.commas += i
                 f.endValues(i)
             }
-            f.element = null
             if (i > typed) f.endSuppressingAtComma(i)
-            f.branchOperand = false
             i++
             continue
         }
         // In a `when`'s braces an `else` on the next line is its own branch.
         if (f.reading && (c == ';' || (c == '\n' && breaks.ends(i, f.kind != "when")))) {
             f.endValues(i)
-            f.branchOperand = false
             f.statementEnded(breaks.before(i) + 1 == annotationClosed)
         }
         val p = f.pending
@@ -2844,7 +2127,7 @@ private fun declarations(
                 "after" -> {
                     if (c == '=' && src.getOrNull(i + 1) != '=' && p.fn != null) {
                         p.state = "expr"
-                        p.fn?.body = f.begin(Span(i + 1, html = p.fn!!.funModifiers and HTML != 0))
+                        p.fn.body = f.begin(Span(i + 1))
                     } else if (p.fn == null && !c.isWhitespace() && f.kind != "for") {
                         p.state = "stmt"
                     }
@@ -2873,43 +2156,16 @@ private fun declarations(
         f.endSuppressing(src.length)
     }
     for (list in names.values) list.sortWith(compareBy<Declaration>({ it.start }, { it.at }))
-    for ((g, close, marked) in declared) {
-        val (name, f) = functionAt(blank, types, g, close, marked) ?: continue
+    for ((g, close) in declared) {
+        val (name, f) = functionAt(blank, types, g, close) ?: continue
         functions!!.getOrPut(name) { ArrayList() } += f
     }
     for ((name, value) in assignedNames) {
         val d = names[name]?.let { nearestDeclaration(it, value.start) }
         if (d != null && d.mutable) d.assigned += value
     }
-    // A returned local's literals are marked by the declaration the name is of.
-    markReturnedLocals(names, initialisers, setTo, returnedNames, marks, givenAgain)
     return names
 }
-
-/**
- * Marks the literals a local is set to that a marked `return` gives by name, once every name's scope is read,
- * `val s = "<b>"; return s`: the nearest declaration of the name decides, and it must be a local. A var given another value
- * by `=` is not followed: what it is first set to need not be what it gives (#436), and those literals go to [givenAgain]. One
- * added to by `+=` still gives it.
- */
-private fun markReturnedLocals(
-    names: Map<String, List<Declaration>>,
-    initialisers: Map<Declaration, Span>,
-    setTo: Map<Span, List<Int>>,
-    returnedNames: List<Pair<String, Int>>,
-    marks: MutableSet<Int>,
-    givenAgain: MutableSet<Int>,
-) {
-    for ((local, value) in initialisers) if (local.givenAgain()) givenAgain += setTo[value].orEmpty()
-    for ((name, at) in returnedNames) {
-        val local = names[name]?.let { nearestDeclaration(it, at) }?.takeIf { it.start == it.at } ?: continue
-        if (local.givenAgain()) continue
-        marks += initialisers[local]?.let { setTo[it] }.orEmpty()
-    }
-}
-
-/** Whether this is a local var given another value by `=` after the one it is declared with. */
-private fun Declaration.givenAgain() = start == at && mutable && assigned.any { !it.initialiser }
 
 /** A value as the file writes it, comments left out, from [start] to [end]. */
 internal class ValueText(
@@ -3081,8 +2337,8 @@ internal fun constantAt(
 /**
  * The type the declaration [name] means at [at] gives it: a number or a boolean that cannot be
  * null (`count: Int`, `n: Number`, `val n = 3`), one that can (`count: Int?`), an unsigned number
- * (`u: UInt`, `val u = 3u`), a string (`name: String`), which is what may come from outside, or
- * core's `Html`, which is markup. Anything else is not known. [nonNull] reads the value as the
+ * (`u: UInt`, `val u = 3u`), or a string (`name: String`), which is what may come from outside. Anything else is not
+ * known. [nonNull] reads the value as the
  * left side of `?:` gives it.
  */
 internal fun declaredKind(
@@ -3090,7 +2346,6 @@ internal fun declaredKind(
     name: String,
     at: Int,
     nonNull: Boolean = false,
-    core: Boolean = true,
     depth: Int = 0,
 ): ValueFact? {
     val d = declarationOf(src, name, at) ?: return null
@@ -3116,12 +2371,10 @@ internal fun declaredKind(
     // Set to a call of the file's own function, `val made = part(q)`: what the function is declared to give.
     if (d.type == null) {
         d.value?.takeIf { it.end >= 0 }?.let { valueText(src, it) }?.let { v ->
-            ownFunctionKind(src, v.text.trim(), v.start, nonNull, core)?.let { return it }
+            ownFunctionKind(src, v.text.trim(), v.start, nonNull)?.let { return it }
         }
     }
-    // Without core, Html, Trusted and interpolate are not Streamlord's, and nothing says what they hold.
-    if (d.markup) return if (core && setToCore(src, d)) ValueFact.MARKUP else null
-    return typeFact(src, d.type ?: return null, nonNull, core)
+    return typeFact(src, d.type ?: return null, nonNull)
 }
 
 /** The fact a type [written] in [src] gives a value of it, a declaration's or a cast's, as [declaredFact] reads it with the file's imports. */
@@ -3129,17 +2382,16 @@ internal fun typeFact(
     src: String,
     written: String,
     nonNull: Boolean = false,
-    core: Boolean = true,
 ): ValueFact? {
     val name = unticked(written).filterNot { it.isWhitespace() }.removeSuffix("?")
-    // A class of the file takes the name before Kotlin's, and an Html or a Trusted of another package is no markup the analysis knows.
-    if (name in fileFacts(src).classes || ((name == "Html" || name == "Trusted") && shadowsCore(src, name))) return null
-    return declaredFact(coreType(src, written), nonNull, core)
+    // A class of the file takes the name before Kotlin's.
+    if (name in fileFacts(src).classes) return null
+    return declaredFact(importedType(src, written), nonNull)
 }
 
 /**
  * What `part(q)` gives where it calls the file's own function without a receiver: the type every function it can mean is
- * declared with, `fun part(q: String): Html`, as Kotlin's grammar says it is, read as [declaredKind] reads a declared
+ * declared with, `fun part(q: String): String`, as Kotlin's grammar says it is, read as [declaredKind] reads a declared
  * type. Null where one has no type written, or two differ; and where the call may mean another: a function the file imports
  * by that name, or one of the file's declared on a receiver, which the text does not tell is in sight.
  */
@@ -3148,12 +2400,11 @@ internal fun ownFunctionKind(
     t: String,
     at: Int,
     nonNull: Boolean = false,
-    core: Boolean = true,
 ): ValueFact? {
     val call = lastCall(t)?.takeIf { it.receiver == null && it.lambda == null && it.name !in fileFacts(src).imports } ?: return null
     val fs = functionsNamed(src, call.name, at)?.takeIf { it.isNotEmpty() && it.none { f -> f.receiver } } ?: return null
     val types = fs.map { it.type ?: return null }
-    return types.map { typeFact(src, it, nonNull, core) }.distinct().singleOrNull()
+    return types.map { typeFact(src, it, nonNull) }.distinct().singleOrNull()
 }
 
 /** The head of an enum class, `enum class Color`. */

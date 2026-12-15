@@ -6,19 +6,29 @@ const OLD_LIGHT_KEY = "[*Light*]";
 
 type TokenColors = { textMateRules?: Rule[] } & Record<string, unknown>;
 
+const isObject = (value: unknown): value is TokenColors => typeof value === "object" && value !== null && !Array.isArray(value);
+
 /** The theme the palette is written for: its name, which VS Code keys a theme's rules by, and its kind. */
 export interface Theme {
   name: string;
   dark: boolean;
 }
 
-const owned = (r: Rule) => r.name?.startsWith("Streamlord: ") ?? false;
+const owned = (r: Rule | null) => typeof r?.name === "string" && r.name.startsWith("Streamlord: ");
 
-/** [colors] without the palette's rules, or undefined when nothing is left. */
-function withoutOwned(colors: TokenColors | undefined): TokenColors | undefined {
-  if (!colors) return undefined;
-  const { textMateRules, ...other } = colors;
-  const rules = (textMateRules ?? []).filter((r) => !owned(r));
+/** The rules [colors] holds, none when it is not written as rules: a hand-written setting can hold anything. */
+function rulesOf(colors: unknown): Rule[] {
+  const rules = (colors as TokenColors | null | undefined)?.textMateRules;
+  return Array.isArray(rules) ? rules : [];
+}
+
+const hasOwned = (colors: unknown) => rulesOf(colors).some(owned);
+
+/** [colors] without the palette's rules, or undefined when nothing is left; what holds none of them is the user's, and is left as written. */
+function withoutOwned<T>(colors: T): T | TokenColors | undefined {
+  if (!hasOwned(colors)) return colors;
+  const { textMateRules: _, ...other } = colors as TokenColors;
+  const rules = rulesOf(colors).filter((r) => !owned(r));
   const next: TokenColors = { ...other, ...(rules.length > 0 ? { textMateRules: rules } : {}) };
   return Object.keys(next).length > 0 ? next : undefined;
 }
@@ -33,7 +43,7 @@ function set(colors: TokenColors, key: string, value: unknown): TokenColors {
 export function withoutRecommendedColors(current: TokenColors): TokenColors {
   let next = withoutOwned(current) ?? {};
   for (const key of Object.keys(next)) {
-    if (key.startsWith("[")) next = set(next, key, withoutOwned(next[key] as TokenColors));
+    if (key.startsWith("[")) next = set(next, key, withoutOwned(next[key]));
   }
   return next;
 }
@@ -46,12 +56,10 @@ export function withoutRecommendedColors(current: TokenColors): TokenColors {
 export function withRecommendedColors(current: TokenColors, theme: Theme): TokenColors {
   const key = `[${theme.name}]`;
   let next = withoutOwned(current) ?? {};
-  next = set(next, OLD_LIGHT_KEY, withoutOwned(next[OLD_LIGHT_KEY] as TokenColors | undefined));
-  const own = withoutOwned(next[key] as TokenColors | undefined) ?? {};
-  return set(next, key, { ...own, textMateRules: [...(own.textMateRules ?? []), ...(theme.dark ? DARK_RULES : LIGHT_RULES)] });
+  next = set(next, OLD_LIGHT_KEY, withoutOwned(next[OLD_LIGHT_KEY]));
+  const own = withoutOwned(next[key]);
+  return set(next, key, { ...(isObject(own) ? own : {}), textMateRules: [...rulesOf(own), ...(theme.dark ? DARK_RULES : LIGHT_RULES)] });
 }
-
-const hasOwned = (colors: unknown) => ((colors as TokenColors | undefined)?.textMateRules ?? []).some(owned);
 
 /** The settings that name the theme in use. */
 export interface ThemeSettings {
@@ -92,11 +100,11 @@ export function themeInUse(kind: ThemeKind, settings: ThemeSettings): Theme {
 export function refreshedRecommendedColors(current: TokenColors): TokenColors {
   let next = current;
   for (const [key, value] of Object.entries(current)) {
-    const rules = (value as TokenColors | undefined)?.textMateRules;
-    if (!key.startsWith("[") || !rules?.some(owned)) continue;
+    const rules = rulesOf(value);
+    if (!key.startsWith("[") || !rules.some(owned)) continue;
     // A palette is the light one when its signal has the light colour.
     const signal = (palette: Rule[]) => palette.find((r) => r.name === "Streamlord: signal")?.settings.foreground;
-    const light = rules.some((r) => r.name === "Streamlord: signal" && r.settings.foreground === signal(LIGHT_RULES));
+    const light = rules.some((r) => r?.name === "Streamlord: signal" && r.settings?.foreground === signal(LIGHT_RULES));
     next = withRecommendedColors(next, { name: key.slice(1, -1), dark: !light });
   }
   return next;
@@ -124,7 +132,8 @@ function activeTheme(): Theme {
 
 /** The user's own setting, not the value merged across scopes: a workspace's rules must not be copied into user settings. */
 function userTokenColors(): TokenColors {
-  return (vscode.workspace.getConfiguration("editor").inspect<TokenColors>("tokenColorCustomizations")?.globalValue ?? {}) as TokenColors;
+  const written: unknown = vscode.workspace.getConfiguration("editor").inspect("tokenColorCustomizations")?.globalValue;
+  return isObject(written) ? written : {};
 }
 
 async function write(next: TokenColors): Promise<void> {

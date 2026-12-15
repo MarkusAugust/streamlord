@@ -43,15 +43,6 @@ class AnnotationEndTest {
     }
 
     @Test
-    fun `a long literal in an annotation's arguments, a query, is read to its end`() {
-        val query = "SELECT a FROM b WHERE (c = d)\n".repeat(200)
-        val src = "@Query(\"\"\"$query\"\"\")\nfun f() = 1\n"
-        assertEquals(true, fileFacts(src).inAnnotation(src.indexOf("\"\"\"")))
-        val header = "@file:Suppress(\"\"\"$query\"\"\")\n\nfun g() = 1\n"
-        assertEquals(header.indexOf("\n\nfun"), importEdits(header, "a.b", "C").single().start)
-    }
-
-    @Test
     fun `an @file target being typed ends past its colon, and one with its name on the next line is read to its end`() {
         for (next in listOf("private fun f() = 1", "typealias X = Int", "data class D(val a: Int)", "fun g() = 1")) {
             val src = "@file:\n\n$next\n"
@@ -72,42 +63,9 @@ class AnnotationEndTest {
     }
 
     @Test
-    fun `a file annotation is read past a comment after its target, blanks around a dot, and a modifier's name on its line`() {
-        for (header in listOf("@file:/* c */JvmName(\"X\")", "@file:data . Foo(\"x\")", "@file:data(\"x\")", "@file:private")) {
-            val src = "$header\n\nfun f(s: String) = \"<p>\$s</p>\"\n"
-            val imports =
-                Analyzer()
-                    .analyzeKotlin(src)
-                    .flatMap { it.fixes }
-                    .flatMap { it.edits }
-                    .filter { "import" in it.text }
-            assertEquals(listOf(header.length), imports.map { it.start }.distinct(), header)
-        }
-    }
-
-    @Test
-    fun `an @file target being typed above a comment and a modifier leaves the modifier's declaration whole`() {
-        for (header in listOf(
-            "@file:\n// c\nprivate",
-            "@file:/* c */\nprivate",
-            "@file:/* c\n */private",
-            "@file:/** c\n */ private",
-            "@file:/* a\n/* b */ c */private",
-            "@file:/* (\n */internal",
-        )) {
-            val src = "$header fun f(s: String) = \"<p>\$s</p>\"\n"
-            val fix = Analyzer().analyzeKotlin(src).flatMap { it.fixes }.first { it.title.startsWith("Mark the values") }
-            val applied = fix.apply(src)
-            val word = header.substringAfterLast('/').trim()
-            assertTrue("$word fun f(" in applied && applied.indexOf("import") < applied.indexOf(word), applied)
-        }
-    }
-
-    @Test
     fun `a use-site target may have blanks before its colon, and a qualified name before a colon is no annotation`() {
-        val core = "import io.github.markusaugust.streamlord.core.domain.*\n"
-        val src = core + "class C(@field : Transient val h: Html) {\n    fun f() = \"<p>\$h</p>\"\n}\n"
-        assertEquals(emptyList(), Analyzer().analyzeKotlin(src))
+        val src = "class C(@field : Transient val h: Html)\n"
+        assertEquals(listOf("Html"), fileFacts(src).names["h"].orEmpty().map { it.type })
         val qualified = "fun f(@a.b : Int) = 1\n"
         val at = qualified.indexOf('@')
         assertEquals(at, fileFacts(qualified).let { annotationEnd(qualified, it.code, it.types, at) })

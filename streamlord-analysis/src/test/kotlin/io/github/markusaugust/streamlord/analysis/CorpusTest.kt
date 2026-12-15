@@ -54,24 +54,6 @@ class CorpusTest {
         assertEquals(emptyList(), thrown.take(5))
     }
 
-    @Test
-    fun `a message that sends the author to interpolate offers the rewrite or says why it does not`() {
-        val failures = ArrayList<String>()
-        for (file in files) {
-            val corpus = JsonParser.parseObject(fixtureText("editors/vscode/test/fixtures/corpus/$file"))
-            if (corpus.string("kind") != "kotlin") continue
-            for (case in corpus.array("cases")!!.objects()) {
-                for (issue in run("kotlin", case)) {
-                    val advises = "with + in interpolate { }" in issue.message && issue.code != IssueCode.TRUSTED_OUTSIDE_TEXT
-                    val offered = issue.fixes.any { it.title.startsWith("Mark the values with + in interpolate { }") }
-                    val why = "No quick fix: " in issue.message
-                    if (advises && !offered && !why) failures += "$file: ${case.string("name")}: ${issue.message}"
-                }
-            }
-        }
-        assertEquals(emptyList(), failures, failures.joinToString("\n"))
-    }
-
     /** What the analysis reads in place of a Kotlin template is its own, and no message shows it. */
     @Test
     fun `no message of the corpus shows the text read in place of a Kotlin template`() {
@@ -171,10 +153,6 @@ internal fun corpusIssues(
             analyzer.validateExpression(source)
         }
 
-        "markup" -> {
-            analyzer.validateMarkup(source, MarkupOptions(case.boolean("requireIds") ?: false, prefix, true))
-        }
-
         "html" -> {
             analyzer.analyzeHtml(read(SourceLanguage.HTML))
         }
@@ -189,7 +167,7 @@ internal fun corpusIssues(
             unknown(analyzer.signalReferences(read(SourceLanguage.HTML)), defined)
         }
 
-        // The same of a Kotlin source: the signals its DSL calls and HTML strings read that it does not declare.
+        // The same of a Kotlin source: the signals its DSL calls read that it does not declare.
         "kotlin-references" -> {
             val defined = collectSignalDefinitions(Source(source, SourceLanguage.KOTLIN))
             unknown(analyzer.signalReferences(read(SourceLanguage.KOTLIN)), defined)

@@ -9,22 +9,34 @@ description: "Add the adapter for your framework to your build and the Datastar 
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 dependencies {
-    implementation("io.github.markusaugust.streamlord:streamlord-ktor:0.25.0")
-    implementation("io.github.markusaugust.streamlord:streamlord-html:0.25.0")
+    implementation(platform("io.github.markusaugust.streamlord:streamlord-bom:0.26.0"))
+    implementation("io.github.markusaugust.streamlord:streamlord-ktor")
+    implementation("io.github.markusaugust.streamlord:streamlord-html")
 }
 ```
 
 ```xml tab="Maven" group=install
-<dependency>
-  <groupId>io.github.markusaugust.streamlord</groupId>
-  <artifactId>streamlord-ktor</artifactId>
-  <version>0.25.0</version>
-</dependency>
-<dependency>
-  <groupId>io.github.markusaugust.streamlord</groupId>
-  <artifactId>streamlord-html</artifactId>
-  <version>0.25.0</version>
-</dependency>
+<dependencyManagement>
+  <dependencies>
+    <dependency>
+      <groupId>io.github.markusaugust.streamlord</groupId>
+      <artifactId>streamlord-bom</artifactId>
+      <version>0.26.0</version>
+      <type>pom</type>
+      <scope>import</scope>
+    </dependency>
+  </dependencies>
+</dependencyManagement>
+<dependencies>
+  <dependency>
+    <groupId>io.github.markusaugust.streamlord</groupId>
+    <artifactId>streamlord-ktor</artifactId>
+  </dependency>
+  <dependency>
+    <groupId>io.github.markusaugust.streamlord</groupId>
+    <artifactId>streamlord-html</artifactId>
+  </dependency>
+</dependencies>
 ```
 
 Ktor itself is not included: your build has `ktor-server-core` and an engine, such as
@@ -34,28 +46,45 @@ Ktor itself is not included: your build has `ktor-server-core` and an engine, su
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 dependencies {
-    implementation("io.github.markusaugust.streamlord:streamlord-spring:0.25.0")
-    implementation("io.github.markusaugust.streamlord:streamlord-html:0.25.0")
+    implementation(platform("io.github.markusaugust.streamlord:streamlord-bom:0.26.0"))
+    implementation("io.github.markusaugust.streamlord:streamlord-spring")
+    implementation("io.github.markusaugust.streamlord:streamlord-html")
 }
 ```
 
 ```xml tab="Maven" group=install
-<dependency>
-  <groupId>io.github.markusaugust.streamlord</groupId>
-  <artifactId>streamlord-spring</artifactId>
-  <version>0.25.0</version>
-</dependency>
-<dependency>
-  <groupId>io.github.markusaugust.streamlord</groupId>
-  <artifactId>streamlord-html</artifactId>
-  <version>0.25.0</version>
-</dependency>
+<dependencyManagement>
+  <dependencies>
+    <dependency>
+      <groupId>io.github.markusaugust.streamlord</groupId>
+      <artifactId>streamlord-bom</artifactId>
+      <version>0.26.0</version>
+      <type>pom</type>
+      <scope>import</scope>
+    </dependency>
+  </dependencies>
+</dependencyManagement>
+<dependencies>
+  <dependency>
+    <groupId>io.github.markusaugust.streamlord</groupId>
+    <artifactId>streamlord-spring</artifactId>
+  </dependency>
+  <dependency>
+    <groupId>io.github.markusaugust.streamlord</groupId>
+    <artifactId>streamlord-html</artifactId>
+  </dependency>
+</dependencies>
 ```
 
 This works for WebMVC and for WebFlux.
 
 ### What each line is
 
+- **`streamlord-bom`** holds every Streamlord module at one release, so each runs on the core it
+  was built with. The modules after it take no version: one written on a module wins over the BOM
+  on Maven and under Spring Boot's dependency-management plugin. On Maven, put the lines into your
+  POM's own `<dependencyManagement>` and `<dependencies>`. The plugin of step 3 keeps its version,
+  on Gradle and Maven alike, since a BOM does not reach plugins.
 - **`streamlord-ktor` or `streamlord-spring`** is the adapter; you need exactly one.
 - **`streamlord-html`** lets you write HTML in Kotlin with the kotlinx.html DSL. Leave it out for
   strings or templates.
@@ -81,7 +110,7 @@ Datastar expression or an unescaped value as you type. See [Install the plugin](
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 plugins {
-    id("io.github.markusaugust.streamlord") version "0.25.0"
+    id("io.github.markusaugust.streamlord") version "0.26.0"
 }
 ```
 
@@ -89,7 +118,7 @@ plugins {
 <plugin>
   <groupId>io.github.markusaugust.streamlord</groupId>
   <artifactId>streamlord-check</artifactId>
-  <version>0.25.0</version>
+  <version>0.26.0</version>
   <executions>
     <execution>
       <goals><goal>check</goal></goals>
@@ -123,6 +152,9 @@ bought a licence for.
 vulnerabilities. Move to Ktor 3.6. On Netty or Tomcat you may instead raise Netty to 4.1.141.Final
 or Tomcat to the newest 10.1; Jetty 11 has no fixed release.
 
-**Versions.** Kotlin 2.2 or newer, JDK 17 or newer, Ktor 3.0 or newer, Spring Boot 4. Spring Boot 3
-is not supported. Under `io.spring.dependency-management`, Boot's Jackson wins; raise it with
-`jackson-bom.version` (`jackson-2-bom.version` for Jackson 2), not a Jackson `platform(...)`.
+**Versions.** Kotlin 2.3 or newer, JDK 17 or newer, Ktor 3.0 or newer, Spring Boot 4.1 or newer.
+Spring Boot 4.0 manages Kotlin 2.2; raise it to 2.3.21 with `kotlin.version` under Boot's parent
+POM. Without the parent, import `kotlin-bom` 2.3.21 before Boot's BOM and set `kotlin-maven-plugin`
+to 2.3.21; on Gradle, set the Kotlin plugin's version. Spring Boot 3 is not supported. Under
+`io.spring.dependency-management`, Boot's Jackson wins; raise it with `jackson-bom.version`
+(`jackson-2-bom.version` for Jackson 2), not a Jackson `platform(...)`.

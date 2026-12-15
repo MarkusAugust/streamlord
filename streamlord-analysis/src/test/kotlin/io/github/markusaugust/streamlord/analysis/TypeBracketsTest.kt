@@ -5,8 +5,6 @@ import kotlin.test.assertEquals
 
 /** A type's brackets, read once for the file and by every reader of it, as Kotlin's grammar has them. */
 class TypeBracketsTest {
-    private val core = "import io.github.markusaugust.streamlord.core.domain.*\n"
-
     /** Each pair of a type's brackets in [src], by the text from `<` to `>`. */
     private fun pairs(src: String): List<String> {
         val types = fileFacts(src).types
@@ -49,29 +47,18 @@ class TypeBracketsTest {
     @Test
     fun `an annotation in a parameter's type arguments is no part of what they hold`() {
         for (type in listOf("List<@A Html>", "List<@Suppress(\"x\") Html>", "List<out @A Html>")) {
-            assertEquals(
-                emptyList(),
-                Analyzer().analyzeKotlin(core + "fun f(items: $type) = \"<ul>\${items.joinToString(\"\")}</ul>\""),
-                type,
-            )
-            assertEquals(
-                emptyList(),
-                Analyzer().analyzeKotlin(core + "class C(val items: $type) {\n    fun f() = \"<ul>\${items.joinToString(\"\")}</ul>\"\n}"),
-                type,
-            )
-            assertEquals(
-                emptyList(),
-                Analyzer().analyzeKotlin(core + "val items: $type = l\nfun f() = \"<ul>\${items.joinToString(\"\")}</ul>\""),
-                type,
-            )
-        }
-    }
-
-    @Test
-    fun `a lambda's parameter whose type has type arguments is declared`() {
-        for (type in listOf("Map<String, Int>", "Map<String, () -> Unit>")) {
-            val src = "val g = { f: $type, s: Int -> \"<p>\$s</p>\" }"
-            assertEquals(emptyList(), Analyzer().analyzeKotlin(src).filter { it.code == IssueCode.UNESCAPED_INTERPOLATION }, type)
+            for (src in listOf("fun f(items: $type) = items", "class C(val items: $type)", "val items: $type = l")) {
+                assertEquals(
+                    listOf("Html"),
+                    fileFacts(src).names["items"].orEmpty().map {
+                        it.typeArguments
+                            ?.trim()
+                            ?.removePrefix("out ")
+                            ?.trim()
+                    },
+                    src,
+                )
+            }
         }
     }
 
@@ -100,16 +87,21 @@ class TypeBracketsTest {
 
     @Test
     fun `a function's name may stand on the line after its type parameters`() {
-        val src =
-            "fun outer(): String {\n    fun <T>\n    inner(q: String): String { return q }\n    return \"<b>a</b>\"\n}\n" +
-                "fun page() = \"<div>\${outer()}</div>\"\n"
-        assertEquals(emptyList(), Analyzer().analyzeKotlin(src))
+        val src = "fun outer(): String {\n    fun <T>\n    inner(q: String): String { return q }\n    return \"a\"\n}\n"
+        assertEquals(listOf("String"), fileFacts(src).functions["inner"].orEmpty().map { it.type })
     }
 
     @Test
     fun `a backticked receiver of a property is no name it declares`() {
-        val core = "import io.github.markusaugust.streamlord.core.domain.*\n"
-        val src = core + "class C(val s: Html) {\n    val <s> `s`.x: Int get() = 1\n    fun f() = \"<p>\$s</p>\"\n}\n"
-        assertEquals(emptyList(), Analyzer().analyzeKotlin(src))
+        val src = "class C(val s: Html) {\n    val <s> `s`.x: Int get() = 1\n}\n"
+        assertEquals(listOf("Html"), fileFacts(src).names["s"].orEmpty().map { it.type })
+    }
+
+    @Test
+    fun `a lambda's parameter whose type has type arguments is declared`() {
+        for (type in listOf("Map<String, Int>", "Map<String, () -> Unit>")) {
+            val src = "val g = { f: $type, s: Int -> s }"
+            assertEquals(listOf("Int"), fileFacts(src).names["s"].orEmpty().map { it.type }, type)
+        }
     }
 }

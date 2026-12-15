@@ -15,7 +15,13 @@ class IssueTest {
 
     @Test
     fun `an offset outside the text is held to its ends`() {
-        assertEquals("a:1:1: warning: x [unclosed]", Issue(-4, -3, "x", Severity.WARNING, IssueCode.UNCLOSED).format("a", "ab\ncd"))
-        assertEquals("a:2:3: warning: x [unclosed]", Issue(99, 100, "x", Severity.WARNING, IssueCode.UNCLOSED).format("a", "ab\ncd"))
+        assertEquals(
+            "a:1:1: warning: x [expression-syntax]",
+            Issue(-4, -3, "x", Severity.WARNING, IssueCode.EXPRESSION_SYNTAX).format("a", "ab\ncd"),
+        )
+        assertEquals(
+            "a:2:3: warning: x [expression-syntax]",
+            Issue(99, 100, "x", Severity.WARNING, IssueCode.EXPRESSION_SYNTAX).format("a", "ab\ncd"),
+        )
     }
 }

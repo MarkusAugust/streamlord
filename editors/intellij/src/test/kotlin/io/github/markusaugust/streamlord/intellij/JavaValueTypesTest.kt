@@ -13,16 +13,17 @@ class JavaValueTypesTest : StreamlordTestCase() {
     fun `test Java's collections, a Java value, a star and a type parameter are written as the analysis reads them`() {
         myFixture.addFileToProject(
             "types/Java.java",
-            "package types;\nimport io.github.markusaugust.streamlord.core.domain.Trusted;\n" +
-                "public interface Java { String name(); java.util.List<Trusted> rows(); }",
+            "package types;\n" +
+                "public interface Java { String name(); java.util.List<java.math.BigInteger> rows(); }",
         )
         val file =
             myFixture.configureByText(
                 "Page.kt",
-                "import io.github.markusaugust.streamlord.core.domain.Html\n" +
-                    "fun <T> f(list: java.util.ArrayList<Html>, set: HashSet<Html>, deque: ArrayDeque<Html>, any: List<*>, " +
-                    "t: T, ts: List<T>, j: types.Java) =\n" +
-                    "    \"<p>\$list \$set \$deque \$any \$t \$ts \${j.name()} \${j.rows()} \${System.getProperty(\"a\")}</p>\"",
+                "import java.math.BigDecimal\nimport io.github.markusaugust.streamlord.html.dataOnClick\nimport kotlinx.html.*\n" +
+                    "fun <T> FlowContent.f(list: java.util.ArrayList<BigDecimal>, set: HashSet<BigDecimal>, " +
+                    "deque: ArrayDeque<BigDecimal>, " +
+                    "any: List<*>, t: T, ts: List<T>, j: types.Java) = p {\n" +
+                    "    dataOnClick(\"go('\$list \$set \$deque \$any \$t \$ts \${j.name()} \${j.rows()} \${System.getProperty(\"a\")}')\")\n}",
             ) as KtFile
         val answers =
             ApplicationManager
@@ -37,8 +38,8 @@ class JavaValueTypesTest : StreamlordTestCase() {
                                 .associate { (range, answer) -> file.text.substring(range.first, range.second) to answer.type }
                         }.executeSynchronously()
                 }.get()
-        val html = "io.github.markusaugust.streamlord.core.domain.Html"
-        val trusted = "io.github.markusaugust.streamlord.core.domain.Trusted"
+        val html = "java.math.BigDecimal"
+        val trusted = "java.math.BigInteger"
         val wanted =
             mapOf(
                 "\$list" to "java.util.ArrayList<$html>",
@@ -61,9 +62,10 @@ class JavaValueTypesTest : StreamlordTestCase() {
         )
         myFixture.configureByText(
             "Titles.kt",
-            "import io.github.markusaugust.streamlord.html.signal\n" +
+            "import io.github.markusaugust.streamlord.html.signal\nimport io.github.markusaugust.streamlord.html.get\n" +
+                "import io.github.markusaugust.streamlord.html.dataText\nimport kotlinx.html.*\n" +
                 "class Titles : java.util.HashMap<String, String>() {\n" +
-                "    fun page() = \"<b data-text=\\\"\${signal(\"a\")}\\\">\${get(\"title\")}</b>\"\n}",
+                "    fun FlowContent.page() = b { dataText(\"\${signal(\"a\")} + '\${get(\"title\")}'\") }\n}",
         )
         assertEquals(
             listOf("\${get(\"title\")}"),

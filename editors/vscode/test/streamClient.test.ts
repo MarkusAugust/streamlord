@@ -51,7 +51,7 @@ before(async () => {
       else if (req.url?.startsWith("/cut")) res.end(Buffer.concat([Buffer.from("data: x\n\n: bye"), Buffer.from([0xe2])]));
       // Two byte order marks: the parser drops one before the field, the client's decoder too.
       else if (req.url?.startsWith("/two-marks")) res.end(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf, 0xef, 0xbb, 0xbf]), Buffer.from("event: datastar-patch-signals\ndata: signals {}\n\n")]));
-      else if (req.url?.startsWith("/comment-id")) res.end(": c\nid: 7\n\n");
+      else if (req.url?.startsWith("/comment-id")) res.end(": c\nid: 7\n\nid: \n\nevent: datastar-patch-signals\ndata: signals {}\n\nid: 8\n\n");
       else res.end('event: datastar-patch-signals\ndata: signals {"ok":true}\n\n');
     });
   });
@@ -123,9 +123,9 @@ describe("stream client", () => {
   });
 
   it("hands over a last comment cut inside a character", async () => {
-    const comments: string[] = [];
-    await openStream({ url: `${base}/cut`, method: "GET", signals: "", headers: {} }, { onComment: (c) => comments.push(c) }, new AbortController().signal);
-    assert.deepEqual(comments, ["bye\uFFFD"]);
+    const lines: string[] = [];
+    await openStream({ url: `${base}/cut`, method: "GET", signals: "", headers: {} }, { onQuiet: (c) => lines.push(c) }, new AbortController().signal);
+    assert.deepEqual(lines, [": bye\uFFFD"]);
   });
 
   it("leaves a second byte order mark in the field's name, as the client does", async () => {
@@ -134,21 +134,23 @@ describe("stream client", () => {
     assert.deepEqual(events, ["message"]);
   });
 
-  it("shows comments with an id as a frame, not a keep-alive", async () => {
+  // sendLatest sends its fingerprint in a message of its own, and an empty id before a render of
+  // several events: lines, so the frames count events.
+  it("shows an id that comes alone as a line, not as a frame", async () => {
     const frames: string[] = [];
-    const comments: string[] = [];
+    const lines: string[] = [];
     await openStream(
       { url: `${base}/comment-id`, method: "GET", signals: "", headers: {} },
-      { onFrame: (f) => frames.push(f.id ?? ""), onComment: (c) => comments.push(c) },
+      { onFrame: (f) => frames.push(f.event), onQuiet: (c) => lines.push(c) },
       new AbortController().signal,
     );
-    assert.deepEqual([frames, comments], [["7"], []]);
+    assert.deepEqual([frames, lines], [["datastar-patch-signals"], [": c\nid: 7", "id:", "id: 8"]]);
   });
 
   it("shows the comments that end a stream after its last message", async () => {
-    const comments: string[] = [];
-    await openStream({ url: `${base}/trailing`, method: "GET", signals: "", headers: {} }, { onComment: (c) => comments.push(c) }, new AbortController().signal);
-    assert.deepEqual(comments, ["bye"]);
+    const lines: string[] = [];
+    await openStream({ url: `${base}/trailing`, method: "GET", signals: "", headers: {} }, { onQuiet: (c) => lines.push(c) }, new AbortController().signal);
+    assert.deepEqual(lines, [": bye"]);
   });
 
   it("sends what the curl line shows", async () => {

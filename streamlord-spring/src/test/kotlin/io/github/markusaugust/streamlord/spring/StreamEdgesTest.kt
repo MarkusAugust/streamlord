@@ -7,6 +7,7 @@ import io.github.markusaugust.streamlord.wire.LOOPBACK
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
@@ -31,6 +32,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 /** How a stream starts, fails and flushes on a real Tomcat, behind the filters a Boot app has. */
 class StreamEdgesTest {
@@ -39,6 +41,7 @@ class StreamEdgesTest {
         var gate = CompletableFuture<Unit>()
         var resume = CompletableDeferred<Unit>()
         var suspended = CompletableFuture<Unit>()
+        var entered = CompletableFuture<Unit>()
     }
 
     @RestController
@@ -64,6 +67,17 @@ class StreamEdgesTest {
             response.datastarStream(streamlord) {
                 patchSignals("n" to 1)
                 throw SignalsTooLargeException(2, 1)
+            }
+
+        // Only a failed write ends it, as a live view's stream waits for what happens next.
+        @GetMapping("/live")
+        fun live(
+            request: HttpServletRequest,
+            response: HttpServletResponse,
+        ): StreamingResponseBody =
+            response.datastarStream(Streamlord(heartbeat = 100.milliseconds), request, timeout = Duration.INFINITE) {
+                entered.complete(Unit)
+                awaitCancellation()
             }
 
         @GetMapping("/gated")
@@ -121,6 +135,7 @@ class StreamEdgesTest {
         gate = CompletableFuture()
         resume = CompletableDeferred()
         suspended = CompletableFuture()
+        entered = CompletableFuture()
         tomcat = RealTomcat(Mvc::class.java)
     }
 
@@ -170,6 +185,24 @@ class StreamEdgesTest {
 
         assertTrue("datastar-patch-signals" in response, response)
         assertFalse(response.endsWith("0\r\n\r\n"), response)
+    }
+
+    // Spring answers a HEAD with the GET handler, and Tomcat drops what the answer to one writes, so
+    // no heartbeat would fail and end a block whose reader has left: it would hold its thread for good.
+    @Test
+    fun `a HEAD gets the stream's headers and runs no block`() {
+        val head =
+            Socket(LOOPBACK, tomcat.port).use { socket ->
+                socket.soTimeout = 30_000
+                socket.getOutputStream().write("HEAD /live HTTP/1.1\r\nHost: x\r\n\r\n".toByteArray())
+                val seen = StringBuilder()
+                while (!seen.endsWith("\r\n\r\n")) seen.append(socket.getInputStream().read().toChar())
+                seen.toString()
+            }
+
+        assertTrue(head.startsWith("HTTP/1.1 200"), head)
+        assertTrue("content-type: text/event-stream" in head.lowercase(), head)
+        assertFalse(entered.isDone, "the block ran for a HEAD")
     }
 
     @Test

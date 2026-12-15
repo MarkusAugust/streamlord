@@ -35,7 +35,6 @@ import io.github.markusaugust.streamlord.analysis.Fix as AnalysedFix
 import io.github.markusaugust.streamlord.analysis.Issue as AnalysedIssue
 import io.github.markusaugust.streamlord.analysis.SignalDeclaration as AnalysedDeclaration
 import io.github.markusaugust.streamlord.analysis.SignalSite as AnalysedSite
-import io.github.markusaugust.streamlord.analysis.rewriteAt as analysedRewriteAt
 
 /*
  * The driving port of the analysis for an editor written in TypeScript: what the VS Code
@@ -139,6 +138,12 @@ private fun source(
         engine = engine,
     )
 
+/** The engine of a file: the one its document's [languageId] names, as the template extensions name their languages, or else its [path]'s. */
+private fun engineOf(
+    languageId: String?,
+    path: String?,
+): TemplateEngine? = engineOf(languageId) ?: path?.let(ProjectFiles::engineOf)
+
 /** The engine of a document VS Code gives [languageId], as the template extensions name their languages. */
 private fun engineOf(languageId: String?): TemplateEngine? =
     when (languageId) {
@@ -146,6 +151,9 @@ private fun engineOf(languageId: String?): TemplateEngine? =
         "freemarker", "ftl" -> TemplateEngine.FREEMARKER
         "velocity" -> TemplateEngine.VELOCITY
         "razor", "aspnetcorerazor" -> TemplateEngine.RAZOR
+        "blade" -> TemplateEngine.BLADE
+        "gotemplate" -> TemplateEngine.GO
+        "erb", "ejs" -> TemplateEngine.ERB
         else -> null
     }
 
@@ -187,7 +195,7 @@ fun diagnose(
     path: String? = null,
     withoutStreamlord: Boolean = false,
 ): Array<Issue> {
-    val file = source(src, kotlin, prefix, constants, engineOf(languageId) ?: path?.let(ProjectFiles::engineOf), withoutStreamlord)
+    val file = source(src, kotlin, prefix, constants, engineOf(languageId, path), withoutStreamlord)
     val found = if (kotlin) sites(file).flatMap { it.issues } else analyzer.analyzeHtml(file)
     val workspace =
         object : ProjectSignals {
@@ -253,21 +261,6 @@ private fun sites(file: Source): List<SiteIssues> {
     lastSites?.takeIf { it.first == file }?.let { return it.second }
     return analyzer.analyzeKotlinSites(file).also { lastSites = file to it }
 }
-
-/**
- * The rewrite of an HTML string of the Kotlin file [src] to a call of `interpolate`, to offer as a
- * context action for the caret or selection from [start] to [end]: null where that lies in no one
- * string that can take it, and where an issue it touches offers the rewrite already.
- */
-@JsExport
-fun rewriteAt(
-    src: String,
-    start: Int,
-    end: Int,
-    prefix: String,
-    constants: Array<String>,
-    withoutStreamlord: Boolean = false,
-): Fix? = analysedRewriteAt(sites(source(src, true, prefix, constants, withoutStreamlord = withoutStreamlord)), start, end)?.let(::plain)
 
 // ---- The workspace's signals -------------------------------------------------------------------
 
@@ -425,12 +418,17 @@ class WorkspaceIndex(
     private var constants: Pair<Set<String>, Array<String>>? = null
     private val drift = HashMap<String, Pair<SignalFacts, DriftFacts>>()
 
-    /** Reads [text] as the file [key] in [language], as [languageOfFile] names it; without [facts], what it says of the server's reads waits for [readFacts]. */
+    /**
+     * Reads [text] as the file [key] in [language], as [languageOfFile] names it; without [facts], what it says of the server's
+     * reads waits for [readFacts]. The engine that writes into it is the one an open document's [languageId] names, as its
+     * checks have it, or else the one its name names.
+     */
     fun put(
         key: String,
         text: String,
         language: String,
         facts: Boolean,
+        languageId: String?,
     ): Boolean =
         index.put(
             key,
@@ -441,6 +439,7 @@ class WorkspaceIndex(
                 else -> SourceLanguage.HTML
             },
             facts,
+            engineOf(languageId, key),
         )
 
     fun readFacts(
@@ -551,8 +550,9 @@ fun signalPlaces(
     kotlin: Boolean,
     prefix: String,
     path: String? = null,
+    languageId: String? = null,
 ): SignalPlaces {
-    val file = source(src, kotlin, prefix, engine = path?.let(ProjectFiles::engineOf))
+    val file = source(src, kotlin, prefix, engine = engineOf(languageId, path))
     return plain(
         "declarations" to signalDeclarations(file).map(::plain).toTypedArray(),
         "reads" to
@@ -670,10 +670,12 @@ fun complete(
     ids: Array<String>,
     classes: Array<String>,
     attributeNames: Boolean,
+    languageId: String? = null,
+    path: String? = null,
 ): Array<CompletionItem> {
     val workspace = Workspace(signals.asList(), ids.asList(), classes.asList(), called = "workspace")
     return analyzer
-        .complete(source(src, kotlin, prefix), offset, workspace, attributeNames)
+        .complete(source(src, kotlin, prefix, engine = engineOf(languageId, path)), offset, workspace, attributeNames)
         .items
         .map(::plain)
         .toTypedArray()
@@ -706,8 +708,10 @@ fun hover(
     offset: Int,
     kotlin: Boolean,
     prefix: String,
+    languageId: String? = null,
+    path: String? = null,
 ): HoverText? {
-    val found = analyzer.hover(source(src, kotlin, prefix), offset) ?: return null
+    val found = analyzer.hover(source(src, kotlin, prefix, engine = engineOf(languageId, path)), offset) ?: return null
     return plain("start" to found.start, "end" to found.end, "markdown" to found.markdown)
 }
 
@@ -718,8 +722,10 @@ fun signatureHelp(
     offset: Int,
     kotlin: Boolean,
     prefix: String,
+    languageId: String? = null,
+    path: String? = null,
 ): Signature? {
-    val help = analyzer.signatureHelp(source(src, kotlin, prefix), offset) ?: return null
+    val help = analyzer.signatureHelp(source(src, kotlin, prefix, engine = engineOf(languageId, path)), offset) ?: return null
     val parameters = help.parameters.map { arrayOf(it.first, it.last + 1) }.toTypedArray()
     return plain(
         "label" to help.label,

@@ -3,100 +3,15 @@ package io.github.markusaugust.streamlord.analysis
 import io.github.markusaugust.streamlord.core.client.regex
 
 /*
- * What the text shows a Kotlin value written into HTML to be: the author's own, a String, a number,
- * markup or Trusted, by its literal, its call, its shape or its declaration.
+ * What the text shows a Kotlin value written into a Datastar expression or a script to be: the author's own, a String or
+ * a number, by its literal, its call, its shape or its declaration.
  */
-
-// The callee is Trusted or an alias of it, which the caller has read.
-private val TRUSTED_LITERAL =
-    regex(
-        "(`?)[\\p{L}_][\\p{L}\\p{Nd}_]*\\1\\s*\\(\\s*(?:html\\s*=\\s*)?(?:\"((?:[^\"\\\\$\\n]|\\\\.)*)\"|\"\"\"((?:[^\"$]|\"(?!\"\"))*)\"\"\")\\s*\\)",
-    )
-private val MARKUP_CALL_START = regex("""^(?:interpolate|Trusted)\s*\(""")
-
-// `List<out Html>` reads its elements as `List<Html>` does.
-private val OUT_VARIANCE = regex("""^\s*out\s+""")
-
-private val KOTLIN_ESCAPE = regex("""\\(u[0-9A-Fa-f]{4}|.)""")
-
-/**
- * The text of `Trusted("...")` at [at], or of `Trusted("""...""")` or `Trusted(html = ...)`, with
- * a literal that holds no template, as the Kotlin compiler reads it; null for anything else.
- */
-internal fun literalTrusted(
-    src: String,
-    at: Int,
-    whole: Boolean = false,
-): String? {
-    if (at < 0) return null
-    val m = TRUSTED_LITERAL.matchAt(src, at) ?: return null
-    if (whole && m.range.last + 1 != src.length) return null
-    // A raw string has no escapes.
-    m.groups[3]?.let { return it.value }
-    return KOTLIN_ESCAPE.replace(m.groupValues[2]) {
-        val e = it.groupValues[1]
-        when {
-            e.length == 5 -> {
-                e
-                    .substring(1)
-                    .toInt(16)
-                    .toChar()
-                    .toString()
-            }
-
-            e == "t" -> {
-                "\t"
-            }
-
-            e == "b" -> {
-                "\b"
-            }
-
-            e == "n" -> {
-                "\n"
-            }
-
-            e == "r" -> {
-                "\r"
-            }
-
-            else -> {
-                e
-            }
-        }
-    }
-}
-
-/**
- * The text a Trusted value writes, when the source shows it: `Trusted("...")` with a literal that
- * holds no template, or a `val` set to one. Null for any other value, `Trusted(name)` among them,
- * since the value of a `const val` is not followed.
- */
-internal fun trustedLiteral(
-    src: String,
-    value: String,
-    at: Int,
-): String? {
-    val t = value.trim()
-    if (KOTLIN_NAME.matchEntire(t) != null) return declarationOf(src, t, at)?.takeIf { setToCore(src, it) }?.trustedText
-    return literalTrusted(asCoreCall(src, t, "Trusted") ?: return null, 0, whole = true)
-}
-
-/** Whether [name] at [at] is declared a `Trusted`, or set to `Trusted(...)` and nothing more: what interpolate lets in anywhere. */
-internal fun trustedName(
-    src: String,
-    name: String,
-    at: Int,
-): Boolean {
-    val d = declarationOf(src, name, at) ?: return false
-    return d.type?.let { typeFact(src, it) } == ValueFact.TRUSTED || (d.trusted && setToCore(src, d))
-}
 
 /**
  * Whether a value may be null as far as the text shows: whether a value it may result in, one left
  * of `?:` aside, is `null` itself, a name declared with a `?` type, or one its chain shows to be null
  * ([chainShowsNull]) or a safe call in its code may make null ([safeCallGivesOn]), its comments aside. A
- * template writes null as `null`, and `interpolate` writes nothing.
+ * template writes null as `null`.
  */
 internal fun mayBeNull(
     src: String,
@@ -335,28 +250,9 @@ private val VALUE_HELPERS: Set<String> =
 internal class Editor(
     val fact: (part: String) -> ValueFact?,
     val answer: (part: String) -> ValueAnswer?,
-    /** The same editor for what is written elsewhere in the file, a `val`'s value or a function's result. */
-    val elsewhere: (from: Int, to: Int) -> Editor,
     /** Whether a host with types answers: what the text alone reads must then never stand in for it. */
     val typed: Boolean = false,
-) {
-    /**
-     * The same editor, of which no more is taken than the language a value is marked with, and that of an Html or a Trusted
-     * not either, which is no text: the rest is read from the text.
-     */
-    fun marksOnly(): Editor =
-        Editor(
-            { null },
-            { part ->
-                answer(part)?.let {
-                    val language = if (it.fact().isMarkup()) null else it.language
-                    it.copy(constant = false, declaration = null, declaredAt = null, language = language)
-                }
-            },
-            { from, to -> elsewhere(from, to).marksOnly() },
-            typed,
-        )
-}
+)
 
 private val HTML_DSL_PACKAGE = regex("""(?:^|\n)[ \t]*package[ \t]+io\.github\.markusaugust\.streamlord\.html(?![\p{L}\p{Nd}_.])""")
 
@@ -512,8 +408,6 @@ private fun EnumEntry.argument(
  * a constant, the author's own; a string template, as weak as its weakest placeholder; a call to one of
  * Streamlord's expression helpers, the author's code when its arguments are the author's own and
  * a String otherwise; or what the name's declaration says. Null where it shows nothing.
- * Not `argKind` in KotlinValuesInHtml.kt, which asks the type interpolate's `admits` sees: this
- * asks whose text a value is, so the two read literals apart and stay two.
  */
 internal fun valueKind(
     src: String,
@@ -579,13 +473,13 @@ internal fun valueKind(
     if (alone) memberKind(src, t, at, sdk)?.let { return it }
     if (KOTLIN_NAME.matchEntire(t) == null) return null
     if (constantAt(src, t, at, constants)) return ValueFact.CONSTANT
-    return declaredKind(src, t, at, nonNull, sdk.core)
+    return declaredKind(src, t, at, nonNull)
 }
 
 /**
  * Whether [name] is a `val` of the file that is always the author's own words, `if (late) "row late" else "row"`, or words and what
- * writes itself, `"row-${row.id}"` of a number the file shows: no literal of it holds markup, a quote or a per cent sign, which the
- * placeholder form reads, and each template writes itself as [valueKind] reads a template. Where the [editor] typed it, it is the
+ * writes itself, `"row-${row.id}"` of a number the file shows: no literal of it holds a double quote, and each template writes
+ * itself as [valueKind] reads a template. Where the [editor] typed it, it is the
  * one the editor finds declared there.
  */
 private fun oneOfOwnWords(
@@ -627,12 +521,12 @@ private fun oneOfOwnWords(
     }
 }
 
-/** Whether no text of [literal], nor of a literal or a character written in one of its templates, is markup, a quote or a per cent sign. */
+/** Whether no text of [literal], nor of a literal or a character written in one of its templates, holds a double quote. */
 private fun ownText(literal: KotlinString): Boolean =
     (listOf(literal) + literal.nested).all { s -> s.text.replace(PLACEHOLDER, "").none { it in OWN_TEXT_REFUSED } } &&
         literal.interpolations.none { CHAR_LITERAL.matchEntire(it.text.trim()) != null && it.text.any { c -> c in OWN_TEXT_REFUSED } }
 
-private const val OWN_TEXT_REFUSED = "<&\"%"
+private const val OWN_TEXT_REFUSED = "\""
 
 /** A name and what stands between it and the value it is set to. */
 private val SET_TO = regex("""[^\s=:]+\s*(?::[^=]*)?=\s*""")
@@ -714,17 +608,7 @@ internal fun wholeOperand(e: String): Boolean {
     return true
 }
 
-// Lines as `USES_HTML_DSL` reads them: they start after `\n` alone and are indented with spaces and tabs.
-private val USES_ELEMENTS =
-    regex(
-        """(?:^|(?<=\n))[ \t]*(?:import[ \t]+io\.github\.markusaugust\.streamlord\.html\.(?:elements|\*)[ \t\r]*(?=\n|(?![\s\S]))|""" +
-            """package[ \t]+io\.github\.markusaugust\.streamlord\.html(?![\p{L}\p{Nd}_]))""",
-    )
-internal val TEXT_OF_VALUE = regex("""^([\s\S]*?)\s*\.\s*(?:text|html)$""")
-private val CREATE_HTML = regex("""^createHTML\s*\(""")
 private val RETURN_TO_LABEL = regex("""\breturn@""")
-private val NEW_BUILDER = regex("""\s*StringBuilder\s*\(\s*\)\s*""")
-private val WRITES_HTML = regex("""^\s*appendHTML\s*\(""")
 private val NAME_AT_END = regex("""([\p{L}_][\p{L}\p{Nd}_]*)\s*$""")
 private val SAFE_CALL_DOT = regex("""\??\.$""")
 private val LAMBDA_HEAD =
@@ -734,19 +618,6 @@ private val LAMBDA_HEAD =
 private val ENDS_IN_OPERATOR = regex("""[-+*/%=<>&|?:.,(]$""")
 private val STARTS_WITH_OPERATOR = regex("""^(?:[*/%&|?:.]|else\b(?!\s*->))""")
 internal val PROPERTY_CHAIN = regex("""^[\p{L}_][\p{L}\p{Nd}_]*(?:\s*\??\.\s*[\p{L}_][\p{L}\p{Nd}_]*)*(?:!!)?$""")
-private val MARKUP_CHARS = regex("""[<&]""")
-
-/** Whether [t] is one string literal of HTML, or one with a trim call after it. */
-private fun htmlLiteral(t: String): Boolean {
-    val quote = QUOTE_OPENING.find(t) ?: return false
-    val at = quote.value.length - 1
-    val end = literalEnd(t, at)
-    if (end < at + 2 || t[end - 1] != '"') return false
-    val rest = t.substring(end)
-    if (rest.isNotBlank() && TRIM_CALL.matchEntire(rest.trim()) == null) return false
-    val content = t.substring(minOf(end, at + (if (t.startsWith("\"\"\"", at)) 3 else 1)), end)
-    return opensWithTag(content, trimMargin = "trimMargin" in rest)
-}
 
 /** The call that ends [t], `receiver.name(args) { lambda }`. */
 internal class Call(
@@ -884,283 +755,10 @@ private fun branchHead(line: String): Boolean {
 /** What a lambda gives: its last expression. */
 internal fun lambdaResult(body: String): String = statements(body).lastOrNull().orEmpty()
 
-/** Where the last statement of a lambda's or a block's [body] is written in it, what the body gives; null where none is read. */
-internal fun resultIn(body: String): IntRange? {
-    val last = lambdaResult(body).ifEmpty { return null }
-    val (text, at) = uncommentedAt(body)
-    val p = text.lastIndexOf(last).takeIf { it >= 0 } ?: return null
-    return at[p]..at[p + last.length - 1]
-}
-
-/** The argument given as `name = { ... }`, as its lambda's body. */
-private fun namedLambda(
-    args: String,
-    name: String,
-): String? {
-    val re = regex("""^\s*$name\s*=\s*\{([\s\S]*)\}\s*$""")
-    for (a in splitTop(args, ",")) re.find(a)?.let { return it.groupValues[1] }
-    return null
-}
-
-/**
- * Whether a placeholder's whole result is markup the author built, which escaping would print as tags:
- * an HTML literal, trimmed or not; a sum that holds markup, beside an HTML literal or with plain literals around it; a
- * call to `interpolate` or `Trusted`, or the text of an `Html`; a name declared `Html`; what the [editor] finds marked
- * `@Language("HTML")`, or the text where it finds nothing;
- * kotlinx.html's `createHTML()`, `appendHTML()` and nothing else in `buildString`, or Streamlord's `elements { }`;
- * `joinToString` of markup or of a collection declared one of Html; a `val` set to markup, or a function every result of
- * which is; or an `if`, a `when` or an `?:` every one of whose results is markup.
- * Of each part the [editor] types, its type is taken over what a declaration reads as.
- */
-internal fun markupValue(
-    src: String,
-    value: String,
-    at: Int,
-    depth: Int = 0,
-    sdk: FileModules = FileModules.DEFAULT,
-    editor: Editor? = null,
-): Boolean {
-    val values = templateValues(value)
-    // `if (admin) "<b>admin</b>" else ""`: every result is markup or a literal the author wrote.
-    if (values.size > 1) {
-        val markup = values.map { markupValue(src, it.text, at, depth, sdk, editor) }
-        return markup.any { it } &&
-            values.indices.all { k ->
-                val v = values[k].text
-                markup[k] || LITERAL.matchEntire(v) != null || plainString(v) || CHAR_LITERAL.matchEntire(v) != null
-            }
-    }
-    val t = values[0].text
-    if (htmlLiteral(t)) return true
-    val sum = splitTop(t, "+")
-    // Markup with text around it, `"<p>" + body` or `"by " + author`.
-    if (sum.size > 1) {
-        val markup = sum.map { markupValue(src, it, at, depth, sdk, editor) }
-        // Where the first literal of a sum is HTML each part is judged where it stands; anywhere else the rest must be plain literals.
-        val judged = sum.firstOrNull { QUOTE_OPENING.containsMatchIn(it.trimStart()) }?.let { htmlLiteral(it.trim()) } == true
-        return markup.any { it } && (judged || sum.indices.all { markup[it] || plainString(sum[it].trim()) })
-    }
-    // `"${ rows.joinToString("") }"`: a literal is markup where each of its templates is, as a sum of them is.
-    stringLiteral(t)?.interpolations?.takeIf { it.isNotEmpty() }?.let { ips ->
-        return ips.map { markupValue(src, it.text, at, depth, sdk, editor) }.all { it }
-    }
-    // A literal is what it says, and an editor is asked nothing of it.
-    val asked = editor.takeUnless { stringLiteral(t) != null }
-    val told = asked?.fact(t)
-    val answer = asked?.answer(t)
-    if (told.isMarkup() || answer.markedHtml()) return true
-    // A type that is no String is no markup, whatever the text reads the value as.
-    if (told != null && told != ValueFact.STRING && told != ValueFact.NULLABLE_STRING) return false
-    if (sdk.core && (coreCall(src, t, "interpolate") || coreCall(src, t, "Trusted"))) return true
-    val textOf = TEXT_OF_VALUE.find(t)?.groupValues?.get(1)
-    // The text of an Html or the html of a Trusted, the markup each holds; neither has the other.
-    if (textOf != null) {
-        val on = editor?.fact(textOf)
-        // The editor's answer that it is core's Html does not say what the block gives.
-        if (on.isMarkup() && !rawBlock(src, textOf, at)) return true
-        if (on == null && sdk.core &&
-            (
-                interpolateCall(src, textOf, at) || coreCall(src, textOf, "Trusted") ||
-                    (KOTLIN_NAME.matchEntire(textOf) != null && declaredKind(src, textOf, at).isMarkup())
-            )
-        ) {
-            return true
-        }
-    }
-    // A mark the text shows counts only where the editor found nothing: it resolves what the text has to guess.
-    val unresolved = answer?.type == null
-    // What the editor found the value to name is read where it is declared, and the file's own of that name is not.
-    val found = answer?.takeIf { it.declaredAt != null || it.declaration != null }
-    if (found != null && depth < CALL_DEPTH && declaresMarkup(src, found, sdk, depth, editor)) return true
-    if (KOTLIN_NAME.matchEntire(t) != null) {
-        if (found != null) return false
-        val declared = declaredKind(src, t, at, core = sdk.core)
-        if (told == null && declared.isMarkup()) return true
-        // `val e = elements { }`: the name stands for what it is set to.
-        val d = declarationOf(src, t, at) ?: return false
-        // Marked as HTML, as an editor finds the mark: a number or a boolean is no markup, and may be null (#438).
-        val marked = d.type?.let { typeFact(src, it.trim().removeSuffix("?"), core = sdk.core) } ?: declared
-        if (unresolved && d.html && !marked.noMarkup()) return true
-        val init = d.setTo?.let { valueText(src, it) } ?: return false
-        return depth < VALUE_DEPTH && markupValue(src, init.text, d.at, depth + 1, sdk, editor?.elsewhere(init.start, init.end))
-    }
-    if (CREATE_HTML.containsMatchIn(t)) return true
-    val call = lastCall(t) ?: return false
-    val lambda = call.lambda
-    if (call.receiver != null && lambda == null && (call.name == "trimIndent" || call.name == "trimMargin")) {
-        val trimmed = unparen(call.receiver)
-        // The margin is passed over only where the literal itself is trimmed of it.
-        return htmlLiteral("$trimmed.${call.name}()") || markupValue(src, trimmed, at, depth, sdk, editor)
-    }
-    // `StringBuilder().appendHTML().div { }.toString()`: what kotlinx.html wrote into the builder.
-    if (call.name == "toString" && call.receiver != null && lambda == null && call.args.isBlank()) {
-        val chain = splitTop(call.receiver, ".")
-        return chain.size == 3 && NEW_BUILDER.matchEntire(chain[0]) != null && WRITES_HTML.containsMatchIn(chain[1])
-    }
-    if (call.name == "buildString" && call.receiver == null && lambda != null) {
-        val written = statements(lambda)
-        // `appendHTML().div { }` and no more: what is called on the tag's result may write anything.
-        return written.isNotEmpty() && written.all { WRITES_HTML.containsMatchIn(it) && splitTop(it, ".").size == 2 }
-    }
-    if (found == null && call.receiver == null && lambda == null && depth < CALL_DEPTH) {
-        val declared = functionsNamed(src, call.name, at) ?: return false
-        if (declared.isNotEmpty()) return declared.all { (unresolved && it.marked) || functionMarkup(src, it, depth, sdk, editor) }
-    }
-    val elements = call.name == "elements" && call.receiver == null && lambda != null
-    if (elements) return sdk.htmlDsl != false && USES_ELEMENTS.containsMatchIn(src)
-    if (call.name != "joinToString") return false
-    val transform = lambda ?: namedLambda(call.args, "transform")
-    if (transform != null) return !hidesAlias(src, transform) && markupValue(src, lambdaResult(transform), at, depth, sdk, editor)
-    return call.receiver != null && markupElements(src, call.receiver, at, depth, sdk, editor)
-}
-
-/** How many calls deep a function is followed to what it returns. */
-private const val CALL_DEPTH = 3
-
-/** Whether a function is declared to return core's `Html`, or gives markup whatever it returns. */
-private fun functionMarkup(
-    src: String,
-    f: FunctionDeclaration,
-    depth: Int,
-    sdk: FileModules,
-    editor: Editor?,
-): Boolean {
-    if (f.type?.let { typeFact(src, it, core = sdk.core) }.isMarkup()) return true
-    // A `return` of nothing is no markup, and then no other is asked about.
-    val values = f.values.map { valueText(src, it) ?: return false }
-    return values.isNotEmpty() &&
-        values.map { markupValue(src, it.text, it.start, depth + 1, sdk, editor?.elsewhere(it.start, it.end)) }.all { it }
-}
-
-/**
- * Whether [value] is a name for a collection of Html or Trusted, `rows: List<Html>`: markup the
- * author built, which a template writes in brackets and interpolate would escape.
- */
-internal fun markupCollection(
-    src: String,
-    value: String,
-    at: Int,
-    sdk: FileModules,
-): Boolean = KOTLIN_NAME.matchEntire(value.trim()) != null && markupElements(src, value.trim(), at, 0, sdk, null)
-
-private val COLLECTION_BUILDERS = setOf("listOf", "listOfNotNull", "arrayOf", "setOf", "sequenceOf")
-
 /** How many names deep a value is followed to what it is set to. */
 internal const val VALUE_DEPTH = 4
 
-/**
- * Whether every element of a collection is markup: one the [editor] types as a collection of markup, `listOf(a, b)` of
- * markup, a `map { }` to markup, a name declared a `List<Html>`, or one set to such a collection.
- */
-private fun markupElements(
-    src: String,
-    receiver: String,
-    at: Int,
-    depth: Int,
-    sdk: FileModules,
-    editor: Editor?,
-): Boolean {
-    val t = receiver.trim()
-    val told = editor?.fact(t)
-    if (told == ValueFact.MARKUP) return true
-    if (KOTLIN_NAME.matchEntire(t) != null) {
-        val d = declarationOf(src, t, at) ?: return false
-        val type = d.type
-        if (type != null) {
-            // The type the editor resolved is taken over the one the declaration writes.
-            return told == null && sdk.core &&
-                d.typeArguments?.replace(OUT_VARIANCE, "")?.let {
-                    typeFact(src, it).isMarkup() && isMarkupCollection("${type.removeSuffix("?")}<Html>")
-                } == true
-        }
-        val init = d.setTo?.let { valueText(src, it) } ?: return false
-        return depth < VALUE_DEPTH && markupElements(src, init.text, d.at, depth + 1, sdk, editor?.elsewhere(init.start, init.end))
-    }
-    val r = lastCall(t) ?: return false
-    val lambda = r.lambda
-    if (r.name in COLLECTION_BUILDERS && r.receiver == null && lambda == null) {
-        return r.args.isNotBlank() && splitTop(r.args, ",").map { markupValue(src, it, at, depth, sdk, editor) }.all { it }
-    }
-    if ((r.name == "map" || r.name == "mapIndexed" || r.name == "mapNotNull") &&
-        lambda != null
-    ) {
-        return !hidesAlias(src, lambda) && markupValue(src, lambdaResult(lambda), at, depth, sdk, editor)
-    }
-    return false
-}
-
-/**
- * Whether [lambda] declares a name an alias of core's interpolate goes by, a parameter or a `val`, which hides the alias in
- * it: its result is read at a place outside it, where [coreCallAt] cannot see that.
- */
-private fun hidesAlias(
-    src: String,
-    lambda: String,
-): Boolean {
-    val aliases = coreNames(src, "interpolate") - "interpolate"
-    if (aliases.isEmpty()) return false
-    val head = LAMBDA_HEAD.find(lambda)?.value.orEmpty()
-    val declared = KOTLIN_NAME.findAll(head).map { it.value } + LOCAL_NAME.findAll(lambda).map { it.groupValues[1] }
-    return declared.any { it in aliases }
-}
-
-/** A `val` or a `var` declared in a lambda, by its name. */
-private val LOCAL_NAME = regex("""\bva[lr]\s+([\p{L}_][\p{L}\p{Nd}_]*)""")
-
-/** Where a function or a `val` is declared. A package may have such a name, in backticks or by Java's rules without them. */
-private val KEYWORD = regex("""(?<![`.]|package )\b(?:fun|va[lr])\b""")
-private val DECLARED =
-    regex(
-        """(fun|va[lr])\s+(?:<(?:[^<>]|<[^<>]*>)*>\s*)?(?:$RECEIVER)?([\p{L}_][\p{L}\p{Nd}_]*)(?![\p{L}\p{Nd}_]|\s*[.<])""",
-    )
-
-/**
- * Whether the property or the function an editor [found] a value to name gives markup. One of [src] is read where its
- * name stands there. One of another file is read as a file of its own, so of what it names only what it declares or
- * imports itself is known: the first `val` or function of it, and none where the text cannot read that one's name.
- */
-internal fun declaresMarkup(
-    src: String,
-    found: ValueAnswer,
-    sdk: FileModules,
-    depth: Int,
-    editor: Editor?,
-): Boolean {
-    val at = found.declaredAt
-    if (at != null) return at in src.indices && namedMarkup(src, at, fileFacts(src), sdk, depth, editor)
-    val text = found.declaration ?: return false
-    return besideFile(text) { facts ->
-        val keyword =
-            KEYWORD
-                .findAll(text)
-                .firstOrNull { facts.code[it.range.first] }
-                ?.range
-                ?.first
-        val m = keyword?.let { DECLARED.matchAt(text, it) } ?: return@besideFile false
-        // The name ends the match.
-        namedMarkup(text, m.range.last + 1 - m.groupValues[2].length, facts, sdk, depth, null)
-    }
-}
-
-/** Whether the function or the `val` whose name is written at [at] of [text] gives markup, its mark apart, which the editor told of. */
-private fun namedMarkup(
-    text: String,
-    at: Int,
-    facts: FileFacts,
-    sdk: FileModules,
-    depth: Int,
-    editor: Editor?,
-): Boolean {
-    val name = KOTLIN_NAME.matchAt(text, at)?.value ?: return false
-    facts.functions[name].orEmpty().firstOrNull { it.open >= at && text.substring(at + name.length, it.open).isBlank() }?.let {
-        return functionMarkup(text, it, depth, sdk, editor)
-    }
-    val d = declarationOf(text, name, at) ?: return false
-    val init = d.setTo?.let { valueText(text, it) } ?: return false
-    return markupValue(text, init.text, d.at, depth + 1, sdk, editor?.elsewhere(init.start, init.end))
-}
-
-/** The calls whose result is the text they were given, changed but no more markup than it was. */
+/** The calls whose result is the text they were given, changed. */
 internal val TEXT_TRANSFORMS =
     setOf(
         "trim",
@@ -1193,28 +791,6 @@ internal val TEXT_TRANSFORMS =
         "repeat",
     )
 
-/** Whether a string literal in [e] holds `<` or `&`, which markup is made of. */
-private fun markupInLiteral(e: String): Boolean {
-    var k = 0
-    while (k < e.length) {
-        if (e[k] != '"') {
-            k++
-            continue
-        }
-        val end = literalEnd(e, k)
-        if (MARKUP_CHARS.containsMatchIn(e.substring(k, end))) return true
-        k = end
-    }
-    return false
-}
-
-/** The calls whose result is a number or a boolean, whatever they are called on. */
-private val NUMBER_CALLS =
-    NUMBER_CONVERSIONS +
-        "dec inc count sum compareTo hashCode indexOf lastIndexOf isEmpty isNotEmpty isBlank isNotBlank contains startsWith endsWith equals any all none"
-            .split(" ")
-private val NUMBER_PROPERTY = regex("""[\p{L}\p{Nd}_)\]]\s*\??\.\s*(?:size|length|lastIndex)$""")
-
 /** [e] with what stands in brackets or in a literal blanked out: its operators of its own. */
 private fun outsideBrackets(e: String): String {
     val d = depths(e)
@@ -1226,9 +802,6 @@ private val BOOLEAN_OPERATOR = regex("""&&|\|\||[=!]==?|\s(?:<=|>=|<|>|!?in|!?is
 
 /** Outside brackets: an operator that may give anything, or a String: a cast, an elvis, a range or an infix call. */
 private val OTHER_OPERATOR = regex("""\?:|\.\.|\s[\p{L}_][\p{L}\p{Nd}_]*\??\s""")
-
-/** Outside brackets: `*`, `/`, `%` or a `-` between operands, which Kotlin defines for numbers. */
-private val ARITHMETIC = regex("""[*/%]|[\p{L}\p{Nd}_)\]]\s*-(?![-=>])""")
 
 /**
  * What the operators of [value] show it to be: a comparison or a test is a Boolean, whatever is
@@ -1296,7 +869,7 @@ private fun memberKind(
     // The block around what opens it, not the class's own body.
     if (opens <= 0 || facts.blockAround(opens - 1) != null || bare in facts.imports) return null
     val property = facts.property(bare, member)?.takeUnless { it.overridable || it.mutable } ?: return null
-    val fact = property.type?.let { typeFact(src, it, core = sdk.core) } ?: return null
+    val fact = property.type?.let { typeFact(src, it) } ?: return null
     // A String set to a literal without a template is read by that literal, as the other readers read it: the author's own words.
     val set =
         property.setTo
@@ -1314,288 +887,3 @@ private val SIZED_NAME =
     regex(
         """(?:kotlin\.(?:collections\.)?|java\.util\.|java\.lang\.)?(?:List|MutableList|ArrayList|Set|MutableSet|HashSet|Map|MutableMap|HashMap|Collection|Array|String|CharSequence)""",
     )
-
-/**
- * Whether the shape of [value] says it is a number or a boolean, whatever its type: arithmetic, a
- * comparison, a negation, or a call or a property such as `.dec()`, `.count()` or `.size`. A sum
- * may be a String, and a call of the author's anything.
- */
-internal fun numberShaped(value: String): Boolean {
-    val e = unparen(value)
-    if (e.isEmpty()) return false
-    if (KOTLIN_NUMBER.matchEntire(e) != null) return true
-    val top = outsideBrackets(e)
-    if (BOOLEAN_OPERATOR.containsMatchIn(top)) return true
-    if (OTHER_OPERATOR.containsMatchIn(top) || splitTop(e, "+").size > 1) return false
-    if (ARITHMETIC.containsMatchIn(top)) return true
-    // One operand from here on, spaces before a lambda aside.
-    if (top.trimStart('!', '-').any { !it.isWhitespace() && OPERAND_CHAR.matchEntire(it.toString()) == null }) return false
-    if ((e.startsWith("!") && !e.startsWith("!!")) || (e.startsWith("-") && !e.startsWith("--"))) return true
-    if (NUMBER_PROPERTY.containsMatchIn(e)) return true
-    val call = lastCall(e) ?: return false
-    return call.receiver != null && call.name in NUMBER_CALLS
-}
-
-/**
- * Whether a value in element text may hold markup that `interpolate` would escape: a constant
- * whose value this file does not show or shows with a tag, a literal with one, or the result of a
- * call that is not a plain change to text (`items(xs)`, a `joinToString` with tags in it). A
- * rewrite to `interpolate` would then print the tags.
- */
-internal fun mayHoldMarkup(
-    src: String,
-    value: String,
-    at: Int,
-    constants: Set<String>,
-): Boolean =
-    templateValues(value).any { v ->
-        val t = v.text
-        when {
-            LITERAL.matchEntire(t) != null || CHAR_LITERAL.matchEntire(t) != null || numberShaped(t) -> {
-                false
-            }
-
-            KOTLIN_NAME.matchEntire(t) != null && markupText(src, t, at) -> {
-                true
-            }
-
-            KOTLIN_NAME.matchEntire(t) != null -> {
-                if (!constantAt(src, t, at, constants)) {
-                    false
-                } else {
-                    val text = declarationOf(src, t, at)?.text
-                    text == null || MARKUP_CHARS.containsMatchIn(text)
-                }
-            }
-
-            markupInLiteral(t) -> {
-                true
-            }
-
-            t.startsWith("\"") || PROPERTY_CHAIN.matchEntire(t) != null -> {
-                false
-            }
-
-            else -> {
-                val sum = splitTop(t, "+")
-                if (sum.size > 1) {
-                    sum.any { mayHoldMarkup(src, it, at, constants) }
-                } else {
-                    val call = lastCall(t)
-                    if (call == null) {
-                        true
-                    } else {
-                        val plain =
-                            call.name in TEXT_TRANSFORMS ||
-                                (call.name == "joinToString" && call.lambda == null && namedLambda(call.args, "transform") == null)
-                        !plain || call.receiver == null || mayHoldMarkup(src, call.receiver, at, constants)
-                    }
-                }
-            }
-        }
-    }
-
-/**
- * Whether markup in a placeholder is a value `interpolate` writes as it stands in element text, an
- * `Html` or a `Trusted`, rather than a String it would escape.
- */
-internal fun markupValued(
-    src: String,
-    s: KotlinString,
-    ip: Interpolation,
-): Boolean = heldAsMarkup(src, ip.text, s.start)
-
-private fun heldAsMarkup(
-    src: String,
-    value: String,
-    at: Int,
-): Boolean =
-    templateValues(value).all { v ->
-        val t = v.text
-        if (KOTLIN_NAME.matchEntire(t) != null) {
-            declaredKind(src, t, at, v.nonNull).isMarkup()
-        } else {
-            val call = MARKUP_CALL_START.find(t)
-            call != null && closing(t, depths(t), call.value.length - 1) == t.length
-        }
-    }
-
-/**
- * Whether a value handed to `interpolate` is markup held as a String: `h.text`, an HTML literal,
- * `elements { }`, a `joinToString` of markup, what the [editor] finds marked as HTML. In element text `interpolate` escapes it, so the
- * tags are printed; an `Html` or a `Trusted` it writes as it stands.
- */
-internal fun markupHeldAsString(
-    src: String,
-    value: String,
-    at: Int,
-    editor: Editor,
-): Boolean {
-    // A literal is text the author chose to have escaped, `"<the oath>"`, whatever it looks like.
-    if (templateValues(value).all {
-            htmlLiteral(it.text) || stringLiteral(it.text) != null || LITERAL.matchEntire(it.text) != null ||
-                CHAR_LITERAL.matchEntire(it.text) != null
-        }
-    ) {
-        return false
-    }
-    return (markupValue(src, value, at, editor = editor.marksOnly()) && !heldAsMarkup(src, value, at)) || markupTextValue(src, value, at)
-}
-
-/**
- * Whether [value], or the `val` it names, is one call to core's interpolate whose `.text` is escaped markup: the
- * placeholder form, or a block that gives a string literal. Written bare, the block's name is core's only where the file imports it and declares
- * no interpolate of its own anywhere.
- */
-internal fun interpolateCall(
-    src: String,
-    value: String,
-    at: Int,
-): Boolean {
-    val (text, where) = blockText(src, value, at)
-    if (coreCall(src, text, "interpolate")) return true
-    val m = wholeBlockCall(src, text, where) ?: return false
-    if (m.groupValues[1] == "interpolate" && !text.startsWith(DOMAIN) &&
-        (!imports(src, DOMAIN, "interpolate") || declaredInFile(src, "interpolate"))
-    ) {
-        return false
-    }
-    return blockGives(src, text, m, -1) == true
-}
-
-/** The call of [text], written at [at], when all of it is one block of core's `interpolate { }`, by any name it goes by. */
-private fun wholeBlockCall(
-    src: String,
-    text: String,
-    at: Int,
-): MatchResult? {
-    val m = blockCalls(src).find(text)?.takeIf { it.range.first == 0 } ?: return null
-    if (!coreCallAt(src, "interpolate", m.groupValues[1], at, text.startsWith("$DOMAIN."))) return null
-    return m.takeIf { closing(text, depths(text), m.range.last) == text.length }
-}
-
-/** Whether [value], or the `val` it names, is one `interpolate { }` block that gives a value of its own, which core takes as the markup itself. */
-private fun rawBlock(
-    src: String,
-    value: String,
-    at: Int,
-): Boolean {
-    val (text, where) = blockText(src, value, at)
-    return wholeBlockCall(src, text, where)?.let { blockGives(src, text, it, where) } == false
-}
-
-/**
- * [value] without brackets, and [at], where it is written; where it names a `val`, what that is set to and where:
- * `interpolate { name }` of `val h = interpolate { name }`.
- */
-private fun blockText(
-    src: String,
-    value: String,
-    at: Int,
-): Pair<String, Int> {
-    val text = unparen(value)
-    if (KOTLIN_NAME.matchEntire(text) == null) return text to at
-    val set = declarationOf(src, text, at)?.setTo?.let { valueText(src, it) } ?: return text to at
-    return unparen(set.text) to set.start
-}
-
-/** What the block [m] opens in [text] gives, as [authored] reads it, its names as they are declared at [at]. */
-private fun blockGives(
-    src: String,
-    text: String,
-    m: MatchResult,
-    at: Int,
-): Boolean? = authored(src, lambdaResult(text.substring(m.range.last + 1, text.length - 1)), at)
-
-/**
- * Whether [value] is markup the author wrote: true for a string literal, trimmed or not, and for an `if`, a `when`, a
- * `run { }` or a sum of only such; false where it gives a name declared a String at [at], which may come from outside,
- * `interpolate { name }`; null where the text cannot tell.
- */
-private fun authored(
-    src: String,
-    value: String,
-    at: Int,
-): Boolean? {
-    val t = unparen(value)
-    if (t.isEmpty()) return null
-    if (stringLiteral(t) != null) return true
-
-    fun all(values: List<String>): Boolean? {
-        val read = values.map { authored(src, it, at) }
-        return when {
-            false in read -> false
-            null in read -> null
-            else -> true
-        }
-    }
-    statements(t).takeIf { it.size > 1 }?.let { return authored(src, it.last(), at) }
-    branches(t)?.let { return all(it) }
-    splitTop(t, "+").takeIf { it.size > 1 }?.let { return all(it) }
-    TRIM_CALL.findAll(t).lastOrNull()?.takeIf { it.range.last == t.length - 1 }?.let {
-        return authored(src, t.substring(0, it.range.first), at)
-    }
-    lastCall(t)?.takeIf { it.name == "run" && it.receiver == null && it.lambda != null }?.let {
-        return authored(src, lambdaResult(it.lambda!!), at)
-    }
-    val kind = if (KOTLIN_NAME.matchEntire(t) != null && at >= 0) declaredKind(src, t, at) else null
-    return if (kind == ValueFact.STRING || kind == ValueFact.NULLABLE_STRING) false else null
-}
-
-/** Whether [name] means, at [at], a value set to the `.text` of an Html: `val row = interpolate(...).text`. */
-private fun markupText(
-    src: String,
-    name: String,
-    at: Int,
-): Boolean {
-    val d = declarationOf(src, name, at) ?: return false
-    val of = d.textOf ?: return false
-    return interpolateCall(src, of, d.at) || (KOTLIN_NAME.matchEntire(of) != null && declaredKind(src, of, d.at).isMarkup())
-}
-
-/** Whether every value a placeholder can give is a name set to the `.text` of an Html: markup held as a String. */
-internal fun markupTextValue(
-    src: String,
-    value: String,
-    at: Int,
-): Boolean = templateValues(value).all { KOTLIN_NAME.matchEntire(it.text) != null && markupText(src, it.text, at) }
-
-/**
- * Where the unquoted attribute value that runs up to [end] starts, after its `=` and any white space,
- * or null when [end] is not in one: read back from [end], so that each value costs its own length.
- */
-private fun unquotedValueStart(
-    view: String,
-    end: Int,
-): Int? {
-    var k = end
-    while (k > 0 && view[k - 1] !in " \t\n\u000C\r\"'=<>`") k--
-    val start = k
-    while (k > 0 && view[k - 1] in " \t\n\u000C\r") k--
-    return if (k > 0 && view[k - 1] == '=') start else null
-}
-
-/**
- * The fix for a value written into an attribute value without quotes: quotes around the whole
- * value, which the browser reads the same, so a space in the value no longer starts an attribute.
- * Null when the value holds a quote of its own, or spans literals joined with `+`, which [operands]
- * says of the string, asked once for all its values.
- */
-internal fun quoteFix(
-    s: KotlinString,
-    view: String,
-    ip: Interpolation,
-    operands: Boolean,
-): Fix? {
-    if (operands) return null
-    val from = unquotedValueStart(view, ip.decodedStart) ?: return null
-    var to = ip.decodedStart
-    while (to < view.length && view[to] !in " \t\n\u000C\r>") {
-        if (view[to] in "\"'=<`") return null
-        to++
-    }
-    val quote = if (s.rawAt(ip)) "\"" else "\\\""
-    val start = s.map[from]
-    val end = s.map[to]
-    return Fix("Quote the value", start, start, quote, listOf(Edit(end, end, quote)))
-}

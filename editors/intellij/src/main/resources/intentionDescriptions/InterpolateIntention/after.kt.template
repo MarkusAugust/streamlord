@@ -1,1 +1,0 @@
-fun card(name: String): String = interpolate { "<p class=\"card\">${+name}</p>" }.text

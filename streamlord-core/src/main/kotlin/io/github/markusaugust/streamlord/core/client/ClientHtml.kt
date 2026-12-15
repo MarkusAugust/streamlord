@@ -5,7 +5,7 @@ import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 /*
  * What the browser's HTML tokenizer decides before Datastar sees anything: which elements hold
  * text rather than markup, and what an attribute value says once its character references are
- * decoded. The scanner under interpolate and ElementsGuard and the analysis's tokenizer read
+ * decoded. The scanner under ElementsGuard and the analysis's tokenizer read
  * markup with these, so the server and the editors agree on it.
  */
 
@@ -15,13 +15,10 @@ import io.github.markusaugust.streamlord.core.InternalStreamlordApi
  *
  * A `noscript` is not among them. The client parses a patch with `DOMParser`, where scripting is
  * off and a `noscript` holds elements like a `div`; only a document parsed with scripting on, a
- * page as the browser loads it, reads its body as text ([SCRIPTING_RAW_TEXT]).
+ * page as the browser loads it, reads its body as text.
  */
 internal val RAW_TEXT: List<String> =
     listOf("script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes", "plaintext")
-
-/** [RAW_TEXT] as a document parsed with scripting on reads it, where a `noscript` is text too. */
-internal val SCRIPTING_RAW_TEXT: List<String> = RAW_TEXT + "noscript"
 
 /** Of those, the ones whose body is a program. */
 internal val CODE_TEXT: List<String> = listOf("script", "style")

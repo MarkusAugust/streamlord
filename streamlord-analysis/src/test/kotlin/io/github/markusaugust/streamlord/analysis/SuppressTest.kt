@@ -8,58 +8,79 @@ import kotlin.test.assertTrue
 class SuppressTest {
     private val analyzer = Analyzer()
 
+    private val dsl = "import io.github.markusaugust.streamlord.html.*\nimport kotlinx.html.*\n"
+
+    /** Each file's lines with a message, counted from the first line after the DSL's imports, which come first but in a file that annotates itself. */
     private fun found(vararg files: Pair<String, String>) =
-        analyzer.analyzeProject(MemoryTree(mapOf(*files))).map { "${it.path.substringAfterLast('/')}:${it.line}" }.distinct()
+        analyzer
+            .analyzeProject(MemoryTree(files.associate { (path, text) -> path to if (text.startsWith("@file:")) text else dsl + text }))
+            .map { "${it.path.substringAfterLast('/')}:${it.line - 2}" }
+            .distinct()
 
     private val suppress = "@Suppress(\"KotlinInterpolationInspection\")"
 
     @Test
     fun `an annotation silences the messages of what it stands on, by the name IntelliJ knows them by`() {
         val page =
-            "fun a(q: String) = \"<p>${'$'}q</p>\"\n$suppress\nfun b(q: String) = \"<p>${'$'}q</p>\"\n" +
-                "$suppress\nclass C(val q: String) { fun c() = \"<p>${'$'}q</p>\" }\n" +
-                "fun d(q: String): String {\n    $suppress\n    val one = \"<p>${'$'}q</p>\"\n" +
-                "    val two = \"<b>${'$'}q</b>\"\n    return one + two\n}\n" +
-                "$suppress\nfun e() = \"<b data-text='1 +'></b>\"\n" +
-                "@Suppress(\"unused\", \"DatastarExpressionInspection\")\nfun f() = \"<b data-text='1 +'></b>\"\n"
-        val whole = "@file:Suppress(\"KotlinInterpolationInspection\")\n\nfun g(q: String) = \"<p>${'$'}q</p>\"\n"
-        assertEquals(listOf("Page.kt:1", "Page.kt:9", "Page.kt:13"), found("src/Page.kt" to page, "src/Whole.kt" to whole))
+            "fun FlowContent.a(q: String) = div { dataText(\"\$q\") }\n$suppress\n" +
+                "fun FlowContent.b(q: String) = div { dataText(\"\$q\") }\n" +
+                "$suppress\nclass C(val q: String) { fun FlowContent.c() = div { dataText(\"\$q\") } }\n" +
+                "fun FlowContent.d(q: String) {\n    $suppress\n    val one = div { dataText(\"\$q\") }\n" +
+                "    val two = span { dataText(\"\$q\") }\n}\n" +
+                "$suppress\nfun FlowContent.e() = b { dataText(\"1 +\") }\n" +
+                "@Suppress(\"unused\", \"DatastarExpressionInspection\")\nfun FlowContent.f() = b { dataText(\"1 +\") }\n"
+        val whole = "@file:Suppress(\"KotlinInterpolationInspection\")\n\n${dsl}fun FlowContent.g(q: String) = div { dataText(\"\$q\") }\n"
+        assertEquals(listOf("Page.kt:1", "Page.kt:9", "Page.kt:12"), found("src/Page.kt" to page, "src/Whole.kt" to whole))
     }
 
     @Test
     fun `an annotation silences a function's expression body, a getter, a parameter's default and a statement on the lines after it`() {
         val page =
-            "$suppress\nfun suppressed(css: String) = \"<style>${'$'}css</style>\"\n" +
-                "$suppress\nval held: String\n    get() = \"<p>${'$'}{other()}</p>\"\n" +
-                "fun p($suppress q: String = \"<p>${'$'}{other()}</p>\", r: String = \"<b>${'$'}{other()}</b>\") = q + r\n" +
-                "fun s(q: String) {\n    $suppress\n    send(\n        \"<p>${'$'}q</p>\",\n    )\n    send(\"<b>${'$'}q</b>\")\n}\n"
+            "$suppress\nfun FlowContent.suppressed(q: String) = div { dataText(\"\$q\") }\n" +
+                "$suppress\nval FlowContent.held: Unit\n    get() = div { dataText(\"\$held\") }\n" +
+                "fun FlowContent.p($suppress q: Unit = div { dataText(\"\$p\") }, r: Unit = b { dataText(\"\$r\") }) = Unit\n" +
+                "fun FlowContent.s(q: String) {\n    $suppress\n    div(\n        \"x\",\n    ) { dataText(\"\$q\") }\n" +
+                "    span { dataText(\"\$q\") }\n}\n"
         assertEquals(listOf("Page.kt:6", "Page.kt:12"), found("src/Page.kt" to page))
     }
 
     @Test
     fun `an annotation before an expression on its line silences nothing after that expression`() {
-        val page = "fun s(q: String) {\n    $suppress send(\"<p>${'$'}q</p>\") + \"<b>${'$'}q</b>\"\n}\n"
-        val after = 2 to page.lines()[1].lastIndexOf("${'$'}q") + 1
-        val found = analyzer.analyzeProject(MemoryTree(mapOf("src/Page.kt" to page))).map { it.line to it.column }
+        val page = "fun FlowContent.s(q: String) {\n    $suppress div { dataText(\"\$q\") } == span { dataText(\"\$q\") }\n}\n"
+        val found = analyzer.analyzeProject(MemoryTree(mapOf("src/Page.kt" to dsl + page))).map { it.line - 2 to it.column }
+        val after = 2 to page.lines()[1].lastIndexOf("\$q") + 1
         assertTrue(after in found, "$after in $found")
     }
 
     @Test
     fun `a file annotation silences the file only before the package, the imports and the declarations, where Kotlin takes it`() {
-        val file = "@file:Suppress(\"KotlinInterpolationInspection\")\n\npackage app\n\nfun a(q: String) = \"<p>${'$'}q</p>\"\n"
-        val late = "package app\n@file:Suppress(\"KotlinInterpolationInspection\")\nfun a(q: String) = \"<p>${'$'}q</p>\"\n"
-        val after = "@file:JvmName(\"After\")\n@file:Suppress(\"KotlinInterpolationInspection\")\nfun a(q: String) = \"<p>${'$'}q</p>\"\n"
-        assertEquals(listOf("Late.kt:3"), found("src/File.kt" to file, "src/Late.kt" to late, "src/After.kt" to after))
+        fun file(head: String) = head + "fun FlowContent.a(q: String) = div { dataText(\"\$q\") }\n"
+        val tree =
+            mapOf(
+                "src/File.kt" to file("@file:Suppress(\"KotlinInterpolationInspection\")\n\npackage app\n\n$dsl"),
+                "src/Late.kt" to file("package app\n$dsl@file:Suppress(\"KotlinInterpolationInspection\")\n"),
+                "src/After.kt" to file("@file:JvmName(\"After\")\n@file:Suppress(\"KotlinInterpolationInspection\")\n$dsl"),
+            )
+        assertEquals(
+            listOf("Late.kt:5"),
+            analyzer
+                .analyzeProject(MemoryTree(tree))
+                .map {
+                    "${it.path.substringAfterLast('/')}:${it.line}"
+                }.distinct(),
+        )
     }
 
     @Test
     fun `a host that reads Kotlin's tree answers first, and the text only where it cannot say`() {
-        val page = "$suppress\nfun a(q: String) = \"<p>${'$'}q</p>\"\nfun b(q: String) = \"<b>${'$'}q</b>\"\n"
+        val page =
+            "$suppress\nfun FlowContent.a(q: String) = div { dataText(\"\$q\") }\n" +
+                "fun FlowContent.b(q: String) = b { dataText(\"\$q\") }\n"
 
         fun told(answer: (Int, String) -> Boolean?) =
             analyzer
-                .analyzeProject(MemoryTree(mapOf("src/Page.kt" to page))) { _, source -> source.copy(suppressed = answer) }
-                .map { it.line }
+                .analyzeProject(MemoryTree(mapOf("src/Page.kt" to dsl + page))) { _, source -> source.copy(suppressed = answer) }
+                .map { it.line - 2 }
                 .distinct()
         assertEquals(listOf(3), told { _, _ -> null })
         assertEquals(listOf(2, 3), told { _, _ -> false })

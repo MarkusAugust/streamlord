@@ -6,6 +6,315 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-15
+
+This release reads only the markup you write with the kotlinx.html DSL, in templates and in HTML
+files, and reads it as the browser does in more places. Read Breaking changes: HTML in a Kotlin string is no longer
+checked and `interpolate` is gone, Kotlin 2.3 is the oldest supported, and what only Streamlord's
+own modules call needs an opt-in or is internal.
+
+- New: `streamlord-bom`, which holds the modules at one release; a template engine's own comments,
+  in Razor, Blade, Go, ERB, EJS and Velocity, hold no markup; and `data-ignore` hides what the
+  browser puts in its element.
+- Faster: the shapes that made the markup reading slow down with the square of the file (#505,
+  #509), such as 8,000 lines with a `@get(` that never closes, are checked in about 0.1 s. One shape
+  is left, #520.
+- Fixed in the SDK: `sendLatest`'s resume id, signals sent back with any codec, `HEAD` on WebMVC,
+  `NaN` in the Jackson codecs, and the test helpers' comparisons.
+- The check in a build no longer fails on Kotlin the build does not compile, or on a package named
+  `build`.
+
+### Breaking changes
+
+- `TemplateEngine` gains `BLADE`, `GO` and `ERB` (#515): a `when` over it that names every entry needs
+  the new ones.
+- `ProjectIndex.put` takes the file's `engine` (#517), by default the one its path names: a call compiles as
+  before, but code built against the old signature is built again.
+- Kotlin 2.3 or newer, up from 2.2: the modules are built to Kotlin 2.3, what Spring Boot 4.1
+  manages, since Kotlin 2.5 deprecates building to 2.2. A Kotlin 2.2 compiler still reads them, but
+  2.2 is no longer tested, and a later release may call what its standard library lacks; an older
+  compiler refuses them. On Spring Boot 4.0, raise Kotlin to 2.3.21, as
+  [Install](https://streamlord.sobernetics.no/install/#later-if-you-need-it) shows.
+- What Streamlord's modules share among themselves, and no page, sample or demo calls, is no
+  application's to call any longer, so 1.0 need not promise it:
+  - behind `InternalStreamlordApi`, which an application has to opt in to: in core `Wire`,
+    `ExpressionGuard`, `SseDecoder`, `SseReader`, `SseFrame`, `SseEncoder.frame`,
+    `DatastarProtocol.acceptsGzip`, `JsonParser`, `mergePatch`, `mergePatchAsClient`,
+    `SignalPatchException`, `CspNonce.checked` and `problem`, `JsonWriter.writeExpression`,
+    `ElementsGuard.attributes`, `expressionAttributes` and `evaluatedAttributes`,
+    `ExecuteScript.scriptTag`, and `ClientCasing.KeyChoice`, as `ClientCasing` already was; in
+    streamlord-html `Casing`, `JsLiteral.string` and `write`, `SignalFilter.toJs` and
+    `regexLiteral`. The published API reference marks each one;
+  - `internal`: in core `SseEncoder.fingerprint`, `IncomingRequest.carriesSignalsInQuery`,
+    `DatastarProtocol.BODYLESS_METHODS` and `ExecuteScript.toPatchElements`; in streamlord-html
+    `FetchOptions.toJs`; in streamlord-spring `ServletSseSink`, `prepareForSse`,
+    `ServletIncomingRequest` and `WebFluxIncomingRequest` (`asIncomingRequest()` gives the same
+    `IncomingRequest`); in streamlord-test the constructor of `DatastarEvents`
+    (`datastarEvents(...)` makes one);
+  - gone: `ElementPatchMode.isMorph`, which nothing called.
+- HTML written in a Kotlin string is no longer checked, and the API made for it is gone. Write
+  markup with the kotlinx.html DSL or a template, as
+  [Write markup](https://streamlord.sobernetics.no/markup/) shows. `patchElements`,
+  `respondElements` and `datastarElements` still take a `String`, so HTML written by hand in one
+  still compiles, but nothing reads it: the editors and the check neither judge it nor find the
+  signals in it. A signal declared there is unknown to the rest of the project, so declare it with
+  the DSL or in a template.
+  - core, streamlord-ktor and streamlord-spring: the `elements` of `patchElements`,
+    `respondElements`, `datastarElements`, `DatastarResponse` and `DatastarEvent` is no longer
+    marked `@Language("HTML")`, so IntelliJ injects no HTML into a string handed to them.
+  - core: `interpolate` in every form, `Html`, `Trusted`, `InterpolationScope`, `Placed`, `Position`,
+    `joinToHtml`, `InterpolationMismatchException` and `UnsafeInterpolationException`, with the
+    `PatchElements`, `ElementsResponse`, `patchElements`, `respondElements` and `datastarElements`
+    that took an `Html`. The DSL escapes text, `p { +"Welcome, $name" }`, and kotlinx.html's `unsafe {
+    +markup }` writes markup you built yourself, as [Values from
+    outside](https://streamlord.sobernetics.no/values/) shows.
+  - The messages `unescaped-interpolation`, `interpolate-template`, `interpolate-placeholders`,
+    `trusted-outside-text`, `missing-id`, `unclosed`, `stray-close` and `top-level-text`, with their
+    `IssueCode`s: each was said only of HTML in a Kotlin string. `kotlin-interpolation` and
+    `unsafe-interpolation` stay, for an expression in the DSL and a script sent with
+    `executeScript`.
+  - streamlord-analysis: `validateMarkup`, `MarkupOptions`, `TextRun`, `Tokens.topLevelText`,
+    `isHtmlString`, `rewriteAt`, `SiteIssues.rewrite`, `ValueAnswer.map`, `ValueAnswer.language`,
+    `Source.markedHtml` and `DatastarString.Html`, which nothing reads now that a string is never
+    read as markup. `Modules.known` takes two flags: the third, for a core with `Html`, is gone. The
+    markup of a literal handed to `patchElements` is not judged either: no `event-refused` for
+    SVG outside an `<svg>` there. Only a blank literal, `patchElements("")`, is still an error.
+  - The editors: IntelliJ no longer injects HTML into a Kotlin string that carries no
+    `@Language("HTML")`, and its setting is gone. Where you inject HTML yourself, with
+    `// language=HTML`, Streamlord stays quiet: no completion, colours, navigation or rename of
+    Datastar there. VS Code no longer colours HTML in Kotlin strings. The intention and the VS Code
+    refactoring that rewrote a string to `interpolate { }` are gone, as are the live templates and
+    VS Code snippets `patchElementsHtml` and `htmlFunction`. The Spring endpoint template writes its
+    patch with the DSL, and is offered only where the project has streamlord-html.
+- The strict check is gone: `checkProject(strict = true)`, `failures(issues, strict)`,
+  `ProjectIssue.failsStrict`, `strict` in the Gradle plugin's `streamlord { }`, `<strict>` in the
+  Maven plugin and `--strict` of `streamlord-check`. It added HTML in Kotlin strings to what fails,
+  and with that gone it added nothing. Remove the setting: the check fails on what it failed on
+  before.
+- streamlord-analysis: `SseMessage.isComment` is gone. `SseMessage.quiet` gives, as it was written, a
+  message with no data and no event name, which the inspector shows as a dim line, and null for a
+  frame.
+
+### The check in a build
+
+- The Maven plugin no longer fails on a Kotlin file among the resources or in another folder below
+  `src/main` that is no source folder, a sample or a template of code: the build does not compile
+  it, so it is not read, as with Gradle. A module whose only Kotlin lies among the resources was
+  told that its code had not been compiled.
+- A Kotlin file the build leaves out no longer makes a code folder of the resources it lies among:
+  markup below their `build`, `dist`, `out` and `target` folders was judged, and failed the build.
+- A Kotlin package named `build`, `dist`, `out` or `target` no longer fails the build with "it lies
+  in a folder that is taken for build output" where the module's source folder is one of its own
+  choosing, `src` with the packages right in it. The Gradle plugin and the Maven plugin now tell
+  the program which folders are the build's source folders and which its resource folders, with
+  the new options `--code` and `--resources`. For a folder given with `--source` the program still
+  tells code from resources by the folder names, and the plugins give any other folder so: one the
+  build names as neither, and one that holds both.
+- Docs: the line the check prints for a value that escaping cannot make safe says `warning`, not
+  `error`, and the page now says that it fails the build.
+
+### SDK
+
+- `streamlord-bom` holds Streamlord's modules at one release, so each runs on the core it was
+  built with. Install now names it and leaves the version out of each module, on Maven and
+  Gradle alike. Each module also depends on it, so plain Gradle raises an older module to the
+  newest release named even without it. Maven, and Spring Boot's dependency-management plugin on
+  Gradle, keep a version written on a module over the BOM, so there name the BOM and take the
+  version off each Streamlord module. The API dumps that hold what
+  an application may call no longer list what carries `InternalStreamlordApi`.
+- `sendLatest` sends its fingerprint as an id of its own after each render, where it was the id
+  of the render's last event. Datastar takes an id as its line arrives, so a connection cut inside
+  that event sent back the id of a render the page never got, and a handler passing it as
+  `resumeFrom` sent nothing until the next change. A render of several events also drops the id
+  the browser holds before its first event. The events of a render keep their own ids, so a test
+  that looked for the fingerprint on the last event must look for it after. A `DatastarStream` of
+  your own, with only `send`, carries it on the last event as before.
+- A `StreamAuthorisation` whose check throws is asked again at the next write. A handler that
+  caught the exception could write on for another `every` with no answer given.
+- `PatchElements` reads an `<annotation-xml>` as holding HTML only with an `encoding` of `text/html`
+  or `application/xhtml+xml`, as the browser does. MathML in one was refused, and HTML in one
+  without the encoding was let through.
+- `patchSignals` and `JsonWriter` write a `FloatArray`, `ShortArray`, `ByteArray` and `CharArray`
+  as a list, as the other arrays; they threw `SignalsCodecException`.
+- What `readSignals()` gave can be sent back with any codec, `patchSignals(signals)`. Jackson wrote
+  the properties of the classes behind it as signals, `{"name":{"value":"Gorvek"}}`, and
+  kotlinx.serialization threw. The Jackson 3 codec now works on a mapper rebuilt from yours.
+- streamlord-spring: a `HEAD` to a WebMVC stream gets the headers and does not run the block, when
+  the request is passed or Spring MVC is handling it on the thread. The block ran with nobody to
+  write to, and one that waited never ended.
+- streamlord-ktor: signals in a body are read in the charset its `Content-Type` declares, as on
+  Spring. streamlord-spring: WebFlux reads a body whose charset the JVM does not know as UTF-8, as
+  WebMVC and Ktor do; it answered 500.
+- `readSignals<JsonObject>()` and `readSignals<JsonValue>()` give the parsed signals with the
+  Jackson and kotlinx codecs too, as `readSignals()` does; they threw `SignalsCodecException`.
+- The Jackson codecs refuse `NaN` and the infinities with `SignalsCodecException`, as the built-in
+  and kotlinx codecs do; they sent the strings `"NaN"` and `"Infinity"` to the page as signals.
+  The kotlinx codec refuses them with a `Json` that sets `allowSpecialFloatingPointValues` too,
+  which wrote a bare `NaN` that is no JSON.
+- The kotlinx codec writes and reads a `JsonValue` inside a `Map` or a `List`, as in
+  `patchSignals(mapOf("user" to user))`, as the JSON it is; it found no serializer and threw. The
+  kotlinx and Jackson codecs read one that a type holds, `data class Form(val extra: JsonObject)`.
+- streamlord-test: `assertPatchElements` and `assertPatchSignals` compare `containing` and
+  `signals` as the wire carries them, as `elements` already was: a fragment or signals with CRLF
+  line endings found no patch that carried them. An HTML or JSON answer that is no stream, whose
+  body keeps its CRLF, is matched too; `elements` given as it was sent found none.
+- streamlord-test: `assertSignal` and `assertNoSignal` reach a value in an array by its index,
+  `tags.0`, as the client does. `assertNoSignal("tags.0")` passed with the value there.
+- streamlord-test: a whole number past 2^53 in `datastar-script-attributes` is written as
+  JavaScript writes it, `123456789012345680000`, not with the digits of its binary value.
+- streamlord-test: `assertEquals(events, listOf(...))` passes when the events are the same, as
+  `assertEquals(listOf(...), events)` did. The events were equal to a list only from the list's
+  side.
+
+### The analysis, in both editors and the build
+
+- Four shapes no longer make the markup reading, which the editors, the check and the SDK share,
+  slow down with the square of the file (#505). Each searched to the end of the file, or through
+  every open element, each time it met one:
+  - a template construct in a tag that never closes, `@get(`, `#if(`, `{{` or `<%`;
+  - a template comment in text that never closes, `{#` or `{{!`, which every Handlebars or Mustache
+    block, `{{#if x}}`, starts like;
+  - an element that closes a `<p>`, `<li>` or `<dd>`, under thousands of elements left open;
+  - an end tag that a special element stops, `</span>` past a `<div>`, under thousands of elements.
+
+  8,000 lines with a `@get(` that never closes took 1.3 s to check in IntelliJ and the build and
+  2.4 s in VS Code; now about 0.1 s. Every answer is the same as before.
+- The analysis's own reading of which element holds which no longer slows down with the square of
+  the file (#509). Thousands of `<thead>` left open, end tags that close nothing, and
+  indicators deep in elements beside a request that sends a form each went through every open
+  element, and an indicator whose form `selector: '#id'` names went through every tag: 8,000 lines
+  of the first took 2.4 s to check in VS Code, now under 0.1 s. Every answer is the same as before.
+- PHP's `<?= ?>`, or other server code with a `>` in it, in a tag no longer ends the tag, so the
+  attributes after it are checked (#505): `<div <?= $attrs ?> data-text="$a-b">` and
+  `<div class=${a > b ? 'x' : ''} data-text="$a-b">` reported nothing for `$a-b`. The markup reading
+  now passes over the constructs of catalog/template-syntax.json between attributes and in a value
+  without quotes: `<?= ?>`, `${ }`, `$!{ }`, `#{ }`, `*{ }`, `@{ }`,
+  `!{ }`, FreeMarker's `[#if ]`, `[= ]` and `</@macro>`, and in a value `{{ }}` and `<%= %>` too. One
+  it did not read before is passed over only where it closes before the next tag starts, so code left
+  open while it is typed hides no tag after it.
+- A comment's or a raw-text element's opener in a template comment, `@* <textarea> *@`, or written as a
+  string by template output, `{{ "<!--" }}`, no longer hides the checks after it (#505). The page may
+  never get that opener, so where the comment or the output closes on its line and the opener does not
+  close in it too, it opens no comment and no raw text; the tag is still read. The comments are those of
+  Handlebars, Go, Blade, ERB, Pebble, Smarty, Razor and Velocity. Smarty, Razor and Velocity comments
+  with a `>` in them no longer end a tag either, where they close before the next tag starts.
+- Whether a page writes signals at run time, which leaves a class read without `@Serializable`
+  unjudged, is read in the tags core's walk reads, as every other check of the page is, and no longer
+  by a list of template comments of the analysis's own (#513). A `data-signals` a template writes in
+  raw text such as `<textarea>` or `<title>`, in a comment in a tag, `<div @* data-signals="{{ x }}" *@>`,
+  or in a `{{!-- --}}` after a `}}` in it no longer counts, and one after a `{#` or a `{{!--` that never
+  closes does. Template code that writes the attribute itself counts as before, in a tag,
+  `<div <%= "data-signals=#{json}" %>>`, and in PHP in text. The page is read for it in time that grows
+  with the page, where a page with one `data-signals` and many rows took time that grew with its square.
+- The attributes after a FreeMarker comment with a `>` in it, `<div <#-- a > b --> data-text="$a-b">`,
+  are checked: the `>` no longer ends the tag (#513).
+- A comment of the file's own template engine holds no markup: `@* *@` in Razor, `{{-- --}}` in Blade,
+  `{{/* */}}` and `{{- /* */ -}}` in Go's templates, `<%# %>` in ERB and EJS and `#* *#` in Velocity, on
+  one line or over several, where it closes (#515). Nothing in it is checked, no signal it reads is looked
+  for or renamed, and a `data-signals` or a `data-ignore` in it counts for nothing; a signal it declares is
+  still offered, as one in any comment is. A comment over several lines that holds a `<!--` or a
+  `<textarea>` no longer hides the checks after it. The engine is named by the file, `.cshtml`,
+  `.blade.php`, `.gohtml`, `.erb`, `.ejs`, `.vm` and the rest, or, for the open file's checks, by the
+  editor's language for it. In a file of no known engine, plain HTML or PHP among them, the same opener
+  may be other code, `${arg#*=}` or `{{--count}}`, and the markup after it is read as before.
+  `tokenize` gains an overload that takes the engine.
+- `data-ignore` hides what the browser puts in its element (#411). The analysis read which element
+  holds which with a stack of its own; core's walk now runs the HTML standard's tree construction
+  beside it, as parse5 does, and the analysis reads that: a `<div>` in a table stands before the
+  table, a `<form>` in a table holds nothing, a `<form>` or a `<div>` closes the `<p>` it stands in,
+  and a formatting element the browser opens again, `<b>` after a `</p>`, counts where each copy
+  stands, with the copy's own `data-ignore`. `<table data-ignore><div data-signals:count="1">`
+  declares `count`, and what `data-ignore` no longer hides is checked. The markup is read as
+  Datastar reads a patch: as a page where it holds `</html>`, `</head>` or `</body>` outside an
+  `<svg>`, where a second `<form>` is none and a `</form>` closes the form alone, and otherwise
+  inside `<body><template>`, where both forms stand and a `</form>` closes what its form holds. A tag
+  the browser drops, a `<td>` outside a table, still declares. In the tests' 2,021 generated pieces of markup, the signals declared differ from
+  the browser's in 1,137, where they differed in 1,402; most of what is left is raw text, which the
+  analysis reads as markup on purpose. `walkMarkup` gains `parents`, and `MarkupVisitor` gains
+  `parent`.
+- Completion, hover and parameter help give nothing in a comment of the file's engine's own, `@* *@` in Razor
+  or `{{-- --}}` in Blade, as the checks skip it, in both editors (#517); hover gives nothing in any
+  template comment the checks skip, `{# #}` among them, and keeps its answer in a template's own tags,
+  `<@macro onclick="@get('/x')"/>`. The project index names a file's engine as the open file's checks do:
+  by the editor's language for it, and otherwise by its name: in IntelliJ by the file type, as the checks
+  name it, for every file; in VS Code by an open document's language id, read again when the language is
+  changed, for unknown signals, find usages and rename alike. `ProjectIndex.put` takes the engine, and
+  `landingAsParsed` the comments.
+- A number or a boolean that may be null, `Int?`, written into a Datastar expression is let be, as one
+  that cannot be null is: it writes its digits or `null` (#497).
+- `attributes["data-signals"] = "{shopCount: 1}"`, kotlinx.html's object form, declares its keys as signals,
+  as the keyed form and `dataSignals` do (#495).
+- An attribute the DSL writes declares its signal however it is written: the value form,
+  `attributes["data-bind"] = "query"`, and `attributes.put(...)` or a helper of your own,
+  `attr("data-signals", "{query: ''}")`, as `attributes["data-signals:query"]` did. They declared
+  nothing, and a read of the signal was warned of. A keyed signal given an object,
+  `attributes["data-signals:hero"] = "{strength: 1}"`, declares its keys under it.
+- `attributes["..."]` in Kotlin is read with the prefix the build's check is given, `attributes["sl-text"]`
+  under `--prefix sl-`, as an HTML file is; it was read only as `data-` (#496).
+- A comment in a template's code is no part of the value: `${a /* note */}` with `a: Int` is a number, where
+  the text reading warned of it (#501).
+- Markup the author wrote is judged inside a Datastar expression or a script as any other text of the
+  same shape. `val page = "<b>x</b>"` read in `dataOnClick("go('$page')")` is the author's own and gets no
+  message, where it was warned of as markup; a property set to `"<b>" + name + "</b>"` is warned of in an
+  expression and a script, as `"b " + name` is, where it got a hint or nothing. A `<`, `&` or `%` in a
+  literal no longer keeps it from being the author's own words.
+- The analysis no longer throws on a template whose values are a date or a time and a number, as
+  `${if (b) day else n}` with `day: LocalDate` where IntelliJ typed both.
+- IntelliJ is asked about each value once: a second round of questions, which only the reading of markup
+  ever needed, is gone.
+- The Stream Inspector shows a message with no data and no event name, such as the id `sendLatest`
+  now sends after each render, as a dim line as it was written, `id: ...`, like a keep-alive
+  comment. It was a numbered frame with an empty row. A comment of several lines is shown on as
+  many lines.
+- `signal-null` is now said of `data-signals:name` with no value, an empty one, `null` or
+  `undefined`: the client removes the signal and declares nothing, and with `__ifmissing` it leaves
+  the signal as it is. The message names the signal as the client reads the key, `myKey` for
+  `my-key`. These had no message, or only "Empty Datastar expression."
+- The fix that makes a filter's `'/^$user/i'` a regular expression literal is no longer offered
+  where the pattern holds `$name` or `@name(`: Datastar rewrites those in a literal and leaves them
+  in a string.
+- "Move data-indicator before data-init" keeps the two apart where nothing stood between them,
+  `data-init="..."data-indicator:busy`: it wrote one attribute named `data-indicator:busydata-init`.
+- `scope-name` is said only of a name the expression reads from outside. A property after a space,
+  `obj . patch`, a getter or a key after a comment named `patch`, `typeof patch`, and `evt.x` behind
+  a test of `evt`, `typeof evt !== 'undefined' && evt.x`, got the warning and run without an error.
+  A name the expression binds itself is left alone and no longer silences the rest: `patch` in
+  `(() => patch)()` is now found. An expression that does not parse gets its syntax error alone.
+- "Use the object form" writes a comma in parentheses, `data-attr="{viewBox: ($a, $b)}"`, and is not
+  offered for statements, `$a; $b`: both became an expression that does not compile.
+
+### The IntelliJ plugin
+
+- A quick fix applied after an edit above it is made where the text now is. Pressed before the
+  highlighting had caught up, it wrote at the old place and mangled the call.
+- "Fix all problems in file" is no longer offered for Streamlord's fixes, in the editor or in the
+  results of Inspect Code: it ran fixes that were not chosen, and wrote them over each other.
+- Renaming a signal says which reads in Kotlin strings it cannot reach, as a conflict, where it
+  left them unrenamed without a word.
+
+### The VS Code extension
+
+- Fixes to the signal index, the quick fixes, the colour commands and the Stream Inspector: see
+  the extension's own changelog.
+
+### Docs
+
+- Production: what a request timer and a trace record of an open stream, measured, and how to
+  leave a stream out of them on Ktor, Spring WebMVC and WebFlux.
+- [Native image](https://streamlord.sobernetics.no/native-image/) uses the native build tools plugin
+  1.1.20, which needs GraalVM 25; on GraalVM for JDK 21, stay on 0.11.5.
+
+### Security
+
+- `streamlord-check` runs on guava 33.8.0 for CVE-2026-102554, high, on opentelemetry-api 1.68.0
+  for CVE-2026-118259 and CVE-2026-45292, and on lz4-java 1.15.0 for CVE-2025-12183, CVE-2025-66566,
+  CVE-2026-59949 and CVE-2026-106449 to CVE-2026-106453. The Analysis API brought in older
+  releases. lz4-java now comes from `at.yawk.lz4`, where the project moved. The check runs in a
+  process of its own in the build, never on an application's class path.
+- streamlord-live, the service behind the documentation site, is compiled with GraalVM CE 25.6.5.1
+  (JDK 25.0.5.1) instead of 21.0.2. A native image carries the JDK it was built with, and CE for
+  JDK 21 has had no update since January 2024.
+
 ## [0.25.0] - 2026-12-07
 
 This release checks Kotlin in the build with the types the compiler knows, and makes the messages

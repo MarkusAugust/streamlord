@@ -39,8 +39,8 @@ get("/feed") {
 ## Why use it
 
 **Everything is Kotlin.** You write both the page and the code that answers it in Kotlin. You use
-the framework you already have, Ktor or Spring. The HTML can be written with the kotlinx.html DSL,
-as a plain string, or with a template engine.
+the framework you already have, Ktor or Spring. The HTML can be written with the kotlinx.html DSL
+or with a template engine.
 
 **Mistakes show up while you type.** Datastar code is text inside HTML attributes, such as
 `data-on:click="@get('/feed')"`. The Kotlin compiler does not check that text, so a mistake there
@@ -60,8 +60,9 @@ coroutines. `streamlord-html` adds kotlinx.html.
 
 ## Does it fit?
 
-- Ktor 3.0 or newer, or Spring Boot 4 with WebMVC or WebFlux. Spring Boot 3 is not supported.
-- Kotlin 2.2 or newer, and JDK 17 or newer.
+- Ktor 3.0 or newer, or Spring Boot 4.1 or newer with WebMVC or WebFlux. Spring Boot 4.0 works with
+  Kotlin raised to 2.3. Spring Boot 3 is not supported.
+- Kotlin 2.3 or newer, and JDK 17 or newer.
 - A service written in Java should use the official
   [Datastar Java SDK](https://github.com/starfederation/datastar-java) instead.
 - An app that must work offline is a poor fit, since every change comes from your server.

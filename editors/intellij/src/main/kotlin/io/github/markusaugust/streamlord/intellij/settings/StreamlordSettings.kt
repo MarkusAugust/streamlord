@@ -32,9 +32,6 @@ class StreamlordSettings : PersistentStateComponent<StreamlordSettings.State> {
         /** Show "Open in Stream Inspector" in the gutter of Ktor and Spring routes. */
         var routeMarkers: Boolean = true
 
-        /** Inject HTML into Kotlin strings that look like HTML but carry no `@Language("HTML")`. */
-        var injectHtml: Boolean = true
-
         /** Leave the completion of `data-*` attribute names in HTML files to the official Datastar plugin when it is installed. */
         var yieldAttributeNamesToDatastarPlugin: Boolean = true
 

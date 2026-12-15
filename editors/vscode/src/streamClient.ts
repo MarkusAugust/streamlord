@@ -18,7 +18,8 @@ export interface StreamRequest {
 export interface StreamHandlers {
   onStatus?: (status: "connecting" | "open" | "closed", detail?: { http?: string; contentType?: string }) => void;
   onFrame?: (frame: DatastarFrame) => void;
-  onComment?: (text: string) => void;
+  /** A message the page applies nothing of, such as a keep-alive comment or an id alone, as it was written. */
+  onQuiet?: (text: string) => void;
   onNonSse?: (response: { http: string; contentType: string; body: string; headers: Record<string, string> }) => void;
   onError?: (message: string) => void;
 }
@@ -65,7 +66,7 @@ export async function openStream(req: StreamRequest, handlers: StreamHandlers, s
     const show = (events: StreamEvent[]) => {
       for (const event of events) {
         if (event.frame) handlers.onFrame?.(event.frame);
-        else handlers.onComment?.(event.comment ?? "");
+        else handlers.onQuiet?.(event.quiet ?? "");
       }
     };
     while (true) {

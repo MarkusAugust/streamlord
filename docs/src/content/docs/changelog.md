@@ -7,6 +7,41 @@ description: "What each release changed, and what it asks of your code."
 repository is authoritative and complete. This page carries what changes how you write code, and
 what to do.
 
+## 0.26.0
+
+**HTML in a Kotlin string is no longer read, and `interpolate` is gone.** `interpolate`, `Html` and
+`Trusted` are gone, with the `patchElements`, `respondElements` and `datastarElements` that took an
+`Html`. Write markup with the kotlinx.html DSL, `p { +"Welcome, $name" }`, or in a template, as
+[Write markup](/markup/) shows; kotlinx.html's `unsafe { +markup }` writes markup you built
+yourself. A `String` handed to `patchElements` still compiles, but nothing checks it, and a signal
+declared in it is unknown to the rest of the project.
+
+**Kotlin 2.3 or newer.** On Spring Boot 4.0, raise Kotlin to 2.3.21, as
+[Install](/install/#later-if-you-need-it) shows.
+
+**What only Streamlord's own modules call is no longer yours to call.** `Wire`, `SseDecoder`,
+`JsonParser`, `mergePatch` and the rest that CHANGELOG.md lists need
+`@OptIn(InternalStreamlordApi::class)`. `ServletIncomingRequest`, `WebFluxIncomingRequest`,
+`ServletSseSink`, `prepareForSse` and the constructor of `DatastarEvents` are internal: write
+`request.asIncomingRequest()`, `exchange.asIncomingRequest()` on WebFlux, and `datastarEvents(wire)`.
+
+**The strict check is gone.** Remove `strict` from `streamlord { }`, `<strict>` from the Maven
+plugin, `--strict`, and `strict = true` from `checkProject` and `failures`. The check fails on what
+it failed on before.
+
+**`sendLatest` sends its fingerprint as an id of its own, after each render.** A test that looked
+for it on the render's last event looks for it after.
+
+**Name `streamlord-bom`** and take the version off each Streamlord module, as [Install](/install/)
+shows. On Maven, and with Spring Boot's dependency-management plugin on Gradle, a version written on
+a module wins over the BOM.
+
+**A few analysis signatures changed.** A `when` over `TemplateEngine` needs `BLADE`, `GO` and
+`ERB`. Rebuild code compiled against `ProjectIndex.put`, which takes the file's engine.
+`SseMessage.isComment` is gone: `SseMessage.quiet` is a message with no data and no event name as
+it was written, or null, so `m.isComment` becomes `m.quiet != null`, which also holds for the bare
+`id:` that `sendLatest` now sends. `Modules.known` takes two flags.
+
 ## 0.24.0
 
 **`interpolate` refuses a mark it would lose.** It throws `InterpolationMismatchException` for
@@ -15,7 +50,7 @@ string, and for a mark of an outer block written in an inner one. Pass the value
 `interpolate("<b>%s</b>", name)`, or mark it in the block it is written in. A value marked in an
 `Html` the placeholder form built throws `UnsafeInterpolationException` anywhere but element text:
 hand it to that placeholder form as its own value, `interpolate("<b title=\"%s\">b</b>", name)`.
-[`interpolate-placeholders`](/messages/#interpolate-placeholders) has the rules.
+`interpolate` is gone since 0.26.0.
 
 **Every failure from a value or a client is a `StreamlordException`.** `redirect`,
 `ExecuteScript.redirect`, `interpolate` and `JsonNumber` threw `IllegalArgumentException`, and
@@ -45,12 +80,10 @@ code compiled against `CallSite`, `Fix`, `SignalFacts` or `ProjectSignals`. Java
 **A value is written where it stands.** `interpolate { """<a href="${+url}">${+title}</a>""" }`
 marks each value with `+`, and `interpolate` escapes or refuses it by where it landed, as it does
 the value of a `%s`. Nothing you have written changes: the placeholder form stays. The editors' fix
-for a value in an HTML string now writes the block. [Strings](/values/#markup-you-built-yourself) has
-the rules.
+for a value in an HTML string now writes the block. `interpolate` is gone since 0.26.0.
 
 **A build can ask for every mark.** `failures(strict = true)` also fails on the warnings of a
-value written without its mark. `failures()` is as it was.
-[The analysis](/editors/#a-stricter-check) shows the test.
+value written without its mark. `failures()` is as it was. The strict check is gone since 0.26.0.
 
 ## 0.22.0
 

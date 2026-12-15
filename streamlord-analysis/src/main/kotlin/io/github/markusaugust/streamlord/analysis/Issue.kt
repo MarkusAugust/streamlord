@@ -67,9 +67,6 @@ public class Fix private constructor(
     override fun toString(): String =
         "Fix(title=$title, start=$start, end=$end, text=$text, edits=$edits, preferred=$preferred, leads=$leads)"
 
-    /** Whether this fix and [other] write the same text, made once for both: the rewrite of a literal, of which each value offers a [copy]. */
-    internal fun sharesTextWith(other: Fix): Boolean = made === other.made
-
     internal companion object {
         /** A fix whose text is made the first time it is read. */
         fun later(
@@ -99,11 +96,7 @@ public enum class IssueCode(
     public val id: String,
 ) {
     KOTLIN_INTERPOLATION("kotlin-interpolation"),
-    UNESCAPED_INTERPOLATION("unescaped-interpolation"),
     UNSAFE_INTERPOLATION("unsafe-interpolation"),
-    INTERPOLATE_TEMPLATE("interpolate-template"),
-    INTERPOLATE_PLACEHOLDERS("interpolate-placeholders"),
-    TRUSTED_OUTSIDE_TEXT("trusted-outside-text"),
     EXPRESSION_SYNTAX("expression-syntax"),
     EMPTY_EXPRESSION("empty-expression"),
     ONE_VALUE("one-value"),
@@ -153,12 +146,8 @@ public enum class IssueCode(
     SIGNAL_NAME_HYPHEN("signal-name-hyphen"),
     ATTRIBUTE_NAME_CASE("attribute-name-case"),
     KEY_REFUSED("key-refused"),
-    MISSING_ID("missing-id"),
     MODE_NEEDS_SELECTOR("mode-needs-selector"),
     SELECTOR_WITHOUT_TRANSITION("selector-without-transition"),
-    UNCLOSED("unclosed"),
-    STRAY_CLOSE("stray-close"),
-    TOP_LEVEL_TEXT("top-level-text"),
     BLANK_SELECTOR("blank-selector"),
     SELECTOR_NEWLINE("selector-newline"),
     SCRIPT_CLOSE("script-close"),

@@ -28,14 +28,6 @@ fun FlowContent.archiveOrders() {
 }
 ```
 
-```kotlin tab="String" group=markup sample=declarations
-val archiveOrdersHtml =
-    $$"""
-    <button data-indicator="orders._archiving" data-on:click="@post('/orders/archive')">Archive</button>
-    <p hidden data-attr:hidden="!$orders._archiving">Archiving…</p>
-    """.trimIndent()
-```
-
 ```html tab="Template" group=markup
 <button data-indicator="orders._archiving" data-on:click="@post('/orders/archive')">Archive</button>
 <p hidden data-attr:hidden="!$orders._archiving">Archiving…</p>
@@ -66,11 +58,12 @@ val tally = kotlinx.coroutines.flow.MutableStateFlow(0)
 
 fun tallyView(count: Int): List<DatastarEvent> =
     listOf(
-        PatchElements(
-            """<p id="tally">$count</p>""",
-            selector = "#view",
-            mode = ElementPatchMode.INNER,
-        ),
+        patchElements(selector = "#view", mode = ElementPatchMode.INNER) {
+            p {
+                id = "tally"
+                +"$count"
+            }
+        },
     )
 ```
 
@@ -137,11 +130,15 @@ bookmark or a reload, gets the whole page, and a Datastar request the new result
 fun searchUrl(query: String): String =
     "/search?q=" + java.net.URLEncoder.encode(query, Charsets.UTF_8)
 
-fun searchResults(query: String): Html =
-    interpolate { """<ul id="results"><li>Results for ${+query}</li></ul>""" }
+fun TagConsumer<*>.searchResults(query: String) {
+    ul {
+        id = "results"
+        li { +"Results for $query" }
+    }
+}
 
-fun searchPage(results: Html): String =
-    "<!doctype html><html><body>$results</body></html>"
+fun searchPage(query: String): String =
+    "<!doctype html>" + elements { html { body { consumer.searchResults(query) } } }
 ```
 
 ```kotlin sample=ktor-routing
@@ -149,11 +146,11 @@ get("/search") {
     val query = call.request.queryParameters["q"].orEmpty()
 
     if (!call.isDatastarRequest) {
-        call.respondText(searchPage(searchResults(query)), ContentType.Text.Html)
+        call.respondText(searchPage(query), ContentType.Text.Html)
         return@get
     }
     call.respondDatastar {
-        patchElements(searchResults(query))
+        patchElements { searchResults(query) }
         patchSignals("q" to query)
         replaceUrl(searchUrl(query))
     }

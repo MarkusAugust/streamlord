@@ -12,7 +12,6 @@ import io.github.markusaugust.streamlord.core.domain.CspNonce
 import io.github.markusaugust.streamlord.core.domain.ElementsGuard
 import io.github.markusaugust.streamlord.core.domain.MarkupVisitor
 import io.github.markusaugust.streamlord.core.domain.SignalNames
-import io.github.markusaugust.streamlord.core.domain.TextPlace
 import io.github.markusaugust.streamlord.core.domain.templateConstructEnd
 import io.github.markusaugust.streamlord.core.domain.walkMarkup
 import io.github.markusaugust.streamlord.core.json.JsonParser
@@ -77,27 +76,6 @@ private fun clientMs(tag: String): Double? {
 
 /** [ms] as JavaScript writes a number of no more than fifteen digits: `5`, `1.5`. */
 private fun jsFormat(ms: Double): String = if (ms % 1 == 0.0) ms.toLong().toString() else ms.toString()
-
-/**
- * The elements whose end tag HTML lets the author leave out, each with the start tags that close
- * it. `<p>` is closed by another `<p>` only: the block elements that also close it in a browser
- * are left alone, so that `<p><div></div></p>` reads the way its author meant it.
- */
-private val OPTIONAL_END: Map<String, Set<String>> =
-    mapOf(
-        "li" to setOf("li"),
-        "p" to setOf("p"),
-        "dt" to setOf("dt", "dd"),
-        "dd" to setOf("dt", "dd"),
-        "option" to setOf("option", "optgroup"),
-        "optgroup" to setOf("optgroup"),
-        "td" to setOf("td", "th"),
-        "th" to setOf("td", "th"),
-        "tr" to setOf("tr"),
-        "thead" to setOf("tbody", "tfoot"),
-        "tbody" to setOf("tbody", "tfoot"),
-        "tfoot" to setOf("tbody"),
-    )
 
 /** Datastar reads `500ms`, `1s`, and a bare number as milliseconds. */
 private val DURATION = regex("""^\d+(ms|s)?$""")
@@ -296,7 +274,7 @@ internal fun tagHasTemplateSyntax(
 internal fun hasForeignTemplateSyntax(value: String): Boolean = hasTemplateSyntax(value.replace(PLACEHOLDER, "kt____"))
 
 /**
- * The issues of [text], an expression with a [PLACEHOLDER] where a Kotlin template or a `%s` writes a
+ * The issues of [text], an expression with a [PLACEHOLDER] where a Kotlin template writes a
  * value the code computes: none on a placeholder, whose text is not the value's, and the rest judged
  * as ever. Where a placeholder in code may be a signal the author meant, `$count` read by Kotlin, as
  * [signalMeant] says of its offset, the syntax is that reading's too and no syntax error is told.
@@ -348,33 +326,12 @@ public data class Tag(
     val attributes: List<Attribute>,
 )
 
-public data class TextRun(
-    val start: Int,
-    val end: Int,
-)
-
 public data class Tokens(
     val tags: List<Tag>,
-    val topLevelText: List<TextRun>,
-)
-
-public data class MarkupOptions(
-    /** Each top-level element must carry an id (no selector given, mode is outer/replace). */
-    val requireIds: Boolean,
-    /** Attribute prefix of the Datastar bundle. */
-    val prefix: String,
-    /** Validate data-* attributes and their expressions. */
-    val checkAttributes: Boolean,
-    /** Kebab-case signal names the source declares with `__case.kebab`, which `$my-value` then reaches as written. */
-    val hyphenatedSignals: Set<String> = emptySet(),
-    /** Whether the markup is a template's or an HTML file's, whose template comments and tags are skipped, rather than a Kotlin string's. */
-    val templates: Boolean = true,
-    /** As [Source.prefixSetting]. */
-    val prefixSetting: String = PREFIX_SETTING,
 )
 
 /**
- * The tags of [html] and its text outside any element, as core's [walkMarkup] reads them: the one
+ * The tags of [html], as core's [walkMarkup] reads them: the one
  * reading the checks share with the caret, the browser's as it parses a patch. With [templates], as
  * in a template or an HTML file, the comments and tags of a template language are skipped; a Kotlin
  * string leaves them to the browser, which reads `{# #}` and `<#--` as text and the tags in them as tags.
@@ -382,21 +339,99 @@ public data class MarkupOptions(
 public fun tokenize(
     html: String,
     templates: Boolean = true,
-): Tokens {
-    // A file's reads and what it writes at run time both read its tags: they are kept for the text last read.
-    lastTokens?.let { (key, tokens) -> if (key.first === html && key.second == templates) return tokens }
-    return readTokens(html, templates).also { lastTokens = (html to templates) to it }
+): Tokens = walked(html, templates).tokens
+
+/**
+ * [tokenize] of a file [engine] writes into: with [templates], a comment of the engine's own that closes,
+ * `@* *@` in Razor or `{{-- --}}` in Blade, holds no tags either, over lines too. In a file of no known
+ * engine such an opener may be other code, and is read; without [templates] the engine is not asked.
+ */
+public fun tokenize(
+    html: String,
+    templates: Boolean,
+    engine: TemplateEngine?,
+): Tokens = walked(html, templates, engine).tokens
+
+/**
+ * What one walk of a page gives: its [tokens], and the [code] the template engine runs where the walk
+ * reads no markup, which may write attributes of its own: template code between a tag's attributes,
+ * `<div <%= attrs %>>`, and PHP in text, `<?php echo "<div ...>" ?>`, each from its start to its end.
+ */
+internal class Walked(
+    val tokens: Tokens,
+    val code: List<IntRange>,
+    /** The template comments the walk passes over, `{# #}` or `@* *@`, which hold nothing of the page. */
+    val templateComments: List<IntRange> = emptyList(),
+    /** Each tag's elements in the browser's tree, by where the tag starts: its own first, then its copies. */
+    val elements: Map<Int, List<Placed>> = emptyMap(),
+) {
+    /** The element the browser's tree puts each opening tag's own element in, by where the tag starts, or null at the top. */
+    val parents: Map<Int, Tag?>
+
+    init {
+        // Built here, not on first use: a walk is kept for the text last read and read from several threads.
+        val byStart = tokens.tags.filter { !it.closing }.associateBy { it.start }
+        parents =
+            byStart.keys.associateWith { start ->
+                elements[start]
+                    ?.firstOrNull()
+                    ?.parent
+                    ?.takeIf { it >= 0 }
+                    ?.let(byStart::get)
+            }
+    }
 }
 
+/** An element in the browser's tree: the tag of the element it stands in, or -1 for none, and which of that tag's elements. */
+internal class Placed(
+    val parent: Int,
+    val parentCopy: Int,
+)
+
+/**
+ * Whether a template comment the walk passes over starts at [at] in [html]: one every template file has, `{# #}`,
+ * `{{! }}`, `<#-- -->` or `<%-- --%>`, or one of the engine's own [comments], Go's in the form that trims the space too.
+ */
+private fun isTemplateComment(
+    html: String,
+    at: Int,
+    comments: Set<String>,
+): Boolean =
+    TEMPLATE_COMMENT_OPENERS.any { html.startsWith(it, at) } || comments.any { html.startsWith(it, at) } ||
+        ("{{/*" in comments && html.startsWith("{{- /*", at))
+
+private val TEMPLATE_COMMENT_OPENERS = listOf("{#", "{{!", "<#--", "<%--")
+
+/** [tokenize]'s walk of [html] with what it passes over as code. */
+internal fun walked(
+    html: String,
+    templates: Boolean = true,
+    engine: TemplateEngine? = null,
+): Walked {
+    // A file's reads and what it writes at run time both read its tags: they are kept for the text last read.
+    val comments = if (templates) setOfNotNull(engine?.comment) else emptySet()
+    lastWalk?.let { (key, walk) -> if (key.templates == templates && key.comments == comments && key.html == html) return walk }
+    return readTokens(html, templates, comments).also { lastWalk = WalkKey(html, templates, comments) to it }
+}
+
+private class WalkKey(
+    val html: String,
+    val templates: Boolean,
+    val comments: Set<String>,
+)
+
 @Volatile
-private var lastTokens: Pair<Pair<String, Boolean>, Tokens>? = null
+private var lastWalk: Pair<WalkKey, Walked>? = null
 
 private fun readTokens(
     html: String,
     templates: Boolean,
-): Tokens {
+    comments: Set<String>,
+): Walked {
     val tags = ArrayList<Tag>()
-    val topLevelText = ArrayList<TextRun>()
+    val code = ArrayList<IntRange>()
+    val skipped = ArrayList<IntRange>()
+    val elements = HashMap<Int, ArrayList<Placed>>()
     walkMarkup(
         withTemplateTagNames(html),
         object : MarkupVisitor {
@@ -435,64 +470,97 @@ private fun readTokens(
                 tags += Tag(html.substring(start + 2, start + 2 + name.length).asciiLowercase(), start, end, true, false, emptyList())
             }
 
-            override fun text(
+            override fun templateCode(
                 start: Int,
                 end: Int,
-                place: TextPlace,
             ) {
-                if (place.depth > 0) return
-                val t = html.substring(start, end)
-                if (t.isBlank()) return
-                val lead = t.length - t.trimStart().length
-                topLevelText += TextRun(start + lead, start + t.trimEnd().length)
+                code += start until end
+            }
+
+            override fun parent(
+                start: Int,
+                copy: Int,
+                parent: Int,
+                parentCopy: Int,
+            ) {
+                val list = elements.getOrPut(start) { ArrayList() }
+                while (list.size <= copy) list += Placed(-1, 0)
+                list[copy] = Placed(parent, parentCopy)
+            }
+
+            override fun declaration(
+                start: Int,
+                end: Int,
+            ) {
+                if (templates && html.startsWith("<?", start)) code += start until end
+                if (templates && isTemplateComment(html, start, comments)) skipped += start until end
             }
         },
         templates,
+        comments,
+        parents = true,
     )
-    return Tokens(tags, topLevelText)
-}
-
-/**
- * A start tag closes the open elements whose end tag was left out: `<li>` closes the `<li>`
- * before it, `<tbody>` closes the cell, the row and the `<thead>` above it. The search stops
- * at the first element that needs its end tag.
- */
-private fun <T> closeImplied(
-    stack: MutableList<T>,
-    opening: String,
-    name: (T) -> String,
-) {
-    var i = stack.size - 1
-    while (i >= 0) {
-        val closers = OPTIONAL_END[name(stack[i])] ?: return
-        if (opening in closers) {
-            while (stack.size > i) stack.removeAt(stack.size - 1)
-        }
-        i--
-    }
+    return Walked(Tokens(tags), code, skipped, elements)
 }
 
 /**
  * The start tags of [tags] whose attributes the client applies: not an element with
  * `data-ignore`, nor one inside it, nor one with `data-ignore__self` (shouldIgnore in engine.ts).
  * An element that carries the ignore attribute itself keeps that attribute alone, so that what is
- * wrong with it is still said. [parents] gives each tag's element, as `parents` reads it.
+ * wrong with it is still said. [elements] gives each tag's elements in the browser's tree, as core's walk reads
+ * them: its own, and the copies the tree builder makes of a formatting element left open, each of which carries the
+ * tag's attributes. A tag is applied where any of its elements stands outside every element with `data-ignore`.
  */
 internal fun appliedTags(
     tags: List<Tag>,
     prefix: String,
-    parents: Map<Int, Tag?> = parents(tags),
+    elements: Map<Int, List<Placed>>,
 ): List<Tag> {
     val ignore = prefix + "ignore"
     val self = ignore + "__self"
+    val ignoring =
+        tags
+            .filter { tag ->
+                !tag.closing && tag.attributes.any { it.name.asciiLowercase() == ignore }
+            }.mapTo(HashSet()) { it.start }
 
-    // Whether each element, by where it starts, has data-ignore or stands in one that has.
-    val ignored = HashMap<Int, Boolean>()
+    // Whether an element, by its tag's start and which of the tag's elements it is, has data-ignore or stands in one
+    // that has. The tree has no cycle, but a copy may stand in an element whose tag starts after its own: each answer
+    // is found by going up and kept for every element on the way.
+    val hidden = HashMap<Long, Boolean>()
+
+    fun hides(
+        start: Int,
+        copy: Int,
+    ): Boolean {
+        val path = ArrayList<Long>()
+        var s = start
+        var c = copy
+        var answer = false
+        while (s >= 0) {
+            val key = (s.toLong() shl 32) or c.toLong()
+            val known = hidden[key]
+            if (known != null) {
+                answer = known
+                break
+            }
+            path += key
+            if (s in ignoring) {
+                answer = true
+                break
+            }
+            val placed = elements[s]?.getOrNull(c) ?: break
+            s = placed.parent
+            c = placed.parentCopy
+        }
+        for (key in path) hidden[key] = answer
+        return answer
+    }
     return tags.mapNotNull { tag ->
         if (tag.closing) return@mapNotNull null
         val names = tag.attributes.map { it.name.asciiLowercase() }
-        val inIgnored = ignore in names || parents.getValue(tag.start)?.let { ignored.getValue(it.start) } == true
-        ignored[tag.start] = inIgnored
+        val inIgnored =
+            ignore in names || elements[tag.start].orEmpty().ifEmpty { listOf(Placed(-1, 0)) }.all { hides(it.parent, it.parentCopy) }
         when {
             !inIgnored && self !in names -> {
                 tag
@@ -520,21 +588,34 @@ private fun nestedForm(tags: List<Tag>): Int {
     return Int.MAX_VALUE
 }
 
-/** The element each opening tag of [tags] stands in, by where the tag starts, or null for one at the top. */
-internal fun parents(tags: List<Tag>): Map<Int, Tag?> {
-    val open = ArrayList<Tag>()
-    val out = HashMap<Int, Tag?>()
-    for (tag in tags) {
-        if (tag.closing) {
-            val idx = open.indexOfLast { it.name == tag.name }
-            if (idx >= 0) while (open.size > idx) open.removeAt(open.size - 1)
-            continue
+/**
+ * The nearest `<form>` of each opening tag, the tag itself or an element it stands in as [parents] gives them, or
+ * null. What is found is kept for every tag on the way, so each element is gone through once.
+ */
+private class FormsAround(
+    private val parents: Map<Int, Tag?>,
+) {
+    private val found = HashMap<Int, Tag?>()
+
+    fun of(tag: Tag): Tag? {
+        val path = ArrayList<Tag>()
+        var at: Tag? = tag
+        var form: Tag? = null
+        while (at != null) {
+            if (at.name == "form") {
+                form = at
+                break
+            }
+            if (found.containsKey(at.start)) {
+                form = found[at.start]
+                break
+            }
+            path += at
+            at = parents.getValue(at.start)
         }
-        closeImplied(open, tag.name) { it.name }
-        out[tag.start] = open.lastOrNull()
-        if (!tag.selfClosing) open += tag
+        for (t in path) found[t.start] = form
+        return form
     }
-    return out
 }
 
 /**
@@ -841,86 +922,6 @@ public class MarkupValidator(
     /** A call to one of them, written as Datastar parses it: no space before the parenthesis. */
     private val backendAction = regex("@(?:" + backendActions.joinToString("|") { Regex.escape(it) } + ")\\(")
 
-    public fun validateMarkup(
-        html: String,
-        opts: MarkupOptions,
-    ): List<Issue> {
-        val issues = ArrayList<Issue>()
-        val (tags, topLevelText) = tokenize(html, opts.templates)
-        val parents by lazy(LazyThreadSafetyMode.NONE) { parents(tags) }
-        val appliedTags = if (opts.checkAttributes) appliedTags(tags, opts.prefix, parents) else emptyList()
-        val applied = appliedTags.associateBy { it.start }
-        val stack = ArrayList<Tag>()
-        val topLevel = ArrayList<Tag>()
-        for (tag in tags) {
-            if (tag.closing) {
-                val idx = stack.indexOfLast { it.name == tag.name }
-                if (idx < 0) {
-                    issues += Issue(tag.start, tag.end, "Stray closing tag </${tag.name}>.", Severity.ERROR, IssueCode.STRAY_CLOSE)
-                } else {
-                    for (unclosed in stack.subList(idx + 1, stack.size)) {
-                        if (unclosed.name in OPTIONAL_END) continue
-                        issues +=
-                            Issue(unclosed.start, unclosed.end, "<${unclosed.name}> is never closed.", Severity.ERROR, IssueCode.UNCLOSED)
-                    }
-                    while (stack.size > idx) stack.removeAt(stack.size - 1)
-                }
-                continue
-            }
-            closeImplied(stack, tag.name) { it.name }
-            if (stack.isEmpty()) topLevel += tag
-            if (!tag.selfClosing) stack += tag
-            applied[tag.start]?.let { read ->
-                issues +=
-                    validateAttributes(
-                        read,
-                        opts.prefix,
-                        html.substring(tag.start, tag.end),
-                        opts.hyphenatedSignals,
-                        prefixSetting = opts.prefixSetting,
-                        movable = opts.templates,
-                    )
-            }
-        }
-        if (opts.checkAttributes) issues += documentIssues(html, tags, appliedTags, parents, opts.prefix, opts.templates)
-        for (unclosed in stack) {
-            if (unclosed.name in OPTIONAL_END) continue
-            issues += Issue(unclosed.start, unclosed.end, "<${unclosed.name}> is never closed.", Severity.ERROR, IssueCode.UNCLOSED)
-        }
-        // Into a selector the client patches text as it patches elements.
-        for (t in if (opts.requireIds) topLevelText else emptyList()) {
-            if (TEMPLATE_SYNTAX.containsMatchIn(html.substring(t.start, t.end))) continue
-            issues +=
-                Issue(
-                    t.start,
-                    t.end,
-                    "Datastar patches complete elements, not text fragments. Wrap this in an element.",
-                    Severity.WARNING,
-                    IssueCode.TOP_LEVEL_TEXT,
-                )
-        }
-        if (opts.requireIds) {
-            for (tag in topLevel) {
-                if (tag.name == "html" || tag.name == "body" || tag.name == "head") continue
-                if (tag.attributes.none { it.name.equals("id", ignoreCase = true) }) {
-                    val afterName = tag.start + 1 + tag.name.length
-                    issues +=
-                        Issue(
-                            start = tag.start,
-                            end = tag.end,
-                            message =
-                                "<${tag.name}> has no id. Without a selector, Datastar matches top-level elements by id " +
-                                    "and silently ignores the rest.",
-                            severity = Severity.WARNING,
-                            code = IssueCode.MISSING_ID,
-                            fixes = listOf(Fix("Add id=\"${tag.name}\"", afterName, afterName, " id=\"${tag.name}\"")),
-                        )
-                }
-            }
-        }
-        return issues
-    }
-
     /** Validate the Datastar attributes on one tag. */
     public fun validateAttributes(
         tag: Tag,
@@ -1203,6 +1204,37 @@ public class MarkupValidator(
                         IssueCode.MISSING_VALUE,
                     )
             }
+            // The client merges no value, an empty one, null and undefined under the key alike: the signal is
+            // removed, and __ifmissing leaves it as it is.
+            val unset =
+                if (spec.name == "signals" && !parsed.key.isNullOrEmpty() && !templated && !cut) {
+                    when (attr.value?.trim()) {
+                        null, "" -> "has no value"
+                        "null" -> "is null"
+                        "undefined" -> "is undefined"
+                        else -> null
+                    }
+                } else {
+                    null
+                }
+            if (unset != null) {
+                val signal = ClientCasing.readKey(attr.name.substring(prefix.length + spec.name.length + 1))
+                val does =
+                    if (parsed.modifiers.any { it.name == "ifmissing" }) {
+                        ", and with __ifmissing Datastar leaves $signal as it is"
+                    } else {
+                        ": Datastar removes $signal if it is there"
+                    }
+                issues +=
+                    Issue(
+                        attr.nameStart,
+                        nameEnd,
+                        "${attr.name} $unset, so it does not declare $signal$does. " +
+                            "Give it the value it starts as, such as ${attr.name}=\"''\".",
+                        Severity.WARNING,
+                        IssueCode.SIGNAL_NULL,
+                    )
+            }
             if (spec.requires == Requires.EXCLUSIVE && hasKey == hasValue) {
                 issues +=
                     Issue(
@@ -1329,13 +1361,15 @@ public class MarkupValidator(
             val value = attr.value
             // An empty value is no value to the client, which raises ValueRequired where one is
             // needed and otherwise runs nothing: an empty expression, as a blank one is.
-            if (value == "" && spec.valueKind == ValueKind.EXPRESSION && spec.requires != Requires.VALUE) {
+            if (value == "" && unset == null && spec.valueKind == ValueKind.EXPRESSION && spec.requires != Requires.VALUE) {
                 issues += Issue(attr.nameStart, nameEnd, "Empty Datastar expression.", Severity.WARNING, IssueCode.EMPTY_EXPRESSION)
             }
             // The value as the checks judge it, the file's engine's own syntax masked; null where it waits for rendering.
             val masked = value?.let { judgedValue(it, engine) }
             val expression = value?.let { judgedValue(it, engine, aroundPlaceholders = true) }
-            if (expression != null && spec.valueKind == ValueKind.EXPRESSION && expression.isNotEmpty()) {
+            // A blank value of a signal's key is told of above, as the value it lacks.
+            val told = unset != null && expression?.isBlank() == true
+            if (expression != null && spec.valueKind == ValueKind.EXPRESSION && expression.isNotEmpty() && !told) {
                 val decoded = decodeEntities(expression)
 
                 fun source(
@@ -1420,10 +1454,10 @@ public class MarkupValidator(
     /**
      * The checks that read the whole document [src] of [tags], of which the client applies [applied]: a
      * signal two indicators write, an indicator beside a form that may never end its request, and a
-     * `<meta>` policy Datastar cannot run under. [parents] gives each tag's element, as `parents` reads it. The fix that
-     * adds the nonce is offered where the text is [movable], as in [validateAttributes]. The indicator checks judge
-     * no element from the first `<form>` inside a form ([nestedForm]) on: the parser drops one of the two and ends
-     * the other where [parents] does not follow it.
+     * `<meta>` policy Datastar cannot run under. [parents] gives the element each tag's element stands in, as core's
+     * walk reads it. The fix that adds the nonce is offered where the text is [movable], as in [validateAttributes].
+     * The indicator checks judge no element from the first `<form>` inside a form ([nestedForm]) on: a page drops
+     * the inner one, a patch keeps both, and which the file is cannot always be told.
      */
     internal fun documentIssues(
         src: String,
@@ -1433,10 +1467,9 @@ public class MarkupValidator(
         prefix: String,
         movable: Boolean,
     ): List<Issue> {
-        val around = { tag: Tag -> generateSequence(tag) { parents.getValue(it.start) } }
         val nested = nestedForm(tags)
         val known = applied.takeWhile { it.start < nested }
-        return sharedIndicators(src, tags, known, prefix) + indicatorsWithInvalidForm(src, tags, known, prefix, around) +
+        return sharedIndicators(src, tags, known, prefix) + indicatorsWithInvalidForm(src, tags, known, prefix, FormsAround(parents)) +
             metaPolicy(src, tags, applied, prefix, movable)
     }
 
@@ -1622,18 +1655,28 @@ public class MarkupValidator(
      * `data-on:submit`: while the form is invalid the client returns before the request ends and never
      * dispatches its end (fetch.ts), so the indicator stays on. The browser fires submit only for a
      * valid form. The form is the one the `selector` option names, or else the closest around the
-     * element ([around], from it out); one with `novalidate` the client does not check, and with none
-     * it throws and the request ends. A selector that is no id of an element of the document is not
-     * followed.
+     * element ([forms], the element itself or one it stands in); one with `novalidate` the client
+     * does not check, and with none it throws and the request ends. A selector that is no id of an
+     * element of the document is not followed.
      */
     private fun indicatorsWithInvalidForm(
         src: String,
         tags: List<Tag>,
         applied: List<Tag>,
         prefix: String,
-        around: (Tag) -> Sequence<Tag>,
+        forms: FormsAround,
     ): List<Issue> {
         fun judged(tag: Tag) = !tagHasTemplateSyntax(tag, src.substring(tag.start, tag.end))
+
+        // The first opening tag with each id, as the document's `#id` finds it.
+        val byId by lazy(LazyThreadSafetyMode.NONE) {
+            val out = HashMap<String, Tag>()
+            for (t in tags) {
+                if (t.closing) continue
+                for (a in t.attributes) if (a.name.asciiLowercase() == "id") out.getOrPut(decodeEntities(a.value.orEmpty()).text) { t }
+            }
+            out
+        }
 
         // The form the client validates for a call of [options], where it is known.
         fun form(
@@ -1645,14 +1688,11 @@ public class MarkupValidator(
             val found =
                 when {
                     selector == null || selector.written in setOf(Written.NULL, Written.UNDEFINED) || selector.text == "" -> {
-                        around(tag).firstOrNull { it.name == "form" }
+                        forms.of(tag)
                     }
 
                     id != null -> {
-                        tags.firstOrNull { t ->
-                            !t.closing &&
-                                t.attributes.any { it.name.asciiLowercase() == "id" && decodeEntities(it.value.orEmpty()).text == id }
-                        }
+                        byId[id]
                     }
 
                     else -> {
@@ -1816,7 +1856,9 @@ public class MarkupValidator(
                 var space = local(indicator.nameStart)
                 while (space > local(init.nameStart) && source[space - 1].isWhitespace()) space--
                 val replaced = source.substring(local(init.nameStart), local(end))
-                val text = moved + source.substring(space, local(indicator.nameStart)) + source.substring(local(init.nameStart), space)
+                // Right after a closing quote nothing parts the two, and moved so they would run together into one name.
+                val between = source.substring(space, local(indicator.nameStart)).ifEmpty { " " }
+                val text = moved + between + source.substring(local(init.nameStart), space)
                 // In a Kotlin string a quote, a backslash or a dollar may be written escaped, which this text does not know.
                 Fix("Move ${prefix}indicator before ${prefix}init", init.nameStart, end, text).takeIf {
                     movable || replaced.none { c -> c == '"' || c == '\\' || c == '$' || c == '\n' }
@@ -2198,9 +2240,17 @@ public class MarkupValidator(
         val keyStart = attr.nameStart + colon + 1
         val name = prefix + spec.name
 
-        /** [attr] as the object form, which keeps [as] as written; null where its value holds both quotes. */
+        /**
+         * [attr] as the object form, which keeps [as] as written; null where its value holds both quotes, or is
+         * statements, which no property holds. A comma would end the property, so `$a, $b` goes in parentheses.
+         */
         fun objectForm(`as`: String): Fix? {
-            val value = attr.value ?: return null
+            val written = attr.value ?: return null
+            val js = clientRewrite(decodeEntities(written).text).js
+            val whole = JsParser.expression(js)
+            if (whole.error != null && JsParser.error(js) == null) return null
+            val comma = whole.nodes.lastOrNull()?.let { it.type == JsKind.SEQUENCE && it.outerStart == it.start } == true
+            val value = if (comma) "($written)" else written
             val quote =
                 when {
                     '"' !in value -> '"'

@@ -28,14 +28,6 @@ class CompletionOrderTest : StreamlordTestCase() {
         return InjectedLanguageEditorUtil.getTopLevelEditor(myFixture.editor).document.text
     }
 
-    fun `test an event that starts with the letters comes first, and its quotes are escaped in a string`() {
-        assertEquals("fun f() = \"<button data-on:click=\\\"\\\"\"", taken("\"", "\""))
-    }
-
-    fun `test an event in a raw string has bare quotes`() {
-        assertEquals("fun f() = \"\"\"<button data-on:click=\"\"\"\"\"", taken("\"\"\"", "\"\"\""))
-    }
-
     fun `test the list is sorted again for each letter typed`() {
         myFixture.configureByText("page.html", "<button data-on:<caret>")
         myFixture.completeBasic()

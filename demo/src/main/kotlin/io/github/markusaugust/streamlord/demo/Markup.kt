@@ -1,7 +1,6 @@
 package io.github.markusaugust.streamlord.demo
 
 import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
-import io.github.markusaugust.streamlord.core.domain.interpolate
 import kotlinx.html.TagConsumer
 import kotlinx.html.a
 import kotlinx.html.div
@@ -34,14 +33,10 @@ public fun TagConsumer<*>.results(
     }
 
     if (hits.isEmpty()) {
-        /*
-         * The one place a reader's own words reach the page, so it is written as a string and
-         * filled by `interpolate` rather than by the DSL. The placeholder lands in element text,
-         * which escaping makes safe; one in a `data-*` attribute would be refused here instead of
-         * becoming a Datastar expression the server signed.
-         */
-        onTagContentUnsafe {
-            +interpolate("""<p class="lt-paragraph" data-size="small">Nothing matches “%s”.</p>""", query).text
+        // The one place a reader's own words reach the page: as element text, which kotlinx.html escapes.
+        p("lt-paragraph") {
+            attributes["data-size"] = "small"
+            +"Nothing matches “$query”."
         }
         return
     }

@@ -34,20 +34,6 @@ class ExpressionHelpTest : StreamlordTestCase() {
         assertContainsElements(lookups("b.html", signals + "<div data-text='\$<caret>'></div>"), "\$busy")
     }
 
-    fun `test a signal in an ordinary kotlin string keeps its escaped dollar`() {
-        myFixture.configureByText(
-            "View.kt",
-            "val signals = \"<div data-signals:busy=\\\"0\\\" data-signals:bubble=\\\"0\\\"></div>\"\nval x = \"<div data-text=\\\"\\\$bu<caret>\\\"></div>\"",
-        )
-        // One item is inserted at once; with more, the signal is picked from the list.
-        val items = myFixture.completeBasic()
-        if (items != null) {
-            myFixture.lookup.currentItem = items.first { it.lookupString.endsWith("busy") }
-            myFixture.finishLookup(Lookup.NORMAL_SELECT_CHAR)
-        }
-        assertTrue(myFixture.file.text, myFixture.file.text.contains("\\\$busy\\\""))
-    }
-
     fun `test the options of a backend action not yet written`() {
         val options = lookups("c.html", "<div data-on:click=\"@get('/x', {retry: 'never', re<caret>})\"></div>")
         assertContainsElements(options, "retryInterval", "retryScaler")
@@ -121,10 +107,16 @@ class ExpressionHelpTest : StreamlordTestCase() {
         assertNotNull(DatastarParameterInfoHandler().findElementForParameterInfo(create))
     }
 
-    // HTML injected into a Kotlin string is read from the string, decoded.
-    fun `test options in html injected into a kotlin string`() {
-        val options = lookups("Page.kt", "fun page() = \"\"\"<div data-on:click=\"@get('/x', {ret<caret>})\"></div>\"\"\"")
-        assertContainsElements(options, "retry", "retryInterval")
+    // A comment of the file's own engine holds nothing to help with, as the checks skip it (#517).
+    fun `test no options or parameter info in a comment of the file's engine`() {
+        val text = "@* <div data-on:click=\"@get('/x', {ret<caret>})\"></div> *@"
+        assertEmpty(lookups("page.cshtml", text))
+        myFixture.configureByText("call.cshtml", "@* <div data-on:click=\"@get('/x', <caret>)\"></div> *@")
+        assertNull(
+            DatastarParameterInfoHandler().findElementForParameterInfo(MockCreateParameterInfoContext(myFixture.editor, myFixture.file)),
+        )
+        // A Razor comment is no comment in a plain HTML file.
+        assertContainsElements(lookups("page.html", text), "retry", "retryInterval")
     }
 
     // The documentation of the lookup's items (F1 or Ctrl+Q while the list is open).

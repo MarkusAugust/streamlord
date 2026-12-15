@@ -4,11 +4,9 @@ import io.github.markusaugust.streamlord.core.domain.DatastarEvent
 import io.github.markusaugust.streamlord.core.domain.ElementNamespace
 import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
 import io.github.markusaugust.streamlord.core.domain.ExecuteScript
-import io.github.markusaugust.streamlord.core.domain.Html
 import io.github.markusaugust.streamlord.core.domain.PatchElements
 import io.github.markusaugust.streamlord.core.domain.PatchSignals
 import io.github.markusaugust.streamlord.core.domain.SignalNames
-import io.github.markusaugust.streamlord.core.domain.interpolate
 import io.github.markusaugust.streamlord.core.domain.withEventId
 import io.github.markusaugust.streamlord.core.json.JsonWriter
 import io.github.markusaugust.streamlord.core.port.driven.SignalsCodec
@@ -65,13 +63,16 @@ public interface DatastarStream {
      *   out as soon as the previous one is written. After the last render of a flow that
      *   completes, the interval is waited out before this returns.
      * - **A render that changes nothing is not sent.** Its events are compared with the last
-     *   ones sent, by [SseEncoder.fingerprint], and dropped when they are the same.
+     *   ones sent, by a hash of the bytes they put on the wire, and dropped when they are the same.
      *
-     * The fingerprint goes out as the id of the last event of each render, so the client sends it
-     * back as `last-event-id` when it reconnects. Pass that header as [resumeFrom] and a reconnect
+     * The client sends the last id it took back as `last-event-id` when it reconnects, and it
+     * takes an id as soon as its line arrives, before the event is applied. The fingerprint
+     * therefore goes out as an id of its own after each render, so the client never holds the
+     * fingerprint of a render it did not get. Pass that header as [resumeFrom] and a reconnect
      * whose first render matches what the page already shows sends nothing. Without it, the first
      * render always goes out, which is the safe default: a page that missed a render while it was
-     * away gets the whole of it.
+     * away gets the whole of it. A stream of your own has only [send], and carries the fingerprint
+     * as the id of the render's last event.
      *
      * ```kotlin
      * get("/board") {
@@ -94,12 +95,10 @@ public interface DatastarStream {
      * nothing else may patch it, or an unchanged render that is skipped would leave it wrong. A
      * render that carries an [ExecuteScript] runs it again whenever the render changes, and not
      * when it does not; one-off effects belong in [executeScript] directly. [resumeFrom] comes
-     * from the client and is only compared, never trusted. A frame cut by a dropped connection
-     * after its `id:` line and before its end leaves the client holding an id it never applied;
-     * the page is then corrected by the next change rather than on reconnect.
+     * from the client and is only compared, never trusted.
      *
-     * @param render The events for one state. An empty list sends nothing. The last event's id is
-     *   replaced by the fingerprint; the others keep theirs.
+     * @param render The events for one state, each with its own id if it has one. An empty list
+     *   sends nothing.
      */
     public suspend fun <S> sendLatest(
         states: Flow<S>,
@@ -107,27 +106,9 @@ public interface DatastarStream {
         resumeFrom: String? = null,
         render: suspend (S) -> List<DatastarEvent>,
     ) {
-        require(!minInterval.isNegative() && minInterval.isFinite()) {
-            "minInterval must be zero or a finite positive duration"
-        }
-        var last = resumeFrom
-        states.conflate().collect { state ->
-            coroutineScope {
-                // Started before the render, undispatched, so a render that never suspends still
-                // counts towards it; and on the coroutine's own clock, as the render and the sink are.
-                val interval =
-                    if (minInterval.isPositive()) launch(start = CoroutineStart.UNDISPATCHED) { delay(minInterval) } else null
-                val events = render(state)
-                val fingerprint = if (events.isEmpty()) null else SseEncoder.fingerprint(events)
-                if (fingerprint == null || fingerprint == last) {
-                    interval?.cancel()
-                    return@coroutineScope
-                }
-                events.forEachIndexed { index, event ->
-                    send(if (index == events.lastIndex) event.withEventId(fingerprint) else event)
-                }
-                last = fingerprint
-                interval?.join()
+        latestRenders(states, minInterval, resumeFrom, render) { events, fingerprint ->
+            events.forEachIndexed { index, event ->
+                send(if (index == events.lastIndex) event.withEventId(fingerprint) else event)
             }
         }
     }
@@ -141,7 +122,7 @@ public interface DatastarStream {
      * ```
      */
     public suspend fun patchElements(
-        @Language("HTML") elements: String,
+        elements: String,
         selector: String? = null,
         mode: ElementPatchMode = ElementPatchMode.DEFAULT,
         namespace: ElementNamespace = ElementNamespace.DEFAULT,
@@ -162,28 +143,6 @@ public interface DatastarStream {
                 retry = retry,
             ),
         )
-    }
-
-    /**
-     * [patchElements] for markup [interpolate] built. A member rather than an extension, so that
-     * inside `respondDatastar {}` it is found without an import, where the [String] one would
-     * otherwise be chosen and refuse an [Html].
-     *
-     * ```kotlin
-     * patchElements(interpolate("""<li id="hit">%s</li>""", query))
-     * ```
-     */
-    public suspend fun patchElements(
-        elements: Html,
-        selector: String? = null,
-        mode: ElementPatchMode = ElementPatchMode.DEFAULT,
-        namespace: ElementNamespace = ElementNamespace.DEFAULT,
-        useViewTransition: Boolean = false,
-        viewTransitionSelector: String? = null,
-        eventId: String? = null,
-        retry: Duration? = null,
-    ) {
-        patchElements(elements.text, selector, mode, namespace, useViewTransition, viewTransitionSelector, eventId, retry)
     }
 
     /**
@@ -263,7 +222,7 @@ public interface DatastarStream {
      *
      * @throws io.github.markusaugust.streamlord.core.DatastarEventValidationException for a URL with a scheme that does
      *   more than navigate, such as `javascript:`, which the browser would run on the page: only a relative URL or an
-     *   `http`, `https`, `mailto` or `tel` one is followed, as [interpolate] has it.
+     *   `http`, `https`, `mailto` or `tel` one is followed.
      */
     public suspend fun redirect(url: String) {
         send(ExecuteScript.redirect(url))
@@ -311,4 +270,38 @@ public suspend inline fun <reified T> DatastarStream.patchSignals(
     retry: Duration? = null,
 ) {
     patchSignals(codec.encode(value, typeOf<T>()), onlyIfMissing, eventId, retry)
+}
+
+/**
+ * The loop behind [DatastarStream.sendLatest]: [write] puts one render and its fingerprint on the
+ * wire, and is the one thing a stream decides for itself.
+ */
+internal suspend fun <S> latestRenders(
+    states: Flow<S>,
+    minInterval: Duration,
+    resumeFrom: String?,
+    render: suspend (S) -> List<DatastarEvent>,
+    write: suspend (events: List<DatastarEvent>, fingerprint: String) -> Unit,
+) {
+    require(!minInterval.isNegative() && minInterval.isFinite()) {
+        "minInterval must be zero or a finite positive duration"
+    }
+    var last = resumeFrom
+    states.conflate().collect { state ->
+        coroutineScope {
+            // Started before the render, undispatched, so a render that never suspends still
+            // counts towards it; and on the coroutine's own clock, as the render and the sink are.
+            val interval =
+                if (minInterval.isPositive()) launch(start = CoroutineStart.UNDISPATCHED) { delay(minInterval) } else null
+            val events = render(state)
+            val fingerprint = if (events.isEmpty()) null else SseEncoder.fingerprint(events)
+            if (fingerprint == null || fingerprint == last) {
+                interval?.cancel()
+                return@coroutineScope
+            }
+            write(events, fingerprint)
+            last = fingerprint
+            interval?.join()
+        }
+    }
 }

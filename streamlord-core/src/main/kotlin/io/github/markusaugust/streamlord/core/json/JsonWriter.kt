@@ -16,8 +16,8 @@ import io.github.markusaugust.streamlord.core.client.hex
  *
  * The output is safe to embed in a JavaScript context: U+2028, U+2029, `</` and `<!` are
  * escaped, which matters because a script runs it as JavaScript, and a string inside a
- * `<script>` that holds `<!--` and then `<script` keeps the element open. For JSON that
- * Datastar's client reads as an expression, such as `data-signals`, use [writeExpression].
+ * `<script>` that holds `<!--` and then `<script` keeps the element open. Datastar's client reads
+ * `data-signals` as an expression, not as JSON: write it with the DSL's `dataSignals`.
  */
 public object JsonWriter {
     public const val DEFAULT_MAX_DEPTH: Int = 64
@@ -93,6 +93,7 @@ public object JsonWriter {
      * at each `;` outside a string and reads a quote after a `\` as escaped, so `{"a": "C:\\", "b":
      * ";"}` would be cut inside the second value and lose every signal in it.
      */
+    @InternalStreamlordApi
     public fun writeExpression(
         value: Any?,
         maxDepth: Int = DEFAULT_MAX_DEPTH,
@@ -120,40 +121,19 @@ public object JsonWriter {
             }
             when (value) {
                 null, JsonNull -> sb.append("null")
-
                 is JsonValue -> jsonValue(value, depth)
-
                 is Boolean -> sb.append(value)
-
                 is String -> style.appendString(sb, value)
-
                 is Char -> style.appendString(sb, value.toString())
-
                 is Number -> appendNumber(sb, value)
-
                 is Enum<*> -> style.appendString(sb, value.name)
-
                 is Map<*, *> -> map(value, depth)
-
-                is Iterable<*> -> all(value, depth)
-
-                is Sequence<*> -> all(value.asIterable(), depth)
-
-                is Array<*> -> all(value.asIterable(), depth)
-
-                is IntArray -> all(value.asIterable(), depth)
-
-                is LongArray -> all(value.asIterable(), depth)
-
-                is DoubleArray -> all(value.asIterable(), depth)
-
-                is BooleanArray -> all(value.asIterable(), depth)
-
-                else -> throw SignalsCodecException(
-                    "${style.name} cannot hold ${value::class.simpleName}. ${style.instead}",
-                )
+                else -> all(elements(value) ?: cannotHold(value), depth)
             }
         }
+
+        private fun cannotHold(value: Any): Nothing =
+            throw SignalsCodecException("${style.name} cannot hold ${value::class.simpleName}. ${style.instead}")
 
         private fun jsonValue(
             value: JsonValue,
@@ -212,9 +192,24 @@ public object JsonWriter {
 
     private const val PLAIN_SCALE = 100
 
-    private fun isContainer(value: Any?): Boolean =
-        value is Map<*, *> || value is Iterable<*> || value is Sequence<*> || value is Array<*> ||
-            value is IntArray || value is LongArray || value is DoubleArray || value is BooleanArray
+    private fun isContainer(value: Any?): Boolean = value is Map<*, *> || elements(value) != null
+
+    /** What a list is written from, an array of any type among them, or null for a value that is none. */
+    private fun elements(value: Any?): Iterable<*>? =
+        when (value) {
+            is Iterable<*> -> value
+            is Sequence<*> -> value.asIterable()
+            is Array<*> -> value.asIterable()
+            is IntArray -> value.asIterable()
+            is LongArray -> value.asIterable()
+            is ShortArray -> value.asIterable()
+            is ByteArray -> value.asIterable()
+            is DoubleArray -> value.asIterable()
+            is FloatArray -> value.asIterable()
+            is BooleanArray -> value.asIterable()
+            is CharArray -> value.asIterable()
+            else -> null
+        }
 
     private fun appendNumber(
         sb: StringBuilder,

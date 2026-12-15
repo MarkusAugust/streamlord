@@ -30,7 +30,7 @@ updates:
     directories:
       - /
       - /editors/intellij
-    target-branch: release/0.26.0
+    target-branch: release/0.27.0
     schedule:
       interval: weekly
     groups:
@@ -44,9 +44,6 @@ updates:
       # raised by hand with it.
       - dependency-name: "org.jetbrains.kotlinx:kotlinx-coroutines*"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
-      # Held on the 0.11 line for the GraalVM 21 toolchain; see gradle/libs.versions.toml.
-      - dependency-name: "org.graalvm.buildtools.native"
-        update-types: ["version-update:semver-major"]
       # The Netty testOldestKtor runs Ktor 3.0 on stays on 4.1, the line Ktor 3.0 was built
       # against; see nettyOldestKtor in gradle/libs.versions.toml.
       - dependency-name: "io.netty:netty-bom"
@@ -55,14 +52,17 @@ updates:
       # NoClassDefFoundError. The BOM is only that test's (jettyOldestKtor).
       - dependency-name: "org.eclipse.jetty:jetty-bom"
         update-types: ["version-update:semver-major"]
-      # Held for the Kotlin floor: 1.12 is built by Kotlin 2.4, which a 2.2 compiler cannot read
-      # (see serialization in gradle/libs.versions.toml).
+      # Held where Spring Boot pins it (see serialization in gradle/libs.versions.toml).
       - dependency-name: "org.jetbrains.kotlinx:kotlinx-serialization*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # The oldest Maven line the docs promise, which the Maven plugin compiles against; see maven in
+      # gradle/libs.versions.toml.
+      - dependency-name: "org.apache.maven:maven-core"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /editors/vscode
-    target-branch: release/0.26.0
+    target-branch: release/0.27.0
     schedule:
       interval: weekly
     groups:
@@ -84,7 +84,7 @@ updates:
   # package-lock.json.
   - package-ecosystem: bun
     directory: /docs
-    target-branch: release/0.26.0
+    target-branch: release/0.27.0
     schedule:
       interval: weekly
     groups:
@@ -100,14 +100,14 @@ updates:
   # repository does not compile, and so the only part a new Debian advisory can be about.
   - package-ecosystem: docker
     directory: /demo
-    target-branch: release/0.26.0
+    target-branch: release/0.27.0
     schedule:
       interval: weekly
 
   # The actions the workflows run, with the secrets those workflows hold.
   - package-ecosystem: github-actions
     directory: /
-    target-branch: release/0.26.0
+    target-branch: release/0.27.0
     schedule:
       interval: weekly
     groups:

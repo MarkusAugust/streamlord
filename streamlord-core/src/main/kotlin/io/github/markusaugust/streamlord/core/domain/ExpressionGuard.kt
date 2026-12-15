@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.core.domain
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.StreamlordException
 import io.github.markusaugust.streamlord.core.client.regex
 
@@ -47,6 +48,7 @@ public class InterpolatedExpressionException(
  * The kotlinx.html helpers in `streamlord-html` call it on every expression. For HTML written
  * as a string, [ElementsGuard] runs it over every expression-valued `data-*` attribute.
  */
+@InternalStreamlordApi
 public object ExpressionGuard {
     /** Operators that need an operand on their left, longest first so `===` wins over `=`. */
     private val NEEDS_LEFT =

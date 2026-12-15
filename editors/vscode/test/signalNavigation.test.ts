@@ -1,9 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as vscode from "vscode";
-import { Position, workspace, type OpenDocument } from "./vscode-mock.ts";
+import { files, Position, Uri, workspace, type OpenDocument } from "./vscode-mock.ts";
 import { SignalNavigationProvider } from "../src/signalNavigation.ts";
-import { placesIn, type Places } from "../src/signalIndex.ts";
+import { placesIn, SignalIndex, type Places } from "../src/signalIndex.ts";
 import { signalsOf } from "../src/analysis.ts";
 
 const dsl = "import io.github.markusaugust.streamlord.html.*\n";
@@ -125,5 +125,24 @@ describe("signal navigation", () => {
     const w = workspaceOf({ "/w/page.html": `<div data-signals="{us|er: {name: ''}}"></div>` });
     const [doc, pos] = w.at("/w/page.html");
     assert.deepEqual(w.show(await w.provider.provideReferences(doc, pos, { includeDeclaration: true })), ["/w/page.html user"]);
+  });
+
+  // An editor's text is without the byte order mark, so a place counted with it lies one character to the right.
+  it("finds a signal on the first line of a file on disk that starts with a byte order mark", async () => {
+    const w = workspaceOf({ "/w/other.html": `<span data-text="$co|unt"></span>` });
+    const [doc, pos] = w.at("/w/other.html");
+    const { findFiles } = workspace;
+    files.set("/w/page.html", new TextEncoder().encode(`\uFEFF<div data-signals:count="0"></div>`));
+    workspace.findFiles = async (include?: unknown) => (String(include) === "**/*.kt" ? [Uri.file("/w/page.html")] : []);
+    try {
+      const index = new SignalIndex(new Set());
+      await index.rebuild();
+      const found = await new SignalNavigationProvider(index, () => "data-").provideDefinition(doc, pos);
+      assert.deepEqual(found?.map((l) => `${l.uri.path} ${l.range.start.line}:${l.range.start.character}-${l.range.end.character}`), ["/w/page.html 0:18-23"]);
+    } finally {
+      workspace.findFiles = findFiles;
+      workspace.textDocuments = [];
+      files.clear();
+    }
   });
 });

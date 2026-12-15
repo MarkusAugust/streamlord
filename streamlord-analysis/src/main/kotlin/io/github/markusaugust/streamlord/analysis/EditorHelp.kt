@@ -13,8 +13,8 @@ import io.github.markusaugust.streamlord.core.client.regex
 /**
  * A file as an editor or a build hands it to the analysis: its [text], how it is written, and what
  * the host knows of the module and the project. Every entry reads a file through this one
- * description. A Kotlin file holds the kotlinx.html DSL, its `attributes["data-..."]` form and HTML
- * strings, each found by where it stands.
+ * description. A Kotlin file holds the kotlinx.html DSL and its `attributes["data-..."]` form, each
+ * found by where it stands; markup written in a string is no DSL's, and is not read.
  */
 public data class Source(
     val text: String,
@@ -36,13 +36,6 @@ public data class Source(
     val prefixSetting: String = PREFIX_SETTING,
     /** The engine that writes into the file before the browser reads it, where its rules are its own, as the editor knows it from the file's type. */
     val engine: TemplateEngine? = null,
-    /**
-     * Whether the literal that starts there is marked as HTML, by `@Language("HTML")` or `// language=HTML`, as a host that
-     * resolves the code says: false where it is marked as another language, or the host knows that what it is handed to has no
-     * mark. A literal starts at the first of its dollars, and each of a sum is asked of. Null where the host cannot say: then
-     * the text decides, as far as it tells.
-     */
-    val markedHtml: (literalStart: Int) -> Boolean? = NO_MARK_TOLD,
     /**
      * Whether a `@Suppress` that names [inspection] stands on what holds the offset [at], or on the file, as a host that reads
      * Kotlin's tree says: false where none does. Null where the host cannot say: then the text decides, as far as it tells.
@@ -66,14 +59,14 @@ public data class ValueAnswer(
     /**
      * Whether what the value writes is the author's own word: the compiler folds it into a constant, it is a value of a Kotlin
      * enum whose `toString` is Enum's own or the `name` of any, a final `val` that is no property of an instance, what
-     * `by lazy { }` gives, or a `var` of a function, given only literals that are no markup, whose templates are numbers,
+     * `by lazy { }` gives, or a `var` of a function, given only literals whose templates are numbers,
      * Booleans or such enums, or an element of a `listOf`, `setOf` or `mapOf` of such literals or of a part of one. A value
      * cast unchecked from elsewhere may still hold other text.
      */
     public val constant: Boolean = false,
     /**
      * The declaration the value names, where the whole value is a name or a call and the editor finds what it means in
-     * another file: `fun badge(): String = "<b>new</b>"`, after that file's `package` and `import`
+     * another file: `fun badge(): String = "new"`, after that file's `package` and `import`
      * lines, which say what its names mean, and in the head of the class that holds it, `open class Card { ... }`, which
      * says whether another may stand in for it; a property of a constructor in the class's brackets, `class Row(val label: String)`,
      * without its default. Of a declaration that is compiled or not Kotlin the `package` line, which tells whether a call is
@@ -82,18 +75,6 @@ public data class ValueAnswer(
     public val declaration: String? = null,
     /** Where the name of the declaration the value names is written, when that is a property or a function of the file being judged. */
     public val declaredAt: Int? = null,
-    /**
-     * The language that what gives the value is marked with by `org.intellij.lang.annotations.Language`, as the mark names it:
-     * `HTML` of `@Language("HTML") fun badge(): String`. What gives the value is the function called, an operator's among them,
-     * `get` of `cells[0]`, or the property, field, parameter or variable read, in parentheses or with `!!` after it too. Of a
-     * property a mark on itself, its field, getter or delegate counts, or on the constructor's parameter that declares it. One
-     * on its setter does not, and none does where what the property holds is called. Told whatever [type] is, and of a
-     * [constant] too; null without a mark. The analysis takes the mark from here, not from the text of [declaration], and from
-     * the file's text only where [type] is null. [Source.markedHtml] asks of a literal's mark.
-     */
-    public val language: String? = null,
-    /** Whether [type] is a Map, or a class that is one, and not null: `interpolate` writes it as a tag's attributes. */
-    public val map: Boolean = false,
 )
 
 /** No call is somebody else's: what a host that resolves nothing says. */
@@ -101,9 +82,6 @@ internal val NOT_FOREIGN: (name: String, nameStart: Int) -> Boolean = { _, _ -> 
 
 /** No host that resolves calls: [Source.foreign] of a source read by its text alone, told apart by being this very function. */
 internal val NO_HOST: (name: String, nameStart: Int) -> Boolean? = { _, _ -> null }
-
-/** No mark is told of: what a host that resolves nothing says. */
-internal val NO_MARK_TOLD: (literalStart: Int) -> Boolean? = { null }
 
 /** No `@Suppress` is told of: what a host that reads no tree says. */
 internal val NO_SUPPRESSION_TOLD: (at: Int, inspection: String) -> Boolean? = { _, _ -> null }
@@ -317,8 +295,8 @@ private class Asked(
         expression(offset)?.let { return expressionItems(it, workspace) }
         val names = Names(attributeNames, domEvents)
         if (kotlin) attributesKey()?.let { return names.at(it, tag = null) }
-        val name = if (kotlin) nameInKotlin() else nameAtCaret(text, offset, prefix)
-        return name?.let { names.at(it.typed, it.tag) } ?: NOTHING
+        if (kotlin) return NOTHING
+        return nameAtCaret(text, offset, engine = source.engine)?.let { names.at(it.typed, it.tag) } ?: NOTHING
     }
 
     fun offers(names: Boolean): Boolean {
@@ -337,27 +315,29 @@ private class Asked(
         if (!names) return false
         val at = Names(attributeNames = true, domEvents = false)
         if (kotlin) attributesKey()?.let { return at.at(it, tag = null).items.isNotEmpty() }
-        val name = (if (kotlin) nameInKotlin() else nameAtCaret(text, offset, prefix)) ?: return false
+        if (kotlin) return false
+        val name = nameAtCaret(text, offset, engine = source.engine) ?: return false
         return at.at(name.typed, name.tag).items.isNotEmpty()
     }
 
     /** The Datastar expression at [at]: in a Kotlin file a DSL call's string only where the file can call the DSL. */
     fun expression(at: Int): ExpressionAtCaret? =
-        if (kotlin) analyzer.expressionAtCaret(text, at, prefix, modules) else analyzer.expressionAtCaret(text, at, false, prefix)
+        if (kotlin) {
+            analyzer.expressionAtCaret(
+                text,
+                at,
+                prefix,
+                modules,
+            )
+        } else {
+            analyzer.expressionAtCaret(text, at, false, prefix, source.engine)
+        }
 
     /** The key of `attributes["data-..."]` the caret stands in, as typed up to it. */
     fun attributesKey(): String? {
-        val key = analyzer.attributesIndexes(text).firstOrNull { offset in it.nameStart..it.nameStart + it.name.length } ?: return null
+        val key =
+            analyzer.attributesIndexes(text, prefix).firstOrNull { offset in it.nameStart..it.nameStart + it.name.length } ?: return null
         return key.name.substring(0, offset - key.nameStart)
-    }
-
-    /** The attribute name at the caret in an HTML string of a Kotlin file, or in the markup of a `+` chain that opens with a tag. */
-    fun nameInKotlin(): NameAtCaret? {
-        // A sum is markup whole, as the Kotlin plugin injects it: a later literal of a chain that opens with a tag is in its tag.
-        val chain = analyzer.chainAt(text, offset)
-        val html = analyzer.htmlStringAt(text, offset, modules)?.takeIf { chain == null || chain.start == it.start }
-        if (html != null) return if (offset > html.contentStart && offset <= html.contentEnd) nameAtCaret(html, offset, prefix) else null
-        return chain?.let { nameAtCaret(it, offset, prefix) }
     }
 
     private fun selectors(
@@ -433,8 +413,8 @@ private class Asked(
         }
         // A value that is a signal's name, data-bind="query": the name as written, without a dollar.
         if (!expression.allowActions) return SIGNAL_NAME_TYPED.matchEntire(before)?.let { signals(it.groupValues[1], null) } ?: NOTHING
-        // A string is quoted with the quote the attribute around it leaves free, escaped where the Kotlin string needs it.
-        val q = if (expression.escaped) "\\${expression.quote}" else expression.quote.toString()
+        // A string is quoted with the quote the attribute around it leaves free.
+        val q = expression.quote.toString()
         val call = actionCallAt(before, before.length)
         call?.option?.let { option ->
             // The colon is written only where none follows yet, after the rest of the name, which the item replaces.
@@ -751,6 +731,8 @@ private class Asked(
 
     fun hover(): Hover? {
         if (offset !in 0..text.length) return null
+        // A template comment the checks pass over holds nothing of the page (#517).
+        if (!kotlin && walked(text, true, source.engine).templateComments.any { offset in it }) return null
         val withKotlin = modules.dsl
         wordAt(ACTION_WORD)?.let { range ->
             val action = catalog.actionsByName[text.substring(range.first + 1, range.last + 1)]
@@ -766,7 +748,7 @@ private class Asked(
         }
         stringValue()?.let { return it }
         expression(offset)?.let { e -> codeWord(e)?.let { return it } }
-        if (!kotlin || analyzer.htmlStringAt(text, offset, modules) != null || inAttributesKey()) {
+        if (!kotlin || inAttributesKey()) {
             val range = wordAt(ATTRIBUTE_WORD) ?: return null
             val parsed = catalog.parseAttributeName(text.substring(range.first, range.last + 1).lowercase(), prefix) ?: return null
             val spec = parsed.spec ?: return null
@@ -871,7 +853,11 @@ private class Asked(
         return Hover(range, "**$word**\n\n$doc")
     }
 
-    private fun inAttributesKey(): Boolean = analyzer.attributesIndexes(text).any { offset in it.nameStart..it.nameStart + it.name.length }
+    private fun inAttributesKey(): Boolean =
+        analyzer.attributesIndexes(text, prefix).any {
+            offset in
+                it.nameStart..it.nameStart + it.name.length
+        }
 
     /** The first match of [word] on the caret's line that holds the caret, at either end too, as an editor finds the word at a position. */
     private fun wordAt(word: Regex): IntRange? {

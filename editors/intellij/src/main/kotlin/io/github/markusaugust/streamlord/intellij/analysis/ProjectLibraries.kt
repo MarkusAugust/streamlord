@@ -15,7 +15,7 @@ enum class StreamlordLibrary(
     val marker: String,
 ) {
     HTML("io.github.markusaugust.streamlord.html.JsLiteral"),
-    CORE("io.github.markusaugust.streamlord.core.domain.Trusted"),
+    CORE("io.github.markusaugust.streamlord.core.domain.ElementPatchMode"),
     KTOR("io.github.markusaugust.streamlord.ktor.StreamlordPluginConfig"),
     SPRING("io.github.markusaugust.streamlord.spring.ElementPatchModeConverter"),
 }
@@ -39,14 +39,6 @@ object ProjectLibraries {
         if (DumbService.isDumb(project)) return null
         return find(project, ModuleUtilCore.findModuleForPsiElement(file), library.marker)
     }
-
-    /** Whether the core [element] can use has `Html`, which came in 0.16.0; null while the IDE indexes. */
-    fun coreHtml(element: PsiElement): Boolean? {
-        if (DumbService.isDumb(element.project)) return null
-        return find(element.project, ModuleUtilCore.findModuleForPsiElement(element), CORE_HTML)
-    }
-
-    private const val CORE_HTML = "io.github.markusaugust.streamlord.core.domain.Html"
 
     /** Whether [library] is there for the project file [file], as [known] says for an element; no tree is built for it. */
     fun known(

@@ -102,27 +102,6 @@
       "alone": false
     },
     {
-      "name": "an HTML string with escapes",
-      "kotlin": true,
-      "before": "val x = \"<div data-text=\\\"\\$bu",
-      "after": "\\\"></div>\"",
-      "labels": [
-        "$count"
-      ],
-      "alone": true
-    },
-    {
-      "name": "a raw HTML string over several lines",
-      "kotlin": true,
-      "before": "fun f() = \"\"\"<div data-signals=\"{\n  a: $",
-      "after": "}\"></div>\"\"\"",
-      "labels": [
-        "$a",
-        "$count"
-      ],
-      "alone": true
-    },
-    {
       "name": "Kotlin code is no expression",
       "kotlin": true,
       "before": "val x = 1",

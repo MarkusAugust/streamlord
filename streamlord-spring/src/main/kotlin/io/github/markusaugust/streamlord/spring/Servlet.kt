@@ -65,6 +65,9 @@ import kotlin.time.Duration
  * that Tomcat closes the connection after, a `400`, `413`, `500` or `503` among others, carries
  * both the stream's `Connection: keep-alive` and Tomcat's `Connection: close`; Tomcat closes it.
  *
+ * A `HEAD`, which Spring answers with the `GET` handler, gets the headers and [block] does not
+ * run, when the request is passed or Spring MVC is handling it on this thread.
+ *
  * @param streamlord The configured instance, typically a Spring bean. Defaults to [Streamlord.Default].
  * @param request The request being answered, when you have it: `Connection: keep-alive` is an
  *   HTTP/1.1 header that HTTP/2 forbids, and it is set only for a request known to be HTTP/1.1.
@@ -135,6 +138,9 @@ public fun HttpServletResponse.datastarStream(
     // Here, on the controller's thread, not with the first write: the body runs on another thread,
     // and a test reading the headers of the response MockMvc hands back would race it.
     if (wantsKeepAlive(answered)) setHeader("Connection", "keep-alive")
+    // Spring answers a HEAD with the GET handler, and the container drops what the answer writes,
+    // so no write would fail and end a block whose reader has left. The headers are the answer.
+    if (answered?.method.equals("HEAD", ignoreCase = true)) return StreamingResponseBody { }
     return StreamingResponseBody { output ->
         val sink = StreamSink(output, this@datastarStream, gzip, untouched)
         try {
@@ -326,7 +332,7 @@ private fun onStreamCycle(
  * is set only for a request known to be HTTP/1.1: [request], or else the one Spring MVC is
  * handling for this response. With neither, it is left out.
  */
-public fun HttpServletResponse.prepareForSse(request: HttpServletRequest? = null) {
+internal fun HttpServletResponse.prepareForSse(request: HttpServletRequest? = null) {
     prepareStream(request)
 }
 
@@ -384,11 +390,11 @@ private fun prepareHeaders(response: HttpServletResponse): Boolean {
  * keeps its own buffer (Tomcat's is 8 KiB by default) and small events would never leave the
  * server without `flushBuffer()`.
  */
-public class ServletSseSink(
+internal class ServletSseSink(
     private val writer: Writer,
     private val response: HttpServletResponse,
 ) : SseSink {
-    public constructor(output: OutputStream, response: HttpServletResponse) :
+    constructor(output: OutputStream, response: HttpServletResponse) :
         this(OutputStreamWriter(output, StandardCharsets.UTF_8), response)
 
     override suspend fun write(text: String) {
@@ -430,7 +436,7 @@ internal class SyncGzipOutputStream(
  * above the limit is rejected before a byte is read, and a chunked body is cut off one byte past
  * the limit. Nothing larger than the limit ever sits in memory.
  */
-public class ServletIncomingRequest(
+internal class ServletIncomingRequest(
     private val request: HttpServletRequest,
 ) : IncomingRequest {
     override val method: String get() = request.method

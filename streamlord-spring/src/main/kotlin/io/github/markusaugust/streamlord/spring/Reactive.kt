@@ -98,7 +98,7 @@ public fun Flow<DatastarEvent>.asDatastarResponse(
  * The body is joined with a ceiling: a declared `Content-Length` above the limit is rejected
  * before a byte is read, and a body that runs past it is refused at the limit.
  */
-public class WebFluxIncomingRequest(
+internal class WebFluxIncomingRequest(
     private val exchange: ServerWebExchange,
 ) : IncomingRequest {
     override val method: String get() = exchange.request.method.name()
@@ -117,7 +117,8 @@ public class WebFluxIncomingRequest(
                 throw SignalsTooLargeException(maxBytes.toLong() + 1, maxBytes)
             }
         return try {
-            buffer.toString(headers.contentType?.charset ?: StandardCharsets.UTF_8)
+            // As on WebMVC: a Content-Type Spring cannot parse, or a charset the JVM does not know, reads as UTF-8.
+            buffer.toString(runCatching { headers.contentType?.charset }.getOrNull() ?: StandardCharsets.UTF_8)
         } finally {
             DataBufferUtils.release(buffer)
         }

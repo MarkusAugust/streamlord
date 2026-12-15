@@ -1,1 +1,3 @@
-interpolate("<p data-text=\"$count\"></p>")
+#!/usr/bin/env kotlin
+
+dataOnClick("$count++")

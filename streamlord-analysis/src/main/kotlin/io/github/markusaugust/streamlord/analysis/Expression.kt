@@ -132,113 +132,72 @@ private fun regexEnds(text: String): IntArray {
 
 private const val AWAIT = "await"
 
-// A name standing on its own: no `.` or `@` before it (a property, an action), and no name character
-// on either side, any character beyond ASCII counted as one.
-private val NAME_EDGE = "A-Za-z0-9_$\\x{80}-\\x{10FFFF}"
-
-private val BINDS_NAMES = regex("""=>|\bfunction\b|\b(?:let|const|var)\b""")
-
 /**
  * For each name a free attribute's expression is handed and the others are not, the attributes
- * that hand it over: `patch` in `data-on-signal-patch`. [pattern] finds the names, null for none.
+ * that hand it over: `patch` in `data-on-signal-patch`.
  */
 private class HandedIn(
     catalog: Catalog,
 ) {
-    val attributes: Map<String, List<String>> =
-        catalog.attributes
-            .filter { !it.pro }
-            .flatMap { a -> a.argNames.filter { it !in catalog.compiledParameters }.map { it to a.name } }
-            .groupBy({ it.first }, { it.second })
-
-    val pattern: Regex? =
-        attributes.keys.takeIf { it.isNotEmpty() }?.let { names ->
-            regex("(?<![$NAME_EDGE.@])(" + names.joinToString("|") { Regex.escape(it) } + ")(?![$NAME_EDGE])")
-        }
+    val attributes: Map<String, List<String>> = handing(catalog) { it !in catalog.compiledParameters }
 
     /**
      * The same for a name every expression is compiled with and only some plugins hand a value:
      * `evt`, which genRx passes as undefined (engine.ts:567) unless the plugin hands the event.
      */
-    val undefinedElsewhere: Map<String, List<String>> =
-        catalog.attributes
-            .filter { !it.pro }
-            .flatMap { a -> a.argNames.filter { it in catalog.compiledParameters }.map { it to a.name } }
-            .groupBy({ it.first }, { it.second })
+    val undefinedElsewhere: Map<String, List<String>> = handing(catalog) { it in catalog.compiledParameters }
 
-    /** One of [undefinedElsewhere] read from: a property or an index of it, `evt.type` or `evt['x']`, not `evt?.x`. */
-    val readFrom: Regex? =
-        undefinedElsewhere.keys.takeIf { it.isNotEmpty() }?.let { names ->
-            regex("(?<![$NAME_EDGE.@])(" + names.joinToString("|") { Regex.escape(it) } + ")(?=[ \t]*[.\\[])")
-        }
+    private fun handing(
+        catalog: Catalog,
+        which: (String) -> Boolean,
+    ) = catalog.attributes
+        .filter { !it.pro }
+        .flatMap { a -> a.argNames.filter(which).map { it to a.name } }
+        .groupBy({ it.first }, { it.second })
 }
 
 /**
  * `patch` in the expression of an attribute [spec] whose plugin does not hand it over: Datastar
  * compiles each expression with the names its plugin declares, so `patch` in `data-text` throws a
- * ReferenceError. [handed] names the attributes that hand each such name over. An expression
- * that declares a function or a variable may bind the name itself and is left alone, and so is a
- * Pro attribute, whose plugin is not read here.
+ * ReferenceError, and `evt.type` there a TypeError, `evt` being undefined. [handed] names the
+ * attributes that hand each such name over. Which names are read is the tree's, [parsed], to say: a
+ * member's name and a key are none, and a text that does not parse never runs. A name the expression
+ * binds or asks the `typeof` is left alone, and so is `evt` mentioned anywhere but where a property is
+ * read of it, which may be the test that guards the read; a Pro attribute's plugin is not read here.
+ * [at] says where in [text] an offset of a node stands.
  */
 private fun scopeNameIssues(
     text: String,
     spec: AttributeSpec,
     handed: HandedIn,
     prefix: String,
+    parsed: Parsed,
+    at: (Int) -> Int,
 ): List<Issue> {
-    val names = handed.pattern ?: return emptyList()
-    if (spec.pro || spec.valueKind != ValueKind.EXPRESSION || BINDS_NAMES.containsMatchIn(text)) return emptyList()
-    val regions = jsRegions(text)
-    return names
-        .findAll(text)
-        .filter { m ->
-            val name = m.value
-            var b = m.range.first - 1
-            while (b >= 0 && isJsSpace(text[b])) b--
-            var a = m.range.last + 1
-            while (a < text.length && isJsSpace(text[a])) a++
-            val before = text.getOrNull(b)
-            val after = text.getOrNull(a)
-            // A key of an object literal, `{patch: 1}`, names nothing.
-            name !in spec.argNames && regions[m.range.first] == Region.CODE && !(after == ':' && (before == '{' || before == ','))
-        }.map { m ->
-            val where = handed.attributes[m.value].orEmpty().joinToString(" and ") { "$prefix$it" }
-            Issue(
-                start = m.range.first,
-                end = m.range.last + 1,
-                message =
-                    "${m.value} is not defined in $prefix${spec.name}: Datastar hands an expression ${m.value} only in $where, " +
-                        "so here it throws a ReferenceError.",
-                severity = Severity.WARNING,
-                code = IssueCode.SCOPE_NAME,
-            )
-        }.toList() + undefinedNameIssues(text, spec, handed, regions, prefix)
-}
-
-/** `evt.type` in an attribute whose plugin hands no event: [HandedIn.undefinedElsewhere]. */
-private fun undefinedNameIssues(
-    text: String,
-    spec: AttributeSpec,
-    handed: HandedIn,
-    regions: ByteArray,
-    prefix: String,
-): List<Issue> {
-    val names = handed.readFrom ?: return emptyList()
-    return names
-        .findAll(text)
-        .filter { m -> m.value !in spec.argNames && regions[m.range.first] == Region.CODE }
-        .map { m ->
-            val where = handed.undefinedElsewhere[m.value].orEmpty().joinToString(" and ") { "$prefix$it" }
-            Issue(
-                start = m.range.first,
-                end = m.range.last + 1,
-                message =
-                    "${m.value} is undefined in $prefix${spec.name}: Datastar hands an expression the event only in $where, " +
-                        "so reading from it throws a TypeError.",
-                severity = Severity.WARNING,
-                code = IssueCode.SCOPE_NAME,
-            )
-        }.toList()
+    if (spec.pro || spec.valueKind != ValueKind.EXPRESSION) return emptyList()
+    val typeofs = parsed.nodes.filter { it.type == JsKind.UNARY && it.name == "typeof" && it.inner!!.type == JsKind.IDENT }
+    val guarded = typeofs.mapTo(HashSet()) { it.inner!!.name } + parsed.bound + spec.argNames
+    // A name the client wrote in, the `evt` of an action's call, stands where the text has an `@`.
+    val reads = parsed.nodes.filter { it.type == JsKind.IDENT && it.name !in guarded && text.startsWith(it.name, at(it.start)) }
+    val readOf = parsed.nodes.filter { it.type == JsKind.MEMBER && !it.optional }.mapTo(HashSet()) { it.inner }
+    val tested = reads.filterNot { it in readOf }.mapTo(HashSet()) { it.name }
+    return reads.mapNotNull { node ->
+        val name = node.name
+        val start = at(node.start)
+        val message =
+            if (name in handed.attributes) {
+                val where = handed.attributes.getValue(name).joinToString(" and ") { "$prefix$it" }
+                "$name is not defined in $prefix${spec.name}: Datastar hands an expression $name only in $where, " +
+                    "so here it throws a ReferenceError."
+            } else if (name in handed.undefinedElsewhere && name !in tested) {
+                val where = handed.undefinedElsewhere.getValue(name).joinToString(" and ") { "$prefix$it" }
+                "$name is undefined in $prefix${spec.name}: Datastar hands an expression the event only in $where, " +
+                    "so reading from it throws a TypeError."
+            } else {
+                return@mapNotNull null
+            }
+        Issue(start, start + name.length, message, Severity.WARNING, IssueCode.SCOPE_NAME)
+    }
 }
 
 /**
@@ -722,8 +681,9 @@ internal fun filterPatternIssues(
                 }
             }
         // The string's escapes would mean something else in a literal, and a quote or a reference in an attribute would need its own,
-        // so the fix is offered only without them.
-        val fixable = valid && !json && !UNFIXABLE_IN_PATTERN.containsMatchIn(pattern)
+        // so the fix is offered only without them; nor where the client, which leaves a string as written, would rewrite a
+        // $name or an @name( of the literal.
+        val fixable = valid && !json && !UNFIXABLE_IN_PATTERN.containsMatchIn(pattern) && clientRewrite(literal).rewrites.isEmpty()
         Issue(
             start,
             end,
@@ -759,9 +719,8 @@ public class ExpressionValidator(
         event: String? = null,
         prefix: String = CatalogNames.PREFIX,
     ): List<Issue> =
-        validateText(text, returnsValue ?: attribute?.returnsValue, hyphenatedSignals, event) +
-            (attribute?.let { scopeNameIssues(text, it, handed, prefix) + computedSideEffects(text, it, prefix) } ?: emptyList()) +
-            emptyList()
+        validateText(text, returnsValue ?: attribute?.returnsValue, hyphenatedSignals, event, attribute, prefix) +
+            (attribute?.let { computedSideEffects(text, it, prefix) } ?: emptyList())
 
     /**
      * A signal changed or an action with a side effect called in `data-computed`, which the
@@ -816,6 +775,8 @@ public class ExpressionValidator(
         returnsValue: Boolean?,
         hyphenatedSignals: Set<String>,
         event: String?,
+        attribute: AttributeSpec?,
+        prefix: String,
     ): List<Issue> {
         val issues = ArrayList<Issue>()
         if (text.isBlank()) {
@@ -994,6 +955,7 @@ public class ExpressionValidator(
         val filters = parsed.finished.filter { it.key?.name == "filterSignals" && it.inner?.type == JsKind.OBJECT }
         issues += filterPatternIssues(text, filters.flatMap { it.inner!!.items }, ::toText, false)
         if (event == DATASTAR_FETCH) issues += fetchTypeIssues(catalog, text, parsed, ::toText)
+        if (attribute != null) issues += scopeNameIssues(text, attribute, handed, prefix, parsed, ::toText)
         return issues
     }
 
