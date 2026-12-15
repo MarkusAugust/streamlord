@@ -736,8 +736,8 @@ public final class io/github/markusaugust/streamlord/analysis/ProjectIndex {
 	public final fun definitions ()Ljava/util/Set;
 	public final fun modulesChanged ()V
 	public final fun paths ()Ljava/util/Set;
-	public final fun put (Ljava/lang/String;Ljava/lang/String;Lio/github/markusaugust/streamlord/analysis/SourceLanguage;Z)Z
-	public static synthetic fun put$default (Lio/github/markusaugust/streamlord/analysis/ProjectIndex;Ljava/lang/String;Ljava/lang/String;Lio/github/markusaugust/streamlord/analysis/SourceLanguage;ZILjava/lang/Object;)Z
+	public final fun put (Ljava/lang/String;Ljava/lang/String;Lio/github/markusaugust/streamlord/analysis/SourceLanguage;ZLio/github/markusaugust/streamlord/analysis/TemplateEngine;)Z
+	public static synthetic fun put$default (Lio/github/markusaugust/streamlord/analysis/ProjectIndex;Ljava/lang/String;Ljava/lang/String;Lio/github/markusaugust/streamlord/analysis/SourceLanguage;ZLio/github/markusaugust/streamlord/analysis/TemplateEngine;ILjava/lang/Object;)Z
 	public final fun readFacts (Ljava/lang/String;Ljava/lang/String;)Z
 	public final fun reads (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)Ljava/util/List;
 	public final fun remove (Ljava/lang/String;)Z

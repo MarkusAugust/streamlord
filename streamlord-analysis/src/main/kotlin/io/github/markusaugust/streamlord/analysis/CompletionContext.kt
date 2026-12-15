@@ -28,29 +28,36 @@ private const val CARET = 'x'
  * The reading is core's [landingAsParsed], the browser's as it parses a patch and the one [tokenize]
  * gives the checks, so a value over several lines, in single quotes or in a script's text is found,
  * and the text of a `<textarea>` or a `<title>` is text. With [templates], as in a template file, a value in
- * a template comment every template file has, `{# #}`, is not found, as the checks skip it; one in a comment
- * of the file's own engine, `@* *@`, is.
+ * a template comment every template file has, `{# #}`, is not found, as the checks skip it, nor one in a comment
+ * of the [engine]'s own, `@* *@`.
  */
 internal fun valueAtCaret(
     markup: String,
     offset: Int,
     templates: Boolean = true,
+    engine: TemplateEngine? = null,
 ): ValueAtCaret? {
     if (offset !in 0..markup.length) return null
     // A placeholder is at least one character wide, so the caret gets one of its own.
     val probe = StringBuilder(withTemplateTagNames(markup)).insert(offset, CARET).toString()
-    val landing = landingAsParsed(probe, offset..offset, templates)
+    val landing = landingAsParsed(probe, offset..offset, templates, ownComments(templates, engine))
     val attribute = landing.attribute ?: return null
     if (landing.valueStart !in 0..offset) return null
     // The rest of the value, to where the tokenizer the checks share ends it; none while it is not closed.
     val end =
-        tokenize(markup, templates)
+        tokenize(markup, templates, engine)
             .tags
             .firstNotNullOfOrNull { t -> t.attributes.firstOrNull { it.valueStart == landing.valueStart }?.valueEnd }
             ?.takeIf { it >= offset }
     val after = end?.let { decodeEntities(markup.substring(offset, it)).text }.orEmpty()
     return ValueAtCaret(attribute, landing.valueStart, decodeEntities(markup.substring(landing.valueStart, offset)).text, after)
 }
+
+/** The openers of the comments of [engine]'s own, which the walk passes over with [templates]. */
+private fun ownComments(
+    templates: Boolean,
+    engine: TemplateEngine?,
+): Set<String> = if (templates) setOfNotNull(engine?.comment) else emptySet()
 
 /** The attribute name a caret stands on in a tag: the tag's name, lowercased, and the name as written up to the caret. */
 internal class NameAtCaret(
@@ -70,10 +77,11 @@ internal fun nameAtCaret(
     markup: String,
     offset: Int,
     templates: Boolean = true,
+    engine: TemplateEngine? = null,
 ): NameAtCaret? {
     if (offset !in 0..markup.length) return null
     val probe = StringBuilder(withTemplateTagNames(markup)).insert(offset, CARET).toString()
-    val landing = landingAsParsed(probe, offset..offset, templates)
+    val landing = landingAsParsed(probe, offset..offset, templates, ownComments(templates, engine))
     if (landing.attribute != null || landing.tagStart !in 0..offset) return null
     if (landing.nameStart !in landing.tagStart..offset) return null
     val tag = TAG_NAME.matchAt(markup, landing.tagStart)?.groupValues?.get(1) ?: return null
@@ -107,9 +115,10 @@ internal fun Analyzer.expressionAtCaret(
     offset: Int,
     kotlin: Boolean,
     prefix: String,
+    engine: TemplateEngine? = null,
 ): ExpressionAtCaret? {
     if (offset !in 0..src.length) return null
-    if (!kotlin) return expressionInMarkup(src, offset, prefix)
+    if (!kotlin) return expressionInMarkup(src, offset, prefix, engine)
     // kotlinx.html's own form, `attributes["data-..."] = "..."`.
     attributesIndexes(src, prefix).firstOrNull { it.nameStart <= offset && offset <= (it.value?.end ?: it.nameStart) }?.let { at ->
         val s = at.value ?: return null
@@ -160,8 +169,9 @@ private fun Analyzer.expressionInMarkup(
     markup: String,
     caret: Int,
     prefix: String,
+    engine: TemplateEngine?,
 ): ExpressionAtCaret? {
-    val at = valueAtCaret(markup, caret, templates = true) ?: return null
+    val at = valueAtCaret(markup, caret, templates = true, engine) ?: return null
     val spec = catalog.parseAttributeName(at.attribute.lowercase(), prefix)?.spec ?: return null
     if (spec.valueKind != ValueKind.EXPRESSION && spec.valueKind != ValueKind.SIGNAL) return null
     val quote = if (markup.getOrNull(at.valueStart - 1) == '\'') '"' else '\''

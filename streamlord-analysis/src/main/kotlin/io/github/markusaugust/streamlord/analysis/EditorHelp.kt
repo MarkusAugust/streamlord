@@ -296,7 +296,7 @@ private class Asked(
         val names = Names(attributeNames, domEvents)
         if (kotlin) attributesKey()?.let { return names.at(it, tag = null) }
         if (kotlin) return NOTHING
-        return nameAtCaret(text, offset)?.let { names.at(it.typed, it.tag) } ?: NOTHING
+        return nameAtCaret(text, offset, engine = source.engine)?.let { names.at(it.typed, it.tag) } ?: NOTHING
     }
 
     fun offers(names: Boolean): Boolean {
@@ -316,13 +316,22 @@ private class Asked(
         val at = Names(attributeNames = true, domEvents = false)
         if (kotlin) attributesKey()?.let { return at.at(it, tag = null).items.isNotEmpty() }
         if (kotlin) return false
-        val name = nameAtCaret(text, offset) ?: return false
+        val name = nameAtCaret(text, offset, engine = source.engine) ?: return false
         return at.at(name.typed, name.tag).items.isNotEmpty()
     }
 
     /** The Datastar expression at [at]: in a Kotlin file a DSL call's string only where the file can call the DSL. */
     fun expression(at: Int): ExpressionAtCaret? =
-        if (kotlin) analyzer.expressionAtCaret(text, at, prefix, modules) else analyzer.expressionAtCaret(text, at, false, prefix)
+        if (kotlin) {
+            analyzer.expressionAtCaret(
+                text,
+                at,
+                prefix,
+                modules,
+            )
+        } else {
+            analyzer.expressionAtCaret(text, at, false, prefix, source.engine)
+        }
 
     /** The key of `attributes["data-..."]` the caret stands in, as typed up to it. */
     fun attributesKey(): String? {
@@ -722,6 +731,8 @@ private class Asked(
 
     fun hover(): Hover? {
         if (offset !in 0..text.length) return null
+        // A template comment the checks pass over holds nothing of the page (#517).
+        if (!kotlin && walked(text, true, source.engine).templateComments.any { offset in it }) return null
         val withKotlin = modules.dsl
         wordAt(ACTION_WORD)?.let { range ->
             val action = catalog.actionsByName[text.substring(range.first + 1, range.last + 1)]

@@ -31,6 +31,8 @@ public class ProjectIndex(
 
     private class Entry(
         val language: SourceLanguage,
+        /** The engine that writes into the file, as the editor names it, or its name does. */
+        val engine: TemplateEngine?,
         /** The length and the hash of the text read: what is worked out later is kept only for that text. */
         val length: Int,
         val hash: Int,
@@ -70,16 +72,18 @@ public class ProjectIndex(
      * Reads [text] as the file at [path]. True where what the other files are told has changed, so
      * that they are to be judged again: a new file that gives them nothing leaves them as they were. Without [facts], what the file says about the signals the
      * server reads is left as it was until [readFacts]: an editor reads it when it judges the file,
-     * not on each keystroke.
+     * not on each keystroke. The [engine] that writes into it is the one the editor names, as the checks of the open
+     * file have it, and otherwise the one its name names.
      */
     public fun put(
         path: String,
         text: String,
         language: SourceLanguage,
         facts: Boolean = true,
+        engine: TemplateEngine? = ProjectFiles.engineOf(path),
     ): Boolean {
         val previous = entries[path]
-        val source = source(path, text, language)
+        val source = source(text, language, engine)
         val withoutDsl =
             if (hasDsl != null && language == SourceLanguage.KOTLIN &&
                 callsShortHelper(text)
@@ -91,6 +95,7 @@ public class ProjectIndex(
         val next =
             Entry(
                 language,
+                engine,
                 text.length,
                 text.hashCode(),
                 names(source),
@@ -130,7 +135,7 @@ public class ProjectIndex(
     ): Boolean {
         val e = entries[path]?.takeIf { it.stale && it.readFrom(text) } ?: return false
         val before = e.facts
-        e.facts = collectSignalFacts(source(path, text, e.language))
+        e.facts = collectSignalFacts(source(text, e.language, e.engine))
         factsRead++
         e.stale = false
         return factsMatter(path, before, e.facts)
@@ -231,7 +236,7 @@ public class ProjectIndex(
             without =
                 e.language == SourceLanguage.KOTLIN && callsShortHelper(current) && hasDsl?.invoke(path) == false
         }
-        val found = signalDeclarations(source(path, current, e.language).let { if (without) it.copy(modules = WITHOUT_DSL) else it })
+        val found = signalDeclarations(source(current, e.language, e.engine).let { if (without) it.copy(modules = WITHOUT_DSL) else it })
         if (e.readFrom(current)) {
             if (without) {
                 e.declarationsWithoutDsl = found
@@ -315,10 +320,10 @@ public class ProjectIndex(
 
     /** The file at [path] as the analysis reads it, with the template engine its name names. */
     private fun source(
-        path: String,
         text: String,
         language: SourceLanguage,
-    ) = Source(text, language, prefix, if (hasDsl == null) Modules.FROM_IMPORTS else Modules.UNKNOWN, engine = ProjectFiles.engineOf(path))
+        engine: TemplateEngine?,
+    ) = Source(text, language, prefix, if (hasDsl == null) Modules.FROM_IMPORTS else Modules.UNKNOWN, engine = engine)
 
     private fun names(source: Source) = Names(collectSignals(source), collectSignalDefinitions(source))
 

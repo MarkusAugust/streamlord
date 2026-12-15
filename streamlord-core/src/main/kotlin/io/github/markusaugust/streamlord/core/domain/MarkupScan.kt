@@ -158,8 +158,9 @@ internal fun scanMarkup(
     tracked: Boolean = false,
     context: Int = NS_HTML,
     templates: Boolean = false,
+    comments: Set<String> = emptySet(),
 ): Boolean {
-    if (tracked) return scanMarkupTracked(html, visitor, context, templates)
+    if (tracked) return scanMarkupTracked(html, visitor, context, templates, comments)
     val rawText = if (foreign) CODE_TEXT else RAW_TEXT
     var i = 0
     val n = html.length

@@ -11,7 +11,7 @@ export class StreamlordHoverProvider implements vscode.HoverProvider {
 
   provideHover(document: vscode.TextDocument, position: vscode.Position): vscode.Hover | null {
     const prefix = this.prefix();
-    const found = hover(document.getText(), document.offsetAt(position), document.languageId === "kotlin", prefix);
+    const found = hover(document.getText(), document.offsetAt(position), document.languageId === "kotlin", prefix, document.languageId, document.uri.path);
     if (!found) return null;
     const range = new vscode.Range(document.positionAt(found.start), document.positionAt(found.end));
     // The HTML service shows the same documentation for a name that is exactly one of its custom data; a second hover would repeat it.

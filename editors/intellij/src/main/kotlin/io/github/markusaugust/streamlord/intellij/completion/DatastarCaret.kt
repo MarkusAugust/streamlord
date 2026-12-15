@@ -6,6 +6,7 @@ import com.intellij.psi.PsiFile
 import io.github.markusaugust.streamlord.analysis.Source
 import io.github.markusaugust.streamlord.analysis.SourceLanguage
 import io.github.markusaugust.streamlord.intellij.analysis.StreamlordAnalysis
+import io.github.markusaugust.streamlord.intellij.analysis.templateEngine
 import org.jetbrains.kotlin.psi.KtFile
 
 /** What completion, hover and parameter info hand the analysis: the [file] whose text [source] is, and the caret in it. */
@@ -42,7 +43,8 @@ object DatastarCaret {
                 StreamlordAnalysis.isTemplateText(file) ||
                 file.viewProvider.allFiles.any { it.language.isKindOf(HTMLLanguage.INSTANCE) }
         if (!markup) return null
-        return Asked(file, analysis.source(file.text, SourceLanguage.HTML, file), offset)
+        // The engine that writes into the file, whose comments hold nothing to help with, as the checks read it (#517).
+        return Asked(file, analysis.source(file.text, SourceLanguage.HTML, file).copy(engine = templateEngine(file)), offset)
     }
 
     private fun inKotlin(

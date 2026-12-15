@@ -26,16 +26,18 @@ public class ValueLanding(
 /**
  * Where [placeholder] lands in [markup] as the browser parses it as a patch: the reading that follows the browser's
  * element stack from HTML, with scripting off. It is [walkMarkup]'s, which the editors' checks read by as well, and with
- * [templates] it skips the comments and tags of a template language as that does.
+ * [templates] it skips the comments and tags of a template language as that does, and the [comments] of the file's
+ * own engine.
  */
 @InternalStreamlordApi
 public fun landingAsParsed(
     markup: String,
     placeholder: IntRange,
     templates: Boolean = false,
+    comments: Set<String> = emptySet(),
 ): ValueLanding {
     val spans = Spans()
-    scanMarkup(shadow(markup, placeholder), spans, tracked = true, templates = templates)
+    scanMarkup(shadow(markup, placeholder), spans, tracked = true, templates = templates, comments = comments)
     val at = placeholder.first
     val attribute = indexOfSpan(at, spans.attributeStarts, spans.attributeEnds)
     val tag = indexOfSpan(at, spans.tagStarts, spans.tagEnds)

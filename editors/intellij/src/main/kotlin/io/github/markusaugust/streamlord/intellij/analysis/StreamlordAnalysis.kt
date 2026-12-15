@@ -9,6 +9,7 @@ import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.util.Key
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.CachedValueProvider
@@ -272,11 +273,19 @@ class StreamlordAnalysis(
  * The template engine that writes into [file], from its file type as an engine's plugin names it,
  * or from its extension where IntelliJ reads the file as text.
  */
-fun templateEngine(file: PsiFile): TemplateEngine? =
-    when (file.fileType.name.lowercase()) {
+fun templateEngine(file: PsiFile): TemplateEngine? = templateEngine(file.fileType.name, file.name)
+
+/** [templateEngine] of a file the project index reads, which may be open in no editor. */
+fun templateEngine(file: VirtualFile): TemplateEngine? = templateEngine(file.fileType.name, file.name)
+
+private fun templateEngine(
+    fileType: String,
+    name: String,
+): TemplateEngine? =
+    when (fileType.lowercase()) {
         "jte", "kte" -> TemplateEngine.JTE
         "ftl", "freemarker" -> TemplateEngine.FREEMARKER
         "velocity", "vtl" -> TemplateEngine.VELOCITY
         "razor" -> TemplateEngine.RAZOR
-        else -> ProjectFiles.engineOf(file.name)
+        else -> ProjectFiles.engineOf(name)
     }
