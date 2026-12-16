@@ -161,9 +161,9 @@ describe("completion provider", () => {
     const value = "<a href=/x id= data-";
     assert.deepEqual(complete(pdoc(value), 0, value.length, index), [], value);
     // CodeQL's input, which never finished before. It ends on a name the caret completes, so the
-    // whole reading is timed.
-    const hostile = (n: number) => "<A " + "!= ".repeat(n) + "data-on:click__";
-    assertGrowsLinearly("completing after a run of !=", 200, hostile, (src) => {
+    // whole reading is timed. The != come in pairs: after an odd number the name is read as a value.
+    const hostile = (n: number) => "<A " + "!= ".repeat(2 * n) + "data-on:click__";
+    assertGrowsLinearly("completing after a run of !=", 100, hostile, (src) => {
       assert.ok(complete(pdoc(src), 0, src.length, index).some((i) => i.label === "debounce"), "modifiers at the end of the hostile input");
     });
   });

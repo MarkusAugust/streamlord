@@ -68,12 +68,16 @@ class JsonRobustnessTest {
         buildString {
             append('{')
             var i = 0
-            while (this.length < length) {
+            while (this.length < length - 120) {
                 if (i > 0) append(',')
                 append("\"k$i\":\"${"v".repeat(50)}\"")
                 i++
             }
-            append('}')
+            // The last value takes what is left, so each length from ten on gives a text of its own.
+            if (i > 0) append(',')
+            append("\"k$i\":\"")
+            append("v".repeat(maxOf(0, length - this.length - 2)))
+            append("\"}")
         }
 
     @Test
