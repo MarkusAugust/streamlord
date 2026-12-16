@@ -25,7 +25,9 @@ const ms = (t: number) => t.toFixed(1);
  * limit, five times otherwise. A size whose work is too quick to time, or whose time is mostly a
  * cost each call has whatever its size, is doubled first. Where the two smaller sizes say the
  * largest is past the limit it is timed once, after their last round, and not at all where they
- * are still past it after their last round.
+ * are still past it after their last round. Every other input is one unit longer, so none is the
+ * one the work read just before, and the cost is taken per unit; it fails where the input for a size
+ * is the input for one more.
  */
 export function assertGrowsLinearly<T>(
   what: string,

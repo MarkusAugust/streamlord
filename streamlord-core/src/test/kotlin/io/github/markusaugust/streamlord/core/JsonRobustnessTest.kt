@@ -73,7 +73,7 @@ class JsonRobustnessTest {
                 append("\"k$i\":\"${"v".repeat(50)}\"")
                 i++
             }
-            // The last value takes what is left, so each length gives a text of its own.
+            // The last value takes what is left, so each length from ten on gives a text of its own.
             if (i > 0) append(',')
             append("\"k$i\":\"")
             append("v".repeat(maxOf(0, length - this.length - 2)))
