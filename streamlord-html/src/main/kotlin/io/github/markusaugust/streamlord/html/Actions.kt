@@ -301,8 +301,10 @@ public fun setAllExpr(
 public fun toggleAll(filter: SignalFilter? = null): String =
     if (filter == null) "@toggleAll()" else "@toggleAll(${filter.withInclude().toJs()})"
 
-private fun SignalFilter.withInclude(): SignalFilter =
-    if (include == null && includeExpr == null && filterExpr == null) copy(include = Regex(".*")) else this
+private fun SignalFilter.withInclude(): SignalFilter {
+    if (include != null || includeExpr != null || filterExpr != null) return this
+    return SignalFilter(Regex(".*"), exclude, excludeExpr = excludeExpr)
+}
 
 /** `@peek((expression))`: [peek] handed a function the page holds or writes, e.g. `"() => ${'$'}a"` or a signal. */
 public fun peekExpr(expression: String): String = "@peek(${expression(expression)})"

@@ -49,15 +49,15 @@ public enum class Case(
  * Java keeps what a group took on an earlier pass and JavaScript clears it at each pass, so
  * `(?:(a)|b\1)+`, which is written as it is, matches `ab` in JavaScript only.
  */
-public data class SignalFilter(
-    val include: Regex? = null,
-    val exclude: Regex? = null,
+public class SignalFilter(
+    public val include: Regex? = null,
+    public val exclude: Regex? = null,
     /** [include] as a raw JavaScript expression, e.g. a signal or `'^user\.'`: the client takes a RegExp or a string there. */
-    val includeExpr: String? = null,
+    public val includeExpr: String? = null,
     /** [exclude] as a raw JavaScript expression, as [includeExpr]. */
-    val excludeExpr: String? = null,
+    public val excludeExpr: String? = null,
     /** The whole filter as a raw JavaScript expression, e.g. a signal that holds one; set with any other, it is refused. */
-    val filterExpr: String? = null,
+    public val filterExpr: String? = null,
 ) {
     /** Render as a JavaScript object literal with regex literals, an expression in parentheses. */
     @InternalStreamlordApi
@@ -82,6 +82,19 @@ public data class SignalFilter(
     }
 
     override fun toString(): String = toJs()
+
+    /** Equal when every field is, a [Regex] by its pattern and options, since it renders by nothing else. */
+    override fun equals(other: Any?): Boolean =
+        other is SignalFilter &&
+            include.parts() == other.include.parts() &&
+            exclude.parts() == other.exclude.parts() &&
+            includeExpr == other.includeExpr &&
+            excludeExpr == other.excludeExpr &&
+            filterExpr == other.filterExpr
+
+    override fun hashCode(): Int = listOf(include.parts(), exclude.parts(), includeExpr, excludeExpr, filterExpr).hashCode()
+
+    private fun Regex?.parts(): Pair<String, Set<RegexOption>>? = this?.let { it.pattern to it.options }
 
     public companion object {
         public fun include(pattern: String): SignalFilter = SignalFilter(include = Regex(pattern))

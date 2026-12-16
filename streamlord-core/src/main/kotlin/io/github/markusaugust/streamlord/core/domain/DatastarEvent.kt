@@ -20,7 +20,8 @@ import kotlin.time.Duration
  * [ElementPatchMode.REMOVE], and a signal is removed by patching it to `null`.
  *
  * Every event is an immutable value. Validation happens at construction, so an event that
- * exists can always be written to the wire.
+ * exists can always be written to the wire, and a map given to one is copied, so a change to it
+ * afterwards reaches neither the event nor the wire. Two events are equal when every field is.
  */
 public sealed interface DatastarEvent {
     /**
@@ -68,13 +69,13 @@ public sealed interface DatastarEvent {
  *   document when `null`. Sent only with [useViewTransition], since the client reads it for nothing
  *   else, so `useViewTransition = animate` can name the element whatever `animate` is.
  */
-public data class PatchElements(
-    val elements: String? = null,
-    val selector: String? = null,
-    val mode: ElementPatchMode = ElementPatchMode.DEFAULT,
-    val namespace: ElementNamespace = ElementNamespace.DEFAULT,
-    val useViewTransition: Boolean = false,
-    val viewTransitionSelector: String? = null,
+public class PatchElements(
+    public val elements: String? = null,
+    public val selector: String? = null,
+    public val mode: ElementPatchMode = ElementPatchMode.DEFAULT,
+    public val namespace: ElementNamespace = ElementNamespace.DEFAULT,
+    public val useViewTransition: Boolean = false,
+    public val viewTransitionSelector: String? = null,
     override val eventId: String? = null,
     override val retry: Duration? = null,
 ) : DatastarEvent {
@@ -85,6 +86,23 @@ public data class PatchElements(
         if (selector == null) EventRules.modeWithoutSelector(mode)?.let { throw DatastarEventValidationException(it) }
         EventRules.elements(elements, mode, selector, namespace, response = false)?.let { throw DatastarEventValidationException(it) }
     }
+
+    override fun equals(other: Any?): Boolean =
+        other is PatchElements &&
+            elements == other.elements &&
+            selector == other.selector &&
+            mode == other.mode &&
+            namespace == other.namespace &&
+            useViewTransition == other.useViewTransition &&
+            viewTransitionSelector == other.viewTransitionSelector &&
+            eventId == other.eventId &&
+            retry == other.retry
+
+    override fun hashCode(): Int = hashOf(elements, selector, mode, namespace, useViewTransition, viewTransitionSelector, eventId, retry)
+
+    override fun toString(): String =
+        "PatchElements(elements=$elements, selector=$selector, mode=$mode, namespace=$namespace, " +
+            "useViewTransition=$useViewTransition, viewTransitionSelector=$viewTransitionSelector, eventId=$eventId, retry=$retry)"
 
     public companion object {
         /** A patch that removes every element matching [selector]. */
@@ -118,9 +136,9 @@ public data class PatchElements(
  *   it, or one holding `.` ([SignalNames]).
  * @property onlyIfMissing Only set signals that do not already exist on the client.
  */
-public data class PatchSignals(
-    @Language("JSON") val signals: String,
-    val onlyIfMissing: Boolean = false,
+public class PatchSignals(
+    @Language("JSON") public val signals: String,
+    public val onlyIfMissing: Boolean = false,
     override val eventId: String? = null,
     override val retry: Duration? = null,
 ) : DatastarEvent {
@@ -128,6 +146,17 @@ public data class PatchSignals(
         validateCommon(eventId, retry)
         Wire.signals(signals)
     }
+
+    override fun equals(other: Any?): Boolean =
+        other is PatchSignals &&
+            signals == other.signals &&
+            onlyIfMissing == other.onlyIfMissing &&
+            eventId == other.eventId &&
+            retry == other.retry
+
+    override fun hashCode(): Int = hashOf(signals, onlyIfMissing, eventId, retry)
+
+    override fun toString(): String = "PatchSignals(signals=$signals, onlyIfMissing=$onlyIfMissing, eventId=$eventId, retry=$retry)"
 
     public companion object {
         /**
@@ -166,13 +195,15 @@ public data class PatchSignals(
  *   effect attribute while [autoRemove] is on: the browser keeps the first of two, yours, and
  *   the removal would be lost.
  */
-public data class ExecuteScript(
-    @Language("JavaScript") val script: String,
-    val autoRemove: Boolean = true,
-    val attributes: Map<String, String> = emptyMap(),
+public class ExecuteScript(
+    @Language("JavaScript") public val script: String,
+    public val autoRemove: Boolean = true,
+    attributes: Map<String, String> = emptyMap(),
     override val eventId: String? = null,
     override val retry: Duration? = null,
 ) : DatastarEvent {
+    public val attributes: Map<String, String> = attributes.toMap()
+
     init {
         validateCommon(eventId, retry)
         EventRules.script(script)?.let { throw DatastarEventValidationException(it) }
@@ -197,6 +228,19 @@ public data class ExecuteScript(
                 append(Wire.escapeScriptBody(script))
                 append("</script>")
             }
+
+    override fun equals(other: Any?): Boolean =
+        other is ExecuteScript &&
+            script == other.script &&
+            autoRemove == other.autoRemove &&
+            attributes == other.attributes &&
+            eventId == other.eventId &&
+            retry == other.retry
+
+    override fun hashCode(): Int = hashOf(script, autoRemove, attributes, eventId, retry)
+
+    override fun toString(): String =
+        "ExecuteScript(script=$script, autoRemove=$autoRemove, attributes=$attributes, eventId=$eventId, retry=$retry)"
 
     public companion object {
         /**
@@ -244,10 +288,13 @@ private fun validateCommon(
 /** The same event with [id] as its SSE `id:`, or none when it is `null`. */
 internal fun DatastarEvent.withEventId(id: String?): DatastarEvent =
     when (this) {
-        is PatchElements -> copy(eventId = id)
-        is PatchSignals -> copy(eventId = id)
-        is ExecuteScript -> copy(eventId = id)
+        is PatchElements -> PatchElements(elements, selector, mode, namespace, useViewTransition, viewTransitionSelector, id, retry)
+        is PatchSignals -> PatchSignals(signals, onlyIfMissing, id, retry)
+        is ExecuteScript -> ExecuteScript(script, autoRemove, attributes, id, retry)
     }
+
+/** The hash a data class gives its fields, for the values that are written out as plain classes. */
+internal fun hashOf(vararg fields: Any?): Int = fields.fold(0) { hash, field -> 31 * hash + field.hashCode() }
 
 /** The names a removal of [names] removes: each once, and none under another name it removes. */
 internal fun removedNames(names: List<String>): List<String> = names.distinct().filter { name -> names.none { name.startsWith("$it.") } }

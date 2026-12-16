@@ -3,6 +3,7 @@ package io.github.markusaugust.streamlord.core.protocol
 import io.github.markusaugust.streamlord.core.DatastarEventValidationException
 import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.domain.Wire
+import io.github.markusaugust.streamlord.core.domain.hashOf
 import kotlin.time.Duration
 
 /**
@@ -13,14 +14,17 @@ import kotlin.time.Duration
  *
  * A frame built by hand is held to what an event is: no field can carry a line break and so a
  * line of its own, the [id] is one the client can send back, and the [retry] is one it can use.
+ * The data lines are copied, so a line added to the list afterwards never reaches the wire.
  */
 @InternalStreamlordApi
-public data class SseFrame(
-    val event: String,
-    val id: String? = null,
-    val retry: Duration? = null,
-    val dataLines: List<String> = emptyList(),
+public class SseFrame(
+    public val event: String,
+    public val id: String? = null,
+    public val retry: Duration? = null,
+    dataLines: List<String> = emptyList(),
 ) {
+    public val dataLines: List<String> = dataLines.toList()
+
     init {
         noLineBreak(event, "event")
         // An empty id is valid SSE: the client drops its last-event-id on one.
@@ -47,6 +51,13 @@ public data class SseFrame(
             for (line in dataLines) append("data: ").append(line).append('\n')
             append('\n')
         }
+
+    override fun equals(other: Any?): Boolean =
+        other is SseFrame && event == other.event && id == other.id && retry == other.retry && dataLines == other.dataLines
+
+    override fun hashCode(): Int = hashOf(event, id, retry, dataLines)
+
+    override fun toString(): String = "SseFrame(event=$event, id=$id, retry=$retry, dataLines=$dataLines)"
 }
 
 private fun noLineBreak(
