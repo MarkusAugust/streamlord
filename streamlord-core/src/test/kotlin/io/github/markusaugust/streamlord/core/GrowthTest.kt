@@ -54,19 +54,25 @@ class GrowthTest {
     }
 
     // Work that takes no time but moves a clock of its own, so a machine of any speed can be played:
-    // [cost] is what an input of a size takes, and [slowed] is asked for each call's number.
+    // [cost] is what an input of a size takes, and [slowed] is asked for each call's number. Where it
+    // [remembers], an input the same as the one before costs a tenth, as the markup's walk of the text
+    // it read last does.
     private class Machine(
         val cost: (Int) -> Duration,
         val slowed: (call: Int) -> Double = { 1.0 },
+        val remembers: Boolean = false,
     ) {
         val clock = TestTimeSource()
         var calls = 0
         var largest = 0
+        private var last = -1
 
         fun measure(size: Int) =
             assertGrowsLinearly("played", size, { it }, clock) {
                 largest = maxOf(largest, it)
-                clock += cost(it) * slowed(calls++)
+                val again = remembers && it == last
+                last = it
+                clock += cost(it) * slowed(calls++) / if (again) 10 else 1
             }
     }
 
@@ -124,6 +130,23 @@ class GrowthTest {
         val machine = Machine(power(10.microseconds, 1.1))
         machine.measure(96)
         assertTrue(machine.calls <= 3 * (64 + 8) + 2 * (64 + 8 + 1), "${machine.calls} calls")
+    }
+
+    @Test
+    fun `work that remembers the input it read last is timed on inputs it has not just read`() {
+        // The markup's walk of the text it read last: 152.7 ms for 64 at 2000 against 1351.0 ms for 1 at 128000.
+        Machine(power(10.microseconds, 1.0), remembers = true).measure(96)
+        assertFailsWith<AssertionError> { Machine(power(1.microseconds, 2.0), remembers = true).measure(96) }
+    }
+
+    @Test
+    fun `inputs that do not change with the size fail, since work that keeps what it read last is not timed on them`() {
+        val clock = TestTimeSource()
+        val failure =
+            assertFailsWith<AssertionError> {
+                assertGrowsLinearly("one page", 96, { "<table>" }, clock) { clock += 10.microseconds }
+            }
+        assertTrue("one page" in failure.message.orEmpty(), failure.message)
     }
 
     @Test

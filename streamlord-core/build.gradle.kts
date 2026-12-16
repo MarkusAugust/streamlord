@@ -42,6 +42,15 @@ val testNewestCoroutines =
                 .output.classesDirs
         classpath = sourceSets.test.get().output + sourceSets.main.get().output + newestCoroutinesTestRuntimeClasspath
         useJUnitPlatform()
+        // The timing tests use no coroutines and `test` runs them. Here they would only be timed again,
+        // beside the other test tasks of the build.
+        filter {
+            excludeTestsMatching("*TimingTest")
+            excludeTestsMatching("*.GrowthTest")
+            excludeTestsMatching("*.JsonLimitsTest.a number of a million digits is refused before anything reads it")
+            excludeTestsMatching("*.JsonRobustnessTest.one mebibyte parses in linear time")
+            excludeTestsMatching("*.ScriptAndSignalsContextTest.checking the keys takes time in proportion to the text")
+        }
     }
 
 tasks.check { dependsOn(testNewestCoroutines) }

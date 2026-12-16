@@ -14,6 +14,8 @@ const ROUNDS = 5;
 
 const sizeOf = (k: number) => STEP ** k;
 const count = (k: number) => sizeOf(2 - k);
+// The units of the inputs of measurement k, half of them one longer than n times sizeOf(k).
+const units = (n: number, k: number) => count(k) * n * sizeOf(k) + Math.floor(count(k) / 2);
 const ms = (t: number) => t.toFixed(1);
 
 /**
@@ -33,8 +35,14 @@ export function assertGrowsLinearly<T>(
   now: () => number = () => performance.now(),
 ): void {
   const report = (n: number, times: number[]) => times.map((t, k) => `${ms(t)} ms for ${count(k)} at ${n * sizeOf(k)}`).join(", ");
+  // Every other input is one unit longer, so no input is the one the work read just before: work that
+  // keeps what it read last, as the markup's walk does, would otherwise read 63 of the 64 smallest
+  // inputs from that and the largest anew.
   const time = (n: number, k: number) => {
-    const inputs = Array.from({ length: count(k) }, () => input(n * sizeOf(k)));
+    const inputs = Array.from({ length: count(k) }, (_, i) => input(n * sizeOf(k) + (i % 2)));
+    if (inputs.length > 1 && inputs[0] === inputs[1]) {
+      assert.fail(`${what}: the input for ${n * sizeOf(k)} is the input for one more, so the work could read it from what it kept`);
+    }
     const started = now();
     for (const it of inputs) work(it);
     return now() - started;
@@ -52,17 +60,19 @@ export function assertGrowsLinearly<T>(
     n *= 2;
   }
   const best = [Infinity, Infinity, Infinity];
+  // The cost per unit of measurement k, against that of the smallest.
+  const ratio = (k: number) => best[k]! / units(n, k) / (best[0]! / units(n, 0));
   for (let round = 1; round <= ROUNDS; round++) {
     for (let k = 0; k < 2; k++) best[k] = Math.min(best[k]!, time(n, k));
-    const step = best[1]! / best[0]!;
+    const step = ratio(1);
     // Past the limit, or the largest then many times the others: they are timed again first, in case
     // one was held up. Work that grows as its square or faster is past the limit in every round.
     if (step >= LIMIT && round === ROUNDS) assert.fail(`${what} grows faster than its size: ${report(n, best.slice(0, 2))}`);
     if (step * step >= LIMIT && round < ROUNDS) continue;
     best[2] = Math.min(best[2]!, time(n, 2));
-    if (round >= 2 && best[2]! < (best[0]! * LIMIT) / 2) return;
+    if (round >= 2 && ratio(2) < LIMIT / 2) return;
   }
-  const growth = best[2]! / best[0]!;
+  const growth = ratio(2);
   if (growth >= LIMIT) {
     const exponent = 1 + Math.log(growth) / Math.log(sizeOf(2));
     assert.fail(

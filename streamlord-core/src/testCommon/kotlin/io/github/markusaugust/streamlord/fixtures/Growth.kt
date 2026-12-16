@@ -43,12 +43,18 @@ internal fun <T> assertGrowsLinearly(
         micros: List<Long>,
     ) = micros.indices.joinToString(", ") { "${ms(micros[it])} ms for ${count(it)} at ${n * sizeOf(it)}" }
 
-    // Microseconds for the work on the inputs of measurement [k], of n times [sizeOf] k.
+    // Microseconds for the work on the inputs of measurement [k], of n times [sizeOf] k. Every other
+    // input is one unit longer, so no input is the one the work read just before: work that keeps
+    // what it read last, as the markup's walk does, would otherwise read 63 of the 64 smallest inputs
+    // from that and the largest anew.
     fun time(
         n: Int,
         k: Int,
     ): Long {
-        val inputs = List(count(k)) { input(n * sizeOf(k)) }
+        val inputs = List(count(k)) { input(n * sizeOf(k) + it % 2) }
+        if (inputs.size > 1 && inputs[0] == inputs[1]) {
+            fail("$what: the input for ${n * sizeOf(k)} is the input for one more, so the work could read it from what it kept")
+        }
         val started = clock.markNow()
         inputs.forEach(work)
         return started.elapsedNow().inWholeMicroseconds
@@ -66,17 +72,20 @@ internal fun <T> assertGrowsLinearly(
         n *= 2
     }
     val best = LongArray(3) { Long.MAX_VALUE }
+
+    // The cost per unit of measurement [k], against that of the smallest.
+    fun ratio(k: Int) = best[k] / units(n, k) / (best[0] / units(n, 0))
     for (round in 1..ROUNDS) {
         for (k in 0..1) best[k] = minOf(best[k], time(n, k))
-        val step = best[1].toDouble() / best[0]
+        val step = ratio(1)
         // Past the limit, or the largest then many times the others: they are timed again first, in case
         // one was held up. Work that grows as its square or faster is past the limit in every round.
         if (step >= LIMIT && round == ROUNDS) fail("$what grows faster than its size: ${report(n, best.take(2))}")
         if (step * step >= LIMIT && round < ROUNDS) continue
         best[2] = minOf(best[2], time(n, 2))
-        if (round >= 2 && best[2] < best[0] * LIMIT / 2) return
+        if (round >= 2 && ratio(2) < LIMIT / 2) return
     }
-    val growth = best[2].toDouble() / best[0]
+    val growth = ratio(2)
     if (growth >= LIMIT) {
         val exponent = 1 + ln(growth) / ln(sizeOf(2).toDouble())
         fail(
@@ -96,5 +105,11 @@ private fun sizeOf(k: Int): Int =
     }
 
 private fun count(k: Int): Int = sizeOf(2 - k)
+
+// The units of the inputs of measurement [k], half of them one longer than n times [sizeOf] k.
+private fun units(
+    n: Int,
+    k: Int,
+): Double = (count(k) * n * sizeOf(k) + count(k) / 2).toDouble()
 
 private fun ms(micros: Long) = (micros / 100) / 10.0
