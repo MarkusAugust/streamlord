@@ -7,7 +7,6 @@ import io.github.markusaugust.streamlord.core.domain.PatchElements
 import io.github.markusaugust.streamlord.core.domain.PatchSignals
 import io.github.markusaugust.streamlord.core.domain.ScriptResponse
 import io.github.markusaugust.streamlord.core.domain.SignalsResponse
-import io.github.markusaugust.streamlord.core.protocol.SseEncoder
 import io.github.markusaugust.streamlord.core.protocol.SseFrame
 import io.github.markusaugust.streamlord.core.protocol.SseMessage
 import kotlin.test.Test
@@ -23,7 +22,7 @@ class ValuesTest {
         val event = ExecuteScript("go()", attributes = attributes)
         attributes["onerror=alert(1) x"] = "y"
 
-        assertEquals(SseEncoder.encode(ExecuteScript("go()", attributes = mapOf("type" to "module"))), SseEncoder.encode(event))
+        assertEquals(ExecuteScript("go()", attributes = mapOf("type" to "module")).scriptTag, event.scriptTag)
         assertEquals(mapOf("type" to "module"), event.attributes)
     }
 

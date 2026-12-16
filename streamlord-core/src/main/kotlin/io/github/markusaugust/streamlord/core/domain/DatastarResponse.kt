@@ -115,7 +115,8 @@ public class ScriptResponse(
 
     init {
         EventRules.script(script)?.let { throw DatastarEventValidationException(it) }
-        for ((name, value) in attributes) {
+        // `this.`: the parameter of that name is the caller's own, and what is checked must be the copy that is sent.
+        for ((name, value) in this.attributes) {
             (EventRules.scriptAttributeName(name, autoRemove = false) ?: EventRules.scriptAttributeValue(value))?.let {
                 throw DatastarEventValidationException(it)
             }

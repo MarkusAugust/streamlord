@@ -304,15 +304,13 @@ public object SseDecoder {
 
 /**
  * One Server-Sent Events message, as the grammar defines it and before any Datastar meaning is
- * read into it.
+ * read into it. The lists are copied, so the message keeps the lines it was made with.
  *
  * @property event The `event:` field, or `null` when the message carried none.
  * @property id The `id:` field, which the client sends back as `last-event-id` on its next try.
  * @property retry The `retry:` field, as written.
  * @property data Every `data:` line, in order, each without its field name.
  * @property comments Every `:` line, which the client ignores and a proxy sees as traffic.
- *
- * The lists are copied, so the message keeps the lines it was made with.
  */
 public class SseMessage(
     public val event: String?,

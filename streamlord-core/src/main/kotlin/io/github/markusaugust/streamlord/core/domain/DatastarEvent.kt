@@ -207,7 +207,10 @@ public class ExecuteScript(
     init {
         validateCommon(eventId, retry)
         EventRules.script(script)?.let { throw DatastarEventValidationException(it) }
-        for (name in attributes.keys) EventRules.scriptAttributeName(name, autoRemove)?.let { throw DatastarEventValidationException(it) }
+        // `this.`: the parameter of that name is the caller's own, and what is checked must be the copy that is sent.
+        for (name in this.attributes.keys) {
+            EventRules.scriptAttributeName(name, autoRemove)?.let { throw DatastarEventValidationException(it) }
+        }
     }
 
     /** The script element exactly as it is sent to the browser. */

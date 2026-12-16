@@ -31,7 +31,8 @@ public class SseFrame(
         id?.takeIf { it.isNotEmpty() }?.let(Wire::eventId)
         retry?.let(Wire::retry)
         // NUL is harmless in data, where markup can carry one, and only refused in the id.
-        for (line in dataLines) noLineBreak(line, "data")
+        // `this.`: the parameter of that name is the caller's own, and what is checked must be the copy that is sent.
+        for (line in this.dataLines) noLineBreak(line, "data")
     }
 
     /** All data lines joined with `\n`, the form most SSE libraries accept as one `data` value. */
