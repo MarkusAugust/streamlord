@@ -115,39 +115,6 @@ class KtorAdapterTest {
             assertTrue(": keep-alive" in body, body)
         }
 
-    // The JVM entry point code compiled against 0.12 calls: it must keep the plugin's heartbeat.
-    @Test
-    fun `the 0_12 signature still applies the plugin's heartbeat`() =
-        testApplication {
-            install(StreamlordPlugin) { heartbeat = 50.milliseconds }
-            routing {
-                get("/quiet") {
-                    val block: suspend DatastarStream.() -> Unit = {
-                        withContext(Dispatchers.Default) { delay(300.milliseconds) }
-                    }
-                    val old =
-                        Class.forName("no.sobernetics.streamlord.ktor.ResponsesKt").getMethod(
-                            "respondDatastar\$default",
-                            io.ktor.server.application.ApplicationCall::class.java,
-                            HttpStatusCode::class.java,
-                            no.sobernetics.streamlord.core.application.StreamAuthorisation::class.java,
-                            Function2::class.java,
-                            kotlin.coroutines.Continuation::class.java,
-                            Int::class.javaPrimitiveType,
-                            Any::class.java,
-                        )
-                    // Mask 0b11: status and authorisation left to their defaults.
-                    suspendCoroutineUninterceptedOrReturn<Any?> { continuation ->
-                        old.invoke(null, call, null, null, block, continuation, 0b11, null)
-                    }
-                }
-            }
-
-            val body = client.get("/quiet").bodyAsText()
-
-            assertTrue(": keep-alive" in body, body)
-        }
-
     // Before the response starts, so the failure can still become a status.
     @Test
     fun `a heartbeat that is not positive fails before the response starts`() =

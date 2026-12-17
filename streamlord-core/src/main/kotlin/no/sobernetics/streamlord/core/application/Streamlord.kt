@@ -110,29 +110,6 @@ public class Streamlord(
     }
 
     /**
-     * The constructor as 0.11 had it, before [heartbeat] and [compress], for code compiled against
-     * it. It takes [DEFAULT_HEARTBEAT] like the other, so the default holds for every caller.
-     */
-    @Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
-    public constructor(
-        codec: SignalsCodec = BuiltInSignalsCodec,
-        maxSignalsSize: Int = DEFAULT_MAX_SIGNALS_SIZE,
-        guardElements: Boolean = false,
-        attributePrefixes: List<String> = ElementsGuard.defaultPrefixes,
-    ) : this(codec, maxSignalsSize, guardElements, attributePrefixes, DEFAULT_HEARTBEAT, false, true)
-
-    /** The constructor as 0.12 had it, before [requireJsonContentType], for code compiled against it. */
-    @Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
-    public constructor(
-        codec: SignalsCodec = BuiltInSignalsCodec,
-        maxSignalsSize: Int = DEFAULT_MAX_SIGNALS_SIZE,
-        guardElements: Boolean = false,
-        attributePrefixes: List<String> = ElementsGuard.defaultPrefixes,
-        heartbeat: Duration? = DEFAULT_HEARTBEAT,
-        compress: Boolean = false,
-    ) : this(codec, maxSignalsSize, guardElements, attributePrefixes, heartbeat, compress, true)
-
-    /**
      * Open a [DatastarStream] over a sink. Adapters call this; you rarely need to.
      *
      * The stream has no lifetime of its own here, so [heartbeat] does not apply to it.

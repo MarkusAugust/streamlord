@@ -116,15 +116,6 @@ class HeartbeatTest {
             assertEquals(2, sink.comments(), "at 5 and 35 seconds")
         }
 
-    // The constructor code compiled against 0.11 calls: it takes the default like the other.
-    @Test
-    fun `the 0_11 constructor takes the default heartbeat`() {
-        val old = Streamlord::class.java.constructors.single { it.parameterCount == 4 }
-        val streamlord = old.newInstance(Streamlord.Default.codec, 1000, false, listOf("data-")) as Streamlord
-
-        assertEquals(Streamlord.DEFAULT_HEARTBEAT, streamlord.heartbeat)
-    }
-
     @Test
     fun `null turns the heartbeat off`() =
         runTest {

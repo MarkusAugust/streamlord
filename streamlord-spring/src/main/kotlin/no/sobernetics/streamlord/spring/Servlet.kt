@@ -219,24 +219,6 @@ public fun HttpServletResponse.datastarStream(
     heartbeat: Duration? = streamlord.heartbeat,
 ): StreamingResponseBody = datastarStream(streamlord, request, authorisation, timeout, executor, heartbeat) { sendAll(events) }
 
-/** [datastarStream] as 0.12 had it, before `heartbeat`, for code compiled against it. */
-@Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
-public fun HttpServletResponse.datastarStream(
-    streamlord: Streamlord = Streamlord.Default,
-    request: HttpServletRequest? = null,
-    authorisation: StreamAuthorisation? = null,
-    block: suspend DatastarStream.() -> Unit,
-): StreamingResponseBody = datastarStream(streamlord, request, authorisation, null, null, streamlord.heartbeat, block)
-
-/** The [Flow] variant of [datastarStream] as 0.12 had it, for code compiled against it. */
-@Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
-public fun HttpServletResponse.datastarStream(
-    events: Flow<DatastarEvent>,
-    streamlord: Streamlord = Streamlord.Default,
-    request: HttpServletRequest? = null,
-    authorisation: StreamAuthorisation? = null,
-): StreamingResponseBody = datastarStream(events, streamlord, request, authorisation, null, null, streamlord.heartbeat)
-
 private fun setAsyncTimeout(
     timeout: Duration,
     request: HttpServletRequest?,

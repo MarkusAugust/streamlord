@@ -137,30 +137,6 @@ class SpringAdapterTest {
         assertTrue(text.startsWith(": keep-alive"), text)
     }
 
-    // The JVM entry point code compiled against 0.12 calls: it must keep the bean's heartbeat.
-    @Test
-    fun `the 0_12 signature still applies the bean's heartbeat`() {
-        val response = MockHttpServletResponse()
-        val block: suspend DatastarStream.() -> Unit = { delay(300.milliseconds) }
-        val old =
-            Class.forName("no.sobernetics.streamlord.spring.ServletKt").getMethod(
-                "datastarStream\$default",
-                jakarta.servlet.http.HttpServletResponse::class.java,
-                Streamlord::class.java,
-                jakarta.servlet.http.HttpServletRequest::class.java,
-                no.sobernetics.streamlord.core.application.StreamAuthorisation::class.java,
-                Function2::class.java,
-                Int::class.javaPrimitiveType,
-                Any::class.java,
-            )
-
-        // Mask 0b110: request and authorisation left to their defaults.
-        val body = old.invoke(null, response, Streamlord(heartbeat = 50.milliseconds), null, null, block, 0b110, null)
-        (body as org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody).writeTo(response.outputStream)
-
-        assertTrue(": keep-alive" in response.contentAsString, response.contentAsString)
-    }
-
     @Test
     fun `a compressing bean gzips the stream for a request that takes it`() {
         val request = MockHttpServletRequest("GET", "/feed").apply { addHeader("Accept-Encoding", "gzip, br") }
