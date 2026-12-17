@@ -11,6 +11,7 @@ import io.github.markusaugust.streamlord.core.domain.PatchElements
 import io.github.markusaugust.streamlord.core.domain.PatchSignals
 import io.github.markusaugust.streamlord.core.domain.SignalNames
 import io.github.markusaugust.streamlord.core.domain.Wire
+import io.github.markusaugust.streamlord.core.domain.hashOf
 import io.github.markusaugust.streamlord.core.json.JsText
 import io.github.markusaugust.streamlord.core.json.JsonParser
 import io.github.markusaugust.streamlord.core.json.JsonShape
@@ -303,7 +304,7 @@ public object SseDecoder {
 
 /**
  * One Server-Sent Events message, as the grammar defines it and before any Datastar meaning is
- * read into it.
+ * read into it. The lists are copied, so the message keeps the lines it was made with.
  *
  * @property event The `event:` field, or `null` when the message carried none.
  * @property id The `id:` field, which the client sends back as `last-event-id` on its next try.
@@ -311,10 +312,25 @@ public object SseDecoder {
  * @property data Every `data:` line, in order, each without its field name.
  * @property comments Every `:` line, which the client ignores and a proxy sees as traffic.
  */
-public data class SseMessage(
-    val event: String?,
-    val id: String?,
-    val retry: String?,
-    val data: List<String>,
-    val comments: List<String>,
-)
+public class SseMessage(
+    public val event: String?,
+    public val id: String?,
+    public val retry: String?,
+    data: List<String>,
+    comments: List<String>,
+) {
+    public val data: List<String> = data.toList()
+    public val comments: List<String> = comments.toList()
+
+    override fun equals(other: Any?): Boolean =
+        other is SseMessage &&
+            event == other.event &&
+            id == other.id &&
+            retry == other.retry &&
+            data == other.data &&
+            comments == other.comments
+
+    override fun hashCode(): Int = hashOf(event, id, retry, data, comments)
+
+    override fun toString(): String = "SseMessage(event=$event, id=$id, retry=$retry, data=$data, comments=$comments)"
+}

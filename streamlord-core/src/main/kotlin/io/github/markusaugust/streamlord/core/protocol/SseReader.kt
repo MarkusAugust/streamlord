@@ -51,7 +51,7 @@ public class SseReader {
             if (text.startsWith(":")) comments += text.removePrefix(":").removePrefix(" ")
         }
         val unfinished = event != null || id != null || retry != null || data.isNotEmpty()
-        val trailing = if (!unfinished && comments.isNotEmpty()) SseMessage(null, null, null, emptyList(), comments.toList()) else null
+        val trailing = if (!unfinished && comments.isNotEmpty()) SseMessage(null, null, null, emptyList(), comments) else null
         val takenId = id
         val takenRetry = retry
         event = null
@@ -96,7 +96,7 @@ public class SseReader {
         line.setLength(0)
         if (text.isEmpty()) {
             if (event != null || id != null || retry != null || data.isNotEmpty() || comments.isNotEmpty()) {
-                out += SseMessage(event, id, retry, data.toList(), comments.toList())
+                out += SseMessage(event, id, retry, data, comments)
             }
             event = null
             id = null

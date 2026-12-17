@@ -161,14 +161,6 @@ public final class io/github/markusaugust/streamlord/core/domain/ElementsGuard {
 public final class io/github/markusaugust/streamlord/core/domain/ElementsResponse : io/github/markusaugust/streamlord/core/domain/DatastarResponse {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;Lio/github/markusaugust/streamlord/core/domain/ElementNamespace;ZLjava/lang/String;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;Lio/github/markusaugust/streamlord/core/domain/ElementNamespace;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;
-	public final fun component4 ()Lio/github/markusaugust/streamlord/core/domain/ElementNamespace;
-	public final fun component5 ()Z
-	public final fun component6 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;Lio/github/markusaugust/streamlord/core/domain/ElementNamespace;ZLjava/lang/String;)Lio/github/markusaugust/streamlord/core/domain/ElementsResponse;
-	public static synthetic fun copy$default (Lio/github/markusaugust/streamlord/core/domain/ElementsResponse;Ljava/lang/String;Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;Lio/github/markusaugust/streamlord/core/domain/ElementNamespace;ZLjava/lang/String;ILjava/lang/Object;)Lio/github/markusaugust/streamlord/core/domain/ElementsResponse;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun getBody ()Ljava/lang/String;
 	public fun getContentType ()Ljava/lang/String;
@@ -187,13 +179,6 @@ public final class io/github/markusaugust/streamlord/core/domain/ExecuteScript :
 	public static final field Companion Lio/github/markusaugust/streamlord/core/domain/ExecuteScript$Companion;
 	public synthetic fun <init> (Ljava/lang/String;ZLjava/util/Map;Ljava/lang/String;Lkotlin/time/Duration;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/String;ZLjava/util/Map;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Z
-	public final fun component3 ()Ljava/util/Map;
-	public final fun component4 ()Ljava/lang/String;
-	public final fun component5-FghU774 ()Lkotlin/time/Duration;
-	public final fun copy-jSaE0eg (Ljava/lang/String;ZLjava/util/Map;Ljava/lang/String;Lkotlin/time/Duration;)Lio/github/markusaugust/streamlord/core/domain/ExecuteScript;
-	public static synthetic fun copy-jSaE0eg$default (Lio/github/markusaugust/streamlord/core/domain/ExecuteScript;Ljava/lang/String;ZLjava/util/Map;Ljava/lang/String;Lkotlin/time/Duration;ILjava/lang/Object;)Lio/github/markusaugust/streamlord/core/domain/ExecuteScript;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAttributes ()Ljava/util/Map;
 	public final fun getAutoRemove ()Z
@@ -228,16 +213,6 @@ public final class io/github/markusaugust/streamlord/core/domain/PatchElements :
 	public fun <init> ()V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;Lio/github/markusaugust/streamlord/core/domain/ElementNamespace;ZLjava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;Lio/github/markusaugust/streamlord/core/domain/ElementNamespace;ZLjava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;
-	public final fun component4 ()Lio/github/markusaugust/streamlord/core/domain/ElementNamespace;
-	public final fun component5 ()Z
-	public final fun component6 ()Ljava/lang/String;
-	public final fun component7 ()Ljava/lang/String;
-	public final fun component8-FghU774 ()Lkotlin/time/Duration;
-	public final fun copy-bAucREo (Ljava/lang/String;Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;Lio/github/markusaugust/streamlord/core/domain/ElementNamespace;ZLjava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;)Lio/github/markusaugust/streamlord/core/domain/PatchElements;
-	public static synthetic fun copy-bAucREo$default (Lio/github/markusaugust/streamlord/core/domain/PatchElements;Ljava/lang/String;Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;Lio/github/markusaugust/streamlord/core/domain/ElementNamespace;ZLjava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;ILjava/lang/Object;)Lio/github/markusaugust/streamlord/core/domain/PatchElements;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getElements ()Ljava/lang/String;
 	public fun getEventId ()Ljava/lang/String;
@@ -260,12 +235,6 @@ public final class io/github/markusaugust/streamlord/core/domain/PatchSignals : 
 	public static final field Companion Lio/github/markusaugust/streamlord/core/domain/PatchSignals$Companion;
 	public synthetic fun <init> (Ljava/lang/String;ZLjava/lang/String;Lkotlin/time/Duration;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/String;ZLjava/lang/String;Lkotlin/time/Duration;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Z
-	public final fun component3 ()Ljava/lang/String;
-	public final fun component4-FghU774 ()Lkotlin/time/Duration;
-	public final fun copy-Q2Q30fc (Ljava/lang/String;ZLjava/lang/String;Lkotlin/time/Duration;)Lio/github/markusaugust/streamlord/core/domain/PatchSignals;
-	public static synthetic fun copy-Q2Q30fc$default (Lio/github/markusaugust/streamlord/core/domain/PatchSignals;Ljava/lang/String;ZLjava/lang/String;Lkotlin/time/Duration;ILjava/lang/Object;)Lio/github/markusaugust/streamlord/core/domain/PatchSignals;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun getEventId ()Ljava/lang/String;
 	public final fun getOnlyIfMissing ()Z
@@ -283,10 +252,6 @@ public final class io/github/markusaugust/streamlord/core/domain/PatchSignals$Co
 public final class io/github/markusaugust/streamlord/core/domain/ScriptResponse : io/github/markusaugust/streamlord/core/domain/DatastarResponse {
 	public fun <init> (Ljava/lang/String;Ljava/util/Map;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/util/Map;
-	public final fun copy (Ljava/lang/String;Ljava/util/Map;)Lio/github/markusaugust/streamlord/core/domain/ScriptResponse;
-	public static synthetic fun copy$default (Lio/github/markusaugust/streamlord/core/domain/ScriptResponse;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Lio/github/markusaugust/streamlord/core/domain/ScriptResponse;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAttributes ()Ljava/util/Map;
 	public fun getBody ()Ljava/lang/String;
@@ -300,10 +265,6 @@ public final class io/github/markusaugust/streamlord/core/domain/ScriptResponse 
 public final class io/github/markusaugust/streamlord/core/domain/SignalsResponse : io/github/markusaugust/streamlord/core/domain/DatastarResponse {
 	public fun <init> (Ljava/lang/String;Z)V
 	public synthetic fun <init> (Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Z
-	public final fun copy (Ljava/lang/String;Z)Lio/github/markusaugust/streamlord/core/domain/SignalsResponse;
-	public static synthetic fun copy$default (Lio/github/markusaugust/streamlord/core/domain/SignalsResponse;Ljava/lang/String;ZILjava/lang/Object;)Lio/github/markusaugust/streamlord/core/domain/SignalsResponse;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun getBody ()Ljava/lang/String;
 	public fun getContentType ()Ljava/lang/String;
@@ -649,13 +610,6 @@ public final class io/github/markusaugust/streamlord/core/protocol/SseEncoder {
 
 public final class io/github/markusaugust/streamlord/core/protocol/SseMessage {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Ljava/lang/String;
-	public final fun component4 ()Ljava/util/List;
-	public final fun component5 ()Ljava/util/List;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;)Lio/github/markusaugust/streamlord/core/protocol/SseMessage;
-	public static synthetic fun copy$default (Lio/github/markusaugust/streamlord/core/protocol/SseMessage;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lio/github/markusaugust/streamlord/core/protocol/SseMessage;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getComments ()Ljava/util/List;
 	public final fun getData ()Ljava/util/List;

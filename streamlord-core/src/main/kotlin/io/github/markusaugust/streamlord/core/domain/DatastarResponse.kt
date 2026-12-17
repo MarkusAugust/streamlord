@@ -14,7 +14,9 @@ import org.intellij.lang.annotations.Language
  * `datastar-*` response headers. This is the cheapest possible reply for a one-shot request:
  * no stream, no framing, one body.
  *
- * Adapters translate a [DatastarResponse] into the framework's response type.
+ * Adapters translate a [DatastarResponse] into the framework's response type. A response is a
+ * value like an event: checked when it is made, a map given to it copied, and equal to another
+ * when every field is.
  */
 public sealed interface DatastarResponse {
     /** Full `Content-Type` value: `text/html` and `text/javascript` with `charset=utf-8`, `application/json` without. */
@@ -33,13 +35,13 @@ public sealed interface DatastarResponse {
  * @property viewTransitionSelector CSS selector of the element to run the view transition on, the
  *   document when `null`. Sent only with [useViewTransition], as in [PatchElements].
  */
-public data class ElementsResponse(
-    val elements: String,
-    val selector: String? = null,
-    val mode: ElementPatchMode = ElementPatchMode.DEFAULT,
-    val namespace: ElementNamespace = ElementNamespace.DEFAULT,
-    val useViewTransition: Boolean = false,
-    val viewTransitionSelector: String? = null,
+public class ElementsResponse(
+    public val elements: String,
+    public val selector: String? = null,
+    public val mode: ElementPatchMode = ElementPatchMode.DEFAULT,
+    public val namespace: ElementNamespace = ElementNamespace.DEFAULT,
+    public val useViewTransition: Boolean = false,
+    public val viewTransitionSelector: String? = null,
 ) : DatastarResponse {
     init {
         selector?.let { Wire.selector(it) }
@@ -62,12 +64,27 @@ public data class ElementsResponse(
                     viewTransitionSelector?.let { put(DatastarProtocol.Headers.VIEW_TRANSITION_SELECTOR, it) }
                 }
             }
+
+    override fun equals(other: Any?): Boolean =
+        other is ElementsResponse &&
+            elements == other.elements &&
+            selector == other.selector &&
+            mode == other.mode &&
+            namespace == other.namespace &&
+            useViewTransition == other.useViewTransition &&
+            viewTransitionSelector == other.viewTransitionSelector
+
+    override fun hashCode(): Int = hashOf(elements, selector, mode, namespace, useViewTransition, viewTransitionSelector)
+
+    override fun toString(): String =
+        "ElementsResponse(elements=$elements, selector=$selector, mode=$mode, namespace=$namespace, " +
+            "useViewTransition=$useViewTransition, viewTransitionSelector=$viewTransitionSelector)"
 }
 
 /** An `application/json` body patched as signals. Mirrors [PatchSignals]. */
-public data class SignalsResponse(
-    @Language("JSON") val signals: String,
-    val onlyIfMissing: Boolean = false,
+public class SignalsResponse(
+    @Language("JSON") public val signals: String,
+    public val onlyIfMissing: Boolean = false,
 ) : DatastarResponse {
     init {
         Wire.signals(signals)
@@ -77,6 +94,12 @@ public data class SignalsResponse(
     override val body: String get() = Wire.loneSurrogatesEscaped(signals)
     override val headers: Map<String, String>
         get() = if (onlyIfMissing) mapOf(DatastarProtocol.Headers.ONLY_IF_MISSING to "true") else emptyMap()
+
+    override fun equals(other: Any?): Boolean = other is SignalsResponse && signals == other.signals && onlyIfMissing == other.onlyIfMissing
+
+    override fun hashCode(): Int = hashOf(signals, onlyIfMissing)
+
+    override fun toString(): String = "SignalsResponse(signals=$signals, onlyIfMissing=$onlyIfMissing)"
 }
 
 /**
@@ -84,13 +107,16 @@ public data class SignalsResponse(
  * surrogate without its other half, in the script or an attribute, reaches the client as U+FFFD,
  * as it does in the `<script>` element a stream sends: UTF-8 has no bytes for it.
  */
-public data class ScriptResponse(
-    @Language("JavaScript") val script: String,
-    val attributes: Map<String, String> = emptyMap(),
+public class ScriptResponse(
+    @Language("JavaScript") public val script: String,
+    attributes: Map<String, String> = emptyMap(),
 ) : DatastarResponse {
+    public val attributes: Map<String, String> = attributes.toMap()
+
     init {
         EventRules.script(script)?.let { throw DatastarEventValidationException(it) }
-        for ((name, value) in attributes) {
+        // `this.`: the parameter of that name is the caller's own, and what is checked must be the copy that is sent.
+        for ((name, value) in this.attributes) {
             (EventRules.scriptAttributeName(name, autoRemove = false) ?: EventRules.scriptAttributeValue(value))?.let {
                 throw DatastarEventValidationException(it)
             }
@@ -110,6 +136,12 @@ public data class ScriptResponse(
                         asciiOnly(JsonWriter.write(attributes.mapValues { Wire.loneSurrogatesReplaced(it.value) })),
                 )
             }
+
+    override fun equals(other: Any?): Boolean = other is ScriptResponse && script == other.script && attributes == other.attributes
+
+    override fun hashCode(): Int = hashOf(script, attributes)
+
+    override fun toString(): String = "ScriptResponse(script=$script, attributes=$attributes)"
 }
 
 /** JSON text with every character past printable ASCII written as a `\u` escape, which only a string can hold. */

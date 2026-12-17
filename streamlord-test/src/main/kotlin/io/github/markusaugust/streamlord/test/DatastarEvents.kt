@@ -320,7 +320,12 @@ public class DatastarEvents internal constructor(
     private fun frame(event: DatastarEvent): String =
         SseEncoder.encode(
             if (event is PatchSignals) {
-                event.copy(signals = runCatching { JsonParser.parse(event.signals).toJson() }.getOrDefault(event.signals))
+                PatchSignals(
+                    runCatching { JsonParser.parse(event.signals).toJson() }.getOrDefault(event.signals),
+                    event.onlyIfMissing,
+                    event.eventId,
+                    event.retry,
+                )
             } else {
                 event
             },

@@ -6,8 +6,23 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ## [Unreleased]
 
+### Breaking changes
+
+- The events (`PatchElements`, `PatchSignals`, `ExecuteScript`), the responses (`ElementsResponse`,
+  `SignalsResponse`, `ScriptResponse`), `SseMessage`, `SseFrame` and `SignalFilter` are plain
+  classes, no longer data classes: a new field changed `copy` and `componentN`, so with the old
+  constructor kept beside the new one a field can now be added without breaking code built
+  against it. They are still values: equal, with the same hash and the same `toString`, when every
+  field is. What goes is `copy` and taking one apart with `val (a, b) = event`; build a new one
+  with the fields you want instead.
+
 ### Fixed
 
+- A map or list given to an event, a response, an `SseMessage` or an `SseFrame` is copied when it
+  is made, and the checks read the copy. Before, a change to it afterwards got past the checks and
+  reached the wire: an attribute name such as `onerror=alert(1) x` put into the map after
+  `ExecuteScript(attributes = map)` was made went out in the `<script>` tag.
+- Two `SignalFilter`s with the same pattern and options are equal; a `Regex` was compared as the same object.
 - The Stream Inspector offers a saved request the same name in both editors, from one rule in
   `streamlord-analysis`: `GET /` for a URL with no path, where IntelliJ offered `GET ` with nothing
   after it, and `GET /orders/{{id}}` for a variable in the path, where both offered
