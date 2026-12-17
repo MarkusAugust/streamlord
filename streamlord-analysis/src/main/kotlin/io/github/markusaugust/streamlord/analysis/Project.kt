@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.catalog.CatalogNames
 
 /*
@@ -14,6 +15,7 @@ import io.github.markusaugust.streamlord.core.catalog.CatalogNames
  * `list("")` gives `["src/", "README.md"]`, `list("src")` gives `["main/"]`, and the file is read
  * as `read("src/main/Page.kt")`.
  */
+@InternalStreamlordApi
 public interface ProjectTree {
     /** The names in [folder], in any order, a folder's own name ending in `/`. Empty where there is no such folder. */
     public fun list(folder: String): List<String>
@@ -27,12 +29,28 @@ public interface ProjectTree {
  * [ProjectTree] names it or, where a folder was given, with that folder before it, and the [line] and
  * [column] where it starts.
  */
-public data class ProjectIssue(
-    val path: String,
-    val line: Int,
-    val column: Int,
-    val issue: Issue,
+public class ProjectIssue internal constructor(
+    public val path: String,
+    public val line: Int,
+    public val column: Int,
+    public val issue: Issue,
 ) {
+    /** The issue with some of its fields changed. */
+    @InternalStreamlordApi
+    public fun copy(
+        path: String = this.path,
+        line: Int = this.line,
+        column: Int = this.column,
+        issue: Issue = this.issue,
+    ): ProjectIssue = ProjectIssue(path, line, column, issue)
+
+    override fun equals(other: Any?): Boolean =
+        other is ProjectIssue && path == other.path && line == other.line && column == other.column && issue == other.issue
+
+    override fun hashCode(): Int = listOf(path, line, column, issue).hashCode()
+
+    override fun toString(): String = "ProjectIssue(path=$path, line=$line, column=$column, issue=$issue)"
+
     /** Whether the issue should fail a build: an error, or an `unsafe-interpolation` warning, which escaping cannot save. */
     public val fails: Boolean
         get() = issue.severity == Severity.ERROR || (issue.code == IssueCode.UNSAFE_INTERPOLATION && issue.severity == Severity.WARNING)
@@ -57,6 +75,7 @@ public fun List<ProjectIssue>.failures(): List<ProjectIssue> = filter { it.fails
  * it is: every answer is asked for by its place in what [ProjectTree.read] gave. The signals a file defines are found by its
  * text alone.
  */
+@InternalStreamlordApi
 public fun Analyzer.analyzeProject(
     tree: ProjectTree,
     prefix: String = CatalogNames.PREFIX,

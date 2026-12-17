@@ -1,5 +1,7 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
+
 /*
  * The places a file names a signal, for go to definition, find references and rename.
  */
@@ -8,6 +10,7 @@ package io.github.markusaugust.streamlord.analysis
  * One place: a part of a read's path, `name` in `$user.name` for `user.name`, or the name a
  * defining place writes, with [declaration] saying how a new one is written there.
  */
+@InternalStreamlordApi
 public data class SignalSite(
     val start: Int,
     val end: Int,
@@ -61,6 +64,7 @@ public data class SignalSite(
  * defining place. A read that a defining place covers, `$count = 1`, which assigns the signal, is
  * that place alone, so that a rename writes it once.
  */
+@InternalStreamlordApi
 public fun signalSites(
     reads: List<SignalReference>,
     declarations: List<SignalDeclaration>,
@@ -82,6 +86,7 @@ public fun signalSites(
 }
 
 /** The site at [offset], its end included, as a caret just after a name stands on it. */
+@InternalStreamlordApi
 public fun siteAt(
     sites: List<SignalSite>,
     offset: Int,

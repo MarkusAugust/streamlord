@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.client.regex
 
 /*
@@ -12,15 +13,18 @@ private val CLASS = regex("""\b(?:class|classes)\s*=\s*"([^"]+)"""")
 private val CLASSES_SET = regex("""\bclasses\s*=\s*setOf\(([^)]*)\)""")
 private val STRING = regex(""""([^"]+)"""")
 
+@InternalStreamlordApi
 public data class Selectors(
     val ids: Set<String>,
     val classes: Set<String>,
 ) {
+    @InternalStreamlordApi
     public companion object {
         public val EMPTY: Selectors = Selectors(emptySet(), emptySet())
     }
 }
 
+@InternalStreamlordApi
 public fun collectSelectors(src: String): Selectors {
     val ids = LinkedHashSet<String>()
     val classes = LinkedHashSet<String>()

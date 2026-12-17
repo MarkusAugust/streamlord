@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.catalog.CatalogNames
 import io.github.markusaugust.streamlord.core.client.regex
 
@@ -174,6 +175,7 @@ internal fun parameterDocs(
 }
 
 /** The Markdown as plain HTML for editors that render HTML: bold, code, italics, links and paragraphs only, which is all the docs use. */
+@InternalStreamlordApi
 public fun markdownToHtml(md: String): String {
     val escaped = md.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     // Code spans and links are set aside first, so the underscores and asterisks inside them stay literal.

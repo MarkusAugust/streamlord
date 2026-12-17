@@ -1,8 +1,10 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.client.regex
 
 /** A server the editor saw start, by the line it logged: where it listens, and what the editor calls it. */
+@InternalStreamlordApi
 public data class RunningServer(
     /** The base URL, as `{{baseUrl}}` would hold it: no trailing slash, the context path included. */
     val url: String,
@@ -15,6 +17,7 @@ public data class RunningServer(
  * under a request that failed. Editor-independent; both editors feed it the lines of the
  * processes they start.
  */
+@InternalStreamlordApi
 public object ServerLog {
     /*
      * Spring Boot writes "<server> started on " + its ports + " with context path '<path>'", the

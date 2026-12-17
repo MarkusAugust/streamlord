@@ -1,8 +1,10 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.client.regex
 
 /** Which files of a project the analysis and both editors read, and which folders they leave out. */
+@InternalStreamlordApi
 public object ProjectFiles {
     /**
      * The folders left unread below a project's root, with every hidden one: build output and dependencies. In a source

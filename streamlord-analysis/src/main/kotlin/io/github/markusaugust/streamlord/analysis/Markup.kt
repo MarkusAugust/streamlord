@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.catalog.CatalogNames
 import io.github.markusaugust.streamlord.core.client.ClientCasing
 import io.github.markusaugust.streamlord.core.client.asciiLowercase
@@ -306,6 +307,7 @@ private const val EXPRESSION_STARTS = "(!&|=+-*/%<>?:,[{;"
 /** A Kotlin template, `$name` or `${...}`, in a name written in Kotlin source. */
 private val KOTLIN_TEMPLATE = regex("""\$[A-Za-z_{]""")
 
+@InternalStreamlordApi
 public data class Attribute(
     val name: String,
     val nameStart: Int,
@@ -317,6 +319,7 @@ public data class Attribute(
     val valueEnd: Int get() = valueStart + (value?.length ?: 0)
 }
 
+@InternalStreamlordApi
 public data class Tag(
     val name: String,
     val start: Int,
@@ -326,6 +329,7 @@ public data class Tag(
     val attributes: List<Attribute>,
 )
 
+@InternalStreamlordApi
 public data class Tokens(
     val tags: List<Tag>,
 )
@@ -336,6 +340,7 @@ public data class Tokens(
  * in a template or an HTML file, the comments and tags of a template language are skipped; a Kotlin
  * string leaves them to the browser, which reads `{# #}` and `<#--` as text and the tags in them as tags.
  */
+@InternalStreamlordApi
 public fun tokenize(
     html: String,
     templates: Boolean = true,
@@ -346,6 +351,7 @@ public fun tokenize(
  * `@* *@` in Razor or `{{-- --}}` in Blade, holds no tags either, over lines too. In a file of no known
  * engine such an opener may be other code, and is read; without [templates] the engine is not asked.
  */
+@InternalStreamlordApi
 public fun tokenize(
     html: String,
     templates: Boolean,
@@ -911,6 +917,7 @@ internal fun rawKeyNote(
     }
 
 /** The markup and attribute rules, bound to one catalog. */
+@InternalStreamlordApi
 public class MarkupValidator(
     private val catalog: Catalog = Catalog.default,
 ) {

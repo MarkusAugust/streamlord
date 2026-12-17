@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.client.regex
 
 /*
@@ -8,8 +9,10 @@ import io.github.markusaugust.streamlord.core.client.regex
  * Spring: `@RequestMapping("/api")` on the class, `@GetMapping("/x")` and friends on methods.
  */
 
+@InternalStreamlordApi
 public enum class Framework { KTOR, SPRING }
 
+@InternalStreamlordApi
 public data class Route(
     val method: String,
     val path: String,
@@ -27,6 +30,7 @@ public data class Route(
  * a Spring parameter with no `required = false`, no `defaultValue` and a type that is not
  * nullable. Ktor reads a query parameter as nullable, so none it reads is required.
  */
+@InternalStreamlordApi
 public data class RouteParam(
     val name: String,
     val required: Boolean,
@@ -60,6 +64,7 @@ private val POSITIONAL_PATH = regex("""^\s*(?:\[\s*)?"([^"]*)"""")
 private val REQUEST_METHOD = regex("""RequestMethod\.([A-Z]+)""")
 private val SLASHES = regex("""/{2,}""")
 
+@InternalStreamlordApi
 public fun findRoutes(src: String): List<Route> =
     lexKotlin(src).let { lex -> (findKtorRoutes(src, lex.mask) + findSpringRoutes(src, lex)).sortedBy { it.offset } }
 

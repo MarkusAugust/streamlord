@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.client.codePointFrom
 import io.github.markusaugust.streamlord.core.client.regex
 import kotlin.concurrent.Volatile
@@ -225,6 +226,7 @@ internal fun fileFacts(
 }
 
 /** The names a Kotlin file declares that other files can see, as [declaredNames] reads them. */
+@InternalStreamlordApi
 public class DeclaredNames(
     /** The `const val`s: top level or in an object or a class, and not private, `internal` counting as seen. */
     public val constants: Set<String>,
@@ -236,6 +238,7 @@ public class DeclaredNames(
 private var lastVisible: Pair<String, DeclaredNames>? = null
 
 /** The names the Kotlin file [src] declares that another file can mean by the bare name. */
+@InternalStreamlordApi
 public fun declaredNames(src: String): DeclaredNames {
     lastVisible?.let { if (it.first == src) return it.second }
     val names =
@@ -256,6 +259,7 @@ public fun declaredNames(src: String): DeclaredNames {
  * each file's constants, less every name some file declares as anything else another file could
  * mean by it.
  */
+@InternalStreamlordApi
 public fun projectConstants(files: Iterable<DeclaredNames>): Set<String> {
     val out = HashSet<String>()
     val others = HashSet<String>()

@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.client.regex
 
 /*
@@ -85,6 +86,7 @@ private val TIME_TYPES =
  * Whether a resolved [type], by its name in full as [ValueAnswer.type] has it, is one of Kotlin's numbers or its Boolean, which
  * write digits, a sign, a point, an exponent, `true` or `false`, or `null` where it may be null.
  */
+@InternalStreamlordApi
 public fun scalarType(type: String): Boolean = resolvedFact(type).scalar()
 
 /**

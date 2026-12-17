@@ -1,8 +1,12 @@
+// The judge shows the editors' quick fixes, which the analysis keeps for its own modules.
+@file:OptIn(InternalStreamlordApi::class)
+
 package io.github.markusaugust.streamlord.demo
 
 import io.github.markusaugust.streamlord.analysis.Analyzer
 import io.github.markusaugust.streamlord.analysis.Issue
 import io.github.markusaugust.streamlord.analysis.Severity
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.domain.DatastarEvent
 import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
 import io.github.markusaugust.streamlord.html.dataOnClick

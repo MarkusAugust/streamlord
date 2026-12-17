@@ -1,9 +1,12 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
+
 /**
  * A Kotlin string that is Datastar's, with what an editor colours and spells in it. Every offset is one of the
  * source, so a Kotlin escape or template in the string is already counted.
  */
+@InternalStreamlordApi
 public sealed interface DatastarString {
     public val string: KotlinString
 
@@ -17,6 +20,7 @@ public sealed interface DatastarString {
      * An expression: handed to a DSL call, set as an option of a backend action, or assigned to
      * `attributes["data-..."]`. Its [prose] is the text of its string literals, which is all a spell checker reads of it.
      */
+    @InternalStreamlordApi
     public class Expression internal constructor(
         override val string: KotlinString,
         tokens: () -> List<Token>,
@@ -27,6 +31,7 @@ public sealed interface DatastarString {
     }
 
     /** A signal's name: the first argument of `dataBind` and its like, or the value of `attributes["data-bind"]`. */
+    @InternalStreamlordApi
     public class SignalName internal constructor(
         override val string: KotlinString,
         tokens: () -> List<Token>,
@@ -35,6 +40,7 @@ public sealed interface DatastarString {
     }
 
     /** The key of `attributes["data-..."]`, one of the catalog's attributes. */
+    @InternalStreamlordApi
     public class AttributeName internal constructor(
         override val string: KotlinString,
         override val parts: List<NameToken>,
@@ -47,6 +53,7 @@ public sealed interface DatastarString {
  * call the DSL and [Source.foreign] does not say the call is somebody else's; an option such as `payloadExpr` is taken by
  * its name, wherever the file can call the DSL.
  */
+@InternalStreamlordApi
 public fun Analyzer.datastarStrings(source: Source): List<DatastarString> = holding(source.text) { readDatastarStrings(source) }
 
 private fun Analyzer.readDatastarStrings(source: Source): List<DatastarString> {
@@ -111,6 +118,7 @@ private fun Analyzer.readDatastarStrings(source: Source): List<DatastarString> {
 private val EXPRESSIONS = setOf(ValueKind.EXPRESSION, ValueKind.FILTER)
 
 /** A Datastar attribute's name: the [parts] to colour, as offsets into the name, and how its value is read. */
+@InternalStreamlordApi
 public class DatastarName internal constructor(
     internal val spec: AttributeSpec,
     public val parts: List<NameToken>,
@@ -146,6 +154,7 @@ public class DatastarName internal constructor(
  * [name] as one of the catalog's attributes, under [prefix] or under either bundle's, `data-` and `data-star-`, which are
  * Datastar's whatever the project's own is. Null for the page's own `data-color`, or a typo.
  */
+@InternalStreamlordApi
 public fun Analyzer.datastarName(
     name: String,
     prefix: String,

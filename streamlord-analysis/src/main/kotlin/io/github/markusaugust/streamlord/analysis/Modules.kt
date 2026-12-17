@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.client.regex
 
 /*
@@ -26,12 +27,14 @@ private val SELECTOR_ARGUMENTS = setOf("selector", "viewTransitionSelector")
  * file), which reads the DSL's calls as the DSL's and its short helpers only where the file names
  * the DSL, and [FROM_IMPORTS] where it never sees a classpath, which reads a Kotlin file's imports.
  */
+@InternalStreamlordApi
 public class Modules private constructor(
     internal val core: Boolean?,
     internal val htmlDsl: Boolean?,
     internal val fromImports: Boolean,
     internal val officialSdk: Boolean = false,
 ) {
+    @InternalStreamlordApi
     public companion object {
         public val UNKNOWN: Modules = Modules(null, null, false)
         public val FROM_IMPORTS: Modules = Modules(null, null, true)
@@ -155,6 +158,7 @@ private fun importsDsl(
 }
 
 /** Whether [source] may call the DSL, as its modules settle it: what colouring and spelling read a DSL call's string by. */
+@InternalStreamlordApi
 public fun Analyzer.readsDsl(source: Source): Boolean = settle(source).dsl
 
 /** Whether [offset] lies in an `attributes["data-..."] = "..."` of [prefix], kotlinx.html's own form, which is Datastar in every project. */

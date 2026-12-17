@@ -1,5 +1,7 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
+
 /*
  * Reading Kotlin string literals without a Kotlin parser.
  *
@@ -11,8 +13,10 @@ package io.github.markusaugust.streamlord.analysis
  */
 
 /** [SIMPLE] for `$name`, [BRACED] for `${...}`, [OPERAND] for a value joined to literals with `+`. */
+@InternalStreamlordApi
 public enum class InterpolationKind { SIMPLE, BRACED, OPERAND }
 
+@InternalStreamlordApi
 public data class Interpolation(
     /** Source offset of the first `$` that opens the template. */
     val start: Int,
@@ -30,6 +34,7 @@ public data class Interpolation(
     val unread: Boolean = false,
 )
 
+@InternalStreamlordApi
 public data class KotlinString(
     /** Source offset where the literal starts: the opening quote, or the first `$` of a multi-dollar prefix. */
     val start: Int,
@@ -72,6 +77,7 @@ public data class KotlinString(
     }
 }
 
+@InternalStreamlordApi
 public const val PLACEHOLDER: String = "__kt__"
 
 private val SIMPLE_ESCAPES =

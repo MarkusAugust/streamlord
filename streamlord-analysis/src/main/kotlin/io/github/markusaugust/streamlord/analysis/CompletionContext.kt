@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.client.asciiLowercase
 import io.github.markusaugust.streamlord.core.client.decodeEntities
 import io.github.markusaugust.streamlord.core.client.regex
@@ -363,6 +364,7 @@ private val CLOSERS = mapOf('(' to ')', '[' to ']', '{' to '}')
  * The prose of an expression: the runs of its string and template literals, with their quotes, as
  * offsets into [text]. A spell checker reads these and leaves signals, actions and code alone.
  */
+@InternalStreamlordApi
 public fun proseRanges(text: String): List<IntRange> {
     val regions = jsRegions(text)
     val out = ArrayList<IntRange>()
