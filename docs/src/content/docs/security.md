@@ -24,9 +24,6 @@ install(StatusPages) {
     exception<SignalsTooLargeException> { call, _ ->
         call.respond(io.ktor.http.HttpStatusCode.PayloadTooLarge)
     }
-    exception<JsonParseException> { call, _ ->
-        call.respond(io.ktor.http.HttpStatusCode.BadRequest)
-    }
     exception<SignalsDecodeException> { call, _ ->
         call.respond(io.ktor.http.HttpStatusCode.BadRequest)
     }

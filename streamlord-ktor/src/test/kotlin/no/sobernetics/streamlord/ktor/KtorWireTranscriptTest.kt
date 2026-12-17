@@ -21,7 +21,6 @@ import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.runBlocking
-import no.sobernetics.streamlord.core.JsonParseException
 import no.sobernetics.streamlord.core.SignalsDecodeException
 import no.sobernetics.streamlord.core.SignalsMediaTypeException
 import no.sobernetics.streamlord.core.SignalsTooLargeException
@@ -89,7 +88,6 @@ private fun Application.transcriptApplication(compress: Boolean) {
     }
     install(StatusPages) {
         exception<SignalsTooLargeException> { call, _ -> call.respond(HttpStatusCode.PayloadTooLarge) }
-        exception<JsonParseException> { call, _ -> call.respond(HttpStatusCode.BadRequest) }
         exception<SignalsDecodeException> { call, _ -> call.respond(HttpStatusCode.BadRequest) }
         exception<SignalsMediaTypeException> { call, _ -> call.respond(HttpStatusCode.UnsupportedMediaType) }
         exception<Throwable> { call, _ -> call.respond(HttpStatusCode.InternalServerError) }

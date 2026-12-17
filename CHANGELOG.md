@@ -55,6 +55,12 @@ All notable changes to Streamlord are recorded here. The format follows
   `datastarElements`, `datastarScript`, `datastarSignals`, `toResponseEntity`, two
   `datastarStream` and two `StreamlordExceptionHandler` methods. No source could call them, and
   with the new packages no jar built against an older release runs on this one.
+- Signals that are no JSON throw `SignalsDecodeException`, as a field of the wrong kind does,
+  whether they are read untyped or into a type: before, the untyped read and a read into
+  `JsonObject` threw `JsonParseException`. Map `SignalsDecodeException` to `400` and drop the
+  `JsonParseException` line; the parser's exception is its `cause`. `JsonParseException` is behind
+  `InternalStreamlordApi` with the parser, and `StreamlordExceptionHandler.signalsUnreadable` takes
+  a `SignalsDecodeException`.
 
 ### Fixed
 

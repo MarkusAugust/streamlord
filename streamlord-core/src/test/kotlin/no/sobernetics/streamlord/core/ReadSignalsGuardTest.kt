@@ -137,6 +137,6 @@ class ReadSignalsGuardTest {
             assertEquals(64, Streamlord.MAX_SIGNALS_DEPTH)
             Streamlord.Default.readSignals(json(nested(64)))
             assertFailsWith<SignalsDecodeException> { Streamlord.Default.readSignals<Map<String, Any?>>(json(nested(65))) }
-            assertFailsWith<JsonParseException> { Streamlord.Default.readSignals(json(nested(65))) }
+            assertFailsWith<SignalsDecodeException> { Streamlord.Default.readSignals(json(nested(65))) }
         }
 }

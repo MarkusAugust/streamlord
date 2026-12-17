@@ -18,6 +18,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -116,7 +117,8 @@ class ReadSignalsTest {
             assertEquals(JsonParser.parse(body), streamlord.readSignals<JsonValue>(FakeRequest("POST", body = body)))
             assertNull(streamlord.readSignals<JsonObject>(FakeRequest("GET")))
             // A body that is not JSON fails as the untyped read fails.
-            assertFailsWith<JsonParseException> { streamlord.readSignals<JsonObject>(FakeRequest("POST", body = "{oops}")) }
+            val typed = assertFailsWith<SignalsDecodeException> { streamlord.readSignals<JsonObject>(FakeRequest("POST", body = "{oops}")) }
+            assertIs<JsonParseException>(typed.cause)
         }
 
     @Test
@@ -151,10 +153,11 @@ class ReadSignalsTest {
         }
 
     @Test
-    fun `invalid JSON is a parse error`() =
+    fun `invalid JSON is the request's fault, as a field of the wrong kind is`() =
         runTest {
             val req = FakeRequest("POST", body = "{oops}")
-            assertFailsWith<JsonParseException> { Streamlord.Default.readSignals(req) }
+            val failure = assertFailsWith<SignalsDecodeException> { Streamlord.Default.readSignals(req) }
+            assertIs<JsonParseException>(failure.cause)
         }
 
     @Test

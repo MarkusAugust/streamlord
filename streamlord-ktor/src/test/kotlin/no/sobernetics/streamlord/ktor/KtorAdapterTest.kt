@@ -24,7 +24,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.html.div
 import kotlinx.html.id
 import kotlinx.serialization.Serializable
-import no.sobernetics.streamlord.core.JsonParseException
 import no.sobernetics.streamlord.core.SignalsDecodeException
 import no.sobernetics.streamlord.core.SignalsMediaTypeException
 import no.sobernetics.streamlord.core.SignalsTooLargeException
@@ -312,7 +311,6 @@ class KtorAdapterTest {
         testApplication {
             install(StatusPages) {
                 exception<SignalsTooLargeException> { call, _ -> call.respond(HttpStatusCode.PayloadTooLarge) }
-                exception<JsonParseException> { call, _ -> call.respond(HttpStatusCode.BadRequest) }
                 exception<SignalsDecodeException> { call, _ -> call.respond(HttpStatusCode.BadRequest) }
                 exception<SignalsMediaTypeException> { call, _ -> call.respond(HttpStatusCode.UnsupportedMediaType) }
             }
