@@ -25,9 +25,8 @@ public interface ProjectTree {
 }
 
 /**
- * An [Issue] of a project's sources, as [Analyzer.analyzeProject] finds them: the [path] of its file, as the
- * [ProjectTree] names it or, where a folder was given, with that folder before it, and the [line] and
- * [column] where it starts.
+ * An [Issue] of a project's sources, as [Analyzer.analyzeProject] finds them: the [path] of its file, with the
+ * folder that was read before it, and the [line] and [column] where it starts.
  */
 public class ProjectIssue internal constructor(
     public val path: String,

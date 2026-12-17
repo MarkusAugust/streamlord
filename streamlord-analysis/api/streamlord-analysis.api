@@ -1,7 +1,9 @@
 public final class io/github/markusaugust/streamlord/analysis/Analyzer {
 	public fun <init> ()V
-	public final fun analyzeHtml (Ljava/lang/String;)Ljava/util/List;
-	public final fun analyzeKotlin (Ljava/lang/String;)Ljava/util/List;
+	public final fun analyzeHtml (Ljava/lang/String;Ljava/lang/String;)Ljava/util/List;
+	public static synthetic fun analyzeHtml$default (Lio/github/markusaugust/streamlord/analysis/Analyzer;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/util/List;
+	public final fun analyzeKotlin (Ljava/lang/String;Ljava/lang/String;)Ljava/util/List;
+	public static synthetic fun analyzeKotlin$default (Lio/github/markusaugust/streamlord/analysis/Analyzer;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/util/List;
 }
 
 public final class io/github/markusaugust/streamlord/analysis/Issue {

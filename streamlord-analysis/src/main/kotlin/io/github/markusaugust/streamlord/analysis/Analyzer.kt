@@ -373,8 +373,14 @@ public class Analyzer {
         return withNested(lex.strings).also { lastNested = lex to it }
     }
 
-    /** The issues of a Kotlin file of which nothing more is known than its text. */
-    public fun analyzeKotlin(src: String): List<Issue> = analyzeKotlin(Source(src, SourceLanguage.KOTLIN))
+    /**
+     * The issues of a Kotlin file of which nothing more is known than its text, its attributes read under [prefix],
+     * `data-star-` where the page loads the aliased bundle.
+     */
+    public fun analyzeKotlin(
+        src: String,
+        prefix: String = CatalogNames.PREFIX,
+    ): List<Issue> = analyzeKotlin(Source(src, SourceLanguage.KOTLIN, prefix))
 
     @InternalStreamlordApi
     public fun analyzeKotlin(source: Source): List<Issue> = analyzeKotlinSites(source).flatMap { it.issues }
@@ -924,8 +930,14 @@ public class Analyzer {
         return chainFrom(src, first, lex.mask)?.takeIf { it.end == arg.end }
     }
 
-    /** Analyse an HTML document (a template): attributes and expressions only, no id or completeness rules. */
-    public fun analyzeHtml(src: String): List<Issue> = analyzeHtml(Source(src, SourceLanguage.HTML))
+    /**
+     * Analyse an HTML document (a template): attributes and expressions only, no id or completeness rules, the
+     * attributes read under [prefix] as in [analyzeKotlin].
+     */
+    public fun analyzeHtml(
+        src: String,
+        prefix: String = CatalogNames.PREFIX,
+    ): List<Issue> = analyzeHtml(Source(src, SourceLanguage.HTML, prefix))
 
     /** As [analyzeHtml], for markup the host knows more of: its prefix, and how it names the prefix setting. */
     @InternalStreamlordApi

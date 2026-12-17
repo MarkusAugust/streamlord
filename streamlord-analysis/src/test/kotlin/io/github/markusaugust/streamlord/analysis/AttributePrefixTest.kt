@@ -65,6 +65,15 @@ class AttributePrefixTest {
     }
 
     @Test
+    fun `a string is checked under the prefix the page's bundle reads`() {
+        val page = """<div data-ds-text="${'$'}a +"></div>"""
+        assertEquals(listOf(IssueCode.EXPRESSION_SYNTAX), analyzer.analyzeHtml(page, prefix = "data-ds-").map { it.code })
+        assertEquals(emptyList(), analyzer.analyzeHtml(page).map { it.code })
+        val kotlin = dsl + "fun FlowContent.f() { div { attributes[\"data-ds-text\"] = \"\\${'$'}a +\" } }"
+        assertEquals(listOf(IssueCode.EXPRESSION_SYNTAX), analyzer.analyzeKotlin(kotlin, prefix = "data-ds-").map { it.code })
+    }
+
+    @Test
     fun `the attributes form of data-ignore is read under the prefix`() {
         fun page(ignore: String) =
             dsl + "fun FlowContent.f() { div { attributes[\"$ignore\"] = \"\"; span { dataText(\"\\\$count +\") } } }"

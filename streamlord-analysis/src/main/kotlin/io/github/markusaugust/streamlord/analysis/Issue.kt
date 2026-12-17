@@ -163,8 +163,9 @@ public enum class IssueCode(
 }
 
 /**
- * One finding of the analysis: a range in the source, a message, and what to do about it. The
- * analysis makes it; an application reads it. Two are equal when every field is.
+ * One finding of the analysis: a range in the source, how serious it is, and a message that says
+ * what to do about it. The analysis makes it; an application reads it. Two are equal when every
+ * field is.
  */
 public class Issue internal constructor(
     public val start: Int,

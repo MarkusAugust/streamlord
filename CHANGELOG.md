@@ -21,10 +21,15 @@ All notable changes to Streamlord are recorded here. The format follows
   the editors and the build check use and which changes with every release, is behind
   `InternalStreamlordApi`: among it `Source` and the overloads that take one, `Issue.fixes`, the
   `ProjectTree` form of `analyzeProject`, the catalog, the tokens and the signal readings.
+  - In place of `analyzeKotlin(Source(text, SourceLanguage.KOTLIN, prefix))`, write
+    `analyzeKotlin(text, prefix)`; `analyzeHtml` takes the prefix the same way.
+  - In place of `signalDrift`, read the `signal-never-declared` warnings of `analyzeProject`, as
+    [Signals no page declares](https://streamlord.sobernetics.no/editors/#signals-no-page-declares)
+    shows.
   - `Analyzer` no longer takes a `Catalog`: it always reads the one of the Datastar release
     Streamlord follows.
   - `Issue` and `ProjectIssue` are plain classes that the analysis makes: their constructors are
-    internal, and `copy` and `val (a, b) = issue` are gone.
+    internal, `copy` is behind `InternalStreamlordApi`, and `val (a, b) = issue` is gone.
 
 ### Fixed
 
