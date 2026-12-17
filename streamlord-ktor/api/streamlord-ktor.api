@@ -31,6 +31,7 @@ public final class no/sobernetics/streamlord/ktor/SignalsKt {
 	public static final fun isDatastarRequest (Lio/ktor/server/application/ApplicationCall;)Z
 	public static final fun readSignals (Lio/ktor/server/application/ApplicationCall;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static final fun readSignalsJson (Lio/ktor/server/application/ApplicationCall;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun readSignalsOf (Lio/ktor/server/application/ApplicationCall;Lkotlin/reflect/KType;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class no/sobernetics/streamlord/ktor/StreamlordPluginConfig {

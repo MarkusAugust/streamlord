@@ -1,5 +1,6 @@
 package no.sobernetics.streamlord.html
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlinx.html.button
 import kotlinx.html.div
@@ -568,4 +569,22 @@ class HtmlDslTest {
         assertEquals("/a\\nb/", SignalFilter.regexLiteral(Regex("a\nb")))
         assertFailsWith<IllegalArgumentException> { SignalFilter.regexLiteral(Regex("(?i)a")) }
     }
+
+    // The block is inlined into the caller, so it may wait on what it writes.
+    @Test
+    fun `the HTML block may call a suspend function`() =
+        runTest {
+            suspend fun latest(): List<String> {
+                delay(1)
+                return listOf("one")
+            }
+            val sink = BufferedSseSink()
+            Streamlord.Default.stream(sink).patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
+                for (title in latest()) li { +title }
+            }
+            assertEquals(
+                "event: datastar-patch-elements\ndata: selector #feed\ndata: mode append\ndata: elements <li>one</li>\n\n",
+                sink.text(),
+            )
+        }
 }

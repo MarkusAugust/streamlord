@@ -15,6 +15,7 @@ import no.sobernetics.streamlord.core.application.Signals
 import no.sobernetics.streamlord.core.port.driven.IncomingRequest
 import no.sobernetics.streamlord.core.port.driven.isDatastarRequest
 import no.sobernetics.streamlord.core.port.driven.rejectDeclaredLengthAbove
+import kotlin.reflect.KType
 import kotlin.reflect.typeOf
 
 /**
@@ -85,7 +86,11 @@ public suspend fun ApplicationCall.readSignals(): Signals = streamlord.readSigna
  * ```
  */
 @JvmName("readSignalsTyped")
-public suspend inline fun <reified T : Any> ApplicationCall.readSignals(): T? = streamlord.readSignals(asIncomingRequest(), typeOf<T>())
+public suspend inline fun <reified T : Any> ApplicationCall.readSignals(): T? = readSignalsOf(typeOf<T>())
+
+// The inline reader above is copied into the caller's code; this is what it calls, so the port behind it can change.
+@PublishedApi
+internal suspend fun <T : Any> ApplicationCall.readSignalsOf(type: KType): T? = streamlord.readSignals(asIncomingRequest(), type)
 
 /** The signals decoded into [T], or [default] when the request carried none. */
 public suspend inline fun <reified T : Any> ApplicationCall.readSignalsOr(default: T): T = readSignals<T>() ?: default

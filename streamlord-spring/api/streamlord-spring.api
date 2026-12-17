@@ -34,6 +34,7 @@ public final class no/sobernetics/streamlord/spring/ReactiveKt {
 	public static synthetic fun readSignals$default (Lorg/springframework/web/server/ServerWebExchange;Lno/sobernetics/streamlord/core/application/Streamlord;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static final fun readSignalsJson (Lorg/springframework/web/server/ServerWebExchange;Lno/sobernetics/streamlord/core/application/Streamlord;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun readSignalsJson$default (Lorg/springframework/web/server/ServerWebExchange;Lno/sobernetics/streamlord/core/application/Streamlord;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static final fun readSignalsOf (Lorg/springframework/web/server/ServerWebExchange;Lno/sobernetics/streamlord/core/application/Streamlord;Lkotlin/reflect/KType;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static final fun toServerSentEvent (Lno/sobernetics/streamlord/core/domain/DatastarEvent;Lno/sobernetics/streamlord/core/application/Streamlord;)Lorg/springframework/http/codec/ServerSentEvent;
 	public static synthetic fun toServerSentEvent$default (Lno/sobernetics/streamlord/core/domain/DatastarEvent;Lno/sobernetics/streamlord/core/application/Streamlord;ILjava/lang/Object;)Lorg/springframework/http/codec/ServerSentEvent;
 }
@@ -59,6 +60,7 @@ public final class no/sobernetics/streamlord/spring/ServletKt {
 	public static synthetic fun readSignals$default (Ljakarta/servlet/http/HttpServletRequest;Lno/sobernetics/streamlord/core/application/Streamlord;ILjava/lang/Object;)Lno/sobernetics/streamlord/core/json/JsonObject;
 	public static final fun readSignalsJson (Ljakarta/servlet/http/HttpServletRequest;Lno/sobernetics/streamlord/core/application/Streamlord;)Ljava/lang/String;
 	public static synthetic fun readSignalsJson$default (Ljakarta/servlet/http/HttpServletRequest;Lno/sobernetics/streamlord/core/application/Streamlord;ILjava/lang/Object;)Ljava/lang/String;
+	public static final fun readSignalsOf (Ljakarta/servlet/http/HttpServletRequest;Lno/sobernetics/streamlord/core/application/Streamlord;Lkotlin/reflect/KType;)Ljava/lang/Object;
 }
 
 public final class no/sobernetics/streamlord/spring/StreamlordExceptionHandler {

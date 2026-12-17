@@ -72,6 +72,15 @@ All notable changes to Streamlord are recorded here. The format follows
   `request.readSignals()`, `isDatastarRequest` and `respondDatastar` as before; one that wires
   Streamlord into another framework opts in. 1.0 can promise them later without a break.
 
+### Changed
+
+- The inline functions you call, `patchElements { }`, `stream.patchElements { }` and
+  `elementsResponse { }` of the kotlinx.html module and the typed `readSignals<T>()` of Ktor and
+  Spring, have their bodies copied into your code, and so did the constructors and the opt-in
+  ports they called. They now call a function of their own module, so code built against this
+  release or later keeps linking when core adds a field to an event or changes a port. They stay
+  inline: the HTML block may still call a suspend function.
+
 ### Fixed
 
 - A map or list given to an event, a response, an `SseMessage` or an `SseFrame` is copied when it

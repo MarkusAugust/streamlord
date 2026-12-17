@@ -30,17 +30,7 @@ public inline fun patchElements(
     eventId: String? = null,
     retry: Duration? = null,
     block: TagConsumer<*>.() -> Unit,
-): PatchElements =
-    PatchElements(
-        elements = elements(block),
-        selector = selector,
-        mode = mode,
-        namespace = namespace,
-        useViewTransition = useViewTransition,
-        viewTransitionSelector = viewTransitionSelector,
-        eventId = eventId,
-        retry = retry,
-    )
+): PatchElements = patchElementsOf(elements(block), selector, mode, namespace, useViewTransition, viewTransitionSelector, eventId, retry)
 
 /**
  * Patch elements written in the kotlinx.html DSL straight into the stream.
@@ -61,18 +51,7 @@ public suspend inline fun DatastarStream.patchElements(
     retry: Duration? = null,
     block: TagConsumer<*>.() -> Unit,
 ) {
-    send(
-        PatchElements(
-            elements = elements(block),
-            selector = selector,
-            mode = mode,
-            namespace = namespace,
-            useViewTransition = useViewTransition,
-            viewTransitionSelector = viewTransitionSelector,
-            eventId = eventId,
-            retry = retry,
-        ),
-    )
+    send(patchElementsOf(elements(block), selector, mode, namespace, useViewTransition, viewTransitionSelector, eventId, retry))
 }
 
 /** A non-SSE [ElementsResponse] whose HTML comes from the kotlinx.html DSL. */
@@ -83,4 +62,33 @@ public inline fun elementsResponse(
     useViewTransition: Boolean = false,
     viewTransitionSelector: String? = null,
     block: TagConsumer<*>.() -> Unit,
-): ElementsResponse = ElementsResponse(elements(block), selector, mode, namespace, useViewTransition, viewTransitionSelector)
+): ElementsResponse = elementsResponseOf(elements(block), selector, mode, namespace, useViewTransition, viewTransitionSelector)
+
+/*
+ * The inline functions above make their event here and not in their own bodies, which are copied
+ * into the caller's code: a field that core adds to an event changes these alone, and code compiled
+ * against this release still links. A new parameter of the DSL for such a field keeps the old
+ * signature here beside the new one. The block stays inline, so it may suspend.
+ */
+
+@PublishedApi
+internal fun patchElementsOf(
+    elements: String,
+    selector: String?,
+    mode: ElementPatchMode,
+    namespace: ElementNamespace,
+    useViewTransition: Boolean,
+    viewTransitionSelector: String?,
+    eventId: String?,
+    retry: Duration?,
+): PatchElements = PatchElements(elements, selector, mode, namespace, useViewTransition, viewTransitionSelector, eventId, retry)
+
+@PublishedApi
+internal fun elementsResponseOf(
+    elements: String,
+    selector: String?,
+    mode: ElementPatchMode,
+    namespace: ElementNamespace,
+    useViewTransition: Boolean,
+    viewTransitionSelector: String?,
+): ElementsResponse = ElementsResponse(elements, selector, mode, namespace, useViewTransition, viewTransitionSelector)

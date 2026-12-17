@@ -36,6 +36,7 @@ import java.io.Writer
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.Callable
 import java.util.zip.GZIPOutputStream
+import kotlin.reflect.KType
 import kotlin.reflect.typeOf
 import kotlin.time.Duration
 
@@ -461,7 +462,14 @@ public fun HttpServletRequest.readSignals(streamlord: Streamlord = Streamlord.De
 /** The signals decoded into [T] by the codec, or `null` when the request carried none. */
 @JvmName("readSignalsTyped")
 public inline fun <reified T : Any> HttpServletRequest.readSignals(streamlord: Streamlord = Streamlord.Default): T? =
-    runBlocking { streamlord.readSignals<T>(asIncomingRequest(), typeOf<T>()) }
+    readSignalsOf(streamlord, typeOf<T>())
+
+// The inline reader above is copied into the caller's code; this is what it calls, so the port behind it can change.
+@PublishedApi
+internal fun <T : Any> HttpServletRequest.readSignalsOf(
+    streamlord: Streamlord,
+    type: KType,
+): T? = runBlocking { streamlord.readSignals<T>(asIncomingRequest(), type) }
 
 /** The signals decoded into [T], or [default] when the request carried none. */
 public inline fun <reified T : Any> HttpServletRequest.readSignalsOr(
