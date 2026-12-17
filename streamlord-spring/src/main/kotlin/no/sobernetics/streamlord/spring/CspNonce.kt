@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpFilter
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import no.sobernetics.streamlord.core.domain.CspNonce
+import no.sobernetics.streamlord.core.domain.CspNonceConfig
 import org.springframework.web.server.ServerWebExchange
 
 /**
@@ -36,41 +37,40 @@ import org.springframework.web.server.ServerWebExchange
  * The test worth writing: the page's `data-nonce` is the `'nonce-...'` in the header, and a second
  * request gets another.
  *
- * @param nonce Where a nonce comes from. Defaults to 16 random bytes from `SecureRandom`,
- *   base64 encoded.
- * @param policy The policy this nonce goes into, built from it. Defaults to
- *   [CspNonce.starterPolicy]; `null` generates the nonce and writes no header, for when a proxy or
- *   a header writer of your own already writes the policy from the nonce in [ATTRIBUTE]. Spring
- *   Security's own CSP writer takes one fixed string and cannot carry a nonce per request.
- * @param reportOnly Report violations instead of enforcing the policy, by writing
- *   `Content-Security-Policy-Report-Only`. Worth a deploy or two on an existing application: the
- *   browser logs what the policy would have blocked and blocks nothing.
+ * [configure] sets the options of [CspNonceConfig], as the Ktor plugin takes them:
+ *
+ * ```kotlin
+ * CspNonceFilter { reportOnly = true }
+ * ```
+ *
+ * A `policy` of `null` generates the nonce and writes no header, for when a proxy or a header
+ * writer of your own already writes the policy from the nonce in [ATTRIBUTE]. Spring Security's own
+ * CSP writer takes one fixed string and cannot carry a nonce per request.
  */
-public class CspNonceFilter
-    @JvmOverloads
-    constructor(
-        private val nonce: () -> String = CspNonce::generate,
-        private val policy: ((String) -> String)? = CspNonce::starterPolicy,
-        private val reportOnly: Boolean = false,
-    ) : HttpFilter() {
-        private val header = if (reportOnly) CspNonce.REPORT_ONLY_HEADER else CspNonce.HEADER
+public class CspNonceFilter(
+    configure: CspNonceConfig.() -> Unit = {},
+) : HttpFilter() {
+    private val config = CspNonceConfig().apply(configure)
+    private val nonce = config.nonce
+    private val policy = config.policy
+    private val header = if (config.reportOnly) CspNonce.REPORT_ONLY_HEADER else CspNonce.HEADER
 
-        override fun doFilter(
-            request: HttpServletRequest,
-            response: HttpServletResponse,
-            chain: FilterChain,
-        ) {
-            val value = CspNonce.checked(nonce())
-            request.setAttribute(ATTRIBUTE, value)
-            policy?.let { response.setHeader(header, it(value)) }
-            chain.doFilter(request, response)
-        }
-
-        public companion object {
-            /** The request attribute the nonce is stored under. */
-            public const val ATTRIBUTE: String = "no.sobernetics.streamlord.cspNonce"
-        }
+    override fun doFilter(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+        chain: FilterChain,
+    ) {
+        val value = CspNonce.checked(nonce())
+        request.setAttribute(ATTRIBUTE, value)
+        policy?.let { response.setHeader(header, it(value)) }
+        chain.doFilter(request, response)
     }
+
+    public companion object {
+        /** The request attribute the nonce is stored under. */
+        public const val ATTRIBUTE: String = "no.sobernetics.streamlord.cspNonce"
+    }
+}
 
 /**
  * This request's CSP nonce, to be passed to `dataNonce` on the `<html>` element.

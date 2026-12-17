@@ -83,6 +83,16 @@ public final class no/sobernetics/streamlord/core/domain/CspNonce {
 	public final fun starterPolicy (Ljava/lang/String;)Ljava/lang/String;
 }
 
+public final class no/sobernetics/streamlord/core/domain/CspNonceConfig {
+	public fun <init> ()V
+	public final fun getNonce ()Lkotlin/jvm/functions/Function0;
+	public final fun getPolicy ()Lkotlin/jvm/functions/Function1;
+	public final fun getReportOnly ()Z
+	public final fun setNonce (Lkotlin/jvm/functions/Function0;)V
+	public final fun setPolicy (Lkotlin/jvm/functions/Function1;)V
+	public final fun setReportOnly (Z)V
+}
+
 public abstract interface class no/sobernetics/streamlord/core/domain/DatastarEvent {
 	public abstract fun getEventId ()Ljava/lang/String;
 	public abstract fun getRetry-FghU774 ()Lkotlin/time/Duration;

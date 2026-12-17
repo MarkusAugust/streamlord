@@ -71,6 +71,11 @@ All notable changes to Streamlord are recorded here. The format follows
   application on Ktor or Spring reads and streams through `call.readSignals()`,
   `request.readSignals()`, `isDatastarRequest` and `respondDatastar` as before; one that wires
   Streamlord into another framework opts in. 1.0 can promise them later without a break.
+- `CspNonceFilter` takes its options in a block, as the Ktor plugin does, and both read the same
+  `CspNonceConfig`, which moves from the Ktor module to core: write
+  `CspNonceFilter { reportOnly = true }` where you wrote `CspNonceFilter(reportOnly = true)`. A
+  later option is a new field, so it breaks no code that sets the others. `CspNonceFilter()`
+  without options is as before.
 
 ### Changed
 

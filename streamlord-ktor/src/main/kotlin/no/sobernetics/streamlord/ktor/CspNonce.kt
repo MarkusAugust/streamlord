@@ -6,32 +6,7 @@ import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.response.header
 import io.ktor.util.AttributeKey
 import no.sobernetics.streamlord.core.domain.CspNonce
-
-/** Configuration for [CspNoncePlugin]. */
-public class CspNonceConfig {
-    /** Where a nonce comes from. Defaults to 16 random bytes from `SecureRandom`, base64 encoded. */
-    public var nonce: () -> String = CspNonce::generate
-
-    /**
-     * The policy this nonce goes into, built from it.
-     *
-     * Defaults to [CspNonce.starterPolicy], which is strict and small enough to break something
-     * on its first run. Replace it with your own, or set it to `null` to have the plugin
-     * generate the nonce and write no header at all, which is what you want when something else
-     * in the chain already writes the policy.
-     */
-    public var policy: ((String) -> String)? = CspNonce::starterPolicy
-
-    /**
-     * Report violations instead of enforcing the policy, by writing
-     * `Content-Security-Policy-Report-Only`.
-     *
-     * Worth a deploy or two on an existing application: the browser logs what the policy would
-     * have blocked and blocks nothing, so you find the inline script you forgot before your
-     * readers do.
-     */
-    public var reportOnly: Boolean = false
-}
+import no.sobernetics.streamlord.core.domain.CspNonceConfig
 
 internal val CspNonceKey: AttributeKey<String> = AttributeKey("StreamlordCspNonce", portableTypeInfo<String>())
 
