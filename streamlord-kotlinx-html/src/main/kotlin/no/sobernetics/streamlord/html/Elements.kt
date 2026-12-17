@@ -66,8 +66,9 @@ public inline fun elementsResponse(
 
 /*
  * The inline functions above make their event here and not in their own bodies, which are copied
- * into the caller's code: a field that core adds to an event then changes these alone, and code
- * compiled against an older release still links. The block stays inline, so it may suspend.
+ * into the caller's code: a field that core adds to an event changes these alone, and code compiled
+ * against this release still links. A new parameter of the DSL for such a field keeps the old
+ * signature here beside the new one. The block stays inline, so it may suspend.
  */
 
 @PublishedApi

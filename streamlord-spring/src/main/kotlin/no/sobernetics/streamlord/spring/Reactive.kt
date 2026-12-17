@@ -20,6 +20,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.http.codec.ServerSentEvent
 import org.springframework.web.server.ServerWebExchange
 import java.nio.charset.StandardCharsets
+import kotlin.reflect.KType
 import kotlin.reflect.typeOf
 import java.time.Duration as JavaDuration
 
@@ -154,7 +155,14 @@ public suspend fun ServerWebExchange.readSignals(streamlord: Streamlord = Stream
 /** The signals decoded into [T] by the codec, or `null` when the request carried none. */
 @JvmName("readSignalsTyped")
 public suspend inline fun <reified T : Any> ServerWebExchange.readSignals(streamlord: Streamlord = Streamlord.Default): T? =
-    streamlord.readSignals(asIncomingRequest(), typeOf<T>())
+    readSignalsOf(streamlord, typeOf<T>())
+
+// The inline reader above is copied into the caller's code; this is what it calls, so the port behind it can change.
+@PublishedApi
+internal suspend fun <T : Any> ServerWebExchange.readSignalsOf(
+    streamlord: Streamlord,
+    type: KType,
+): T? = streamlord.readSignals(asIncomingRequest(), type)
 
 /** The signals decoded into [T], or [default] when the request carried none. */
 public suspend inline fun <reified T : Any> ServerWebExchange.readSignalsOr(

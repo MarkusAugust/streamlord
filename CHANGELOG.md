@@ -74,10 +74,12 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Changed
 
-- `patchElements { }`, `stream.patchElements { }` and `elementsResponse { }` of the kotlinx.html
-  module make their event in the module and not in your code, which their inline bodies are
-  copied into: a field core adds to an event no longer breaks code built against an older
-  release. They stay inline, so the HTML block may still call a suspend function.
+- The inline functions you call, `patchElements { }`, `stream.patchElements { }` and
+  `elementsResponse { }` of the kotlinx.html module and the typed `readSignals<T>()` of Ktor and
+  Spring, have their bodies copied into your code, and so did the constructors and the opt-in
+  ports they called. They now call a function of their own module, so code built against this
+  release or later keeps linking when core adds a field to an event or changes a port. They stay
+  inline: the HTML block may still call a suspend function.
 
 ### Fixed
 
