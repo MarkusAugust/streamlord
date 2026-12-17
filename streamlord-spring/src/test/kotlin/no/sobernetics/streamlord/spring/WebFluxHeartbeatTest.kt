@@ -2,6 +2,7 @@ package no.sobernetics.streamlord.spring
 
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import no.sobernetics.streamlord.core.application.Streamlord
@@ -69,5 +70,38 @@ class WebFluxHeartbeatTest {
                 listOf("datastar-patch-signals", "datastar-patch-signals"),
                 sent(gap = 95.seconds, streamlord = Streamlord(heartbeat = null)),
             )
+        }
+
+    @Test
+    fun `an event resets the wait`() =
+        runTest {
+            val busy =
+                flow<DatastarEvent> {
+                    emit(PatchSignals("""{"n":1}"""))
+                    delay(20.seconds)
+                    emit(PatchSignals("""{"n":2}"""))
+                    delay(25.seconds)
+                }
+            val sent = busy.asDatastarResponse(Streamlord(heartbeat = 30.seconds)).body!!.toList()
+            assertEquals(listOf("datastar-patch-signals", "datastar-patch-signals"), sent.map { it.event() ?: ": ${it.comment()}" })
+        }
+
+    @Test
+    fun `a client that leaves ends a flow that never would`() =
+        runTest {
+            val endless =
+                flow<DatastarEvent> {
+                    while (true) {
+                        emit(PatchSignals("""{"n":1}"""))
+                        delay(1.seconds)
+                    }
+                }
+            val sent =
+                endless
+                    .asDatastarResponse(Streamlord(heartbeat = 30.seconds))
+                    .body!!
+                    .take(3)
+                    .toList()
+            assertEquals(3, sent.size)
         }
 }

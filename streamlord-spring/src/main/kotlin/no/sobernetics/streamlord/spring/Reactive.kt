@@ -2,6 +2,7 @@ package no.sobernetics.streamlord.spring
 
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.future.await
@@ -86,7 +87,7 @@ public fun Flow<DatastarEvent>.asServerSentEvents(streamlord: Streamlord = Strea
             sent.trySend(Unit)
         }
         pulse.cancel()
-    }
+    }.buffer(Channel.RENDEZVOUS) // As the map it replaces: the flow waits for the client, and an event is sent before the next.
 }
 
 private val FIRST_PULSE = 5.seconds

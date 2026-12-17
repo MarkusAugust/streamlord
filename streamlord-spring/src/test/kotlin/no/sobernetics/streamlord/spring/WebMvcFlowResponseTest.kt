@@ -30,7 +30,8 @@ import kotlin.time.Duration.Companion.milliseconds
 /**
  * asDatastarResponse returned from a WebMVC controller, on a real Tomcat with Spring's async
  * timeout at 300 ms. Spring writes the flow through an SseEmitter of its own that has no
- * timeout, and the Streamlord stream is never opened: no heartbeat or gzip reaches it.
+ * timeout, and the Streamlord stream is never opened: the flow's own heartbeat reaches it, gzip
+ * does not.
  */
 class WebMvcFlowResponseTest {
     companion object {
@@ -79,7 +80,7 @@ class WebMvcFlowResponseTest {
     }
 
     @Test
-    fun `a flow returned from WebMVC streams past the async timeout, without heartbeat or gzip`() {
+    fun `a flow returned from WebMVC streams past the async timeout, with its heartbeat and without gzip`() {
         val started = System.nanoTime()
         val response =
             HttpClient
@@ -93,11 +94,12 @@ class WebMvcFlowResponseTest {
 
         assertEquals(200, response.statusCode(), body)
         assertEquals(15, Regex("^event: ?datastar-patch-signals$", RegexOption.MULTILINE).findAll(body).count(), body)
-        assertFalse(": keep-alive" in body, "a heartbeat reached it:\n$body")
+        assertTrue(Regex("^: ?keep-alive$", RegexOption.MULTILINE).containsMatchIn(body), "no heartbeat filled the quiet second:\n$body")
         assertEquals(null, response.headers().firstValue("content-encoding").orElse(null))
         assertTrue(took > 1500, "the stream took $took ms")
         // The request's thread up to the first suspension, then the one that resumes after a delay.
         assertTrue(threads.first().startsWith("http-"), "$threads")
-        assertTrue(threads.drop(1).all { it == "kotlinx.coroutines.DefaultExecutor" }, "$threads")
+        // Coroutine debugging names the coroutine after the thread, as in "DefaultExecutor @coroutine#1".
+        assertTrue(threads.drop(1).all { it.substringBefore(" @") == "kotlinx.coroutines.DefaultExecutor" }, "$threads")
     }
 }

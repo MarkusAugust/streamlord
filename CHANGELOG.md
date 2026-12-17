@@ -83,7 +83,8 @@ All notable changes to Streamlord are recorded here. The format follows
   `asDatastarResponse` and `asServerSentEvents` send a `keep-alive` comment when the flow has been
   quiet that long, the first within five seconds while it has sent nothing, and none once it has
   ended. Drop a keep-alive flow you merged in yourself; `Streamlord(heartbeat = null)` turns it
-  off.
+  off, as a test under `runTest` whose flow waits on a real thread needs, or virtual time runs
+  ahead and the comments come without pause.
 
 - The inline functions you call, `patchElements { }`, `stream.patchElements { }` and
   `elementsResponse { }` of the kotlinx.html module and the typed `readSignals<T>()` of Ktor and
