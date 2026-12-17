@@ -13,7 +13,7 @@ import no.sobernetics.streamlord.html.DatastarAttributes
 import no.sobernetics.streamlord.html.FetchEventType
 import no.sobernetics.streamlord.html.FetchOptions
 import no.sobernetics.streamlord.html.IntersectModifiers
-import no.sobernetics.streamlord.html.InvalidSignalNameException
+import no.sobernetics.streamlord.html.InvalidKeyException
 import no.sobernetics.streamlord.html.OnModifiers
 import no.sobernetics.streamlord.html.dataAttr
 import no.sobernetics.streamlord.html.dataStyle
@@ -291,7 +291,7 @@ class CatalogTest {
             val refuses = attribute.boolean("keyIsAttributeName") ?: false
             for (fn in attribute.array("kotlin")!!.strings()) {
                 val thrown = runCatching { write.getValue(fn)("viewBox") }.exceptionOrNull()
-                assertEquals(refuses, thrown is InvalidSignalNameException, "$fn(\"viewBox\") threw $thrown")
+                assertEquals(refuses, thrown is InvalidKeyException, "$fn(\"viewBox\") threw $thrown")
             }
         }
     }

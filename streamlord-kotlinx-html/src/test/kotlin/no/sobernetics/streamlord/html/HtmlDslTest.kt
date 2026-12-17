@@ -256,15 +256,15 @@ class HtmlDslTest {
     // The browser lowercases an attribute name, so dataAttr("viewBox") could only set view-box.
     @Test
     fun `an attribute key with a capital is refused with the forms that work`() {
-        val e = assertFailsWith<InvalidSignalNameException> { elements { div { dataAttr("viewBox", "'0 0 1 1'") } } }
+        val e = assertFailsWith<InvalidKeyException> { elements { div { dataAttr("viewBox", "'0 0 1 1'") } } }
         assertTrue("write it as HTML has it, view-box or viewbox, or" in e.message!!, e.message)
         assertTrue("""the object form dataAttr("{viewBox: ...}")""" in e.message!!, e.message)
-        assertFailsWith<InvalidSignalNameException> { elements { div { dataAttr("ariaLabel", "'x'") } } }
-        val hyphen = assertFailsWith<InvalidSignalNameException> { elements { div { dataAttr("aria-Label", "'x'") } } }
+        assertFailsWith<InvalidKeyException> { elements { div { dataAttr("ariaLabel", "'x'") } } }
+        val hyphen = assertFailsWith<InvalidKeyException> { elements { div { dataAttr("aria-Label", "'x'") } } }
         assertTrue("write it as HTML has it, aria-label, or" in hyphen.message!!, hyphen.message)
         assertTrue("""dataAttr("{'aria-Label': ...}")""" in hyphen.message!!, hyphen.message)
         // A name the client cannot hold is refused for that, before its capitals.
-        assertTrue("capital" !in assertFailsWith<InvalidSignalNameException> { elements { div { dataAttr("a Label", "1") } } }.message!!)
+        assertTrue("capital" !in assertFailsWith<InvalidKeyException> { elements { div { dataAttr("a Label", "1") } } }.message!!)
         assertEquals(
             """<svg xmlns="http://www.w3.org/2000/svg" data-attr="{viewBox: '0 0 1 1'}" data-attr:aria-label="'x'"></svg>""",
             elements {
@@ -385,7 +385,7 @@ class HtmlDslTest {
                 }
             },
         )
-        val hyphen = assertFailsWith<InvalidSignalNameException> { elements { div { dataSignals("foo-bar", "1") } } }
+        val hyphen = assertFailsWith<InvalidKeyException> { elements { div { dataSignals("foo-bar", "1") } } }
         assertTrue("write fooBar" in hyphen.message!!, hyphen.message)
         // A leading capital needs __case.pascal to come back as written.
         assertEquals(
@@ -412,25 +412,25 @@ class HtmlDslTest {
         // A helper writes the name as it stands, and refuses a hyphen the client reads in a name or as a minus.
         assertEquals("${'$'}fooBar", signal("fooBar"))
         assertEquals("${'$'}form.firstName++", increment("form.firstName"))
-        val kebab = assertFailsWith<InvalidSignalNameException> { signal("form.first-name") }
+        val kebab = assertFailsWith<InvalidKeyException> { signal("form.first-name") }
         assertTrue("write form.firstName, or form['first-name']" in kebab.message!!, kebab.message)
-        val bracketed = assertFailsWith<InvalidSignalNameException> { signal("form.first-name['x-y']") }
+        val bracketed = assertFailsWith<InvalidKeyException> { signal("form.first-name['x-y']") }
         assertTrue(bracketed.message!!.endsWith("write form.firstName['x-y']."), bracketed.message)
         assertEquals("${'$'}a[i-1]", signal("a[i-1]"))
         // The name is read as the client reads it: a quoted key is text, even with a bracket in it,
         // while a reference in brackets is a signal of its own and a bare hyphen after a key a minus.
         assertEquals("${'$'}a['x]y-z']", signal("a['x]y-z']"))
-        val inner = assertFailsWith<InvalidSignalNameException> { signal("items[${'$'}i-1]") }
+        val inner = assertFailsWith<InvalidKeyException> { signal("items[${'$'}i-1]") }
         assertTrue(inner.message!!.endsWith("write it in the expression: ${'$'}items[${'$'}i - 1]."), inner.message)
-        val index = assertFailsWith<InvalidSignalNameException> { signal("items[${'$'}i-x]") }
+        val index = assertFailsWith<InvalidKeyException> { signal("items[${'$'}i-x]") }
         assertTrue(index.message!!.endsWith("write items[${'$'}iX]."), index.message)
         // The text of a template literal is text, though the client reads one with `${'$'}{` as code.
         assertEquals("${'$'}a[`x]-${'$'}{${'$'}b}`]", signal("a[`x]-${'$'}{${'$'}b}`]"))
-        val minus = assertFailsWith<InvalidSignalNameException> { signal("a['['].b-c") }
+        val minus = assertFailsWith<InvalidKeyException> { signal("a['['].b-c") }
         assertTrue(minus.message!!.endsWith("write a['['].bC."), minus.message)
-        assertFailsWith<InvalidSignalNameException> { signal("") }
-        assertFailsWith<InvalidSignalNameException> { signal("my signal") }
-        assertFailsWith<InvalidSignalNameException> { elements { div { dataSignals("a b", "1") } } }
+        assertFailsWith<InvalidKeyException> { signal("") }
+        assertFailsWith<InvalidKeyException> { signal("my signal") }
+        assertFailsWith<InvalidKeyException> { elements { div { dataSignals("a b", "1") } } }
         // Index and bracket references, Tailwind variants and namespaced attributes are keys and names too.
         assertEquals("${'$'}items[0].name", signal("items[0].name"))
         assertEquals("${'$'}items['sub-total']", signal("items['sub-total']"))
@@ -466,10 +466,10 @@ class HtmlDslTest {
                 }
             },
         )
-        assertFailsWith<InvalidSignalNameException> { elements { input { dataBind("a b") } } }
-        assertFailsWith<InvalidSignalNameException> { elements { input { dataBind("foo-bar") } } }
-        assertFailsWith<InvalidSignalNameException> { elements { input { dataRef("my-ref") } } }
-        assertFailsWith<InvalidSignalNameException> { elements { input { dataIndicator("is-busy") } } }
+        assertFailsWith<InvalidKeyException> { elements { input { dataBind("a b") } } }
+        assertFailsWith<InvalidKeyException> { elements { input { dataBind("foo-bar") } } }
+        assertFailsWith<InvalidKeyException> { elements { input { dataRef("my-ref") } } }
+        assertFailsWith<InvalidKeyException> { elements { input { dataIndicator("is-busy") } } }
     }
 
     @Test
@@ -545,7 +545,7 @@ class HtmlDslTest {
 
     @Test
     fun `a name holding two underscores is refused, because Datastar reads modifiers from there`() {
-        assertFailsWith<InvalidSignalNameException> {
+        assertFailsWith<InvalidKeyException> {
             kotlinx.html.stream
                 .createHTML()
                 .div { dataOn("my__event", "x()") }

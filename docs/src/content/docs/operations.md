@@ -207,7 +207,7 @@ counts open streams with every other request, unless the `filter` above leaves t
 
 ## Check access while a stream runs
 
-A stream is allowed once and may then run for hours. Pass a `StreamAuthorisation`, and Streamlord
+A stream is allowed once and may then run for hours. Pass a `StreamAuthorization`, and Streamlord
 asks your check again before it writes, once `every` has passed:
 
 ```kotlin tab="Ktor" group=authorise label="Framework" sample=ktor-routing
@@ -215,7 +215,7 @@ get("/feed") {
     val token = call.request.headers["Authorization"]
 
     call.respondDatastar(
-        authorisation = StreamAuthorisation(every = 10.seconds) { sessions.isValid(token) },
+        authorization = StreamAuthorization(every = 10.seconds) { sessions.isValid(token) },
     ) {
         ticks.collect { tick -> patchSignals("tick" to tick) }
     }
@@ -234,7 +234,7 @@ class AuthorisedFeedController(private val streamlord: Streamlord) {
         return response.datastarStream(
             streamlord,
             request,
-            authorisation = StreamAuthorisation(every = 10.seconds) { sessions.isValid(token) },
+            authorization = StreamAuthorization(every = 10.seconds) { sessions.isValid(token) },
         ) {
             ticks.collect { tick -> patchSignals("tick" to tick) }
         }

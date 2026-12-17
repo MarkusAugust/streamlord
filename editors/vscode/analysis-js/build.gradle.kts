@@ -98,7 +98,7 @@ kotlin {
                 "**/core/ScriptAndSignalsContextTest.kt",
                 "**/core/SendLatestTest.kt",
                 "**/core/SseEncoderTest.kt",
-                "**/core/StreamAuthorisationTest.kt",
+                "**/core/StreamAuthorizationTest.kt",
                 "**/core/ToJsonValueTest.kt",
                 "**/core/UrlHelpersTest.kt",
                 "**/core/WireLimitsTest.kt",

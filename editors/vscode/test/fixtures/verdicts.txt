@@ -8978,16 +8978,16 @@ one-value 99-100 warning: postExpr writes the expression in parentheses, as one 
 == judged-values.json: dataOnClick(postExpr("a, (b"))
 one-value 90-91 warning: postExpr writes the expression in parentheses, as one value, so JavaScript reads this comma as its comma operator and keeps only what follows it. The options go in the lambda after the call.
 expression-syntax 94-95 error: Datastar expression: Unexpected end of input
-== judged-values.json: dataOnClick(peekExpr("a, b"))
-one-value 90-91 warning: peekExpr writes the expression in parentheses, as one value, so JavaScript reads this comma as its comma operator and keeps only what follows it.
+== judged-values.json: dataOnClick(peekFunction("a, b"))
+one-value 94-95 warning: peekFunction writes the expression in parentheses, as one value, so JavaScript reads this comma as its comma operator and keeps only what follows it.
 == judged-values.json: dataOnClick(setAllExpr("1, {}"))
 one-value 92-93 warning: setAllExpr writes the expression in parentheses, as one value, so JavaScript reads this comma as its comma operator and keeps only what follows it.
 == judged-values.json: dataOnClick("{a: 1, b: @get(1)}")
 expression-syntax 88-89 error: Datastar expression: Unexpected token
 == judged-values.json: dataOnClick(postExpr("{a: 1, b: @get(1)}"))
 action-argument 104-105 warning: @get takes a string as uri, and 1 is a number, so Datastar throws FetchNoUrlProvided and sends nothing.
-== judged-values.json: dataOnClick(peekExpr("{a: 1, b: @get(1)}"))
-action-argument 104-105 warning: @get takes a string as uri, and 1 is a number, so Datastar throws FetchNoUrlProvided and sends nothing.
+== judged-values.json: dataOnClick(peekFunction("{a: 1, b: @get(1)}"))
+action-argument 108-109 warning: @get takes a string as uri, and 1 is a number, so Datastar throws FetchNoUrlProvided and sends nothing.
 == judged-values.json: dataOnClick(postExpr("await @get('/x')"))
 expression-syntax 89-94 error: Datastar expression: await is only valid in an async function, and Datastar compiles an expression as a plain one. An action sends its request without it.
 == judged-values.json: data-on:click: @get('/x', {‸

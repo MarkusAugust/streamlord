@@ -11,7 +11,7 @@ import kotlin.jvm.JvmOverloads
  *
  * A wrong argument to a constructor or a setting, a mistake in your own setup code, throws
  * `IllegalArgumentException` instead, as Kotlin's `require` does: a `maxSignalsSize` or a heartbeat
- * that is not positive, a `heartbeatContext` that carries a `Job`, a `StreamAuthorisation` whose
+ * that is not positive, a `heartbeatContext` that carries a `Job`, a `StreamAuthorization` whose
  * `every` is not positive, a `minInterval` of `sendLatest` that is negative or infinite, and a
  * nonce from your own generator that is not a CSP base64-value.
  */
@@ -110,11 +110,11 @@ public class JsonParseException
     ) : StreamlordException("$message (at position $position)")
 
 /**
- * Raised inside a stream when a [no.sobernetics.streamlord.core.application.StreamAuthorisation]
+ * Raised inside a stream when a [no.sobernetics.streamlord.core.application.StreamAuthorization]
  * answered no. It ends the response rather than letting the stream go quiet, so the client sees a
  * finished stream instead of an idle server.
  *
  * The adapters catch it where they opened the stream. You will only see it if you call
  * [no.sobernetics.streamlord.core.application.Streamlord.stream] yourself.
  */
-public class StreamRefusedException : StreamlordException("The stream was refused by its authorisation check")
+public class StreamRefusedException : StreamlordException("The stream was refused by its authorization check")

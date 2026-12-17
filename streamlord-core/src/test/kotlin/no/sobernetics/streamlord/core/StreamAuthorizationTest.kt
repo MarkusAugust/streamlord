@@ -6,7 +6,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
-import no.sobernetics.streamlord.core.application.StreamAuthorisation
+import no.sobernetics.streamlord.core.application.StreamAuthorization
 import no.sobernetics.streamlord.core.application.Streamlord
 import no.sobernetics.streamlord.core.port.driven.BufferedSseSink
 import no.sobernetics.streamlord.core.port.driving.patchSignals
@@ -19,7 +19,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.nanoseconds
 
-class StreamAuthorisationTest {
+class StreamAuthorizationTest {
     private val streamlord = Streamlord()
 
     /** Long enough that one verdict stands for the whole test. */
@@ -29,7 +29,7 @@ class StreamAuthorisationTest {
     private val always = 1.nanoseconds
 
     @Test
-    fun `without an authorisation nothing changes`() =
+    fun `without an authorization nothing changes`() =
         runTest {
             val sink = BufferedSseSink()
 
@@ -45,7 +45,7 @@ class StreamAuthorisationTest {
             val sink = BufferedSseSink()
 
             val finished =
-                streamlord.stream(sink, StreamAuthorisation(every = always) { true }) {
+                streamlord.stream(sink, StreamAuthorization(every = always) { true }) {
                     patchSignals("count" to 1)
                     patchSignals("count" to 2)
                 }
@@ -62,7 +62,7 @@ class StreamAuthorisationTest {
             var ran = false
 
             val finished =
-                streamlord.stream(sink, StreamAuthorisation(every = once) { false }) {
+                streamlord.stream(sink, StreamAuthorization(every = once) { false }) {
                     ran = true
                     patchSignals("count" to 1)
                 }
@@ -80,7 +80,7 @@ class StreamAuthorisationTest {
             var reached = 0
 
             val finished =
-                streamlord.stream(sink, StreamAuthorisation(every = always) { allowed }) {
+                streamlord.stream(sink, StreamAuthorization(every = always) { allowed }) {
                     patchSignals("count" to 1)
                     reached = 1
                     allowed = false
@@ -98,13 +98,13 @@ class StreamAuthorisationTest {
     fun `onRefused writes to the stream before it closes`() =
         runTest {
             val sink = BufferedSseSink()
-            val authorisation =
-                StreamAuthorisation(
+            val authorization =
+                StreamAuthorization(
                     every = once,
                     onRefused = { redirect("/login") },
                 ) { false }
 
-            val finished = streamlord.stream(sink, authorisation) { patchSignals("count" to 1) }
+            val finished = streamlord.stream(sink, authorization) { patchSignals("count" to 1) }
 
             assertFalse(finished)
             assertTrue(sink.text().contains("datastar-patch-elements"), sink.text())
@@ -119,7 +119,7 @@ class StreamAuthorisationTest {
 
             streamlord.stream(
                 sink,
-                StreamAuthorisation(every = once) {
+                StreamAuthorization(every = once) {
                     asked++
                     true
                 },
@@ -136,8 +136,8 @@ class StreamAuthorisationTest {
         runTest {
             val sink = BufferedSseSink()
             var asked = 0
-            val authorisation =
-                StreamAuthorisation(every = 50.milliseconds) {
+            val authorization =
+                StreamAuthorization(every = 50.milliseconds) {
                     when (++asked) {
                         1 -> true
                         2 -> throw IllegalStateException("session store down")
@@ -146,7 +146,7 @@ class StreamAuthorisationTest {
                 }
 
             val finished =
-                streamlord.stream(sink, authorisation) {
+                streamlord.stream(sink, authorization) {
                     // The verdict's age is measured on the monotonic clock, not the test's.
                     Thread.sleep(80)
                     assertFailsWith<IllegalStateException> { patchSignals("count" to 1) }
@@ -159,7 +159,7 @@ class StreamAuthorisationTest {
 
     @Test
     fun `an interval of nothing is refused at construction`() {
-        assertFailsWith<IllegalArgumentException> { StreamAuthorisation(every = 0.nanoseconds) { true } }
+        assertFailsWith<IllegalArgumentException> { StreamAuthorization(every = 0.nanoseconds) { true } }
     }
 
     /** Several coroutines writing at once must not each run the refusal block. */
@@ -168,13 +168,13 @@ class StreamAuthorisationTest {
         runTest {
             val sink = BufferedSseSink()
             var refusals = 0
-            val authorisation =
-                StreamAuthorisation(
+            val authorization =
+                StreamAuthorization(
                     every = always,
                     onRefused = { refusals++ },
                 ) { false }
 
-            streamlord.stream(sink, authorisation) {
+            streamlord.stream(sink, authorization) {
                 coroutineScope {
                     repeat(8) { launch { runCatching { patchSignals("count" to it) } } }
                 }
@@ -195,7 +195,7 @@ class StreamAuthorisationTest {
             val finished =
                 streamlord.stream(
                     sink,
-                    StreamAuthorisation(every = always, onRefused = { patchSignals("refused" to true) }) { ++asked <= 2 },
+                    StreamAuthorization(every = always, onRefused = { patchSignals("refused" to true) }) { ++asked <= 2 },
                 ) {
                     repeat(5) { tick ->
                         try {
@@ -221,15 +221,15 @@ class StreamAuthorisationTest {
     fun `a check that times out when the heartbeat asks ends the stream`() =
         runBlocking {
             var asked = 0
-            val authorisation =
-                StreamAuthorisation(every = 1.milliseconds) {
+            val authorization =
+                StreamAuthorization(every = 1.milliseconds) {
                     if (++asked > 1) withTimeout(10.milliseconds) { delay(1000.milliseconds) }
                     true
                 }
             val started = System.nanoTime()
             val e =
                 assertFailsWith<IllegalStateException> {
-                    Streamlord(heartbeat = 50.milliseconds).stream(BufferedSseSink(), authorisation) {
+                    Streamlord(heartbeat = 50.milliseconds).stream(BufferedSseSink(), authorization) {
                         patchSignals("n" to 1)
                         delay(3000.milliseconds)
                     }

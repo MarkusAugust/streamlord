@@ -4,7 +4,7 @@ import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import kotlinx.coroutines.delay
 import no.sobernetics.streamlord.core.SignalsTooLargeException
-import no.sobernetics.streamlord.core.application.StreamAuthorisation
+import no.sobernetics.streamlord.core.application.StreamAuthorization
 import no.sobernetics.streamlord.core.port.driving.patchSignals
 import no.sobernetics.streamlord.wire.LOOPBACK
 import org.springframework.context.annotation.Bean
@@ -118,7 +118,7 @@ class TomcatTimeoutTest {
                 throw SignalsTooLargeException(10, 5)
             }
 
-        // Where the request context is: in the block, and in the authorisation's first answer, but
+        // Where the request context is: in the block, and in the authorization's first answer, but
         // not when the heartbeat asks from Dispatchers.IO.
         @GetMapping("/contexts")
         fun contexts(
@@ -129,8 +129,8 @@ class TomcatTimeoutTest {
                 request = request,
                 // Not the 300 ms this test's Spring sets, which could cut it before the heartbeat asks.
                 timeout = 30.seconds,
-                authorisation =
-                    StreamAuthorisation(every = 1.milliseconds) {
+                authorization =
+                    StreamAuthorization(every = 1.milliseconds) {
                         seen += "allows ${RequestContextHolder.getRequestAttributes() != null}"
                         true
                     },
@@ -194,7 +194,7 @@ class TomcatTimeoutTest {
     }
 
     @Test
-    fun `the block has the request context and the heartbeat's authorisation does not`() {
+    fun `the block has the request context and the heartbeat's authorization does not`() {
         seen.clear()
         events("/contexts")
 

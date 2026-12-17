@@ -4,7 +4,7 @@ import kotlinx.html.DIV
 import kotlinx.html.div
 import kotlinx.html.input
 import no.sobernetics.streamlord.html.DatastarAttributes
-import no.sobernetics.streamlord.html.InvalidSignalNameException
+import no.sobernetics.streamlord.html.InvalidKeyException
 import no.sobernetics.streamlord.html.SignalFilter
 import no.sobernetics.streamlord.html.elements
 import no.sobernetics.streamlord.html.signal
@@ -79,7 +79,7 @@ class ProDslTest {
 
     @Test
     fun `an animated attribute with a capital is refused`() {
-        val e = assertFailsWith<InvalidSignalNameException> { elements { div { dataAnimate("strokeWidth", "${'$'}w") } } }
+        val e = assertFailsWith<InvalidKeyException> { elements { div { dataAnimate("strokeWidth", "${'$'}w") } } }
         assertTrue("""write it as HTML has it, stroke-width or strokewidth""" in e.message!!, e.message)
         assertTrue("""dataAnimate("{strokeWidth: ...}")""" in e.message!!, e.message)
     }
@@ -205,7 +205,7 @@ class ProDslTest {
 
     @Test
     fun `a media query signal must be a name a reference reaches`() {
-        assertFailsWith<InvalidSignalNameException> { elements { div { dataMatchMedia("über", "(max-width: 600px)") } } }
+        assertFailsWith<InvalidKeyException> { elements { div { dataMatchMedia("über", "(max-width: 600px)") } } }
     }
 
     @Test

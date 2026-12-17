@@ -28,14 +28,14 @@ import kotlin.time.TimeSource
  * The mutex guarantees that events from concurrent coroutines never interleave on the wire,
  * which the SDK specification asks for and which a browser mid-parse would not forgive.
  *
- * Every write passes [authorise] first, which is why a [StreamAuthorisation] needs no hook of its
+ * Every write passes [authorise] first, which is why a [StreamAuthorization] needs no hook of its
  * own: there is one way out of this class.
  */
 internal class SseDatastarStream(
     private val sink: SseSink,
     override val codec: SignalsCodec,
     private val guard: (DatastarEvent) -> DatastarEvent = { it },
-    private val authorisation: StreamAuthorisation? = null,
+    private val authorization: StreamAuthorization? = null,
 ) : DatastarStream {
     private val lock = Mutex()
 
@@ -47,7 +47,7 @@ internal class SseDatastarStream(
     /** One element whenever a frame has reached the client since [pulse] last looked. */
     private val written = Channel<Unit>(Channel.CONFLATED)
 
-    /** Whether the authorisation has answered no. A handler may have swallowed the exception. */
+    /** Whether the authorization has answered no. A handler may have swallowed the exception. */
     internal val isRefused: Boolean get() = refused.get()
 
     override suspend fun send(event: DatastarEvent) {
@@ -97,7 +97,7 @@ internal class SseDatastarStream(
      *
      * Any frame resets the wait, a comment included, so a busy stream never carries one and an
      * idle stream carries one per [interval]. The comment is an ordinary write: it waits for the
-     * lock and passes [authorise], which means an idle stream with an authorisation is asked again
+     * lock and passes [authorise], which means an idle stream with an authorization is asked again
      * on the heartbeat's schedule, and a refusal ends it here as it would anywhere else.
      *
      * The first wait is [FIRST_PULSE], or [interval] if it is shorter: some servers, Netty among
@@ -125,13 +125,13 @@ internal class SseDatastarStream(
      * refusal has to hold even when the handler does not stop.
      */
     internal suspend fun authorise() {
-        val authorisation = authorisation ?: return
+        val authorization = authorization ?: return
         if (refused.get()) throw StreamRefusedException()
 
         val due =
             gate.withLock {
                 val last = asked
-                if (last != null && last.elapsedNow() < authorisation.every) {
+                if (last != null && last.elapsedNow() < authorization.every) {
                     false
                 } else {
                     asked = TimeSource.Monotonic.markNow()
@@ -141,7 +141,7 @@ internal class SseDatastarStream(
         if (!due) return
         val allowed =
             try {
-                allowed(authorisation)
+                allowed(authorization)
             } catch (e: Throwable) {
                 // No answer is no verdict: the next write asks again, where the last one would stand for another interval.
                 withContext(NonCancellable) { gate.withLock { asked = null } }
@@ -155,7 +155,7 @@ internal class SseDatastarStream(
         // onRefused, or a reader who stopped reading on a suspending sink, cannot hold the stream
         // open forever. A write that blocks its thread is beyond any timeout.
         withContext(NonCancellable) {
-            withTimeoutOrNull(StreamAuthorisation.LAST_WORDS_LIMIT) { authorisation.onRefused(LastWords()) }
+            withTimeoutOrNull(StreamAuthorization.LAST_WORDS_LIMIT) { authorization.onRefused(LastWords()) }
         }
         throw StreamRefusedException()
     }
@@ -166,16 +166,16 @@ internal class SseDatastarStream(
      * asked: on the heartbeat that is the heartbeat itself, which stops without a word, and the
      * stream would never be asked again nor find a reader who left.
      */
-    private suspend fun allowed(authorisation: StreamAuthorisation): Boolean =
+    private suspend fun allowed(authorization: StreamAuthorization): Boolean =
         try {
-            authorisation.allows()
+            authorization.allows()
         } catch (e: CancellationException) {
             currentCoroutineContext().ensureActive()
-            throw IllegalStateException("The stream's authorisation check threw ${e::class.simpleName}: ${e.message}", e)
+            throw IllegalStateException("The stream's authorization check threw ${e::class.simpleName}: ${e.message}", e)
         }
 
     /**
-     * What [StreamAuthorisation.onRefused] writes through. It is a separate stream because the
+     * What [StreamAuthorization.onRefused] writes through. It is a separate stream because the
      * stream itself is closed to everyone by then, and the refusal block is the one caller that
      * may still speak. It takes the same lock, so its frames do not interleave with a write that
      * was already under way.

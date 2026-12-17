@@ -17,7 +17,7 @@ import kotlin.time.Duration.Companion.seconds
  *
  * ```kotlin
  * call.respondDatastar(
- *     authorisation = StreamAuthorisation(every = 10.seconds) { session.isValid() },
+ *     authorization = StreamAuthorization(every = 10.seconds) { session.isValid() },
  * ) {
  *     ticks.collect { patchSignals("tick" to it) }
  * }
@@ -47,7 +47,7 @@ import kotlin.time.Duration.Companion.seconds
  *   from a thread of `Dispatchers.IO`, so it cannot rely on the request's thread-locals; read
  *   what it needs before the stream opens. The same holds for [onRefused].
  */
-public class StreamAuthorisation(
+public class StreamAuthorization(
     public val every: Duration = DEFAULT_INTERVAL,
     public val onRefused: suspend DatastarStream.() -> Unit = {},
     public val allows: suspend () -> Boolean,

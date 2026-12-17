@@ -6,7 +6,7 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
-import no.sobernetics.streamlord.core.application.StreamAuthorisation
+import no.sobernetics.streamlord.core.application.StreamAuthorization
 import no.sobernetics.streamlord.core.application.Streamlord
 import no.sobernetics.streamlord.core.port.driven.BufferedSseSink
 import no.sobernetics.streamlord.core.port.driven.SseSink
@@ -200,7 +200,7 @@ class HeartbeatTest {
             val finished =
                 Streamlord(heartbeat = 15.seconds).stream(
                     sink,
-                    StreamAuthorisation(every = 1.milliseconds, onRefused = { patchSignals("gone" to true) }) { allowed },
+                    StreamAuthorization(every = 1.milliseconds, onRefused = { patchSignals("gone" to true) }) { allowed },
                 ) {
                     // The verdict's age is measured in real time, and runTest skips virtual time.
                     Thread.sleep(5)
@@ -248,7 +248,7 @@ class HeartbeatTest {
             val finished =
                 quick.stream(
                     sink,
-                    StreamAuthorisation(every = 1.milliseconds, onRefused = { patchSignals("gone" to true) }) { allowed },
+                    StreamAuthorization(every = 1.milliseconds, onRefused = { patchSignals("gone" to true) }) { allowed },
                 ) {
                     Thread.sleep(5)
                     allowed = false
@@ -270,7 +270,7 @@ class HeartbeatTest {
             val finished =
                 quick.stream(
                     sink,
-                    StreamAuthorisation(every = 1.milliseconds, onRefused = { patchSignals("gone" to true) }) { allowed },
+                    StreamAuthorization(every = 1.milliseconds, onRefused = { patchSignals("gone" to true) }) { allowed },
                 ) {
                     Thread.sleep(5)
                     allowed = false
@@ -324,7 +324,7 @@ class HeartbeatTest {
             var reachedTheEnd = false
 
             val finished =
-                beating.stream(sink, StreamAuthorisation(every = 1.milliseconds) { allowed }) {
+                beating.stream(sink, StreamAuthorization(every = 1.milliseconds) { allowed }) {
                     Thread.sleep(5)
                     allowed = false
                     try {
@@ -349,7 +349,7 @@ class HeartbeatTest {
             val finished =
                 beating.stream(
                     sink,
-                    StreamAuthorisation(every = 1.milliseconds, onRefused = {
+                    StreamAuthorization(every = 1.milliseconds, onRefused = {
                         patchSignals("gone" to true)
                         delay(1.seconds * 3600)
                     }) { false },
@@ -358,7 +358,7 @@ class HeartbeatTest {
             assertFalse(finished)
             assertEquals(lastWords, sink.text())
             assertTrue(
-                testScheduler.currentTime <= StreamAuthorisation.LAST_WORDS_LIMIT.inWholeMilliseconds,
+                testScheduler.currentTime <= StreamAuthorization.LAST_WORDS_LIMIT.inWholeMilliseconds,
                 "waited ${testScheduler.currentTime} ms",
             )
         }

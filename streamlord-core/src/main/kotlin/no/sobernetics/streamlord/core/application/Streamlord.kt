@@ -121,10 +121,10 @@ public class Streamlord(
     /**
      * Open a stream, run [block] against it, and close when it returns.
      *
-     * With an [authorisation], [StreamAuthorisation.allows] is asked once before [block] starts,
+     * With an [authorization], [StreamAuthorization.allows] is asked once before [block] starts,
      * which is the cheapest place to refuse a connection, and again before each write once
-     * [StreamAuthorisation.every] has passed. A refusal runs
-     * [StreamAuthorisation.onRefused] on the still-open stream and then ends it: [block] stops
+     * [StreamAuthorization.every] has passed. A refusal runs
+     * [StreamAuthorization.onRefused] on the still-open stream and then ends it: [block] stops
      * where it was, and the response finishes rather than falling silent.
      *
      * A [block] that catches the refusal and carries on sends nothing more: every later write is
@@ -138,7 +138,7 @@ public class Streamlord(
      * that catches every exception swallows that ending as well, and runs on until it returns.
      *
      * A check the heartbeat starts as [block] ends is cancelled with it, when
-     * [StreamAuthorisation.allows] suspends as it should. One that blocks its thread or runs
+     * [StreamAuthorization.allows] suspends as it should. One that blocks its thread or runs
      * `NonCancellable` can refuse after [block] has returned, and the stream that ran to its end is
      * then reported refused, with its last words sent.
      *
@@ -147,9 +147,9 @@ public class Streamlord(
     @InternalStreamlordApi
     public suspend fun stream(
         sink: SseSink,
-        authorisation: StreamAuthorisation?,
+        authorization: StreamAuthorization?,
         block: suspend DatastarStream.() -> Unit,
-    ): Boolean = stream(sink, authorisation, heartbeat, block = block)
+    ): Boolean = stream(sink, authorization, heartbeat, block = block)
 
     /**
      * [stream] with a [heartbeat] for this stream alone, in place of the instance's: an interval,
@@ -157,8 +157,8 @@ public class Streamlord(
      *
      * The heartbeat runs in [heartbeatContext] added to the caller's. An adapter whose [block] may
      * block its thread, as a servlet's can, passes a dispatcher of its own, so the comment is not
-     * held back while the thread is. [StreamAuthorisation.allows] and
-     * [StreamAuthorisation.onRefused] can then run there, without the caller's thread-locals. The
+     * held back while the thread is. [StreamAuthorization.allows] and
+     * [StreamAuthorization.onRefused] can then run there, without the caller's thread-locals. The
      * context must not carry a [Job]: the heartbeat stays a child of the stream, which waits for it
      * before it returns.
      *
@@ -169,14 +169,14 @@ public class Streamlord(
     @InternalStreamlordApi
     public suspend fun stream(
         sink: SseSink,
-        authorisation: StreamAuthorisation?,
+        authorization: StreamAuthorization?,
         heartbeat: Duration?,
         heartbeatContext: CoroutineContext = EmptyCoroutineContext,
         block: suspend DatastarStream.() -> Unit,
     ): Boolean {
         requireHeartbeat(heartbeat)
         require(heartbeatContext[Job] == null) { "heartbeatContext must not carry a Job; the heartbeat belongs to the stream" }
-        val stream = SseDatastarStream(sink, codec, ::guard, authorisation)
+        val stream = SseDatastarStream(sink, codec, ::guard, authorization)
         return try {
             stream.authorise()
             val interval = heartbeat

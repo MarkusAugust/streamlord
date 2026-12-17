@@ -22,7 +22,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
-import no.sobernetics.streamlord.core.application.StreamAuthorisation
+import no.sobernetics.streamlord.core.application.StreamAuthorization
 import no.sobernetics.streamlord.core.port.driving.patchSignals
 import no.sobernetics.streamlord.wire.LOOPBACK
 import java.io.ByteArrayInputStream
@@ -198,7 +198,7 @@ class GzipTest {
             routing {
                 get("/feed") {
                     call.respondDatastar(
-                        authorisation = StreamAuthorisation(onRefused = { patchSignals("gone" to true) }) { false },
+                        authorization = StreamAuthorization(onRefused = { patchSignals("gone" to true) }) { false },
                     ) { patchSignals("n" to 1) }
                 }
             }

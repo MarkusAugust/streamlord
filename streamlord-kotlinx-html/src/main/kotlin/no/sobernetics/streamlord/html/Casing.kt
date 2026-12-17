@@ -10,7 +10,7 @@ import no.sobernetics.streamlord.core.domain.SignalNames
  * Raised for a name no signal or attribute key can carry: blank, or with whitespace, quotes or
  * a character that ends an attribute.
  */
-public class InvalidSignalNameException(
+public class InvalidKeyException(
     public val name: String,
     reason: String,
 ) : StreamlordException("Name \"$name\" $reason.")
@@ -48,19 +48,19 @@ public object Casing {
     /** Datastar's own reading of a key: `-x` becomes `X`. */
     public fun camel(name: String): String = ClientCasing.camel(name)
 
-    /** [name], if it can be a key or a signal name ([AttributeKeys.nameProblem]); else it throws [InvalidSignalNameException]. */
+    /** [name], if it can be a key or a signal name ([AttributeKeys.nameProblem]); else it throws [InvalidKeyException]. */
     public fun validate(name: String): String {
-        AttributeKeys.nameProblem(name)?.let { throw InvalidSignalNameException(name, it) }
+        AttributeKeys.nameProblem(name)?.let { throw InvalidKeyException(name, it) }
         return name
     }
 
     /**
      * [name], if it can declare a signal ([SignalNames.nameProblem]): what [validate] admits,
      * without a hyphen, and only ASCII letters, digits and `_`, in parts joined by `.`, none of them
-     * a property every object has, such as `constructor`. Else it throws [InvalidSignalNameException].
+     * a property every object has, such as `constructor`. Else it throws [InvalidKeyException].
      */
     public fun signalName(name: String): String {
-        SignalNames.nameProblem(name)?.let { throw InvalidSignalNameException(name, it) }
+        SignalNames.nameProblem(name)?.let { throw InvalidKeyException(name, it) }
         return name
     }
 
@@ -91,7 +91,7 @@ public object Casing {
     ): Pair<String, Case?> {
         validate(name)
         val choice =
-            ClientCasing.keyFor(name, case?.wire, default.wire) ?: throw InvalidSignalNameException(
+            ClientCasing.keyFor(name, case?.wire, default.wire) ?: throw InvalidKeyException(
                 name,
                 "mixes capitals with a hyphen before a lower-case letter; Datastar's client turns that hyphen " +
                     "into a capital as well, so it would read ${ClientCasing.readsAs(name)}. $advice",
@@ -110,7 +110,7 @@ public object Casing {
         key: String,
         modifiers: String,
     ): String {
-        AttributeKeys.runsIntoModifiers(key, modifiers)?.let { throw InvalidSignalNameException(name, it) }
+        AttributeKeys.runsIntoModifiers(key, modifiers)?.let { throw InvalidKeyException(name, it) }
         return key + modifiers
     }
 
@@ -126,7 +126,7 @@ public object Casing {
         written: String,
     ): String {
         val held = ClientCasing.readKey(written)
-        SignalNames.pathProblem(held)?.let { throw InvalidSignalNameException(name, "is read by Datastar's client as $held, which $it") }
+        SignalNames.pathProblem(held)?.let { throw InvalidKeyException(name, "is read by Datastar's client as $held, which $it") }
         return written
     }
 
@@ -138,11 +138,11 @@ public object Casing {
      */
     internal fun bindProp(prop: String): String {
         validate(prop)
-        if ('.' in prop) throw InvalidSignalNameException(prop, "contains ., where Datastar starts reading the next modifier value")
+        if ('.' in prop) throw InvalidKeyException(prop, "contains ., where Datastar starts reading the next modifier value")
         val wire = prop.replace(UPPER) { "-" + it.value.lowercase() }
         val read = ClientCasing.textCamel(wire.lowercase())
         if (read != prop) {
-            throw InvalidSignalNameException(prop, "is read back by Datastar's client from the __prop modifier as $read")
+            throw InvalidKeyException(prop, "is read back by Datastar's client from the __prop modifier as $read")
         }
         return wire
     }
@@ -150,9 +150,9 @@ public object Casing {
     /** [event] as a value of the `__event` modifier of `data-bind`, which Datastar listens to as the browser hands it over. */
     internal fun bindEvent(event: String): String {
         validate(event)
-        if ('.' in event) throw InvalidSignalNameException(event, "contains ., which splits it into two events in the __event modifier")
+        if ('.' in event) throw InvalidKeyException(event, "contains ., which splits it into two events in the __event modifier")
         if (UPPER.containsMatchIn(event)) {
-            throw InvalidSignalNameException(
+            throw InvalidKeyException(
                 event,
                 "has capitals, which the browser lowercases in the __event modifier, so Datastar would listen to ${event.lowercase()}",
             )
@@ -174,7 +174,7 @@ public object Casing {
         helper: String,
     ): String {
         validate(name)
-        AttributeKeys.capitalIn(name, helper)?.let { throw InvalidSignalNameException(name, it) }
+        AttributeKeys.capitalIn(name, helper)?.let { throw InvalidKeyException(name, it) }
         return name
     }
 
@@ -188,20 +188,20 @@ public object Casing {
      * the expression ([SignalNames.referenceAsSubtraction]).
      */
     public fun reference(name: String): String {
-        if (name.isBlank()) throw InvalidSignalNameException(name, "is blank")
-        if (name.any { it.isWhitespace() }) throw InvalidSignalNameException(name, "contains whitespace")
+        if (name.isBlank()) throw InvalidKeyException(name, "is blank")
+        if (name.any { it.isWhitespace() }) throw InvalidKeyException(name, "contains whitespace")
         val first = name.first()
         if (first != '[' && first != '_' && first !in 'A'..'Z' && first !in 'a'..'z' && first !in '0'..'9') {
-            throw InvalidSignalNameException(name, "starts with a character Datastar does not read after \$")
+            throw InvalidKeyException(name, "starts with a character Datastar does not read after \$")
         }
         SignalNames.referenceAsSubtraction(name)?.let { expression ->
-            throw InvalidSignalNameException(
+            throw InvalidKeyException(
                 name,
                 "has a hyphen that looks like a subtraction, which a signal name may not hold; write it in the expression: $expression",
             )
         }
         SignalNames.withoutReferenceHyphens(name)?.let { fixed ->
-            throw InvalidSignalNameException(
+            throw InvalidKeyException(
                 name,
                 "has a hyphen the client reads as part of a signal name or as a minus, which a signal name may not hold; write $fixed" +
                     (SignalNames.bracketed(name)?.let { ", or $it for a key with a hyphen in it" } ?: ""),

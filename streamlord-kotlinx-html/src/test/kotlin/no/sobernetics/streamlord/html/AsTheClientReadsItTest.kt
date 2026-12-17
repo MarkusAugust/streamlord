@@ -153,12 +153,12 @@ class AsTheClientReadsItTest {
     @Test
     fun `a signal name no reference reaches is refused`() {
         for (name in listOf("über", "a:b", ".a", "a.", "a`b", "a--b")) {
-            assertFailsWith<InvalidSignalNameException>(name) { elements { div { dataSignals(name, "1") } } }
-            assertFailsWith<InvalidSignalNameException>(name) { elements { div { dataBind(name) } } }
-            assertFailsWith<InvalidSignalNameException>(name) { elements { div { dataSignals(name to 1) } } }
+            assertFailsWith<InvalidKeyException>(name) { elements { div { dataSignals(name, "1") } } }
+            assertFailsWith<InvalidKeyException>(name) { elements { div { dataBind(name) } } }
+            assertFailsWith<InvalidKeyException>(name) { elements { div { dataSignals(name to 1) } } }
         }
-        assertFailsWith<InvalidSignalNameException> { signal("über") }
-        assertFailsWith<InvalidSignalNameException> { signal("\$count") }
+        assertFailsWith<InvalidKeyException> { signal("über") }
+        assertFailsWith<InvalidKeyException> { signal("\$count") }
         assertEquals("\$['foo-bar']", signal("['foo-bar']"))
         assertEquals("\$_private1", signal("_private1"))
     }
@@ -166,7 +166,7 @@ class AsTheClientReadsItTest {
     // A / ends the attribute name in the HTML tokenizer; it reached kotlinx.html as its own exception.
     @Test
     fun `a slash in a key is refused`() {
-        assertFailsWith<InvalidSignalNameException> { elements { div { dataClass("w-1/2", "true") } } }
+        assertFailsWith<InvalidKeyException> { elements { div { dataClass("w-1/2", "true") } } }
     }
 
     // A pair's key is the signal's name, so it holds no hyphen; the client merges the value as it
@@ -185,9 +185,9 @@ class AsTheClientReadsItTest {
             """<div data-signals="{&quot;a&quot;:{&quot;x-y&quot;:1,&quot;xY&quot;:2}}"></div>""",
             elements { div { dataSignals("a" to mapOf("x-y" to 1, "xY" to 2)) } },
         )
-        assertFailsWith<InvalidSignalNameException> { elements { div { dataSignals("foo-bar" to 1) } } }
-        assertFailsWith<InvalidSignalNameException> { elements { div { dataSignals("fooBar" to 1, "fooBar" to 2) } } }
-        assertFailsWith<InvalidSignalNameException> { elements { div { dataSignals("a" to mapOf("__proto__" to 1)) } } }
+        assertFailsWith<InvalidKeyException> { elements { div { dataSignals("foo-bar" to 1) } } }
+        assertFailsWith<InvalidKeyException> { elements { div { dataSignals("fooBar" to 1, "fooBar" to 2) } } }
+        assertFailsWith<InvalidKeyException> { elements { div { dataSignals("a" to mapOf("__proto__" to 1)) } } }
     }
 
     // The client merges the object as it is, so a codec's names reach the page as the handler reads them.
@@ -205,9 +205,9 @@ class AsTheClientReadsItTest {
         )
         assertFailsWith<IllegalArgumentException> { elements { div { dataSignals(JsonParser.parse("[1]")) } } }
         for (key in listOf("a.b", "", "toString", "constructor")) {
-            assertFailsWith<InvalidSignalNameException>(key) { elements { div { dataSignals(JsonParser.parse("""{"$key":1}""")) } } }
+            assertFailsWith<InvalidKeyException>(key) { elements { div { dataSignals(JsonParser.parse("""{"$key":1}""")) } } }
         }
-        assertFailsWith<InvalidSignalNameException> { elements { div { dataSignals(JsonParser.parse("""{"a":{"__proto__":1}}""")) } } }
+        assertFailsWith<InvalidKeyException> { elements { div { dataSignals(JsonParser.parse("""{"a":{"__proto__":1}}""")) } } }
     }
 
     // data-signals:a.b nests, and the pairs form now does too; a dotted key inside a map the client
@@ -223,8 +223,8 @@ class AsTheClientReadsItTest {
             """<div data-signals="{&quot;a&quot;:{&quot;b&quot;:1,&quot;c&quot;:2}}"></div>""",
             elements { div { dataSignals("a" to mapOf("b" to 1), "a.c" to 2) } },
         )
-        assertFailsWith<InvalidSignalNameException> { elements { div { dataSignals("a" to 1, "a.b" to 2) } } }
-        assertFailsWith<InvalidSignalNameException> { elements { div { dataSignals("a" to mapOf("b.c" to 1)) } } }
+        assertFailsWith<InvalidKeyException> { elements { div { dataSignals("a" to 1, "a.b" to 2) } } }
+        assertFailsWith<InvalidKeyException> { elements { div { dataSignals("a" to mapOf("b.c" to 1)) } } }
     }
 
     // Measured against the 1.0.5 store: __proto__ throws midway through a batch, and constructor
@@ -233,15 +233,15 @@ class AsTheClientReadsItTest {
     fun `a name the client cannot hold is refused`() {
         val names = listOf("constructor", "constructor.prototype.x", "a.constructor", "__proto__.x", "toString.name", "to-string.name")
         for (name in names) {
-            assertFailsWith<InvalidSignalNameException>(name) { elements { div { dataSignals(name, "1") } } }
-            assertFailsWith<InvalidSignalNameException>(name) { elements { div { dataSignals(name to 1) } } }
-            assertFailsWith<InvalidSignalNameException>(name) { elements { div { dataBind(name) } } }
-            assertFailsWith<InvalidSignalNameException>(name) { elements { div { dataRef(name) } } }
-            assertFailsWith<InvalidSignalNameException>(name) { elements { div { dataIndicator(name) } } }
-            assertFailsWith<InvalidSignalNameException>(name) { elements { div { dataComputed(name, "1") } } }
+            assertFailsWith<InvalidKeyException>(name) { elements { div { dataSignals(name, "1") } } }
+            assertFailsWith<InvalidKeyException>(name) { elements { div { dataSignals(name to 1) } } }
+            assertFailsWith<InvalidKeyException>(name) { elements { div { dataBind(name) } } }
+            assertFailsWith<InvalidKeyException>(name) { elements { div { dataRef(name) } } }
+            assertFailsWith<InvalidKeyException>(name) { elements { div { dataIndicator(name) } } }
+            assertFailsWith<InvalidKeyException>(name) { elements { div { dataComputed(name, "1") } } }
         }
         val prototypeUnder = "a" to mapOf("constructor" to mapOf("prototype" to 1))
-        assertFailsWith<InvalidSignalNameException> { elements { div { dataSignals(prototypeUnder) } } }
+        assertFailsWith<InvalidKeyException> { elements { div { dataSignals(prototypeUnder) } } }
         // A key inside a value is not camel-cased, so to-string is not toString.
         assertEquals(
             """<div data-signals="{&quot;a&quot;:{&quot;to-string&quot;:{&quot;name&quot;:1}}}"></div>""",
@@ -253,7 +253,7 @@ class AsTheClientReadsItTest {
             elements { div { dataSignals("team" to mapOf("constructor" to "Ferrari")) } },
         )
         assertEquals("""<div data-signals:constructors="1"></div>""", elements { div { dataSignals("constructors", "1") } })
-        val clash = assertFailsWith<InvalidSignalNameException> { elements { div { dataSignals("n" to 1, "a" to 1, "a.b" to 2) } } }
+        val clash = assertFailsWith<InvalidKeyException> { elements { div { dataSignals("n" to 1, "a" to 1, "a.b" to 2) } } }
         assertEquals("a", clash.name)
     }
 
@@ -267,7 +267,7 @@ class AsTheClientReadsItTest {
                 { d: DIV -> d.dataBind("constructor.prototype.bound") },
             )
         for ((i, write) in refused.withIndex()) {
-            assertFailsWith<InvalidSignalNameException>("case $i") { elements { div { write(this) } } }
+            assertFailsWith<InvalidKeyException>("case $i") { elements { div { write(this) } } }
         }
         // Without a modifier the client keeps the trailing `_`.
         assertEquals("""<div data-signals:constructor_="1"></div>""", elements { div { dataSignals("constructor_", "1") } })
@@ -276,7 +276,7 @@ class AsTheClientReadsItTest {
     // CSS custom properties are case-sensitive and the browser lowercases the key.
     @Test
     fun `a custom property with capitals cannot travel in a key`() {
-        assertFailsWith<InvalidSignalNameException> { elements { div { dataStyle("--brandColor", "'red'") } } }
+        assertFailsWith<InvalidKeyException> { elements { div { dataStyle("--brandColor", "'red'") } } }
         assertEquals("""<div data-style:--brand="'red'"></div>""", elements { div { dataStyle("--brand", "'red'") } })
     }
 
@@ -303,8 +303,8 @@ class AsTheClientReadsItTest {
     @Test
     fun `an event or class name mixing capitals with a hyphen before a lower-case letter is refused`() {
         for (name in listOf("fooBar-baz", "foo-barBaz", "Foo-bar", "--brandColor")) {
-            assertFailsWith<InvalidSignalNameException>(name) { elements { div { dataClass(name, "true") } } }
-            assertFailsWith<InvalidSignalNameException>(name) { elements { div { dataOn(name, "x()") } } }
+            assertFailsWith<InvalidKeyException>(name) { elements { div { dataClass(name, "true") } } }
+            assertFailsWith<InvalidKeyException>(name) { elements { div { dataOn(name, "x()") } } }
         }
         assertEquals(
             """<div data-class:foo--bar__case.camel="true" data-on:item-1__case.pascal="x()" data-class:foo-bar="true"></div>""",
@@ -317,7 +317,7 @@ class AsTheClientReadsItTest {
             },
         )
         // A signal name holds no hyphen at all.
-        assertFailsWith<InvalidSignalNameException> { elements { div { dataSignals("fooBar-baz", "1") } } }
+        assertFailsWith<InvalidKeyException> { elements { div { dataSignals("fooBar-baz", "1") } } }
     }
 
     // bind.ts listens to each __event value as the browser hands it over, lowercased, after
@@ -325,7 +325,7 @@ class AsTheClientReadsItTest {
     @Test
     fun `a bind event the client would not listen to is refused`() {
         for (event in listOf("myChange", "my.change", "a__b", "", "a b")) {
-            assertFailsWith<InvalidSignalNameException>(event) { elements { input { dataBind("v") { events = listOf(event) } } } }
+            assertFailsWith<InvalidKeyException>(event) { elements { input { dataBind("v") { events = listOf(event) } } } }
         }
         assertEquals(
             """<input data-bind__event.my-change.input="v">""",
@@ -337,7 +337,7 @@ class AsTheClientReadsItTest {
     @Test
     fun `a bind property comes back from the client as written or is refused`() {
         for (prop in listOf("x2y", "_private", "my_prop", "a.b")) {
-            assertFailsWith<InvalidSignalNameException>(prop) { elements { input { dataBind("v") { this.prop = prop } } } }
+            assertFailsWith<InvalidKeyException>(prop) { elements { input { dataBind("v") { this.prop = prop } } } }
         }
         assertEquals(
             """<input data-bind__prop.-u-r-l="v" data-bind__prop.inner-h-t-m-l="w" data-bind__prop.x2-y="z">""",
@@ -356,7 +356,7 @@ class AsTheClientReadsItTest {
     @Test
     fun `a key with a no-break space or a NUL is refused`() {
         for (name in listOf("a\u00a0b", "a\u0000b", "a\u2028b", "a\ufeffb", "a\u3000b")) {
-            assertFailsWith<InvalidSignalNameException>(name) { elements { div { dataClass(name, "true") } } }
+            assertFailsWith<InvalidKeyException>(name) { elements { div { dataClass(name, "true") } } }
         }
     }
 
@@ -442,7 +442,7 @@ class AsTheClientReadsItTest {
                 { dataComputed("B_", "1") },
             )
         for (attribute in refused) {
-            assertFailsWith<InvalidSignalNameException> { elements { div { attribute(this) } } }
+            assertFailsWith<InvalidKeyException> { elements { div { attribute(this) } } }
         }
         assertEquals(
             """<div data-class:b_="true" data-on:my-event_="x()" data-signals:b_="1"></div>""",
@@ -459,7 +459,7 @@ class AsTheClientReadsItTest {
     // `data-class="{'MuiButton-root': true}"` sets the class `MuiButton-root` (conformance/dsl/free.json).
     @Test
     fun `a class no key gives back points to the object form`() {
-        val e = assertFailsWith<InvalidSignalNameException> { elements { div { dataClass("MuiButton-root", "true") } } }
+        val e = assertFailsWith<InvalidKeyException> { elements { div { dataClass("MuiButton-root", "true") } } }
         assertEquals(
             "Name \"MuiButton-root\" mixes capitals with a hyphen before a lower-case letter; Datastar's client turns that " +
                 "hyphen into a capital as well, so it would read MuiButtonRoot. Write it in one case, or, for a class you " +
