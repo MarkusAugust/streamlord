@@ -72,6 +72,8 @@ All notable changes to Streamlord are recorded here. The format follows
   `request.readSignals()`, `isDatastarRequest` and `respondDatastar` as before; one that wires
   Streamlord into another framework opts in. 1.0 can promise them later without a break.
 
+### Changed
+
 - `patchElements { }`, `stream.patchElements { }` and `elementsResponse { }` of the kotlinx.html
   module make their event in the module and not in your code, which their inline bodies are
   copied into: a field core adds to an event no longer breaks code built against an older
