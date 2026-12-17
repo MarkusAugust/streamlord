@@ -42,14 +42,14 @@ class CspNonceFilterTest {
 
     @Test
     fun `a policy of your own is written instead, from the same nonce`() {
-        val (request, response) = filtered(CspNonceFilter(policy = { "script-src 'nonce-$it'" }))
+        val (request, response) = filtered(CspNonceFilter { policy = { "script-src 'nonce-$it'" } })
 
         assertEquals("script-src 'nonce-${request.cspNonce}'", response.getHeader(CspNonce.HEADER))
     }
 
     @Test
     fun `report-only writes the other header and leaves the enforcing one alone`() {
-        val (request, response) = filtered(CspNonceFilter(reportOnly = true))
+        val (request, response) = filtered(CspNonceFilter { reportOnly = true })
 
         assertNull(response.getHeader(CspNonce.HEADER))
         assertTrue(response.getHeader(CspNonce.REPORT_ONLY_HEADER)!!.contains("'nonce-${request.cspNonce}'"))
@@ -57,7 +57,7 @@ class CspNonceFilterTest {
 
     @Test
     fun `a null policy still puts the nonce on the request and writes no header`() {
-        val (request, response) = filtered(CspNonceFilter(policy = null))
+        val (request, response) = filtered(CspNonceFilter { policy = null })
 
         assertEquals(24, request.cspNonce.length)
         assertNull(response.getHeader(CspNonce.HEADER))
@@ -66,7 +66,7 @@ class CspNonceFilterTest {
 
     @Test
     fun `a generator that returns something unusable fails the request, not the browser`() {
-        assertFailsWith<IllegalArgumentException> { filtered(CspNonceFilter(nonce = { "" })) }
+        assertFailsWith<IllegalArgumentException> { filtered(CspNonceFilter { nonce = { "" } }) }
     }
 
     @Test
@@ -87,6 +87,16 @@ class CspNonceFilterTest {
             CspNonce.starterPolicy(nonce),
             exchange.response.headers.getFirst(CspNonce.HEADER),
         )
+    }
+
+    @Test
+    fun `the WebFlux half takes its options in the same block`() {
+        val exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/"))
+
+        val nonce = exchange.installCspNonce { reportOnly = true }
+
+        assertNull(exchange.response.headers.getFirst(CspNonce.HEADER))
+        assertEquals(CspNonce.starterPolicy(nonce), exchange.response.headers.getFirst(CspNonce.REPORT_ONLY_HEADER))
     }
 
     @Test

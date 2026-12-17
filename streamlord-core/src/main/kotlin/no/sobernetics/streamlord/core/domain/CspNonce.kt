@@ -104,3 +104,32 @@ public object CspNonce {
             else -> null
         }
 }
+
+/**
+ * How a CSP nonce is made and what policy it goes into, for the Ktor plugin and the Spring filter
+ * alike. A later option is a new field here, so it breaks no code that sets the others.
+ */
+public class CspNonceConfig {
+    /** Where a nonce comes from. Defaults to 16 random bytes from `SecureRandom`, base64 encoded. */
+    public var nonce: () -> String = CspNonce::generate
+
+    /**
+     * The policy this nonce goes into, built from it.
+     *
+     * Defaults to [CspNonce.starterPolicy], which is strict and small enough to break something
+     * on its first run. Replace it with your own, or set it to `null` to have the plugin or the filter
+     * generate the nonce and write no header at all, which is what you want when something else
+     * in the chain already writes the policy.
+     */
+    public var policy: ((String) -> String)? = CspNonce::starterPolicy
+
+    /**
+     * Report violations instead of enforcing the policy, by writing
+     * `Content-Security-Policy-Report-Only`.
+     *
+     * Worth a deploy or two on an existing application: the browser logs what the policy would
+     * have blocked and blocks nothing, so you find the inline script you forgot before your
+     * readers do.
+     */
+    public var reportOnly: Boolean = false
+}
