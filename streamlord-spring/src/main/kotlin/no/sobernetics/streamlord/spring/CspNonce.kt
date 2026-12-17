@@ -99,22 +99,18 @@ public val HttpServletRequest.cspNonce: String
  * Streamlord ships the three lines rather than the filter. The filter is yours; both ends of the
  * nonce are still written from one variable here.
  *
- * @param nonce Where a nonce comes from. Defaults to 16 random bytes from `SecureRandom`,
- *   base64 encoded.
- * @param policy The policy this nonce goes into, built from it. `null` writes no header.
- * @param reportOnly Write `Content-Security-Policy-Report-Only` instead, which blocks nothing.
+ * [configure] sets the options of [CspNonceConfig], as [CspNonceFilter] takes them:
+ * `exchange.installCspNonce { reportOnly = true }`.
+ *
  * @return the nonce, which is also on the exchange attributes for [cspNonce] to find.
  */
-public fun ServerWebExchange.installCspNonce(
-    nonce: () -> String = CspNonce::generate,
-    policy: ((String) -> String)? = CspNonce::starterPolicy,
-    reportOnly: Boolean = false,
-): String {
-    val value = CspNonce.checked(nonce())
+public fun ServerWebExchange.installCspNonce(configure: CspNonceConfig.() -> Unit = {}): String {
+    val config = CspNonceConfig().apply(configure)
+    val value = CspNonce.checked(config.nonce())
     attributes[CspNonceFilter.ATTRIBUTE] = value
-    policy?.let {
+    config.policy?.let {
         response.headers.set(
-            if (reportOnly) CspNonce.REPORT_ONLY_HEADER else CspNonce.HEADER,
+            if (config.reportOnly) CspNonce.REPORT_ONLY_HEADER else CspNonce.HEADER,
             it(value),
         )
     }

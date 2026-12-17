@@ -90,6 +90,16 @@ class CspNonceFilterTest {
     }
 
     @Test
+    fun `the WebFlux half takes its options in the same block`() {
+        val exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/"))
+
+        val nonce = exchange.installCspNonce { reportOnly = true }
+
+        assertNull(exchange.response.headers.getFirst(CspNonce.HEADER))
+        assertEquals(CspNonce.starterPolicy(nonce), exchange.response.headers.getFirst(CspNonce.REPORT_ONLY_HEADER))
+    }
+
+    @Test
     fun `reading the nonce off an untouched exchange says what to call`() {
         val exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/"))
 
