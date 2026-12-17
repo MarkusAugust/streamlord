@@ -10,7 +10,7 @@ import kotlinx.coroutines.runBlocking
 import no.sobernetics.streamlord.core.InternalStreamlordApi
 import no.sobernetics.streamlord.core.SignalsTooLargeException
 import no.sobernetics.streamlord.core.application.Signals
-import no.sobernetics.streamlord.core.application.StreamAuthorisation
+import no.sobernetics.streamlord.core.application.StreamAuthorization
 import no.sobernetics.streamlord.core.application.Streamlord
 import no.sobernetics.streamlord.core.domain.DatastarEvent
 import no.sobernetics.streamlord.core.port.driven.IncomingRequest
@@ -108,7 +108,7 @@ import kotlin.time.Duration
 public fun HttpServletResponse.datastarStream(
     streamlord: Streamlord = Streamlord.Default,
     request: HttpServletRequest? = null,
-    authorisation: StreamAuthorisation? = null,
+    authorization: StreamAuthorization? = null,
     timeout: Duration? = null,
     executor: AsyncTaskExecutor? = null,
     heartbeat: Duration? = streamlord.heartbeat,
@@ -146,7 +146,7 @@ public fun HttpServletResponse.datastarStream(
     return StreamingResponseBody { output ->
         val sink = StreamSink(output, this@datastarStream, gzip, untouched)
         try {
-            streamlord.streamBlocking(sink, authorisation, heartbeat, block)
+            streamlord.streamBlocking(sink, authorization, heartbeat, block)
             sink.finish()
         } finally {
             sink.release()
@@ -215,11 +215,11 @@ public fun HttpServletResponse.datastarStream(
     events: Flow<DatastarEvent>,
     streamlord: Streamlord = Streamlord.Default,
     request: HttpServletRequest? = null,
-    authorisation: StreamAuthorisation? = null,
+    authorization: StreamAuthorization? = null,
     timeout: Duration? = null,
     executor: AsyncTaskExecutor? = null,
     heartbeat: Duration? = streamlord.heartbeat,
-): StreamingResponseBody = datastarStream(streamlord, request, authorisation, timeout, executor, heartbeat) { sendAll(events) }
+): StreamingResponseBody = datastarStream(streamlord, request, authorization, timeout, executor, heartbeat) { sendAll(events) }
 
 private fun setAsyncTimeout(
     timeout: Duration,
@@ -399,11 +399,11 @@ internal class ServletSseSink(
  */
 private fun Streamlord.streamBlocking(
     sink: SseSink,
-    authorisation: StreamAuthorisation?,
+    authorization: StreamAuthorization?,
     heartbeat: Duration?,
     block: suspend DatastarStream.() -> Unit,
 ) {
-    runBlocking { stream(sink, authorisation, heartbeat, Dispatchers.IO, block) }
+    runBlocking { stream(sink, authorization, heartbeat, Dispatchers.IO, block) }
 }
 
 /** Gzip with a sync flush per flush, and a way to free its native memory without closing the response. */

@@ -115,6 +115,8 @@ public data class CallSiteSpec(
     val more: List<String> = emptyList(),
     /** Whether the function writes each expression in parentheses, as one value: `getExpr`, `peek`. */
     val oneValue: Boolean = false,
+    /** The action whose arguments the function takes as expressions: `get` of `getExpr`, `peek` of `peekFunction`. */
+    val action: String? = null,
 ) {
     val last: Boolean get() = arg == null
 }
@@ -467,6 +469,7 @@ public class Catalog private constructor(
                     onlyIfStringArgs = spec.boolean("onlyIfStringArgs") ?: false,
                     more = spec.array("more")?.strings() ?: emptyList(),
                     oneValue = spec.boolean("oneValue") ?: false,
+                    action = spec.string("action"),
                 )
         }
         return out

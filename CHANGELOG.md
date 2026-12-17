@@ -76,6 +76,12 @@ All notable changes to Streamlord are recorded here. The format follows
   core, `no.sobernetics.streamlord.core.domain`: write `CspNonceFilter { reportOnly = true }` where
   you wrote `CspNonceFilter(reportOnly = true)`. A later option is a new field, so it breaks no
   code that sets the others. Without options, both are called as before.
+- Three names say what they name: `StreamAuthorisation` is `StreamAuthorization`, and the
+  parameter that takes it `authorization`, as the HTTP header and both frameworks spell it;
+  `peekExpr` is `peekFunction`, since it takes a function where `peek` takes an expression, and
+  `Expr` elsewhere means JavaScript in place of a Kotlin value; and `InvalidSignalNameException` is
+  `InvalidKeyException`, since it is thrown for any key, `data-attr:aria-label`'s as well. The
+  message of a refused stream says "authorization" too, for a test that matches on it.
 
 ### Changed
 

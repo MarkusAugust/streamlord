@@ -56,7 +56,7 @@ import no.sobernetics.streamlord.html.js
 import no.sobernetics.streamlord.html.not
 import no.sobernetics.streamlord.html.patch
 import no.sobernetics.streamlord.html.peek
-import no.sobernetics.streamlord.html.peekExpr
+import no.sobernetics.streamlord.html.peekFunction
 import no.sobernetics.streamlord.html.post
 import no.sobernetics.streamlord.html.postExpr
 import no.sobernetics.streamlord.html.put
@@ -1431,7 +1431,7 @@ class DslAsTheClientReadsItTest {
                     )
                 }
             },
-            dslCase("peek of a function the page holds", "peekExpr", probe = mapOf("rounds" to 1), expect = {
+            dslCase("peek of a function the page holds", "peekFunction", probe = mapOf("rounds" to 1), expect = {
                 listens("button", "click")
                 store = """{"a":4}"""
                 heard("button", "click", 1)
@@ -1439,7 +1439,7 @@ class DslAsTheClientReadsItTest {
             }) {
                 button {
                     dataSignals("a", "4")
-                    dataOnClick("probe(${peekExpr("() => ${'$'}a")})")
+                    dataOnClick("probe(${peekFunction("() => ${'$'}a")})")
                 }
             },
             dslCase("peek of an object literal", "peek", probe = mapOf("rounds" to 1), expect = {

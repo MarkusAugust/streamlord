@@ -72,7 +72,7 @@ class ClientOracleTest {
             if (SignalNames.pathProblem(held) == null) {
                 assertEquals(written, Casing.heldKey(held, written), raw)
             } else {
-                val e = assertFailsWith<InvalidSignalNameException>(raw) { Casing.heldKey(held, written) }
+                val e = assertFailsWith<InvalidKeyException>(raw) { Casing.heldKey(held, written) }
                 assertContains(e.message!!, "is read by Datastar's client as $held")
             }
         }

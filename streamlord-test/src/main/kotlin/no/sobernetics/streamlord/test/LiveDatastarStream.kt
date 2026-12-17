@@ -365,7 +365,7 @@ public class LiveDatastarStream private constructor(
          *
          * The headers the server answered with are in [responseHeaders].
          *
-         * @param headers Added to the request, for a session cookie or an authorisation header.
+         * @param headers Added to the request, for a session cookie or an authorization header.
          * @param signals The signals the page sends, one JSON object as text. `{}` unless given, which
          *   is what a page with no signals sends: the client always sends the parameter, so a handler
          *   that reads signals sees an object, never none.

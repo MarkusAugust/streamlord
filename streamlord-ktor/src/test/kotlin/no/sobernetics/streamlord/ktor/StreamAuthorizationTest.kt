@@ -7,7 +7,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
-import no.sobernetics.streamlord.core.application.StreamAuthorisation
+import no.sobernetics.streamlord.core.application.StreamAuthorization
 import no.sobernetics.streamlord.core.port.driving.patchSignals
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,14 +16,14 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.nanoseconds
 
-class StreamAuthorisationTest {
+class StreamAuthorizationTest {
     @Test
     fun `a refused stream ends the response rather than failing it`() =
         testApplication {
             routing {
                 get("/feed") {
                     call.respondDatastar(
-                        authorisation = StreamAuthorisation(every = 1.hours) { false },
+                        authorization = StreamAuthorization(every = 1.hours) { false },
                     ) {
                         patchSignals("count" to 1)
                     }
@@ -43,8 +43,8 @@ class StreamAuthorisationTest {
             routing {
                 get("/feed") {
                     call.respondDatastar(
-                        authorisation =
-                            StreamAuthorisation(
+                        authorization =
+                            StreamAuthorization(
                                 every = 1.hours,
                                 onRefused = { patchElements("""<p id="why">Your session expired</p>""") },
                             ) { false },
@@ -61,12 +61,12 @@ class StreamAuthorisationTest {
         }
 
     @Test
-    fun `a stream that stays authorised is untouched`() =
+    fun `a stream that stays authorized is untouched`() =
         testApplication {
             routing {
                 get("/feed") {
                     call.respondDatastar(
-                        authorisation = StreamAuthorisation(every = 1.nanoseconds) { true },
+                        authorization = StreamAuthorization(every = 1.nanoseconds) { true },
                     ) {
                         patchSignals("count" to 1)
                         patchSignals("count" to 2)
@@ -89,7 +89,7 @@ class StreamAuthorisationTest {
                 get("/feed") {
                     val token = call.request.headers["Authorization"]
                     call.respondDatastar(
-                        authorisation = StreamAuthorisation(every = 1.hours) { token == "Bearer ash" },
+                        authorization = StreamAuthorization(every = 1.hours) { token == "Bearer ash" },
                     ) {
                         patchSignals("count" to 1)
                     }

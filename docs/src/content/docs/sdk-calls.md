@@ -496,14 +496,14 @@ class GateFluxController(private val streamlord: Streamlord) {
 ```kotlin sample=none
 // Ktor
 suspend fun ApplicationCall.respondDatastar(
-    authorisation: StreamAuthorisation? = null,
+    authorization: StreamAuthorization? = null,
     heartbeat: Duration? = streamlord.heartbeat,
     block: suspend DatastarStream.() -> Unit,
 )
 // Spring WebMVC, returns StreamingResponseBody
 fun HttpServletResponse.datastarStream(
     streamlord: Streamlord = Streamlord.Default,
-    /* more: request, authorisation, timeout, executor, heartbeat */
+    /* more: request, authorization, timeout, executor, heartbeat */
     block: suspend DatastarStream.() -> Unit,
 )
 // Spring WebFlux

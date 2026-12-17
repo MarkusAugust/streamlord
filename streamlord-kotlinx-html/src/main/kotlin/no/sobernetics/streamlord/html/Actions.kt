@@ -307,7 +307,7 @@ private fun SignalFilter.withInclude(): SignalFilter {
 }
 
 /** `@peek((expression))`: [peek] handed a function the page holds or writes, e.g. `"() => ${'$'}a"` or a signal. */
-public fun peekExpr(expression: String): String = "@peek(${expression(expression)})"
+public fun peekFunction(expression: String): String = "@peek(${expression(expression)})"
 
 /**
  * `@peek(() => (expression))`: read signals without subscribing. In parentheses, the expression is

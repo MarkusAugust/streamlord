@@ -3,7 +3,7 @@ package no.sobernetics.streamlord.analysis
 import kotlinx.html.HTMLTag
 import kotlinx.html.div
 import kotlinx.html.stream.createHTML
-import no.sobernetics.streamlord.html.InvalidSignalNameException
+import no.sobernetics.streamlord.html.InvalidKeyException
 import no.sobernetics.streamlord.html.dataSignals
 import no.sobernetics.streamlord.html.not
 import no.sobernetics.streamlord.html.signal
@@ -73,7 +73,7 @@ class DataSignalsSecondArgumentTest {
         try {
             createHTML().div { call() }
             "ifMissing"
-        } catch (_: InvalidSignalNameException) {
+        } catch (_: InvalidKeyException) {
             "expression"
         }
 

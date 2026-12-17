@@ -13,7 +13,7 @@ public final class no/sobernetics/streamlord/html/ActionsKt {
 	public static final fun patchExpr (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/lang/String;
 	public static synthetic fun patchExpr$default (Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/lang/String;
 	public static final fun peek (Ljava/lang/String;)Ljava/lang/String;
-	public static final fun peekExpr (Ljava/lang/String;)Ljava/lang/String;
+	public static final fun peekFunction (Ljava/lang/String;)Ljava/lang/String;
 	public static final fun post (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/lang/String;
 	public static synthetic fun post$default (Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/lang/String;
 	public static final fun postExpr (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/lang/String;
@@ -265,7 +265,7 @@ public final class no/sobernetics/streamlord/html/IntervalModifiers {
 	public final fun setViewTransition (Z)V
 }
 
-public final class no/sobernetics/streamlord/html/InvalidSignalNameException : no/sobernetics/streamlord/core/StreamlordException {
+public final class no/sobernetics/streamlord/html/InvalidKeyException : no/sobernetics/streamlord/core/StreamlordException {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun getName ()Ljava/lang/String;
 }

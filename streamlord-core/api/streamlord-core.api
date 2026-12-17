@@ -35,8 +35,8 @@ public class no/sobernetics/streamlord/core/StreamlordException : java/lang/Runt
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
-public final class no/sobernetics/streamlord/core/application/StreamAuthorisation {
-	public static final field Companion Lno/sobernetics/streamlord/core/application/StreamAuthorisation$Companion;
+public final class no/sobernetics/streamlord/core/application/StreamAuthorization {
+	public static final field Companion Lno/sobernetics/streamlord/core/application/StreamAuthorization$Companion;
 	public synthetic fun <init> (JLkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (JLkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getAllows ()Lkotlin/jvm/functions/Function1;
@@ -44,7 +44,7 @@ public final class no/sobernetics/streamlord/core/application/StreamAuthorisatio
 	public final fun getOnRefused ()Lkotlin/jvm/functions/Function2;
 }
 
-public final class no/sobernetics/streamlord/core/application/StreamAuthorisation$Companion {
+public final class no/sobernetics/streamlord/core/application/StreamAuthorization$Companion {
 	public final fun getDEFAULT_INTERVAL-UwyO8pc ()J
 	public final fun getLAST_WORDS_LIMIT-UwyO8pc ()J
 }

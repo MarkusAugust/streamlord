@@ -6,7 +6,7 @@ import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
-import no.sobernetics.streamlord.core.application.StreamAuthorisation
+import no.sobernetics.streamlord.core.application.StreamAuthorization
 import no.sobernetics.streamlord.core.application.Streamlord
 import java.util.zip.Inflater
 import kotlin.random.Random
@@ -24,12 +24,12 @@ class GzipStallTest {
     fun `a refused gzip stream to a reader that stopped ends within the last words limit`() =
         runTest {
             val channel = ByteChannel()
-            val refuse = StreamAuthorisation(onRefused = { patchSignals("noise" to noise) }) { false }
+            val refuse = StreamAuthorization(onRefused = { patchSignals("noise" to noise) }) { false }
 
             Streamlord(compress = true).streamGzipped(channel, refuse, null) { patchSignals("n" to 1) }
 
             // The last words and the trailer each get the limit, and no more.
-            val limit = StreamAuthorisation.LAST_WORDS_LIMIT
+            val limit = StreamAuthorization.LAST_WORDS_LIMIT
             assertTrue(currentTime <= (limit * 2).inWholeMilliseconds, "took ${currentTime}ms")
             assertTrue(currentTime >= limit.inWholeMilliseconds, "took ${currentTime}ms: the write never waited")
 

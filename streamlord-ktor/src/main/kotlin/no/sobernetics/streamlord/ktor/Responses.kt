@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
-import no.sobernetics.streamlord.core.application.StreamAuthorisation
+import no.sobernetics.streamlord.core.application.StreamAuthorization
 import no.sobernetics.streamlord.core.application.Streamlord
 import no.sobernetics.streamlord.core.domain.DatastarEvent
 import no.sobernetics.streamlord.core.domain.DatastarResponse
@@ -89,16 +89,16 @@ import kotlin.time.Duration.Companion.seconds
  */
 @JvmName("respondDatastar")
 public suspend fun ApplicationCall.respondDatastar(
-    authorisation: StreamAuthorisation? = null,
+    authorization: StreamAuthorization? = null,
     heartbeat: Duration? = streamlord.heartbeat,
     block: suspend DatastarStream.() -> Unit,
 ) {
-    respondStream(HttpStatusCode.OK, authorisation, heartbeat, block)
+    respondStream(HttpStatusCode.OK, authorization, heartbeat, block)
 }
 
 private suspend fun ApplicationCall.respondStream(
     status: HttpStatusCode,
-    authorisation: StreamAuthorisation?,
+    authorization: StreamAuthorization?,
     heartbeat: Duration?,
     block: suspend DatastarStream.() -> Unit,
 ) {
@@ -151,9 +151,9 @@ private suspend fun ApplicationCall.respondStream(
                 val started = if (servlet) servletJobs(this@respondStream) else null
                 try {
                     if (gzip) {
-                        streamlord.streamGzipped(channel, authorisation, heartbeat, block)
+                        streamlord.streamGzipped(channel, authorization, heartbeat, block)
                     } else {
-                        streamlord.stream(ChannelSseSink(channel), authorisation, heartbeat, block = block)
+                        streamlord.stream(ChannelSseSink(channel), authorization, heartbeat, block = block)
                     }
                 } catch (e: Throwable) {
                     if (servlet) {
@@ -244,10 +244,10 @@ private suspend fun ApplicationCall.endServletBody(
 @JvmName("respondDatastar")
 public suspend fun ApplicationCall.respondDatastar(
     events: Flow<DatastarEvent>,
-    authorisation: StreamAuthorisation? = null,
+    authorization: StreamAuthorization? = null,
     heartbeat: Duration? = streamlord.heartbeat,
 ) {
-    respondStream(HttpStatusCode.OK, authorisation, heartbeat) { sendAll(events) }
+    respondStream(HttpStatusCode.OK, authorization, heartbeat) { sendAll(events) }
 }
 
 /**
@@ -321,18 +321,18 @@ private val LAST_FRAMES_LIMIT = 1.seconds
 /** The gzipped stream: [Streamlord.stream] over a [GzipChannelSseSink], ended as a whole member. */
 internal suspend fun Streamlord.streamGzipped(
     channel: ByteWriteChannel,
-    authorisation: StreamAuthorisation?,
+    authorization: StreamAuthorization?,
     heartbeat: Duration?,
     block: suspend DatastarStream.() -> Unit,
 ) {
     val sink = GzipChannelSseSink(channel)
     try {
-        if (stream(sink, authorisation, heartbeat, block = block)) {
+        if (stream(sink, authorization, heartbeat, block = block)) {
             sink.finish()
         } else {
             // Refused: a reader that stalled the last words would stall the trailer too, so it
             // gets the same limit, and no trailer past it.
-            withTimeoutOrNull(StreamAuthorisation.LAST_WORDS_LIMIT) { sink.finish() }
+            withTimeoutOrNull(StreamAuthorization.LAST_WORDS_LIMIT) { sink.finish() }
         }
     } finally {
         sink.release()

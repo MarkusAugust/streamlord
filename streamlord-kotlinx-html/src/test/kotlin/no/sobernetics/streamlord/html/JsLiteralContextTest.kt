@@ -68,6 +68,6 @@ class JsLiteralContextTest {
 
     @Test
     fun `__proto__ is refused as a signal`() {
-        assertFailsWith<InvalidSignalNameException> { createHTML().div { dataSignals("__proto__" to 1) } }
+        assertFailsWith<InvalidKeyException> { createHTML().div { dataSignals("__proto__" to 1) } }
     }
 }

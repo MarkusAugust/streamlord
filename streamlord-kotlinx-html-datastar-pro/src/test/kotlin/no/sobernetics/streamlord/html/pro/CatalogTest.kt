@@ -13,7 +13,7 @@ import no.sobernetics.streamlord.html.DatastarAttributes
 import no.sobernetics.streamlord.html.FetchEventType
 import no.sobernetics.streamlord.html.FetchOptions
 import no.sobernetics.streamlord.html.IntersectModifiers
-import no.sobernetics.streamlord.html.InvalidSignalNameException
+import no.sobernetics.streamlord.html.InvalidKeyException
 import no.sobernetics.streamlord.html.OnModifiers
 import no.sobernetics.streamlord.html.dataAttr
 import no.sobernetics.streamlord.html.dataStyle
@@ -251,13 +251,23 @@ class CatalogTest {
             listOf("no.sobernetics.streamlord.html.ActionsKt", "no.sobernetics.streamlord.html.pro.ProActionsKt")
                 .flatMap { Class.forName(it).methods.toList() }
                 .filter {
-                    it.name.endsWith("Expr") &&
+                    // peekFunction takes a function where peek takes an expression, and is named for it.
+                    (it.name.endsWith("Expr") || it.name == "peekFunction") &&
                         java.lang.reflect.Modifier
                             .isStatic(it.modifiers)
                 }
         assertTrue(helpers.size >= 9, "found ${helpers.map { it.name }}")
         for (fn in helpers) {
             val spec = assertNotNull(expression.obj(fn.name), "${fn.name} is no expression call site")
+            val action = spec.string("action")
+            if (action !=
+                null
+            ) {
+                assertNotNull(
+                    catalog.array("actions")!!.objects().firstOrNull { it.string("name") == action },
+                    "${fn.name}: no action $action",
+                )
+            }
             val strings = fn.parameters.count { it.type == String::class.java }
             assertEquals(strings, 1 + (spec.array("more")?.size ?: 0), "${fn.name}: how many of its parameters are expressions")
         }
@@ -291,7 +301,7 @@ class CatalogTest {
             val refuses = attribute.boolean("keyIsAttributeName") ?: false
             for (fn in attribute.array("kotlin")!!.strings()) {
                 val thrown = runCatching { write.getValue(fn)("viewBox") }.exceptionOrNull()
-                assertEquals(refuses, thrown is InvalidSignalNameException, "$fn(\"viewBox\") threw $thrown")
+                assertEquals(refuses, thrown is InvalidKeyException, "$fn(\"viewBox\") threw $thrown")
             }
         }
     }

@@ -126,9 +126,9 @@ public fun HTMLTag.dataSignals(
 ) {
     require(signals is JsonObject) { "data-signals takes a JSON object, not ${signals.toJson()}" }
     for ((key, value) in signals) {
-        if (key.isEmpty()) throw InvalidSignalNameException(key, "is blank")
+        if (key.isEmpty()) throw InvalidKeyException(key, "is blank")
         (SignalNames.keyProblem(key, value is Map<*, *>) ?: SignalNames.pathProblem(key))?.let {
-            throw InvalidSignalNameException(key, "is a key the client cannot hold: $it")
+            throw InvalidKeyException(key, "is a key the client cannot hold: $it")
         }
         checkKeys(value, key)
     }
@@ -172,7 +172,7 @@ public fun HTMLTag.dataSignals(
     ifMissing: Boolean = false,
 ) {
     val named = signals.map { (name, value) -> Casing.signalName(name) to checkKeys(value, name) }
-    val nested = SignalNames.nest(named) { name, reason -> throw InvalidSignalNameException(name, reason) }
+    val nested = SignalNames.nest(named) { name, reason -> throw InvalidKeyException(name, reason) }
     write("signals${signalMods(null, ifMissing)}", JsonWriter.writeExpression(nested))
 }
 
@@ -185,7 +185,7 @@ private fun checkKeys(
         is Map<*, *> -> {
             for ((k, v) in value) {
                 val problem = SignalNames.keyProblem(k.toString(), v is Map<*, *>)
-                if (problem != null) throw InvalidSignalNameException("$path.$k", "is a key the client cannot hold: $problem")
+                if (problem != null) throw InvalidKeyException("$path.$k", "is a key the client cannot hold: $problem")
                 checkKeys(v, "$path.$k")
             }
         }
@@ -397,7 +397,7 @@ public fun HTMLTag.dataStyle(
     expression: String,
 ) {
     if (property.startsWith("--") && property.any { it.isUpperCase() }) {
-        throw InvalidSignalNameException(
+        throw InvalidKeyException(
             property,
             "is a custom property with capitals, which Datastar cannot set in either form; name it in lowercase",
         )

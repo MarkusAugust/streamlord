@@ -7,8 +7,8 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Asking again, while a stream is still running.
  *
- * An ordinary request is authorised once and is over in milliseconds, so nothing can change
- * underneath it. A stream is authorised once and then lives for minutes or hours, pushing patches
+ * An ordinary request is authorized once and is over in milliseconds, so nothing can change
+ * underneath it. A stream is authorized once and then lives for minutes or hours, pushing patches
  * the whole time, while the reader logs out, an administrator revokes access, a subscription
  * lapses or a role changes. Nobody asks again, so the stream carries on.
  *
@@ -17,7 +17,7 @@ import kotlin.time.Duration.Companion.seconds
  *
  * ```kotlin
  * call.respondDatastar(
- *     authorisation = StreamAuthorisation(every = 10.seconds) { session.isValid() },
+ *     authorization = StreamAuthorization(every = 10.seconds) { session.isValid() },
  * ) {
  *     ticks.collect { patchSignals("tick" to it) }
  * }
@@ -47,7 +47,7 @@ import kotlin.time.Duration.Companion.seconds
  *   from a thread of `Dispatchers.IO`, so it cannot rely on the request's thread-locals; read
  *   what it needs before the stream opens. The same holds for [onRefused].
  */
-public class StreamAuthorisation(
+public class StreamAuthorization(
     public val every: Duration = DEFAULT_INTERVAL,
     public val onRefused: suspend DatastarStream.() -> Unit = {},
     public val allows: suspend () -> Boolean,

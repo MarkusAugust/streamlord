@@ -84,7 +84,7 @@ button {
 ```
 
 **If you get it wrong:** a name with a hyphen, `signal("first-name")`, throws
-`InvalidSignalNameException`; write `signal("['first-name']")`. **More:** [Read and write
+`InvalidKeyException`; write `signal("['first-name']")`. **More:** [Read and write
 signals](/signals/#names).
 
 ### Modifiers
