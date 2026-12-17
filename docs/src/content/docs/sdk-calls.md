@@ -263,7 +263,7 @@ suspend fun comment(text: String = "keep-alive")
 ```
 
 **Use it when** you want to write a comment line yourself. A quiet stream gets a keep-alive comment
-by itself: [Heartbeats](/operations/#heartbeats). WebFlux sends none.
+by itself: [Heartbeats](/operations/#heartbeats).
 
 ```kotlin sample=stream
 comment("Merigall still watches")

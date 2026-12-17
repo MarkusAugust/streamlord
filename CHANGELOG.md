@@ -79,6 +79,12 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Changed
 
+- A flow on WebFlux gets the instance's heartbeat, as a stream on Ktor and WebMVC does:
+  `asDatastarResponse` and `asServerSentEvents` send a `keep-alive` comment when the flow has been
+  quiet that long, the first within five seconds while it has sent nothing, and none once it has
+  ended. Drop a keep-alive flow you merged in yourself; `Streamlord(heartbeat = null)` turns it
+  off.
+
 - The inline functions you call, `patchElements { }`, `stream.patchElements { }` and
   `elementsResponse { }` of the kotlinx.html module and the typed `readSignals<T>()` of Ktor and
   Spring, have their bodies copied into your code, and so did the constructors and the opt-in
