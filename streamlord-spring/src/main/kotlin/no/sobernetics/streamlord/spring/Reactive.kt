@@ -1,8 +1,13 @@
 package no.sobernetics.streamlord.spring
 
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.future.await
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import no.sobernetics.streamlord.core.InternalStreamlordApi
 import no.sobernetics.streamlord.core.SignalsTooLargeException
 import no.sobernetics.streamlord.core.application.Signals
@@ -22,6 +27,7 @@ import org.springframework.web.server.ServerWebExchange
 import java.nio.charset.StandardCharsets
 import kotlin.reflect.KType
 import kotlin.reflect.typeOf
+import kotlin.time.Duration.Companion.seconds
 import java.time.Duration as JavaDuration
 
 /*
@@ -57,19 +63,43 @@ public fun DatastarEvent.toServerSentEvent(streamlord: Streamlord = Streamlord.D
  * ```
  *
  * @param streamlord The configured instance; with `guardElements` on, every element patch
- *   passes [no.sobernetics.streamlord.core.domain.ElementsGuard] before it is encoded.
- *   Its `heartbeat` and `compress` do not apply: the flow is mapped, never opened as a
- *   Streamlord stream.
+ *   passes [no.sobernetics.streamlord.core.domain.ElementsGuard] before it is encoded. Its
+ *   `heartbeat` applies as on the other adapters: a `keep-alive` comment whenever the flow has
+ *   been quiet that long, the first within five seconds, and none once the flow has ended. Its
+ *   `compress` does not: WebFlux writes the body.
  */
-public fun Flow<DatastarEvent>.asServerSentEvents(streamlord: Streamlord = Streamlord.Default): Flow<ServerSentEvent<String>> =
-    map { it.toServerSentEvent(streamlord) }
+public fun Flow<DatastarEvent>.asServerSentEvents(streamlord: Streamlord = Streamlord.Default): Flow<ServerSentEvent<String>> {
+    val events = map { it.toServerSentEvent(streamlord) }
+    val interval = streamlord.heartbeat ?: return events
+    return channelFlow {
+        val sent = Channel<Unit>(Channel.CONFLATED)
+        val pulse =
+            launch {
+                // As the core's stream: some servers, Netty among them, send no headers before a first byte.
+                var wait = minOf(interval, FIRST_PULSE)
+                while (true) {
+                    if (withTimeoutOrNull(wait) { sent.receive() } == null) send(KEEP_ALIVE)
+                    wait = interval
+                }
+            }
+        events.collect {
+            send(it)
+            sent.trySend(Unit)
+        }
+        pulse.cancel()
+    }.buffer(Channel.RENDEZVOUS) // As the map it replaces: the flow waits for the client, and an event is sent before the next.
+}
+
+private val FIRST_PULSE = 5.seconds
+
+private val KEEP_ALIVE: ServerSentEvent<String> = ServerSentEvent.builder<String>().comment("keep-alive").build()
 
 /**
  * The whole WebFlux response for a flow of Datastar events: the stream, and the headers a
  * stream needs to get through a proxy. When the client leaves, WebFlux cancels the flow, so a
  * `finally` or `onCompletion` in it runs.
  *
- * A WebMVC controller can return it too, but there it gets no timeout, heartbeat or gzip, and
+ * A WebMVC controller can return it too, but there it gets no timeout or gzip, and
  * after its first suspension the flow runs on a shared coroutine thread: move blocking work off
  * with `flowOn(Dispatchers.IO)`, or use `datastarStream`.
  *

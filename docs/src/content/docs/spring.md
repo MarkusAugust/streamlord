@@ -152,25 +152,8 @@ class FluxSearchController(private val streamlord: Streamlord) {
 }
 ```
 
-A flow on WebFlux sends no heartbeat. Behind a proxy that closes quiet connections, merge a
-keep-alive into the flow:
-
-```kotlin sample=spring
-@GetMapping("/feed")
-fun feed(): ResponseEntity<Flow<ServerSentEvent<String>>> {
-    val keepAlive =
-        flow {
-            while (true) {
-                delay(15.seconds)
-                emit(ServerSentEvent.builder<String>().comment("keep-alive").build())
-            }
-        }
-    val response = ticks.map { n -> PatchElements("""<span id="counter">$n</span>""") }.asDatastarResponse()
-    return ResponseEntity.ok().headers(response.headers).body(merge(response.body!!, keepAlive))
-}
-```
-
-The keep-alive never ends, so use this only for a flow that never ends either.
+A quiet flow gets the bean's [heartbeat](/operations/#heartbeats), a comment a proxy sees as traffic,
+as a stream on WebMVC does; the comments stop when the flow ends.
 
 ## Errors
 

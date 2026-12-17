@@ -99,7 +99,8 @@ fun streamlord(mapper: tools.jackson.databind.ObjectMapper): Streamlord =
     Streamlord(codec = JacksonSignalsCodec(mapper), heartbeat = 15.seconds)
 ```
 
-On WebFlux, add the keep-alive yourself, as [Spring](/spring/#webflux) shows.
+On WebFlux the same bean keeps a flow returned with `asDatastarResponse` from going quiet, and the
+comments stop when the flow ends.
 
 ## Check the proxy
 

@@ -79,11 +79,10 @@ public typealias Signals = JsonObject
  *   before it gives up on the response. [DEFAULT_HEARTBEAT] unless given; `null` turns it off,
  *   as a test under `runTest` needs when its stream waits on a real thread: virtual time then
  *   runs ahead, and the comments come without pause.
- *   Applies to the streams Streamlord opens itself: `respondDatastar` on Ktor and
- *   `datastarStream` on Spring WebMVC. A `Flow` handed to WebFlux through `asServerSentEvents`
- *   or `asDatastarResponse` never passes through one, so it gets no heartbeat. One stream can
- *   take its own, or none, through the `heartbeat` parameter of `respondDatastar` and
- *   `datastarStream`.
+ *   Applies to the streams Streamlord opens itself, `respondDatastar` on Ktor and
+ *   `datastarStream` on Spring WebMVC, and to a `Flow` handed to Spring through
+ *   `asServerSentEvents` or `asDatastarResponse`, until the flow ends. One stream can take its
+ *   own, or none, through the `heartbeat` parameter of `respondDatastar` and `datastarStream`.
  * @property compress Gzip the streams Streamlord opens itself, when the request's
  *   `Accept-Encoding` takes gzip: `respondDatastar` on Ktor and `datastarStream` on Spring WebMVC
  *   with the request passed. Each event is flushed through the compressor whole, so nothing waits

@@ -2,56 +2,106 @@ package no.sobernetics.streamlord.spring
 
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import no.sobernetics.streamlord.core.application.Streamlord
 import no.sobernetics.streamlord.core.domain.DatastarEvent
 import no.sobernetics.streamlord.core.domain.PatchSignals
-import org.springframework.http.MediaType
-import org.springframework.http.ResponseEntity
-import org.springframework.http.codec.ServerSentEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
-/** What the WebFlux page says of heartbeats, held to it: the bean's writes none, and the page's ticker does. */
+/** A flow on WebFlux keeps a proxy from closing it as the other adapters do: a comment whenever it has been quiet. */
 class WebFluxHeartbeatTest {
-    private fun quiet(gap: Duration = 300.milliseconds) =
+    private fun quiet(gap: Duration) =
         flow<DatastarEvent> {
             emit(PatchSignals("""{"n":1}"""))
             delay(gap)
             emit(PatchSignals("""{"n":2}"""))
         }
 
+    /** Each event by its name, each comment as `: text`. */
+    private suspend fun sent(
+        gap: Duration,
+        streamlord: Streamlord,
+    ) = quiet(gap)
+        .asDatastarResponse(streamlord)
+        .body!!
+        .toList()
+        .map { it.event() ?: ": ${it.comment()}" }
+
     @Test
-    fun `the bean's heartbeat writes nothing into a quiet flow`() =
-        runBlocking {
-            val sent = quiet().asDatastarResponse(Streamlord(heartbeat = 50.milliseconds)).body!!.toList()
-            assertEquals(listOf("datastar-patch-signals", "datastar-patch-signals"), sent.map { it.event() })
-            assertEquals(listOf(null, null), sent.map { it.comment() })
+    fun `a quiet flow carries the bean's heartbeat, and the flow's end ends it`() =
+        runTest {
+            assertEquals(
+                listOf("datastar-patch-signals", ": keep-alive", ": keep-alive", "datastar-patch-signals"),
+                sent(gap = 75.seconds, streamlord = Streamlord(heartbeat = 30.seconds)),
+            )
+        }
+
+    // As the core's stream: some servers, Netty among them, send no headers before a first byte.
+    @Test
+    fun `a flow that has sent nothing yet gets its first comment within five seconds`() =
+        runTest {
+            val late =
+                flow<DatastarEvent> {
+                    delay(8.seconds)
+                    emit(PatchSignals("""{"n":1}"""))
+                }
+            val sent = late.asDatastarResponse(Streamlord(heartbeat = 30.seconds)).body!!.toList()
+            assertEquals(listOf(": keep-alive", "datastar-patch-signals"), sent.map { it.event() ?: ": ${it.comment()}" })
         }
 
     @Test
-    fun `a ticker merged into the flow keeps it from being silent`() =
-        runBlocking {
-            val keepAlive =
-                flow {
+    fun `a flow that is never quiet that long carries none`() =
+        runTest {
+            assertEquals(
+                listOf("datastar-patch-signals", "datastar-patch-signals"),
+                sent(gap = 25.seconds, streamlord = Streamlord(heartbeat = 30.seconds)),
+            )
+        }
+
+    @Test
+    fun `a bean without a heartbeat writes none`() =
+        runTest {
+            assertEquals(
+                listOf("datastar-patch-signals", "datastar-patch-signals"),
+                sent(gap = 95.seconds, streamlord = Streamlord(heartbeat = null)),
+            )
+        }
+
+    @Test
+    fun `an event resets the wait`() =
+        runTest {
+            val busy =
+                flow<DatastarEvent> {
+                    emit(PatchSignals("""{"n":1}"""))
+                    delay(20.seconds)
+                    emit(PatchSignals("""{"n":2}"""))
+                    delay(25.seconds)
+                }
+            val sent = busy.asDatastarResponse(Streamlord(heartbeat = 30.seconds)).body!!.toList()
+            assertEquals(listOf("datastar-patch-signals", "datastar-patch-signals"), sent.map { it.event() ?: ": ${it.comment()}" })
+        }
+
+    @Test
+    fun `a client that leaves ends a flow that never would`() =
+        runTest {
+            val endless =
+                flow<DatastarEvent> {
                     while (true) {
-                        delay(50.milliseconds)
-                        emit(ServerSentEvent.builder<String>().comment("keep-alive").build())
+                        emit(PatchSignals("""{"n":1}"""))
+                        delay(1.seconds)
                     }
                 }
-            // A gap no busy machine outlasts: three ticks come first, and taking four ends the flow.
-            val response = quiet(gap = 1.minutes).asDatastarResponse()
-            val merged = ResponseEntity.ok().headers(response.headers).body(merge(response.body!!, keepAlive))
-            assertEquals(MediaType.TEXT_EVENT_STREAM, merged.headers.contentType)
-            assertEquals("no", merged.headers.getFirst("X-Accel-Buffering"))
-            val sent = merged.body!!.take(4).toList()
-            assertEquals("datastar-patch-signals", sent.first().event())
-            assertEquals(listOf("keep-alive", "keep-alive", "keep-alive"), sent.drop(1).map { it.comment() })
+            val sent =
+                endless
+                    .asDatastarResponse(Streamlord(heartbeat = 30.seconds))
+                    .body!!
+                    .take(3)
+                    .toList()
+            assertEquals(3, sent.size)
         }
 }
