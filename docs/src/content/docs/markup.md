@@ -39,7 +39,7 @@ with the DSL or in a template.
 
 ## The kotlinx.html DSL
 
-Add `streamlord-html`, as [Install](/install/) shows, for a Kotlin function per Datastar attribute:
+Add `streamlord-kotlinx-html`, as [Install](/install/) shows, for a Kotlin function per Datastar attribute:
 
 ```kotlin sample=html
 div {
@@ -94,7 +94,7 @@ string, an expression comes from the helpers above, and an action's options, `po
 
 Also in the same shape: `dataOnSubmit`, `dataOnChange`, `dataOnInput`, `dataOnKeydown`,
 `dataOnInterval`, `dataOnSignalPatch`, `dataJsonSignals`, and the Pro helpers of
-`streamlord-html-pro` (`dataAnimate`, `dataPersist`, `dataQueryString`, `dataScrollIntoView`,
+`streamlord-kotlinx-html-datastar-pro` (`dataAnimate`, `dataPersist`, `dataQueryString`, `dataScrollIntoView`,
 `dataViewTransition` and others; see [Datastar Pro](/install/#later-if-you-need-it)).
 `dataSignals("{count: 0}")` takes an object expression.
 

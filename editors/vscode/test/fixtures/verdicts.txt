@@ -10866,29 +10866,29 @@ unknown-signal 130-139 warning: No markup or code in the project defines the sig
 == corpus/kotlin-references.json: in the DSL, a signal declared after an element with dataIgnore is declared, and none inside it
 unknown-signal 274-279 warning: No markup or code in the project defines the signal 'inA'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-review.json: a Streamlord helper in a DSL call is the author's code
-== corpus/kotlin-sdk.json: kotlinx attributes form when nothing says streamlord-html is there: no helper and no signal(...)
+== corpus/kotlin-sdk.json: kotlinx attributes form when nothing says streamlord-kotlinx-html is there: no helper and no signal(...)
 kotlin-interpolation 31-37 error: Kotlin interpolates $count here; the browser will never see a signal. Make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
   fix "Make it a $$ literal, where $count is a signal" 30-40 "$$\"$count++\""
   fix "Escape as ${'$'}count" 31-32 "${'$'}"
   fix "Escape as \\$count" 31-31 "\\"
-== corpus/kotlin-sdk.json: kotlinx attributes form when the host knows streamlord-html is there: the helper with its import
+== corpus/kotlin-sdk.json: kotlinx attributes form when the host knows streamlord-kotlinx-html is there: the helper with its import
 kotlin-interpolation 31-37 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
   fix "Use increment(\"count\")" 30-40 "increment(\"count\")"
     edit 0-0 "import io.github.markusaugust.streamlord.html.increment\n\n"
   fix "Make it a $$ literal, where $count is a signal" 30-40 "$$\"$count++\""
   fix "Escape as ${'$'}count" 31-32 "${'$'}"
   fix "Escape as \\$count" 31-31 "\\"
-== corpus/kotlin-sdk.json: kotlinx attributes form when the host says streamlord-html is there but core is not: without core there is no DSL
+== corpus/kotlin-sdk.json: kotlinx attributes form when the host says streamlord-kotlinx-html is there but core is not: without core there is no DSL
 kotlin-interpolation 31-37 error: Kotlin interpolates $count here; the browser will never see a signal. Make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
   fix "Make it a $$ literal, where $count is a signal" 30-40 "$$\"$count++\""
   fix "Escape as ${'$'}count" 31-32 "${'$'}"
   fix "Escape as \\$count" 31-31 "\\"
-== corpus/kotlin-sdk.json: kotlinx attributes form when the host knows streamlord-html is missing, whatever the file imports
+== corpus/kotlin-sdk.json: kotlinx attributes form when the host knows streamlord-kotlinx-html is missing, whatever the file imports
 kotlin-interpolation 76-82 error: Kotlin interpolates $count here; the browser will never see a signal. Make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
   fix "Make it a $$ literal, where $count is a signal" 75-83 "$$\"$count\""
   fix "Escape as ${'$'}count" 76-77 "${'$'}"
   fix "Escape as \\$count" 76-76 "\\"
-== corpus/kotlin-sdk.json: the same file when nothing says streamlord-html is missing: the import decides, and the helper needs no import
+== corpus/kotlin-sdk.json: the same file when nothing says streamlord-kotlinx-html is missing: the import decides, and the helper needs no import
 kotlin-interpolation 76-82 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
   fix "Use signal(\"count\")" 75-83 "signal(\"count\")"
   fix "Make it a $$ literal, where $count is a signal" 75-83 "$$\"$count\""
@@ -11080,7 +11080,7 @@ kotlin-interpolation 15-20 error: Kotlin interpolates $open here; the browser wi
 kotlin-interpolation 24-29 error: Kotlin interpolates $open here; the browser will never see a signal. Write signal("open"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}open.
   fix "Make it a $$ literal, where $open is a signal" 12-33 "$$\"\"\"$$open = !$open\n\"\"\""
   fix "Escape as ${'$'}open" 24-25 "${'$'}"
-== corpus/kotlin-sdk.json: dataOnClick is somebody else's when the host knows streamlord-html is missing
+== corpus/kotlin-sdk.json: dataOnClick is somebody else's when the host knows streamlord-kotlinx-html is missing
 == corpus/kotlin-sdk.json: dataOnClick is the DSL's when the file imports it
 kotlin-interpolation 72-78 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
   fix "Use increment(\"count\")" 71-81 "increment(\"count\")"

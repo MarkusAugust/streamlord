@@ -9,8 +9,8 @@ description =
 dependencies {
     implementation(project(":streamlord-core"))
     implementation(project(":streamlord-analysis"))
-    implementation(project(":streamlord-html"))
-    implementation(project(":streamlord-html-pro"))
+    implementation(project(":streamlord-kotlinx-html"))
+    implementation(project(":streamlord-kotlinx-html-datastar-pro"))
     implementation(project(":streamlord-ktor"))
     implementation(project(":streamlord-spring"))
     implementation(project(":streamlord-test"))
@@ -98,7 +98,7 @@ abstract class ExtractDocSamples : DefaultTask() {
         import io.github.markusaugust.streamlord.core.*
         import io.github.markusaugust.streamlord.core.application.*
         // core.protocol is deliberately absent: it declares a DatastarAttributes that
-        // collides by name with the one in streamlord-html, and a sample that has to
+        // collides by name with the one in streamlord-kotlinx-html, and a sample that has to
         // disambiguate an import is teaching the wrong lesson.
         import io.github.markusaugust.streamlord.core.domain.*
         import io.github.markusaugust.streamlord.core.json.JsonWriter

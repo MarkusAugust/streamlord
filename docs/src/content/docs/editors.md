@@ -113,7 +113,7 @@ Apply the plugin to a Kotlin/JVM project. It needs Gradle 8.8 or newer, run by J
 
 ```kotlin sample=none
 plugins {
-    id("io.github.markusaugust.streamlord") version "0.26.0"
+    id("no.sobernetics.streamlord") version "0.26.0"
 }
 ```
 
@@ -162,7 +162,7 @@ in IntelliJ alone.
 Every finding, those that fail nothing among them, is in `build/reports/streamlord/main.txt`. If the check
 runs out of memory in a large project, raise `maxHeapSize` in `streamlord { }`, which is `512m`. The program
 comes from your project's repositories, so one that lets only some groups through must let through
-`io.github.markusaugust.streamlord` and what it needs from Maven Central.
+`no.sobernetics.streamlord` and what it needs from Maven Central.
 
 ### With Maven
 
@@ -170,7 +170,7 @@ Add the check to the build of a Kotlin project. It needs Maven 3.9 or newer, run
 
 ```xml
 <plugin>
-  <groupId>io.github.markusaugust.streamlord</groupId>
+  <groupId>no.sobernetics.streamlord</groupId>
   <artifactId>streamlord-check</artifactId>
   <version>0.26.0</version>
   <executions>
@@ -195,7 +195,7 @@ types from other files. Add the analysis to your test dependencies, at the relea
 
 ```kotlin sample=none
 dependencies {
-    testImplementation("io.github.markusaugust.streamlord:streamlord-analysis")
+    testImplementation("no.sobernetics.streamlord:streamlord-analysis")
 }
 ```
 

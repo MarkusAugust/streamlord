@@ -15,7 +15,7 @@ import org.jetbrains.kotlin.psi.KtFile
 import java.io.File
 
 /**
- * In a module without streamlord-html the DSL's short helpers, `set` and `toggle`, are somebody else's, and the project's
+ * In a module without streamlord-kotlinx-html the DSL's short helpers, `set` and `toggle`, are somebody else's, and the project's
  * signals leave out what they define, while a `data*` helper defines as ever. Which module a file is in is asked each time,
  * so a move or a library added counts at once.
  */
@@ -28,7 +28,7 @@ class SignalIndexModuleTest : HeavyPlatformTestCase() {
             }
         withLibraries(createModule("web"), webRoot, StreamlordProject.libraries)
         val plain = createModule("plain")
-        withLibraries(plain, plainRoot, StreamlordProject.libraries.filter { it.first != "streamlord-html" })
+        withLibraries(plain, plainRoot, StreamlordProject.libraries.filter { it.first != "streamlord-kotlinx-html" })
         val page =
             psi(
                 file(
@@ -68,7 +68,7 @@ class SignalIndexModuleTest : HeavyPlatformTestCase() {
         WriteAction.runAndWait<Throwable> { other.move(this, plainRoot) }
         assertFalse("moved back", index.definitionsSeenFrom(page).contains("ghost"))
 
-        withLibraries(plain, null, StreamlordProject.libraries.filter { it.first == "streamlord-html" })
+        withLibraries(plain, null, StreamlordProject.libraries.filter { it.first == "streamlord-kotlinx-html" })
         assertTrue("the DSL added to the module", index.definitionsSeenFrom(page).contains("ghost"))
     }
 
@@ -80,7 +80,7 @@ class SignalIndexModuleTest : HeavyPlatformTestCase() {
                     "plain",
                 )
             }
-        withLibraries(createModule("plain"), root, StreamlordProject.libraries.filter { it.first != "streamlord-html" })
+        withLibraries(createModule("plain"), root, StreamlordProject.libraries.filter { it.first != "streamlord-kotlinx-html" })
         val page = psi(file(root, "Page.kt", "fun x() = set(\"ghost\", 1)"))
         val index = SignalIndex.getInstance(project)
         assertFalse(index.definitionsSeenFrom(page).contains("ghost"))
@@ -98,7 +98,7 @@ class SignalIndexModuleTest : HeavyPlatformTestCase() {
                     "plain",
                 )
             }
-        withLibraries(createModule("plain"), root, StreamlordProject.libraries.filter { it.first != "streamlord-html" })
+        withLibraries(createModule("plain"), root, StreamlordProject.libraries.filter { it.first != "streamlord-kotlinx-html" })
         val other = file(root, "Other.kt", "fun x() = set(\"ghost\", 1)")
         val page = PsiManager.getInstance(project).findFile(file(root, "page.html", "<b data-text=\"\$ghost\"></b>"))!!
         val index = SignalIndex.getInstance(project)

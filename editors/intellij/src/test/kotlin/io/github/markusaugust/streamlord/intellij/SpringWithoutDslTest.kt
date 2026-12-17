@@ -3,7 +3,7 @@ package io.github.markusaugust.streamlord.intellij
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 
-/** A Spring project without streamlord-html: no template writes the DSL's calls into it, which would not compile. */
+/** A Spring project without streamlord-kotlinx-html: no template writes the DSL's calls into it, which would not compile. */
 class SpringWithoutDslTest : BasePlatformTestCase() {
     override fun getProjectDescriptor(): LightProjectDescriptor = CoreSpringProject
 

@@ -44,7 +44,7 @@ public class Modules private constructor(
 
         private val KNOWN = List(4) { Modules(it and 2 != 0, it and 1 != 0, false) }
 
-        /** Whether the module has streamlord-core and streamlord-html. */
+        /** Whether the module has streamlord-core and streamlord-kotlinx-html. */
         public fun known(
             core: Boolean,
             htmlDsl: Boolean,
@@ -55,7 +55,7 @@ public class Modules private constructor(
 /** Which of Streamlord's modules a file can use, settled once from its [Source] by [settle], and carried to every rule. */
 internal class FileModules(
     val core: Boolean,
-    /** Null where nothing says. Without core there is no streamlord-html either. */
+    /** Null where nothing says. Without core there is no streamlord-kotlinx-html either. */
     val htmlDsl: Boolean?,
     /** Whether a call found by its name is somebody else's, as [Source.foreign] says: never, where no host reads the file. */
     val foreign: (name: String, nameStart: Int) -> Boolean,

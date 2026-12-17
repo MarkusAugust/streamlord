@@ -10,7 +10,7 @@ import kotlin.concurrent.Volatile
  * pages where another library already claims those names, reads `data-star-*` instead. Set
  * [prefix] once at startup to match the bundle you load. The core honours it where it writes
  * an attribute itself (the `data-effect="el.remove()"` of [io.github.markusaugust.streamlord.core.domain.ExecuteScript]),
- * and `streamlord-html` exposes the same switch as `DatastarAttributes` in its own package.
+ * and `streamlord-kotlinx-html` exposes the same switch as `DatastarAttributes` in its own package.
  */
 public object DatastarAttributes {
     /** `"data-"` for the standard bundle, `"data-star-"` for the aliased one. */

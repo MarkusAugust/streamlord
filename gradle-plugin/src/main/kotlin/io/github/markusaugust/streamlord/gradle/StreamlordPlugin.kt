@@ -39,7 +39,7 @@ public class StreamlordPlugin : Plugin<Project> {
     private fun Project.registerCheck(extension: StreamlordExtension) {
         // Detached, so that a version the project forces on all of its configurations is not forced on the program.
         extension.program.convention(
-            configurations.detachedConfiguration(dependencies.create("io.github.markusaugust.streamlord:streamlord-check:$VERSION")),
+            configurations.detachedConfiguration(dependencies.create("no.sobernetics.streamlord:streamlord-check:$VERSION")),
         )
         val java = extensions.getByType(JavaPluginExtension::class.java)
         val main = java.sourceSets.getByName("main")

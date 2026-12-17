@@ -117,7 +117,7 @@ internal val COLLECTION_TYPE =
 /** Whether every value a placeholder can give is the result of a call, which may be markup the author built: `${badge(user)}`. */
 internal fun callResult(value: String): Boolean = templateValues(value).all { lastCall(it.text) != null }
 
-/** The package of streamlord-html, whose helpers the expression fixes write. */
+/** The package of streamlord-kotlinx-html, whose helpers the expression fixes write. */
 internal const val HTML_PACKAGE = "io.github.markusaugust.streamlord.html"
 
 /** Whether [src] sees [name] of [pkg] without its package: imported by name or with the whole package, or declared in [pkg]. */

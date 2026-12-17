@@ -1,7 +1,7 @@
 plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.graalvm.native)
-    id("io.github.markusaugust.streamlord")
+    id("no.sobernetics.streamlord")
     application
 }
 
@@ -12,7 +12,7 @@ description =
 dependencies {
     implementation(project(":streamlord-core"))
     implementation(project(":streamlord-ktor"))
-    implementation(project(":streamlord-html"))
+    implementation(project(":streamlord-kotlinx-html"))
     implementation(project(":streamlord-json-kotlinx"))
     // The judge: the editors' analysis behind a route. Its catalog is compiled into it as a string,
     // so the native image needs no resource entry for it.

@@ -9,7 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * The catalog's `events` are every call of core, streamlord-html, Ktor's and Spring's public API
+ * The catalog's `events` are every call of core, streamlord-kotlinx-html, Ktor's and Spring's public API
  * that builds an SSE event or an answer that is no stream, read from the API dumps the build checks
  * the modules against, with the flags a dump shows: `stream`, a call that takes a `retry`, and
  * `response`, an answer. A dump cannot show the rest: every argument of these calls is a `String`
@@ -69,8 +69,8 @@ class EventCallsJvmTest {
             add(event, type.functions["<init>"].orEmpty(), response)
             for ((name, parameters) in core["$path\$Companion"]?.functions.orEmpty()) add("$event.$name", parameters, response)
         }
-        // streamlord-html's patchElements of markup the DSL builds, on a stream.
-        for ((name, parameters) in api("streamlord-html").getValue("io/github/markusaugust/streamlord/html/ElementsKt").functions) {
+        // streamlord-kotlinx-html's patchElements of markup the DSL builds, on a stream.
+        for ((name, parameters) in api("streamlord-kotlinx-html").getValue("io/github/markusaugust/streamlord/html/ElementsKt").functions) {
             if (parameters.any { it.startsWith("L$stream;") }) add(name, parameters, response = false)
         }
         for ((module, adapter) in listOf("streamlord-ktor" to "ktor", "streamlord-spring" to "spring")) {

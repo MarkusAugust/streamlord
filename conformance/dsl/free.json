@@ -1,5 +1,5 @@
 {
-  "$comment": "What the free Datastar client did with the HTML the DSL writes: each case's name, call, prefix, probe and html come from DslAsTheClientReadsItTest under ./gradlew :streamlord-html-pro:updateClientReadings, its read from conformance/generate/dsl.mjs, which runs the client's bundle in happy-dom.",
+  "$comment": "What the free Datastar client did with the HTML the DSL writes: each case's name, call, prefix, probe and html come from DslAsTheClientReadsItTest under ./gradlew :streamlord-kotlinx-html-datastar-pro:updateClientReadings, its read from conformance/generate/dsl.mjs, which runs the client's bundle in happy-dom.",
   "version": "1.0.5",
   "bundles": {
     "datastar-aliased.js": "cc33ce47f0baefcc460ac4f77ff6edca289c1eb6ed5f21f7ca7ef95e60f8ed24",

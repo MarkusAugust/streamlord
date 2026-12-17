@@ -3,7 +3,7 @@
 <plugin>
   <name>Streamlord Check</name>
   <description>Checks the Datastar attributes of the kotlinx.html DSL, HTML and templates, with the type of every value.</description>
-  <groupId>io.github.markusaugust.streamlord</groupId>
+  <groupId>no.sobernetics.streamlord</groupId>
   <artifactId>streamlord-check</artifactId>
   <version>@version@</version>
   <goalPrefix>streamlord</goalPrefix>

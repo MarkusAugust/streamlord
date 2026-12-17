@@ -7,7 +7,7 @@ plugins {
     id("org.jetbrains.intellij.platform") version "2.20.1"
 }
 
-group = "io.github.markusaugust.streamlord"
+group = "no.sobernetics.streamlord"
 version = providers.gradleProperty("pluginVersion").get()
 
 repositories {
@@ -33,18 +33,18 @@ dependencies {
 
     // The analysis and its catalog, from the SDK build alongside. The IDE supplies the Kotlin
     // standard library and coroutines, so they are kept out of the plugin's lib folder.
-    implementation("io.github.markusaugust.streamlord:streamlord-analysis") {
+    implementation("no.sobernetics.streamlord:streamlord-analysis") {
         exclude(group = "org.jetbrains.kotlin")
         exclude(group = "org.jetbrains.kotlinx")
         exclude(group = "org.jetbrains", module = "annotations")
     }
 
     // The test projects resolve against the real DSL helpers and kotlinx.html, from the jars of these.
-    testImplementation("io.github.markusaugust.streamlord:streamlord-html")
+    testImplementation("no.sobernetics.streamlord:streamlord-kotlinx-html")
     // For the classes the plugin knows the adapters by, and the projects of the live template tests.
     // Ktor and Spring are compileOnly in them, so neither comes along.
-    testImplementation("io.github.markusaugust.streamlord:streamlord-ktor")
-    testImplementation("io.github.markusaugust.streamlord:streamlord-spring")
+    testImplementation("no.sobernetics.streamlord:streamlord-ktor")
+    testImplementation("no.sobernetics.streamlord:streamlord-spring")
     testImplementation("junit:junit:4.13.2")
     testImplementation(kotlin("test"))
 }

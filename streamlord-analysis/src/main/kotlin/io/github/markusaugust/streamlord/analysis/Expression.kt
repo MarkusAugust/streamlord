@@ -606,7 +606,7 @@ private val REGEX_FLAGS = regex("""[gimsuyv]+""")
 /** Flags a regular expression literal takes: each once, and `u` and `v` not together. */
 private fun validFlags(flags: String): Boolean = flags.toSet().size == flags.length && !('u' in flags && 'v' in flags)
 
-/** [pattern] as the body of a literal: a `/` escaped, as `SignalFilter.regexLiteral` in streamlord-html writes it. */
+/** [pattern] as the body of a literal: a `/` escaped, as `SignalFilter.regexLiteral` in streamlord-kotlinx-html writes it. */
 private fun literalBody(pattern: String): String {
     if (pattern.isEmpty()) return "(?:)"
     return buildString {

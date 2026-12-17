@@ -24,7 +24,7 @@ public object JsonWriter {
 
     /**
      * How a value is spelled, for a writer that walks values as this one does, with its guards,
-     * and writes them another way: `JsLiteral` in streamlord-html writes JavaScript literals.
+     * and writes them another way: `JsLiteral` in streamlord-kotlinx-html writes JavaScript literals.
      */
     @InternalStreamlordApi
     public interface Style {

@@ -7,7 +7,7 @@ dependencies {
 
     testImplementation(kotlin("test"))
     // DataSignalsSecondArgumentTest compiles DSL calls, so the Kotlin compiler is its oracle.
-    testImplementation(project(":streamlord-html"))
+    testImplementation(project(":streamlord-kotlinx-html"))
     // KotlinParserFasitTest holds where the analysis reads a statement or a value to end to Kotlin's own parser.
     testImplementation(kotlin("compiler-embeddable"))
 }

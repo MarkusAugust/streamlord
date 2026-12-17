@@ -1977,7 +1977,7 @@ public class MarkupValidator(
      * it: the key as the client reads it ([ClientCasing.readKey]), the name in the value of `data-bind`,
      * `data-ref` and `data-indicator`, and the keys of the object form. The DSL holds a name to the
      * same rules (`SignalNames` in streamlord-core, `Casing.signalName` and `Casing.heldKey` in
-     * streamlord-html).
+     * streamlord-kotlinx-html).
      */
     private fun validateSignalNames(
         attr: Attribute,

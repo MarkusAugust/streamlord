@@ -1,6 +1,6 @@
 # Streamlord
 
-[![Maven Central](https://img.shields.io/maven-central/v/io.github.markusaugust.streamlord/streamlord-core?label=Maven%20Central)](https://central.sonatype.com/namespace/io.github.markusaugust.streamlord)
+[![Maven Central](https://img.shields.io/maven-central/v/no.sobernetics.streamlord/streamlord-core?label=Maven%20Central)](https://central.sonatype.com/namespace/no.sobernetics.streamlord)
 [![VS Code](https://vsmarketplacebadges.dev/version-short/MarkusAugust.streamlord.svg?label=VS%20Code)](https://marketplace.visualstudio.com/items?itemName=MarkusAugust.streamlord)
 [![IntelliJ IDEA](https://img.shields.io/jetbrains/plugin/v/34587?label=IntelliJ%20IDEA)](https://plugins.jetbrains.com/plugin/34587-streamlord)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
@@ -171,14 +171,14 @@ in a Kotlin string still compiles, but the editors do not read it.
 
 ## Install
 
-Most projects take two artifacts: the adapter for your framework, plus `streamlord-html` for the
+Most projects take two artifacts: the adapter for your framework, plus `streamlord-kotlinx-html` for the
 kotlinx.html DSL, at the release `streamlord-bom` names. For Ktor:
 
 ```kotlin sample=none
 dependencies {
-    implementation(platform("io.github.markusaugust.streamlord:streamlord-bom:0.26.0"))
-    implementation("io.github.markusaugust.streamlord:streamlord-ktor")
-    implementation("io.github.markusaugust.streamlord:streamlord-html")
+    implementation(platform("no.sobernetics.streamlord:streamlord-bom:0.26.0"))
+    implementation("no.sobernetics.streamlord:streamlord-ktor")
+    implementation("no.sobernetics.streamlord:streamlord-kotlinx-html")
 }
 ```
 
@@ -186,9 +186,9 @@ For Spring Boot 4:
 
 ```kotlin sample=none
 dependencies {
-    implementation(platform("io.github.markusaugust.streamlord:streamlord-bom:0.26.0"))
-    implementation("io.github.markusaugust.streamlord:streamlord-spring")
-    implementation("io.github.markusaugust.streamlord:streamlord-html")
+    implementation(platform("no.sobernetics.streamlord:streamlord-bom:0.26.0"))
+    implementation("no.sobernetics.streamlord:streamlord-spring")
+    implementation("no.sobernetics.streamlord:streamlord-kotlinx-html")
 }
 ```
 

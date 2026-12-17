@@ -7,7 +7,7 @@ plugins {
     alias(libs.plugins.gradle.plugin.publish)
 }
 
-group = "io.github.markusaugust.streamlord"
+group = "no.sobernetics.streamlord"
 version =
     providers
         .fileContents(layout.projectDirectory.file("../gradle.properties"))
@@ -48,7 +48,7 @@ gradlePlugin {
     vcsUrl.set("https://github.com/MarkusAugust/streamlord")
     plugins {
         create("streamlord") {
-            id = "io.github.markusaugust.streamlord"
+            id = "no.sobernetics.streamlord"
             implementationClass = "io.github.markusaugust.streamlord.gradle.StreamlordPlugin"
             displayName = "Streamlord"
             description = "Checks the Datastar attributes of the kotlinx.html DSL, HTML and templates as part of the build, with the type of every value."

@@ -17,7 +17,7 @@ cannot tell is a hint. Nothing is reported for constants, literals, numbers, boo
 </p>
 <p>
 Quick fixes for a signal that was meant: the DSL helper (<code>increment("count")</code>, <code>signal("count")</code>,
-<code>toggle("open")</code>) with its import, where the module has streamlord-html and no import from elsewhere takes the
+<code>toggle("open")</code>) with its import, where the module has streamlord-kotlinx-html and no import from elsewhere takes the
 helper's name; a <code>$$"..."</code> literal (Kotlin 2.2+) where a single dollar is text; and the <code>${'$'}count</code>
 escape. For a value from outside, put it in an attribute of its own, <code>data-label</code>, and read it with
 <code>el.dataset.label</code>.

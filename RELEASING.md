@@ -107,12 +107,15 @@ on the release branch.
 4. The ABI gate: read every removed line in `git diff v<previous> -- '*/api/*.api'`. A removal
    is a binary break and needs a reason in the changelog. From 0.26.0 the dumps leave out what
    carries `InternalStreamlordApi`, so at 0.26.0 alone the lines of what was already marked go too.
-5. Run `./gradlew build` locally on the release commit.
+5. Run `./gradlew build` locally on the release commit. If the Maven group or the Gradle plugin id
+   is new since the last release, as `no.sobernetics.streamlord` is at 0.27.0, first check under
+   Namespaces on central.sonatype.com that the namespace above it is Verified for the account whose
+   token CI publishes with, and expect the Plugin Portal to hold the new plugin id for approval.
 6. Push the tag `v<version>` on the release commit, on its own. CI builds everything, including
    the native image, then publishes every module to Maven Central and announces the release on
    GitHub.
 7. Wait for `Publish to Maven Central` to go green and for
-   `https://repo1.maven.org/maven2/io/github/markusaugust/streamlord/streamlord-core/maven-metadata.xml`
+   `https://repo1.maven.org/maven2/no/sobernetics/streamlord/streamlord-core/maven-metadata.xml`
    to list the version.
    `Publish the Gradle plugin` follows on its own, to the Gradle Plugin Portal, with
    `GRADLE_PUBLISH_KEY` and `GRADLE_PUBLISH_SECRET` from the `release` environment. The portal holds

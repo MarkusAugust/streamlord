@@ -88,7 +88,7 @@ internal fun casingNote(a: AttributeSpec): String =
 
 /**
  * Markdown documentation of an attribute: forms, casing rule, modifiers, Kotlin helpers and the Pro
- * note. [withKotlin] leaves the helpers out, for a project without streamlord-html.
+ * note. [withKotlin] leaves the helpers out, for a project without streamlord-kotlinx-html.
  */
 internal fun attributeDoc(
     a: AttributeSpec,

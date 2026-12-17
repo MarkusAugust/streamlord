@@ -33,7 +33,7 @@ import java.util.jar.JarOutputStream
 object StreamlordProject : LibrariesProject(
     "kotlin-stdlib" to jarOf(KotlinVersion::class.java),
     "streamlord-core" to jarOf(ElementPatchMode::class.java),
-    "streamlord-html" to jarOf(Casing::class.java),
+    "streamlord-kotlinx-html" to jarOf(Casing::class.java),
     "kotlinx-html" to jarOf(TagConsumer::class.java),
 )
 

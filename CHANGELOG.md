@@ -8,6 +8,22 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Breaking changes
 
+- New coordinates: the Maven group and the Gradle plugin id are `no.sobernetics.streamlord`, and
+  the two kotlinx.html modules are named for what they build on. Nothing is published under the
+  old names any longer, so change the lines in your build:
+
+  | Was | Is |
+  | --- | --- |
+  | `io.github.markusaugust.streamlord:streamlord-<module>` | `no.sobernetics.streamlord:streamlord-<module>` |
+  | `io.github.markusaugust.streamlord:streamlord-html` | `no.sobernetics.streamlord:streamlord-kotlinx-html` |
+  | `io.github.markusaugust.streamlord:streamlord-html-pro` | `no.sobernetics.streamlord:streamlord-kotlinx-html-datastar-pro` |
+  | `id("io.github.markusaugust.streamlord")` | `id("no.sobernetics.streamlord")` |
+
+  The Kotlin packages are unchanged in this step, and so are the Java module names and the ids of
+  the IntelliJ plugin and the VS Code extension. Take every line of the old group out: the BOM
+  holds the new group alone, so a jar of the old one left beside it is never raised and brings
+  the same classes a second time.
+
 - The events (`PatchElements`, `PatchSignals`, `ExecuteScript`), the responses (`ElementsResponse`,
   `SignalsResponse`, `ScriptResponse`), `SseMessage`, `SseFrame` and `SignalFilter` are plain
   classes, no longer data classes: a new field changed `copy` and `componentN`, so with the old

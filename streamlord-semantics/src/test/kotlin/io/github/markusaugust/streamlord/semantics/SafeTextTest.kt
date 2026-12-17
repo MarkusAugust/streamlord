@@ -79,7 +79,7 @@ class SafeTextTest {
                     "org.jetbrains/annotations",
                     "streamlord-core",
                     "streamlord-semantics",
-                    "streamlord-html",
+                    "streamlord-kotlinx-html",
                     "kotlinx-html",
                 ),
             ) { _, files ->

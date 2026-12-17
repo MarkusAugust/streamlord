@@ -44,7 +44,7 @@ val internalModules = setOf("docs-samples", "demo", "build-plugin-tests", "compi
 val programModules = setOf("streamlord-check")
 
 // What build-plugin-tests runs as published: the check, and libraries of two releases side by side.
-val testedModules = setOf("streamlord-core", "streamlord-analysis", "streamlord-check", "streamlord-html", "streamlord-ktor")
+val testedModules = setOf("streamlord-core", "streamlord-analysis", "streamlord-check", "streamlord-kotlinx-html", "streamlord-ktor")
 val testedRepository: Action<MavenArtifactRepository> =
     Action {
         name = "tested"
@@ -188,10 +188,15 @@ subprojects {
     if (internal) return@subprojects
 
     // A stable module name for a consumer on the module path, so the jar does not take its file name.
+    // It is the package the module holds, which for the two kotlinx.html modules is not their name.
+    val rootPackage =
+        when (project.name) {
+            "streamlord-kotlinx-html" -> "html"
+            "streamlord-kotlinx-html-datastar-pro" -> "html.pro"
+            else -> project.name.removePrefix("streamlord-").replace('-', '.')
+        }
     tasks.withType<Jar>().matching { it.name == "jar" }.configureEach {
-        manifest.attributes(
-            "Automatic-Module-Name" to "io.github.markusaugust.streamlord." + project.name.removePrefix("streamlord-").replace('-', '.'),
-        )
+        manifest.attributes("Automatic-Module-Name" to "io.github.markusaugust.streamlord.$rootPackage")
     }
 
     // The javadoc jar is the publish plugin's own task, which the Jar rule above does not reach.
@@ -322,7 +327,7 @@ project(":streamlord-spring") {
         compiling = setOf("test"),
     )
 }
-project(":streamlord-html-pro") {
+project(":streamlord-kotlinx-html-datastar-pro") {
     fixtures(
         "conformance/dsl",
         "dslDir",
