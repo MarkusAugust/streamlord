@@ -107,6 +107,16 @@ class AnalyzerTest {
         }
     }
 
+    // The catalog names the action of each helper that takes expressions, so no name is guessed from a suffix.
+    @Test
+    fun `a helper that takes the action's arguments as expressions is documented as its action`() {
+        for ((helper, action) in listOf("getExpr" to "@get(", "setAllExpr" to "@setAll(", "peekFunction" to "@peek(")) {
+            val text = "import no.sobernetics.streamlord.html.*\nfun f() = div { dataOnClick($helper(\"x\")) }"
+            val hover = analyzer.hover(Source(text, SourceLanguage.KOTLIN), text.indexOf(helper) + 2)
+            assertContains(hover?.markdown ?: "no hover", action, message = helper)
+        }
+    }
+
     @Test
     fun `documents attributes and actions`() {
         // As a hover shows them.

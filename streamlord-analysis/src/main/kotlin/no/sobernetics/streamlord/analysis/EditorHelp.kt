@@ -792,7 +792,7 @@ private class Asked(
         catalog.actions.firstOrNull { it.kotlin == word }?.let { return Hover(range, actionDoc(it, withKotlin = false, catalog = catalog)) }
         // getExpr, fitExpr: the action with some of its arguments given as expressions.
         val spec = catalog.expressionCallSites[word] ?: return null
-        val action = catalog.actions.firstOrNull { it.kotlin + "Expr" == word } ?: return null
+        val action = catalog.actions.firstOrNull { it.name == spec.action } ?: return null
         return Hover(range, expressionHelperDoc(word, action, spec, catalog))
     }
 

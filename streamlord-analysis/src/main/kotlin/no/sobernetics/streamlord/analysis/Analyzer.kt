@@ -755,8 +755,9 @@ public class Analyzer {
     private val backendHelpers: Set<String> =
         catalog.actions
             .filter { it.kind == "backend" && it.kotlin.isNotEmpty() }
-            .flatMap { listOf(it.kotlin, it.kotlin + "Expr") }
-            .toSet()
+            .map { it.kotlin }
+            .toSet() +
+            catalog.expressionCallSites.filterValues { spec -> catalog.actions.any { it.name == spec.action && it.kind == "backend" } }.keys
 
     /** The string literal assigned in an `attributes["..."] =` match, when it is the whole value: not the first half of a concatenation. */
     private fun attributesIndexValue(
@@ -1155,7 +1156,7 @@ public class Analyzer {
         function: String,
     ): Issue? {
         val at = Brackets(s.text, jsRegions(s.text)).topCommas.firstOrNull() ?: return null
-        val backend = catalog.actions.any { it.kind == "backend" && it.kotlin + "Expr" == function }
+        val backend = catalog.actions.any { it.kind == "backend" && it.name == catalog.expressionCallSites[function]?.action }
         val r = s.toSource(at, at + 1)
         return Issue(
             r.first,

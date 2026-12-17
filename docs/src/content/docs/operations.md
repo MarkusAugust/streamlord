@@ -210,7 +210,7 @@ counts open streams with every other request, unless the `filter` above leaves t
 A stream is allowed once and may then run for hours. Pass a `StreamAuthorization`, and Streamlord
 asks your check again before it writes, once `every` has passed:
 
-```kotlin tab="Ktor" group=authorise label="Framework" sample=ktor-routing
+```kotlin tab="Ktor" group=authorize label="Framework" sample=ktor-routing
 get("/feed") {
     val token = call.request.headers["Authorization"]
 
@@ -222,9 +222,9 @@ get("/feed") {
 }
 ```
 
-```kotlin tab="Spring WebMVC" group=authorise sample=spring-controller
+```kotlin tab="Spring WebMVC" group=authorize sample=spring-controller
 @RestController
-class AuthorisedFeedController(private val streamlord: Streamlord) {
+class AuthorizedFeedController(private val streamlord: Streamlord) {
     @GetMapping("/feed")
     fun feed(
         request: HttpServletRequest,

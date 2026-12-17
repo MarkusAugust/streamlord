@@ -239,9 +239,11 @@ private val VALUE_HELPERS: Set<String> =
     EXPRESSION_HELPERS +
         Catalog.default.actions
             .map { it.kotlin }
-            .filter { it.isNotEmpty() }
-            // `postExpr(...)`: the same call with its first argument an expression.
-            .flatMap { listOf(it, "${it}Expr") } + "statements" + "js"
+            .filter { it.isNotEmpty() } +
+        // `postExpr(...)`, `peekFunction(...)`: the action with its arguments given as expressions.
+        Catalog.default.expressionCallSites
+            .filterValues { it.action != null }
+            .keys + "statements" + "js"
 
 /**
  * What an editor that resolves answers of a part of the value being read, by the part as it is written: the fact of its

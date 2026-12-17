@@ -7,8 +7,8 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Asking again, while a stream is still running.
  *
- * An ordinary request is authorised once and is over in milliseconds, so nothing can change
- * underneath it. A stream is authorised once and then lives for minutes or hours, pushing patches
+ * An ordinary request is authorized once and is over in milliseconds, so nothing can change
+ * underneath it. A stream is authorized once and then lives for minutes or hours, pushing patches
  * the whole time, while the reader logs out, an administrator revokes access, a subscription
  * lapses or a role changes. Nobody asks again, so the stream carries on.
  *

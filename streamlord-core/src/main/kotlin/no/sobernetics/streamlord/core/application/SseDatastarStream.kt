@@ -28,7 +28,7 @@ import kotlin.time.TimeSource
  * The mutex guarantees that events from concurrent coroutines never interleave on the wire,
  * which the SDK specification asks for and which a browser mid-parse would not forgive.
  *
- * Every write passes [authorise] first, which is why a [StreamAuthorization] needs no hook of its
+ * Every write passes [authorize] first, which is why a [StreamAuthorization] needs no hook of its
  * own: there is one way out of this class.
  */
 internal class SseDatastarStream(
@@ -77,7 +77,7 @@ internal class SseDatastarStream(
     }
 
     private suspend fun write(text: String) {
-        authorise()
+        authorize()
         lock.withLock {
             // Asked again under the lock: a writer that passed the check before another
             // coroutine was refused must not get its frame out after the last words.
@@ -97,7 +97,7 @@ internal class SseDatastarStream(
      *
      * Any frame resets the wait, a comment included, so a busy stream never carries one and an
      * idle stream carries one per [interval]. The comment is an ordinary write: it waits for the
-     * lock and passes [authorise], which means an idle stream with an authorization is asked again
+     * lock and passes [authorize], which means an idle stream with an authorization is asked again
      * on the heartbeat's schedule, and a refusal ends it here as it would anywhere else.
      *
      * The first wait is [FIRST_PULSE], or [interval] if it is shorter: some servers, Netty among
@@ -124,7 +124,7 @@ internal class SseDatastarStream(
      * exception and carries on therefore sends nothing more, which is the whole point: the
      * refusal has to hold even when the handler does not stop.
      */
-    internal suspend fun authorise() {
+    internal suspend fun authorize() {
         val authorization = authorization ?: return
         if (refused.get()) throw StreamRefusedException()
 

@@ -80,7 +80,8 @@ All notable changes to Streamlord are recorded here. The format follows
   parameter that takes it `authorization`, as the HTTP header and both frameworks spell it;
   `peekExpr` is `peekFunction`, since it takes a function where `peek` takes an expression, and
   `Expr` elsewhere means JavaScript in place of a Kotlin value; and `InvalidSignalNameException` is
-  `InvalidKeyException`, since it is thrown for any key, `data-attr:aria-label`'s as well.
+  `InvalidKeyException`, since it is thrown for any key, `data-attr:aria-label`'s as well. The
+  message of a refused stream says "authorization" too, for a test that matches on it.
 
 ### Changed
 

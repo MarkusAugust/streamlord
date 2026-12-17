@@ -178,7 +178,7 @@ public class Streamlord(
         require(heartbeatContext[Job] == null) { "heartbeatContext must not carry a Job; the heartbeat belongs to the stream" }
         val stream = SseDatastarStream(sink, codec, ::guard, authorization)
         return try {
-            stream.authorise()
+            stream.authorize()
             val interval = heartbeat
             if (interval == null) {
                 stream.block()

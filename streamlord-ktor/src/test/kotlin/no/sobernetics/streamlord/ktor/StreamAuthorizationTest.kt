@@ -61,7 +61,7 @@ class StreamAuthorizationTest {
         }
 
     @Test
-    fun `a stream that stays authorised is untouched`() =
+    fun `a stream that stays authorized is untouched`() =
         testApplication {
             routing {
                 get("/feed") {
