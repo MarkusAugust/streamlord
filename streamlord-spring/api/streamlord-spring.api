@@ -27,7 +27,6 @@ public final class no/sobernetics/streamlord/spring/ElementPatchModeConverter : 
 public final class no/sobernetics/streamlord/spring/ReactiveKt {
 	public static final fun asDatastarResponse (Lkotlinx/coroutines/flow/Flow;Lno/sobernetics/streamlord/core/application/Streamlord;)Lorg/springframework/http/ResponseEntity;
 	public static synthetic fun asDatastarResponse$default (Lkotlinx/coroutines/flow/Flow;Lno/sobernetics/streamlord/core/application/Streamlord;ILjava/lang/Object;)Lorg/springframework/http/ResponseEntity;
-	public static final fun asIncomingRequest (Lorg/springframework/web/server/ServerWebExchange;)Lno/sobernetics/streamlord/core/port/driven/IncomingRequest;
 	public static final fun asServerSentEvents (Lkotlinx/coroutines/flow/Flow;Lno/sobernetics/streamlord/core/application/Streamlord;)Lkotlinx/coroutines/flow/Flow;
 	public static synthetic fun asServerSentEvents$default (Lkotlinx/coroutines/flow/Flow;Lno/sobernetics/streamlord/core/application/Streamlord;ILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
 	public static final fun isDatastarRequest (Lorg/springframework/web/server/ServerWebExchange;)Z
@@ -51,7 +50,6 @@ public final class no/sobernetics/streamlord/spring/ResponsesKt {
 }
 
 public final class no/sobernetics/streamlord/spring/ServletKt {
-	public static final fun asIncomingRequest (Ljakarta/servlet/http/HttpServletRequest;)Lno/sobernetics/streamlord/core/port/driven/IncomingRequest;
 	public static final fun datastarStream (Ljakarta/servlet/http/HttpServletResponse;Lkotlinx/coroutines/flow/Flow;Lno/sobernetics/streamlord/core/application/Streamlord;Ljakarta/servlet/http/HttpServletRequest;Lno/sobernetics/streamlord/core/application/StreamAuthorisation;Lkotlin/time/Duration;Lorg/springframework/core/task/AsyncTaskExecutor;Lkotlin/time/Duration;)Lorg/springframework/web/servlet/mvc/method/annotation/StreamingResponseBody;
 	public static final fun datastarStream (Ljakarta/servlet/http/HttpServletResponse;Lno/sobernetics/streamlord/core/application/Streamlord;Ljakarta/servlet/http/HttpServletRequest;Lno/sobernetics/streamlord/core/application/StreamAuthorisation;Lkotlin/time/Duration;Lorg/springframework/core/task/AsyncTaskExecutor;Lkotlin/time/Duration;Lkotlin/jvm/functions/Function2;)Lorg/springframework/web/servlet/mvc/method/annotation/StreamingResponseBody;
 	public static synthetic fun datastarStream$default (Ljakarta/servlet/http/HttpServletResponse;Lkotlinx/coroutines/flow/Flow;Lno/sobernetics/streamlord/core/application/Streamlord;Ljakarta/servlet/http/HttpServletRequest;Lno/sobernetics/streamlord/core/application/StreamAuthorisation;Lkotlin/time/Duration;Lorg/springframework/core/task/AsyncTaskExecutor;Lkotlin/time/Duration;ILjava/lang/Object;)Lorg/springframework/web/servlet/mvc/method/annotation/StreamingResponseBody;

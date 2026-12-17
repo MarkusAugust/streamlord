@@ -1,5 +1,7 @@
 package no.sobernetics.streamlord.core.port.driven
 
+import no.sobernetics.streamlord.core.InternalStreamlordApi
+
 /**
  * Driven port: the channel through which encoded events leave the hexagon.
  *
@@ -8,6 +10,7 @@ package no.sobernetics.streamlord.core.port.driven
  * with one [write] followed by one [flush], so an implementation may buffer inside [write]
  * as long as [flush] pushes the bytes all the way to the socket.
  */
+@InternalStreamlordApi
 public interface SseSink {
     /** Write already-encoded SSE text. */
     public suspend fun write(text: String)
@@ -19,6 +22,7 @@ public interface SseSink {
 /**
  * An [SseSink] that keeps everything in memory. For tests, previews and golden files.
  */
+@InternalStreamlordApi
 public class BufferedSseSink : SseSink {
     private val buffer = StringBuilder()
     private var flushes = 0

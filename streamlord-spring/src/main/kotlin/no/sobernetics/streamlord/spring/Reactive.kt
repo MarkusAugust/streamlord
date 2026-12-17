@@ -3,6 +3,7 @@ package no.sobernetics.streamlord.spring
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.future.await
+import no.sobernetics.streamlord.core.InternalStreamlordApi
 import no.sobernetics.streamlord.core.SignalsTooLargeException
 import no.sobernetics.streamlord.core.application.Signals
 import no.sobernetics.streamlord.core.application.Streamlord
@@ -126,6 +127,7 @@ internal class WebFluxIncomingRequest(
 }
 
 /** This exchange as the core's [IncomingRequest] port. */
+@InternalStreamlordApi
 public fun ServerWebExchange.asIncomingRequest(): IncomingRequest = WebFluxIncomingRequest(this)
 
 /** `true` when the request came from a Datastar fetch action. */

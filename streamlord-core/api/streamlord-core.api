@@ -66,13 +66,6 @@ public final class no/sobernetics/streamlord/core/application/Streamlord {
 	public final fun getRequireJsonContentType ()Z
 	public final fun guard (Lno/sobernetics/streamlord/core/domain/DatastarEvent;)Lno/sobernetics/streamlord/core/domain/DatastarEvent;
 	public final fun guard (Lno/sobernetics/streamlord/core/domain/DatastarResponse;)Lno/sobernetics/streamlord/core/domain/DatastarResponse;
-	public final fun readSignals (Lno/sobernetics/streamlord/core/port/driven/IncomingRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun readSignals (Lno/sobernetics/streamlord/core/port/driven/IncomingRequest;Lkotlin/reflect/KType;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun readSignalsJson (Lno/sobernetics/streamlord/core/port/driven/IncomingRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun stream (Lno/sobernetics/streamlord/core/port/driven/SseSink;)Lno/sobernetics/streamlord/core/port/driving/DatastarStream;
-	public final fun stream (Lno/sobernetics/streamlord/core/port/driven/SseSink;Lno/sobernetics/streamlord/core/application/StreamAuthorisation;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun stream (Lno/sobernetics/streamlord/core/port/driven/SseSink;Lno/sobernetics/streamlord/core/application/StreamAuthorisation;Lkotlin/time/Duration;Lkotlin/coroutines/CoroutineContext;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun stream$default (Lno/sobernetics/streamlord/core/application/Streamlord;Lno/sobernetics/streamlord/core/port/driven/SseSink;Lno/sobernetics/streamlord/core/application/StreamAuthorisation;Lkotlin/time/Duration;Lkotlin/coroutines/CoroutineContext;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public final class no/sobernetics/streamlord/core/application/Streamlord$Companion {
@@ -453,30 +446,10 @@ public final class no/sobernetics/streamlord/core/json/JsonWriter {
 	public final fun writeString (Ljava/lang/String;)Ljava/lang/String;
 }
 
-public final class no/sobernetics/streamlord/core/port/driven/BufferedSseSink : no/sobernetics/streamlord/core/port/driven/SseSink {
-	public fun <init> ()V
-	public fun flush (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun getFlushCount ()I
-	public final fun text ()Ljava/lang/String;
-	public fun toString ()Ljava/lang/String;
-	public fun write (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
 public final class no/sobernetics/streamlord/core/port/driven/BuiltInSignalsCodec : no/sobernetics/streamlord/core/port/driven/SignalsCodec {
 	public static final field INSTANCE Lno/sobernetics/streamlord/core/port/driven/BuiltInSignalsCodec;
 	public fun decode (Ljava/lang/String;Lkotlin/reflect/KType;)Ljava/lang/Object;
 	public fun encode (Ljava/lang/Object;Lkotlin/reflect/KType;)Ljava/lang/String;
-}
-
-public abstract interface class no/sobernetics/streamlord/core/port/driven/IncomingRequest {
-	public abstract fun bodyText (ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun getMethod ()Ljava/lang/String;
-	public abstract fun header (Ljava/lang/String;)Ljava/lang/String;
-	public abstract fun queryParameter (Ljava/lang/String;)Ljava/lang/String;
-}
-
-public final class no/sobernetics/streamlord/core/port/driven/IncomingRequestKt {
-	public static final fun isDatastarRequest (Lno/sobernetics/streamlord/core/port/driven/IncomingRequest;)Z
 }
 
 public abstract interface class no/sobernetics/streamlord/core/port/driven/SignalsCodec {
@@ -486,11 +459,6 @@ public abstract interface class no/sobernetics/streamlord/core/port/driven/Signa
 
 public final class no/sobernetics/streamlord/core/port/driven/SignalsCodecKt {
 	public static final fun toJsonValue (Lno/sobernetics/streamlord/core/port/driven/SignalsCodec;Ljava/lang/Object;Lkotlin/reflect/KType;)Lno/sobernetics/streamlord/core/json/JsonValue;
-}
-
-public abstract interface class no/sobernetics/streamlord/core/port/driven/SseSink {
-	public abstract fun flush (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun write (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public abstract interface class no/sobernetics/streamlord/core/port/driving/DatastarStream {

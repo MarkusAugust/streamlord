@@ -9,6 +9,7 @@ import io.ktor.server.request.httpMethod
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readRemaining
 import kotlinx.io.readByteArray
+import no.sobernetics.streamlord.core.InternalStreamlordApi
 import no.sobernetics.streamlord.core.SignalsTooLargeException
 import no.sobernetics.streamlord.core.application.Signals
 import no.sobernetics.streamlord.core.port.driven.IncomingRequest
@@ -58,6 +59,7 @@ internal class KtorIncomingRequest(
 }
 
 /** This call as the core's [IncomingRequest] port. */
+@InternalStreamlordApi
 public fun ApplicationCall.asIncomingRequest(): IncomingRequest = KtorIncomingRequest(this)
 
 /** `true` when the request came from a Datastar fetch action. */

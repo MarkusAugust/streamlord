@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.runBlocking
+import no.sobernetics.streamlord.core.InternalStreamlordApi
 import no.sobernetics.streamlord.core.SignalsTooLargeException
 import no.sobernetics.streamlord.core.application.Signals
 import no.sobernetics.streamlord.core.application.StreamAuthorisation
@@ -443,6 +444,7 @@ internal class ServletIncomingRequest(
 }
 
 /** This request as the core's [IncomingRequest] port. */
+@InternalStreamlordApi
 public fun HttpServletRequest.asIncomingRequest(): IncomingRequest = ServletIncomingRequest(this)
 
 /** `true` when the request came from a Datastar fetch action. */
