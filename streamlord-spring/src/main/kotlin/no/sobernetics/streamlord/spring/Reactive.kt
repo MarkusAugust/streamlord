@@ -3,6 +3,7 @@ package no.sobernetics.streamlord.spring
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.future.await
+import no.sobernetics.streamlord.core.InternalStreamlordApi
 import no.sobernetics.streamlord.core.SignalsTooLargeException
 import no.sobernetics.streamlord.core.application.Signals
 import no.sobernetics.streamlord.core.application.Streamlord
@@ -21,7 +22,6 @@ import org.springframework.web.server.ServerWebExchange
 import java.nio.charset.StandardCharsets
 import kotlin.reflect.typeOf
 import java.time.Duration as JavaDuration
-import no.sobernetics.streamlord.core.InternalStreamlordApi
 
 /*
  * Spring WebFlux integration through Spring's own ServerSentEvent type, which lives in spring-web

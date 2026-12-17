@@ -9,13 +9,13 @@ import io.ktor.server.request.httpMethod
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readRemaining
 import kotlinx.io.readByteArray
+import no.sobernetics.streamlord.core.InternalStreamlordApi
 import no.sobernetics.streamlord.core.SignalsTooLargeException
 import no.sobernetics.streamlord.core.application.Signals
 import no.sobernetics.streamlord.core.port.driven.IncomingRequest
 import no.sobernetics.streamlord.core.port.driven.isDatastarRequest
 import no.sobernetics.streamlord.core.port.driven.rejectDeclaredLengthAbove
 import kotlin.reflect.typeOf
-import no.sobernetics.streamlord.core.InternalStreamlordApi
 
 /**
  * The [IncomingRequest] port implemented over a Ktor call.

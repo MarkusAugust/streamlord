@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.runBlocking
+import no.sobernetics.streamlord.core.InternalStreamlordApi
 import no.sobernetics.streamlord.core.SignalsTooLargeException
 import no.sobernetics.streamlord.core.application.Signals
 import no.sobernetics.streamlord.core.application.StreamAuthorisation
@@ -37,7 +38,6 @@ import java.util.concurrent.Callable
 import java.util.zip.GZIPOutputStream
 import kotlin.reflect.typeOf
 import kotlin.time.Duration
-import no.sobernetics.streamlord.core.InternalStreamlordApi
 
 /*
  * Spring WebMVC (servlet) integration.
