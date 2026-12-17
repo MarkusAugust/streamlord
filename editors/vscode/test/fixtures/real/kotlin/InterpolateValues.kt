@@ -1,6 +1,6 @@
 package forge.values
 
-import io.github.markusaugust.streamlord.core.domain.interpolate
+import no.sobernetics.streamlord.core.domain.interpolate
 
 // interpolate reads the prefixes it is given, and those alone.
 fun aliased(name: String) = interpolate(listOf("data-x-"), "<p data-x-text=\"%s\">%s</p>", name, name)

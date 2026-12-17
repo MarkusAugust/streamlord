@@ -104,7 +104,7 @@ subprojects {
         extensions.configure<org.jetbrains.dokka.gradle.DokkaExtension> {
             dokkaSourceSets.configureEach {
                 perPackageOption {
-                    matchingRegex.set("""io\.github\.markusaugust\.streamlord\.core\.(client|catalog)""")
+                    matchingRegex.set("""no\.sobernetics\.streamlord\.core\.(client|catalog)""")
                     suppress.set(true)
                 }
             }
@@ -137,7 +137,7 @@ subprojects {
             explicitApi()
             @OptIn(ExperimentalAbiValidation::class)
             abiValidation {
-                filters { exclude { annotatedWith.add("io.github.markusaugust.streamlord.core.InternalStreamlordApi") } }
+                filters { exclude { annotatedWith.add("no.sobernetics.streamlord.core.InternalStreamlordApi") } }
             }
         }
         jvmToolchain(21)
@@ -147,7 +147,7 @@ subprojects {
             freeCompilerArgs.addAll("-Xjdk-release=17", "-Xjsr305=strict")
             // The API the modules share among themselves. The samples and the demo stand for an
             // application's code, so they compile without it, as an application would.
-            if (name !in setOf("docs-samples", "demo", "build-plugin-tests", "compiled-cases")) optIn.add("io.github.markusaugust.streamlord.core.InternalStreamlordApi")
+            if (name !in setOf("docs-samples", "demo", "build-plugin-tests", "compiled-cases")) optIn.add("no.sobernetics.streamlord.core.InternalStreamlordApi")
             /*
              * A Kotlin compiler reads metadata at most one version ahead of its own, so modules
              * built by this Kotlin at its own level would refuse to compile in a project on the
@@ -196,7 +196,7 @@ subprojects {
             else -> project.name.removePrefix("streamlord-").replace('-', '.')
         }
     tasks.withType<Jar>().matching { it.name == "jar" }.configureEach {
-        manifest.attributes("Automatic-Module-Name" to "io.github.markusaugust.streamlord.$rootPackage")
+        manifest.attributes("Automatic-Module-Name" to "no.sobernetics.streamlord.$rootPackage")
     }
 
     // The javadoc jar is the publish plugin's own task, which the Jar rule above does not reach.

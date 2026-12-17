@@ -1,9 +1,3 @@
-import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
-import io.github.markusaugust.streamlord.core.domain.PatchElements
-import io.github.markusaugust.streamlord.demo.RUNNABLES
-import io.github.markusaugust.streamlord.demo.RUN_VALUE_MAX
-import io.github.markusaugust.streamlord.demo.Runnable
-import io.github.markusaugust.streamlord.demo.recordedEvents
 import kotlinx.coroutines.runBlocking
 import kotlinx.html.ButtonType
 import kotlinx.html.InputType
@@ -19,6 +13,12 @@ import kotlinx.html.select
 import kotlinx.html.stream.createHTML
 import kotlinx.html.unsafe
 import kotlinx.serialization.json.JsonPrimitive
+import no.sobernetics.streamlord.core.domain.ElementPatchMode
+import no.sobernetics.streamlord.core.domain.PatchElements
+import no.sobernetics.streamlord.demo.RUNNABLES
+import no.sobernetics.streamlord.demo.RUN_VALUE_MAX
+import no.sobernetics.streamlord.demo.Runnable
+import no.sobernetics.streamlord.demo.recordedEvents
 import java.io.File
 import kotlin.system.exitProcess
 

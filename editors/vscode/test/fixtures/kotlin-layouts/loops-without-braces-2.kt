@@ -1,7 +1,7 @@
-import io.github.markusaugust.streamlord.core.domain.*
+import no.sobernetics.streamlord.core.domain.*
 import kotlinx.html.*
 import kotlinx.html.stream.createHTML
-import io.github.markusaugust.streamlord.html.*
+import no.sobernetics.streamlord.html.*
 
 // fresh309-a7f0/a.cases #24
 object Case290 {

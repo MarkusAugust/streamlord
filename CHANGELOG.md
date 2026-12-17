@@ -19,10 +19,13 @@ All notable changes to Streamlord are recorded here. The format follows
   | `io.github.markusaugust.streamlord:streamlord-html-pro` | `no.sobernetics.streamlord:streamlord-kotlinx-html-datastar-pro` |
   | `id("io.github.markusaugust.streamlord")` | `id("no.sobernetics.streamlord")` |
 
-  The Kotlin packages are unchanged in this step, and so are the Java module names and the ids of
-  the IntelliJ plugin and the VS Code extension. Take every line of the old group out: the BOM
-  holds the new group alone, so a jar of the old one left beside it is never raised and brings
-  the same classes a second time.
+  The ids of the IntelliJ plugin and the VS Code extension stay. Take every line of the old group
+  out: the BOM holds the new group alone, so a jar of the old one left beside it is never raised.
+- The Kotlin packages and the Java module names follow: `io.github.markusaugust.streamlord.*` is
+  `no.sobernetics.streamlord.*`, so `import io.github.markusaugust.streamlord.html.*` becomes
+  `import no.sobernetics.streamlord.html.*`. Replacing the one prefix in your sources is all it
+  takes. The editors read Streamlord's calls by the new package only, so a project still on 0.26.0
+  gets no help with the DSL from this release of them.
 
 - The events (`PatchElements`, `PatchSignals`, `ExecuteScript`), the responses (`ElementsResponse`,
   `SignalsResponse`, `ScriptResponse`), `SseMessage`, `SseFrame` and `SignalFilter` are plain

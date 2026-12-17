@@ -1,6 +1,6 @@
 package forge.views
 
-import io.github.markusaugust.streamlord.html.*
+import no.sobernetics.streamlord.html.*
 import kotlinx.html.*
 
 fun FlowContent.broken(count: Int, name: String) {

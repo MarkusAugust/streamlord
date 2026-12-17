@@ -1,6 +1,6 @@
-import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
-import io.github.markusaugust.streamlord.core.domain.PatchElements
-import io.github.markusaugust.streamlord.demo.RUNNABLES
+import no.sobernetics.streamlord.core.domain.ElementPatchMode
+import no.sobernetics.streamlord.core.domain.PatchElements
+import no.sobernetics.streamlord.demo.RUNNABLES
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
  * the one the browser would show.
  */
 class RunnablesTest {
-    private val demoSource = File("../demo/src/main/kotlin/io/github/markusaugust/streamlord/demo/Runnable.kt")
+    private val demoSource = File("../demo/src/main/kotlin/no/sobernetics/streamlord/demo/Runnable.kt")
     private val pages = File("../docs/src/content/docs")
 
     @Test

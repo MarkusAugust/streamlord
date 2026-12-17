@@ -1,6 +1,6 @@
 package forge.views
 
-import io.github.markusaugust.streamlord.html.*
+import no.sobernetics.streamlord.html.*
 import kotlinx.html.*
 
 // A Datastar attribute written twice on an element of a string: the browser keeps the first.

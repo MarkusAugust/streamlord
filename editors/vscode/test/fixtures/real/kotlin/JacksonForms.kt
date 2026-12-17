@@ -2,7 +2,7 @@ package forge.views
 
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonProperty
-import io.github.markusaugust.streamlord.html.*
+import no.sobernetics.streamlord.html.*
 import kotlinx.html.*
 
 data class JxForm(
@@ -11,6 +11,6 @@ data class JxForm(
     @JsonIgnore val jxSecret: String = "",
 )
 
-fun FlowContent.jxSearch(codec: io.github.markusaugust.streamlord.core.port.driven.SignalsCodec) {
+fun FlowContent.jxSearch(codec: no.sobernetics.streamlord.core.port.driven.SignalsCodec) {
     div { dataSignals(codec.toJsonValue(JxForm())) }
 }

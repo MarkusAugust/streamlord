@@ -123,9 +123,9 @@ abstract class GenerateCatalogNames : DefaultTask() {
         val text =
             """
             |// Generated from catalog/${file.name} by :streamlord-core:generateCatalogNames. Do not edit.
-            |package io.github.markusaugust.streamlord.core.catalog
+            |package no.sobernetics.streamlord.core.catalog
             |
-            |import io.github.markusaugust.streamlord.core.InternalStreamlordApi
+            |import no.sobernetics.streamlord.core.InternalStreamlordApi
             |
             |/**
             | * The names in catalog/${file.name} that core reads, in the catalog's order. Only the two
@@ -157,7 +157,7 @@ abstract class GenerateCatalogNames : DefaultTask() {
             |}
             |
             """.trimMargin()
-        val out = output.get().asFile.resolve("io/github/markusaugust/streamlord/core/catalog/CatalogNames.kt")
+        val out = output.get().asFile.resolve("no/sobernetics/streamlord/core/catalog/CatalogNames.kt")
         out.parentFile.mkdirs()
         out.writeText(text)
 
@@ -185,7 +185,7 @@ abstract class GenerateCatalogNames : DefaultTask() {
         val syntaxText =
             """
             |// Generated from catalog/${syntaxFile.name} by :streamlord-core:generateCatalogNames. Do not edit.
-            |package io.github.markusaugust.streamlord.core.catalog
+            |package no.sobernetics.streamlord.core.catalog
             |
             |/** The template engines' constructs in catalog/${syntaxFile.name}, in its order. */
             |internal object CatalogTemplateSyntax {

@@ -44,7 +44,7 @@ dependencies { streamlordCheckProgram(project(":streamlord-check")) }
 streamlord { program.setFrom(streamlordCheckProgram) }
 
 application {
-    mainClass.set("io.github.markusaugust.streamlord.demo.MainKt")
+    mainClass.set("no.sobernetics.streamlord.demo.MainKt")
 }
 
 /*
@@ -62,7 +62,7 @@ graalvmNative {
     binaries {
         named("main") {
             imageName.set("streamlord-live")
-            mainClass.set("io.github.markusaugust.streamlord.demo.MainKt")
+            mainClass.set("no.sobernetics.streamlord.demo.MainKt")
 
             // A build that cannot be native should fail, not quietly produce a JVM image
             // with none of the startup or the memory this exists for.

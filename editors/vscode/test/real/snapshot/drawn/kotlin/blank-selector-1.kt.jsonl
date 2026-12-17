@@ -1,6 +1,6 @@
 {"what":"file","language":"kotlin"}
 {"what":"diagnostic","code":"mode-needs-selector","link":"https://streamlord.sobernetics.no/messages/#mode-needs-selector","message":"patchElements throws: Patch mode 'append' requires a selector.","range":"4:9-4:22","severity":"Error","source":"streamlord"}
 {"what":"diagnostic","code":"blank-selector","link":"https://streamlord.sobernetics.no/messages/#blank-selector","message":"removeElements throws: selector must not be blank.","range":"8:24-8:27","severity":"Error","source":"streamlord"}
-{"what":"action","at":"1:1-8:28","n":0,"after":{"value":"cfff8e5a6a95"},"edits":[{"file":"drawn/kotlin/blank-selector-1.kt","range":"4:37-4:37","text":"selector = \"\", "}],"kind":"quickfix","preferred":true,"title":"Add selector = \"\""}
-{"what":"action","at":"4:9-4:22","n":0,"after":{"value":"cfff8e5a6a95"},"edits":[{"file":"drawn/kotlin/blank-selector-1.kt","range":"4:37-4:37","text":"selector = \"\", "}],"kind":"quickfix","preferred":true,"title":"Add selector = \"\""}
+{"what":"action","at":"1:1-8:28","n":0,"after":{"value":"ac9f7ec611b9"},"edits":[{"file":"drawn/kotlin/blank-selector-1.kt","range":"4:37-4:37","text":"selector = \"\", "}],"kind":"quickfix","preferred":true,"title":"Add selector = \"\""}
+{"what":"action","at":"4:9-4:22","n":0,"after":{"value":"ac9f7ec611b9"},"edits":[{"file":"drawn/kotlin/blank-selector-1.kt","range":"4:37-4:37","text":"selector = \"\", "}],"kind":"quickfix","preferred":true,"title":"Add selector = \"\""}
 {"what":"rename","at":"1:1-8:28","error":"No signal here to rename."}

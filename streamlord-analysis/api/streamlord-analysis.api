@@ -1,119 +1,119 @@
-public final class io/github/markusaugust/streamlord/analysis/Analyzer {
+public final class no/sobernetics/streamlord/analysis/Analyzer {
 	public fun <init> ()V
 	public final fun analyzeHtml (Ljava/lang/String;Ljava/lang/String;)Ljava/util/List;
-	public static synthetic fun analyzeHtml$default (Lio/github/markusaugust/streamlord/analysis/Analyzer;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/util/List;
+	public static synthetic fun analyzeHtml$default (Lno/sobernetics/streamlord/analysis/Analyzer;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/util/List;
 	public final fun analyzeKotlin (Ljava/lang/String;Ljava/lang/String;)Ljava/util/List;
-	public static synthetic fun analyzeKotlin$default (Lio/github/markusaugust/streamlord/analysis/Analyzer;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/util/List;
+	public static synthetic fun analyzeKotlin$default (Lno/sobernetics/streamlord/analysis/Analyzer;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/util/List;
 }
 
-public final class io/github/markusaugust/streamlord/analysis/Issue {
+public final class no/sobernetics/streamlord/analysis/Issue {
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun format (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-	public final fun getCode ()Lio/github/markusaugust/streamlord/analysis/IssueCode;
+	public final fun getCode ()Lno/sobernetics/streamlord/analysis/IssueCode;
 	public final fun getEnd ()I
 	public final fun getLink ()Ljava/lang/String;
 	public final fun getMessage ()Ljava/lang/String;
-	public final fun getSeverity ()Lio/github/markusaugust/streamlord/analysis/Severity;
+	public final fun getSeverity ()Lno/sobernetics/streamlord/analysis/Severity;
 	public final fun getStart ()I
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class io/github/markusaugust/streamlord/analysis/IssueCode : java/lang/Enum {
-	public static final field ACTION_ARGUMENT Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field ACTION_ARITY Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field ACTION_SPACE Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field ATTRIBUTE_NAME_CASE Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field BLANK_SELECTOR Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field COMPUTED_VALUE Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field EMPTY_EXPRESSION Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field EVENT_REFUSED Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field EXPRESSION_SYNTAX Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field FETCH_EVENT_TYPE Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field FILTER_PATTERN Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field INDICATOR_INVALID_FORM Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field INDICATOR_ORDER Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field INDICATOR_SHARED Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field INDICATOR_WITHOUT_ACTION Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field INVALID_NONCE Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field KEY_AND_VALUE Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field KEY_CASE Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field KEY_CASE_WIRE Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field KEY_REFUSED Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field KOTLIN_INTERPOLATION Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field LITERAL_REWRITTEN Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field MISSING_KEY Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field MISSING_KEY_OR_VALUE Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field MISSING_NONCE Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field MISSING_VALUE Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field MODE_NEEDS_SELECTOR Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field MODIFIER_ARGS Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field ONE_VALUE Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field OPTION_VALUE Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field PREFIX_MISMATCH Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field PRO_ACTION Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field PRO_ATTRIBUTE Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field REPEATED_ATTRIBUTE Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field SCOPE_NAME Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field SCRIPT_CLOSE Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field SELECTOR_NEWLINE Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field SELECTOR_WITHOUT_TRANSITION Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field SHOW_WITH_HIDDEN Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field SIGNAL_KEBAB Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field SIGNAL_NAME Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field SIGNAL_NAME_EXPECTED Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field SIGNAL_NAME_HYPHEN Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field SIGNAL_NEVER_DECLARED Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field SIGNAL_NOT_READ Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field SIGNAL_NULL Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field STATEMENT_SPLIT Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field UNEXPECTED_KEY Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field UNEXPECTED_VALUE Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field UNKNOWN_ACTION Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field UNKNOWN_ATTRIBUTE Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field UNKNOWN_MODIFIER Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field UNKNOWN_OPTION Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field UNKNOWN_SIGNAL Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field UNNEEDED_UNSAFE_EVAL Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field UNSAFE_INTERPOLATION Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static final field WRONG_ELEMENT Lio/github/markusaugust/streamlord/analysis/IssueCode;
+public final class no/sobernetics/streamlord/analysis/IssueCode : java/lang/Enum {
+	public static final field ACTION_ARGUMENT Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field ACTION_ARITY Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field ACTION_SPACE Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field ATTRIBUTE_NAME_CASE Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field BLANK_SELECTOR Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field COMPUTED_VALUE Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field EMPTY_EXPRESSION Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field EVENT_REFUSED Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field EXPRESSION_SYNTAX Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field FETCH_EVENT_TYPE Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field FILTER_PATTERN Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field INDICATOR_INVALID_FORM Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field INDICATOR_ORDER Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field INDICATOR_SHARED Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field INDICATOR_WITHOUT_ACTION Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field INVALID_NONCE Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field KEY_AND_VALUE Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field KEY_CASE Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field KEY_CASE_WIRE Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field KEY_REFUSED Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field KOTLIN_INTERPOLATION Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field LITERAL_REWRITTEN Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field MISSING_KEY Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field MISSING_KEY_OR_VALUE Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field MISSING_NONCE Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field MISSING_VALUE Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field MODE_NEEDS_SELECTOR Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field MODIFIER_ARGS Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field ONE_VALUE Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field OPTION_VALUE Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field PREFIX_MISMATCH Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field PRO_ACTION Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field PRO_ATTRIBUTE Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field REPEATED_ATTRIBUTE Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field SCOPE_NAME Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field SCRIPT_CLOSE Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field SELECTOR_NEWLINE Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field SELECTOR_WITHOUT_TRANSITION Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field SHOW_WITH_HIDDEN Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field SIGNAL_KEBAB Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field SIGNAL_NAME Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field SIGNAL_NAME_EXPECTED Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field SIGNAL_NAME_HYPHEN Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field SIGNAL_NEVER_DECLARED Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field SIGNAL_NOT_READ Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field SIGNAL_NULL Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field STATEMENT_SPLIT Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field UNEXPECTED_KEY Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field UNEXPECTED_VALUE Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field UNKNOWN_ACTION Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field UNKNOWN_ATTRIBUTE Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field UNKNOWN_MODIFIER Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field UNKNOWN_OPTION Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field UNKNOWN_SIGNAL Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field UNNEEDED_UNSAFE_EVAL Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field UNSAFE_INTERPOLATION Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field WRONG_ELEMENT Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public final fun getId ()Ljava/lang/String;
 	public fun toString ()Ljava/lang/String;
-	public static fun valueOf (Ljava/lang/String;)Lio/github/markusaugust/streamlord/analysis/IssueCode;
-	public static fun values ()[Lio/github/markusaugust/streamlord/analysis/IssueCode;
+	public static fun valueOf (Ljava/lang/String;)Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static fun values ()[Lno/sobernetics/streamlord/analysis/IssueCode;
 }
 
-public final class io/github/markusaugust/streamlord/analysis/PlatformJvmKt {
-	public static final fun analyzeProject (Lio/github/markusaugust/streamlord/analysis/Analyzer;Ljava/io/File;Ljava/lang/String;)Ljava/util/List;
-	public static synthetic fun analyzeProject$default (Lio/github/markusaugust/streamlord/analysis/Analyzer;Ljava/io/File;Ljava/lang/String;ILjava/lang/Object;)Ljava/util/List;
-	public static final fun checkProject (Lio/github/markusaugust/streamlord/analysis/Analyzer;Ljava/io/File;Ljava/lang/String;)V
-	public static synthetic fun checkProject$default (Lio/github/markusaugust/streamlord/analysis/Analyzer;Ljava/io/File;Ljava/lang/String;ILjava/lang/Object;)V
+public final class no/sobernetics/streamlord/analysis/PlatformJvmKt {
+	public static final fun analyzeProject (Lno/sobernetics/streamlord/analysis/Analyzer;Ljava/io/File;Ljava/lang/String;)Ljava/util/List;
+	public static synthetic fun analyzeProject$default (Lno/sobernetics/streamlord/analysis/Analyzer;Ljava/io/File;Ljava/lang/String;ILjava/lang/Object;)Ljava/util/List;
+	public static final fun checkProject (Lno/sobernetics/streamlord/analysis/Analyzer;Ljava/io/File;Ljava/lang/String;)V
+	public static synthetic fun checkProject$default (Lno/sobernetics/streamlord/analysis/Analyzer;Ljava/io/File;Ljava/lang/String;ILjava/lang/Object;)V
 }
 
-public final class io/github/markusaugust/streamlord/analysis/ProjectIssue {
+public final class no/sobernetics/streamlord/analysis/ProjectIssue {
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun format ()Ljava/lang/String;
 	public final fun getColumn ()I
 	public final fun getFails ()Z
-	public final fun getIssue ()Lio/github/markusaugust/streamlord/analysis/Issue;
+	public final fun getIssue ()Lno/sobernetics/streamlord/analysis/Issue;
 	public final fun getLine ()I
 	public final fun getPath ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class io/github/markusaugust/streamlord/analysis/ProjectKt {
+public final class no/sobernetics/streamlord/analysis/ProjectKt {
 	public static final fun failures (Ljava/util/List;)Ljava/util/List;
 }
 
-public final class io/github/markusaugust/streamlord/analysis/Severity : java/lang/Enum {
-	public static final field ERROR Lio/github/markusaugust/streamlord/analysis/Severity;
-	public static final field HINT Lio/github/markusaugust/streamlord/analysis/Severity;
-	public static final field INFO Lio/github/markusaugust/streamlord/analysis/Severity;
-	public static final field WARNING Lio/github/markusaugust/streamlord/analysis/Severity;
+public final class no/sobernetics/streamlord/analysis/Severity : java/lang/Enum {
+	public static final field ERROR Lno/sobernetics/streamlord/analysis/Severity;
+	public static final field HINT Lno/sobernetics/streamlord/analysis/Severity;
+	public static final field INFO Lno/sobernetics/streamlord/analysis/Severity;
+	public static final field WARNING Lno/sobernetics/streamlord/analysis/Severity;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lio/github/markusaugust/streamlord/analysis/Severity;
-	public static fun values ()[Lio/github/markusaugust/streamlord/analysis/Severity;
+	public static fun valueOf (Ljava/lang/String;)Lno/sobernetics/streamlord/analysis/Severity;
+	public static fun values ()[Lno/sobernetics/streamlord/analysis/Severity;
 }
 

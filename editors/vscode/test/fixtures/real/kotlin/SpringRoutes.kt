@@ -1,6 +1,6 @@
 package forge.routes
 
-import io.github.markusaugust.streamlord.spring.*
+import no.sobernetics.streamlord.spring.*
 import org.springframework.web.bind.annotation.*
 
 @RestController

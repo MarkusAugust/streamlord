@@ -76,7 +76,7 @@ What happens:
 - Any other title is added to the list, and the message is cleared.
 
 There are readers for the other types too: `int`, `long`, `double`, `decimal` (a `BigDecimal`,
-imported from `io.github.markusaugust.streamlord.core.json`) and `boolean`. `obj` and `array` read
+imported from `no.sobernetics.streamlord.core.json`) and `boolean`. `obj` and `array` read
 an object or a list. For a value inside an object, use `obj("address")?.string("city")`, or
 `path("address", "city")` for the raw JSON value. `has("title")` tells you whether the page sent
 the signal at all, also when its value is `null`.

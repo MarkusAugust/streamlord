@@ -1,3 +1,3 @@
-import io.github.markusaugust.streamlord.html.peek
+import no.sobernetics.streamlord.html.peek
 
 fun f() = peek("$count")

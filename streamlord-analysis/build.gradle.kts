@@ -102,7 +102,7 @@ abstract class GenerateCatalogText : DefaultTask() {
         val text =
             """
             |// Generated from catalog/${file.name}, catalog/dom-events.json, catalog/template-syntax.json and catalog/javascript-words.json by :streamlord-analysis:generateCatalogText. Do not edit.
-            |package io.github.markusaugust.streamlord.analysis
+            |package no.sobernetics.streamlord.analysis
             |
             |/** catalog/${file.name} as it stands, for [Catalog.default]. */
             |internal object CatalogText {
@@ -133,7 +133,7 @@ abstract class GenerateCatalogText : DefaultTask() {
             |}
             |
             """.trimMargin()
-        val out = output.get().asFile.resolve("io/github/markusaugust/streamlord/analysis/CatalogText.kt")
+        val out = output.get().asFile.resolve("no/sobernetics/streamlord/analysis/CatalogText.kt")
         out.parentFile.mkdirs()
         out.writeText(text)
     }

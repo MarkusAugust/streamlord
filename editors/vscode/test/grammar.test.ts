@@ -109,7 +109,7 @@ async function baseTokens(line: string): Promise<{ text: string; scopes: string[
 }
 
 /** The DSL's import, after which a file's DSL calls are Streamlord's. */
-const DSL_IMPORT = "import io.github.markusaugust.streamlord.html.*";
+const DSL_IMPORT = "import no.sobernetics.streamlord.html.*";
 
 /** A reader of one line of `scope`, loaded first so a timing measures the reading alone; a Kotlin line follows the DSL's import. */
 async function lineReader(scope: string): Promise<(line: string) => void> {
@@ -151,13 +151,13 @@ describe("kotlin injection grammar", () => {
     const embedded = (t: { text: string; scopes: string[] }[]) => t.some((x) => x.scopes.includes("meta.embedded.inline.datastar"));
     assert.ok(embedded(await tokens("source.kotlin", call)), "with the import");
     assert.ok(!embedded(await tokens("source.kotlin", call, false)), "without it");
-    const inPackage = await tokenLines("source.kotlin", ["package io.github.markusaugust.streamlord.html", call]);
+    const inPackage = await tokenLines("source.kotlin", ["package no.sobernetics.streamlord.html", call]);
     assert.ok(embedded(inPackage[1]!), "in the DSL's own package");
     // An import inside a comment or a raw string opens nothing, and a name that only starts as the package is another.
     for (const [why, lines] of [
       ["in a block comment", ["/*", DSL_IMPORT, "*/", call]],
       ["in a raw string", ['val sample = """', DSL_IMPORT, '"""', call]],
-      ["another package", ["package io.github.markusaugust.streamlord.htmlx", call]],
+      ["another package", ["package no.sobernetics.streamlord.htmlx", call]],
     ] as const) {
       const t = await tokenLines("source.kotlin", [...lines]);
       const last = t[t.length - 1]!;
@@ -228,7 +228,7 @@ describe("kotlin injection grammar", () => {
   });
 
   it("opens the file's DSL region once, and adds nothing to Kotlin's own scopes", async () => {
-    const lines = await tokenLines("source.kotlin", [DSL_IMPORT, "import io.github.markusaugust.streamlord.html.signal", "val x = 1"]);
+    const lines = await tokenLines("source.kotlin", [DSL_IMPORT, "import no.sobernetics.streamlord.html.signal", "val x = 1"]);
     for (const line of lines) for (const t of line) assert.equal(t.scopes.filter((s) => s === "meta.dsl-file.streamlord").length, 1, t.text);
     const bare = await tokens("source.kotlin", "val x = 1", false);
     assert.deepEqual(lines[2]!.map((t) => t.scopes.filter((s) => s !== "meta.dsl-file.streamlord")), bare.map((t) => t.scopes));
@@ -622,7 +622,7 @@ describe("datastar colours in Kotlin strings", () => {
   });
 
   it("colours the expression of each DSL expression helper, and of each option of FetchOptions that takes one", async () => {
-    const pro = "import io.github.markusaugust.streamlord.html.pro.*";
+    const pro = "import no.sobernetics.streamlord.html.pro.*";
     for (const call of [
       ...["getExpr", "postExpr", "putExpr", "patchExpr", "deleteExpr", "queryExpr", "setAllExpr"].map((fn) => `dataOnClick(${fn}("\\$b"))`),
       `dataText(fitExpr("\\$b", "0", "1", "0", "1"))`,
