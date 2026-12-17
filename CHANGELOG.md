@@ -24,8 +24,9 @@ All notable changes to Streamlord are recorded here. The format follows
 - The Kotlin packages and the Java module names follow: `io.github.markusaugust.streamlord.*` is
   `no.sobernetics.streamlord.*`, so `import io.github.markusaugust.streamlord.html.*` becomes
   `import no.sobernetics.streamlord.html.*`. Replacing the one prefix in your sources is all it
-  takes. The editors read Streamlord's calls by the new package only, so a project still on 0.26.0
-  gets no help with the DSL from this release of them.
+  takes. The editors know Streamlord by the new package only, so a project still on 0.26.0 gets
+  no Streamlord help in its Kotlin files from this release of them, for the SDK's calls and the
+  DSL alike; its templates and HTML files are read as before.
 
 - The events (`PatchElements`, `PatchSignals`, `ExecuteScript`), the responses (`ElementsResponse`,
   `SignalsResponse`, `ScriptResponse`), `SseMessage`, `SseFrame` and `SignalFilter` are plain
