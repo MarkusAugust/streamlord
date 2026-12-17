@@ -15,7 +15,8 @@ class StreamlordModulesTest : BasePlatformTestCase() {
         for (library in StreamlordLibrary.entries) {
             val root = markerJar(library)
             assertNotNull(library.marker, root)
-            val module = "streamlord-" + library.name.lowercase()
+            // The DSL's module is named for what it builds on, kotlinx.html.
+            val module = if (library == StreamlordLibrary.HTML) "streamlord-kotlinx-html" else "streamlord-" + library.name.lowercase()
             assertTrue("${library.marker} in $root", module in root!!.invariantSeparatorsPath)
         }
     }
