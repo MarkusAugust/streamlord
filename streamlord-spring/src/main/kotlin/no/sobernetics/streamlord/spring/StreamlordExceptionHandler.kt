@@ -64,14 +64,6 @@ public class StreamlordExceptionHandler {
     public fun signalsNotJson(e: SignalsMediaTypeException): ResponseEntity<Void> =
         notStarted(e).let { ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).build() }
 
-    /** [signalsTooLarge] as 0.12 had it, for code compiled against it; not a handler. */
-    @Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
-    public fun signalsTooLarge(): ResponseEntity<Void> = ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).build()
-
-    /** [signalsUnreadable] as 0.12 had it, for code compiled against it; not a handler. */
-    @Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
-    public fun signalsUnreadable(): ResponseEntity<Void> = ResponseEntity.badRequest().build()
-
     /*
      * Throws [e] on when the response has started. Spring MVC runs the advice again on the dispatch
      * after a stream fails, with the request it answers in RequestContextHolder; WebFlux has none

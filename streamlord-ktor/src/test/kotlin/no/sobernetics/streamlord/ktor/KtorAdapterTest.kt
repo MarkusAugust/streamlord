@@ -33,11 +33,9 @@ import no.sobernetics.streamlord.core.domain.ElementPatchMode
 import no.sobernetics.streamlord.core.domain.InterpolatedExpressionException
 import no.sobernetics.streamlord.core.domain.PatchSignals
 import no.sobernetics.streamlord.core.json.JsonWriter
-import no.sobernetics.streamlord.core.port.driving.DatastarStream
 import no.sobernetics.streamlord.core.port.driving.patchSignals
 import no.sobernetics.streamlord.html.patchElements
 import no.sobernetics.streamlord.json.kotlinx.KotlinxSignalsCodec
-import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -107,39 +105,6 @@ class KtorAdapterTest {
                         flow<DatastarEvent> { withContext(Dispatchers.Default) { delay(300.milliseconds) } },
                         heartbeat = 50.milliseconds,
                     )
-                }
-            }
-
-            val body = client.get("/quiet").bodyAsText()
-
-            assertTrue(": keep-alive" in body, body)
-        }
-
-    // The JVM entry point code compiled against 0.12 calls: it must keep the plugin's heartbeat.
-    @Test
-    fun `the 0_12 signature still applies the plugin's heartbeat`() =
-        testApplication {
-            install(StreamlordPlugin) { heartbeat = 50.milliseconds }
-            routing {
-                get("/quiet") {
-                    val block: suspend DatastarStream.() -> Unit = {
-                        withContext(Dispatchers.Default) { delay(300.milliseconds) }
-                    }
-                    val old =
-                        Class.forName("no.sobernetics.streamlord.ktor.ResponsesKt").getMethod(
-                            "respondDatastar\$default",
-                            io.ktor.server.application.ApplicationCall::class.java,
-                            HttpStatusCode::class.java,
-                            no.sobernetics.streamlord.core.application.StreamAuthorisation::class.java,
-                            Function2::class.java,
-                            kotlin.coroutines.Continuation::class.java,
-                            Int::class.javaPrimitiveType,
-                            Any::class.java,
-                        )
-                    // Mask 0b11: status and authorisation left to their defaults.
-                    suspendCoroutineUninterceptedOrReturn<Any?> { continuation ->
-                        old.invoke(null, call, null, null, block, continuation, 0b11, null)
-                    }
                 }
             }
 

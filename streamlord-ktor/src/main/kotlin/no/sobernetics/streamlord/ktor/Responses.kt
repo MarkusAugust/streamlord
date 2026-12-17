@@ -250,26 +250,6 @@ public suspend fun ApplicationCall.respondDatastar(
     respondStream(HttpStatusCode.OK, authorisation, heartbeat) { sendAll(events) }
 }
 
-/** [respondDatastar] as 0.12 had it, with a status and before `heartbeat`, for code compiled against it. */
-@Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
-public suspend fun ApplicationCall.respondDatastar(
-    status: HttpStatusCode = HttpStatusCode.OK,
-    authorisation: StreamAuthorisation? = null,
-    block: suspend DatastarStream.() -> Unit,
-) {
-    respondStream(status, authorisation, streamlord.heartbeat, block)
-}
-
-/** The [Flow] variant of [respondDatastar] as 0.12 had it, for code compiled against it. */
-@Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
-public suspend fun ApplicationCall.respondDatastar(
-    events: Flow<DatastarEvent>,
-    status: HttpStatusCode = HttpStatusCode.OK,
-    authorisation: StreamAuthorisation? = null,
-) {
-    respondStream(status, authorisation, streamlord.heartbeat) { sendAll(events) }
-}
-
 /**
  * Respond with a single non-SSE Datastar response: `text/html`, `application/json` or
  * `text/javascript`. Always `200 OK`: Datastar's client reads the body of no other status.
@@ -327,54 +307,6 @@ public suspend fun ApplicationCall.respondScript(
     attributes: Map<String, String> = emptyMap(),
 ) {
     respondDatastar(ScriptResponse(script, attributes))
-}
-
-/*
- * The 0.12 signatures with a status, which Datastar's client ignored the body of for anything but
- * 200. Kept for code compiled against them; the inline respondSignals, inlined into such code,
- * calls the String one.
- */
-
-/** [respondDatastar] for a [DatastarResponse] as 0.12 had it, for code compiled against it. */
-@Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
-public suspend fun ApplicationCall.respondDatastar(
-    response: DatastarResponse,
-    status: HttpStatusCode = HttpStatusCode.OK,
-) {
-    respondResponse(response, status)
-}
-
-/** [respondElements] as 0.12 had it, for code compiled against it. */
-@Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
-public suspend fun ApplicationCall.respondElements(
-    elements: String,
-    selector: String? = null,
-    mode: ElementPatchMode = ElementPatchMode.DEFAULT,
-    namespace: ElementNamespace = ElementNamespace.DEFAULT,
-    useViewTransition: Boolean = false,
-    status: HttpStatusCode = HttpStatusCode.OK,
-) {
-    respondResponse(ElementsResponse(elements, selector, mode, namespace, useViewTransition), status)
-}
-
-/** [respondSignals] as 0.12 had it, for code compiled against it. */
-@Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
-public suspend fun ApplicationCall.respondSignals(
-    signals: String,
-    onlyIfMissing: Boolean = false,
-    status: HttpStatusCode = HttpStatusCode.OK,
-) {
-    respondResponse(SignalsResponse(signals, onlyIfMissing), status)
-}
-
-/** [respondScript] as 0.12 had it, for code compiled against it. */
-@Deprecated("Kept for binary compatibility.", level = DeprecationLevel.HIDDEN)
-public suspend fun ApplicationCall.respondScript(
-    script: String,
-    attributes: Map<String, String> = emptyMap(),
-    status: HttpStatusCode = HttpStatusCode.OK,
-) {
-    respondResponse(ScriptResponse(script, attributes), status)
 }
 
 /** How long a failed stream gives the engine to take its last frames before the connection is cut. */
