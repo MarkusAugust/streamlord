@@ -32,6 +32,13 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class KotlinxSignalsCodecTest {
+    // kotlinx reads any number; Streamlord's parser refuses one past its length, and that is the request's fault too.
+    @Test
+    fun `a value Streamlord's parser refuses is the request's fault`() {
+        val digits = "1".repeat(2_000)
+        assertFailsWith<SignalsDecodeException> { codec.decode<List<JsonValue>>("[$digits]") }
+    }
+
     @Serializable
     data class Signals(
         val search: String = "",

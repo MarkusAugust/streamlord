@@ -57,7 +57,8 @@ public class StreamlordExceptionHandler {
         notStarted(e).let { ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).build() }
 
     @ExceptionHandler(SignalsDecodeException::class)
-    public fun signalsUnreadable(e: SignalsDecodeException): ResponseEntity<Void> = notStarted(e).let { ResponseEntity.badRequest().build() }
+    public fun signalsUnreadable(e: SignalsDecodeException): ResponseEntity<Void> =
+        notStarted(e).let { ResponseEntity.badRequest().build() }
 
     @ExceptionHandler(SignalsMediaTypeException::class)
     public fun signalsNotJson(e: SignalsMediaTypeException): ResponseEntity<Void> =

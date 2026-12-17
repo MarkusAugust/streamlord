@@ -10,10 +10,12 @@ import no.sobernetics.streamlord.core.domain.SignalsResponse
 import no.sobernetics.streamlord.core.json.JsonObject
 import no.sobernetics.streamlord.core.json.JsonParser
 import no.sobernetics.streamlord.core.json.JsonValue
+import no.sobernetics.streamlord.core.port.driven.BuiltInSignalsCodec
 import no.sobernetics.streamlord.core.port.driven.IncomingRequest
 import no.sobernetics.streamlord.core.port.driven.SignalsCodec
 import no.sobernetics.streamlord.core.port.driven.isDatastarRequest
 import kotlin.reflect.KType
+import kotlin.reflect.typeOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -151,6 +153,14 @@ class ReadSignalsTest {
             val query = FakeRequest("GET", query = mapOf("datastar" to """{"a":"${"x".repeat(20)}"}"""))
             assertFailsWith<SignalsTooLargeException> { small.readSignals(query) }
         }
+
+    @Test
+    fun `the built-in codec takes text that is no JSON as the request's fault`() {
+        for (type in listOf(typeOf<JsonValue>(), typeOf<JsonObject>(), typeOf<Map<String, Any?>>())) {
+            val failure = assertFailsWith<SignalsDecodeException>("$type") { BuiltInSignalsCodec.decode<Any>("{oops}", type) }
+            assertIs<JsonParseException>(failure.cause)
+        }
+    }
 
     @Test
     fun `invalid JSON is the request's fault, as a field of the wrong kind is`() =

@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import no.sobernetics.streamlord.core.DatastarEventValidationException
-import no.sobernetics.streamlord.core.JsonParseException
 import no.sobernetics.streamlord.core.SignalsDecodeException
 import no.sobernetics.streamlord.core.SignalsMediaTypeException
 import no.sobernetics.streamlord.core.SignalsTooLargeException
@@ -28,6 +27,7 @@ import no.sobernetics.streamlord.core.port.driven.IncomingRequest
 import no.sobernetics.streamlord.core.port.driven.SignalsCodec
 import no.sobernetics.streamlord.core.port.driven.SseSink
 import no.sobernetics.streamlord.core.port.driven.carriesSignalsInQuery
+import no.sobernetics.streamlord.core.port.driven.decode
 import no.sobernetics.streamlord.core.port.driving.DatastarStream
 import no.sobernetics.streamlord.core.protocol.DatastarProtocol
 import no.sobernetics.streamlord.core.protocol.SseEncoder
@@ -257,7 +257,7 @@ public class Streamlord(
      * are no JSON object, or nest deeper than [MAX_SIGNALS_DEPTH], throw [SignalsDecodeException].
      */
     public suspend fun readSignals(request: IncomingRequest): Signals =
-        readSignalsJson(request)?.let { json -> fromClient { JsonParser.parseObject(json) } } ?: JsonObject.EMPTY
+        readSignalsJson(request)?.let { BuiltInSignalsCodec.decode<JsonObject>(it) } ?: JsonObject.EMPTY
 
     /**
      * The signals decoded into [type] by the codec, or `null` when the request carried none.
@@ -277,21 +277,13 @@ public class Streamlord(
         // Streamlord's own JSON has no serializer in a JSON library; the built-in codec reads it.
         val own = type.classifier == JsonValue::class || type.classifier == JsonObject::class
         return try {
-            fromClient { (if (own) BuiltInSignalsCodec else codec).decode(json, type) }
+            (if (own) BuiltInSignalsCodec else codec).decode(json, type)
         } catch (e: StreamlordException) {
             throw e
         } catch (e: Exception) {
             throw SignalsDecodeException("Could not decode signals into $type", e)
         }
     }
-
-    /** [read], with the built-in parser's refusal of the client's text as the request's fault, a `400`. */
-    private inline fun <T> fromClient(read: () -> T): T =
-        try {
-            read()
-        } catch (e: JsonParseException) {
-            throw SignalsDecodeException("Could not read signals as JSON: ${e.message}", e)
-        }
 
     public companion object {
         /** One mebibyte. Generous for signals, fatal for nobody. */

@@ -10,6 +10,7 @@ import kotlin.reflect.KType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 
 class ToJsonValueTest {
@@ -44,5 +45,25 @@ class ToJsonValueTest {
     @Test
     fun `the built-in codec still refuses a data class`() {
         assertFailsWith<SignalsCodecException> { BuiltInSignalsCodec.toJsonValue(Form()) }
+    }
+
+    // What the codec writes is the server's own: text no parser reads is its fault, a 500, never the request's.
+    @Test
+    fun `a codec that writes no JSON fails as the codec's fault`() {
+        val broken =
+            object : SignalsCodec {
+                override fun encode(
+                    value: Any?,
+                    type: KType,
+                ): String = "{"
+
+                override fun <T : Any> decode(
+                    json: String,
+                    type: KType,
+                ): T = throw UnsupportedOperationException()
+            }
+        val failure = assertFailsWith<SignalsCodecException> { broken.toJsonValue(1) }
+        assertIs<JsonParseException>(failure.cause)
+        assertFalse(failure is SignalsDecodeException)
     }
 }

@@ -14,6 +14,7 @@ import kotlinx.serialization.json.JsonUnquotedLiteral
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.overwriteWith
 import kotlinx.serialization.serializer
+import no.sobernetics.streamlord.core.JsonParseException
 import no.sobernetics.streamlord.core.SignalsCodecException
 import no.sobernetics.streamlord.core.SignalsDecodeException
 import no.sobernetics.streamlord.core.json.JsonArray
@@ -248,7 +249,14 @@ private class OwnJsonSerializer<T : JsonValue>(
     }
 
     override fun deserialize(decoder: Decoder): T {
-        val read = JsonParser.parse((decoder as JsonDecoder).decodeJsonElement().toString())
+        val text = (decoder as JsonDecoder).decodeJsonElement().toString()
+        // kotlinx takes a number of any length; the parser refuses one past its limit, and so does the read.
+        val read =
+            try {
+                JsonParser.parse(text)
+            } catch (e: JsonParseException) {
+                throw SerializationException(e.message, e)
+            }
         return cast(read) ?: throw SerializationException("Unexpected JSON value: ${read.toJson()}")
     }
 }
