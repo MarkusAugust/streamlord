@@ -23,7 +23,6 @@ import io.ktor.server.routing.routing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.serialization.Serializable
-import no.sobernetics.streamlord.core.JsonParseException
 import no.sobernetics.streamlord.core.SignalsDecodeException
 import no.sobernetics.streamlord.core.SignalsMediaTypeException
 import no.sobernetics.streamlord.core.SignalsTooLargeException
@@ -202,9 +201,6 @@ public fun Application.live() {
     install(StatusPages) {
         exception<SignalsTooLargeException> { call, _ ->
             call.respondText("Signals too large", status = HttpStatusCode.PayloadTooLarge)
-        }
-        exception<JsonParseException> { call, _ ->
-            call.respondText("Signals are not JSON", status = HttpStatusCode.BadRequest)
         }
         exception<SignalsDecodeException> { call, _ ->
             call.respondText("Signals could not be read", status = HttpStatusCode.BadRequest)

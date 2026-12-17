@@ -1,6 +1,5 @@
 package no.sobernetics.streamlord.spring
 
-import no.sobernetics.streamlord.core.JsonParseException
 import no.sobernetics.streamlord.core.SignalsDecodeException
 import no.sobernetics.streamlord.core.SignalsMediaTypeException
 import no.sobernetics.streamlord.core.SignalsTooLargeException
@@ -15,8 +14,8 @@ import org.springframework.web.context.request.ServletRequestAttributes
 
 /**
  * Answers signals that cannot be read with the status they deserve instead of a `500`:
- * [SignalsTooLargeException] with `413 Content Too Large`, and [JsonParseException] and
- * [SignalsDecodeException], a body that is not the signals you expected, with `400 Bad Request`,
+ * [SignalsTooLargeException] with `413 Content Too Large`, and [SignalsDecodeException], a body
+ * that is no JSON or not the signals you expected, with `400 Bad Request`,
  * and [SignalsMediaTypeException], a body not declared `application/json`, with
  * `415 Unsupported Media Type`.
  * Any other [no.sobernetics.streamlord.core.SignalsCodecException], such as a value
@@ -57,8 +56,9 @@ public class StreamlordExceptionHandler {
     public fun signalsTooLarge(e: SignalsTooLargeException): ResponseEntity<Void> =
         notStarted(e).let { ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).build() }
 
-    @ExceptionHandler(JsonParseException::class, SignalsDecodeException::class)
-    public fun signalsUnreadable(e: Exception): ResponseEntity<Void> = notStarted(e).let { ResponseEntity.badRequest().build() }
+    @ExceptionHandler(SignalsDecodeException::class)
+    public fun signalsUnreadable(e: SignalsDecodeException): ResponseEntity<Void> =
+        notStarted(e).let { ResponseEntity.badRequest().build() }
 
     @ExceptionHandler(SignalsMediaTypeException::class)
     public fun signalsNotJson(e: SignalsMediaTypeException): ResponseEntity<Void> =

@@ -27,6 +27,7 @@ import no.sobernetics.streamlord.core.port.driven.IncomingRequest
 import no.sobernetics.streamlord.core.port.driven.SignalsCodec
 import no.sobernetics.streamlord.core.port.driven.SseSink
 import no.sobernetics.streamlord.core.port.driven.carriesSignalsInQuery
+import no.sobernetics.streamlord.core.port.driven.decode
 import no.sobernetics.streamlord.core.port.driving.DatastarStream
 import no.sobernetics.streamlord.core.protocol.DatastarProtocol
 import no.sobernetics.streamlord.core.protocol.SseEncoder
@@ -251,16 +252,19 @@ public class Streamlord(
         return text
     }
 
-    /** The signals as a [JsonObject]; [JsonObject.EMPTY] when the request carried none. */
+    /**
+     * The signals as a [JsonObject]; [JsonObject.EMPTY] when the request carried none. Signals that
+     * are no JSON object, or nest deeper than [MAX_SIGNALS_DEPTH], throw [SignalsDecodeException].
+     */
     public suspend fun readSignals(request: IncomingRequest): Signals =
-        readSignalsJson(request)?.let { JsonParser.parseObject(it) } ?: JsonObject.EMPTY
+        readSignalsJson(request)?.let { BuiltInSignalsCodec.decode<JsonObject>(it) } ?: JsonObject.EMPTY
 
     /**
      * The signals decoded into [type] by the codec, or `null` when the request carried none.
      * A [JsonValue] or a [JsonObject] is the parsed JSON, whichever codec is configured.
      *
      * Signals nested deeper than [MAX_SIGNALS_DEPTH] throw [SignalsDecodeException] before the
-     * codec sees them, whichever codec it is.
+     * codec sees them, whichever codec it is, and so does text that is no JSON.
      */
     public suspend fun <T : Any> readSignals(
         request: IncomingRequest,

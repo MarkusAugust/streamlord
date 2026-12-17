@@ -97,8 +97,10 @@ public class SignalsTooLargeException(
 /**
  * Raised by the built-in JSON parser when the text is not valid JSON, or is JSON past one of its
  * limits, a nesting depth or a number's length, which [limit] says. [position] is the zero-based
- * character offset at which the parser lost faith.
+ * character offset at which the parser lost faith. Signals a request carried that the parser
+ * refuses throw [SignalsDecodeException] instead, with this as its cause.
  */
+@InternalStreamlordApi
 public class JsonParseException
     @JvmOverloads
     constructor(

@@ -67,7 +67,7 @@ public final class no/sobernetics/streamlord/spring/StreamlordExceptionHandler {
 	public fun <init> ()V
 	public final fun signalsNotJson (Lno/sobernetics/streamlord/core/SignalsMediaTypeException;)Lorg/springframework/http/ResponseEntity;
 	public final fun signalsTooLarge (Lno/sobernetics/streamlord/core/SignalsTooLargeException;)Lorg/springframework/http/ResponseEntity;
-	public final fun signalsUnreadable (Ljava/lang/Exception;)Lorg/springframework/http/ResponseEntity;
+	public final fun signalsUnreadable (Lno/sobernetics/streamlord/core/SignalsDecodeException;)Lorg/springframework/http/ResponseEntity;
 }
 
 public final class no/sobernetics/streamlord/spring/test/MockMvcStreamsKt {

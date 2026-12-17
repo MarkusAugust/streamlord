@@ -66,7 +66,7 @@ Where the failure happens decides what the reader gets:
   | Exception | Status |
   |---|---|
   | `SignalsTooLargeException` | `413` |
-  | `JsonParseException`, `SignalsDecodeException` | `400` |
+  | `SignalsDecodeException` | `400` |
   | `SignalsMediaTypeException` | `415` |
 
   [Security checklist](/security/#bounded-input) has the `StatusPages` block.

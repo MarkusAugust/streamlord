@@ -76,7 +76,7 @@ class StreamlordExceptionHandlerTest {
             listOf(
                 SignalsMediaTypeException("text/plain") to { e -> handler.signalsNotJson(e as SignalsMediaTypeException) },
                 SignalsTooLargeException(actualSize = 32, maxSize = 16) to { e -> handler.signalsTooLarge(e as SignalsTooLargeException) },
-                SignalsDecodeException("no") to { e -> handler.signalsUnreadable(e) },
+                SignalsDecodeException("no") to { e -> handler.signalsUnreadable(e as SignalsDecodeException) },
             )
         for (committed in listOf(false, true)) {
             val response = MockHttpServletResponse().apply { setCommitted(committed) }

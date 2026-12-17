@@ -55,6 +55,15 @@ All notable changes to Streamlord are recorded here. The format follows
   `datastarElements`, `datastarScript`, `datastarSignals`, `toResponseEntity`, two
   `datastarStream` and two `StreamlordExceptionHandler` methods. No source could call them, and
   with the new packages no jar built against an older release runs on this one.
+- Signals that are no JSON, or JSON past the parser's limits on depth and on a number's length,
+  throw `SignalsDecodeException`, as a field of the wrong kind does, however they are read. Before,
+  a read with the built-in codec, untyped or into `JsonValue`, `JsonObject` or a `Map`, and a
+  `JsonValue` in a kotlinx read holding a number of over 1000 digits, threw `JsonParseException`,
+  and so did either codec's `decode` called directly. Map `SignalsDecodeException` to `400` and
+  drop the `JsonParseException` line; the parser's exception is its `cause`.
+  `JsonParseException` is behind `InternalStreamlordApi` with the parser,
+  `StreamlordExceptionHandler.signalsUnreadable` takes a `SignalsDecodeException`, and
+  `toJsonValue` throws `SignalsCodecException` when a codec writes text that is no JSON.
 
 ### Fixed
 

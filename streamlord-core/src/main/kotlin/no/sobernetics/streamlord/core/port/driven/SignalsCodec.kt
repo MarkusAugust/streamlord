@@ -1,6 +1,8 @@
 package no.sobernetics.streamlord.core.port.driven
 
+import no.sobernetics.streamlord.core.JsonParseException
 import no.sobernetics.streamlord.core.SignalsCodecException
+import no.sobernetics.streamlord.core.SignalsDecodeException
 import no.sobernetics.streamlord.core.json.JsonObject
 import no.sobernetics.streamlord.core.json.JsonParser
 import no.sobernetics.streamlord.core.json.JsonValue
@@ -60,7 +62,12 @@ public inline fun <reified T : Any> SignalsCodec.decode(json: String): T = decod
 public fun SignalsCodec.toJsonValue(
     value: Any?,
     type: KType,
-): JsonValue = JsonParser.parse(encode(value, type))
+): JsonValue =
+    try {
+        JsonParser.parse(encode(value, type))
+    } catch (e: JsonParseException) {
+        throw SignalsCodecException("The codec wrote text that is no JSON for $type", e)
+    }
 
 /** [toJsonValue] with the static type inferred at the call site. */
 public inline fun <reified T> SignalsCodec.toJsonValue(value: T): JsonValue = toJsonValue(value, typeOf<T>())
@@ -86,11 +93,11 @@ public object BuiltInSignalsCodec : SignalsCodec {
             when (type.classifier) {
                 String::class -> json
 
-                JsonValue::class -> JsonParser.parse(json)
+                JsonValue::class -> fromClient(type) { JsonParser.parse(json) }
 
-                JsonObject::class -> JsonParser.parseObject(json)
+                JsonObject::class -> fromClient(type) { JsonParser.parseObject(json) }
 
-                Map::class -> JsonParser.parseObject(json).toKotlin()
+                Map::class -> fromClient(type) { JsonParser.parseObject(json) }.toKotlin()
 
                 else -> throw SignalsCodecException(
                     "BuiltInSignalsCodec cannot decode into $type. " +
@@ -100,4 +107,15 @@ public object BuiltInSignalsCodec : SignalsCodec {
         @Suppress("UNCHECKED_CAST")
         return result as T
     }
+
+    /** [read], with the parser's refusal of the text taken as the request's fault: the signals are no JSON, or past its limits. */
+    private inline fun <T> fromClient(
+        type: KType,
+        read: () -> T,
+    ): T =
+        try {
+            read()
+        } catch (e: JsonParseException) {
+            throw SignalsDecodeException("Could not decode signals into $type", e)
+        }
 }
