@@ -12,6 +12,7 @@ import no.sobernetics.streamlord.core.protocol.DatastarProtocol
  * protocol rule (query parameter for GET and DELETE, body for everything else) without ever
  * importing a framework.
  */
+@InternalStreamlordApi
 public interface IncomingRequest {
     /** HTTP method, any case. */
     public val method: String
@@ -34,6 +35,7 @@ public interface IncomingRequest {
 }
 
 /** `true` when the client announced itself with the `Datastar-Request: true` header. */
+@InternalStreamlordApi
 public val IncomingRequest.isDatastarRequest: Boolean
     get() = header(DatastarProtocol.Headers.REQUEST)?.equals("true", ignoreCase = true) == true
 

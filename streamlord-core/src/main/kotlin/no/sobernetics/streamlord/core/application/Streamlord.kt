@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import no.sobernetics.streamlord.core.DatastarEventValidationException
+import no.sobernetics.streamlord.core.InternalStreamlordApi
 import no.sobernetics.streamlord.core.SignalsDecodeException
 import no.sobernetics.streamlord.core.SignalsMediaTypeException
 import no.sobernetics.streamlord.core.SignalsTooLargeException
@@ -115,6 +116,7 @@ public class Streamlord(
      *
      * The stream has no lifetime of its own here, so [heartbeat] does not apply to it.
      */
+    @InternalStreamlordApi
     public fun stream(sink: SseSink): DatastarStream = SseDatastarStream(sink, codec, ::guard)
 
     /**
@@ -143,6 +145,7 @@ public class Streamlord(
      *
      * Adapters call this. Returns whether the stream ran to the end of [block] without a refusal.
      */
+    @InternalStreamlordApi
     public suspend fun stream(
         sink: SseSink,
         authorisation: StreamAuthorisation?,
@@ -164,6 +167,7 @@ public class Streamlord(
      * hash of the signature to it, which changes with every parameter added.
      */
     @JvmName("stream")
+    @InternalStreamlordApi
     public suspend fun stream(
         sink: SseSink,
         authorisation: StreamAuthorisation?,
@@ -234,6 +238,7 @@ public class Streamlord(
      * after the read when the body is not blank; a blank one is no signals, and `null`. So is the
      * JSON `null`, which the client sends for `payload: null` in a backend action's options.
      */
+    @InternalStreamlordApi
     public suspend fun readSignalsJson(request: IncomingRequest): String? {
         val inQuery = request.carriesSignalsInQuery
         val checked = !inQuery && requireJsonContentType
@@ -256,6 +261,7 @@ public class Streamlord(
      * The signals as a [JsonObject]; [JsonObject.EMPTY] when the request carried none. Signals that
      * are no JSON object, or nest deeper than [MAX_SIGNALS_DEPTH], throw [SignalsDecodeException].
      */
+    @InternalStreamlordApi
     public suspend fun readSignals(request: IncomingRequest): Signals =
         readSignalsJson(request)?.let { BuiltInSignalsCodec.decode<JsonObject>(it) } ?: JsonObject.EMPTY
 
@@ -266,6 +272,7 @@ public class Streamlord(
      * Signals nested deeper than [MAX_SIGNALS_DEPTH] throw [SignalsDecodeException] before the
      * codec sees them, whichever codec it is, and so does text that is no JSON.
      */
+    @InternalStreamlordApi
     public suspend fun <T : Any> readSignals(
         request: IncomingRequest,
         type: KType,
@@ -321,4 +328,5 @@ private fun requireHeartbeat(heartbeat: Duration?) {
 }
 
 /** The signals decoded into [T], or `null` when the request carried none. */
+@InternalStreamlordApi
 public suspend inline fun <reified T : Any> Streamlord.readSignals(request: IncomingRequest): T? = readSignals(request, typeOf<T>())

@@ -64,6 +64,11 @@ All notable changes to Streamlord are recorded here. The format follows
   `JsonParseException` is behind `InternalStreamlordApi` with the parser,
   `StreamlordExceptionHandler.signalsUnreadable` takes a `SignalsDecodeException`, and
   `toJsonValue` throws `SignalsCodecException` when a codec writes text that is no JSON.
+- The ports the Ktor and Spring adapters are built on, `SseSink` and `IncomingRequest`, are behind
+  `InternalStreamlordApi`, with `BufferedSseSink`, `Streamlord.stream` and `readSignals` and
+  `readSignalsJson` of an `IncomingRequest`. No page showed them; an application on Ktor or Spring
+  reads and streams through `call.readSignals()` and `respondDatastar` as before, and one that
+  wires Streamlord into another framework opts in. 1.0 can promise them later without a break.
 
 ### Fixed
 
