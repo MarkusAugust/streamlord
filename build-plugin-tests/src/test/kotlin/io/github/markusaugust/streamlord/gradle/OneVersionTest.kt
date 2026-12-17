@@ -16,6 +16,8 @@ class OneVersionTest {
         project.deleteRecursively()
     }
 
+    // 0.25.0 was published under the old group only, so here it stands for any older release: the
+    // platform raises it before anything of it is fetched.
     @Test
     fun `a library of an older release is raised to the release of a newer one`() {
         val own = System.getProperty("own.version")

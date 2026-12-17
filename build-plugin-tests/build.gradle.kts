@@ -46,7 +46,7 @@ val mavens =
     }
 
 // Maven keeps what it has once fetched, and would run the check of an earlier build.
-val forgetOwn = tasks.register<Delete>("forgetOwn") { delete(layout.buildDirectory.dir("maven-repository/io/github/markusaugust")) }
+val forgetOwn = tasks.register<Delete>("forgetOwn") { delete(layout.buildDirectory.dir("maven-repository/no/sobernetics/streamlord")) }
 
 tasks.test {
     dependsOn(forgetOwn)

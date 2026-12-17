@@ -188,10 +188,15 @@ subprojects {
     if (internal) return@subprojects
 
     // A stable module name for a consumer on the module path, so the jar does not take its file name.
+    // It is the package the module holds, which for the two kotlinx.html modules is not their name.
+    val rootPackage =
+        when (project.name) {
+            "streamlord-kotlinx-html" -> "html"
+            "streamlord-kotlinx-html-datastar-pro" -> "html.pro"
+            else -> project.name.removePrefix("streamlord-").replace('-', '.')
+        }
     tasks.withType<Jar>().matching { it.name == "jar" }.configureEach {
-        manifest.attributes(
-            "Automatic-Module-Name" to "io.github.markusaugust.streamlord." + project.name.removePrefix("streamlord-").replace('-', '.'),
-        )
+        manifest.attributes("Automatic-Module-Name" to "io.github.markusaugust.streamlord.$rootPackage")
     }
 
     // The javadoc jar is the publish plugin's own task, which the Jar rule above does not reach.

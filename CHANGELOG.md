@@ -19,8 +19,10 @@ All notable changes to Streamlord are recorded here. The format follows
   | `io.github.markusaugust.streamlord:streamlord-html-pro` | `no.sobernetics.streamlord:streamlord-kotlinx-html-datastar-pro` |
   | `id("io.github.markusaugust.streamlord")` | `id("no.sobernetics.streamlord")` |
 
-  The Kotlin packages are unchanged in this step, and so are the ids of the IntelliJ plugin and
-  the VS Code extension.
+  The Kotlin packages are unchanged in this step, and so are the Java module names and the ids of
+  the IntelliJ plugin and the VS Code extension. Take every line of the old group out: the BOM
+  holds the new group alone, so a jar of the old one left beside it is never raised and brings
+  the same classes a second time.
 
 - The events (`PatchElements`, `PatchSignals`, `ExecuteScript`), the responses (`ElementsResponse`,
   `SignalsResponse`, `ScriptResponse`), `SseMessage`, `SseFrame` and `SignalFilter` are plain
