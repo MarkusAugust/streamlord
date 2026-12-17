@@ -1,5 +1,5 @@
 import org.intellij.lang.annotations.Language
-import io.github.markusaugust.streamlord.core.domain.*
+import no.sobernetics.streamlord.core.domain.*
 
 // review309/cases2/r_comment_operand
 object Case49 {

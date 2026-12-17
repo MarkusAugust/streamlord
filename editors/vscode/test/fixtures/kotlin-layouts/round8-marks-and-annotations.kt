@@ -1,10 +1,10 @@
 import org.intellij.lang.annotations.Language
-import io.github.markusaugust.streamlord.core.domain.*
+import no.sobernetics.streamlord.core.domain.*
 import org.springframework.web.bind.annotation.*
 import org.springframework.stereotype.Controller
 import kotlinx.html.*
 import kotlinx.html.stream.createHTML
-import io.github.markusaugust.streamlord.core.domain.interpolate
+import no.sobernetics.streamlord.core.domain.interpolate
 import a.b as c
 import java.util.List as JList
 

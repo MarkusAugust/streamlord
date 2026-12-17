@@ -6,7 +6,7 @@ import { SignalNavigationProvider } from "../src/signalNavigation.ts";
 import { placesIn, SignalIndex, type Places } from "../src/signalIndex.ts";
 import { signalsOf } from "../src/analysis.ts";
 
-const dsl = "import io.github.markusaugust.streamlord.html.*\n";
+const dsl = "import no.sobernetics.streamlord.html.*\n";
 
 /** Open documents by path, as the editor holds them, with an index over them. */
 function workspaceOf(files: Record<string, string>) {

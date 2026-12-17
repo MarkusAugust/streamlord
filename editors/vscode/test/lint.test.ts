@@ -72,7 +72,7 @@ describe("what the analysis finds in the open documents", () => {
   it("leaves out what @Suppress with an inspection's name stands on, as IntelliJ does", () => {
     const lint = new Lint(() => {});
     const said = `fun FlowContent.said() = b { dataText("1 +"); dataShow("\${'$'}nope") }`;
-    const imports = "import io.github.markusaugust.streamlord.html.*\nimport kotlinx.html.*\n";
+    const imports = "import no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\n";
     const body = `fun FlowContent.suppressed(css: String) = div { dataOnClick("go('$css')") }\n${said}\n`;
     // A file annotation stands before the imports, one on a function before the function.
     const page = (annotation: string) => (annotation.startsWith("@file:") ? `${annotation}\n${imports}${body}` : `${imports}${annotation}\n${body}`);

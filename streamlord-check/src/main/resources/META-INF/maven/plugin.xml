@@ -16,7 +16,7 @@
       <requiresDependencyResolution>compile</requiresDependencyResolution>
       <requiresProject>true</requiresProject>
       <phase>verify</phase>
-      <implementation>io.github.markusaugust.streamlord.check.CheckMojo</implementation>
+      <implementation>no.sobernetics.streamlord.check.CheckMojo</implementation>
       <language>java</language>
       <instantiationStrategy>per-lookup</instantiationStrategy>
       <executionStrategy>once-per-session</executionStrategy>

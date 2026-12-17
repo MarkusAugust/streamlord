@@ -1,7 +1,7 @@
 package forge.rewrite
 
-import io.github.markusaugust.streamlord.core.domain.Trusted
-import io.github.markusaugust.streamlord.core.domain.interpolate
+import no.sobernetics.streamlord.core.domain.Trusted
+import no.sobernetics.streamlord.core.domain.interpolate
 
 class LayoutContext(val pageId: String, val sectionId: String, val streamId: String)
 

@@ -1,0 +1,84 @@
+package no.sobernetics.streamlord.analysis
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/**
+ * `data-ignore` hides what the browser puts inside its element, and the browser does not always put an element
+ * where its tags stand (#411). Each answer here is the one parse5 gives, for a page where the markup holds
+ * `</html>`, `</head>` or `</body>` and inside `<body><template>` where it does not, as Datastar reads a patch.
+ * treeBuilder.test.ts in the VS Code tests holds the analysis to parse5 over generated markup.
+ */
+class ElementPlacementTest {
+    private fun declared(src: String) = collectSignalDefinitions(Source(src, SourceLanguage.HTML)).sorted()
+
+    private val a = """data-signals:a="1""""
+
+    @Test
+    fun `what a table cannot hold stands before the table`() {
+        assertEquals(listOf("a"), declared("""<table data-ignore><div $a></div></table>"""))
+        assertEquals(listOf("a"), declared("""<table><tbody data-ignore><tr><div $a></div></tr></tbody></table>"""))
+        assertEquals(listOf("a"), declared("""<table data-ignore><input $a></table>"""))
+        // A cell or a caption holds what is written in it.
+        assertEquals(emptyList(), declared("""<table><tr><td data-ignore><div $a></div></td></tr></table>"""))
+        assertEquals(emptyList(), declared("""<table><caption data-ignore><div $a></div></caption></table>"""))
+    }
+
+    @Test
+    fun `a hidden input stays in the table, by the first type the tag gives and that exactly`() {
+        assertEquals(emptyList(), declared("""<table data-ignore><input type="HIDDEN" $a></table>"""))
+        assertEquals(emptyList(), declared("""<table data-ignore><input type="hidden" type="text" $a></table>"""))
+        assertEquals(listOf("a"), declared("""<table data-ignore><input type=" hidden" $a></table>"""))
+        assertEquals(listOf("a"), declared("""<table data-ignore><input type="text" type="hidden" $a></table>"""))
+    }
+
+    @Test
+    fun `a form in a table holds nothing`() {
+        assertEquals(listOf("a"), declared("""<table><form data-ignore><tr><td><div $a></div></td></tr></form></table>"""))
+    }
+
+    @Test
+    fun `a row outside a table is dropped, and so is its data-ignore`() {
+        assertEquals(listOf("a"), declared("""<p>x</p><tr data-ignore><div $a></div></tr>"""))
+    }
+
+    @Test
+    fun `an element a page's head cannot hold closes the head`() {
+        assertEquals(listOf("a"), declared("""<head data-ignore><div $a></div>"""))
+        assertEquals(emptyList(), declared("""<head data-ignore><title $a></title></head>"""))
+    }
+
+    @Test
+    fun `a form's end tag closes the form alone, and none in a template`() {
+        assertEquals(emptyList(), declared("""<!DOCTYPE html><form><span data-ignore></form><div $a></div></span></body>"""))
+        assertEquals(emptyList(), declared("""<form data-ignore><template></form></template><div $a></div>"""))
+    }
+
+    @Test
+    fun `a form closes the paragraph it stands in`() {
+        assertEquals(listOf("a"), declared("""<p data-ignore>x<form>y</form><div $a></div>"""))
+    }
+
+    @Test
+    fun `a formatting element the browser opens again declares where its copy stands`() {
+        assertEquals(listOf("a"), declared("""<p data-ignore><b $a></p>x"""))
+        assertEquals(listOf("a", "b"), declared("""<div data-ignore><a $a></div><div data-signals:b="1">x</div>"""))
+        // What stands in the copy stands outside the element with data-ignore.
+        assertEquals(listOf("a"), declared("""<mi data-ignore><b></mi><mtext><div $a></div>"""))
+        // A copy carries the data-ignore of its tag.
+        assertEquals(emptyList(), declared("""<b data-ignore><div><i $a></i></b>"""))
+        assertEquals(emptyList(), declared("""<p><b data-ignore></p><span $a></span>"""))
+    }
+
+    @Test
+    fun `the page's html and body hold everything`() {
+        assertEquals(emptyList(), declared("""<html data-ignore><div $a></div></html>"""))
+        assertEquals(emptyList(), declared("""<body data-ignore><div $a></div></body>"""))
+    }
+
+    @Test
+    fun `markup without the end of the page's own elements is a patch, whose html and body are none`() {
+        assertEquals(listOf("a"), declared("""<html data-ignore><div $a></div>"""))
+        assertEquals(listOf("a"), declared("""<body data-ignore><div $a></div><svg><desc></body></desc></svg>"""))
+    }
+}

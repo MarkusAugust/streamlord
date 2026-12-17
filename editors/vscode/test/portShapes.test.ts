@@ -39,7 +39,7 @@ function problems(type: string, value: unknown, at: string): string[] {
   return out;
 }
 
-const kotlin = 'import io.github.markusaugust.streamlord.html.*\nfun f(count: Int) = div { dataOnClick("@get(\'/x\'); $count++"); dataText("\\$count") }\nval p = "<p data-text=\\"$count\\">${count}</p>"\n@Serializable data class Form(val email: String = "")\nfun Route.r() { get("/a/{id}") { call.readSignals<Form>() } }\nconst val LABEL = "x"\n';
+const kotlin = 'import no.sobernetics.streamlord.html.*\nfun f(count: Int) = div { dataOnClick("@get(\'/x\'); $count++"); dataText("\\$count") }\nval p = "<p data-text=\\"$count\\">${count}</p>"\n@Serializable data class Form(val email: String = "")\nfun Route.r() { get("/a/{id}") { call.readSignals<Form>() } }\nconst val LABEL = "x"\n';
 const html = '<div data-signals:count="0" data-on:click="@post(\'/x\', {headers: {}})" data-text="$count + $nope" id="a" class="b"></div>';
 
 describe("what the port hands over has the shape its types declare", () => {

@@ -1,7 +1,7 @@
 import io.ktor.server.application.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
-import io.github.markusaugust.streamlord.core.domain.*
+import no.sobernetics.streamlord.core.domain.*
 import kotlinx.html.*
 import kotlinx.html.stream.createHTML
 

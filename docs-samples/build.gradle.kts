@@ -95,26 +95,26 @@ abstract class ExtractDocSamples : DefaultTask() {
 
     private val imports =
         """
-        import io.github.markusaugust.streamlord.core.*
-        import io.github.markusaugust.streamlord.core.application.*
+        import no.sobernetics.streamlord.core.*
+        import no.sobernetics.streamlord.core.application.*
         // core.protocol is deliberately absent: it declares a DatastarAttributes that
         // collides by name with the one in streamlord-kotlinx-html, and a sample that has to
         // disambiguate an import is teaching the wrong lesson.
-        import io.github.markusaugust.streamlord.core.domain.*
-        import io.github.markusaugust.streamlord.core.json.JsonWriter
-        import io.github.markusaugust.streamlord.core.port.driven.*
-        import io.github.markusaugust.streamlord.core.port.driving.*
-        import io.github.markusaugust.streamlord.html.*
-        import io.github.markusaugust.streamlord.html.pro.*
+        import no.sobernetics.streamlord.core.domain.*
+        import no.sobernetics.streamlord.core.json.JsonWriter
+        import no.sobernetics.streamlord.core.port.driven.*
+        import no.sobernetics.streamlord.core.port.driving.*
+        import no.sobernetics.streamlord.html.*
+        import no.sobernetics.streamlord.html.pro.*
         // Named rather than starred: the analysis module declares a Tag, an Attribute and a
         // Modifier of its own, and a star import of it would make those ambiguous against
         // kotlinx.html in every sample that builds markup.
-        import io.github.markusaugust.streamlord.analysis.Analyzer
-        import io.github.markusaugust.streamlord.test.*
-        import io.github.markusaugust.streamlord.ktor.*
-        import io.github.markusaugust.streamlord.spring.*
-        import io.github.markusaugust.streamlord.json.kotlinx.*
-        import io.github.markusaugust.streamlord.json.jackson.*
+        import no.sobernetics.streamlord.analysis.Analyzer
+        import no.sobernetics.streamlord.test.*
+        import no.sobernetics.streamlord.ktor.*
+        import no.sobernetics.streamlord.spring.*
+        import no.sobernetics.streamlord.json.kotlinx.*
+        import no.sobernetics.streamlord.json.jackson.*
         import kotlinx.coroutines.*
         import kotlinx.coroutines.flow.*
         import kotlinx.html.*
@@ -178,7 +178,7 @@ abstract class ExtractDocSamples : DefaultTask() {
                     "import java.net.http.HttpClient\nimport java.net.http.HttpRequest\nimport java.net.http.HttpResponse\n" +
                     "import io.ktor.client.request.*\nimport io.ktor.client.statement.*\n" +
                     "import org.springframework.mock.web.*\n" +
-                    "import io.github.markusaugust.streamlord.analysis.*\n$imports\n\n" +
+                    "import no.sobernetics.streamlord.analysis.*\n$imports\n\n" +
                     "class $name {\n$body\n}\n"
             /*
              * A Spring test class: a controller of its own and MockMvcTester, RestTestClient or
@@ -197,7 +197,7 @@ abstract class ExtractDocSamples : DefaultTask() {
                     "import org.springframework.test.web.servlet.assertj.MockMvcTester\n" +
                     "import org.springframework.test.web.servlet.client.RestTestClient\n" +
                     "import org.springframework.test.web.servlet.setup.MockMvcBuilders\n" +
-                    "import io.github.markusaugust.streamlord.spring.test.*\n" +
+                    "import no.sobernetics.streamlord.spring.test.*\n" +
                     "import org.springframework.test.web.servlet.request.MockMvcRequestBuilders\n" +
                     "import org.springframework.test.web.servlet.assertj.MvcTestResult\n" +
                     "import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody\n" +
@@ -337,8 +337,8 @@ abstract class ExtractDocSamples : DefaultTask() {
         val entries = transcripts.joinToString(",\n") { (name, fn) -> "        \"$name\" to ::$fn" }
         out.resolve("WireTranscripts.kt").writeText(
             """
-            import io.github.markusaugust.streamlord.core.domain.DatastarEvent
-            import io.github.markusaugust.streamlord.core.protocol.SseEncoder
+            import no.sobernetics.streamlord.core.domain.DatastarEvent
+            import no.sobernetics.streamlord.core.protocol.SseEncoder
             import java.io.File
 
             /** Generated. Writes the exact bytes each documented event puts on the wire. */
@@ -602,7 +602,7 @@ val applyRunnables =
         val pages = rootProject.layout.projectDirectory.dir("docs/src/content/docs").asFile.absolutePath
         val source =
             rootProject.layout.projectDirectory
-                .file("demo/src/main/kotlin/io/github/markusaugust/streamlord/demo/Runnable.kt")
+                .file("demo/src/main/kotlin/no/sobernetics/streamlord/demo/Runnable.kt")
                 .asFile.absolutePath
         val panels = rootProject.layout.projectDirectory.dir("docs/src/generated/run").asFile.absolutePath
         argumentProviders.add(

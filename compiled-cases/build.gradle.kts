@@ -9,7 +9,7 @@ dependencies {
     testImplementation(kotlin("test"))
 }
 
-kotlin.compilerOptions.optIn.add("io.github.markusaugust.streamlord.core.InternalStreamlordApi")
+kotlin.compilerOptions.optIn.add("no.sobernetics.streamlord.core.InternalStreamlordApi")
 
 /*
  * The cases are text. Each value of nullable-values.json is written as a function the compiler types,
@@ -22,7 +22,7 @@ val generateProbes =
         description = "Writes each value of the table as Kotlin the test compiles."
         group = "build"
         classpath = generator.runtimeClasspath
-        mainClass.set("io.github.markusaugust.streamlord.probes.GenerateKt")
+        mainClass.set("no.sobernetics.streamlord.probes.GenerateKt")
         inputs
             .file(cases.file("nullable-values.json"))
             .withPathSensitivity(PathSensitivity.RELATIVE)

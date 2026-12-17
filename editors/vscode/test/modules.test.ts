@@ -7,7 +7,7 @@ import { StreamlordHoverProvider } from "../src/hover.ts";
 import { placesIn } from "../src/signalIndex.ts";
 import { StreamlordSignatureHelpProvider } from "../src/signatureHelp.ts";
 
-const DSL = "import io.github.markusaugust.streamlord.html.*\n";
+const DSL = "import no.sobernetics.streamlord.html.*\n";
 
 describe("which Streamlord modules a Kotlin file can use", () => {
   // Whether the file can call the DSL, by whether the DSL's helper is documented there.
@@ -16,8 +16,8 @@ describe("which Streamlord modules a Kotlin file can use", () => {
   it("calls the DSL only through its import or from inside its package", () => {
     assert.equal(canCallDsl("fun f() = 1"), false);
     assert.equal(canCallDsl(DSL), true);
-    assert.equal(canCallDsl("import io.github.markusaugust.streamlord.html.signal as s\n"), true);
-    assert.equal(canCallDsl("package io.github.markusaugust.streamlord.html\n"), true);
+    assert.equal(canCallDsl("import no.sobernetics.streamlord.html.signal as s\n"), true);
+    assert.equal(canCallDsl("package no.sobernetics.streamlord.html\n"), true);
     assert.equal(canCallDsl("import kotlinx.html.*\n"), false);
     assert.equal(canCallDsl("\uFEFF" + DSL), true);
     // As the colours read it: an import in a comment or a raw string imports nothing.
@@ -28,7 +28,7 @@ describe("which Streamlord modules a Kotlin file can use", () => {
   // Whether the project has core no text proves, so core stays unknown and is taken for there, but for the official SDK.
   it("has no Streamlord where the file uses the official SDK alone", () => {
     const official = "import dev.datastar.kotlin.sdk.blocking.ServerSentEventGenerator\n";
-    const streamlord = "import io.github.markusaugust.streamlord.ktor.respondDatastar\n";
+    const streamlord = "import no.sobernetics.streamlord.ktor.respondDatastar\n";
     assert.equal(canCallDsl(official), false);
     assert.equal(canCallDsl(official + streamlord), false);
   });

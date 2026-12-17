@@ -1,4 +1,4 @@
-import io.github.markusaugust.streamlord.html.*
+import no.sobernetics.streamlord.html.*
 import kotlinx.html.*
 
 // What the readers of a value say of it, in an HTML string and through the DSL.

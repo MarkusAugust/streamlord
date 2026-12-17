@@ -1,4 +1,4 @@
-import io.github.markusaugust.streamlord.core.domain.*
+import no.sobernetics.streamlord.core.domain.*
 import org.intellij.lang.annotations.Language
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*

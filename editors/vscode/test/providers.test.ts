@@ -34,7 +34,7 @@ class FakeIndex {
 }
 
 /** The DSL's import, without which a DSL-named call is somebody else's. */
-const DSL = "import io.github.markusaugust.streamlord.html.*\n";
+const DSL = "import no.sobernetics.streamlord.html.*\n";
 
 const kotlinSrc = `${DSL}div {
     dataSignals("count" to 0, "open" to false)

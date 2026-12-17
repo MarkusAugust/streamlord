@@ -180,7 +180,7 @@ export function kotlinInjectionGrammar(catalog) {
       comment:
         "From the DSL's import, or its own package, to the end of the file: a file calls the DSL's top-level functions only through one, so only there are its calls Streamlord's. The region adds a scope and Kotlin's grammar inside it, nothing else; streamlord.kotlin.dsl.injection colours the calls in it, at any depth, and this grammar stays out of it so it does not open again.",
       name: "meta.dsl-file.streamlord",
-      begin: r`^(?=[ \t]*(?:import[ \t]+io\.github\.markusaugust\.streamlord\.html\.|package[ \t]+io\.github\.markusaugust\.streamlord\.html(?![\p{L}\p{Nd}_])))`,
+      begin: r`^(?=[ \t]*(?:import[ \t]+no\.sobernetics\.streamlord\.html\.|package[ \t]+no\.sobernetics\.streamlord\.html(?![\p{L}\p{Nd}_])))`,
       end: "(?!)",
       patterns: [{ include: "source.kotlin" }],
     },

@@ -1,14 +1,14 @@
-package io.github.markusaugust.streamlord.wire
+package no.sobernetics.streamlord.wire
 
-import io.github.markusaugust.streamlord.core.domain.DatastarEvent
-import io.github.markusaugust.streamlord.core.domain.ElementNamespace
-import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
-import io.github.markusaugust.streamlord.core.domain.ElementsResponse
-import io.github.markusaugust.streamlord.core.domain.ExecuteScript
-import io.github.markusaugust.streamlord.core.domain.PatchElements
-import io.github.markusaugust.streamlord.core.domain.PatchSignals
-import io.github.markusaugust.streamlord.core.domain.ScriptResponse
-import io.github.markusaugust.streamlord.core.domain.SignalsResponse
+import no.sobernetics.streamlord.core.domain.DatastarEvent
+import no.sobernetics.streamlord.core.domain.ElementNamespace
+import no.sobernetics.streamlord.core.domain.ElementPatchMode
+import no.sobernetics.streamlord.core.domain.ElementsResponse
+import no.sobernetics.streamlord.core.domain.ExecuteScript
+import no.sobernetics.streamlord.core.domain.PatchElements
+import no.sobernetics.streamlord.core.domain.PatchSignals
+import no.sobernetics.streamlord.core.domain.ScriptResponse
+import no.sobernetics.streamlord.core.domain.SignalsResponse
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.net.Socket

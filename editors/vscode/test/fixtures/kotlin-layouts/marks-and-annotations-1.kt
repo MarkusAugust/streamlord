@@ -1,6 +1,6 @@
 import org.intellij.lang.annotations.Language
-import io.github.markusaugust.streamlord.core.domain.*
-import io.github.markusaugust.streamlord.spring.*
+import no.sobernetics.streamlord.core.domain.*
+import no.sobernetics.streamlord.spring.*
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.*
 

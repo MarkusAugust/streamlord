@@ -1,4 +1,4 @@
-public final class io/github/markusaugust/streamlord/html/ActionsKt {
+public final class no/sobernetics/streamlord/html/ActionsKt {
 	public static final fun delete (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/lang/String;
 	public static synthetic fun delete$default (Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/lang/String;
 	public static final fun deleteExpr (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/lang/String;
@@ -26,22 +26,22 @@ public final class io/github/markusaugust/streamlord/html/ActionsKt {
 	public static synthetic fun query$default (Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/lang/String;
 	public static final fun queryExpr (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/lang/String;
 	public static synthetic fun queryExpr$default (Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/lang/String;
-	public static final fun setAll (Ljava/lang/Object;Lio/github/markusaugust/streamlord/html/SignalFilter;)Ljava/lang/String;
-	public static synthetic fun setAll$default (Ljava/lang/Object;Lio/github/markusaugust/streamlord/html/SignalFilter;ILjava/lang/Object;)Ljava/lang/String;
-	public static final fun setAllExpr (Ljava/lang/String;Lio/github/markusaugust/streamlord/html/SignalFilter;)Ljava/lang/String;
-	public static synthetic fun setAllExpr$default (Ljava/lang/String;Lio/github/markusaugust/streamlord/html/SignalFilter;ILjava/lang/Object;)Ljava/lang/String;
-	public static final fun toggleAll (Lio/github/markusaugust/streamlord/html/SignalFilter;)Ljava/lang/String;
-	public static synthetic fun toggleAll$default (Lio/github/markusaugust/streamlord/html/SignalFilter;ILjava/lang/Object;)Ljava/lang/String;
+	public static final fun setAll (Ljava/lang/Object;Lno/sobernetics/streamlord/html/SignalFilter;)Ljava/lang/String;
+	public static synthetic fun setAll$default (Ljava/lang/Object;Lno/sobernetics/streamlord/html/SignalFilter;ILjava/lang/Object;)Ljava/lang/String;
+	public static final fun setAllExpr (Ljava/lang/String;Lno/sobernetics/streamlord/html/SignalFilter;)Ljava/lang/String;
+	public static synthetic fun setAllExpr$default (Ljava/lang/String;Lno/sobernetics/streamlord/html/SignalFilter;ILjava/lang/Object;)Ljava/lang/String;
+	public static final fun toggleAll (Lno/sobernetics/streamlord/html/SignalFilter;)Ljava/lang/String;
+	public static synthetic fun toggleAll$default (Lno/sobernetics/streamlord/html/SignalFilter;ILjava/lang/Object;)Ljava/lang/String;
 }
 
-public final class io/github/markusaugust/streamlord/html/AttributesKt {
+public final class no/sobernetics/streamlord/html/AttributesKt {
 	public static final fun dataAttr (Lkotlinx/html/HTMLTag;Ljava/lang/String;)V
 	public static final fun dataAttr (Lkotlinx/html/HTMLTag;Ljava/lang/String;Ljava/lang/String;)V
 	public static final fun dataBind (Lkotlinx/html/HTMLTag;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
 	public static synthetic fun dataBind$default (Lkotlinx/html/HTMLTag;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public static final fun dataClass (Lkotlinx/html/HTMLTag;Ljava/lang/String;)V
-	public static final fun dataClass (Lkotlinx/html/HTMLTag;Ljava/lang/String;Ljava/lang/String;Lio/github/markusaugust/streamlord/html/Case;)V
-	public static synthetic fun dataClass$default (Lkotlinx/html/HTMLTag;Ljava/lang/String;Ljava/lang/String;Lio/github/markusaugust/streamlord/html/Case;ILjava/lang/Object;)V
+	public static final fun dataClass (Lkotlinx/html/HTMLTag;Ljava/lang/String;Ljava/lang/String;Lno/sobernetics/streamlord/html/Case;)V
+	public static synthetic fun dataClass$default (Lkotlinx/html/HTMLTag;Ljava/lang/String;Ljava/lang/String;Lno/sobernetics/streamlord/html/Case;ILjava/lang/Object;)V
 	public static final fun dataComputed (Lkotlinx/html/HTMLTag;Ljava/lang/String;)V
 	public static final fun dataComputed (Lkotlinx/html/HTMLTag;Ljava/lang/String;Ljava/lang/String;)V
 	public static final fun dataEffect (Lkotlinx/html/HTMLTag;Ljava/lang/String;)V
@@ -51,8 +51,8 @@ public final class io/github/markusaugust/streamlord/html/AttributesKt {
 	public static final fun dataIndicator (Lkotlinx/html/HTMLTag;Ljava/lang/String;)V
 	public static final fun dataInit (Lkotlinx/html/HTMLTag;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
 	public static synthetic fun dataInit$default (Lkotlinx/html/HTMLTag;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
-	public static final fun dataJsonSignals (Lkotlinx/html/HTMLTag;Lio/github/markusaugust/streamlord/html/SignalFilter;Z)V
-	public static synthetic fun dataJsonSignals$default (Lkotlinx/html/HTMLTag;Lio/github/markusaugust/streamlord/html/SignalFilter;ZILjava/lang/Object;)V
+	public static final fun dataJsonSignals (Lkotlinx/html/HTMLTag;Lno/sobernetics/streamlord/html/SignalFilter;Z)V
+	public static synthetic fun dataJsonSignals$default (Lkotlinx/html/HTMLTag;Lno/sobernetics/streamlord/html/SignalFilter;ZILjava/lang/Object;)V
 	public static final fun dataNonce (Lkotlinx/html/HTMLTag;Ljava/lang/String;)V
 	public static final fun dataOn (Lkotlinx/html/HTMLTag;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
 	public static synthetic fun dataOn$default (Lkotlinx/html/HTMLTag;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
@@ -70,27 +70,27 @@ public final class io/github/markusaugust/streamlord/html/AttributesKt {
 	public static synthetic fun dataOnInterval$default (Lkotlinx/html/HTMLTag;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public static final fun dataOnKeydown (Lkotlinx/html/HTMLTag;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
 	public static synthetic fun dataOnKeydown$default (Lkotlinx/html/HTMLTag;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
-	public static final fun dataOnSignalPatch (Lkotlinx/html/HTMLTag;Ljava/lang/String;Lio/github/markusaugust/streamlord/html/SignalFilter;Lkotlin/jvm/functions/Function1;)V
-	public static synthetic fun dataOnSignalPatch$default (Lkotlinx/html/HTMLTag;Ljava/lang/String;Lio/github/markusaugust/streamlord/html/SignalFilter;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun dataOnSignalPatch (Lkotlinx/html/HTMLTag;Ljava/lang/String;Lno/sobernetics/streamlord/html/SignalFilter;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun dataOnSignalPatch$default (Lkotlinx/html/HTMLTag;Ljava/lang/String;Lno/sobernetics/streamlord/html/SignalFilter;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public static final fun dataOnSubmit (Lkotlinx/html/HTMLTag;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
 	public static synthetic fun dataOnSubmit$default (Lkotlinx/html/HTMLTag;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public static final fun dataPreserveAttr (Lkotlinx/html/HTMLTag;[Ljava/lang/String;)V
 	public static final fun dataRef (Lkotlinx/html/HTMLTag;Ljava/lang/String;)V
 	public static final fun dataShow (Lkotlinx/html/HTMLTag;Ljava/lang/String;)V
-	public static final fun dataSignals (Lkotlinx/html/HTMLTag;Lio/github/markusaugust/streamlord/core/json/JsonValue;Z)V
 	public static final fun dataSignals (Lkotlinx/html/HTMLTag;Ljava/lang/String;Ljava/lang/String;Z)V
 	public static final fun dataSignals (Lkotlinx/html/HTMLTag;Ljava/lang/String;Z)V
+	public static final fun dataSignals (Lkotlinx/html/HTMLTag;Lno/sobernetics/streamlord/core/json/JsonValue;Z)V
 	public static final fun dataSignals (Lkotlinx/html/HTMLTag;[Lkotlin/Pair;Z)V
-	public static synthetic fun dataSignals$default (Lkotlinx/html/HTMLTag;Lio/github/markusaugust/streamlord/core/json/JsonValue;ZILjava/lang/Object;)V
 	public static synthetic fun dataSignals$default (Lkotlinx/html/HTMLTag;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)V
 	public static synthetic fun dataSignals$default (Lkotlinx/html/HTMLTag;Ljava/lang/String;ZILjava/lang/Object;)V
+	public static synthetic fun dataSignals$default (Lkotlinx/html/HTMLTag;Lno/sobernetics/streamlord/core/json/JsonValue;ZILjava/lang/Object;)V
 	public static synthetic fun dataSignals$default (Lkotlinx/html/HTMLTag;[Lkotlin/Pair;ZILjava/lang/Object;)V
 	public static final fun dataStyle (Lkotlinx/html/HTMLTag;Ljava/lang/String;)V
 	public static final fun dataStyle (Lkotlinx/html/HTMLTag;Ljava/lang/String;Ljava/lang/String;)V
 	public static final fun dataText (Lkotlinx/html/HTMLTag;Ljava/lang/String;)V
 }
 
-public final class io/github/markusaugust/streamlord/html/BindModifiers {
+public final class no/sobernetics/streamlord/html/BindModifiers {
 	public fun <init> ()V
 	public final fun getEvents ()Ljava/util/List;
 	public final fun getProp ()Ljava/lang/String;
@@ -98,19 +98,19 @@ public final class io/github/markusaugust/streamlord/html/BindModifiers {
 	public final fun setProp (Ljava/lang/String;)V
 }
 
-public final class io/github/markusaugust/streamlord/html/Case : java/lang/Enum {
-	public static final field CAMEL Lio/github/markusaugust/streamlord/html/Case;
-	public static final field KEBAB Lio/github/markusaugust/streamlord/html/Case;
-	public static final field PASCAL Lio/github/markusaugust/streamlord/html/Case;
-	public static final field SNAKE Lio/github/markusaugust/streamlord/html/Case;
+public final class no/sobernetics/streamlord/html/Case : java/lang/Enum {
+	public static final field CAMEL Lno/sobernetics/streamlord/html/Case;
+	public static final field KEBAB Lno/sobernetics/streamlord/html/Case;
+	public static final field PASCAL Lno/sobernetics/streamlord/html/Case;
+	public static final field SNAKE Lno/sobernetics/streamlord/html/Case;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public final fun getWire ()Ljava/lang/String;
-	public static fun valueOf (Ljava/lang/String;)Lio/github/markusaugust/streamlord/html/Case;
-	public static fun values ()[Lio/github/markusaugust/streamlord/html/Case;
+	public static fun valueOf (Ljava/lang/String;)Lno/sobernetics/streamlord/html/Case;
+	public static fun values ()[Lno/sobernetics/streamlord/html/Case;
 }
 
-public final class io/github/markusaugust/streamlord/html/DatastarAttributes {
-	public static final field INSTANCE Lio/github/markusaugust/streamlord/html/DatastarAttributes;
+public final class no/sobernetics/streamlord/html/DatastarAttributes {
+	public static final field INSTANCE Lno/sobernetics/streamlord/html/DatastarAttributes;
 	public final fun expression (Ljava/lang/String;)Ljava/lang/String;
 	public final fun getPrefix ()Ljava/lang/String;
 	public final fun name (Ljava/lang/String;)Ljava/lang/String;
@@ -119,17 +119,17 @@ public final class io/github/markusaugust/streamlord/html/DatastarAttributes {
 	public final fun write (Lkotlinx/html/HTMLTag;Ljava/lang/String;Ljava/lang/String;)V
 }
 
-public final class io/github/markusaugust/streamlord/html/ElementsKt {
+public final class no/sobernetics/streamlord/html/ElementsKt {
 	public static final fun elements (Lkotlin/jvm/functions/Function1;)Ljava/lang/String;
-	public static final fun elementsResponse (Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;Lio/github/markusaugust/streamlord/core/domain/ElementNamespace;ZLjava/lang/String;Lkotlin/jvm/functions/Function1;)Lio/github/markusaugust/streamlord/core/domain/ElementsResponse;
-	public static synthetic fun elementsResponse$default (Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;Lio/github/markusaugust/streamlord/core/domain/ElementNamespace;ZLjava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/markusaugust/streamlord/core/domain/ElementsResponse;
-	public static final fun patchElements-jxBP150 (Lio/github/markusaugust/streamlord/core/port/driving/DatastarStream;Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;Lio/github/markusaugust/streamlord/core/domain/ElementNamespace;ZLjava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun patchElements-jxBP150$default (Lio/github/markusaugust/streamlord/core/port/driving/DatastarStream;Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;Lio/github/markusaugust/streamlord/core/domain/ElementNamespace;ZLjava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-	public static final fun patchElements-rl3MWlM (Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;Lio/github/markusaugust/streamlord/core/domain/ElementNamespace;ZLjava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/jvm/functions/Function1;)Lio/github/markusaugust/streamlord/core/domain/PatchElements;
-	public static synthetic fun patchElements-rl3MWlM$default (Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;Lio/github/markusaugust/streamlord/core/domain/ElementNamespace;ZLjava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/markusaugust/streamlord/core/domain/PatchElements;
+	public static final fun elementsResponse (Ljava/lang/String;Lno/sobernetics/streamlord/core/domain/ElementPatchMode;Lno/sobernetics/streamlord/core/domain/ElementNamespace;ZLjava/lang/String;Lkotlin/jvm/functions/Function1;)Lno/sobernetics/streamlord/core/domain/ElementsResponse;
+	public static synthetic fun elementsResponse$default (Ljava/lang/String;Lno/sobernetics/streamlord/core/domain/ElementPatchMode;Lno/sobernetics/streamlord/core/domain/ElementNamespace;ZLjava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lno/sobernetics/streamlord/core/domain/ElementsResponse;
+	public static final fun patchElements-jxBP150 (Lno/sobernetics/streamlord/core/port/driving/DatastarStream;Ljava/lang/String;Lno/sobernetics/streamlord/core/domain/ElementPatchMode;Lno/sobernetics/streamlord/core/domain/ElementNamespace;ZLjava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun patchElements-jxBP150$default (Lno/sobernetics/streamlord/core/port/driving/DatastarStream;Ljava/lang/String;Lno/sobernetics/streamlord/core/domain/ElementPatchMode;Lno/sobernetics/streamlord/core/domain/ElementNamespace;ZLjava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static final fun patchElements-rl3MWlM (Ljava/lang/String;Lno/sobernetics/streamlord/core/domain/ElementPatchMode;Lno/sobernetics/streamlord/core/domain/ElementNamespace;ZLjava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/jvm/functions/Function1;)Lno/sobernetics/streamlord/core/domain/PatchElements;
+	public static synthetic fun patchElements-rl3MWlM$default (Ljava/lang/String;Lno/sobernetics/streamlord/core/domain/ElementPatchMode;Lno/sobernetics/streamlord/core/domain/ElementNamespace;ZLjava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lno/sobernetics/streamlord/core/domain/PatchElements;
 }
 
-public final class io/github/markusaugust/streamlord/html/ExpressionsKt {
+public final class no/sobernetics/streamlord/html/ExpressionsKt {
 	public static final fun decrement (Ljava/lang/String;)Ljava/lang/String;
 	public static final fun increment (Ljava/lang/String;)Ljava/lang/String;
 	public static final fun not (Ljava/lang/String;)Ljava/lang/String;
@@ -140,29 +140,29 @@ public final class io/github/markusaugust/streamlord/html/ExpressionsKt {
 	public static final fun toggle (Ljava/lang/String;)Ljava/lang/String;
 }
 
-public final class io/github/markusaugust/streamlord/html/FetchEventType {
+public final class no/sobernetics/streamlord/html/FetchEventType {
 	public static final field ERROR Ljava/lang/String;
 	public static final field FINISHED Ljava/lang/String;
-	public static final field INSTANCE Lio/github/markusaugust/streamlord/html/FetchEventType;
+	public static final field INSTANCE Lno/sobernetics/streamlord/html/FetchEventType;
 	public static final field RETRIES_FAILED Ljava/lang/String;
 	public static final field RETRYING Ljava/lang/String;
 	public static final field STARTED Ljava/lang/String;
 }
 
-public final class io/github/markusaugust/streamlord/html/FetchOptions {
+public final class no/sobernetics/streamlord/html/FetchOptions {
 	public fun <init> ()V
-	public final fun getContentType ()Lio/github/markusaugust/streamlord/html/FetchOptions$ContentType;
+	public final fun getContentType ()Lno/sobernetics/streamlord/html/FetchOptions$ContentType;
 	public final fun getContentTypeExpr ()Ljava/lang/String;
-	public final fun getFilterSignals ()Lio/github/markusaugust/streamlord/html/SignalFilter;
+	public final fun getFilterSignals ()Lno/sobernetics/streamlord/html/SignalFilter;
 	public final fun getHeaderExprs ()Ljava/util/Map;
 	public final fun getHeaders ()Ljava/util/Map;
 	public final fun getOpenWhenHidden ()Ljava/lang/Boolean;
 	public final fun getOpenWhenHiddenExpr ()Ljava/lang/String;
 	public final fun getPayload ()Ljava/lang/Object;
 	public final fun getPayloadExpr ()Ljava/lang/String;
-	public final fun getRequestCancellation ()Lio/github/markusaugust/streamlord/html/FetchOptions$RequestCancellation;
+	public final fun getRequestCancellation ()Lno/sobernetics/streamlord/html/FetchOptions$RequestCancellation;
 	public final fun getRequestCancellationExpr ()Ljava/lang/String;
-	public final fun getRetry ()Lio/github/markusaugust/streamlord/html/FetchOptions$Retry;
+	public final fun getRetry ()Lno/sobernetics/streamlord/html/FetchOptions$Retry;
 	public final fun getRetryExpr ()Ljava/lang/String;
 	public final fun getRetryInterval-FghU774 ()Lkotlin/time/Duration;
 	public final fun getRetryIntervalExpr ()Ljava/lang/String;
@@ -174,18 +174,18 @@ public final class io/github/markusaugust/streamlord/html/FetchOptions {
 	public final fun getRetryScalerExpr ()Ljava/lang/String;
 	public final fun getSelector ()Ljava/lang/String;
 	public final fun getSelectorExpr ()Ljava/lang/String;
-	public final fun setContentType (Lio/github/markusaugust/streamlord/html/FetchOptions$ContentType;)V
+	public final fun setContentType (Lno/sobernetics/streamlord/html/FetchOptions$ContentType;)V
 	public final fun setContentTypeExpr (Ljava/lang/String;)V
-	public final fun setFilterSignals (Lio/github/markusaugust/streamlord/html/SignalFilter;)V
+	public final fun setFilterSignals (Lno/sobernetics/streamlord/html/SignalFilter;)V
 	public final fun setHeaderExprs (Ljava/util/Map;)V
 	public final fun setHeaders (Ljava/util/Map;)V
 	public final fun setOpenWhenHidden (Ljava/lang/Boolean;)V
 	public final fun setOpenWhenHiddenExpr (Ljava/lang/String;)V
 	public final fun setPayload (Ljava/lang/Object;)V
 	public final fun setPayloadExpr (Ljava/lang/String;)V
-	public final fun setRequestCancellation (Lio/github/markusaugust/streamlord/html/FetchOptions$RequestCancellation;)V
+	public final fun setRequestCancellation (Lno/sobernetics/streamlord/html/FetchOptions$RequestCancellation;)V
 	public final fun setRequestCancellationExpr (Ljava/lang/String;)V
-	public final fun setRetry (Lio/github/markusaugust/streamlord/html/FetchOptions$Retry;)V
+	public final fun setRetry (Lno/sobernetics/streamlord/html/FetchOptions$Retry;)V
 	public final fun setRetryExpr (Ljava/lang/String;)V
 	public final fun setRetryInterval-BwNAW2A (Lkotlin/time/Duration;)V
 	public final fun setRetryIntervalExpr (Ljava/lang/String;)V
@@ -199,37 +199,37 @@ public final class io/github/markusaugust/streamlord/html/FetchOptions {
 	public final fun setSelectorExpr (Ljava/lang/String;)V
 }
 
-public final class io/github/markusaugust/streamlord/html/FetchOptions$ContentType : java/lang/Enum {
-	public static final field FORM Lio/github/markusaugust/streamlord/html/FetchOptions$ContentType;
-	public static final field JSON Lio/github/markusaugust/streamlord/html/FetchOptions$ContentType;
+public final class no/sobernetics/streamlord/html/FetchOptions$ContentType : java/lang/Enum {
+	public static final field FORM Lno/sobernetics/streamlord/html/FetchOptions$ContentType;
+	public static final field JSON Lno/sobernetics/streamlord/html/FetchOptions$ContentType;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public final fun getWire ()Ljava/lang/String;
-	public static fun valueOf (Ljava/lang/String;)Lio/github/markusaugust/streamlord/html/FetchOptions$ContentType;
-	public static fun values ()[Lio/github/markusaugust/streamlord/html/FetchOptions$ContentType;
+	public static fun valueOf (Ljava/lang/String;)Lno/sobernetics/streamlord/html/FetchOptions$ContentType;
+	public static fun values ()[Lno/sobernetics/streamlord/html/FetchOptions$ContentType;
 }
 
-public final class io/github/markusaugust/streamlord/html/FetchOptions$RequestCancellation : java/lang/Enum {
-	public static final field AUTO Lio/github/markusaugust/streamlord/html/FetchOptions$RequestCancellation;
-	public static final field CLEANUP Lio/github/markusaugust/streamlord/html/FetchOptions$RequestCancellation;
-	public static final field DISABLED Lio/github/markusaugust/streamlord/html/FetchOptions$RequestCancellation;
+public final class no/sobernetics/streamlord/html/FetchOptions$RequestCancellation : java/lang/Enum {
+	public static final field AUTO Lno/sobernetics/streamlord/html/FetchOptions$RequestCancellation;
+	public static final field CLEANUP Lno/sobernetics/streamlord/html/FetchOptions$RequestCancellation;
+	public static final field DISABLED Lno/sobernetics/streamlord/html/FetchOptions$RequestCancellation;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public final fun getWire ()Ljava/lang/String;
-	public static fun valueOf (Ljava/lang/String;)Lio/github/markusaugust/streamlord/html/FetchOptions$RequestCancellation;
-	public static fun values ()[Lio/github/markusaugust/streamlord/html/FetchOptions$RequestCancellation;
+	public static fun valueOf (Ljava/lang/String;)Lno/sobernetics/streamlord/html/FetchOptions$RequestCancellation;
+	public static fun values ()[Lno/sobernetics/streamlord/html/FetchOptions$RequestCancellation;
 }
 
-public final class io/github/markusaugust/streamlord/html/FetchOptions$Retry : java/lang/Enum {
-	public static final field ALWAYS Lio/github/markusaugust/streamlord/html/FetchOptions$Retry;
-	public static final field AUTO Lio/github/markusaugust/streamlord/html/FetchOptions$Retry;
-	public static final field ERROR Lio/github/markusaugust/streamlord/html/FetchOptions$Retry;
-	public static final field NEVER Lio/github/markusaugust/streamlord/html/FetchOptions$Retry;
+public final class no/sobernetics/streamlord/html/FetchOptions$Retry : java/lang/Enum {
+	public static final field ALWAYS Lno/sobernetics/streamlord/html/FetchOptions$Retry;
+	public static final field AUTO Lno/sobernetics/streamlord/html/FetchOptions$Retry;
+	public static final field ERROR Lno/sobernetics/streamlord/html/FetchOptions$Retry;
+	public static final field NEVER Lno/sobernetics/streamlord/html/FetchOptions$Retry;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public final fun getWire ()Ljava/lang/String;
-	public static fun valueOf (Ljava/lang/String;)Lio/github/markusaugust/streamlord/html/FetchOptions$Retry;
-	public static fun values ()[Lio/github/markusaugust/streamlord/html/FetchOptions$Retry;
+	public static fun valueOf (Ljava/lang/String;)Lno/sobernetics/streamlord/html/FetchOptions$Retry;
+	public static fun values ()[Lno/sobernetics/streamlord/html/FetchOptions$Retry;
 }
 
-public final class io/github/markusaugust/streamlord/html/InitModifiers {
+public final class no/sobernetics/streamlord/html/InitModifiers {
 	public fun <init> ()V
 	public final fun getDelay-FghU774 ()Lkotlin/time/Duration;
 	public final fun getViewTransition ()Z
@@ -237,7 +237,7 @@ public final class io/github/markusaugust/streamlord/html/InitModifiers {
 	public final fun setViewTransition (Z)V
 }
 
-public final class io/github/markusaugust/streamlord/html/IntersectModifiers : io/github/markusaugust/streamlord/html/TimingModifiers {
+public final class no/sobernetics/streamlord/html/IntersectModifiers : no/sobernetics/streamlord/html/TimingModifiers {
 	public fun <init> ()V
 	public final fun getExit ()Z
 	public final fun getFull ()Z
@@ -253,7 +253,7 @@ public final class io/github/markusaugust/streamlord/html/IntersectModifiers : i
 	public final fun setViewTransition (Z)V
 }
 
-public final class io/github/markusaugust/streamlord/html/IntervalModifiers {
+public final class no/sobernetics/streamlord/html/IntervalModifiers {
 	public fun <init> ()V
 	public final fun getDuration-FghU774 ()Lkotlin/time/Duration;
 	public final fun getLeading ()Z
@@ -263,19 +263,19 @@ public final class io/github/markusaugust/streamlord/html/IntervalModifiers {
 	public final fun setViewTransition (Z)V
 }
 
-public final class io/github/markusaugust/streamlord/html/InvalidSignalNameException : io/github/markusaugust/streamlord/core/StreamlordException {
+public final class no/sobernetics/streamlord/html/InvalidSignalNameException : no/sobernetics/streamlord/core/StreamlordException {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun getName ()Ljava/lang/String;
 }
 
-public final class io/github/markusaugust/streamlord/html/JsLiteral {
-	public static final field INSTANCE Lio/github/markusaugust/streamlord/html/JsLiteral;
+public final class no/sobernetics/streamlord/html/JsLiteral {
+	public static final field INSTANCE Lno/sobernetics/streamlord/html/JsLiteral;
 }
 
-public final class io/github/markusaugust/streamlord/html/OnModifiers : io/github/markusaugust/streamlord/html/TimingModifiers {
+public final class no/sobernetics/streamlord/html/OnModifiers : no/sobernetics/streamlord/html/TimingModifiers {
 	public fun <init> ()V
 	public final fun getCapture ()Z
-	public final fun getCase ()Lio/github/markusaugust/streamlord/html/Case;
+	public final fun getCase ()Lno/sobernetics/streamlord/html/Case;
 	public final fun getDocument ()Z
 	public final fun getOnce ()Z
 	public final fun getOutside ()Z
@@ -285,7 +285,7 @@ public final class io/github/markusaugust/streamlord/html/OnModifiers : io/githu
 	public final fun getViewTransition ()Z
 	public final fun getWindow ()Z
 	public final fun setCapture (Z)V
-	public final fun setCase (Lio/github/markusaugust/streamlord/html/Case;)V
+	public final fun setCase (Lno/sobernetics/streamlord/html/Case;)V
 	public final fun setDocument (Z)V
 	public final fun setOnce (Z)V
 	public final fun setOutside (Z)V
@@ -296,8 +296,8 @@ public final class io/github/markusaugust/streamlord/html/OnModifiers : io/githu
 	public final fun setWindow (Z)V
 }
 
-public final class io/github/markusaugust/streamlord/html/SignalFilter {
-	public static final field Companion Lio/github/markusaugust/streamlord/html/SignalFilter$Companion;
+public final class no/sobernetics/streamlord/html/SignalFilter {
+	public static final field Companion Lno/sobernetics/streamlord/html/SignalFilter$Companion;
 	public fun <init> ()V
 	public fun <init> (Lkotlin/text/Regex;Lkotlin/text/Regex;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 	public synthetic fun <init> (Lkotlin/text/Regex;Lkotlin/text/Regex;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -311,12 +311,12 @@ public final class io/github/markusaugust/streamlord/html/SignalFilter {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class io/github/markusaugust/streamlord/html/SignalFilter$Companion {
-	public final fun exclude (Ljava/lang/String;)Lio/github/markusaugust/streamlord/html/SignalFilter;
-	public final fun include (Ljava/lang/String;)Lio/github/markusaugust/streamlord/html/SignalFilter;
+public final class no/sobernetics/streamlord/html/SignalFilter$Companion {
+	public final fun exclude (Ljava/lang/String;)Lno/sobernetics/streamlord/html/SignalFilter;
+	public final fun include (Ljava/lang/String;)Lno/sobernetics/streamlord/html/SignalFilter;
 }
 
-public class io/github/markusaugust/streamlord/html/TimingModifiers {
+public class no/sobernetics/streamlord/html/TimingModifiers {
 	public fun <init> ()V
 	public final fun getDebounce-FghU774 ()Lkotlin/time/Duration;
 	public final fun getDebounceLeading ()Z

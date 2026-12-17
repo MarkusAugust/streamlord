@@ -1,4 +1,4 @@
-import io.github.markusaugust.streamlord.core.domain.*
+import no.sobernetics.streamlord.core.domain.*
 
 // rev309/cases1: b296_bangs
 object Case20 {

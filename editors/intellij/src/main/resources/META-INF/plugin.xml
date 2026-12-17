@@ -21,110 +21,110 @@
         <completion.contributor
             language="kotlin"
             order="first, before KotlinCompletionContributor"
-            implementationClass="io.github.markusaugust.streamlord.intellij.completion.StreamlordCompletionContributor" />
+            implementationClass="no.sobernetics.streamlord.intellij.completion.StreamlordCompletionContributor" />
         <completion.contributor
             language="HTML"
             order="first"
-            implementationClass="io.github.markusaugust.streamlord.intellij.completion.StreamlordCompletionContributor" />
+            implementationClass="no.sobernetics.streamlord.intellij.completion.StreamlordCompletionContributor" />
         <completion.contributor
             language="TEXT"
             order="first"
-            implementationClass="io.github.markusaugust.streamlord.intellij.completion.StreamlordCompletionContributor" />
-        <typedHandler order="first" implementation="io.github.markusaugust.streamlord.intellij.completion.DatastarTypedHandler" />
+            implementationClass="no.sobernetics.streamlord.intellij.completion.StreamlordCompletionContributor" />
+        <typedHandler order="first" implementation="no.sobernetics.streamlord.intellij.completion.DatastarTypedHandler" />
         <completion.confidence
             language="kotlin"
             order="first"
-            implementationClass="io.github.markusaugust.streamlord.intellij.completion.DatastarCompletionConfidence" />
+            implementationClass="no.sobernetics.streamlord.intellij.completion.DatastarCompletionConfidence" />
         <completion.confidence
             language="HTML"
             order="first"
-            implementationClass="io.github.markusaugust.streamlord.intellij.completion.DatastarCompletionConfidence" />
+            implementationClass="no.sobernetics.streamlord.intellij.completion.DatastarCompletionConfidence" />
         <completion.confidence
             language="TEXT"
             order="first"
-            implementationClass="io.github.markusaugust.streamlord.intellij.completion.DatastarCompletionConfidence" />
+            implementationClass="no.sobernetics.streamlord.intellij.completion.DatastarCompletionConfidence" />
 
         <!-- XML covers HTML, which builds on it; first, so the tag's own parameter info does not answer inside a value. -->
         <codeInsight.parameterInfo
             language="XML"
             order="first"
-            implementationClass="io.github.markusaugust.streamlord.intellij.completion.DatastarParameterInfoHandler" />
+            implementationClass="no.sobernetics.streamlord.intellij.completion.DatastarParameterInfoHandler" />
         <codeInsight.parameterInfo
             language="kotlin"
             order="first"
-            implementationClass="io.github.markusaugust.streamlord.intellij.completion.DatastarParameterInfoHandler" />
+            implementationClass="no.sobernetics.streamlord.intellij.completion.DatastarParameterInfoHandler" />
         <codeInsight.parameterInfo
             language="TEXT"
-            implementationClass="io.github.markusaugust.streamlord.intellij.completion.DatastarParameterInfoHandler" />
+            implementationClass="no.sobernetics.streamlord.intellij.completion.DatastarParameterInfoHandler" />
 
         <platform.backend.documentation.targetProvider
-            implementation="io.github.markusaugust.streamlord.intellij.documentation.StreamlordDocumentationTargetProvider" />
+            implementation="no.sobernetics.streamlord.intellij.documentation.StreamlordDocumentationTargetProvider" />
         <platform.backend.documentation.lookupElementTargetProvider
-            implementation="io.github.markusaugust.streamlord.intellij.documentation.StreamlordLookupDocumentationTargetProvider" />
+            implementation="no.sobernetics.streamlord.intellij.documentation.StreamlordLookupDocumentationTargetProvider" />
 
-        <annotator language="HTML" implementationClass="io.github.markusaugust.streamlord.intellij.highlighting.HtmlDatastarAnnotator" />
-        <annotator language="kotlin" implementationClass="io.github.markusaugust.streamlord.intellij.highlighting.KotlinDatastarAnnotator" />
-        <annotator language="TEXT" implementationClass="io.github.markusaugust.streamlord.intellij.highlighting.TemplateTextAnnotator" />
-        <annotator language="textmate" implementationClass="io.github.markusaugust.streamlord.intellij.highlighting.TemplateTextAnnotator" />
-        <colorSettingsPage implementation="io.github.markusaugust.streamlord.intellij.highlighting.DatastarColorSettingsPage" />
+        <annotator language="HTML" implementationClass="no.sobernetics.streamlord.intellij.highlighting.HtmlDatastarAnnotator" />
+        <annotator language="kotlin" implementationClass="no.sobernetics.streamlord.intellij.highlighting.KotlinDatastarAnnotator" />
+        <annotator language="TEXT" implementationClass="no.sobernetics.streamlord.intellij.highlighting.TemplateTextAnnotator" />
+        <annotator language="textmate" implementationClass="no.sobernetics.streamlord.intellij.highlighting.TemplateTextAnnotator" />
+        <colorSettingsPage implementation="no.sobernetics.streamlord.intellij.highlighting.DatastarColorSettingsPage" />
         <lang.inspectionSuppressor
             language="HTML"
-            implementationClass="io.github.markusaugust.streamlord.intellij.inspections.DatastarNamespaceSuppressor" />
+            implementationClass="no.sobernetics.streamlord.intellij.inspections.DatastarNamespaceSuppressor" />
 
         <psi.referenceContributor
             language="kotlin"
-            implementation="io.github.markusaugust.streamlord.intellij.navigation.SignalReferenceContributor" />
+            implementation="no.sobernetics.streamlord.intellij.navigation.SignalReferenceContributor" />
         <psi.referenceContributor
             language="XML"
-            implementation="io.github.markusaugust.streamlord.intellij.navigation.SignalReferenceContributor" />
+            implementation="no.sobernetics.streamlord.intellij.navigation.SignalReferenceContributor" />
         <!-- A template IntelliJ reads as plain text, and a read the official Datastar plugin also resolves. -->
-        <gotoDeclarationHandler implementation="io.github.markusaugust.streamlord.intellij.navigation.SignalGotoDeclarationHandler" />
-        <usageTargetProvider implementation="io.github.markusaugust.streamlord.intellij.navigation.SignalUsageTargetProvider" />
-        <referencesSearch implementation="io.github.markusaugust.streamlord.intellij.navigation.SignalReferencesSearcher" />
-        <findUsagesHandlerFactory implementation="io.github.markusaugust.streamlord.intellij.navigation.SignalFindUsagesHandlerFactory" />
-        <renameHandler implementation="io.github.markusaugust.streamlord.intellij.navigation.SignalRenameHandler" />
-        <renamePsiElementProcessor implementation="io.github.markusaugust.streamlord.intellij.navigation.SignalRenameProcessor" />
+        <gotoDeclarationHandler implementation="no.sobernetics.streamlord.intellij.navigation.SignalGotoDeclarationHandler" />
+        <usageTargetProvider implementation="no.sobernetics.streamlord.intellij.navigation.SignalUsageTargetProvider" />
+        <referencesSearch implementation="no.sobernetics.streamlord.intellij.navigation.SignalReferencesSearcher" />
+        <findUsagesHandlerFactory implementation="no.sobernetics.streamlord.intellij.navigation.SignalFindUsagesHandlerFactory" />
+        <renameHandler implementation="no.sobernetics.streamlord.intellij.navigation.SignalRenameHandler" />
+        <renamePsiElementProcessor implementation="no.sobernetics.streamlord.intellij.navigation.SignalRenameProcessor" />
         <!-- The Kotlin contexts, in a module with the Streamlord modules a template needs. -->
         <liveTemplateContext
             contextId="STREAMLORD_CORE_STATEMENT"
             baseContextId="KOTLIN"
-            implementation="io.github.markusaugust.streamlord.intellij.templates.StreamlordCoreStatementContextType" />
+            implementation="no.sobernetics.streamlord.intellij.templates.StreamlordCoreStatementContextType" />
         <liveTemplateContext
             contextId="STREAMLORD_CORE_EXPRESSION"
             baseContextId="KOTLIN"
-            implementation="io.github.markusaugust.streamlord.intellij.templates.StreamlordCoreExpressionContextType" />
+            implementation="no.sobernetics.streamlord.intellij.templates.StreamlordCoreExpressionContextType" />
         <liveTemplateContext
             contextId="STREAMLORD_HTML_STATEMENT"
             baseContextId="KOTLIN"
-            implementation="io.github.markusaugust.streamlord.intellij.templates.StreamlordHtmlStatementContextType" />
+            implementation="no.sobernetics.streamlord.intellij.templates.StreamlordHtmlStatementContextType" />
         <liveTemplateContext
             contextId="STREAMLORD_HTML_EXPRESSION"
             baseContextId="KOTLIN"
-            implementation="io.github.markusaugust.streamlord.intellij.templates.StreamlordHtmlExpressionContextType" />
+            implementation="no.sobernetics.streamlord.intellij.templates.StreamlordHtmlExpressionContextType" />
         <liveTemplateContext
             contextId="STREAMLORD_KTOR_STATEMENT"
             baseContextId="KOTLIN"
-            implementation="io.github.markusaugust.streamlord.intellij.templates.StreamlordKtorStatementContextType" />
+            implementation="no.sobernetics.streamlord.intellij.templates.StreamlordKtorStatementContextType" />
         <liveTemplateContext
             contextId="STREAMLORD_KTOR_EXPRESSION"
             baseContextId="KOTLIN"
-            implementation="io.github.markusaugust.streamlord.intellij.templates.StreamlordKtorExpressionContextType" />
+            implementation="no.sobernetics.streamlord.intellij.templates.StreamlordKtorExpressionContextType" />
         <liveTemplateContext
             contextId="STREAMLORD_KTOR_HTML_STATEMENT"
             baseContextId="KOTLIN"
-            implementation="io.github.markusaugust.streamlord.intellij.templates.StreamlordKtorHtmlStatementContextType" />
+            implementation="no.sobernetics.streamlord.intellij.templates.StreamlordKtorHtmlStatementContextType" />
         <liveTemplateContext
             contextId="STREAMLORD_KTOR_HTML_EXPRESSION"
             baseContextId="KOTLIN"
-            implementation="io.github.markusaugust.streamlord.intellij.templates.StreamlordKtorHtmlExpressionContextType" />
+            implementation="no.sobernetics.streamlord.intellij.templates.StreamlordKtorHtmlExpressionContextType" />
         <liveTemplateContext
             contextId="STREAMLORD_SPRING_CLASS"
             baseContextId="KOTLIN"
-            implementation="io.github.markusaugust.streamlord.intellij.templates.StreamlordSpringClassContextType" />
+            implementation="no.sobernetics.streamlord.intellij.templates.StreamlordSpringClassContextType" />
         <liveTemplateContext
             contextId="STREAMLORD_SPRING_TOPLEVEL"
             baseContextId="KOTLIN"
-            implementation="io.github.markusaugust.streamlord.intellij.templates.StreamlordSpringTopLevelContextType" />
+            implementation="no.sobernetics.streamlord.intellij.templates.StreamlordSpringTopLevelContextType" />
         <defaultLiveTemplates file="/liveTemplates/Streamlord.xml" />
         <defaultLiveTemplates file="/liveTemplates/StreamlordHtml.xml" />
         <notificationGroup id="Streamlord" displayType="BALLOON" />
@@ -133,10 +133,10 @@
             id="Streamlord"
             anchor="right"
             icon="AllIcons.Actions.Lightning"
-            factoryClass="io.github.markusaugust.streamlord.intellij.inspector.InspectorToolWindowFactory" />
+            factoryClass="no.sobernetics.streamlord.intellij.inspector.InspectorToolWindowFactory" />
         <codeInsight.lineMarkerProvider
             language="kotlin"
-            implementationClass="io.github.markusaugust.streamlord.intellij.inspector.RouteLineMarkerProvider" />
+            implementationClass="no.sobernetics.streamlord.intellij.inspector.RouteLineMarkerProvider" />
     </extensions>
 
     <actions>
@@ -144,12 +144,12 @@
             <add-to-group group-id="ToolsMenu" anchor="last" />
             <action
                 id="Streamlord.OpenInspector"
-                class="io.github.markusaugust.streamlord.intellij.inspector.OpenInspectorAction"
+                class="no.sobernetics.streamlord.intellij.inspector.OpenInspectorAction"
                 text="Open Stream Inspector"
                 description="Connect to a running Datastar endpoint and watch the events arrive, decoded" />
             <action
                 id="Streamlord.ReindexSignals"
-                class="io.github.markusaugust.streamlord.intellij.actions.ReindexSignalsAction"
+                class="no.sobernetics.streamlord.intellij.actions.ReindexSignalsAction"
                 text="Re-index Signals"
                 description="Read every Kotlin and HTML file again for signal names, ids and classes" />
         </group>
@@ -157,14 +157,14 @@
     <projectListeners>
         <!-- Every process the project starts, so the inspector learns where a server listens from its own log. -->
         <listener
-            class="io.github.markusaugust.streamlord.intellij.inspector.RunningServersListener"
+            class="no.sobernetics.streamlord.intellij.inspector.RunningServersListener"
             topic="com.intellij.execution.ExecutionListener" />
     </projectListeners>
     <extensions defaultExtensionNs="com.intellij">
         <projectConfigurable
             parentId="tools"
-            instance="io.github.markusaugust.streamlord.intellij.settings.StreamlordConfigurable"
-            id="io.github.markusaugust.streamlord.settings"
+            instance="no.sobernetics.streamlord.intellij.settings.StreamlordConfigurable"
+            id="no.sobernetics.streamlord.settings"
             displayName="Streamlord" />
 
         <localInspection
@@ -173,42 +173,42 @@
             groupName="Streamlord"
             enabledByDefault="true"
             level="ERROR"
-            implementationClass="io.github.markusaugust.streamlord.intellij.inspections.KotlinInterpolationInspection" />
+            implementationClass="no.sobernetics.streamlord.intellij.inspections.KotlinInterpolationInspection" />
         <localInspection
             shortName="DatastarExpressionInspection"
             displayName="Datastar expression"
             groupName="Streamlord"
             enabledByDefault="true"
             level="ERROR"
-            implementationClass="io.github.markusaugust.streamlord.intellij.inspections.DatastarExpressionInspection" />
+            implementationClass="no.sobernetics.streamlord.intellij.inspections.DatastarExpressionInspection" />
         <localInspection
             shortName="DatastarAttributeInspection"
             displayName="Datastar attribute"
             groupName="Streamlord"
             enabledByDefault="true"
             level="WARNING"
-            implementationClass="io.github.markusaugust.streamlord.intellij.inspections.DatastarAttributeInspection" />
+            implementationClass="no.sobernetics.streamlord.intellij.inspections.DatastarAttributeInspection" />
         <localInspection
             shortName="UnknownSignalInspection"
             displayName="Unknown signals"
             groupName="Streamlord"
             enabledByDefault="true"
             level="WARNING"
-            implementationClass="io.github.markusaugust.streamlord.intellij.inspections.UnknownSignalInspection" />
+            implementationClass="no.sobernetics.streamlord.intellij.inspections.UnknownSignalInspection" />
         <localInspection
             shortName="DatastarKeyCaseInspection"
             displayName="Datastar key casing"
             groupName="Streamlord"
             enabledByDefault="true"
             level="WARNING"
-            implementationClass="io.github.markusaugust.streamlord.intellij.inspections.DatastarKeyCaseInspection" />
+            implementationClass="no.sobernetics.streamlord.intellij.inspections.DatastarKeyCaseInspection" />
         <localInspection
             shortName="StreamlordMarkupInspection"
             displayName="Streamlord patch markup"
             groupName="Streamlord"
             enabledByDefault="true"
             level="WARNING"
-            implementationClass="io.github.markusaugust.streamlord.intellij.inspections.StreamlordMarkupInspection" />
+            implementationClass="no.sobernetics.streamlord.intellij.inspections.StreamlordMarkupInspection" />
 
     </extensions>
 </idea-plugin>

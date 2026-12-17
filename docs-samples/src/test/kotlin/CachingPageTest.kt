@@ -1,9 +1,3 @@
-import io.github.markusaugust.streamlord.html.SignalFilter
-import io.github.markusaugust.streamlord.html.dataOnClick
-import io.github.markusaugust.streamlord.html.get
-import io.github.markusaugust.streamlord.ktor.StreamlordPlugin
-import io.github.markusaugust.streamlord.ktor.respondDatastar
-import io.github.markusaugust.streamlord.ktor.respondElements
 import io.ktor.http.CacheControl
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -22,6 +16,12 @@ import io.ktor.server.routing.routing
 import kotlinx.coroutines.runBlocking
 import kotlinx.html.button
 import kotlinx.html.stream.createHTML
+import no.sobernetics.streamlord.html.SignalFilter
+import no.sobernetics.streamlord.html.dataOnClick
+import no.sobernetics.streamlord.html.get
+import no.sobernetics.streamlord.ktor.StreamlordPlugin
+import no.sobernetics.streamlord.ktor.respondDatastar
+import no.sobernetics.streamlord.ktor.respondElements
 import org.apache.catalina.startup.Tomcat
 import org.springframework.context.annotation.AnnotationConfigApplicationContext
 import org.springframework.context.annotation.Bean

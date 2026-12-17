@@ -1,7 +1,7 @@
-import io.github.markusaugust.streamlord.core.domain.DatastarEvent
-import io.github.markusaugust.streamlord.demo.FEED_START
-import io.github.markusaugust.streamlord.demo.FeedSignals
-import io.github.markusaugust.streamlord.demo.feedEvents
+import no.sobernetics.streamlord.core.domain.DatastarEvent
+import no.sobernetics.streamlord.demo.FEED_START
+import no.sobernetics.streamlord.demo.FeedSignals
+import no.sobernetics.streamlord.demo.feedEvents
 
 /*
  * The transcripts the front page shows. It is an Astro component and carries no `wire=` fence,

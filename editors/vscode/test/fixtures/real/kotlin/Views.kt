@@ -1,7 +1,7 @@
 package forge.views
 
-import io.github.markusaugust.streamlord.html.*
-import io.github.markusaugust.streamlord.html.pro.*
+import no.sobernetics.streamlord.html.*
+import no.sobernetics.streamlord.html.pro.*
 import kotlinx.html.*
 
 fun FlowContent.dashboard(hero: Hero) {

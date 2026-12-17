@@ -164,7 +164,7 @@ describe("what crosses the port", () => {
 
   it("reads a Kotlin file with the modules its imports show", () => {
     const call = `fun page() = div { dataText("1 +") }`;
-    const withDsl = `import io.github.markusaugust.streamlord.html.dataText\n${call}`;
+    const withDsl = `import no.sobernetics.streamlord.html.dataText\n${call}`;
     assert.deepEqual(diagnose(call, true, "data-", [], null, null), []);
     assert.equal(diagnose(withDsl, true, "data-", [], null, null).length, 1);
   });

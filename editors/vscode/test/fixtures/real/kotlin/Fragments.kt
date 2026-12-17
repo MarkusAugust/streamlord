@@ -1,7 +1,7 @@
 package forge.fragments
 
-import io.github.markusaugust.streamlord.core.domain.Trusted
-import io.github.markusaugust.streamlord.core.domain.interpolate
+import no.sobernetics.streamlord.core.domain.Trusted
+import no.sobernetics.streamlord.core.domain.interpolate
 import org.intellij.lang.annotations.Language
 
 const val CARD_ID = "card"

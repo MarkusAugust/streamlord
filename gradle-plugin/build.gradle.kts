@@ -49,7 +49,7 @@ gradlePlugin {
     plugins {
         create("streamlord") {
             id = "no.sobernetics.streamlord"
-            implementationClass = "io.github.markusaugust.streamlord.gradle.StreamlordPlugin"
+            implementationClass = "no.sobernetics.streamlord.gradle.StreamlordPlugin"
             displayName = "Streamlord"
             description = "Checks the Datastar attributes of the kotlinx.html DSL, HTML and templates as part of the build, with the type of every value."
             tags.set(listOf("kotlin", "datastar", "html", "security", "static-analysis"))
@@ -61,7 +61,7 @@ gradlePlugin {
 val writeVersion =
     tasks.register<WriteProperties>("writeVersion") {
         property("version", project.version.toString())
-        destinationFile.set(layout.buildDirectory.file("version/io/github/markusaugust/streamlord/gradle/version.properties"))
+        destinationFile.set(layout.buildDirectory.file("version/no/sobernetics/streamlord/gradle/version.properties"))
     }
 
 sourceSets.main {
