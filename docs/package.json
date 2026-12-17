@@ -14,12 +14,12 @@
     "test": "bun test src"
   },
   "dependencies": {
-    "@astrojs/markdown-remark": "7.3.10",
+    "@astrojs/markdown-remark": "7.4.0",
     "@lo-tek/interfaces": "0.51.0",
-    "astro": "7.4.14"
+    "astro": "7.5.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
+    "@biomejs/biome": "2.6.11",
     "@types/bun": "^1.4.5",
     "typescript": "^5.9.3"
   }
