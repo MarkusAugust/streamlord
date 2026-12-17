@@ -37,6 +37,7 @@ import java.util.concurrent.Callable
 import java.util.zip.GZIPOutputStream
 import kotlin.reflect.typeOf
 import kotlin.time.Duration
+import no.sobernetics.streamlord.core.InternalStreamlordApi
 
 /*
  * Spring WebMVC (servlet) integration.
@@ -443,6 +444,7 @@ internal class ServletIncomingRequest(
 }
 
 /** This request as the core's [IncomingRequest] port. */
+@InternalStreamlordApi
 public fun HttpServletRequest.asIncomingRequest(): IncomingRequest = ServletIncomingRequest(this)
 
 /** `true` when the request came from a Datastar fetch action. */

@@ -15,6 +15,7 @@ import no.sobernetics.streamlord.core.port.driven.IncomingRequest
 import no.sobernetics.streamlord.core.port.driven.isDatastarRequest
 import no.sobernetics.streamlord.core.port.driven.rejectDeclaredLengthAbove
 import kotlin.reflect.typeOf
+import no.sobernetics.streamlord.core.InternalStreamlordApi
 
 /**
  * The [IncomingRequest] port implemented over a Ktor call.
@@ -58,6 +59,7 @@ internal class KtorIncomingRequest(
 }
 
 /** This call as the core's [IncomingRequest] port. */
+@InternalStreamlordApi
 public fun ApplicationCall.asIncomingRequest(): IncomingRequest = KtorIncomingRequest(this)
 
 /** `true` when the request came from a Datastar fetch action. */

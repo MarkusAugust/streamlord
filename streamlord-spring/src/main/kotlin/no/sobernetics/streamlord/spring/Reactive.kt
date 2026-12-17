@@ -21,6 +21,7 @@ import org.springframework.web.server.ServerWebExchange
 import java.nio.charset.StandardCharsets
 import kotlin.reflect.typeOf
 import java.time.Duration as JavaDuration
+import no.sobernetics.streamlord.core.InternalStreamlordApi
 
 /*
  * Spring WebFlux integration through Spring's own ServerSentEvent type, which lives in spring-web
@@ -126,6 +127,7 @@ internal class WebFluxIncomingRequest(
 }
 
 /** This exchange as the core's [IncomingRequest] port. */
+@InternalStreamlordApi
 public fun ServerWebExchange.asIncomingRequest(): IncomingRequest = WebFluxIncomingRequest(this)
 
 /** `true` when the request came from a Datastar fetch action. */
