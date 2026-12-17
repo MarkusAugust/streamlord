@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.client.regex
 
 /*
@@ -14,6 +15,7 @@ import io.github.markusaugust.streamlord.core.client.regex
  */
 
 /** Where a name was read, in the file it was read in. */
+@InternalStreamlordApi
 public data class SignalRead(
     val name: String,
     val start: Int,
@@ -26,6 +28,7 @@ public data class SignalRead(
  * The name is the one the signal goes by: under `@SerialName("page_no") val page`, it is `page_no`,
  * and the offsets are those of the annotation's text.
  */
+@InternalStreamlordApi
 public data class SignalProperty(
     val name: String,
     val start: Int,
@@ -55,6 +58,7 @@ public data class SignalProperty(
  *   a page whose `data-signals` a template writes, or JSON text a handler patches.
  * @property jacksonClasses The Jackson classes among [classes], by simple name.
  */
+@InternalStreamlordApi
 public data class SignalFacts(
     val declared: Set<String>,
     val signalTypes: Set<String>,
@@ -93,6 +97,7 @@ private val READ_SIGNALS_BEFORE = regex("""\breadSignals\s*$""")
  * Declarations are collected the way completion collects them, which is deliberately generous:
  * a name offered twice costs nothing, and a name missed here would become a false warning.
  */
+@InternalStreamlordApi
 public fun collectSignalFacts(source: Source): SignalFacts {
     val src = source.text
     val language = source.language
@@ -342,6 +347,7 @@ internal fun outsideProject(switch: String?): String =
  *   strategy, or `*` for a value of no named class. While it is not empty every read counts as
  *   declared, and [issues] holds only a hint that says so, on the first read of each file it spares.
  */
+@InternalStreamlordApi
 public data class SignalDriftReport(
     val issues: Map<String, List<Issue>>,
     val declared: Set<String>,
@@ -380,6 +386,7 @@ private const val OWN_FILE = ""
  * A class is only looked at when some file reads signals into it. A project's other classes are
  * its own business, and a request body that happens to be one is not a signal.
  */
+@InternalStreamlordApi
 public fun signalDrift(facts: Map<String, SignalFacts>): SignalDriftReport = signalDrift(facts, null)
 
 /** As the public [signalDrift], its messages naming the [switch] that turns the check off. */
@@ -520,6 +527,7 @@ internal fun signalDrift(
  * What the project knows about signals, which an editor's index holds: the driven port of
  * [projectSignalIssues], which asks each question only where its answer is needed.
  */
+@InternalStreamlordApi
 public interface ProjectSignals {
     /** Every signal the project defines, or null where that is not known. */
     public fun defined(): Set<String>?
@@ -548,6 +556,7 @@ public interface ProjectSignals {
  * ask: each of [refs] that reads a signal the project does not define, and in a Kotlin file each
  * signal it reads through a signals class or a lookup that no file declares.
  */
+@InternalStreamlordApi
 public fun projectSignalIssues(
     language: SourceLanguage,
     refs: List<SignalReference>,

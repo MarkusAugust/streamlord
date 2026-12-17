@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.catalog.CatalogNames
 import io.github.markusaugust.streamlord.core.client.regex
 
@@ -19,6 +20,7 @@ import io.github.markusaugust.streamlord.core.client.regex
  *
  * Not safe to use from two threads at once.
  */
+@InternalStreamlordApi
 public class ProjectIndex(
     private val prefix: String = CatalogNames.PREFIX,
     private val hasDsl: ((path: String) -> Boolean?)? = null,

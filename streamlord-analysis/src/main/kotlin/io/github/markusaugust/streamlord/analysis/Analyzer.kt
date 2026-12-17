@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.catalog.CatalogNames
 import io.github.markusaugust.streamlord.core.client.ClientCasing
 import io.github.markusaugust.streamlord.core.client.asciiLowercase
@@ -128,6 +129,7 @@ internal class Reading(
  * A value of a Kotlin file the analysis asks the editor about, by where it stands: a template of a Datastar expression or a
  * script, an operand of a `+` chain, or a part of one of these whose type decides how the whole is read.
  */
+@InternalStreamlordApi
 public class ValueQuestion internal constructor(
     public val start: Int,
     public val end: Int,
@@ -262,10 +264,15 @@ private fun assignBefore(
  *
  * It lexes and parses on the calling thread, so a server that runs it on a request calls it from
  * `Dispatchers.Default`, leaving the request threads to the connections.
+ *
+ * What an application may count on is [analyzeKotlin] and [analyzeHtml] of a string, and
+ * [analyzeProject] and [checkProject] of a folder. The rest serves the editors and the build check.
  */
-public class Analyzer(
-    public val catalog: Catalog = Catalog.default,
-) {
+public class Analyzer {
+    /** The attributes, actions and options of the Datastar release Streamlord follows. */
+    @InternalStreamlordApi
+    public val catalog: Catalog = Catalog.default
+
     private val expressions = ExpressionValidator(catalog)
     private val markup = MarkupValidator(catalog)
 
@@ -328,6 +335,7 @@ public class Analyzer(
     private var lastLex: Pair<String, KotlinLex>? = null
 
     /** The lexed form of a Kotlin file, cached for the last file seen; a very long file only while the whole of it is read. */
+    @InternalStreamlordApi
     public fun lex(src: String): KotlinLex {
         val cached = lastLex
         if (cached != null && cached.first == src) return cached.second
@@ -365,12 +373,20 @@ public class Analyzer(
         return withNested(lex.strings).also { lastNested = lex to it }
     }
 
-    /** The issues of a Kotlin file of which nothing more is known than its text. */
-    public fun analyzeKotlin(src: String): List<Issue> = analyzeKotlin(Source(src, SourceLanguage.KOTLIN))
+    /**
+     * The issues of a Kotlin file of which nothing more is known than its text, its attributes read under [prefix],
+     * `data-star-` where the page loads the aliased bundle.
+     */
+    public fun analyzeKotlin(
+        src: String,
+        prefix: String = CatalogNames.PREFIX,
+    ): List<Issue> = analyzeKotlin(Source(src, SourceLanguage.KOTLIN, prefix))
 
+    @InternalStreamlordApi
     public fun analyzeKotlin(source: Source): List<Issue> = analyzeKotlinSites(source).flatMap { it.issues }
 
     /** The issues of a Kotlin file grouped by the string or call they belong to. */
+    @InternalStreamlordApi
     public fun analyzeKotlinSites(source: Source): List<SiteIssues> = holding(source.text) { kotlinSites(Reading(source, settle(source))) }
 
     /**
@@ -378,6 +394,7 @@ public class Analyzer(
      * asks: an editor answers for each of these and for nothing else, by the very range it is asked by. The file is read as
      * [analyzeKotlinSites] reads it, and costs as much.
      */
+    @InternalStreamlordApi
     public fun valueQuestions(source: Source): List<ValueQuestion> {
         val asked = LinkedHashMap<Pair<Int, Int>, ValueQuestion>()
         holding(source.text) { kotlinSites(Reading(source, settle(source), asked)) }
@@ -390,6 +407,7 @@ public class Analyzer(
      * already. The answers are what [Source.valueAnswer] gives back, by the range each was asked by; an editor answers only
      * what it can.
      */
+    @InternalStreamlordApi
     public fun answered(
         source: Source,
         asked: List<ValueQuestion> = valueQuestions(source),
@@ -912,10 +930,17 @@ public class Analyzer(
         return chainFrom(src, first, lex.mask)?.takeIf { it.end == arg.end }
     }
 
-    /** Analyse an HTML document (a template): attributes and expressions only, no id or completeness rules. */
-    public fun analyzeHtml(src: String): List<Issue> = analyzeHtml(Source(src, SourceLanguage.HTML))
+    /**
+     * Analyse an HTML document (a template): attributes and expressions only, no id or completeness rules, the
+     * attributes read under [prefix] as in [analyzeKotlin].
+     */
+    public fun analyzeHtml(
+        src: String,
+        prefix: String = CatalogNames.PREFIX,
+    ): List<Issue> = analyzeHtml(Source(src, SourceLanguage.HTML, prefix))
 
     /** As [analyzeHtml], for markup the host knows more of: its prefix, and how it names the prefix setting. */
+    @InternalStreamlordApi
     public fun analyzeHtml(source: Source): List<Issue> =
         analyzeHtml(
             source.text,
@@ -957,6 +982,7 @@ public class Analyzer(
      * no DSL's and is not searched. A Kotlin template (`$count` in a plain literal) is not a signal and is left out; the
      * interpolation check speaks for it.
      */
+    @InternalStreamlordApi
     public fun signalReferences(source: Source): List<SignalReference> {
         val src = source.text
         if (source.language == SourceLanguage.SETTINGS) return emptyList()
@@ -1574,6 +1600,7 @@ internal data class AttributesIndex(
 )
 
 /** The issues that belong to one DSL call. */
+@InternalStreamlordApi
 public data class SiteIssues(
     val site: CallSite?,
     val string: KotlinString?,

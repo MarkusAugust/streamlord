@@ -1,3 +1,6 @@
+// The drift between signal classes and pages is read as the editors read it, which the analysis keeps for its own modules.
+@file:OptIn(InternalStreamlordApi::class)
+
 package io.github.markusaugust.streamlord.demo
 
 import io.github.markusaugust.streamlord.analysis.SignalFacts
@@ -5,6 +8,7 @@ import io.github.markusaugust.streamlord.analysis.Source
 import io.github.markusaugust.streamlord.analysis.SourceLanguage
 import io.github.markusaugust.streamlord.analysis.collectSignalFacts
 import io.github.markusaugust.streamlord.analysis.signalDrift
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals

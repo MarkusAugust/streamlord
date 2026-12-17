@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.catalog.CatalogNames
 import io.github.markusaugust.streamlord.core.client.CLIENT_SIGNAL
 import io.github.markusaugust.streamlord.core.client.ClientCasing
@@ -696,6 +697,7 @@ internal fun filterPatternIssues(
     }
 
 /** The checks of one Datastar expression: syntax, kebab-case signals, unknown and Pro actions. */
+@InternalStreamlordApi
 public class ExpressionValidator(
     private val catalog: Catalog = Catalog.default,
 ) {

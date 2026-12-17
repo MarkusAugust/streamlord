@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.JsonParseException
 import io.github.markusaugust.streamlord.core.client.ClientRequest
 import io.github.markusaugust.streamlord.core.client.charCount
@@ -25,6 +26,7 @@ import io.github.markusaugust.streamlord.core.protocol.DatastarProtocol
  * extension, so a team shares `.streamlord/inspector.json` across editors.
  */
 
+@InternalStreamlordApi
 public data class SavedRequest(
     val name: String,
     val url: String,
@@ -35,6 +37,7 @@ public data class SavedRequest(
     val headers: String = "",
 )
 
+@InternalStreamlordApi
 public data class RequestsFile(
     val requests: List<SavedRequest>,
     /** Why the file could not be read, when it is not JSON or not a requests file; saving over it would lose what it holds. */
@@ -42,17 +45,20 @@ public data class RequestsFile(
     /** One message for each entry that is not read, for the user to be told: it stays in the file, and out of the list. */
     val skipped: List<String> = emptyList(),
 ) {
+    @InternalStreamlordApi
     public companion object {
         public val EMPTY: RequestsFile = RequestsFile(emptyList())
     }
 }
 
 /** The text of the requests file after a change, or the reason the file cannot be changed: exactly one is set. */
+@InternalStreamlordApi
 public data class RequestsEdit(
     val text: String?,
     val error: String?,
 )
 
+@InternalStreamlordApi
 public object Requests {
     /** How much of a response without a stream the inspector reads. */
     public const val NON_STREAM_LIMIT: Int = 1024 * 1024
@@ -648,9 +654,11 @@ public object Requests {
     }
 
     /** Where a value came from: the settings, the env file, or the log of a server the editor started. */
+    @InternalStreamlordApi
     public enum class VariableSource { DEFAULT, ENV, RUNNING }
 
     /** A variable that is set, as text, and where it was set, so the inspector can say both. */
+    @InternalStreamlordApi
     public data class Variable(
         val name: String,
         val value: String,
@@ -683,6 +691,7 @@ public object Requests {
     }
 
     /** The variables a request may name, and what reading the env file found wrong. */
+    @InternalStreamlordApi
     public data class Environment(
         val vars: List<Variable>,
         val errors: List<String>,
@@ -717,6 +726,7 @@ public object Requests {
                 }
         }
 
+    @InternalStreamlordApi
     public enum class Field(
         internal val label: String,
     ) {
@@ -733,6 +743,7 @@ public object Requests {
         field: Field,
     ): Boolean = HOME[name]?.let { it == field } ?: (field != Field.SIGNALS)
 
+    @InternalStreamlordApi
     public data class Resolved(
         val request: SavedRequest,
         val errors: List<String>,
@@ -939,6 +950,7 @@ public object Requests {
     }
 
     /** What to offer after `{{`, and the range to replace with `{{name}}`, closing braces already typed included. */
+    @InternalStreamlordApi
     public data class Completion(
         val from: Int,
         val to: Int,
@@ -1082,7 +1094,9 @@ public object Requests {
     }
 
     /** What to send: the request Datastar's client would send, or the error that keeps it from being sent. */
+    @InternalStreamlordApi
     public sealed interface StreamRequest {
+        @InternalStreamlordApi
         public data class Sent(
             val url: String,
             val method: String,
@@ -1090,6 +1104,7 @@ public object Requests {
             val body: String?,
         ) : StreamRequest
 
+        @InternalStreamlordApi
         public data class Refused(
             val error: String,
         ) : StreamRequest
@@ -1518,6 +1533,7 @@ public object Requests {
 }
 
 /** A signal store after a patch: the [store] shown, and what the inspector says of the patch where it is not folded whole. */
+@InternalStreamlordApi
 public class PatchedStore internal constructor(
     public val store: JsonObject,
     public val message: String?,

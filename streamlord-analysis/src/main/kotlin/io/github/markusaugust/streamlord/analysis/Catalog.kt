@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.json.JsonArray
 import io.github.markusaugust.streamlord.core.json.JsonBoolean
 import io.github.markusaugust.streamlord.core.json.JsonObject
@@ -7,8 +8,10 @@ import io.github.markusaugust.streamlord.core.json.JsonParser
 import io.github.markusaugust.streamlord.core.protocol.DatastarProtocol
 
 /** The kind of argument a modifier takes. */
+@InternalStreamlordApi
 public enum class ModifierType { FLAG, DURATION, ENUM, INT, IDENT, IDENTS }
 
+@InternalStreamlordApi
 public data class Modifier(
     val name: String,
     val type: ModifierType,
@@ -33,16 +36,20 @@ public data class Modifier(
  * signal `fooBar`; [KEBAB] keeps it unless `__case` says otherwise (events, classes); [RAW] uses
  * it as it is (attributes, style properties).
  */
+@InternalStreamlordApi
 public enum class KeyCase { CAMEL, KEBAB, RAW }
 
+@InternalStreamlordApi
 public enum class ValueKind { EXPRESSION, SIGNAL, FILTER, TEXT, NONE }
 
 /**
  * What Datastar insists on before it applies an attribute: [VALUE] raises an error without a
  * value; [EXCLUSIVE] wants the signal as a key or as a value, exactly one of the two.
  */
+@InternalStreamlordApi
 public enum class Requires { VALUE, EXCLUSIVE }
 
+@InternalStreamlordApi
 public data class AttributeSpec(
     val name: String,
     val pro: Boolean,
@@ -98,6 +105,7 @@ internal data class ActionSpec(
 }
 
 /** Which argument of a Streamlord call holds the Datastar string. */
+@InternalStreamlordApi
 public data class CallSiteSpec(
     /** A positional index, or `null` for "the last positional string". */
     val arg: Int?,
@@ -128,6 +136,7 @@ internal class EventCallSpec(
     val response: Boolean get() = "response" in flags
 }
 
+@InternalStreamlordApi
 public data class FetchOption(
     val name: String,
     val type: String,
@@ -152,6 +161,7 @@ internal class ValueField(
 }
 
 /** An event Datastar dispatches on the document, with what its listener is handed: not an SSE event, which core.domain.DatastarEvent is. */
+@InternalStreamlordApi
 public data class DocumentEvent(
     val name: String,
     val doc: String,
@@ -179,6 +189,7 @@ internal class EventMember(
 )
 
 /** A rendered attribute name such as `data-on:click__once__debounce.500ms`, taken apart. */
+@InternalStreamlordApi
 public data class ParsedAttribute(
     val base: String,
     val key: String?,
@@ -186,6 +197,7 @@ public data class ParsedAttribute(
     val spec: AttributeSpec?,
 )
 
+@InternalStreamlordApi
 public data class ParsedModifier(
     val text: String,
     val name: String,
@@ -198,6 +210,7 @@ public data class ParsedModifier(
  * The Datastar surface Streamlord knows, read from `catalog/datastar-<version>.json`: the single
  * source of truth that the SDK's tests bind to the DSL and the editors bind to their checks.
  */
+@InternalStreamlordApi
 public class Catalog private constructor(
     raw: JsonObject,
 ) {
@@ -459,6 +472,7 @@ public class Catalog private constructor(
         return out
     }
 
+    @InternalStreamlordApi
     public companion object {
         /** The catalog bundled with this build, for the protocol version the SDK speaks. */
         public val default: Catalog by lazy { load(DatastarProtocol.VERSION) }

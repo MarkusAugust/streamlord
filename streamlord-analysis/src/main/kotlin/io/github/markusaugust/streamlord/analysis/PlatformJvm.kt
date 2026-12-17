@@ -10,8 +10,9 @@ import java.util.concurrent.ConcurrentHashMap
  */
 
 /**
- * The project in the folder [root], as [analyzeProject] reads any [ProjectTree], each issue's path
- * with the root before it, so a build's output names the file from where the build runs.
+ * Every issue of the project in the folder [root]: its Kotlin files, and its HTML and template files, each
+ * told what the others declare, read with [prefix]. Each issue's path has the root before it, so a build's
+ * output names the file from where the build runs. [failures] keeps those that should fail a build.
  */
 public fun Analyzer.analyzeProject(
     root: File,

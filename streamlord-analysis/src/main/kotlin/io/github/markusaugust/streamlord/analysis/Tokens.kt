@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.client.regex
 import io.github.markusaugust.streamlord.core.json.JsonArray
 import io.github.markusaugust.streamlord.core.json.JsonParser
@@ -11,6 +12,7 @@ import io.github.markusaugust.streamlord.core.json.JsonParser
  * standard key or scope of the user's theme.
  */
 
+@InternalStreamlordApi
 public enum class TokenKind {
     /** `$count` and `$user.name`: the `$name` part. */
     SIGNAL,
@@ -73,6 +75,7 @@ public enum class TokenKind {
     TEMPLATE_PUNCTUATION,
 }
 
+@InternalStreamlordApi
 public data class Token(
     val start: Int,
     val end: Int,
@@ -122,6 +125,7 @@ private val DURATION_WORD = regex("""\d+(ms|s)""")
  * covers is somebody else's, a Kotlin template or a template engine's placeholder: it is read as
  * a value and gets no token, and a string or comment around it keeps the parts outside it.
  */
+@InternalStreamlordApi
 public fun tokenizeExpression(
     text: String,
     opaque: List<IntRange> = emptyList(),
@@ -451,6 +455,7 @@ private val SIGNAL_NAME = regex("""[A-Za-z_][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+)*(?:\
  * A signal named without its `$`, as `data-bind="user.name"` and `dataBind("user.name")` write it:
  * the name and its path, or nothing when [text] is no name the client would read.
  */
+@InternalStreamlordApi
 public fun tokenizeSignalName(text: String): List<Token> {
     val start = text.indexOfFirst { !it.isWhitespace() }
     if (start < 0) return emptyList()
@@ -467,6 +472,7 @@ public fun tokenizeSignalName(text: String): List<Token> {
  * literal is JavaScript's own and is none, unless the file's [engine] writes it first; Razor's
  * constructs are Razor's, and the first `@` of its `@@`, which writes the other.
  */
+@InternalStreamlordApi
 public fun templatePlaceholders(
     value: String,
     engine: TemplateEngine? = null,
@@ -492,6 +498,7 @@ public fun templatePlaceholders(
 }
 
 /** The parts of a rendered `data-*` attribute name, for highlighting. */
+@InternalStreamlordApi
 public enum class NamePart {
     PREFIX,
     PLUGIN,
@@ -511,6 +518,7 @@ public enum class NamePart {
     MODIFIER_ARG_DURATION,
 }
 
+@InternalStreamlordApi
 public data class NameToken(
     val start: Int,
     val end: Int,

@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.catalog.CatalogNames
 import io.github.markusaugust.streamlord.core.client.CLIENT_SIGNAL
 import io.github.markusaugust.streamlord.core.client.regex
@@ -16,6 +17,7 @@ import io.github.markusaugust.streamlord.core.client.regex
  * description. A Kotlin file holds the kotlinx.html DSL and its `attributes["data-..."]` form, each
  * found by where it stands; markup written in a string is no DSL's, and is not read.
  */
+@InternalStreamlordApi
 public data class Source(
     val text: String,
     val language: SourceLanguage,
@@ -48,6 +50,7 @@ public data class Source(
  * What an editor that resolves types answers of a value the analysis asks about, which the analysis then judges: plain
  * values, so nothing of the editor's own outlives the answer, and two answers that say the same are equal.
  */
+@InternalStreamlordApi
 public data class ValueAnswer(
     /**
      * The type the value resolves to, or null where it resolves to no class. Written as Kotlin writes it, with every class
@@ -87,6 +90,7 @@ internal val NO_HOST: (name: String, nameStart: Int) -> Boolean? = { _, _ -> nul
 internal val NO_SUPPRESSION_TOLD: (at: Int, inspection: String) -> Boolean? = { _, _ -> null }
 
 /** What the rest of the workspace defines: signals, ids and classes, this file's among them or not. */
+@InternalStreamlordApi
 public class Workspace(
     public val signals: Collection<String>,
     public val ids: Collection<String>,
@@ -95,15 +99,18 @@ public class Workspace(
     public val called: String,
 )
 
+@InternalStreamlordApi
 public enum class CompletionKind { SIGNAL, ACTION, OPTION, SCOPE, ATTRIBUTE, EVENT, MODIFIER, VALUE, ID, CLASS }
 
 /** Text to write with places in it to fill, in the order the caret visits them. */
+@InternalStreamlordApi
 public class Snippet internal constructor(
     public val text: String,
     public val places: List<Place>,
 )
 
 /** A place of a [Snippet]: what stands there to begin with, from [start] to [end], and the [choices] it may take, if it has any. */
+@InternalStreamlordApi
 public class Place internal constructor(
     public val start: Int,
     public val end: Int,
@@ -114,6 +121,7 @@ public class Place internal constructor(
  * One item of a completion list, in the order the list shows. It replaces the text from
  * [replaceFrom] up to the caret with [snippet], or else [insert], or else the [label].
  */
+@InternalStreamlordApi
 public class Completion internal constructor(
     public val label: String,
     public val kind: CompletionKind,
@@ -141,12 +149,14 @@ public class Completion internal constructor(
  * action, an option, a selector, a modifier or its value is being named, or an event where the
  * DOM's are offered too.
  */
+@InternalStreamlordApi
 public class Completions internal constructor(
     public val items: List<Completion>,
     public val alone: Boolean,
 )
 
 /** What hover shows: the Markdown for the text from [start] to [end]. */
+@InternalStreamlordApi
 public class Hover internal constructor(
     public val start: Int,
     public val end: Int,
@@ -157,6 +167,7 @@ public class Hover internal constructor(
  * The action a caret stands in the arguments of: its signature, what it does, where each parameter
  * stands in [label] and what each is, in Markdown, and which is at the caret.
  */
+@InternalStreamlordApi
 public class SignatureHelp internal constructor(
     public val label: String,
     public val doc: String,
@@ -171,6 +182,7 @@ public class SignatureHelp internal constructor(
  * key of the attributes form; ids and classes in a selector. [attributeNames] and [domEvents] are
  * false where the editor offers those already.
  */
+@InternalStreamlordApi
 public fun Analyzer.complete(
     source: Source,
     offset: Int,
@@ -183,6 +195,7 @@ public fun Analyzer.complete(
  * Whether [complete] has anything for [offset] of [source], found without making the items: what an
  * editor asks as a character is typed. With [names] false, a name in a tag does not count.
  */
+@InternalStreamlordApi
 public fun Analyzer.offers(
     source: Source,
     offset: Int,
@@ -190,12 +203,14 @@ public fun Analyzer.offers(
 ): Boolean = Asked(this, source, offset).offers(names)
 
 /** The documentation of what stands at [offset] of [source]: an action, an option, an attribute or a helper of the DSL. */
+@InternalStreamlordApi
 public fun Analyzer.hover(
     source: Source,
     offset: Int,
 ): Hover? = Asked(this, source, offset).hover()
 
 /** The parameters of the action call [offset] of [source] stands in. */
+@InternalStreamlordApi
 public fun Analyzer.signatureHelp(
     source: Source,
     offset: Int,

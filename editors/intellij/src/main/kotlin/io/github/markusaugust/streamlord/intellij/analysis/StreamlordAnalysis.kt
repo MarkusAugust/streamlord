@@ -50,7 +50,7 @@ private typealias StringsByStartAndEnd = Pair<Map<Int, DatastarString>, Map<Int,
 class StreamlordAnalysis(
     private val project: Project,
 ) {
-    val analyzer: Analyzer = Analyzer(Catalog.default)
+    val analyzer: Analyzer = Analyzer()
     val catalog: Catalog get() = analyzer.catalog
 
     private val settings: StreamlordSettings get() = StreamlordSettings.getInstance(project)

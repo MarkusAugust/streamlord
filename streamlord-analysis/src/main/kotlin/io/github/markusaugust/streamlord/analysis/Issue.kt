@@ -1,5 +1,7 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
+
 /** How serious an [Issue] is; editors map these to their own diagnostic levels. */
 public enum class Severity { ERROR, WARNING, INFO, HINT }
 
@@ -9,6 +11,7 @@ public enum class Severity { ERROR, WARNING, INFO, HINT }
  * The text of a fix that rewrites a whole literal is made only when it is asked for, so a literal
  * with thousands of placeholders does not build a rewrite for each.
  */
+@InternalStreamlordApi
 public class Fix private constructor(
     public val title: String,
     public val start: Int,
@@ -82,6 +85,7 @@ public class Fix private constructor(
 }
 
 /** One replacement of a [Fix]: `[start, end)` becomes [text]. */
+@InternalStreamlordApi
 public data class Edit(
     val start: Int,
     val end: Int,
@@ -158,18 +162,49 @@ public enum class IssueCode(
     override fun toString(): String = id
 }
 
-/** One finding of the analysis: a range in the source, a message, and what to do about it. */
-public data class Issue(
-    val start: Int,
-    val end: Int,
-    val message: String,
-    val severity: Severity,
-    val code: IssueCode,
-    /** Quick fixes, the preferred one first. */
-    val fixes: List<Fix> = emptyList(),
+/**
+ * One finding of the analysis: a range in the source, how serious it is, and a message that says
+ * what to do about it. The analysis makes it; an application reads it. Two are equal when every
+ * field is.
+ */
+public class Issue internal constructor(
+    public val start: Int,
+    public val end: Int,
+    public val message: String,
+    public val severity: Severity,
+    public val code: IssueCode,
+    fixes: List<Fix> = emptyList(),
 ) {
+    /** Quick fixes, the preferred one first. */
+    @InternalStreamlordApi
+    public val fixes: List<Fix> = fixes.toList()
+
     /** The entry for [code] on the documentation page of editor messages. */
-    val link: String get() = Docs.message(code)
+    public val link: String get() = Docs.message(code)
+
+    /** The issue with some of its fields changed. */
+    @InternalStreamlordApi
+    public fun copy(
+        start: Int = this.start,
+        end: Int = this.end,
+        message: String = this.message,
+        severity: Severity = this.severity,
+        code: IssueCode = this.code,
+        fixes: List<Fix> = this.fixes,
+    ): Issue = Issue(start, end, message, severity, code, fixes)
+
+    override fun equals(other: Any?): Boolean =
+        other is Issue &&
+            start == other.start &&
+            end == other.end &&
+            message == other.message &&
+            severity == other.severity &&
+            code == other.code &&
+            fixes == other.fixes
+
+    override fun hashCode(): Int = listOf(start, end, message, severity, code, fixes).hashCode()
+
+    override fun toString(): String = "Issue(start=$start, end=$end, message=$message, severity=$severity, code=$code, fixes=$fixes)"
 
     /** Where [start] falls in [source], the text the issue was found in. */
     internal fun position(source: String): SourcePosition = sourcePosition(source, start)

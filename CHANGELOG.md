@@ -15,6 +15,21 @@ All notable changes to Streamlord are recorded here. The format follows
   against it. They are still values: equal, with the same hash and the same `toString`, when every
   field is. What goes is `copy` and taking one apart with `val (a, b) = event`; build a new one
   with the fields you want instead.
+- `streamlord-analysis` promises only what a build check needs: `Analyzer()`, its `analyzeKotlin`
+  and `analyzeHtml` of a string, `analyzeProject` and `checkProject` of a folder, `failures()`,
+  and `ProjectIssue`, `Issue`, `IssueCode` and `Severity` to read the findings. The rest, which
+  the editors and the build check use and which changes with every release, is behind
+  `InternalStreamlordApi`: among it `Source` and the overloads that take one, `Issue.fixes`, the
+  `ProjectTree` form of `analyzeProject`, the catalog, the tokens and the signal readings.
+  - In place of `analyzeKotlin(Source(text, SourceLanguage.KOTLIN, prefix))`, write
+    `analyzeKotlin(text, prefix)`; `analyzeHtml` takes the prefix the same way.
+  - In place of `signalDrift`, read the `signal-never-declared` warnings of `analyzeProject`, as
+    [Signals no page declares](https://streamlord.sobernetics.no/editors/#signals-no-page-declares)
+    shows.
+  - `Analyzer` no longer takes a `Catalog`: it always reads the one of the Datastar release
+    Streamlord follows.
+  - `Issue` and `ProjectIssue` are plain classes that the analysis makes: their constructors are
+    internal, `copy` is behind `InternalStreamlordApi`, and `val (a, b) = issue` is gone.
 
 ### Fixed
 

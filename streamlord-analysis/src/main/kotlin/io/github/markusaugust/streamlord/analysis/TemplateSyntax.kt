@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.client.regex
 import io.github.markusaugust.streamlord.core.json.JsonArray
 import io.github.markusaugust.streamlord.core.json.JsonObject
@@ -14,6 +15,7 @@ import io.github.markusaugust.streamlord.core.json.JsonParser
  *   the engine's comments are those every template file has (`{# #}`, `<#-- -->`). In a file of no known
  *   engine the same opener may be other code, `${arg#*=}` or `{{--count}}`, and is read.
  */
+@InternalStreamlordApi
 public enum class TemplateEngine(
     internal val comment: String?,
 ) {

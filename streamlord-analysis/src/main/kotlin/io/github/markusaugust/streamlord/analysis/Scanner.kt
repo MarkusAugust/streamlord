@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.client.regex
 
 /*
@@ -9,6 +10,7 @@ import io.github.markusaugust.streamlord.core.client.regex
  * lambdas and comments.
  */
 
+@InternalStreamlordApi
 public data class Arg(
     /** Source offset where the argument text starts (after `name =` if named). */
     val start: Int,
@@ -19,6 +21,7 @@ public data class Arg(
     val string: KotlinString?,
 )
 
+@InternalStreamlordApi
 public data class CallSite(
     val name: String,
     val nameStart: Int,
@@ -90,6 +93,7 @@ internal fun matching(
 }
 
 /** The string literals of a Kotlin file and a mask of which offsets are code. */
+@InternalStreamlordApi
 public class KotlinLex internal constructor(
     public val strings: List<KotlinString>,
     /** `true` where the offset is code, as opposed to a string literal, character literal or comment. */
@@ -229,6 +233,7 @@ private fun skipTrivia(
     return i
 }
 
+@InternalStreamlordApi
 public fun findCallSites(
     src: String,
     names: Set<String>,

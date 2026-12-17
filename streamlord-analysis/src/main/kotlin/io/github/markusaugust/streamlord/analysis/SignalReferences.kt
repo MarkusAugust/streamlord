@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.client.decodeEntities
 import io.github.markusaugust.streamlord.core.client.regex
 import kotlin.concurrent.Volatile
@@ -15,6 +16,7 @@ import kotlin.concurrent.Volatile
  * whole path without the dollar. [site] is the DSL call the expression is handed to, or null for
  * an attribute the DSL writes by its name, an option, or a markup file.
  */
+@InternalStreamlordApi
 public data class SignalReference(
     val start: Int,
     val end: Int,

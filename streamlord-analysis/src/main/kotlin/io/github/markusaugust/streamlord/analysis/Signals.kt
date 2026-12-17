@@ -1,5 +1,6 @@
 package io.github.markusaugust.streamlord.analysis
 
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.catalog.CatalogNames
 import io.github.markusaugust.streamlord.core.client.CLIENT_SIGNAL
 import io.github.markusaugust.streamlord.core.client.ClientCasing
@@ -14,6 +15,7 @@ import kotlin.concurrent.Volatile
  */
 
 /** How a file is read: Kotlin, markup, or the settings of a Spring application, read only for how its codec names signals. */
+@InternalStreamlordApi
 public enum class SourceLanguage { KOTLIN, HTML, SETTINGS }
 
 // A helper names a signal as it is written: set("fooBar", 1) is $fooBar. A name with a hyphen is
@@ -442,12 +444,14 @@ private fun declarationAt(
  * defines `my_value`, written `my-value`; under `@SerialName("page_no") val page` the name is `page_no`.
  * [kind] says how a new name is written there (see [signalRenameText]).
  */
+@InternalStreamlordApi
 public data class SignalDeclaration(
     val start: Int,
     val end: Int,
     val name: String,
     val kind: Kind = Kind.NAME,
 ) {
+    @InternalStreamlordApi
     public enum class Kind {
         /** The name as it stands: a pair, a helper's argument, the value form, an assignment, a serial name. */
         NAME,
@@ -467,6 +471,7 @@ public data class SignalDeclaration(
  * The signals [source] names. In a Kotlin file that cannot call streamlord-html, the DSL's short
  * helpers are somebody else's and name no signal: their names, `set` and `toggle`, are other APIs' too.
  */
+@InternalStreamlordApi
 public fun collectSignals(source: Source): Set<String> {
     if (source.language == SourceLanguage.SETTINGS) return emptySet()
     val foreign = foreignHelpers(source)
@@ -626,6 +631,7 @@ private val KEY_OPENERS = listOf("\${", "{{", "{%", "<%", "[[", "th:", PLACEHOLD
  * the classes a page is declared from or a codec writes (see [ENCODED_CLASS]), and `refused:is-open`
  * for a name Streamlord refuses. [withClassProperties] reads them together.
  */
+@InternalStreamlordApi
 public fun collectSignalDefinitions(source: Source): Set<String> {
     if (source.language == SourceLanguage.SETTINGS) return if (settingsRenameSignals(source.text)) setOf(RENAMED_CLASSES) else emptySet()
     val foreign = foreignHelpers(source)
@@ -694,6 +700,7 @@ internal fun collectSignalDefinitions(
  * go to declaration lands on and a rename rewrites. A spread and a codec define signals at no place
  * that names them, so neither is here.
  */
+@InternalStreamlordApi
 public fun signalDeclarations(source: Source): List<SignalDeclaration> {
     if (source.language == SourceLanguage.SETTINGS) return emptyList()
     val foreign = foreignHelpers(source)
@@ -728,6 +735,7 @@ private val KEY_TAIL = regex("""[\p{L}\p{N}_.-]*""")
  * modifiers turn every spelling of [newName] into another name. An attribute key keeps its
  * modifiers and is spelled as the old one was, kebab-case for kebab-case.
  */
+@InternalStreamlordApi
 public fun signalRenameText(
     src: String,
     d: SignalDeclaration,
@@ -774,6 +782,7 @@ public fun signalRenameText(
  * when the signal is renamed [newName], or null when it cannot be: a read names its signal part by
  * part, so a rename keeps the signal under the object it is in.
  */
+@InternalStreamlordApi
 public fun signalReadRenameText(
     signal: String,
     newName: String,

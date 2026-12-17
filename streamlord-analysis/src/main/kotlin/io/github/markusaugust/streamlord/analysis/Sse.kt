@@ -1,6 +1,7 @@
 package io.github.markusaugust.streamlord.analysis
 
 import io.github.markusaugust.streamlord.core.DatastarEventValidationException
+import io.github.markusaugust.streamlord.core.InternalStreamlordApi
 import io.github.markusaugust.streamlord.core.protocol.SseReader
 import io.github.markusaugust.streamlord.core.protocol.SseMessage as CoreSseMessage
 
@@ -8,6 +9,7 @@ import io.github.markusaugust.streamlord.core.protocol.SseMessage as CoreSseMess
  * A Server-Sent Events parser and a Datastar event decoder, for the Stream Inspector.
  */
 
+@InternalStreamlordApi
 public data class SseMessage(
     val event: String = "message",
     val id: String? = null,
@@ -33,6 +35,7 @@ public data class SseMessage(
             }
 }
 
+@InternalStreamlordApi
 public data class DatastarFrame(
     val event: String,
     val id: String?,
@@ -52,6 +55,7 @@ public data class DatastarFrame(
  * inspector shows what arrived and judges nothing, so a `retry` that is not a whole number of
  * milliseconds that fits an [Int] is shown as none.
  */
+@InternalStreamlordApi
 public class SseParser {
     private val reader = SseReader()
 
@@ -79,6 +83,7 @@ public class SseParser {
         )
 }
 
+@InternalStreamlordApi
 public fun decodeDatastar(
     msg: SseMessage,
     receivedAt: Long = currentTimeMillis(),
