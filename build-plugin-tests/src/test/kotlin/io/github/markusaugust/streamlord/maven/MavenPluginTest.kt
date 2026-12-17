@@ -57,11 +57,11 @@ class MavenPluginTest {
               <groupId>org.jetbrains.kotlin</groupId><artifactId>kotlin-stdlib</artifactId>
             </dependency>
             <dependency>
-              <groupId>io.github.markusaugust.streamlord</groupId><artifactId>streamlord-core</artifactId>
+              <groupId>no.sobernetics.streamlord</groupId><artifactId>streamlord-core</artifactId>
               <version>${System.getProperty("own.version")}</version>
             </dependency>
             <dependency>
-              <groupId>io.github.markusaugust.streamlord</groupId><artifactId>streamlord-html</artifactId>
+              <groupId>no.sobernetics.streamlord</groupId><artifactId>streamlord-kotlinx-html</artifactId>
               <version>${System.getProperty("own.version")}</version>
             </dependency>
           </dependencies>
@@ -75,7 +75,7 @@ class MavenPluginTest {
                 </executions>
               </plugin>
               <plugin>
-                <groupId>io.github.markusaugust.streamlord</groupId><artifactId>streamlord-check</artifactId>
+                <groupId>no.sobernetics.streamlord</groupId><artifactId>streamlord-check</artifactId>
                 <version>${System.getProperty("own.version")}</version>
                 <configuration>$configuration</configuration>
                 <executions><execution><goals><goal>check</goal></goals></execution></executions>

@@ -45,7 +45,7 @@ public class InterpolatedExpressionException(
  * has: nothing but operators, an operator with nothing on the side it needs, a leading member
  * access. Legitimate prefix forms such as `++$count`, `-1` or `!$open` pass.
  *
- * The kotlinx.html helpers in `streamlord-html` call it on every expression. For HTML written
+ * The kotlinx.html helpers in `streamlord-kotlinx-html` call it on every expression. For HTML written
  * as a string, [ElementsGuard] runs it over every expression-valued `data-*` attribute.
  */
 @InternalStreamlordApi

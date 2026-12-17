@@ -36,10 +36,10 @@ class StreamlordCoreExpressionContextType :
     StreamlordTemplateContextType("Expression, with streamlord-core", KotlinTemplateContextType.Expression(), listOf(CORE))
 
 class StreamlordHtmlStatementContextType :
-    StreamlordTemplateContextType("Statement, with streamlord-html", KotlinTemplateContextType.Statement(), listOf(HTML))
+    StreamlordTemplateContextType("Statement, with streamlord-kotlinx-html", KotlinTemplateContextType.Statement(), listOf(HTML))
 
 class StreamlordHtmlExpressionContextType :
-    StreamlordTemplateContextType("Expression, with streamlord-html", KotlinTemplateContextType.Expression(), listOf(HTML))
+    StreamlordTemplateContextType("Expression, with streamlord-kotlinx-html", KotlinTemplateContextType.Expression(), listOf(HTML))
 
 class StreamlordKtorStatementContextType :
     StreamlordTemplateContextType("Statement, with streamlord-ktor", KotlinTemplateContextType.Statement(), listOf(KTOR))
@@ -49,28 +49,28 @@ class StreamlordKtorExpressionContextType :
 
 class StreamlordKtorHtmlStatementContextType :
     StreamlordTemplateContextType(
-        "Statement, with streamlord-ktor and streamlord-html",
+        "Statement, with streamlord-ktor and streamlord-kotlinx-html",
         KotlinTemplateContextType.Statement(),
         listOf(KTOR, HTML),
     )
 
 class StreamlordKtorHtmlExpressionContextType :
     StreamlordTemplateContextType(
-        "Expression, with streamlord-ktor and streamlord-html",
+        "Expression, with streamlord-ktor and streamlord-kotlinx-html",
         KotlinTemplateContextType.Expression(),
         listOf(KTOR, HTML),
     )
 
 class StreamlordSpringClassContextType :
     StreamlordTemplateContextType(
-        "Class, with streamlord-spring and streamlord-html",
+        "Class, with streamlord-spring and streamlord-kotlinx-html",
         KotlinTemplateContextType.Class(),
         listOf(SPRING, HTML),
     )
 
 class StreamlordSpringTopLevelContextType :
     StreamlordTemplateContextType(
-        "Top level, with streamlord-spring and streamlord-html",
+        "Top level, with streamlord-spring and streamlord-kotlinx-html",
         KotlinTemplateContextType.TopLevel(),
         listOf(SPRING, HTML),
     )

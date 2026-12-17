@@ -29,8 +29,8 @@ class OneVersionTest {
                 mavenCentral()
             }
             dependencies {
-                implementation("io.github.markusaugust.streamlord:streamlord-html:$own")
-                implementation("io.github.markusaugust.streamlord:streamlord-ktor:0.25.0")
+                implementation("no.sobernetics.streamlord:streamlord-kotlinx-html:$own")
+                implementation("no.sobernetics.streamlord:streamlord-ktor:0.25.0")
             }
             """.trimIndent(),
         )
@@ -41,6 +41,6 @@ class OneVersionTest {
                 .withArguments("dependencyInsight", "--dependency", "streamlord-ktor", "--configuration", "runtimeClasspath")
                 .build()
                 .output
-        assertContains(insight, "io.github.markusaugust.streamlord:streamlord-ktor:0.25.0 -> $own")
+        assertContains(insight, "no.sobernetics.streamlord:streamlord-ktor:0.25.0 -> $own")
     }
 }

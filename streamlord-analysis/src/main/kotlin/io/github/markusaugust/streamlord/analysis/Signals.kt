@@ -468,7 +468,7 @@ public data class SignalDeclaration(
 }
 
 /**
- * The signals [source] names. In a Kotlin file that cannot call streamlord-html, the DSL's short
+ * The signals [source] names. In a Kotlin file that cannot call streamlord-kotlinx-html, the DSL's short
  * helpers are somebody else's and name no signal: their names, `set` and `toggle`, are other APIs' too.
  */
 @InternalStreamlordApi

@@ -28,7 +28,7 @@ class JavaAnswersTest {
                 "class Page : j.Base() { fun render(h: HTMLTag) = h.dataOnClick(\"go('\$title')\") }\n",
         )
         val answered =
-            inSession(dir, classPath("kotlin-stdlib", "streamlord-core", "streamlord-html", "kotlinx-html")) { _, files ->
+            inSession(dir, classPath("kotlin-stdlib", "streamlord-core", "streamlord-kotlinx-html", "kotlinx-html")) { _, files ->
                 val file = files.single { it.name == "Page.kt" }
                 val asked = Analyzer().valueQuestions(Source(file.text, SourceLanguage.KOTLIN))
                 val answers = analyze(file) { contextOf<KaSession>().valueAnswers(file, asked) }

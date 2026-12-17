@@ -380,7 +380,7 @@ public fun Application.live() {
              * objects that go out: what it shows is the frame, not a description of it.
              *
              * Out here `patchElements` is the function that returns an event. Inside the block
-             * the same name is streamlord-html's extension on the stream, which sends and returns Unit.
+             * the same name is streamlord-kotlinx-html's extension on the stream, which sends and returns Unit.
              */
             val results =
                 patchElements(selector = "#results", mode = ElementPatchMode.INNER) {

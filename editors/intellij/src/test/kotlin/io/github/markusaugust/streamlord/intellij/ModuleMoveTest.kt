@@ -32,7 +32,7 @@ class ModuleMoveTest : HeavyPlatformTestCase() {
             }
         // Both have core, so both have call sites to resolve; only web has the DSL.
         withLibraries(createModule("web"), webRoot, StreamlordProject.libraries)
-        withLibraries(createModule("plain"), plainRoot, StreamlordProject.libraries.filter { it.first != "streamlord-html" })
+        withLibraries(createModule("plain"), plainRoot, StreamlordProject.libraries.filter { it.first != "streamlord-kotlinx-html" })
         val text =
             "import kotlinx.html.*\n" +
                 "fun FlowContent.f() { button { dataText(\"\\\$count + ' Lagree'\") } }\n" +

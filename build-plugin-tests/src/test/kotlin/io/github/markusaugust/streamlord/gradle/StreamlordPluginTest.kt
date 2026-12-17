@@ -40,7 +40,7 @@ class StreamlordPluginTest {
         """
         plugins {
             $plugins
-            ${if (applied) "id(\"io.github.markusaugust.streamlord\")" else ""}
+            ${if (applied) "id(\"no.sobernetics.streamlord\")" else ""}
         }
         repositories { mavenCentral() }
         dependencies { implementation(files(${quoted("libraries")})) }

@@ -304,7 +304,7 @@ public class Analyzer {
     private val eventOnlyNames: Set<String> = eventCallNames - allSiteNames
 
     /**
-     * The calls streamlord-html alone defines, which are somebody else's in a project without it:
+     * The calls streamlord-kotlinx-html alone defines, which are somebody else's in a project without it:
      * the attributes' helpers, the expression call sites and the expression helpers.
      */
     internal val dslNames: Set<String> =

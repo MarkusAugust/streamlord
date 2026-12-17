@@ -19,7 +19,7 @@ suspend fun patchElements(
     mode: ElementPatchMode = ElementPatchMode.DEFAULT,
     /* more: namespace, useViewTransition, viewTransitionSelector, eventId, retry */
 )
-// The kotlinx.html form is in streamlord-html:
+// The kotlinx.html form is in streamlord-kotlinx-html:
 // import io.github.markusaugust.streamlord.html.patchElements
 suspend inline fun DatastarStream.patchElements(
     selector: String? = null,

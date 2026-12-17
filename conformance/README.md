@@ -7,7 +7,7 @@ reference file and function that produced them, whose `version` is the client's,
 output; those under `dom/` are arrays, shaped as their section says; those under `dsl/` are
 objects whose `cases` each hold a call and its reading; those under `wire/` are text. The tests
 that read them live in the module they hold: `streamlord-core`, `streamlord-analysis`,
-`streamlord-html`, `streamlord-html-pro`, `streamlord-ktor`, `streamlord-spring` and
+`streamlord-kotlinx-html`, `streamlord-kotlinx-html-datastar-pro`, `streamlord-ktor`, `streamlord-spring` and
 `editors/vscode`, each reading the file by a relative path, or by the directory its Gradle build
 passes it, and each declaring what it reads as an input of its test task.
 
@@ -80,7 +80,7 @@ case is one line: its `name`, the `call` (the DSL function, the key and the `cas
 the `prefix`, a `probe` that says how to run it, the `html` the DSL wrote, and the `read`.
 
 The Kotlin tests write everything but the `read`, under
-`./gradlew :streamlord-html-pro:updateClientReadings`, keeping the `read` of a case whose HTML is
+`./gradlew :streamlord-kotlinx-html-datastar-pro:updateClientReadings`, keeping the `read` of a case whose HTML is
 unchanged. `generate/dsl.mjs` writes the `read` and nothing else:
 
 ```sh
@@ -115,7 +115,7 @@ arguments. What Pro then does with them is not read; nothing from Datastar Pro i
 not compiled either, since the client compiles an expression only to run it, so a Pro case holds
 how the value is carried, not that it is valid JavaScript.
 
-`DslAsTheClientReadsItTest` and `ProDslAsTheClientReadsItTest` in `streamlord-html-pro` render
+`DslAsTheClientReadsItTest` and `ProDslAsTheClientReadsItTest` in `streamlord-kotlinx-html-datastar-pro` render
 each case again and fail when the HTML differs from the fixture, which says to run the two
 commands above. Then they hold the `read` to what the case means, written by hand in the client's
 terms and never computed with the DSL's own code: the event the client must listen to, the signal

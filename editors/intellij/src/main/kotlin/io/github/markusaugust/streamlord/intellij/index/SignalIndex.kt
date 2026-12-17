@@ -52,7 +52,7 @@ private const val SIGNALS_SWITCH = "the inspection Streamlord | Unknown signals"
  * extension; this service knows which files there are, when one has changed, and which module a file
  * is in. The DSL's short helpers, `set`, `toggle`, `signal` and their kin, share their names with other
  * APIs, and whether they are the DSL's is asked of the file's module each time: in a module without
- * streamlord-html they are somebody else's, and a file moved to another module or a library added
+ * streamlord-kotlinx-html they are somebody else's, and a file moved to another module or a library added
  * changes no text. A `data*` helper names the attribute it writes, so it counts in every module, a
  * helper of the project's own among them. A `set` through an implicit receiver in a module with the
  * DSL, `headers { set("x", 1) }`, counts too: the text cannot tell.
@@ -313,7 +313,7 @@ class SignalIndex(
             index.action()
         }
 
-    /** Whether the module of the file [key] has streamlord-html; null while the IDE indexes, when the calls count. */
+    /** Whether the module of the file [key] has streamlord-kotlinx-html; null while the IDE indexes, when the calls count. */
     private fun hasDsl(key: String): Boolean? {
         asking.get()?.let { (asked, file) -> if (asked == key) return ProjectLibraries.known(file, StreamlordLibrary.HTML) }
         return files[key]?.file?.let { ProjectLibraries.known(project, it, StreamlordLibrary.HTML) }

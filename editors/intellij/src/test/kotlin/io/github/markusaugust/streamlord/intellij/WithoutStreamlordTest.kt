@@ -17,7 +17,7 @@ import io.github.markusaugust.streamlord.intellij.inspections.StreamlordMarkupIn
 import io.github.markusaugust.streamlord.intellij.spelling.DatastarSpellcheckingStrategy
 
 /**
- * What a project without streamlord-html gets: the DSL's names are somebody else's, so their
+ * What a project without streamlord-kotlinx-html gets: the DSL's names are somebody else's, so their
  * strings are no Datastar, no fix writes a helper, and hover leaves the Kotlin helpers out.
  */
 abstract class WithoutDslTestCase : BasePlatformTestCase() {

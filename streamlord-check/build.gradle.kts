@@ -20,7 +20,7 @@ val checked =
     }
 
 dependencies {
-    checked(project(":streamlord-html"))
+    checked(project(":streamlord-kotlinx-html"))
     checked(libs.jetbrains.annotations)
 }
 

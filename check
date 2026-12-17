@@ -103,7 +103,7 @@ parts_for() {
                 # The image runs the analysis in /judge and streamlord-test in /assert.
                 streamlord-analysis/*) kotlin=true image=true intellij=true vscode=true ;;
                 streamlord-test/*) kotlin=true image=true ;;
-                streamlord-html/* | streamlord-ktor/* | streamlord-json-kotlinx/*) kotlin=true image=true ;;
+                streamlord-kotlinx-html/* | streamlord-ktor/* | streamlord-json-kotlinx/*) kotlin=true image=true ;;
                 # The demo applies the Gradle plugin, so the image is built with it.
                 # Every build of this repository is configured with it.
                 gradle-plugin/*) kotlin=true image=true intellij=true vscode=true ;;

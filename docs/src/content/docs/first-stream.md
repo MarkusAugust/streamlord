@@ -111,7 +111,7 @@ to `Streamlord.Default` and your settings are not used.
 <summary>The whole file, for Ktor</summary>
 
 Your build needs `ktor-server-core` and `ktor-server-cio` beside `streamlord-ktor` and
-`streamlord-html`.
+`streamlord-kotlinx-html`.
 
 ```kotlin sample=file
 import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
@@ -146,7 +146,7 @@ fun main() {
 <summary>The whole file, for Spring WebMVC</summary>
 
 Your build needs `spring-boot-starter-webmvc` from Spring Boot 4 beside `streamlord-spring` and
-`streamlord-html`. Run `main` and open the port Boot prints in its log.
+`streamlord-kotlinx-html`. Run `main` and open the port Boot prints in its log.
 
 ```kotlin sample=file
 package gallowmark

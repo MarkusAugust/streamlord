@@ -9,9 +9,9 @@ description: "Add the adapter for your framework to your build and the Datastar 
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 dependencies {
-    implementation(platform("io.github.markusaugust.streamlord:streamlord-bom:0.26.0"))
-    implementation("io.github.markusaugust.streamlord:streamlord-ktor")
-    implementation("io.github.markusaugust.streamlord:streamlord-html")
+    implementation(platform("no.sobernetics.streamlord:streamlord-bom:0.26.0"))
+    implementation("no.sobernetics.streamlord:streamlord-ktor")
+    implementation("no.sobernetics.streamlord:streamlord-kotlinx-html")
 }
 ```
 
@@ -19,7 +19,7 @@ dependencies {
 <dependencyManagement>
   <dependencies>
     <dependency>
-      <groupId>io.github.markusaugust.streamlord</groupId>
+      <groupId>no.sobernetics.streamlord</groupId>
       <artifactId>streamlord-bom</artifactId>
       <version>0.26.0</version>
       <type>pom</type>
@@ -29,12 +29,12 @@ dependencies {
 </dependencyManagement>
 <dependencies>
   <dependency>
-    <groupId>io.github.markusaugust.streamlord</groupId>
+    <groupId>no.sobernetics.streamlord</groupId>
     <artifactId>streamlord-ktor</artifactId>
   </dependency>
   <dependency>
-    <groupId>io.github.markusaugust.streamlord</groupId>
-    <artifactId>streamlord-html</artifactId>
+    <groupId>no.sobernetics.streamlord</groupId>
+    <artifactId>streamlord-kotlinx-html</artifactId>
   </dependency>
 </dependencies>
 ```
@@ -46,9 +46,9 @@ Ktor itself is not included: your build has `ktor-server-core` and an engine, su
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 dependencies {
-    implementation(platform("io.github.markusaugust.streamlord:streamlord-bom:0.26.0"))
-    implementation("io.github.markusaugust.streamlord:streamlord-spring")
-    implementation("io.github.markusaugust.streamlord:streamlord-html")
+    implementation(platform("no.sobernetics.streamlord:streamlord-bom:0.26.0"))
+    implementation("no.sobernetics.streamlord:streamlord-spring")
+    implementation("no.sobernetics.streamlord:streamlord-kotlinx-html")
 }
 ```
 
@@ -56,7 +56,7 @@ dependencies {
 <dependencyManagement>
   <dependencies>
     <dependency>
-      <groupId>io.github.markusaugust.streamlord</groupId>
+      <groupId>no.sobernetics.streamlord</groupId>
       <artifactId>streamlord-bom</artifactId>
       <version>0.26.0</version>
       <type>pom</type>
@@ -66,12 +66,12 @@ dependencies {
 </dependencyManagement>
 <dependencies>
   <dependency>
-    <groupId>io.github.markusaugust.streamlord</groupId>
+    <groupId>no.sobernetics.streamlord</groupId>
     <artifactId>streamlord-spring</artifactId>
   </dependency>
   <dependency>
-    <groupId>io.github.markusaugust.streamlord</groupId>
-    <artifactId>streamlord-html</artifactId>
+    <groupId>no.sobernetics.streamlord</groupId>
+    <artifactId>streamlord-kotlinx-html</artifactId>
   </dependency>
 </dependencies>
 ```
@@ -86,7 +86,7 @@ This works for WebMVC and for WebFlux.
   POM's own `<dependencyManagement>` and `<dependencies>`. The plugin of step 3 keeps its version,
   on Gradle and Maven alike, since a BOM does not reach plugins.
 - **`streamlord-ktor` or `streamlord-spring`** is the adapter; you need exactly one.
-- **`streamlord-html`** lets you write HTML in Kotlin with the kotlinx.html DSL. Leave it out for
+- **`streamlord-kotlinx-html`** lets you write HTML in Kotlin with the kotlinx.html DSL. Leave it out for
   strings or templates.
 
 ## 2. Add Datastar to your page
@@ -110,13 +110,13 @@ Datastar expression or an unescaped value as you type. See [Install the plugin](
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 plugins {
-    id("io.github.markusaugust.streamlord") version "0.26.0"
+    id("no.sobernetics.streamlord") version "0.26.0"
 }
 ```
 
 ```xml tab="Maven" group=install
 <plugin>
-  <groupId>io.github.markusaugust.streamlord</groupId>
+  <groupId>no.sobernetics.streamlord</groupId>
   <artifactId>streamlord-check</artifactId>
   <version>0.26.0</version>
   <executions>
@@ -144,7 +144,7 @@ library you already use:
 | Jackson 3, as Spring Boot 4 does | `streamlord-json-jackson` |
 | Jackson 2 | `streamlord-json-jackson2` |
 
-**Datastar Pro.** `streamlord-html-pro` adds DSL helpers for the Pro attributes, such as
+**Datastar Pro.** `streamlord-kotlinx-html-datastar-pro` adds DSL helpers for the Pro attributes, such as
 `dataPersist`. It does not include Pro: the helpers do nothing until you load the Pro script you
 bought a licence for.
 

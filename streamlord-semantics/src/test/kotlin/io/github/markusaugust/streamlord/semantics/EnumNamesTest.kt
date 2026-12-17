@@ -28,7 +28,7 @@ class EnumNamesTest {
                 (own + text).joinToString("") { "    dataOnClick(\"go('x-\${$it}')\")\n" } + "}\n",
         )
         val warned =
-            inSession(dir, classPath("kotlin-stdlib", "streamlord-core", "streamlord-html", "kotlinx-html")) { _, files ->
+            inSession(dir, classPath("kotlin-stdlib", "streamlord-core", "streamlord-kotlinx-html", "kotlinx-html")) { _, files ->
                 val file = files.single { it.name == "Page.kt" }
                 val source = Source(file.text, SourceLanguage.KOTLIN)
                 val answers = Analyzer().answered(source) { asked -> analyze(file) { contextOf<KaSession>().valueAnswers(file, asked) } }

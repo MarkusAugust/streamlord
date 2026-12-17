@@ -55,7 +55,7 @@ code built against the previous release. After a change you meant, run
 
 Releases go to Maven Central from CI only, from a tag `v<version>` on the release branch. The
 `publish-maven-central` job checks that the tag matches, then signs and publishes every module
-under `io.github.markusaugust.streamlord` through the Central Portal with automatic release.
+under `no.sobernetics.streamlord` through the Central Portal with automatic release.
 The VS Code extension has its own tag, `vscode-v<version>`, and the IntelliJ plugin
 `intellij-v<version>`. [RELEASING.md](RELEASING.md) has the branch model and every step.
 
@@ -125,7 +125,7 @@ the client itself does, recorded in `conformance/`:
 |---|---|---|
 | `conformance/client/` | the client's own functions run over fixed inputs: casing, attribute keys, expression rewriting, modifier tags, the signal store, what each attribute plugin declares, the options each backend action reads, and the parameters and option types each action declares | `conformance/generate/client.mjs`, from `datastar-reference/` |
 | `conformance/dom/` | the client run in a browser-like DOM: what each SSE frame did to a page and its store, what the HTML parser does with a script body and where it ends a comment | `conformance/generate/dom.mjs`, from `datastar-reference/` |
-| `conformance/dsl/` | what the client did with the HTML each DSL call writes: the listeners, timers, store, requests and DOM afterwards, held to what the call means | the HTML by `./gradlew :streamlord-html-pro:updateClientReadings`, the reading by `conformance/generate/dsl.mjs`, from `datastar-reference/` |
+| `conformance/dsl/` | what the client did with the HTML each DSL call writes: the listeners, timers, store, requests and DOM afterwards, held to what the call means | the HTML by `./gradlew :streamlord-kotlinx-html-datastar-pro:updateClientReadings`, the reading by `conformance/generate/dsl.mjs`, from `datastar-reference/` |
 | `conformance/reference/` | what Datastar's reference pages say where no free client says it: the signatures of the Pro actions, as `pro-actions.json`, with the date the page was read | `conformance/generate/pro.mjs`, from https://data-star.dev/reference/actions |
 | `conformance/wire/` | the exact HTTP answer each adapter gives, per server, for a fixed set of requests, and in `kotlin/` the request set and the comparison both adapters' tests compile | the adapter tests, with `./gradlew :streamlord-ktor:updateTranscripts :streamlord-spring:updateTranscripts` |
 
@@ -143,7 +143,7 @@ run by hand, when the reference changes, with `cd conformance/generate && npm in
 reference && npm run client && npm run dom && npm run dsl`. `npm run pro` fetches the reference's actions page and
 rewrites `pro-actions.json`: run it when the reference changes a Pro action's signature or the
 catalog gains one, and commit what it writes. A change to the DSL that changes what
-it writes needs `./gradlew :streamlord-html-pro:updateClientReadings` and then `npm run dsl`; the
+it writes needs `./gradlew :streamlord-kotlinx-html-datastar-pro:updateClientReadings` and then `npm run dsl`; the
 test says so. A transcript that is meant to change is rewritten with the
 `updateTranscripts` tasks and shows up as a diff in the pull request, as `updateKotlinAbi` does
 for the public API.
@@ -164,7 +164,7 @@ requests runs the same suite on the newest release.
    npm run dsl`. The diff of `conformance/client/`, `conformance/dom/` and the `read` of each case
    in `conformance/dsl/` is the list of rules the client changed. A new attribute, modifier or
    option fails the coverage tests of `DslAsTheClientReadsItTest` and `ProDslAsTheClientReadsItTest`
-   until a case reaches it; add the case, then run `./gradlew :streamlord-html-pro:updateClientReadings`
+   until a case reaches it; add the case, then run `./gradlew :streamlord-kotlinx-html-datastar-pro:updateClientReadings`
    and `npm run dsl` again.
 3. Make the tests green against the new fixtures, changing Streamlord where the client changed and
    the fixtures' inputs where a case no longer applies. Never edit a generated output by hand.

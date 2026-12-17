@@ -44,7 +44,7 @@ val internalModules = setOf("docs-samples", "demo", "build-plugin-tests", "compi
 val programModules = setOf("streamlord-check")
 
 // What build-plugin-tests runs as published: the check, and libraries of two releases side by side.
-val testedModules = setOf("streamlord-core", "streamlord-analysis", "streamlord-check", "streamlord-html", "streamlord-ktor")
+val testedModules = setOf("streamlord-core", "streamlord-analysis", "streamlord-check", "streamlord-kotlinx-html", "streamlord-ktor")
 val testedRepository: Action<MavenArtifactRepository> =
     Action {
         name = "tested"
@@ -322,7 +322,7 @@ project(":streamlord-spring") {
         compiling = setOf("test"),
     )
 }
-project(":streamlord-html-pro") {
+project(":streamlord-kotlinx-html-datastar-pro") {
     fixtures(
         "conformance/dsl",
         "dslDir",

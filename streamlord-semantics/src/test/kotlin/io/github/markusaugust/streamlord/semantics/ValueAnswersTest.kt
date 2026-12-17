@@ -43,7 +43,7 @@ class ValueAnswersTest {
         val wrong =
             inSession(
                 dir,
-                classPath("kotlin-stdlib", "org.jetbrains/annotations", "streamlord-core", "streamlord-html", "kotlinx-html"),
+                classPath("kotlin-stdlib", "org.jetbrains/annotations", "streamlord-core", "streamlord-kotlinx-html", "kotlinx-html"),
             ) { _, files ->
                 files.mapNotNull { file ->
                     val k =

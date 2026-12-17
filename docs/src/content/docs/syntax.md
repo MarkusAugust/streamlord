@@ -71,7 +71,7 @@ renders. Templates have no trap. **More:** [The `$` trap](/values/#the-dollar-tr
 
 **Form:** `signal(name)`, `set(name, value)`, `toggle(name)`, plus `setExpr`, `increment`,
 `decrement`, `not` and `statements(...)`. They are plain `String` functions and need
-`streamlord-html`.
+`streamlord-kotlinx-html`.
 
 **Use it when** an expression changes or reads a signal and you want no dollar in your source.
 `set("keeper", "Gorvek")` writes `$keeper = 'Gorvek'`.

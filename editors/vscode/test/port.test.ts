@@ -43,7 +43,7 @@ interface Case {
   source: string;
   prefix?: string;
   constants?: string[];
-  /** What a host knows of the project beyond the file: whether it has streamlord-html, whether it has core, which calls are not Streamlord's. */
+  /** What a host knows of the project beyond the file: whether it has streamlord-kotlinx-html, whether it has core, which calls are not Streamlord's. */
   htmlDsl?: boolean;
   core?: boolean;
   foreign?: string[];

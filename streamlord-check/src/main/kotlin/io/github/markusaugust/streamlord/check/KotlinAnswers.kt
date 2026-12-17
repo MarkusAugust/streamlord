@@ -91,7 +91,7 @@ internal class KotlinAnswers(
             throw UsageException("the class path has no Kotlin standard library, so it cannot be what the code is compiled against")
         }
         if (files.isNotEmpty() && sees(HTML) && !sees(CORE)) {
-            throw UsageException("the class path has streamlord-html and not the streamlord-core it is built on")
+            throw UsageException("the class path has streamlord-kotlinx-html and not the streamlord-core it is built on")
         }
     }
 
