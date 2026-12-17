@@ -27,13 +27,6 @@ All notable changes to Streamlord are recorded here. The format follows
   takes. The editors know Streamlord by the new package only, so a project still on 0.26.0 gets
   no Streamlord help in its Kotlin files from this release of them, for the SDK's calls and the
   DSL alike; its templates and HTML files are read as before.
-- The 16 hidden functions kept since 0.11 and 0.12 for code compiled against those releases are
-  gone: two `Streamlord` constructors; in Ktor `respondDatastar`, `respondElements`,
-  `respondScript` and `respondSignals` with a status; in Spring `datastarElements`,
-  `datastarScript`, `datastarSignals`, `toResponseEntity`, two `datastarStream` and two
-  `StreamlordExceptionHandler` methods. No source could call them, and with the new packages no
-  jar built against an older release runs on this one.
-
 - The events (`PatchElements`, `PatchSignals`, `ExecuteScript`), the responses (`ElementsResponse`,
   `SignalsResponse`, `ScriptResponse`), `SseMessage`, `SseFrame` and `SignalFilter` are plain
   classes, no longer data classes: a new field changed `copy` and `componentN`, so with the old
@@ -56,6 +49,12 @@ All notable changes to Streamlord are recorded here. The format follows
     Streamlord follows.
   - `Issue` and `ProjectIssue` are plain classes that the analysis makes: their constructors are
     internal, `copy` is behind `InternalStreamlordApi`, and `val (a, b) = issue` is gone.
+- The 16 hidden functions kept since 0.11 and 0.12 for code compiled against those releases are
+  gone: two `Streamlord` constructors; in Ktor three `respondDatastar` overloads and
+  `respondElements`, `respondScript` and `respondSignals` with a status; in Spring
+  `datastarElements`, `datastarScript`, `datastarSignals`, `toResponseEntity`, two
+  `datastarStream` and two `StreamlordExceptionHandler` methods. No source could call them, and
+  with the new packages no jar built against an older release runs on this one.
 
 ### Fixed
 

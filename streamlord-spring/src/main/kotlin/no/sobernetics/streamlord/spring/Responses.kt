@@ -81,9 +81,3 @@ public fun datastarScript(
     @Language("JavaScript") script: String,
     attributes: Map<String, String> = emptyMap(),
 ): ResponseEntity<String> = ScriptResponse(script, attributes).toResponseEntity()
-
-/*
- * The 0.12 signatures, with a status Datastar's client ignored the body of for anything but 200.
- * Kept for code compiled against them; the inline one's body, inlined into such code, calls the
- * String variant.
- */

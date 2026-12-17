@@ -33,11 +33,9 @@ import no.sobernetics.streamlord.core.domain.ElementPatchMode
 import no.sobernetics.streamlord.core.domain.InterpolatedExpressionException
 import no.sobernetics.streamlord.core.domain.PatchSignals
 import no.sobernetics.streamlord.core.json.JsonWriter
-import no.sobernetics.streamlord.core.port.driving.DatastarStream
 import no.sobernetics.streamlord.core.port.driving.patchSignals
 import no.sobernetics.streamlord.html.patchElements
 import no.sobernetics.streamlord.json.kotlinx.KotlinxSignalsCodec
-import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

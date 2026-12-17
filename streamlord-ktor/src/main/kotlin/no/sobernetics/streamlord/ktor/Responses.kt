@@ -309,12 +309,6 @@ public suspend fun ApplicationCall.respondScript(
     respondDatastar(ScriptResponse(script, attributes))
 }
 
-/*
- * The 0.12 signatures with a status, which Datastar's client ignored the body of for anything but
- * 200. Kept for code compiled against them; the inline respondSignals, inlined into such code,
- * calls the String one.
- */
-
 /** How long a failed stream gives the engine to take its last frames before the connection is cut. */
 private val LAST_FRAMES_GRACE = 50.milliseconds
 

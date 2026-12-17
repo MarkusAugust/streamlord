@@ -15,7 +15,6 @@ import no.sobernetics.streamlord.core.domain.InterpolatedExpressionException
 import no.sobernetics.streamlord.core.domain.PatchElements
 import no.sobernetics.streamlord.core.domain.PatchSignals
 import no.sobernetics.streamlord.core.json.JsonObject
-import no.sobernetics.streamlord.core.port.driving.DatastarStream
 import no.sobernetics.streamlord.core.port.driving.patchSignals
 import no.sobernetics.streamlord.json.jackson.JacksonSignalsCodec
 import org.springframework.mock.web.MockHttpServletRequest
