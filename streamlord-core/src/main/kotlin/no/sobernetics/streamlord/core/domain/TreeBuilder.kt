@@ -2,6 +2,7 @@ package no.sobernetics.streamlord.core.domain
 
 import no.sobernetics.streamlord.core.client.indexOfAsciiIgnoreCase
 import no.sobernetics.streamlord.core.client.regex
+import kotlin.math.pow
 
 /**
  * The HTML standard's tree construction, as far as it decides which element each element ends up in: the insertion
@@ -12,30 +13,39 @@ import no.sobernetics.streamlord.core.client.regex
  *
  * Markup is read as Datastar reads a patch ([page]): as a page where it holds `</html>`, `</head>` or `</body>`
  * outside an svg, and otherwise inside `<body><template>`. [walkMarkup] tells it each tag and each run of text, and
- * [finish] reports each element the tree holds by the tag it was made for, and the element of a tag it stands in:
- * the tag's own element, and each copy the tree builder makes of a formatting element left open. A tag the tree
- * builder drops is reported where it would have stood.
+ * asks it what the tokenizer reads next: text after a start tag, or a CDATA section. [finish] reports each element
+ * the tree holds by the tag it was made for, and the element of a tag it stands in: the tag's own element, and each
+ * copy the tree builder makes of a formatting element left open. A tag the tree builder drops is reported where it
+ * would have stood.
  */
 internal class TreeBuilder(
     private val report: (start: Int, copy: Int, parent: Int, parentCopy: Int) -> Unit,
     private val page: Boolean,
 ) {
+    // A place in a list kept in order by a number that grows along it, so that two places are compared without a walk.
+    private abstract class Ordered {
+        var order = 0L
+        abstract val lower: Ordered?
+        abstract val higher: Ordered?
+    }
+
     private class Node(
         val name: String,
         val ns: Int,
         val tag: Int,
         val attrs: List<Pair<String, String>>,
-    ) {
+    ) : Ordered() {
         var parent: Node? = null
         val children = ArrayList<Node>()
 
-        // Its place on the stack of open elements: a key that grows up the stack, its link in the stack and in each list
-        // of open elements it belongs to, and what a search down the stack from it finds.
-        var key = 0L
+        // Its place on the stack of open elements, ordered up the stack: its link in the stack and in each list of open
+        // elements it belongs to, and what a search down the stack from it finds.
         var links: List<Link> = emptyList()
         val onStack: Boolean get() = links.isNotEmpty()
         val below: Node? get() = links.firstOrNull()?.below?.node
         val above: Node? get() = links.firstOrNull()?.above?.node
+        override val lower: Ordered? get() = below
+        override val higher: Ordered? get() = above
         var item: Node? = null
         var definition: Node? = null
         var decider: Node? = null
@@ -45,16 +55,17 @@ internal class TreeBuilder(
         var entry: Entry? = null
     }
 
-    // An entry of the list of active formatting elements, linked to the entries before and after it and ordered by
-    // a number that grows along the list; a marker has no node.
+    // An entry of the list of active formatting elements, linked to the entries before and after it and ordered from
+    // the oldest; a marker has no node.
     private class Entry(
         var node: Node?,
         val alike: String?,
-    ) {
+    ) : Ordered() {
         var older: Entry? = null
         var newer: Entry? = null
-        var order = 0.0
         var linked = false
+        override val lower: Ordered? get() = older
+        override val higher: Ordered? get() = newer
     }
 
     // A list of open elements in the order of the stack, linked both ways, so that one is taken out of its middle or put
@@ -421,10 +432,9 @@ internal class TreeBuilder(
     }
 
     private fun push(node: Node) {
-        val below = current
-        node.key = (below?.key ?: 0L) + KEY_STEP
-        settle(node, below)
+        settle(node, current)
         node.links = lists(node).map { place(Link(node, it), it.top) }
+        number(node)
         if (node.name == "template" && node.ns == NS_HTML) templates++
     }
 
@@ -468,24 +478,57 @@ internal class TreeBuilder(
         furthest: Node,
         copy: Node,
     ) {
-        val next = furthest.above
-        if (next != null && next.key - furthest.key < 2) {
-            var link = stack.bottom
-            var k = 0L
-            while (link != null) {
-                link.node.key = ++k * KEY_STEP
-                link = link.above
-            }
-        }
-        copy.key = if (next == null) furthest.key + KEY_STEP else furthest.key + (next.key - furthest.key) / 2
         settle(copy, furthest)
+        val onStack = place(Link(copy, stack), furthest.links.first())
+        copy.links = listOf(onStack)
+        number(copy)
         copy.links =
             element.links.map { link ->
+                if (link.chain === stack) return@map onStack
                 var below = link
-                while (below.above.let { it != null && it.node.key < copy.key }) below = below.above!!
+                while (below.above.let { it != null && it.node.order < copy.order }) below = below.above!!
                 place(Link(copy, link.chain), below)
             }
         removeFromStack(element)
+    }
+
+    // Numbers [item], just linked in between its neighbours. Where they leave no room, the fewest places around it whose
+    // numbers fill an aligned range sparsely enough are numbered again evenly across it, as Bender et al. do ("Two
+    // simplified algorithms for maintaining order in a list", 2002), so that a place is numbered again O(log n) times
+    // on average however often new places go in at the same point.
+    private fun number(item: Ordered) {
+        val low = item.lower?.order ?: -1L
+        val high = item.higher?.order ?: ORDER_END
+        if (high - low > 1) {
+            item.order = if (item.higher == null && low + ORDER_STEP < ORDER_END) low + ORDER_STEP else low + (high - low) / 2
+            return
+        }
+        var first: Ordered = item.lower ?: item
+        var last: Ordered = item
+        var count = if (item.lower == null) 1 else 2
+        val at = maxOf(low, 0L)
+        var bits = 0
+        while (true) {
+            bits++
+            val size = 1L shl bits
+            val start = at and (size - 1).inv()
+            while (first.lower.let { it != null && it.order >= start }) {
+                first = first.lower!!
+                count++
+            }
+            while (last.higher.let { it != null && it.order < start + size }) {
+                last = last.higher!!
+                count++
+            }
+            if (bits < ORDER_BITS && count > SPARSE.pow(bits)) continue
+            val step = size / count
+            var place: Ordered? = first
+            for (k in 0 until count) {
+                place!!.order = start + k * step
+                place = place.higher
+            }
+            return
+        }
     }
 
     // Puts [copy] where [node] stands on the stack, and in each list [node] is in, which are the copy's.
@@ -493,7 +536,7 @@ internal class TreeBuilder(
         node: Node,
         copy: Node,
     ) {
-        copy.key = node.key
+        copy.order = node.order
         copy.links = node.links
         node.links = emptyList()
         for (link in copy.links) link.node = copy
@@ -530,10 +573,10 @@ internal class TreeBuilder(
         var nearest: Node? = null
         for (name in names) {
             val node = namedHtml[name]?.last ?: continue
-            if (nearest == null || node.key > nearest.key) nearest = node
+            if (nearest == null || node.order > nearest.order) nearest = node
         }
         if (nearest == null) return bound == null
-        return bound == null || nearest.key >= bound.key
+        return bound == null || nearest.order >= bound.order
     }
 
     private fun hasInScope(name: String) = inScope(DEFAULT_SCOPE, name)
@@ -629,7 +672,7 @@ internal class TreeBuilder(
         }
     }
 
-    private fun lastMarkerOrder(): Double = markers.lastOrNull()?.order ?: Double.NEGATIVE_INFINITY
+    private fun lastMarkerOrder(): Long = markers.lastOrNull()?.order ?: Long.MIN_VALUE
 
     private fun addMarker() {
         val marker = Entry(null, null)
@@ -637,7 +680,7 @@ internal class TreeBuilder(
         markers += marker
     }
 
-    // Links [entry] in after [after], or at the oldest end, and gives it an order between its neighbours.
+    // Links [entry] in after [after], or at the oldest end, and numbers it between its neighbours.
     private fun link(
         after: Entry?,
         entry: Entry,
@@ -649,19 +692,7 @@ internal class TreeBuilder(
         after?.newer = entry
         next?.older = entry
         if (after === newest) newest = entry
-        val low = after?.order ?: 0.0
-        entry.order = if (next == null) low + 1 else (low + next.order) / 2
-        if (next != null && !(entry.order > low && entry.order < next.order)) {
-            // The gap between two entries is used up: number the whole list again.
-            var oldest: Entry = entry
-            while (true) oldest = oldest.older ?: break
-            var n = 1.0
-            var e: Entry? = oldest
-            while (e != null) {
-                e.order = n++
-                e = e.newer
-            }
-        }
+        number(entry)
         val node = entry.node ?: return
         node.entry = entry
         insertByOrder(entriesNamed.getOrPut(node.name) { ArrayList() }, entry)
@@ -1697,7 +1728,7 @@ internal class TreeBuilder(
         // The nearest of an element of the name, of any namespace, and an HTML element, short of the stack's first.
         val match = namedAny[name]?.last?.takeIf { it.below != null }
         val html = htmlNodes.last?.takeIf { it.below != null }
-        if (match != null && (html == null || match.key > html.key)) {
+        if (match != null && (html == null || match.order > html.order)) {
             popTo(match.below)
         } else if (html != null) {
             endTagOutsideForeign(name)
@@ -1980,7 +2011,7 @@ internal class TreeBuilder(
     private fun genericEndTagInBody(name: String) {
         val node = namedHtml[name]?.last ?: return
         val special = specials.last
-        if (special != null && special.key > node.key) return
+        if (special != null && special.order > node.order) return
         if (node.below == null) return
         generateImpliedEndTagsExcept(name)
         if (node.onStack) popTo(node.below)
@@ -2268,7 +2299,12 @@ internal class TreeBuilder(
         const val LIST_SCOPE = 2
         const val TABLE_SCOPE = 3
         const val SCOPES = 4
-        const val KEY_STEP = 1L shl 20
+        // Places are numbered below 2^62, an appended one [ORDER_STEP] above the last, and a range of 2^k numbers is
+        // sparse enough while it holds no more than (4/3)^k places, the density Bender et al. take with T = 1.5.
+        const val ORDER_BITS = 62
+        const val ORDER_END = 1L shl ORDER_BITS
+        const val ORDER_STEP = 1L shl 20
+        const val SPARSE = 4.0 / 3.0
 
         // The elements a reset of the insertion mode stops at.
         val DECIDERS =

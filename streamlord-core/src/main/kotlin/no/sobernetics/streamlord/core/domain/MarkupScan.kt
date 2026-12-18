@@ -347,7 +347,8 @@ internal val EXITS_FOREIGN =
  *
  * Its own stack is not the tree builder's: it keeps only each open element's namespace and whether its
  * content is HTML, enough to know the context. Where the browser's tree puts each element is the
- * [TreeBuilder]'s, run beside the walk when [parents] asks for it. An end tag closes the nearest open
+ * [TreeBuilder]'s, run beside the walk when [parents] asks for it; where it runs, the walk takes from it whether a
+ * start tag's body is text and whether a `<![CDATA[` is a section, as the browser's tokenizer does. An end tag closes the nearest open
  * element of its name, unless a special element stands nearer for one the tree builder has no rule of
  * its own for. A formatting element's closes everything opened inside it, where the adoption agency
  * would keep some of it open, so a later end tag for one of those finds nothing open and counts as
