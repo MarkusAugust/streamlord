@@ -83,6 +83,12 @@ All notable changes to Streamlord are recorded here. The format follows
   `InvalidKeyException`, since it is thrown for any key, `data-attr:aria-label`'s as well. The
   message of a refused stream says "authorization" too, for a test that matches on it.
 
+### Added
+
+- A documentation page, [What 1.0 promises](https://streamlord.sobernetics.no/stability/), says what
+  stays the same through every 1.x release and what is left out: API marked as internal, calls from
+  Java, and `streamlord-check` started on its own.
+
 ### Changed
 
 - A flow on WebFlux gets the instance's heartbeat, as a stream on Ktor and WebMVC does:

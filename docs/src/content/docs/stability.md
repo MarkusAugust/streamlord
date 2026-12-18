@@ -12,17 +12,19 @@ Streamlord is still at 0.x, and until 1.0.0 any minor release may break your cod
 
 From 1.0.0, every 1.x release keeps what this page lists. A minor release adds things, and a patch
 release fixes them. Only 2.0 may change or remove what is listed here. Before 2.0 removes
-something, a 1.x release marks it `@Deprecated` and names what to use instead, so IntelliJ offers
-the change for you.
+something, a 1.x release marks it `@Deprecated` with a `ReplaceWith`, so IntelliJ offers the change
+for you.
 
 ## What stays the same
 
 ### The Kotlin API
 
-Code that compiles against 1.0 compiles against every 1.x. A jar built against 1.0 runs with any
-1.x on the class path, so a library built on Streamlord does not have to be released again.
+Code that compiles against 1.0 compiles against every 1.x, with a Kotlin that release supports. A
+jar built against 1.0 runs with any 1.x on the class path, so a library built on Streamlord does not
+have to be released again.
 
-That holds for every public declaration in these modules:
+That holds for every public declaration in these modules, parameter names included, since a call
+may name them:
 
 | Module | What it is |
 |---|---|
@@ -35,21 +37,30 @@ That holds for every public declaration in these modules:
 | `streamlord-json-jackson` | signals through Jackson 3 |
 | `streamlord-json-jackson2` | signals through Jackson 2 |
 | `streamlord-test` | test helpers |
-| `streamlord-analysis` | `Analyzer`, `checkProject`, `analyzeProject`, `Issue`, `ProjectIssue`, `IssueCode` and `Severity` |
+| `streamlord-analysis` | `Analyzer`, `checkProject`, `analyzeProject(File)`, `failures`, `Issue`, `ProjectIssue`, `IssueCode` and `Severity` |
 
 `streamlord-bom` holds them at one version. Name the BOM and only the BOM's version changes when
 you upgrade, as [Install](/install/) shows.
 
-New declarations, and new parameters with a default value, may come in any minor release. Every
-build of Streamlord compares the public API with a recorded copy of it. A change that would make
-code built against the previous release fail at run time, such as a default parameter added to a
-public function, fails that build.
+A minor release may add declarations. Where a function gains a parameter, its old form stays too,
+so code built against the old one still runs.
+
+An enum may gain entries in a minor release: a new `IssueCode` with a new check, a new
+`ElementPatchMode` with a newer Datastar. Give a `when` over a Streamlord enum an `else` branch.
+
+Every build of Streamlord compares the public API with a recorded copy of it, and fails where the
+two differ. A change to the API is therefore a change to that copy too, and it is reviewed with the
+code. That catches what would break code already built, such as a default parameter added to a
+public function. A renamed parameter is caught by review alone.
 
 ### What is sent to the browser
 
-For each call, the events and data lines a 1.x release writes are the ones Datastar expects. Each
-release names the Datastar version it speaks; today that is 1.0.5. A newer Datastar 1.x may come in
-a minor release, and a Datastar 2 that changes what is sent comes in Streamlord 2.0.
+For each call, a 1.x release sends the events and data lines Datastar expects, with the same
+meaning. The bytes may differ between releases, in the order of lines or in comments, so a test
+should compare events, as the helpers in `streamlord-test` do, and not bytes.
+
+Each release names the Datastar version it speaks; today that is 1.0.5. A newer Datastar 1.x may
+come in a minor release, and a Datastar 2 that changes what is sent comes in Streamlord 2.0.
 [Patch modes and the wire](/protocol/) shows what each call writes.
 
 ### The check in your build
@@ -59,62 +70,67 @@ These names keep their meaning through 1.x:
 | Where | What |
 |---|---|
 | Gradle | the plugin id `no.sobernetics.streamlord`, the task `streamlordCheck` that `check` runs, and `prefix`, `maxHeapSize` and `program` in `streamlord { }` |
-| Maven | the plugin `streamlord-check` with the goal `check`, `<prefix>` and `<maxHeapSize>` in its `<configuration>`, and `-Dstreamlord.skip` |
+| Maven | the plugin `streamlord-check` with the goal `check`, `<prefix>` and `<maxHeapSize>` in its `<configuration>`, and `-Dstreamlord.prefix`, `-Dstreamlord.maxHeapSize` and `-Dstreamlord.skip` |
 | The report | `build/reports/streamlord/main.txt` with Gradle, `target/streamlord/main.txt` with Maven |
 | Each finding | one line, `path:line:column: severity: message [code]` |
 
 Every code on [Editor messages](/messages/), such as `unsafe-interpolation`, keeps its name and
-what it reports. It stays under the same IntelliJ inspection, which is the name `@Suppress` takes,
-so a `@Suppress` you write today silences the same findings in every 1.x:
+what it reports. Each code stays under the same IntelliJ inspection, and `@Suppress` takes that
+inspection's name, so a `@Suppress` you write today silences the same findings in every 1.x:
 
-| `@Suppress` name | What it covers |
+| `@Suppress` name | Codes |
 |---|---|
-| `KotlinInterpolationInspection` | Kotlin values written into expressions and scripts |
-| `DatastarExpressionInspection` | expressions, actions and their options |
-| `DatastarAttributeInspection` | attributes: names, keys, values, modifiers, indicators and nonces |
-| `UnknownSignalInspection` | a signal nothing defines, and one a handler reads that no page declares |
-| `DatastarKeyCaseInspection` | the case of keys and attribute names |
-| `StreamlordMarkupInspection` | patches: modes, selectors and scripts |
+| `KotlinInterpolationInspection` | `kotlin-interpolation`, `unsafe-interpolation` |
+| `DatastarExpressionInspection` | `expression-syntax`, `empty-expression`, `one-value`, `unknown-action`, `action-space`, `pro-action`, `signal-kebab`, `literal-rewritten`, `signal-not-read`, `statement-split`, `scope-name`, `unknown-option`, `option-value`, `action-arity`, `action-argument`, `fetch-event-type` |
+| `DatastarAttributeInspection` | `unknown-attribute`, `unknown-modifier`, `modifier-args`, `missing-key`, `unexpected-key`, `wrong-element`, `signal-name-expected`, `unexpected-value`, `missing-value`, `key-and-value`, `missing-key-or-value`, `pro-attribute`, `prefix-mismatch`, `indicator-without-action`, `indicator-order`, `indicator-shared`, `indicator-invalid-form`, `show-with-hidden`, `repeated-attribute`, `signal-name`, `computed-value`, `filter-pattern`, `signal-null`, `missing-nonce`, `invalid-nonce`, `unneeded-unsafe-eval` |
+| `UnknownSignalInspection` | `unknown-signal`, `signal-never-declared` |
+| `DatastarKeyCaseInspection` | `key-case`, `key-case-wire`, `signal-name-hyphen`, `attribute-name-case`, `key-refused` |
+| `StreamlordMarkupInspection` | `mode-needs-selector`, `selector-without-transition`, `blank-selector`, `selector-newline`, `script-close`, `event-refused` |
 
 The wording of a message may change in any release. Match on the code, never on the text.
 
-**A minor release may add a check that fails a build that passed before.** A new check is added
-because it finds real mistakes, and holding it back for 2.0 would leave those in your code. When
-you upgrade, fix what it finds, or silence one place with `@Suppress`. If it reports code that does
-the right thing in the browser, that is a defect in Streamlord, and its fix comes in a patch
-release. Silence that place with `@Suppress` until then, and
-[open an issue](https://github.com/MarkusAugust/streamlord/issues).
+**A minor release may add a check that fails a build that passed before,** or raise a code from
+warning to error. A check is added because it finds real mistakes, and holding it back for 2.0
+would leave those in your code. When you upgrade, fix what it finds, or silence one place with
+`@Suppress`. If it reports code that does the right thing in the browser, that is a defect in
+Streamlord, and its fix comes in a patch release. Silence that place with `@Suppress` until then,
+and [open an issue](https://github.com/MarkusAugust/streamlord/issues).
 
 ### The editors
 
 The IntelliJ and VS Code plugins have version numbers of their own. From the editor releases that
-come out with Streamlord 1.0, the VS Code settings that start with `streamlord.`, the IntelliJ
-settings under **Settings | Tools | Streamlord**, and the files the Stream Inspector keeps in
-`.streamlord/` keep their names and what they mean. You can commit `inspector.json` and `env.json`
-and share them across editor releases.
+come out with Streamlord 1.0, these keep their names and what they mean:
+
+- the VS Code settings whose names start with `streamlord.`,
+- the IntelliJ settings under **Settings | Tools | Streamlord**,
+- the Stream Inspector's files in `.streamlord/`.
+
+Commit `.streamlord/inspector.json` and share it across editor releases. Keep
+`.streamlord/env.json` out of version control, as [Editors and CI](/editors/) says: its headers may
+hold tokens.
 
 ### The versions you need
 
 | | Through all of 1.x | May rise in a minor release |
 |---|---|---|
 | JDK | 17 | no |
-| Ktor | 3 | no |
-| Spring Boot | 4 | no |
-| Kotlin | | yes, from 2.3 |
-| Gradle and Maven, for the check | | yes, from Gradle 8.8 and Maven 3.9 |
+| Ktor | 3 | from 3.0 |
+| Spring Boot | 4 | from 4.1 |
+| Kotlin | | from 2.3 |
+| Gradle and Maven, for the check | | from Gradle 8.8 and Maven 3.9 |
 
 Ktor 4 or Spring Boot 5 may be supported in a minor release, as long as Ktor 3 and Spring Boot 4
-still work. The oldest Kotlin rises only to what the oldest supported Spring Boot 4 and Ktor 3
-already bring. Each rise has a line under **Breaking changes** in the changelog.
+still work. The oldest Kotlin is the one the oldest supported Spring Boot manages. Each rise in the
+right-hand column has a line under **Breaking changes** in the changelog.
 
 ## What is not promised
 
 ### API marked as internal
 
 Some public declarations are there for Streamlord's own modules and not for your code: the
-adapters' ports, the SSE encoder and decoder, the JSON parser, and most of `streamlord-analysis`.
-They carry `@InternalStreamlordApi` and may change in any release. Your code does not compile if it
-uses one:
+adapters' ports `IncomingRequest` and `SseSink`, the SSE reader and decoder, the JSON parser, and
+most of `streamlord-analysis`. They carry `@InternalStreamlordApi` and may change in any release.
+Your code does not compile if it uses one:
 
 ```text
 e: Probe.kt:5:17 Shared between Streamlord's own modules and not meant for application code; it may change in any release.
