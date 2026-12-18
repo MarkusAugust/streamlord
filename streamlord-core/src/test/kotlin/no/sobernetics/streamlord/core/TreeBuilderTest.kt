@@ -189,7 +189,13 @@ class TreeBuilderTest {
         }
         for (page in listOf("<svg><svg></svg></body></svg>", "<svg/></body></svg>")) assertTrue(TreeBuilder.readsAsPage(page), page)
         val patches =
-            listOf("<svg></body></svg>", "<SVG x></body></Svg>", "<svg\u00a0x></body></svg>", "<svg x>y</body></svg>", "<svg </body>></svg>")
+            listOf(
+                "<svg></body></svg>",
+                "<SVG x></body></Svg>",
+                "<svg\u00a0x></body></svg>",
+                "<svg x>y</body></svg>",
+                "<svg </body>></svg>",
+            )
         for (patch in patches + listOf("<svg x</body></svg>", "</BODY>")) assertFalse(TreeBuilder.readsAsPage(patch), patch)
     }
 

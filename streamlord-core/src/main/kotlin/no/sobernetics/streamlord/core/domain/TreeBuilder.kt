@@ -1115,7 +1115,6 @@ internal class TreeBuilder(
                     "noframes" -> startTagInHead(name, selfClosing)
                 }
             }
-
         }
     }
 
@@ -2301,6 +2300,7 @@ internal class TreeBuilder(
         const val LIST_SCOPE = 2
         const val TABLE_SCOPE = 3
         const val SCOPES = 4
+
         // Places are numbered below 2^62, an appended one [ORDER_STEP] above the last, and a range of 2^k numbers is
         // sparse enough while it holds no more than (4/3)^k places, the density Bender et al. take with T = 1.5.
         const val ORDER_BITS = 62
