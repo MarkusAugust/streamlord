@@ -459,16 +459,21 @@ public object Requests {
     }
 
     private const val REFUSED = "Connection refused at "
+    private const val TIMED_OUT = "Connection timed out at "
     private const val NOT_FOUND = "Host not found: "
 
     /** What the inspector says when nothing listens at [where], a host and its port. */
     public fun connectionRefused(where: String): String = "$REFUSED$where. Is the server running?"
 
+    /** What the inspector says when nothing answers a connection to [where], a host and its port, in time. */
+    public fun connectionTimedOut(where: String): String = "$TIMED_OUT$where."
+
     /** What the inspector says when [host] has no address. */
     public fun hostNotFound(host: String): String = "$NOT_FOUND$host."
 
-    /** Whether [message] is one of the two that say the server cannot be reached, so the inspector can say where it might be. */
-    public fun saysUnreachable(message: String): Boolean = message.startsWith(REFUSED) || message.startsWith(NOT_FOUND)
+    /** Whether [message] is one of those that say the server cannot be reached, so the inspector can say where it might be. */
+    public fun saysUnreachable(message: String): Boolean =
+        message.startsWith(REFUSED) || message.startsWith(TIMED_OUT) || message.startsWith(NOT_FOUND)
 
     /** The variables with a field of their own, in the order the inspector lists them. Every other name is a param. */
     internal val ENV_KEYS: List<String> = listOf("baseUrl", "signals", "headers")

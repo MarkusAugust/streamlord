@@ -700,50 +700,117 @@ class InspectorTest : BasePlatformTestCase() {
         assertEquals(null, StreamClient.ipv6Loopback("http://localhost.example.com/x"))
         assertEquals(null, StreamClient.ipv6Loopback("http://127.0.0.1:8080/x"))
 
-        val server =
-            try {
-                HttpServer.create(InetSocketAddress(java.net.InetAddress.getByName("::1"), 0), 0)
-            } catch (_: java.io.IOException) {
-                return // No IPv6 loopback on this machine, so nothing to fall back to.
+        /*
+         * Another program can bind the server's port on 127.0.0.1 by number while the test runs, as OrbStack
+         * does for a container's port. The client then rightly takes that program's answer and has nothing to
+         * fall back from (#524), so a port found taken that way is given up for another.
+         */
+        repeat(5) {
+            val server =
+                try {
+                    HttpServer.create(InetSocketAddress(java.net.InetAddress.getByName("::1"), 0), 0)
+                } catch (_: java.io.IOException) {
+                    return // No IPv6 loopback on this machine, so nothing to fall back to.
+                }
+            server.createContext("/v6") { exchange ->
+                exchange.responseHeaders.add("Content-Type", "text/event-stream")
+                exchange.sendResponseHeaders(200, 0)
+                exchange.responseBody.use { it.write("event: datastar-patch-signals\ndata: signals {\"v6\":true}\n\n".toByteArray()) }
             }
-        server.createContext("/v6") { exchange ->
-            exchange.responseHeaders.add("Content-Type", "text/event-stream")
-            exchange.sendResponseHeaders(200, 0)
-            exchange.responseBody.use { it.write("event: datastar-patch-signals\ndata: signals {\"v6\":true}\n\n".toByteArray()) }
+            server.start()
+            try {
+                val frames = CopyOnWriteArrayList<DatastarFrame>()
+                val errors = CopyOnWriteArrayList<String>()
+                val done = CountDownLatch(1)
+                StreamClient(background).open(
+                    "http://localhost:${server.address.port}/v6",
+                    "GET",
+                    "{}",
+                    emptyMap(),
+                    object : StreamClient.Handlers {
+                        override fun onFrame(frame: DatastarFrame) {
+                            frames += frame
+                        }
+
+                        override fun onError(message: String) {
+                            errors += message
+                        }
+
+                        override fun onStatus(
+                            status: StreamClient.Status,
+                            http: String?,
+                            contentType: String?,
+                        ) {
+                            if (status == StreamClient.Status.CLOSED) done.countDown()
+                        }
+                    },
+                )
+                assertTrue(done.await(10, TimeUnit.SECONDS))
+                val taken = runCatching { java.net.Socket().use { it.connect(InetSocketAddress("127.0.0.1", server.address.port), 1000) } }
+                if (frames.isEmpty() && taken.isSuccess) return@repeat
+                assertEquals(emptyList<String>(), errors)
+                assertEquals(listOf("{\"v6\":true}"), frames.map { it.args["signals"] })
+                return
+            } finally {
+                server.stop(0)
+            }
         }
-        server.start()
+        fail("Another program listened on 127.0.0.1 at every port the IPv6 server took")
+    }
+
+    /**
+     * A connection that is never answered times out, and says so; refused would send the user looking
+     * for a server that is not running when one may hold the port and not answer.
+     */
+    fun `test a connection that times out says it timed out`() {
+        val loopback = java.net.InetAddress.getByName("127.0.0.1")
+        val held = mutableListOf<java.io.Closeable>()
+
+        /** Whether a connect to [port] times out; a connect that succeeds is kept open in [held]. */
+        fun timesOut(port: Int): Boolean {
+            val socket = java.net.Socket()
+            return try {
+                socket.connect(InetSocketAddress(loopback, port), 300)
+                held += socket
+                false
+            } catch (_: java.net.SocketTimeoutException) {
+                socket.close()
+                true
+            } catch (_: java.net.ConnectException) {
+                socket.close()
+                false
+            }
+        }
         try {
-            val frames = CopyOnWriteArrayList<DatastarFrame>()
-            val errors = CopyOnWriteArrayList<String>()
-            val done = CountDownLatch(1)
+            // macOS lets a connect to a socket bound and not listening time out; Linux refuses it.
+            val bound = java.net.Socket()
+            held += bound
+            bound.bind(InetSocketAddress(loopback, 0))
+            var port = bound.localPort
+            if (!timesOut(port)) {
+                // Linux drops a connect to a listener whose queue is full, which macOS refuses.
+                val full = java.net.ServerSocket(0, 1, loopback).also { held += it }
+                port = full.localPort
+                if ((1..50).none { timesOut(port) }) fail("No connect to a full listener timed out")
+            }
+            val failed = CountDownLatch(1)
+            var error: String? = null
             StreamClient(background).open(
-                "http://localhost:${server.address.port}/v6",
+                "http://localhost:$port/x",
                 "GET",
                 "{}",
                 emptyMap(),
                 object : StreamClient.Handlers {
-                    override fun onFrame(frame: DatastarFrame) {
-                        frames += frame
-                    }
-
                     override fun onError(message: String) {
-                        errors += message
-                    }
-
-                    override fun onStatus(
-                        status: StreamClient.Status,
-                        http: String?,
-                        contentType: String?,
-                    ) {
-                        if (status == StreamClient.Status.CLOSED) done.countDown()
+                        error = message
+                        failed.countDown()
                     }
                 },
             )
-            assertTrue(done.await(10, TimeUnit.SECONDS))
-            assertEquals(emptyList<String>(), errors)
-            assertEquals(listOf("{\"v6\":true}"), frames.map { it.args["signals"] })
+            assertTrue(failed.await(30, TimeUnit.SECONDS))
+            assertEquals("Connection timed out at localhost:$port.", error)
         } finally {
-            server.stop(0)
+            held.forEach { it.close() }
         }
     }
 

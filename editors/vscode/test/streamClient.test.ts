@@ -1,5 +1,6 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { parseHeaderLines, responseReading, toCurl, type SavedRequest } from "../src/analysis.ts";
@@ -186,5 +187,98 @@ describe("stream client", () => {
       got: undefined,
       error: "The URL still holds {id}. Fill in the path parameter before sending.",
     });
+  });
+});
+
+describe("a connection that fails", () => {
+  // Named as written in the URL, as the IntelliJ inspector names it, not by the address tried last.
+  it("names localhost when nothing listens there", async () => {
+    const server = createServer();
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as AddressInfo).port;
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    let error: string | undefined;
+    await openStream({ url: `http://localhost:${port}/x`, method: "GET", signals: "", headers: {} }, { onError: (m) => (error = m) }, new AbortController().signal);
+    assert.equal(error, `Connection refused at localhost:${port}. Is the server running?`);
+  });
+
+  /**
+   * A port on [host] that takes no connection and refuses none, until [stop]. Node cannot hold a port
+   * without answering it, so Python does: macOS lets a connect to a socket bound and not listening
+   * time out, and Linux one to a listener whose queue is full.
+   */
+  async function silentPort(host: string): Promise<{ port: string; stop: () => void }> {
+    const python = spawn("python3", [
+      "-c",
+      `
+import socket, sys
+host = sys.argv[1]
+family = socket.AF_INET6 if ":" in host else socket.AF_INET
+def times_out(port, held):
+    s = socket.socket(family)
+    s.settimeout(0.3)
+    try:
+        s.connect((host, port))
+        held.append(s)
+        return False
+    except socket.timeout:
+        return True
+    except ConnectionRefusedError:
+        return False
+held = []
+bound = socket.socket(family)
+bound.bind((host, 0))
+port = bound.getsockname()[1]
+if not times_out(port, held):
+    full = socket.socket(family)
+    full.bind((host, 0))
+    full.listen(1)
+    port = full.getsockname()[1]
+    if not any(times_out(port, held) for _ in range(50)):
+        sys.exit("no connect to a full listener timed out")
+print(port, flush=True)
+sys.stdin.read()
+`,
+      host,
+    ]);
+    const port = await new Promise<string>((resolve, reject) => {
+      python.stdout.once("data", (d: Buffer) => resolve(d.toString().trim()));
+      python.once("exit", (code) => reject(new Error(`python3 ended with ${code}`)));
+      python.once("error", reject);
+    });
+    return { port, stop: () => python.kill() };
+  }
+
+  async function errorFrom(url: string): Promise<string | undefined> {
+    let error: string | undefined;
+    await openStream({ url, method: "GET", signals: "", headers: {} }, { onError: (m) => (error = m) }, new AbortController().signal);
+    return error;
+  }
+
+  // A connection that is never answered times out, and says so: refused would send the user looking
+  // for a server that is not running when one may hold the port and not answer.
+  it("says a connection that is never answered timed out", async () => {
+    const silent = await silentPort("127.0.0.1");
+    try {
+      assert.equal(await errorFrom(`http://localhost:${silent.port}/x`), `Connection timed out at localhost:${silent.port}.`);
+    } finally {
+      silent.stop();
+    }
+  });
+
+  // Node gives up on an address that has not answered in 250 ms and tries the next, and calls the
+  // first a timeout; the connection failed because the last one refused.
+  it("says refused when the address tried last refused, after one that did not answer", async (t) => {
+    let silent;
+    try {
+      silent = await silentPort("::1");
+    } catch {
+      return t.skip("no IPv6 loopback on this machine");
+    }
+    try {
+      assert.equal(await errorFrom(`http://localhost:${silent.port}/x`), `Connection refused at localhost:${silent.port}. Is the server running?`);
+    } finally {
+      silent.stop();
+    }
   });
 });

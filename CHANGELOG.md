@@ -83,6 +83,12 @@ All notable changes to Streamlord are recorded here. The format follows
   `InvalidKeyException`, since it is thrown for any key, `data-attr:aria-label`'s as well. The
   message of a refused stream says "authorization" too, for a test that matches on it.
 
+### Added
+
+- A documentation page, [What 1.0 promises](https://streamlord.sobernetics.no/stability/), says what
+  stays the same through every 1.x release and what is left out: API marked as internal, calls from
+  Java, and `streamlord-check` started on its own.
+
 ### Changed
 
 - A flow on WebFlux gets the instance's heartbeat, as a stream on Ktor and WebMVC does:
@@ -110,6 +116,12 @@ All notable changes to Streamlord are recorded here. The format follows
   `streamlord-analysis`: `GET /` for a URL with no path, where IntelliJ offered `GET ` with nothing
   after it, and `GET /orders/{{id}}` for a variable in the path, where both offered
   `GET /orders/http://x`.
+- The IntelliJ plugin's test of the Stream Inspector's IPv6 fallback no longer fails when another
+  program, such as OrbStack for a container, takes the same port on 127.0.0.1 while it runs.
+- The Stream Inspector says "Connection timed out at localhost:8080." in both editors when nothing
+  answers the connection. IntelliJ said it was refused and asked whether the server was running,
+  and VS Code gave Node's error code, or on macOS said `::1` refused. VS Code names a refused
+  connection as the URL writes it, `localhost:8080`, as IntelliJ does, not by the address it tried.
 - Markup that closes a formatting element past thousands of other formatting elements and blocks,
   `<b><i><div><i><div>…</b></b>…`, is read in time that grows with it (#520): core's walk took about
   6 seconds over 64,000 of each, and now takes a fifth of one. An end tag in an `<svg>` that stands

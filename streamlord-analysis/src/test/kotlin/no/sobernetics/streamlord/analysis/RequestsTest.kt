@@ -28,6 +28,7 @@ class RequestsTest {
     @Test
     fun `the messages for a server that cannot be reached are the ones read as such`() {
         assertTrue(Requests.saysUnreachable(Requests.connectionRefused("127.0.0.1:1")))
+        assertTrue(Requests.saysUnreachable(Requests.connectionTimedOut("127.0.0.1:1")))
         assertTrue(Requests.saysUnreachable(Requests.hostNotFound("no.such.host")))
     }
 
@@ -143,6 +144,7 @@ class RequestsTest {
             "newRequestLabel" to { c -> Requests.newRequestLabel(c.int("saved")!!, c.int("recent")!!) },
             "suggestName" to { c -> Requests.suggestName(request(c.obj("request"))) },
             "connectionRefused" to { c -> Requests.connectionRefused(c.string("where")!!) },
+            "connectionTimedOut" to { c -> Requests.connectionTimedOut(c.string("where")!!) },
             "hostNotFound" to { c -> Requests.hostNotFound(c.string("host")!!) },
             "saysUnreachable" to { c -> Requests.saysUnreachable(c.string("message")!!) },
             "parseEnv" to { c ->
