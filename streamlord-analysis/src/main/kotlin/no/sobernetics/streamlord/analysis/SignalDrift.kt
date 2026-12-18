@@ -463,6 +463,11 @@ internal fun signalDrift(
         }
     val sparedHint = "Not checked against the pages: $writer, so a class read without @Serializable may have any signal."
 
+    // Datastar makes `address` an object to hold `address.city`, so a nested signal declares each object it is in.
+    val holders = declared.flatMapTo(HashSet()) { d -> d.indices.filter { d[it] == '.' }.map { d.substring(0, it) } }
+
+    fun isDeclared(name: String) = name in declared || name in holders
+
     val out = LinkedHashMap<String, List<Issue>>()
     for ((file, one) in facts) {
         val issues = ArrayList<Issue>()
@@ -489,7 +494,7 @@ internal fun signalDrift(
                 }
             for (property in properties) {
                 read += property.name
-                if (property.name in declared || notJudged(property.start, property.end, why)) continue
+                if (isDeclared(property.name) || notJudged(property.start, property.end, why)) continue
                 issues +=
                     Issue(
                         start = property.start,
@@ -505,7 +510,7 @@ internal fun signalDrift(
 
         for (lookup in one.lookups) {
             read += lookup.name
-            if (lookup.name in declared || notJudged(lookup.start, lookup.end, byCodecHint)) continue
+            if (isDeclared(lookup.name) || notJudged(lookup.start, lookup.end, byCodecHint)) continue
             issues +=
                 Issue(
                     start = lookup.start,
