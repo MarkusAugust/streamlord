@@ -275,6 +275,11 @@ class TreeBuilderTest {
     }
 
     @Test
+    fun `an end tag in body implies the end of no svg element of an HTML name`() {
+        assertEquals("form#f(svg#s(option#o(style#y)))", elements("<form id=f><svg id=s><option id=o></form><style id=y></body>"))
+    }
+
+    @Test
     fun `a MathML cell is no cell to the table modes`() {
         // #549: a </table> in the MathML <mi> threw, after the MathML <th> set the mode to "in cell".
         assertEquals(

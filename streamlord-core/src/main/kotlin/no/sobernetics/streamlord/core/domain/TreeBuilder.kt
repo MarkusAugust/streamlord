@@ -561,7 +561,9 @@ internal class TreeBuilder(
 
     private fun clearBackTo(names: Set<String>) = popTo(nearestHtml(names))
 
-    private fun currentName(): String? = current?.name
+    // The current node's name where it is an HTML element: the rules that ask for one, an implied end tag among them,
+    // pass an svg or math element of the same name by.
+    private fun currentName(): String? = current?.takeIf { it.ns == NS_HTML }?.name
 
     // Whether an open HTML element of one of [names] stands above every element that bounds [scope]. With none open
     // and nothing that bounds it, the standard's search runs off the stack and says yes.
