@@ -123,7 +123,7 @@ internal fun Analyzer.expressionAtCaret(
     // kotlinx.html's own form, `attributes["data-..."] = "..."`.
     attributesIndexes(src, prefix).firstOrNull { it.nameStart <= offset && offset <= (it.value?.end ?: it.nameStart) }?.let { at ->
         val s = at.value ?: return null
-        if (offset <= s.start || offset > s.contentEnd + (if (s.unterminated) 1 else 0)) return null
+        if (offset <= s.start || offset > s.contentEnd + (if (s.unterminated) 1 else 0) || !inLiteral(s, offset)) return null
         val spec = catalog.parseAttributeName(at.name.asciiLowercase(), prefix)?.spec ?: return null
         if (spec.valueKind != ValueKind.EXPRESSION && spec.valueKind != ValueKind.SIGNAL) return null
         val before = s.text.substring(0, decodedIndex(s, offset))
@@ -138,7 +138,7 @@ internal fun Analyzer.expressionAtCaret(
     }
     expressionOptions(src).firstOrNull { it.value.start < offset && offset <= it.value.end }?.let { o ->
         val s = o.value
-        if (offset > s.contentEnd + (if (s.unterminated) 1 else 0)) return null
+        if (offset > s.contentEnd + (if (s.unterminated) 1 else 0) || !inLiteral(s, offset)) return null
         val at = decodedIndex(s, offset)
         return ExpressionAtCaret(s.text.substring(0, at), allowActions = true, patchInScope = false, after = s.text.substring(at))
     }
@@ -147,11 +147,11 @@ internal fun Analyzer.expressionAtCaret(
         findCallSites(src, catalog.expressionCallSites.keys, lex(src)).lastOrNull { it.openParen < offset && offset <= it.closeParen }
             ?: return null
     val spec = catalog.expressionCallSites[site.name] ?: return null
-    val strings = site.expressionStrings(spec)
+    val strings = joinedExpressionStrings(site, spec, src, lex(src))
     val s =
         strings.firstOrNull { it.start < offset && offset <= it.end } ?: strings.firstOrNull()
             ?: site.args.mapNotNull { it.string }.firstOrNull { it.start < offset && offset <= it.end } ?: return null
-    if (offset <= s.start || offset > s.contentEnd + (if (s.unterminated) 1 else 0)) return null
+    if (offset <= s.start || offset > s.contentEnd + (if (s.unterminated) 1 else 0) || !inLiteral(s, offset)) return null
     // dataOnSignalPatch also writes the filter, so the call is looked up among the attribute's own names.
     val patch = catalog.attributesByName["on-signal-patch"]?.kotlin?.contains(site.name) == true
     val at = decodedIndex(s, offset)
@@ -186,6 +186,12 @@ private fun Analyzer.expressionInMarkup(
         after = at.after,
     )
 }
+
+/** Whether [offset] stands in a literal of [s]: in the one it is, or in one of a `+` chain's, not in the code that joins them. */
+private fun inLiteral(
+    s: KotlinString,
+    offset: Int,
+): Boolean = s.literals.isEmpty() || s.literals.any { offset > it.start && offset <= it.contentEnd + (if (it.unterminated) 1 else 0) }
 
 /**
  * The decoded index of a source offset in a Kotlin string: the last character that starts at or before it, or the next where the offset

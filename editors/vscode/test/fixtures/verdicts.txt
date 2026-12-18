@@ -11226,6 +11226,7 @@ kotlin-interpolation 27-29 error: Kotlin interpolates $a here; the browser will 
   fix "Escape as ${'$'}a" 27-28 "${'$'}"
   fix "Escape as \\$a" 27-27 "\\"
 == corpus/kotlin.json: the kotlinx attributes form with a broken expression
+expression-syntax 36-37 error: Datastar expression: Unexpected end of input
 == corpus/kotlin.json: the kotlinx attributes form keeps the dollar escape in a fix
 signal-kebab 27-37 warning: Datastar reads $my-value as one signal named my-value, and nothing here declares it: a key my-value is the signal $myValue. For a subtraction write $my - value, with spaces.
   fix "Change to $myValue" 27-37 "\\$myValue"
@@ -13192,6 +13193,8 @@ blank-selector 125-127 error: removeElements throws: selector must not be blank.
 expression-syntax 141-142 error: Datastar expression: Unexpected end of input
 == real/drawn/kotlin/expression-syntax-2.kt
 expression-syntax 142-143 error: Datastar expression: Unexpected end of input
+== real/drawn/kotlin/expression-syntax-3.kt
+expression-syntax 36-37 error: Datastar expression: Unexpected end of input
 == real/drawn/kotlin/kotlin-interpolation-1.kt
 kotlin-interpolation 60-66 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
   fix "Use signal(\"count\")" 59-67 "signal(\"count\")"
@@ -13227,7 +13230,6 @@ signal-name-hyphen 59-68 error: A signal name holds no hyphen: Datastar's client
 == real/drawn/kotlin/silent-2.kt
 == real/drawn/kotlin/silent-3.kt
 == real/drawn/kotlin/silent-4.kt
-== real/drawn/kotlin/silent-5.kt
 == real/drawn/kotlin/silent-6.kt
 == real/drawn/kotlin/silent-7.kt
 == real/drawn/kotlin/silent-8.kt

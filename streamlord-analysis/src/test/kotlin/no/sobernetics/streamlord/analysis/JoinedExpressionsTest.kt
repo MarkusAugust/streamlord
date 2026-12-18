@@ -15,7 +15,11 @@ class JoinedExpressionsTest {
     private val analyzer = Analyzer()
     private val d = "\$"
 
-    private fun judged(src: String): List<Pair<String, IssueCode>> = analyzer.analyzeKotlin(src).map { src.substring(it.start, it.end) to it.code }
+    private fun judged(src: String): List<Pair<String, IssueCode>> =
+        analyzer.analyzeKotlin(src).map {
+            src.substring(it.start, it.end) to
+                it.code
+        }
 
     private val form =
         """
@@ -43,7 +47,7 @@ class JoinedExpressionsTest {
 
             fun DIV.f() {
                 attributes["data-on:click"] =
-                    "${d}{'$d'}open && " +
+                    "$d{'$d'}open && " +
                     "@pots('/quests')"
             }
             """.trimIndent()
@@ -63,7 +67,7 @@ class JoinedExpressionsTest {
         val src =
             "import kotlinx.html.*\n\nfun DIV.f(name: String, n: Int) {\n" +
                 "    attributes[\"data-text\"] = \"'Hi ' + \" + name + \" + '!'\"\n" +
-                "    attributes[\"data-show\"] = \"${d}{'$d'}count > \" + n\n" +
+                "    attributes[\"data-show\"] = \"$d{'$d'}count > \" + n\n" +
                 "}\n"
         assertEquals(listOf("name" to IssueCode.UNSAFE_INTERPOLATION), judged(src))
     }
@@ -91,7 +95,13 @@ class JoinedExpressionsTest {
                 "}\n"
         val reads = analyzer.signalReferences(Source(src, SourceLanguage.KOTLIN)).sortedBy { it.start }
         assertEquals(listOf("first", "second", "third", "fourth"), reads.map { it.name })
-        for (r in reads) assertEquals(r.name, src.substring(r.start, r.end).removePrefix("\\").removePrefix(d), "the read of ${r.name} marks it")
+        for (r in reads) {
+            assertEquals(
+                r.name,
+                src.substring(r.start, r.end).removePrefix("\\").removePrefix(d),
+                "the read of ${r.name} marks it",
+            )
+        }
     }
 
     @Test
@@ -105,7 +115,11 @@ class JoinedExpressionsTest {
             analyzer
                 .datastarStrings(Source(src, SourceLanguage.KOTLIN, modules = Modules.known(true, true)))
                 .filterIsInstance<DatastarString.Expression>()
-        val tokens = found.map { s -> src.substring(s.string.contentStart, s.string.contentEnd) to s.tokens.map { src.substring(it.start, it.end) to it.kind } }
+        val tokens =
+            found.map { s ->
+                src.substring(s.string.contentStart, s.string.contentEnd) to
+                    s.tokens.map { src.substring(it.start, it.end) to it.kind }
+            }
         assertEquals(
             listOf(
                 "\\${d}open && " to listOf("\\${d}open" to TokenKind.SIGNAL),
@@ -113,13 +127,17 @@ class JoinedExpressionsTest {
                 "\\${d}busy = true; " to listOf("\\${d}busy" to TokenKind.SIGNAL),
                 "@get('/more')" to listOf("@get" to TokenKind.ACTION_BACKEND, "'/more'" to TokenKind.STRING),
             ),
-            tokens.map { (text, t) -> text to t.filter { it.second in setOf(TokenKind.SIGNAL, TokenKind.ACTION_BACKEND, TokenKind.STRING) } },
+            tokens.map { (text, t) ->
+                text to t.filter { it.second in setOf(TokenKind.SIGNAL, TokenKind.ACTION_BACKEND, TokenKind.STRING) }
+            },
         )
     }
 
     @Test
     fun `completion in a later literal reads the expression from the first`() {
-        val before = "import no.sobernetics.streamlord.html.*\n\nfun DIV.f() {\n    attributes[\"data-on:click\"] = \"\\${d}open && \" +\n        \"@po"
+        val before =
+            "import no.sobernetics.streamlord.html.*\n\nfun DIV.f() {\n" +
+                "    attributes[\"data-on:click\"] = \"\\${d}open && \" +\n        \"@po"
         val src = "$before('/x')\"\n}\n"
         val at = assertNotNull(analyzer.expressionAtCaret(src, before.length, kotlin = true, prefix = "data-"))
         assertEquals("${d}open && @po", at.before)
