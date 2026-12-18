@@ -1,6 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import { readFileSync } from "node:fs";
+import { createRequire, syncBuiltinESMExports } from "node:module";
+import { PassThrough } from "node:stream";
 import { environment, type DatastarFrame, type SavedRequest } from "../src/analysis.ts";
 import { sharedCases } from "./cases.ts";
 import { createServer } from "node:net";
@@ -304,7 +307,7 @@ describe("inspector page", () => {
         { what: "a variable that is not set", env: '{"baseUrl": "http://h:1", "params": {"id": ""}}', request: (p) => p.request("{{baseUrl}}/x/{{id}}"), url: "{{baseUrl}}/x/{{id}}", says: "{{id}} is empty" },
         { what: "signals that are not valid JSON", env: '{"baseUrl": "http://h:1"}', request: (p) => p.request("{{baseUrl}}/x", { signals: "{" }), url: "http://h:1/x", says: "Signals are not valid JSON" },
         { what: "a URL that cannot be sent", env: '{"baseUrl": "http://h:1"}', request: (p) => p.request("{{baseUrl}}/x?filter[name]=1"), url: "http://h:1/x?filter[name]=1", says: "The URL holds [" },
-        { what: "a header the HTTP client will not set", env: `{"baseUrl": "http://127.0.0.1:${port}"}`, request: (p) => p.request("{{baseUrl}}/x", { headers: "Expect: 100-continue" }), url: `http://127.0.0.1:${port}/x`, says: "expect header" },
+        { what: "a header the HTTP client will not set", env: `{"baseUrl": "http://127.0.0.1:${port}"}`, request: (p) => p.request("{{baseUrl}}/x", { headers: "Expect: 100-continue" }), url: `http://127.0.0.1:${port}/x`, says: "The header Expect is the HTTP client's own" },
         { what: "a failed connection", env: `{"baseUrl": "http://127.0.0.1:${port}"}`, request: (p) => p.request("{{baseUrl}}/x"), url: `http://127.0.0.1:${port}/x`, says: "Connection refused" },
       ];
       const found: string[] = [];
@@ -533,33 +536,39 @@ describe("inspector page", () => {
       }
     });
 
-    // The earlier stream's body is a stand-in that takes no notice of the abort, so its read fails, and the client tells of it, only once the request after it is open.
+    // The earlier stream's response is a stand-in that takes no notice of the abort, so its read fails, and the client tells of it, only once the request after it is open.
     it("keeps the status of a later request that is open when the earlier stream's error comes after it", async () => {
       const server = await streaming();
       const p = overExtension();
-      const realFetch = globalThis.fetch;
-      let body: ReadableStreamDefaultController<Uint8Array> | undefined;
-      globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-        if (!String(input).includes("/feed")) return realFetch(input, init);
-        const stream = new ReadableStream<Uint8Array>({
-          start(controller) {
-            body = controller;
-            controller.enqueue(new TextEncoder().encode(": open\n\n"));
-          },
-        });
-        return new Response(stream, { status: 200, statusText: "OK", headers: { "Content-Type": "text/event-stream" } });
-      }) as typeof fetch;
+      const http = createRequire(import.meta.url)("node:http") as { request: (...args: unknown[]) => unknown };
+      const realRequest = http.request;
+      let body: PassThrough | undefined;
+      http.request = (url: unknown, ...rest: unknown[]) => {
+        if (!String(url).includes("/feed")) return realRequest(url, ...rest);
+        const req = new EventEmitter() as EventEmitter & { end: () => void; destroy: () => void };
+        req.end = () => {
+          body = new PassThrough();
+          Object.assign(body, { statusCode: 200, statusMessage: "OK", headers: {}, headersDistinct: { "content-type": ["text/event-stream"] } });
+          body.write(": open\n\n");
+          req.emit("response", body);
+        };
+        req.destroy = () => {};
+        queueMicrotask(() => req.emit("socket", { connecting: false }));
+        return req;
+      };
+      syncBuiltinESMExports();
       try {
         await opened(p, server.base);
         const lines = p.element("frames").children.length;
         void p.i.handle({ type: "connect", request: p.request("{{baseUrl}}/b") });
         await until(() => statusOf(p) === `open · 200 OK · text/event-stream | ${server.base}/b`);
-        body!.error(new TypeError("terminated"));
+        body!.destroy(Object.assign(new Error("aborted"), { code: "ECONNRESET" }));
         await pause(200);
         const errors = p.element("frames").children.slice(0, p.element("frames").children.length - lines).filter((c) => c.className === "error");
         assert.deepEqual([statusOf(p), errors.map((e) => e.textContent)], [`open · 200 OK · text/event-stream | ${server.base}/b`, []]);
       } finally {
-        globalThis.fetch = realFetch;
+        http.request = realRequest;
+        syncBuiltinESMExports();
         await p.i.handle({ type: "stop" });
         await server.close();
       }

@@ -472,8 +472,10 @@ class InspectorTest : BasePlatformTestCase() {
             val (blank, notJson) = send(SavedRequest("", "$base/api/feed", "POST", "\u00a0", ""))
             assertNull(blank)
             assertTrue(notJson, notJson!!.startsWith("Signals are not valid JSON: "))
-            val (_, restricted) = send(SavedRequest("", "$base/api/feed", "GET", "", "Host: elsewhere"))
-            assertTrue(restricted, restricted!!.startsWith("Cannot send the request: restricted header name"))
+            assertEquals(
+                null to "The header Host is the HTTP client's own and cannot be set here.",
+                send(SavedRequest("", "$base/api/feed", "GET", "", "Host: elsewhere")),
+            )
         } finally {
             server.stop(0)
         }
@@ -695,11 +697,6 @@ class InspectorTest : BasePlatformTestCase() {
     }
 
     fun `test the client tries the IPv6 loopback when localhost refuses`() {
-        assertEquals("http://[::1]:8080/x", StreamClient.ipv6Loopback("http://localhost:8080/x"))
-        assertEquals("https://u:p@[::1]/x?localhost", StreamClient.ipv6Loopback("https://u:p@LOCALHOST/x?localhost"))
-        assertEquals(null, StreamClient.ipv6Loopback("http://localhost.example.com/x"))
-        assertEquals(null, StreamClient.ipv6Loopback("http://127.0.0.1:8080/x"))
-
         /*
          * Another program can bind the server's port on 127.0.0.1 by number while the test runs, as OrbStack
          * does for a container's port. The client then rightly takes that program's answer and has nothing to
@@ -795,7 +792,7 @@ class InspectorTest : BasePlatformTestCase() {
             }
             val failed = CountDownLatch(1)
             var error: String? = null
-            StreamClient(background).open(
+            StreamClient(background, java.time.Duration.ofSeconds(1)).open(
                 "http://localhost:$port/x",
                 "GET",
                 "{}",
@@ -811,6 +808,237 @@ class InspectorTest : BasePlatformTestCase() {
             assertEquals("Connection timed out at localhost:$port.", error)
         } finally {
             held.forEach { it.close() }
+        }
+    }
+
+    private fun readRequest(socket: java.net.Socket) {
+        val input = socket.getInputStream().bufferedReader()
+        var line = input.readLine()
+        while (!line.isNullOrEmpty()) line = input.readLine()
+    }
+
+    private fun send(
+        socket: java.net.Socket,
+        text: String,
+    ) = socket.getOutputStream().run {
+        write(text.toByteArray())
+        flush()
+    }
+
+    /** Closed with a reset, as a server that aborts the connection or whose process dies closes it. */
+    private fun reset(socket: java.net.Socket) {
+        socket.setSoLinger(true, 0)
+        socket.close()
+    }
+
+    private val sseChunked = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n"
+    private val oneEvent = "event: datastar-patch-signals\ndata: signals {\"n\":1}\n\n"
+
+    private fun chunk(text: String) = "${Integer.toHexString(text.toByteArray().size)}\r\n$text\r\n"
+
+    /** What the inspector shows for [url]: the frames that came and the errors, once the request has closed. */
+    private fun outcome(
+        url: String,
+        client: StreamClient = StreamClient(background),
+    ): String {
+        val frames = CopyOnWriteArrayList<String>()
+        val errors = CopyOnWriteArrayList<String>()
+        val closed = CountDownLatch(1)
+        client.open(
+            url,
+            "GET",
+            "{}",
+            emptyMap(),
+            object : StreamClient.Handlers {
+                override fun onFrame(frame: DatastarFrame) {
+                    frames += frame.args["signals"] ?: frame.event
+                }
+
+                override fun onError(message: String) {
+                    errors += message
+                }
+
+                override fun onStatus(
+                    status: StreamClient.Status,
+                    http: String?,
+                    contentType: String?,
+                ) {
+                    if (status == StreamClient.Status.CLOSED) closed.countDown()
+                }
+            },
+        )
+        assertTrue("$url did not close", closed.await(30, TimeUnit.SECONDS))
+        return "frames $frames, errors $errors"
+    }
+
+    /**
+     * Each way a request fails is said in the words the two editors share, and says what happened:
+     * a server that took the connection is there, and a stream cut short did not end.
+     */
+    fun `test each way a request fails says what happened`() {
+        FailingServers().use { servers ->
+            val closes = servers.serve { readRequest(it) }
+            val resets =
+                servers.serve {
+                    readRequest(it)
+                    reset(it)
+                }
+            val endsMidStream =
+                servers.serve {
+                    readRequest(it)
+                    send(it, sseChunked + chunk(oneEvent))
+                    Thread.sleep(300)
+                }
+            val resetsMidStream =
+                servers.serve {
+                    readRequest(it)
+                    send(it, sseChunked + chunk(oneEvent))
+                    Thread.sleep(300)
+                    reset(it)
+                }
+            // No length and no chunks: the close is the only end such a stream has.
+            val endsByClose =
+                servers.serve {
+                    readRequest(it)
+                    send(it, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n$oneEvent")
+                    Thread.sleep(300)
+                }
+            // A server without TLS answers what it cannot read at once, as Tomcat and Netty do.
+            val plain =
+                servers.serve {
+                    it.getInputStream().read(ByteArray(4096))
+                    send(it, "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                }
+            // Another service on the port, which answers in a protocol of its own.
+            val notHttp =
+                servers.serve {
+                    readRequest(it)
+                    send(it, "SSH-2.0-OpenSSH_9.6\r\n")
+                }
+            val expected =
+                linkedMapOf(
+                    "http://no-such-host.invalid:8080/x" to "frames [], errors [Host not found: no-such-host.invalid.]",
+                    "http://127.0.0.1:$notHttp/x" to
+                        "frames [], errors [The server at 127.0.0.1:$notHttp answered with something that is not HTTP.]",
+                    "http://127.0.0.1:$closes/x" to
+                        "frames [], errors [The server at 127.0.0.1:$closes closed the connection without answering.]",
+                    "http://127.0.0.1:$resets/x" to
+                        "frames [], errors [The server at 127.0.0.1:$resets closed the connection without answering.]",
+                    "http://127.0.0.1:$endsMidStream/x" to
+                        "frames [{\"n\":1}], errors [The server at 127.0.0.1:$endsMidStream closed the connection " +
+                        "before the response ended.]",
+                    "http://127.0.0.1:$resetsMidStream/x" to
+                        "frames [{\"n\":1}], errors [The server at 127.0.0.1:$resetsMidStream closed the connection " +
+                        "before the response ended.]",
+                    "http://127.0.0.1:$endsByClose/x" to "frames [{\"n\":1}], errors []",
+                    "https://127.0.0.1:$plain/x" to
+                        "frames [], errors [The server at 127.0.0.1:$plain answered without TLS. Is the URL meant to start with http://?]",
+                )
+            assertEquals(
+                expected.map { (url, says) -> "$url: $says" }.joinToString("\n"),
+                expected.keys.joinToString("\n") { "$it: ${outcome(it)}" },
+            )
+        }
+    }
+
+    /**
+     * Once the connection is open, only the server or Stop ends the request: a stream may be quiet,
+     * and its head slow, for far longer than a connection may take to open.
+     */
+    fun `test a slow head and a quiet stream are waited for`() {
+        FailingServers().use { servers ->
+            val slowHead =
+                servers.serve {
+                    readRequest(it)
+                    Thread.sleep(1500)
+                    send(it, sseChunked + chunk(oneEvent) + "0\r\n\r\n")
+                }
+            val quiet =
+                servers.serve {
+                    readRequest(it)
+                    send(it, sseChunked + chunk(oneEvent))
+                    Thread.sleep(1500)
+                    send(it, chunk(oneEvent.replace("1", "2")) + "0\r\n\r\n")
+                }
+            val client = StreamClient(background, java.time.Duration.ofMillis(500))
+            assertEquals("frames [{\"n\":1}], errors []", outcome("http://127.0.0.1:$slowHead/x", client))
+            assertEquals("frames [{\"n\":1}, {\"n\":2}], errors []", outcome("http://127.0.0.1:$quiet/x", client))
+        }
+    }
+
+    /**
+     * A listener whose queue is full: macOS resets a connect to it, so a server is there and busy, not
+     * missing. macOS chooses which connect it resets, so a real listener cannot make the test certain;
+     * the failure here is the one the JDK throws for such a connect, recorded from it. A reset after
+     * the connection opened is a real socket in the test of each way a request fails, and says the
+     * server closed it.
+     */
+    fun `test a connection reset as it opens says something listens there`() {
+        val reset = java.net.SocketException("Connection reset by peer (connect failed)")
+        assertEquals(
+            "Connection reset at 127.0.0.1:9 as it opened. Something listens there but did not take the connection.",
+            StreamClient.describe(StreamClient.connectFailed(reset, "http://127.0.0.1:9/x")),
+        )
+    }
+
+    /**
+     * The test platform trusts every certificate, and the IDE asks the user about one it does not, so
+     * the client here trusts the JDK's own store, as when the user declines.
+     */
+    fun `test a certificate that is not trusted says so`() {
+        val dir =
+            java.nio.file.Files
+                .createTempDirectory("streamlord-tls")
+        try {
+            val store = dir.resolve("self-signed.p12").toString()
+            val keytool =
+                java.nio.file.Path
+                    .of(System.getProperty("java.home"), "bin", "keytool")
+                    .toString()
+            val made =
+                ProcessBuilder(
+                    listOf(keytool, "-genkeypair", "-alias", "server", "-keyalg", "RSA", "-dname", "CN=localhost", "-validity", "2") +
+                        listOf("-storetype", "PKCS12", "-keystore", store, "-storepass", "changeit"),
+                ).redirectErrorStream(true).start()
+            assertEquals(made.inputStream.bufferedReader().readText(), 0, made.waitFor())
+            val password = "changeit".toCharArray()
+            val keys =
+                java.security.KeyStore
+                    .getInstance("PKCS12")
+                    .apply {
+                        java.io
+                            .File(store)
+                            .inputStream()
+                            .use { load(it, password) }
+                    }
+            val keyManagers =
+                javax.net.ssl.KeyManagerFactory
+                    .getInstance(
+                        javax.net.ssl.KeyManagerFactory
+                            .getDefaultAlgorithm(),
+                    ).apply { init(keys, password) }
+                    .keyManagers
+            val tls =
+                javax.net.ssl.SSLContext
+                    .getInstance("TLS")
+                    .apply { init(keyManagers, null, null) }
+            tls.serverSocketFactory.createServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
+                Thread { runCatching { server.accept().use { (it as javax.net.ssl.SSLSocket).startHandshake() } } }.apply {
+                    isDaemon = true
+                    start()
+                }
+                val url = "https://127.0.0.1:${server.localPort}/x"
+                val jdkTrust =
+                    javax.net.ssl.SSLContext
+                        .getInstance("TLS")
+                        .apply { init(null, null, null) }
+                assertEquals(
+                    "frames [], errors [The certificate of 127.0.0.1:${server.localPort} is not trusted.]",
+                    outcome(url, StreamClient(background, tls = jdkTrust)),
+                )
+            }
+        } finally {
+            dir.toFile().deleteRecursively()
         }
     }
 
@@ -2669,7 +2897,7 @@ class InspectorTest : BasePlatformTestCase() {
                     closed,
                     "{{baseUrl}}/x",
                     "http://127.0.0.1:$port/x",
-                    "Cannot send the request",
+                    "The header Expect is the HTTP client's own",
                     headers = "Expect: 100-continue",
                 ),
                 Case("a failed connection", closed, "{{baseUrl}}/x", "http://127.0.0.1:$port/x", "Connection refused"),

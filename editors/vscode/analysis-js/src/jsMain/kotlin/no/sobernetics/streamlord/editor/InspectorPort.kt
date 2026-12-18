@@ -303,19 +303,17 @@ fun toCurl(request: SavedRequest): String = Requests.toCurl(analysed(request))
 @JsExport
 fun suggestName(request: SavedRequest): String = Requests.suggestName(analysed(request))
 
-/** What the inspector says when nothing listens at [where], a host and its port. */
+/**
+ * What the inspector says when the request to [url], as it was sent, failed as [kind] says: the name
+ * of a `Requests.Failure` in lower case, such as `refused` or `untrusted`.
+ */
 @JsExport
-fun connectionRefused(where: String): String = Requests.connectionRefused(where)
+fun requestFailure(
+    kind: String,
+    url: String,
+): String = Requests.failure(Requests.Failure.valueOf(kind.uppercase()), url)
 
-/** What the inspector says when nothing answers a connection to [where], a host and its port, in time. */
-@JsExport
-fun connectionTimedOut(where: String): String = Requests.connectionTimedOut(where)
-
-/** What the inspector says when [host] has no address. */
-@JsExport
-fun hostNotFound(host: String): String = Requests.hostNotFound(host)
-
-/** Whether [message] is one of the two that say the server cannot be reached. */
+/** Whether [message] is one of those that say the server cannot be reached, so the inspector can say where it might be. */
 @JsExport
 fun saysUnreachable(message: String): Boolean = Requests.saysUnreachable(message)
 
@@ -337,8 +335,10 @@ fun streamRequest(
     method: String,
     signals: String?,
     headers: dynamic,
-): StreamRequest =
-    when (val request = Requests.streamRequest(url, method, signals ?: "", entries(headers))) {
+): StreamRequest = plain(Requests.streamRequest(url, method, signals ?: "", entries(headers)))
+
+private fun plain(request: Requests.StreamRequest): StreamRequest =
+    when (request) {
         is Requests.StreamRequest.Refused -> {
             plain("error" to request.error)
         }
@@ -352,6 +352,40 @@ fun streamRequest(
             )
         }
     }
+
+/**
+ * What comes after a response of [status] to the request [url], [method], [headers] and [body], as
+ * fetch follows redirects: null when the response is the answer, the request to send next, or the
+ * [StreamRequest.error] that fails it. [next] is [location] resolved against [url] by the URL parser,
+ * null when it cannot read it, and [followed] is how many redirects came before.
+ */
+@JsExport
+fun redirectRequest(
+    url: String,
+    method: String,
+    headers: dynamic,
+    body: String?,
+    status: Int,
+    location: String?,
+    next: String?,
+    followed: Int,
+): StreamRequest? =
+    Requests.redirect(Requests.StreamRequest.Sent(url, method, entries(headers), body), status, location, next, followed)?.let(::plain)
+
+/** How to read a body: the content codings to [undo], last first, or the [error] that says it cannot be read. */
+@JsExport
+interface ContentDecoding {
+    val undo: Array<String>
+    val error: String?
+}
+
+/** How to read a body whose Content-Encoding says [contentEncoding], every value joined with commas, by an editor that decodes [decodes]. */
+@JsExport
+fun contentDecoding(
+    contentEncoding: String?,
+    decodes: Array<String>,
+): ContentDecoding =
+    Requests.contentDecoding(contentEncoding, decodes.toList()).let { plain("undo" to it.undo.plain(), "error" to it.error) }
 
 @JsExport
 fun responseReading(
