@@ -21,10 +21,6 @@ import no.sobernetics.streamlord.core.client.regex
  * element on its own, as a `<p>` before a `<div>`, it may judge less than there is, never more.
  */
 internal object PatchMarkup {
-    // A document end tag outside an svg has the client patch the page's own html, head or body.
-    private val SVG = regex("(?s)<svg(?:\\s[^>]*>|>).*?</svg>", RegexOption.IGNORE_CASE)
-    private val DOCUMENT_END = regex("</(?:body|head|html)>")
-
     fun problem(
         elements: String?,
         selector: String?,
@@ -35,11 +31,12 @@ internal object PatchMarkup {
         if (elements == null || mode == ElementPatchMode.REMOVE) return null
         // Most patches are HTML with no SVG or MathML name in them, and need no walk.
         if (!ids && namespace == ElementNamespace.HTML && !FOREIGN_NAME.containsMatchIn(elements)) return null
+        // A patch read as a page has the client patch the page's own html, head or body.
         val byId =
             ids &&
                 selector == null &&
                 (mode == ElementPatchMode.OUTER || mode == ElementPatchMode.REPLACE) &&
-                !DOCUMENT_END.containsMatchIn(elements.replace(SVG, ""))
+                !TreeBuilder.readsAsPage(elements)
         val walk = Walk(elements, namespace, byId)
         walkMarkup(
             elements,
