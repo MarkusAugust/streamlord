@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import http, { Agent, createServer, type ClientRequest, type IncomingMessage, type RequestOptions, type Server } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import { createServer as createHttpsServer } from "node:https";
-import { createServer as createNetServer, type AddressInfo, type Server as NetServer, type Socket } from "node:net";
+import { createServer as createNetServer, Socket, type AddressInfo, type Server as NetServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { brotliCompressSync, deflateSync, gzipSync } from "node:zlib";
@@ -399,58 +399,34 @@ describe("a request that fails", () => {
   });
 
   // A listener whose queue is full: macOS resets a connect to it, so a server is there and busy, not
-  // missing. Which connect it resets is its choice, and it may let the client's in and drop it after,
-  // which says the server closed it, so the client tries a few queues until one turns it away. Linux
-  // lets the connect time out instead, as "a connection that fails" shows. Node takes every
-  // connection it is offered, so Python holds the listener.
-  it("says something listens there when the connection is reset as it opens", async (t) => {
-    const seen: string[] = [];
-    for (let attempt = 0; attempt < 10; attempt++) {
-      const python = spawn("python3", [
-        "-c",
-        `
-import socket, sys
-full = socket.socket()
-full.bind(("127.0.0.1", 0))
-full.listen(1)
-held = []
-said = "none"
-for _ in range(20):
-    s = socket.socket()
-    s.settimeout(0.3)
-    try:
-        s.connect(full.getsockname())
-        held.append(s)
-    except socket.timeout:
-        said = "times out"
-        break
-    except ConnectionResetError:
-        said = str(full.getsockname()[1])
-        break
-print(said, flush=True)
-sys.stdin.read()
-`,
-      ]);
-      try {
-        const said = await new Promise<string>((resolve, reject) => {
-          python.stdout.once("data", (d: Buffer) => resolve(d.toString().trim()));
-          python.once("exit", (code) => reject(new Error(`python3 ended with ${code}`)));
-        });
-        if (said === "times out") return t.skip("this system lets the connect time out, and resets none");
-        if (said === "none") continue;
-        const where = `127.0.0.1:${said}`;
-        const got = (await outcome(`http://${where}/x`)).replaceAll(where, "<where>");
-        seen.push(got);
-        if (got.includes("Connection reset at <where>")) {
-          assert.equal(got, 'frames [], errors ["Connection reset at <where> as it opened. Something listens there but did not take the connection."]');
-          return;
-        }
-        assert.equal(got, 'frames [], errors ["The server at <where> closed the connection without answering."]');
-      } finally {
-        python.kill();
-      }
+  // missing. macOS chooses which connect it resets, so a real listener cannot make the test certain;
+  // the connection here fails as Node fails a connect that macOS resets, with the error recorded from
+  // it ({ code: "ECONNRESET", errno: -54, syscall: "connect", address, port }), on the socket the
+  // agent gives the request, as a real connect fails. A reset after the connection opened is a real
+  // socket in "says what happened" above, and says the server closed it.
+  it("says something listens there when the connection is reset as it opens", async () => {
+    const port = 9;
+    const original = http.request;
+    http.request = ((url: URL, options: RequestOptions, callback?: (r: IncomingMessage) => void) => {
+      const agent = new Agent();
+      agent.createConnection = () => {
+        const socket = new Socket();
+        const reset = Object.assign(new Error(`connect ECONNRESET 127.0.0.1:${port}`), { errno: -54, code: "ECONNRESET", syscall: "connect", address: "127.0.0.1", port });
+        process.nextTick(() => socket.destroy(reset));
+        return socket;
+      };
+      return original(url, { ...options, agent }, callback);
+    }) as typeof http.request;
+    syncBuiltinESMExports();
+    try {
+      assert.equal(
+        await outcome(`http://127.0.0.1:${port}/x`),
+        `frames [], errors ["Connection reset at 127.0.0.1:${port} as it opened. Something listens there but did not take the connection."]`,
+      );
+    } finally {
+      http.request = original;
+      syncBuiltinESMExports();
     }
-    assert.fail(`No connect was turned away as it opened: ${JSON.stringify(seen)}`);
   });
 
   it("says a certificate is not trusted, and gives no advice for Node's command line", async () => {

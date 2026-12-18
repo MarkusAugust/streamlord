@@ -297,7 +297,7 @@ class StreamClient(
                 return socket
             } catch (e: IOException) {
                 socket.closeQuietly()
-                val failed = Failed(connectFailure(e), url, e)
+                val failed = connectFailed(e, url)
                 // localhost is 127.0.0.1 and ::1, and a server may listen on one of them alone, as a browser finds.
                 if (failed.kind == Requests.Failure.REFUSED) {
                     refused = refused ?: failed
@@ -480,6 +480,12 @@ class StreamClient(
         private fun Throwable.chain() = generateSequence(this) { it.cause }
 
         private val NOT_TLS = setOf("Unsupported or unrecognized SSL message", "Unrecognized SSL message, plaintext connection?")
+
+        /** The connect to [url] that failed with [e], read as [connectFailure] reads it. */
+        internal fun connectFailed(
+            e: IOException,
+            url: String,
+        ): Failed = Failed(connectFailure(e), url, e)
 
         /** A connection that did not open: nothing listens, nothing answers in time, no such host, or something there turned it away. */
         private fun connectFailure(e: IOException): Requests.Failure? =

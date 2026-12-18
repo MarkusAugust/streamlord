@@ -968,46 +968,17 @@ class InspectorTest : BasePlatformTestCase() {
 
     /**
      * A listener whose queue is full: macOS resets a connect to it, so a server is there and busy, not
-     * missing. Which connect it resets is its choice, and it may let the client's in and drop it
-     * after, which says the server closed it, so the client tries a few queues until one turns it
-     * away. Linux lets the connect time out instead, as the test of a timeout shows.
+     * missing. macOS chooses which connect it resets, so a real listener cannot make the test certain;
+     * the failure here is the one the JDK throws for such a connect, recorded from it. A reset after
+     * the connection opened is a real socket in the test of each way a request fails, and says the
+     * server closed it.
      */
     fun `test a connection reset as it opens says something listens there`() {
-        val seen = mutableListOf<String>()
-        repeat(10) {
-            FailingServers().use { servers ->
-                val full = java.net.ServerSocket(0, 1, servers.loopback).also { servers.hold(it) }
-                val address = InetSocketAddress(servers.loopback, full.localPort)
-                val turnedAway =
-                    (1..20).any {
-                        val socket = java.net.Socket()
-                        try {
-                            socket.connect(address, 300)
-                            servers.hold(socket)
-                            false
-                        } catch (_: java.net.SocketTimeoutException) {
-                            socket.close()
-                            return // This system lets the connect time out, and resets none.
-                        } catch (_: java.net.SocketException) {
-                            socket.close()
-                            true
-                        }
-                    }
-                if (!turnedAway) return@use
-                val where = "127.0.0.1:${full.localPort}"
-                val said = outcome("http://$where/x").replace(where, "<where>")
-                seen += said
-                if (said.contains("Connection reset at <where>")) {
-                    assertEquals(
-                        "frames [], errors [Connection reset at <where> as it opened. Something listens there but did not take the connection.]",
-                        said,
-                    )
-                    return
-                }
-                assertEquals("frames [], errors [The server at <where> closed the connection without answering.]", said)
-            }
-        }
-        fail("No connect was turned away as it opened: $seen")
+        val reset = java.net.SocketException("Connection reset by peer (connect failed)")
+        assertEquals(
+            "Connection reset at 127.0.0.1:9 as it opened. Something listens there but did not take the connection.",
+            StreamClient.describe(StreamClient.connectFailed(reset, "http://127.0.0.1:9/x")),
+        )
     }
 
     /**
