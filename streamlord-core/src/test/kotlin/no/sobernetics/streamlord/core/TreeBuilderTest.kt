@@ -67,6 +67,57 @@ class TreeBuilderTest {
         }
     }
 
+    // The whole tree, each element and copy by its name and `#id`, as `name(children)` with the children sorted, since
+    // the tree builder keeps no order among them; the form the expected trees were printed in from parse5.
+    private fun elements(html: String): String {
+        val names = HashMap<Int, String>()
+        val children = HashMap<Pair<Int, Int>, MutableList<Pair<Int, Int>>>()
+        var id: String? = null
+        walkMarkup(
+            html,
+            object : MarkupVisitor {
+                override fun attribute(
+                    tag: String,
+                    name: String,
+                    nameStart: Int,
+                    valueStart: Int,
+                    valueEnd: Int,
+                    quoted: Boolean,
+                ) {
+                    if (name == "id") id = html.substring(valueStart, valueEnd)
+                }
+
+                override fun startTag(
+                    name: String,
+                    start: Int,
+                    end: Int,
+                    selfClosing: Boolean,
+                    rawText: Boolean,
+                ) {
+                    names[start] = name + (id?.let { "#$it" } ?: "")
+                    id = null
+                }
+
+                override fun parent(
+                    start: Int,
+                    copy: Int,
+                    parent: Int,
+                    parentCopy: Int,
+                ) {
+                    children.getOrPut(parent to parentCopy) { ArrayList() } += start to copy
+                }
+            },
+            parents = true,
+        )
+
+        fun inside(element: Pair<Int, Int>): String =
+            children[element]
+                ?.map { names.getValue(it.first) + inside(it).let { s -> if (s.isEmpty()) s else "($s)" } }
+                ?.sorted()
+                ?.joinToString(",") ?: ""
+        return inside(-1 to 0)
+    }
+
     @Test
     fun `what a table cannot hold stands before it, and what a cell holds stands in the cell`() {
         assertEquals(mapOf("t" to "-", "d" to "-"), tree("""<table id=t><div id=d></div></table>"""))
@@ -178,5 +229,25 @@ class TreeBuilderTest {
     @Test
     fun `text before the page's own elements opens its body`() {
         assertEquals(mapOf("e" to "-", "t" to "-"), tree("""x<html><head id=e><title id=t></title></html>"""))
+    }
+
+    @Test
+    fun `a formatting element closed past formatting elements and blocks is carried up past each block`() {
+        // Twelve blocks: past the eight rounds one end tag runs, and past the three like elements the list keeps.
+        val html = "<b>" + "<i><div>".repeat(12) + "</b>".repeat(12)
+        assertEquals(
+            "b(i),div(b(i),div(b(i),div(b(i),div(b(i),div(b(i),div(b(i),div(b(i),div(b(i),div(b(i)," +
+                "i(div(b(i),i(div(b(i),i(div(b)))))))))))))))",
+            elements(html),
+        )
+    }
+
+    @Test
+    fun `an end tag in an svg reaches a copy of a formatting element as the HTML element it stands in`() {
+        // The first </b> carries the <b> up past the eight blocks and leaves its copy open under the svg. The second is
+        // read in body by that copy, and the adoption agency takes it off the list of active formatting elements as it
+        // closes it: the text after it opens no further copy.
+        val html = "<b id=b>" + "<div>".repeat(7) + "<div id=d><svg id=s></b></b>x"
+        assertEquals("b#b,div(b#b,div(b#b,div(b#b,div(b#b,div(b#b,div(b#b,div(b#b,div#d(b#b(svg#s)))))))))", elements(html))
     }
 }

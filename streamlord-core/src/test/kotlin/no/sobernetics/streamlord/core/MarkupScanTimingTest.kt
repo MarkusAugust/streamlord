@@ -69,6 +69,8 @@ class MarkupScanTimingTest {
                 "</p> after many <span>" to { n: Int -> "<p>" + "<span>".repeat(n) + "</p>".repeat(n) },
                 "</x> after many <span>" to { n: Int -> "<span>".repeat(n) + "</x>".repeat(n) },
                 "a formatting element closed past many <span>" to { n: Int -> "<b>" + "<span>".repeat(n) + "<div></b>" },
+                "a formatting element closed past many formatting elements and blocks" to
+                    { n: Int -> "<b>" + "<i><div>".repeat(n) + "</b>".repeat(n) },
                 "</x> in an svg after many <g>" to { n: Int -> "<svg>" + "<g>".repeat(n) + "</x>".repeat(n) },
                 "formatting elements with attributes of their own" to { n: Int -> (0 until n).joinToString("") { "<b id=$it>" } },
                 "</i> after formatting elements with attributes of their own" to
