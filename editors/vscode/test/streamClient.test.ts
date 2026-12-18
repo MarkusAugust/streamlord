@@ -1,8 +1,12 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { createServer as createHttpsServer } from "node:https";
+import { createServer as createNetServer, type AddressInfo, type Server as NetServer, type Socket } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { parseHeaderLines, responseReading, toCurl, type SavedRequest } from "../src/analysis.ts";
 import { openStream } from "../src/streamClient.ts";
 
@@ -25,6 +29,18 @@ before(async () => {
     req.on("data", (chunk: string) => (body += chunk));
     req.on("end", () => {
       received.push({ method: req.method ?? "", target: req.url ?? "", body, headers: req.headers });
+      if (req.url?.startsWith("/moved-away")) {
+        res.writeHead(302, { Location: `http://localhost:${(server.address() as AddressInfo).port}/no-type` });
+        return void res.end();
+      }
+      if (req.url?.startsWith("/moved-nowhere")) {
+        res.writeHead(302, { Location: "http://a:99999/" });
+        return void res.end();
+      }
+      if (req.url?.startsWith("/moved-")) {
+        res.writeHead(Number(req.url.slice("/moved-".length)), { Location: "/no-type" });
+        return void res.end();
+      }
       // Responses the client reads by status and Content-Type, not by what the body looks like.
       if (req.url?.startsWith("/no-type")) {
         res.writeHead(200);
@@ -83,6 +99,38 @@ describe("stream client", () => {
   it("sends the client's Accept", async () => {
     const { got } = await send(request({}));
     assert.equal(got?.headers.accept, "text/event-stream, text/html, application/json");
+  });
+
+  // As fetch follows them: a 307 keeps the method and the body, and a 303 goes on as a GET without them.
+  it("follows a redirect as fetch does", async () => {
+    const at = received.length;
+    const frames: string[] = [];
+    for (const status of [307, 303]) {
+      await openStream({ url: `${base}/moved-${status}`, method: "POST", signals: '{"a":1}' }, { onFrame: (f) => frames.push(f.event) }, new AbortController().signal);
+    }
+    assert.deepEqual(
+      received.slice(at).map((r) => `${r.method} ${r.target} ${r.body}`),
+      ['POST /moved-307 {"a":1}', 'POST /no-type {"a":1}', 'POST /moved-303 {"a":1}', "GET /no-type "],
+    );
+    assert.deepEqual(frames, ["message", "message"]);
+  });
+
+  it("keeps credentials with their origin across a redirect, as fetch does", async () => {
+    const at = received.length;
+    await openStream({ url: `${base}/moved-away`, method: "GET", headers: { Cookie: "session=1", Authorization: "Bearer x", "X-Kept": "1" } }, {}, new AbortController().signal);
+    assert.deepEqual(
+      received.slice(at).map((r) => [r.target.split("?")[0], r.headers.cookie, r.headers.authorization, r.headers["x-kept"]]),
+      [
+        ["/moved-away", "session=1", "Bearer x", "1"],
+        ["/no-type", undefined, undefined, "1"],
+      ],
+    );
+  });
+
+  it("says a redirect to a URL that is not valid failed, instead of waiting", async () => {
+    let error = "";
+    await openStream({ url: `${base}/moved-nowhere`, method: "GET" }, { onError: (m) => (error = m) }, new AbortController().signal);
+    assert.match(error, /Invalid URL/);
   });
 
   it("reads a 200 without a Content-Type as a stream, as the client does", async () => {
@@ -249,9 +297,10 @@ sys.stdin.read()
     return { port, stop: () => python.kill() };
   }
 
+  // With a connect timeout of a second rather than ten, which is all the tests need.
   async function errorFrom(url: string): Promise<string | undefined> {
     let error: string | undefined;
-    await openStream({ url, method: "GET", signals: "", headers: {} }, { onError: (m) => (error = m) }, new AbortController().signal);
+    await openStream({ url, method: "GET", signals: "", headers: {} }, { onError: (m) => (error = m) }, new AbortController().signal, 1000);
     return error;
   }
 
@@ -279,6 +328,164 @@ sys.stdin.read()
       assert.equal(await errorFrom(`http://localhost:${silent.port}/x`), `Connection refused at localhost:${silent.port}. Is the server running?`);
     } finally {
       silent.stop();
+    }
+  });
+});
+
+/** What the inspector shows for [url]: the frames that came and the errors, once the request has ended. */
+async function outcome(url: string): Promise<string> {
+  const frames: string[] = [];
+  const errors: string[] = [];
+  await openStream({ url, method: "GET", signals: "", headers: {} }, { onFrame: (f) => frames.push(f.args.signals ?? f.event), onError: (m) => errors.push(m) }, new AbortController().signal);
+  return `frames ${JSON.stringify(frames)}, errors ${JSON.stringify(errors)}`;
+}
+
+/** A port on 127.0.0.1 whose every connection [handle] serves, as a crashed, busy or misconfigured server does. */
+async function failing(handle: (socket: Socket) => void): Promise<{ port: number; server: NetServer }> {
+  const server = createNetServer(handle);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return { port: (server.address() as AddressInfo).port, server };
+}
+
+/** Runs [then] once the request's head has come in. */
+const afterRequest = (socket: Socket, then: () => void) => {
+  let head = "";
+  socket.on("data", (d: Buffer) => {
+    head += d.toString("latin1");
+    if (head.includes("\r\n\r\n")) then();
+  });
+};
+
+const SSE_CHUNKED = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n";
+const ONE_EVENT = 'event: datastar-patch-signals\ndata: signals {"n":1}\n\n';
+const chunk = (text: string) => `${Buffer.byteLength(text).toString(16)}\r\n${text}\r\n`;
+
+describe("a request that fails", () => {
+  // Each says what happened, in the words the two editors share: a server that took the connection
+  // is there, and a stream cut short did not end.
+  it("says what happened, in the words both editors share", async () => {
+    const servers = [
+      await failing((s) => afterRequest(s, () => s.end())),
+      await failing((s) => afterRequest(s, () => s.resetAndDestroy())),
+      await failing((s) => afterRequest(s, () => (s.write(SSE_CHUNKED + chunk(ONE_EVENT)), setTimeout(() => s.end(), 300)))),
+      await failing((s) => afterRequest(s, () => (s.write(SSE_CHUNKED + chunk(ONE_EVENT)), setTimeout(() => s.resetAndDestroy(), 300)))),
+      // No length and no chunks: the close is the only end such a stream has.
+      await failing((s) => afterRequest(s, () => (s.write(`HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n${ONE_EVENT}`), setTimeout(() => s.end(), 300)))),
+      // A server without TLS answers what it cannot read at once, as Tomcat and Netty do.
+      await failing((s) => s.once("data", () => s.end("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"))),
+    ];
+    const [closes, resets, endsMidStream, resetsMidStream, endsByClose, plain] = servers.map((s) => s.port);
+    try {
+      const expected: Record<string, string> = {
+        "http://no-such-host.invalid:8080/x": 'frames [], errors ["Host not found: no-such-host.invalid."]',
+        [`http://127.0.0.1:${closes}/x`]: `frames [], errors ["The server at 127.0.0.1:${closes} closed the connection without answering."]`,
+        [`http://127.0.0.1:${resets}/x`]: `frames [], errors ["The server at 127.0.0.1:${resets} closed the connection without answering."]`,
+        [`http://127.0.0.1:${endsMidStream}/x`]: `frames ["{\\"n\\":1}"], errors ["The server at 127.0.0.1:${endsMidStream} closed the connection before the response ended."]`,
+        [`http://127.0.0.1:${resetsMidStream}/x`]: `frames ["{\\"n\\":1}"], errors ["The server at 127.0.0.1:${resetsMidStream} closed the connection before the response ended."]`,
+        [`http://127.0.0.1:${endsByClose}/x`]: 'frames ["{\\"n\\":1}"], errors []',
+        [`https://127.0.0.1:${plain}/x`]: `frames [], errors ["The server at 127.0.0.1:${plain} answered without TLS. Is the URL meant to start with http://?"]`,
+      };
+      const got: Record<string, string> = {};
+      for (const url of Object.keys(expected)) got[url] = await outcome(url);
+      assert.deepEqual(got, expected);
+    } finally {
+      for (const s of servers) s.server.close();
+    }
+  });
+
+  // A listener whose queue is full: macOS resets a connect to it, so a server is there and busy, not
+  // missing. Which connect it resets is its choice, and it may let the client's in and drop it after,
+  // which says the server closed it, so the client tries a few queues until one turns it away. Linux
+  // lets the connect time out instead, as "a connection that fails" shows. Node takes every
+  // connection it is offered, so Python holds the listener.
+  it("says something listens there when the connection is reset as it opens", async (t) => {
+    const seen: string[] = [];
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const python = spawn("python3", [
+        "-c",
+        `
+import socket, sys
+full = socket.socket()
+full.bind(("127.0.0.1", 0))
+full.listen(1)
+held = []
+said = "none"
+for _ in range(20):
+    s = socket.socket()
+    s.settimeout(0.3)
+    try:
+        s.connect(full.getsockname())
+        held.append(s)
+    except socket.timeout:
+        said = "times out"
+        break
+    except ConnectionResetError:
+        said = str(full.getsockname()[1])
+        break
+print(said, flush=True)
+sys.stdin.read()
+`,
+      ]);
+      try {
+        const said = await new Promise<string>((resolve, reject) => {
+          python.stdout.once("data", (d: Buffer) => resolve(d.toString().trim()));
+          python.once("exit", (code) => reject(new Error(`python3 ended with ${code}`)));
+        });
+        if (said === "times out") return t.skip("this system lets the connect time out, and resets none");
+        if (said === "none") continue;
+        const where = `127.0.0.1:${said}`;
+        const got = (await outcome(`http://${where}/x`)).replaceAll(where, "<where>");
+        seen.push(got);
+        if (got.includes("Connection reset at <where>")) {
+          assert.equal(got, 'frames [], errors ["Connection reset at <where> as it opened. Something listens there but did not take the connection."]');
+          return;
+        }
+        assert.equal(got, 'frames [], errors ["The server at <where> closed the connection without answering."]');
+      } finally {
+        python.kill();
+      }
+    }
+    assert.fail(`No connect was turned away as it opened: ${JSON.stringify(seen)}`);
+  });
+
+  it("says a certificate is not trusted, and gives no advice for Node's command line", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "streamlord-tls-"));
+    try {
+      execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=localhost", "-days", "2", "-keyout", join(dir, "key.pem"), "-out", join(dir, "cert.pem")], { stdio: "ignore" });
+      const server = createHttpsServer({ key: readFileSync(join(dir, "key.pem")), cert: readFileSync(join(dir, "cert.pem")) }, (_, res) => res.end());
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      const port = (server.address() as AddressInfo).port;
+      try {
+        assert.equal(await outcome(`https://127.0.0.1:${port}/x`), `frames [], errors ["The certificate of 127.0.0.1:${port} is not trusted."]`);
+      } finally {
+        server.close();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  // Once the connection is open, only the server or Stop ends the request: a stream may be quiet,
+  // and its head slow, for far longer than a connection may take to open.
+  it("waits for a slow head and a quiet stream", async () => {
+    const slowHead = await failing((s) => afterRequest(s, () => setTimeout(() => s.end(SSE_CHUNKED + chunk(ONE_EVENT) + "0\r\n\r\n"), 1500)));
+    const quiet = await failing((s) =>
+      afterRequest(s, () => {
+        s.write(SSE_CHUNKED + chunk(ONE_EVENT));
+        setTimeout(() => s.end(chunk(ONE_EVENT.replace("1", "2")) + "0\r\n\r\n"), 1500);
+      }),
+    );
+    try {
+      const got: string[] = [];
+      for (const port of [slowHead.port, quiet.port]) {
+        const frames: string[] = [];
+        const errors: string[] = [];
+        await openStream({ url: `http://127.0.0.1:${port}/x`, method: "GET" }, { onFrame: (f) => frames.push(f.args.signals ?? ""), onError: (m) => errors.push(m) }, new AbortController().signal, 500);
+        got.push(`frames ${JSON.stringify(frames)}, errors ${JSON.stringify(errors)}`);
+      }
+      assert.deepEqual(got, ['frames ["{\\"n\\":1}"], errors []', 'frames ["{\\"n\\":1}","{\\"n\\":2}"], errors []']);
+    } finally {
+      slowHead.server.close();
+      quiet.server.close();
     }
   });
 });

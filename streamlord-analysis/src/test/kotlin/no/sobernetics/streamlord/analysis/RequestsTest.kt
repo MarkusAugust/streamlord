@@ -27,9 +27,22 @@ class RequestsTest {
 
     @Test
     fun `the messages for a server that cannot be reached are the ones read as such`() {
-        assertTrue(Requests.saysUnreachable(Requests.connectionRefused("127.0.0.1:1")))
-        assertTrue(Requests.saysUnreachable(Requests.connectionTimedOut("127.0.0.1:1")))
-        assertTrue(Requests.saysUnreachable(Requests.hostNotFound("no.such.host")))
+        val unreachable = listOf(Requests.Failure.REFUSED, Requests.Failure.TIMEOUT, Requests.Failure.UNRESOLVED)
+        for (kind in Requests.Failure.entries) {
+            assertEquals(kind in unreachable, Requests.saysUnreachable(Requests.failure(kind, "http://127.0.0.1:1/x")), kind.name)
+        }
+    }
+
+    @Test
+    fun `a header the HTTP client writes itself is refused, whatever its case`() {
+        for (name in listOf("Host", "content-length", " Expect", "CONNECTION", "Upgrade")) {
+            val r = Requests.streamRequest("http://h:1/x", "GET", "", mapOf(name to "x"))
+            assertEquals(
+                Requests.StreamRequest.Refused("The header ${name.trim()} is the HTTP client's own and cannot be set here."),
+                r,
+            )
+        }
+        assertTrue(Requests.streamRequest("http://h:1/x", "GET", "", mapOf("Accept-Encoding" to "gzip")) is Requests.StreamRequest.Sent)
     }
 
     private fun request(r: JsonObject?) =
@@ -143,9 +156,7 @@ class RequestsTest {
             "requestsPathProblemSays" to { c -> Requests.requestsPathProblem(c.string("path")!!)?.contains(c.string("says")!!) ?: false },
             "newRequestLabel" to { c -> Requests.newRequestLabel(c.int("saved")!!, c.int("recent")!!) },
             "suggestName" to { c -> Requests.suggestName(request(c.obj("request"))) },
-            "connectionRefused" to { c -> Requests.connectionRefused(c.string("where")!!) },
-            "connectionTimedOut" to { c -> Requests.connectionTimedOut(c.string("where")!!) },
-            "hostNotFound" to { c -> Requests.hostNotFound(c.string("host")!!) },
+            "failure" to { c -> Requests.failure(Requests.Failure.valueOf(c.string("kind")!!.uppercase()), c.string("url")!!) },
             "saysUnreachable" to { c -> Requests.saysUnreachable(c.string("message")!!) },
             "parseEnv" to { c ->
                 // As the variables a request may name: the file's own, each by its key.

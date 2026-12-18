@@ -303,19 +303,17 @@ fun toCurl(request: SavedRequest): String = Requests.toCurl(analysed(request))
 @JsExport
 fun suggestName(request: SavedRequest): String = Requests.suggestName(analysed(request))
 
-/** What the inspector says when nothing listens at [where], a host and its port. */
+/**
+ * What the inspector says when the request to [url], as it was sent, failed as [kind] says: the name
+ * of a `Requests.Failure` in lower case, such as `refused` or `untrusted`.
+ */
 @JsExport
-fun connectionRefused(where: String): String = Requests.connectionRefused(where)
+fun requestFailure(
+    kind: String,
+    url: String,
+): String = Requests.failure(Requests.Failure.valueOf(kind.uppercase()), url)
 
-/** What the inspector says when nothing answers a connection to [where], a host and its port, in time. */
-@JsExport
-fun connectionTimedOut(where: String): String = Requests.connectionTimedOut(where)
-
-/** What the inspector says when [host] has no address. */
-@JsExport
-fun hostNotFound(host: String): String = Requests.hostNotFound(host)
-
-/** Whether [message] is one of the two that say the server cannot be reached. */
+/** Whether [message] is one of those that say the server cannot be reached, so the inspector can say where it might be. */
 @JsExport
 fun saysUnreachable(message: String): Boolean = Requests.saysUnreachable(message)
 

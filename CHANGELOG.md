@@ -116,6 +116,15 @@ All notable changes to Streamlord are recorded here. The format follows
   answers the connection. IntelliJ said it was refused and asked whether the server was running,
   and VS Code gave Node's error code, or on macOS said `::1` refused. VS Code names a refused
   connection as the URL writes it, `localhost:8080`, as IntelliJ does, not by the address it tried.
+- The Stream Inspector says what happened when a request fails, in the same words in both editors:
+  a host that does not exist, a connection reset as it opened, a server that closed the connection
+  before it answered or before the stream ended, a certificate that is not trusted, and an https
+  URL to a server without TLS. IntelliJ called the first two refused and showed a stream cut short
+  as a normal end, and VS Code showed Node's error codes and advice about Node's command line. VS
+  Code no longer ends a stream that is quiet for five minutes, nor gives up on a response whose
+  head takes that long: in both editors only the server or Stop ends a request once it is connected.
+  A header the HTTP client writes itself, such as `Host` or `Expect`, is refused in both with the
+  same message; VS Code dropped some of them without a word.
 
 ## [0.26.0] - 2026-12-15
 

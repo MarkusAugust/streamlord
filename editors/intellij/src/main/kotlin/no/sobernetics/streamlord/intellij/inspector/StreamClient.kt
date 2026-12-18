@@ -14,9 +14,12 @@ import no.sobernetics.streamlord.analysis.Requests
 import no.sobernetics.streamlord.analysis.SseMessage
 import no.sobernetics.streamlord.analysis.SseParser
 import no.sobernetics.streamlord.analysis.decodeDatastar
+import java.io.EOFException
+import java.io.IOException
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.net.ConnectException
+import java.net.SocketException
 import java.net.URI
 import java.net.UnknownHostException
 import java.net.http.HttpClient
@@ -24,8 +27,11 @@ import java.net.http.HttpConnectTimeoutException
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.nio.channels.UnresolvedAddressException
+import java.security.cert.CertificateException
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLHandshakeException
 
 /**
  * The network half of the Stream Inspector, free of any editor API so it can be tested against a
@@ -36,6 +42,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 class StreamClient(
     /** Where a request runs; cancelling it ends every request under way. */
     private val scope: CoroutineScope,
+    /** How long a connection may take to open, the TLS handshake included; once it is open, nothing but Stop ends a request. */
+    connectTimeout: Duration = CONNECT_TIMEOUT,
 ) {
     enum class Status { CONNECTING, OPEN, CLOSED }
 
@@ -89,7 +97,7 @@ class StreamClient(
         HttpClient
             .newBuilder()
             .followRedirects(HttpClient.Redirect.NORMAL)
-            .connectTimeout(Duration.ofSeconds(10))
+            .connectTimeout(connectTimeout)
             .build()
 
     /** Open the stream and pump events to the handlers until it closes, errors or is aborted. [signals] is JSON as the user wrote it. */
@@ -129,6 +137,7 @@ class StreamClient(
                 return
             }
         handlers.onStatus(Status.CONNECTING)
+        var answered = false
         try {
             val response =
                 blocking {
@@ -142,11 +151,18 @@ class StreamClient(
                          * VS Code inspector, so it is tried here before the refusal is reported.
                          */
                         val v6 = ipv6Loopback(sent.url) ?: throw e
-                        client
-                            .send(build(v6, sent), HttpResponse.BodyHandlers.ofInputStream())
-                            .also { holder.stream = it.body() }
+                        try {
+                            client
+                                .send(build(v6, sent), HttpResponse.BodyHandlers.ofInputStream())
+                                .also { holder.stream = it.body() }
+                        } catch (v6Failed: IOException) {
+                            // A machine without IPv6 fails ::1 in words of its own; the refusal on 127.0.0.1 is the news then.
+                            if (failure(v6Failed, false) != null) throw v6Failed
+                            throw e.apply { addSuppressed(v6Failed) }
+                        }
                     }
                 }
+            answered = true
             response.body().use { body ->
                 // A close that came while the request was in flight is honoured here, and the response is never reported open.
                 if (aborted.get()) {
@@ -182,7 +198,8 @@ class StreamClient(
         } catch (e: Exception) {
             holder.close()
             // A request that was closed, or whose scope ended, has not failed, however the read under way put it.
-            if (!aborted.get() && e !is CancellationException && currentCoroutineContext().isActive) handlers.onError(describe(e, url))
+            val failed = !aborted.get() && e !is CancellationException && currentCoroutineContext().isActive
+            if (failed) handlers.onError(describe(e, sent.url, answered))
             handlers.onStatus(Status.CLOSED)
             currentCoroutineContext().ensureActive()
         }
@@ -243,44 +260,64 @@ class StreamClient(
         /** [url] with its host `localhost` written as `[::1]`, or null when the host is something else. */
         fun ipv6Loopback(url: String): String? = LOCALHOST.find(url)?.let { url.replaceRange(it.range, "${it.groupValues[1]}[::1]") }
 
-        /** `fetch failed` says nothing; the cause underneath usually says everything. */
+        /** As long as the VS Code inspector waits for a connection. */
+        val CONNECT_TIMEOUT: Duration = Duration.ofSeconds(10)
+
+        /** What the inspector says about [e], which ended the request to [url] before its response came, or while it was read when [answered]. */
         fun describe(
             e: Throwable,
             url: String,
-        ): String {
-            val host =
-                runCatching {
-                    URI(url).let {
-                        "${it.host}:${if (it.port > 0) {
-                            it.port
-                        } else if (it.scheme == "https") {
-                            443
-                        } else {
-                            80
-                        }}"
-                    }
-                }.getOrDefault("?")
-            var cause: Throwable? = e
-            while (cause != null) {
-                when (cause) {
-                    // Before the ConnectException it holds as its cause.
-                    is HttpConnectTimeoutException -> {
-                        return Requests.connectionTimedOut(host)
-                    }
+            answered: Boolean = false,
+        ): String = failure(e, answered)?.let { Requests.failure(it, url) } ?: e.message ?: e.javaClass.simpleName
 
-                    is ConnectException -> {
-                        return Requests.connectionRefused(host)
-                    }
-
-                    is UnknownHostException, is UnresolvedAddressException -> {
-                        return Requests.hostNotFound(runCatching { URI(url).host }.getOrNull() ?: url)
-                    }
-
-                    else -> {}
+        /** The failure the analysis has words for, read from what Java's client throws, or null for any other. */
+        private fun failure(
+            e: Throwable,
+            answered: Boolean,
+        ): Requests.Failure? {
+            val chain = generateSequence(e) { it.cause }.toList()
+            // The system's own error, which Java names only in words; a refusal comes as a ConnectException alone.
+            val system = chain.firstOrNull { it is SocketException && it !is ConnectException }
+            return when {
+                answered -> {
+                    if (e is IOException) Requests.Failure.CUT else null
                 }
-                cause = cause.cause
+
+                // Before the ConnectException it holds as its cause.
+                chain.any { it is HttpConnectTimeoutException } -> {
+                    Requests.Failure.TIMEOUT
+                }
+
+                // Java's client wraps a host without an address in a ConnectException too.
+                chain.any { it is UnknownHostException || it is UnresolvedAddressException } -> {
+                    Requests.Failure.UNRESOLVED
+                }
+
+                chain.any { it is SSLHandshakeException } && chain.any { it is CertificateException } -> {
+                    Requests.Failure.UNTRUSTED
+                }
+
+                // The JDK has no type of its own for a record that is not TLS, only these words.
+                chain.any { it is SSLException && it.message == "Unrecognized SSL message, plaintext connection?" } -> {
+                    Requests.Failure.PLAINTEXT
+                }
+
+                chain.any { it is ConnectException } -> {
+                    when {
+                        system == null -> Requests.Failure.REFUSED
+                        system.message?.startsWith("Connection reset") == true -> Requests.Failure.RESET
+                        else -> null
+                    }
+                }
+
+                chain.any { it is EOFException } || system != null -> {
+                    Requests.Failure.UNANSWERED
+                }
+
+                else -> {
+                    null
+                }
             }
-            return e.message ?: e.javaClass.simpleName
         }
 
         fun reason(status: Int): String =

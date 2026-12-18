@@ -462,14 +462,71 @@ public object Requests {
     private const val TIMED_OUT = "Connection timed out at "
     private const val NOT_FOUND = "Host not found: "
 
-    /** What the inspector says when nothing listens at [where], a host and its port. */
-    public fun connectionRefused(where: String): String = "$REFUSED$where. Is the server running?"
+    /**
+     * How a request failed before or while its response came. Each editor reads it once from what its
+     * HTTP client throws, and [failure] says it in the same words in both.
+     */
+    @InternalStreamlordApi
+    public enum class Failure {
+        /** Nothing listens at the host and port. */
+        REFUSED,
 
-    /** What the inspector says when nothing answers a connection to [where], a host and its port, in time. */
-    public fun connectionTimedOut(where: String): String = "$TIMED_OUT$where."
+        /** Nothing answered the connection in time. */
+        TIMEOUT,
 
-    /** What the inspector says when [host] has no address. */
-    public fun hostNotFound(host: String): String = "$NOT_FOUND$host."
+        /** The host has no address. */
+        UNRESOLVED,
+
+        /** The connection was reset as it opened: something listens there and did not take it, as a listener with a full queue does. */
+        RESET,
+
+        /** The server took the connection and closed it before it answered. */
+        UNANSWERED,
+
+        /** The connection broke before the response ended: inside a chunk or a length, or with a reset. */
+        CUT,
+
+        /** The server's certificate is not trusted. */
+        UNTRUSTED,
+
+        /** The URL says https and the server answered without TLS. */
+        PLAINTEXT,
+    }
+
+    /** What the inspector says when the request to [url], as it was sent, failed as [kind] says. */
+    public fun failure(
+        kind: Failure,
+        url: String,
+    ): String {
+        val (host, port) = hostAndPort(url)
+        val where = "$host:$port"
+        return when (kind) {
+            Failure.REFUSED -> "$REFUSED$where. Is the server running?"
+            Failure.TIMEOUT -> "$TIMED_OUT$where."
+            Failure.UNRESOLVED -> "$NOT_FOUND$host."
+            Failure.RESET -> "Connection reset at $where as it opened. Something listens there but did not take the connection."
+            Failure.UNANSWERED -> "The server at $where closed the connection without answering."
+            Failure.CUT -> "The server at $where closed the connection before the response ended."
+            Failure.UNTRUSTED -> "The certificate of $where is not trusted."
+            Failure.PLAINTEXT -> "The server at $where answered without TLS. Is the URL meant to start with http://?"
+        }
+    }
+
+    /** The host of [url] as written, brackets and all, and its port, or the scheme's when it names none. */
+    private fun hostAndPort(url: String): Pair<String, String> {
+        val scheme = ABSOLUTE.find(url)?.groupValues?.get(1) ?: ""
+        val start = if (scheme.isEmpty()) 0 else scheme.length + 3
+        val end = url.indexOfAny(charArrayOf('/', '?', '#'), start).let { if (it < 0) url.length else it }
+        val (host, port) = splitHostPort(url.substring(start, end).substringAfterLast('@'))
+        return host to port.removePrefix(":").ifEmpty { if (scheme.equals("https", ignoreCase = true)) "443" else "80" }
+    }
+
+    /** [hostPort] split before the `:` of its port, which the second part keeps; an IPv6 host keeps its brackets. */
+    private fun splitHostPort(hostPort: String): Pair<String, String> {
+        val hostEnd =
+            if (hostPort.startsWith('[')) hostPort.indexOf(']') + 1 else hostPort.indexOf(':').let { if (it < 0) hostPort.length else it }
+        return hostPort.substring(0, hostEnd) to hostPort.substring(hostEnd)
+    }
 
     /** Whether [message] is one of those that say the server cannot be reached, so the inspector can say where it might be. */
     public fun saysUnreachable(message: String): Boolean =
@@ -1128,6 +1185,9 @@ public object Requests {
         // Judged as written, so the message shows the user's URL and not the one with the signals added.
         sendableUrl(url).error?.let { return StreamRequest.Refused(it) }
         signalsProblem(signals)?.let { return StreamRequest.Refused(it) }
+        headers.keys.firstOrNull { it.trim().lowercase() in CLIENT_HEADERS }?.let {
+            return StreamRequest.Refused("The header ${it.trim()} is the HTTP client's own and cannot be set here.")
+        }
         val json = compactSignals(signals)
         val sendable = sendableUrl(requestUrl(url, method, json))
         val target = sendable.url ?: return StreamRequest.Refused(sendable.error!!)
@@ -1138,6 +1198,9 @@ public object Requests {
             if (ClientRequest.bodyless(method)) null else json,
         )
     }
+
+    /** The headers Java's HTTP client refuses to take from a caller, since it writes them itself; both editors refuse them alike. */
+    private val CLIENT_HEADERS = setOf("connection", "content-length", "expect", "host", "upgrade")
 
     /** The URL the Datastar client would open: GET and DELETE carry the signals in the query string. */
     internal fun requestUrl(
@@ -1245,14 +1308,11 @@ public object Requests {
      */
     private fun authorityError(authority: String): String? {
         val hostPort = authority.substringAfterLast('@')
-        val bracketed = hostPort.startsWith('[')
-        val hostEnd = if (bracketed) hostPort.indexOf(']') + 1 else hostPort.indexOf(':').let { if (it < 0) hostPort.length else it }
-        val host = hostPort.substring(0, hostEnd)
-        val port = hostPort.substring(hostEnd)
+        val (host, port) = splitHostPort(hostPort)
         if (port.isNotEmpty() && PORT.matchEntire(port) == null) {
             return "The port in $hostPort is not a number. Is a / missing between the port and the path?"
         }
-        if (bracketed || IPV4.matchEntire(host) != null) return null
+        if (host.startsWith('[') || IPV4.matchEntire(host) != null) return null
         val labels = host.removeSuffix(".").split('.')
         if (labels.all { LABEL.matchEntire(it) != null } && (labels.size == 1 || labels.last()[0].isLetter())) return null
         return "The host $host cannot be sent: " +
