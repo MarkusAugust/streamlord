@@ -90,7 +90,7 @@ signals](/signals/#names).
 ### Signals from properties
 
 **Form:** `dataBind(SearchSignals::query)`, `signal(SearchSignals::page)`, and a nested signal by
-a path, `signal(QuestSignals::address / Address::city)`. The helpers above and `dataBind`,
+a path, `signal(QuestSignals::address then Address::city)`. The helpers above and `dataBind`,
 `dataSignals`, `dataComputed` and `dataIndicator` take one.
 
 **Use it when** the server reads the signal into a class: the page and the handler then share one

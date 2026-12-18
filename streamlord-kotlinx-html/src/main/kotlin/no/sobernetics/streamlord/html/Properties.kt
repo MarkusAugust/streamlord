@@ -23,7 +23,7 @@ import kotlin.reflect.KProperty1
  */
 
 /**
- * The path to a nested signal, made with `/` from properties: `QuestSignals::form / Form::email` is
+ * The path to a nested signal, made with [then] from properties: `QuestSignals::form then Form::email` is
  * `form.email`. [V] is the type of the last property, so the functions that take a value or need a
  * number or a boolean check it as they do for one property.
  */
@@ -39,10 +39,10 @@ public class SignalPath<out V> internal constructor(
 }
 
 /** `outer.inner`: the signal [inner] inside the signal this property names. A nullable property may lead on. */
-public operator fun <T, V> KProperty1<*, T?>.div(inner: KProperty1<T, V>): SignalPath<V> = SignalPath("$name.${inner.name}")
+public infix fun <T, V> KProperty1<*, T?>.then(inner: KProperty1<T, V>): SignalPath<V> = SignalPath("$name.${inner.name}")
 
-/** The path one level deeper: `QuestSignals::form / Form::address / Address::city` is `form.address.city`. */
-public operator fun <T, V> SignalPath<T?>.div(inner: KProperty1<T, V>): SignalPath<V> = SignalPath("$name.${inner.name}")
+/** The path one level deeper: `QuestSignals::form then Form::address then Address::city` is `form.address.city`. */
+public infix fun <T, V> SignalPath<T?>.then(inner: KProperty1<T, V>): SignalPath<V> = SignalPath("$name.${inner.name}")
 
 // ---- Expressions ------------------------------------------------------------------------------
 

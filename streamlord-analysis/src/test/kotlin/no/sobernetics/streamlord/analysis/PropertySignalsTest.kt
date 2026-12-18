@@ -53,7 +53,7 @@ class PropertySignalsTest {
             div {
                 dataSignals(QuestForm::count, "0")
                 input { dataBind(QuestForm::title) }
-                input { dataBind(QuestForm::address / Address::city) }
+                input { dataBind(QuestForm::address then Address::city) }
                 button { dataIndicator(QuestForm::open) }
             }
         }
@@ -103,7 +103,7 @@ class PropertySignalsTest {
             listOf(
                 "QuestForm::count" to "count",
                 "QuestForm::title" to "title",
-                "QuestForm::address / Address::city" to "address.city",
+                "QuestForm::address then Address::city" to "address.city",
                 "QuestForm::open" to "open",
             ),
             declared.filter { it.first.contains("::") },
@@ -121,8 +121,8 @@ class PropertySignalsTest {
 
             fun FlowContent.f() {
                 span { dataText("${'$'}{signal(QuestForm::count)} * 2") }
-                span { dataText("${'$'}{signal(QuestForm::form / Form::email)}.length") }
-                button { dataOnClick("${'$'}{increment(QuestForm::count)}; ${'$'}{set(QuestForm::form / Form::email, "")}") }
+                span { dataText("${'$'}{signal(QuestForm::form then Form::email)}.length") }
+                button { dataOnClick("${'$'}{increment(QuestForm::count)}; ${'$'}{set(QuestForm::form then Form::email, "")}") }
             }
             """.trimIndent()
         assertEquals(emptyList(), Analyzer().analyzeKotlin(src).map { src.substring(it.start, it.end) to it.code })

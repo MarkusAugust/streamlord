@@ -176,7 +176,7 @@ Every helper that takes a signal's name also takes a property: `signal`, `set`, 
 
 ### A nested signal
 
-Join properties with `/` to reach a signal inside another:
+Join properties with `then` to reach a signal inside another:
 
 ```kotlin sample=declarations
 @Serializable
@@ -192,12 +192,12 @@ data class QuestSignals(
 ```
 
 ```kotlin sample=html
-input { dataBind(QuestSignals::address / Address::city) }
-span { dataText(signal(QuestSignals::address / Address::city)) }
+input { dataBind(QuestSignals::address then Address::city) }
+span { dataText(signal(QuestSignals::address then Address::city)) }
 ```
 
 That is `data-bind="address.city"` and `$address.city`. Each step has to be a property of the class
-the step before holds, so `QuestSignals::address / QuestSignals::title` does not compile. A
+the step before holds, so `QuestSignals::address then QuestSignals::title` does not compile. A
 nullable property may lead on, as `address: Address?` would.
 
 ### Values of the property's type

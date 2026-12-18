@@ -90,7 +90,7 @@ All notable changes to Streamlord are recorded here. The format follows
   Java, and `streamlord-check` started on its own.
 - The kotlinx.html DSL names a signal by the Kotlin property the server reads it into:
   `dataBind(SearchSignals::query)`, `signal(SearchSignals::page)`, and a nested signal by a path of
-  properties joined with `/`, `signal(QuestSignals::address / Address::city)`. Each writes what the
+  properties joined with `then`, `signal(QuestSignals::address then Address::city)`. Each writes what the
   same call with the name in a string writes. A misspelled property does not compile, and
   `set(QuestSignals::reward, "ten")` does not either: `set` takes a value of the property's type,
   `increment` and `decrement` a number, `toggle`, `not` and `dataIndicator` a boolean. `signal`,

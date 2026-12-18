@@ -55,10 +55,10 @@ class PropertySignalsTest {
 
     @Test
     fun `a path of properties names a nested signal, through a nullable one too`() {
-        assertEquals(signal("form.email"), signal(PageSignals::form / Form::email))
-        assertEquals(signal("draft.email"), signal(PageSignals::draft / Form::email))
-        assertEquals(signal("form.address.city"), signal(PageSignals::form / Form::address / Address::city))
-        assertEquals("form.address.city", (PageSignals::form / Form::address / Address::city).name)
+        assertEquals(signal("form.email"), signal(PageSignals::form then Form::email))
+        assertEquals(signal("draft.email"), signal(PageSignals::draft then Form::email))
+        assertEquals(signal("form.address.city"), signal(PageSignals::form then Form::address then Address::city))
+        assertEquals("form.address.city", (PageSignals::form then Form::address then Address::city).name)
     }
 
     @Test
@@ -69,10 +69,10 @@ class PropertySignalsTest {
         assertEquals(set("price", 2.5), set(PageSignals::price, 2.5))
         assertEquals(set("open", true), set(PageSignals::open, true))
         assertEquals(set("mood", Mood.ANGRY), set(PageSignals::mood, Mood.ANGRY))
-        assertEquals(set("form.email", "a@b.c"), set(PageSignals::form / Form::email, "a@b.c"))
-        assertEquals(set("form.age", 40), set(PageSignals::form / Form::age, 40))
-        assertEquals(set("form.agree", false), set(PageSignals::form / Form::agree, false))
-        assertEquals(set("form.address.city", "Bonereach"), set(PageSignals::form / Form::address / Address::city, "Bonereach"))
+        assertEquals(set("form.email", "a@b.c"), set(PageSignals::form then Form::email, "a@b.c"))
+        assertEquals(set("form.age", 40), set(PageSignals::form then Form::age, 40))
+        assertEquals(set("form.agree", false), set(PageSignals::form then Form::agree, false))
+        assertEquals(set("form.address.city", "Bonereach"), set(PageSignals::form then Form::address then Address::city, "Bonereach"))
     }
 
     @Test
@@ -83,16 +83,16 @@ class PropertySignalsTest {
     @Test
     fun `setExpr, increment, decrement, toggle and not take a property or a path`() {
         assertEquals(setExpr("count", "${'$'}count * 2"), setExpr(PageSignals::count, "${'$'}count * 2"))
-        assertEquals(setExpr("form.age", "0"), setExpr(PageSignals::form / Form::age, "0"))
+        assertEquals(setExpr("form.age", "0"), setExpr(PageSignals::form then Form::age, "0"))
         assertEquals(increment("count"), increment(PageSignals::count))
         assertEquals(increment("price"), increment(PageSignals::price))
-        assertEquals(increment("form.age"), increment(PageSignals::form / Form::age))
+        assertEquals(increment("form.age"), increment(PageSignals::form then Form::age))
         assertEquals(decrement("total"), decrement(PageSignals::total))
-        assertEquals(decrement("form.age"), decrement(PageSignals::form / Form::age))
+        assertEquals(decrement("form.age"), decrement(PageSignals::form then Form::age))
         assertEquals(toggle("open"), toggle(PageSignals::open))
-        assertEquals(toggle("form.agree"), toggle(PageSignals::form / Form::agree))
+        assertEquals(toggle("form.agree"), toggle(PageSignals::form then Form::agree))
         assertEquals(not("open"), not(PageSignals::open))
-        assertEquals(not("form.agree"), not(PageSignals::form / Form::agree))
+        assertEquals(not("form.agree"), not(PageSignals::form then Form::agree))
     }
 
     @Test
@@ -123,12 +123,12 @@ class PropertySignalsTest {
                 div {
                     dataSignals(PageSignals::heroName, "''")
                     dataSignals(PageSignals::count, "0", ifMissing = true)
-                    dataSignals(PageSignals::form / Form::email, "''")
+                    dataSignals(PageSignals::form then Form::email, "''")
                     dataComputed(PageSignals::total, "${'$'}count * 2")
-                    dataComputed(PageSignals::form / Form::age, "1")
+                    dataComputed(PageSignals::form then Form::age, "1")
                     input { dataBind(PageSignals::title) }
                     input { dataBind(PageSignals::heroName) }
-                    input { dataBind(PageSignals::form / Form::email) }
+                    input { dataBind(PageSignals::form then Form::email) }
                     input {
                         dataBind(PageSignals::open) {
                             prop = "checked"
@@ -136,7 +136,7 @@ class PropertySignalsTest {
                         }
                     }
                     button { dataIndicator(PageSignals::busy) }
-                    button { dataIndicator(PageSignals::form / Form::agree) }
+                    button { dataIndicator(PageSignals::form then Form::agree) }
                 }
             }
         assertEquals(byName, byProperty)

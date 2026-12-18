@@ -5,7 +5,7 @@ import no.sobernetics.streamlord.core.client.regex
 
 /*
  * A signal named by the Kotlin property the server reads it into: `dataBind(QuestForm::title)`, and a
- * path of them, `signal(QuestForm::address / Address::city)`. The DSL writes the property's name, so the
+ * path of them, `signal(QuestForm::address then Address::city)`. The DSL writes the property's name, so the
  * reference stands where a name in a string would, and is read as one: it declares, reads and is the
  * author's own as `dataBind("title")` is. A property is a name Kotlin checks, so it holds no code.
  */
@@ -13,8 +13,8 @@ import no.sobernetics.streamlord.core.client.regex
 /** One property reference, `Form::email` or `app.Form::email`, without backticks: a name a signal can have. */
 private const val REFERENCE = """[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*::[A-Za-z_][A-Za-z0-9_]*"""
 
-/** A path of property references joined by `/`, as the DSL's `div` joins them. */
-internal const val PROPERTY_PATH: String = """$REFERENCE(?:\s*/\s*$REFERENCE)*"""
+/** A path of property references joined by `then`, as the DSL joins them. */
+internal const val PROPERTY_PATH: String = """$REFERENCE(?:\s+then\s+$REFERENCE)*"""
 
 private val WHOLE_PATH = regex(PROPERTY_PATH)
 private val ONE_REFERENCE = regex(REFERENCE)
@@ -26,7 +26,7 @@ internal val PROPERTY_HELPERS: Set<String> =
 /** Whether [text] is all one path of property references. */
 internal fun isPropertyPath(text: String): Boolean = WHOLE_PATH.matchEntire(text.trim()) != null
 
-/** The signal a path names, `address.city` for `QuestForm::address / Address::city`. */
+/** The signal a path names, `address.city` for `QuestForm::address then Address::city`. */
 internal fun propertyPathName(text: String): String = ONE_REFERENCE.findAll(text).joinToString(".") { it.value.substringAfter("::") }
 
 /**
