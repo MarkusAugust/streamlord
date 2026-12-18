@@ -125,6 +125,17 @@ All notable changes to Streamlord are recorded here. The format follows
   head takes that long: in both editors only the server or Stop ends a request once it is connected.
   A header the HTTP client writes itself, such as `Host` or `Expect`, is refused in both with the
   same message; VS Code dropped some of them without a word.
+- The Stream Inspector sends and reads a request as a browser does, in both editors. IntelliJ no
+  longer sends a request to `[::1]` through the IDE's proxy, Authorization header and body
+  included: every address of the machine itself goes direct. A proxy that cannot be reached is
+  named as the proxy. A header value such as `Grüße` goes out in ISO-8859-1, where IntelliJ sent
+  `Gr??e`, and one a browser refuses is refused in the same words in both. A gzip, deflate or (in
+  VS Code) br body is shown decoded, and a compressed stream gives its events; IntelliJ, which has
+  no br decoder, says so. Redirects follow fetch's rules in both: up to 20 (IntelliJ stopped at 5),
+  https to http included, and a loop, a 21st redirect or a Location that is no http or https URL
+  fails with a message instead of showing the last 302. IntelliJ shows the server's own reason
+  phrase, sends a GET the server does not answer once instead of twice, and no longer offers
+  HTTP/2 on every http:// request or sends `Content-Length: 0` with a GET.
 
 ## [0.26.0] - 2026-12-15
 

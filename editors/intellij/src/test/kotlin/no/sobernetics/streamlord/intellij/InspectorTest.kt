@@ -697,11 +697,6 @@ class InspectorTest : BasePlatformTestCase() {
     }
 
     fun `test the client tries the IPv6 loopback when localhost refuses`() {
-        assertEquals("http://[::1]:8080/x", StreamClient.ipv6Loopback("http://localhost:8080/x"))
-        assertEquals("https://u:p@[::1]/x?localhost", StreamClient.ipv6Loopback("https://u:p@LOCALHOST/x?localhost"))
-        assertEquals(null, StreamClient.ipv6Loopback("http://localhost.example.com/x"))
-        assertEquals(null, StreamClient.ipv6Loopback("http://127.0.0.1:8080/x"))
-
         /*
          * Another program can bind the server's port on 127.0.0.1 by number while the test runs, as OrbStack
          * does for a container's port. The client then rightly takes that program's answer and has nothing to
@@ -816,37 +811,6 @@ class InspectorTest : BasePlatformTestCase() {
         }
     }
 
-    /** Servers on 127.0.0.1 that fail as a crashed, busy or misconfigured server does, closed with the test. */
-    private class FailingServers : AutoCloseable {
-        private val held = CopyOnWriteArrayList<java.io.Closeable>()
-        val loopback: java.net.InetAddress = java.net.InetAddress.getByName("127.0.0.1")
-
-        /** A port whose every connection [handle] serves on a thread of its own, the socket closed after. */
-        fun serve(handle: (java.net.Socket) -> Unit): Int {
-            val server = java.net.ServerSocket(0, 50, loopback).also { held += it }
-            Thread {
-                while (true) {
-                    val socket = runCatching { server.accept() }.getOrNull() ?: break
-                    held += socket
-                    Thread { runCatching { socket.use(handle) } }.apply {
-                        isDaemon = true
-                        start()
-                    }
-                }
-            }.apply {
-                isDaemon = true
-                start()
-            }
-            return server.localPort
-        }
-
-        fun hold(closeable: java.io.Closeable) {
-            held += closeable
-        }
-
-        override fun close() = held.forEach { runCatching { it.close() } }
-    }
-
     private fun readRequest(socket: java.net.Socket) {
         val input = socket.getInputStream().bufferedReader()
         var line = input.readLine()
@@ -945,9 +909,17 @@ class InspectorTest : BasePlatformTestCase() {
                     it.getInputStream().read(ByteArray(4096))
                     send(it, "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
                 }
+            // Another service on the port, which answers in a protocol of its own.
+            val notHttp =
+                servers.serve {
+                    readRequest(it)
+                    send(it, "SSH-2.0-OpenSSH_9.6\r\n")
+                }
             val expected =
                 linkedMapOf(
                     "http://no-such-host.invalid:8080/x" to "frames [], errors [Host not found: no-such-host.invalid.]",
+                    "http://127.0.0.1:$notHttp/x" to
+                        "frames [], errors [The server at 127.0.0.1:$notHttp answered with something that is not HTTP.]",
                     "http://127.0.0.1:$closes/x" to
                         "frames [], errors [The server at 127.0.0.1:$closes closed the connection without answering.]",
                     "http://127.0.0.1:$resets/x" to
@@ -1040,7 +1012,7 @@ class InspectorTest : BasePlatformTestCase() {
 
     /**
      * The test platform trusts every certificate, and the IDE asks the user about one it does not, so
-     * the failure here is the one the JDK's own trust store gives, as when the user declines.
+     * the client here trusts the JDK's own store, as when the user declines.
      */
     fun `test a certificate that is not trusted says so`() {
         val dir =
@@ -1089,21 +1061,10 @@ class InspectorTest : BasePlatformTestCase() {
                     javax.net.ssl.SSLContext
                         .getInstance("TLS")
                         .apply { init(null, null, null) }
-                val failure =
-                    assertFailsWith<java.io.IOException> {
-                        java.net.http.HttpClient
-                            .newBuilder()
-                            .sslContext(jdkTrust)
-                            .build()
-                            .send(
-                                java.net.http.HttpRequest
-                                    .newBuilder(java.net.URI(url))
-                                    .build(),
-                                java.net.http.HttpResponse.BodyHandlers
-                                    .discarding(),
-                            )
-                    }
-                assertEquals("The certificate of 127.0.0.1:${server.localPort} is not trusted.", StreamClient.describe(failure, url))
+                assertEquals(
+                    "frames [], errors [The certificate of 127.0.0.1:${server.localPort} is not trusted.]",
+                    outcome(url, StreamClient(background, tls = jdkTrust)),
+                )
             }
         } finally {
             dir.toFile().deleteRecursively()

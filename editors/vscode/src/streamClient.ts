@@ -1,7 +1,9 @@
 import { request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
+import { pipeline, type Readable } from "node:stream";
 import { TLSSocket } from "node:tls";
-import { requestFailure, responseReading, streamRequest, StreamReader, type DatastarFrame, type StreamEvent } from "./analysis.ts";
+import { constants, createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
+import { contentDecoding, redirectRequest, requestFailure, responseReading, streamRequest, StreamReader, type DatastarFrame, type StreamEvent } from "./analysis.ts";
 
 /**
  * The network half of the Stream Inspector, free of any editor API so it can be tested against a
@@ -41,6 +43,22 @@ interface Sent {
 /** How long a connection may take to open, the TLS handshake included, as long as IntelliJ's client allows. */
 const CONNECT_TIMEOUT_MS = 10_000;
 
+/** The content codings this inspector decodes: those node:zlib has and a browser decodes. */
+const DECODES = ["gzip", "deflate", "br"];
+
+/** A failure already said in the analysis's words. */
+class Said extends Error {}
+
+/** A request that failed on its way, with the URL of the hop it failed on, which a redirect may have changed. */
+class Failed extends Error {
+  constructor(
+    readonly error: unknown,
+    readonly url: string,
+  ) {
+    super(String((error as Error)?.message));
+  }
+}
+
 export function buildRequest(req: StreamRequest): { url: string; init: Sent } | { error: string } {
   const built = streamRequest(req.url, req.method, req.signals, req.headers ?? {});
   if (built.error || !built.url || !built.method) return { error: built.error ?? "" };
@@ -59,20 +77,27 @@ export async function openStream(req: StreamRequest, handlers: StreamHandlers, s
     return;
   }
   handlers.onStatus?.("connecting");
-  let answered = false;
+  let answered: string | undefined;
   try {
-    const response = await send(built.url, built.init, signal, connectTimeoutMs, 0);
-    answered = true;
+    const { response, url } = await send(built.url, built.init, signal, connectTimeoutMs, 0);
+    answered = url;
     const status = response.statusCode ?? 0;
-    const http = `${status} ${response.statusMessage ?? ""}`;
+    const http = `${status} ${response.statusMessage ?? ""}`.trim();
     // Every value, joined as fetch's Headers.get joins them, so a second type is seen.
     const ct = response.headersDistinct["content-type"]?.join(", ") ?? "";
     handlers.onStatus?.("open", { http, contentType: ct });
     const reading = responseReading(status, ct);
+    const unread = reading.unread;
+    const decoding = contentDecoding(response.headersDistinct["content-encoding"]?.join(", ") ?? null, DECODES);
+    if (!unread && decoding.error) {
+      response.destroy();
+      handlers.onError?.(decoding.error);
+      return;
+    }
+    const body = unread ? response : decoded(response, decoding.undo);
     if (!reading.stream) {
-      const unread = reading.unread;
       if (unread) response.destroy();
-      const text = unread ?? (await readLimited(response, reading.limit, reading.cut));
+      const text = unread ?? (await readLimited(body, response, reading.limit, reading.cut));
       const datastarHeaders: Record<string, string> = {};
       for (const [k, v] of Object.entries(response.headersDistinct)) if (k.startsWith("datastar-") && v) datastarHeaders[k] = v.join(", ");
       handlers.onNonSse?.({ http, contentType: ct, body: text, headers: datastarHeaders });
@@ -88,7 +113,7 @@ export async function openStream(req: StreamRequest, handlers: StreamHandlers, s
         else handlers.onQuiet?.(event.quiet ?? "");
       }
     };
-    for await (const value of response) show(stream.feed(decoder.decode(value as Buffer, { stream: true })));
+    for await (const value of body) show(stream.feed(decoder.decode(value as Buffer, { stream: true })));
     show(stream.feed(decoder.decode()));
     show(stream.finish());
     handlers.onStatus?.("closed");
@@ -97,18 +122,28 @@ export async function openStream(req: StreamRequest, handlers: StreamHandlers, s
       handlers.onStatus?.("closed");
       return;
     }
-    handlers.onError?.(describeError(e, built.url, answered));
+    if (e instanceof Said) return void handlers.onError?.(e.message);
+    if (e instanceof Failed) return void handlers.onError?.(describeError(e.error, e.url, false));
+    handlers.onError?.(describeError(e, answered ?? built.url, answered !== undefined));
   }
 }
 
-const REDIRECTS = new Set([301, 302, 303, 307, 308]);
-/** The headers fetch leaves out when a redirect goes to another origin. */
-const CROSS_ORIGIN = ["authorization", "cookie", "proxy-authorization", "host"];
-/** As many as fetch follows. */
-const MAX_REDIRECTS = 20;
+/**
+ * [response]'s body with its content codings undone, last first; an error on the way ends the last stream with it.
+ * An empty body, or one that ends inside a block, gives what it holds, as fetch reads it (undici flushes the same way).
+ */
+function decoded(response: IncomingMessage, undo: string[]): Readable {
+  const decoder = (coding: string) =>
+    coding === "gzip"
+      ? createGunzip({ finishFlush: constants.Z_SYNC_FLUSH })
+      : coding === "br"
+        ? createBrotliDecompress({ finishFlush: constants.BROTLI_OPERATION_FLUSH })
+        : createInflate({ finishFlush: constants.Z_SYNC_FLUSH });
+  return undo.reduce<Readable>((input, coding) => pipeline(input, decoder(coding), () => {}), response);
+}
 
-/** The response to [init] at [url], after the redirects fetch would follow. */
-function send(url: string, init: Sent, signal: AbortSignal, connectTimeoutMs: number, redirects: number): Promise<IncomingMessage> {
+/** The response to [init] at [url], and the URL it came from, after the redirects fetch would follow. */
+function send(url: string, init: Sent, signal: AbortSignal, connectTimeoutMs: number, followed: number): Promise<{ response: IncomingMessage; url: string }> {
   return new Promise((resolve, reject) => {
     const target = new URL(url);
     const secure = target.protocol === "https:";
@@ -127,36 +162,37 @@ function send(url: string, init: Sent, signal: AbortSignal, connectTimeoutMs: nu
       if (socket.connecting || (tls && !socket.authorized && !socket.authorizationError)) socket.once(tls ? "secureConnect" : "connect", open);
       else open();
     });
+    // VS Code's proxy agent (@vscode/proxy-agent) says which proxy it tried and how that went, and
+    // then fails the request in words of its own that name no cause.
+    let proxyFailed: string | undefined;
+    req.on("proxy", (e: { proxy?: string; error?: unknown }) => (proxyFailed = e.error ? e.proxy : undefined));
     req.on("error", (e) => {
       clearTimeout(timer);
-      reject(e);
+      // The proxy as the PAC result names it, such as "PROXY 127.0.0.1:3128".
+      const proxy = proxyFailed?.trim().split(/\s+/)[1];
+      reject(proxy ? new Said(requestFailure("proxy", `http://${proxy}`)) : new Failed(e, url));
     });
     req.once("response", (response) => {
       // A connection that fails after the head ends the body, which would otherwise wait for an end that never comes.
       req.on("error", (e) => response.destroy(e));
       const location = response.headers.location;
-      const status = response.statusCode ?? 0;
-      if (!REDIRECTS.has(status) || !location || redirects >= MAX_REDIRECTS) return resolve(response);
-      response.destroy();
-      let next: URL;
+      let next: string | null = null;
       try {
-        next = new URL(location, target);
-      } catch (e) {
-        return reject(e);
+        if (location !== undefined) next = new URL(location, target).href;
+      } catch {
+        // The analysis says why a Location the URL parser cannot read fails the request.
       }
-      // As fetch: a 303, and a 301 or 302 after a POST, goes on as a GET without the body, and
-      // credentials and the host stay with their origin.
-      const get = status === 303 ? init.method !== "HEAD" : status <= 302 && init.method === "POST";
-      const drop = [...(get ? ["content-type"] : []), ...(next.origin === target.origin ? [] : CROSS_ORIGIN)];
-      const headers = Object.fromEntries(Object.entries(init.headers).filter(([k]) => !drop.includes(k.toLowerCase())));
-      const sent = get ? { method: "GET", headers } : { ...init, headers };
-      send(next.href, sent, signal, connectTimeoutMs, redirects + 1).then(resolve, reject);
+      const r = redirectRequest(url, init.method, init.headers, init.body ?? null, response.statusCode ?? 0, location ?? null, next, followed);
+      if (!r) return resolve({ response, url });
+      response.destroy();
+      if (r.error || !r.url || !r.method) return reject(new Said(r.error ?? ""));
+      send(r.url, { method: r.method, headers: r.headers as Record<string, string>, body: r.body ?? undefined }, signal, connectTimeoutMs, followed + 1).then(resolve, reject);
     });
   });
 }
 
 /** The failures the analysis has words for, by the name the port takes. */
-type Failure = "refused" | "timeout" | "unresolved" | "reset" | "unanswered" | "cut" | "untrusted" | "plaintext";
+type Failure = "refused" | "timeout" | "unresolved" | "reset" | "unanswered" | "cut" | "untrusted" | "plaintext" | "not_http";
 
 /** Node's codes for a certificate it does not trust: an issuer it does not know, its own signature, a date, or a name it is not for. */
 const UNTRUSTED = new Set([
@@ -188,8 +224,9 @@ export function describeError(e: unknown, url: string, answered: boolean): strin
 }
 
 function failure(err: SystemError, answered: boolean): Failure | undefined {
-  // An error from the connection carries a code; one without is no network failure.
-  if (answered) return err.code ? "cut" : undefined;
+  // An error from the connection carries a code; one without is no network failure. A body that is
+  // no gzip, deflate or br is said in zlib's words; one that ends too soon was cut.
+  if (answered) return err.code && (!err.code.startsWith("Z_") || err.code === "Z_BUF_ERROR") && !err.code.startsWith("ERR__ERROR") ? "cut" : undefined;
   // A host with several addresses fails as an AggregateError, and the attempt that ended it is the
   // last: Node calls an address it gave up on after 250 ms timed out, and tries the next.
   const last = err.errors?.at(-1) ?? err;
@@ -207,14 +244,16 @@ function failure(err: SystemError, answered: boolean): Failure | undefined {
     case "ERR_SSL_WRONG_VERSION_NUMBER":
       return "plaintext";
   }
+  // Node's HTTP parser names each way an answer is not HTTP with a code of this family.
+  if (last.code?.startsWith("HPE_")) return "not_http";
   return UNTRUSTED.has(last.code ?? "") ? "untrusted" : undefined;
 }
 
-/** The body as text, read up to the limit, so a large response does not land in memory whole. */
-async function readLimited(response: IncomingMessage, limit: number, cutMark: string): Promise<string> {
+/** The [body] of [response] as text, read up to the limit, so a large response does not land in memory whole. */
+async function readLimited(body: Readable, response: IncomingMessage, limit: number, cutMark: string): Promise<string> {
   const chunks: Buffer[] = [];
   let size = 0;
-  for await (const chunk of response) {
+  for await (const chunk of body) {
     chunks.push(chunk as Buffer);
     size += (chunk as Buffer).length;
     if (size > limit) break;

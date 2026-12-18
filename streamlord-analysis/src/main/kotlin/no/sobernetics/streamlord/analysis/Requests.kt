@@ -491,6 +491,12 @@ public object Requests {
 
         /** The URL says https and the server answered without TLS. */
         PLAINTEXT,
+
+        /** The proxy the editor's settings name for the URL cannot be reached; the URL given is the proxy's. */
+        PROXY,
+
+        /** The server answered with something that does not read as an HTTP response. */
+        NOT_HTTP,
     }
 
     /** What the inspector says when the request to [url], as it was sent, failed as [kind] says. */
@@ -509,6 +515,8 @@ public object Requests {
             Failure.CUT -> "The server at $where closed the connection before the response ended."
             Failure.UNTRUSTED -> "The certificate of $where is not trusted."
             Failure.PLAINTEXT -> "The server at $where answered without TLS. Is the URL meant to start with http://?"
+            Failure.PROXY -> "The proxy at $where, which the editor's proxy settings name, cannot be reached."
+            Failure.NOT_HTTP -> "The server at $where answered with something that is not HTTP."
         }
     }
 
@@ -1188,6 +1196,7 @@ public object Requests {
         headers.keys.firstOrNull { it.trim().lowercase() in CLIENT_HEADERS }?.let {
             return StreamRequest.Refused("The header ${it.trim()} is the HTTP client's own and cannot be set here.")
         }
+        headers.firstNotNullOfOrNull { (name, value) -> headerError(name.trim(), value) }?.let { return StreamRequest.Refused(it) }
         val json = compactSignals(signals)
         val sendable = sendableUrl(requestUrl(url, method, json))
         val target = sendable.url ?: return StreamRequest.Refused(sendable.error!!)
@@ -1199,8 +1208,126 @@ public object Requests {
         )
     }
 
-    /** The headers Java's HTTP client refuses to take from a caller, since it writes them itself; both editors refuse them alike. */
-    private val CLIENT_HEADERS = setOf("connection", "content-length", "expect", "host", "upgrade")
+    /** The headers the HTTP client writes itself, which a browser refuses to take from a page too; both editors refuse them alike. */
+    private val CLIENT_HEADERS = setOf("connection", "content-length", "expect", "host", "transfer-encoding", "upgrade")
+
+    /** What a header name may hold besides letters and digits: RFC 9110's token, which fetch holds a name to. */
+    private const val TOKEN_MARKS = "!#$%&'*+-.^_`|~"
+
+    /**
+     * Why a header cannot be sent, in the cases where fetch refuses it: a [name] that is no token, and a
+     * [value] with a line break or a NUL, or with a character beyond ISO-8859-1, the one set a header's
+     * bytes are read in. Any other value goes out one byte a character, as the browser sends it.
+     */
+    private fun headerError(
+        name: String,
+        value: String,
+    ): String? {
+        if (name.isEmpty() || name.any { !(it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in TOKEN_MARKS) }) {
+            return "$name is not a header name: a name holds only letters, digits and $TOKEN_MARKS."
+        }
+        if (value.any { it == '\r' || it == '\n' || it == '\u0000' }) {
+            return "The header $name holds a line break or a NUL, which a header cannot carry."
+        }
+        val beyond = value.indexOfFirst { it.code > 0xff }
+        if (beyond < 0) return null
+        val cp = value.codePointFrom(beyond)
+        // A surrogate without its partner is named as the replacement character, as the URL check names it.
+        val char = if (cp in 0xd800..0xdfff) "\uFFFD" else codePointString(cp)
+        return "The header $name holds $char, which a header cannot carry: " +
+            "a header value is ISO-8859-1 (Latin-1) only, as the browser requires."
+    }
+
+    /** As many redirects as fetch follows; the next one fails the request. */
+    public const val MAX_REDIRECTS: Int = 20
+
+    private val REDIRECT_STATUSES = setOf(301, 302, 303, 307, 308)
+
+    /** The headers that describe a body, dropped with it when a redirect makes the request a GET: fetch's request-body-header names. */
+    private val BODY_HEADERS = setOf("content-encoding", "content-language", "content-location", "content-type")
+
+    /** The headers that stay with their origin when a redirect leaves it. */
+    private val CREDENTIAL_HEADERS = setOf("authorization", "cookie", "proxy-authorization")
+
+    /**
+     * What comes after a response of [status] to [sent], as fetch follows redirects: null when the response
+     * is the answer, the request to send next, or why the request fails. [location] is the response's
+     * Location as it came, [next] is it resolved against [sent]'s URL by the editor's own URL parser, null
+     * when that parser cannot read it, and [followed] is how many redirects came before this one.
+     */
+    public fun redirect(
+        sent: StreamRequest.Sent,
+        status: Int,
+        location: String?,
+        next: String?,
+        followed: Int,
+    ): StreamRequest? {
+        if (status !in REDIRECT_STATUSES || location == null) return null
+        val where = hostAndPort(sent.url).let { (host, port) -> "$host:$port" }
+        val scheme = next?.let(::scheme)
+        if (next == null || (scheme != "http" && scheme != "https") || authorityError(authority(next)) != null) {
+            return StreamRequest.Refused("The server at $where redirects to $location, which is not a valid http:// or https:// URL.")
+        }
+        if (followed >= MAX_REDIRECTS) {
+            return StreamRequest.Refused(
+                "The request was redirected $MAX_REDIRECTS times, and the server at $where redirects it again. A browser follows no more.",
+            )
+        }
+        val get = ((status == 301 || status == 302) && sent.method == "POST") || (status == 303 && sent.method !in setOf("GET", "HEAD"))
+        val leaves = origin(next) != origin(sent.url)
+        val headers =
+            sent.headers.filterKeys {
+                val name = it.lowercase()
+                !(get && name in BODY_HEADERS) && !(leaves && name in CREDENTIAL_HEADERS)
+            }
+        return if (get) StreamRequest.Sent(next, "GET", headers, null) else StreamRequest.Sent(next, sent.method, headers, sent.body)
+    }
+
+    /** The authority of an absolute [url]: what stands between `://` and the path, the query or the fragment. */
+    private fun authority(url: String): String {
+        val start = url.indexOf("://") + 3
+        val end = url.indexOfAny(charArrayOf('/', '?', '#'), start).let { if (it < 0) url.length else it }
+        return url.substring(start, end)
+    }
+
+    /** The scheme of [url] in lower case, or null when it names none. */
+    private fun scheme(url: String): String? = ABSOLUTE.find(url)?.let { it.groupValues[1].lowercase() }
+
+    /** The origin of an absolute [url] as fetch compares two: the scheme, the host and the port, the default one named. */
+    private fun origin(url: String): String {
+        val (host, port) = hostAndPort(url)
+        return "${scheme(url)}://${host.lowercase()}:$port"
+    }
+
+    /** How to read a body: the content codings to undo, each by its one name and in the order to undo them, or why it cannot be read. */
+    @InternalStreamlordApi
+    public data class ContentDecoding(
+        val undo: List<String>,
+        val error: String?,
+    )
+
+    /**
+     * How to read a body whose Content-Encoding says [contentEncoding], every value joined with commas, by
+     * an editor that decodes [decodes]. The codings are undone last first, `identity` is none and
+     * `x-gzip` is `gzip`, as RFC 9110 has it; a coding the editor cannot decode is said instead of being
+     * shown as bytes.
+     */
+    public fun contentDecoding(
+        contentEncoding: String?,
+        decodes: List<String>,
+    ): ContentDecoding {
+        val codings =
+            (contentEncoding ?: "")
+                .split(',')
+                .map { it.trim().lowercase() }
+                .filter { it.isNotEmpty() && it != "identity" }
+                .map { if (it == "x-gzip") "gzip" else it }
+        val unread =
+            codings.firstOrNull { it !in decodes }
+                ?: return ContentDecoding(codings.reversed(), null)
+        val known = if (decodes.size < 2) decodes.joinToString("") else decodes.dropLast(1).joinToString(", ") + " and " + decodes.last()
+        return ContentDecoding(emptyList(), "The response is encoded as $unread, which this inspector cannot decode. It decodes $known.")
+    }
 
     /** The URL the Datastar client would open: GET and DELETE carry the signals in the query string. */
     internal fun requestUrl(
@@ -1311,6 +1438,11 @@ public object Requests {
         val (host, port) = splitHostPort(hostPort)
         if (port.isNotEmpty() && PORT.matchEntire(port) == null) {
             return "The port in $hostPort is not a number. Is a / missing between the port and the path?"
+        }
+        // Past five digits the number is out of range, and an Int may not hold it.
+        val number = port.drop(1).trimStart('0')
+        if (number.length > 5 || (number.isNotEmpty() && number.toInt() > 65535)) {
+            return "The port in $hostPort is out of range: a port is 65535 at most."
         }
         if (host.startsWith('[') || IPV4.matchEntire(host) != null) return null
         val labels = host.removeSuffix(".").split('.')

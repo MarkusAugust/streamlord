@@ -2,11 +2,13 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import http, { Agent, createServer, type ClientRequest, type IncomingMessage, type RequestOptions, type Server } from "node:http";
+import { syncBuiltinESMExports } from "node:module";
 import { createServer as createHttpsServer } from "node:https";
 import { createServer as createNetServer, type AddressInfo, type Server as NetServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { brotliCompressSync, deflateSync, gzipSync } from "node:zlib";
 import { parseHeaderLines, responseReading, toCurl, type SavedRequest } from "../src/analysis.ts";
 import { openStream } from "../src/streamClient.ts";
 
@@ -130,7 +132,7 @@ describe("stream client", () => {
   it("says a redirect to a URL that is not valid failed, instead of waiting", async () => {
     let error = "";
     await openStream({ url: `${base}/moved-nowhere`, method: "GET" }, { onError: (m) => (error = m) }, new AbortController().signal);
-    assert.match(error, /Invalid URL/);
+    assert.equal(error, `The server at ${base.slice("http://".length)} redirects to http://a:99999/, which is not a valid http:// or https:// URL.`);
   });
 
   it("reads a 200 without a Content-Type as a stream, as the client does", async () => {
@@ -373,8 +375,10 @@ describe("a request that fails", () => {
       await failing((s) => afterRequest(s, () => (s.write(`HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n${ONE_EVENT}`), setTimeout(() => s.end(), 300)))),
       // A server without TLS answers what it cannot read at once, as Tomcat and Netty do.
       await failing((s) => s.once("data", () => s.end("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"))),
+      // Another service on the port, which answers in a protocol of its own.
+      await failing((s) => afterRequest(s, () => s.end("SSH-2.0-OpenSSH_9.6\r\n"))),
     ];
-    const [closes, resets, endsMidStream, resetsMidStream, endsByClose, plain] = servers.map((s) => s.port);
+    const [closes, resets, endsMidStream, resetsMidStream, endsByClose, plain, notHttp] = servers.map((s) => s.port);
     try {
       const expected: Record<string, string> = {
         "http://no-such-host.invalid:8080/x": 'frames [], errors ["Host not found: no-such-host.invalid."]',
@@ -384,6 +388,7 @@ describe("a request that fails", () => {
         [`http://127.0.0.1:${resetsMidStream}/x`]: `frames ["{\\"n\\":1}"], errors ["The server at 127.0.0.1:${resetsMidStream} closed the connection before the response ended."]`,
         [`http://127.0.0.1:${endsByClose}/x`]: 'frames ["{\\"n\\":1}"], errors []',
         [`https://127.0.0.1:${plain}/x`]: `frames [], errors ["The server at 127.0.0.1:${plain} answered without TLS. Is the URL meant to start with http://?"]`,
+        [`http://127.0.0.1:${notHttp}/x`]: `frames [], errors ["The server at 127.0.0.1:${notHttp} answered with something that is not HTTP."]`,
       };
       const got: Record<string, string> = {};
       for (const url of Object.keys(expected)) got[url] = await outcome(url);
@@ -486,6 +491,215 @@ sys.stdin.read()
     } finally {
       slowHead.server.close();
       quiet.server.close();
+    }
+  });
+});
+
+/** A request as a server heard it: its head as the bytes came, one character a byte, and its body. */
+interface Heard {
+  line: string;
+  head: string;
+  body: string;
+  header: (name: string) => string[];
+}
+
+/** A port on [host] that hears one request a connection, keeps it in [heard], and answers it with the bytes [answer] makes. */
+async function answering(answer: (heard: Heard) => Buffer, heard: Heard[] = [], host = "127.0.0.1"): Promise<{ port: number; server: NetServer }> {
+  const server = createNetServer((socket) => {
+    let data = Buffer.alloc(0);
+    socket.on("data", (d: Buffer) => {
+      data = Buffer.concat([data, d]);
+      const end = data.indexOf("\r\n\r\n");
+      if (end < 0) return;
+      const head = data.subarray(0, end + 4).toString("latin1");
+      const lines = head.split("\r\n");
+      const header = (name: string) => lines.slice(1).filter((l) => l.split(":")[0]!.trim().toLowerCase() === name.toLowerCase()).map((l) => l.slice(l.indexOf(":") + 1).trim());
+      const length = Number(header("content-length")[0] ?? 0);
+      if (data.length < end + 4 + length) return;
+      socket.removeAllListeners("data");
+      const request = { line: lines[0]!, head, body: data.subarray(end + 4, end + 4 + length).toString("utf8"), header };
+      heard.push(request);
+      socket.end(answer(request));
+    });
+    socket.on("error", () => {});
+  });
+  await new Promise<void>((resolve) => server.listen(0, host, resolve));
+  return { port: (server.address() as AddressInfo).port, server };
+}
+
+/** The path a request asked for, without the query that a GET's signals go in. */
+const path = (h: Heard) => h.line.split(" ")[1]!.split("?")[0]!;
+
+/** An answer with a length, after which the server closes the connection, and says so. */
+const response = (status: string, headers: string[] = [], body: Buffer = Buffer.alloc(0)) =>
+  Buffer.concat([Buffer.from(`HTTP/1.1 ${status}\r\n${[...headers, `Content-Length: ${body.length}`, "Connection: close"].map((h) => `${h}\r\n`).join("")}\r\n`, "latin1"), body]);
+
+/** What the inspector shows for a request: the status line, a body that is no stream, the frames and the errors. */
+async function seen(url: string, over: { method?: string; signals?: string; headers?: Record<string, string> } = {}) {
+  let http: string | undefined;
+  let body: string | undefined;
+  const frames: string[] = [];
+  const errors: string[] = [];
+  await openStream(
+    { url, method: over.method ?? "GET", signals: over.signals ?? "{}", headers: over.headers ?? {} },
+    { onStatus: (s, d) => s === "open" && (http = d?.http), onNonSse: (r) => (body = r.body), onFrame: (f) => frames.push(f.args.signals ?? f.event), onError: (m) => errors.push(m) },
+    new AbortController().signal,
+  );
+  return { http, body, frames, errors };
+}
+
+const JSON_BODY = `{"compressed":true,"text":"${"hello ".repeat(50)}"}`;
+
+describe("as a browser sends and reads", () => {
+  // A header value goes out in the bytes a browser sends, ISO-8859-1, and one a browser refuses is
+  // refused before anything is sent, in the words both editors share.
+  it("sends a header as the browser sends it, or refuses it as the browser refuses it", async () => {
+    const heard: Heard[] = [];
+    const s = await answering(() => response("204 No Content"), heard);
+    try {
+      const url = `http://127.0.0.1:${s.port}/x`;
+      assert.deepEqual((await seen(url, { headers: { "X-Name": "Grüße" } })).errors, []);
+      assert.deepEqual(heard[0]?.header("x-name"), ["Grüße"]);
+      assert.deepEqual((await seen(url, { headers: { "X-Name": "snow ☃" } })).errors, [
+        "The header X-Name holds ☃, which a header cannot carry: a header value is ISO-8859-1 (Latin-1) only, as the browser requires.",
+      ]);
+      assert.deepEqual((await seen(url, { headers: { "X Bad": "v" } })).errors, ["X Bad is not a header name: a name holds only letters, digits and !#$%&'*+-.^_`|~."]);
+      assert.equal(heard.length, 1);
+    } finally {
+      s.server.close();
+    }
+  });
+
+  it("sends a request the server does not answer once", async () => {
+    let heads = 0;
+    const s = await failing((socket) => afterRequest(socket, () => (heads++, socket.end())));
+    try {
+      assert.deepEqual((await seen(`http://127.0.0.1:${s.port}/x`)).errors, [`The server at 127.0.0.1:${s.port} closed the connection without answering.`]);
+      assert.equal(heads, 1);
+    } finally {
+      s.server.close();
+    }
+  });
+
+  it("shows the server's own reason phrase, or none when it sends none", async () => {
+    const s = await answering((h) => response(decodeURIComponent(path(h).slice("/s/".length)), ["Content-Type: application/json"], Buffer.from("{}")));
+    try {
+      const got: (string | undefined)[] = [];
+      for (const status of ["418 I'm a Teapot", "299 Fine Thanks", "202 ", "200 OK"]) got.push((await seen(`http://127.0.0.1:${s.port}/s/${encodeURIComponent(status)}`)).http);
+      assert.deepEqual(got, ["418 I'm a Teapot", "299 Fine Thanks", "202", "200 OK"]);
+    } finally {
+      s.server.close();
+    }
+  });
+
+  // A body the server compressed is shown as the browser shows it, decoded, and a compressed stream
+  // gives its events. An encoding the inspector cannot decode is said, not shown as bytes.
+  it("shows a compressed body decoded, and a compressed stream's events", async () => {
+    const events = [ONE_EVENT, ONE_EVENT.replace("1", "2"), ONE_EVENT.replace("1", "3")];
+    const json = ["Content-Type: application/json"];
+    const s = await answering((h) => {
+      const at = path(h);
+      if (at === "/gzip") return response("200 OK", [...json, "Content-Encoding: gzip"], gzipSync(JSON_BODY));
+      if (at === "/x-gzip") return response("200 OK", [...json, "Content-Encoding: x-gzip"], gzipSync(JSON_BODY));
+      if (at === "/deflate") return response("200 OK", [...json, "Content-Encoding: deflate"], deflateSync(JSON_BODY));
+      if (at === "/br") return response("200 OK", [...json, "Content-Encoding: br"], brotliCompressSync(JSON_BODY));
+      if (at === "/both") return response("200 OK", [...json, "Content-Encoding: deflate, gzip"], gzipSync(deflateSync(JSON_BODY)));
+      if (at === "/empty") return response("200 OK", [...json, "Content-Encoding: gzip"]);
+      if (at === "/sse") return response("200 OK", ["Content-Type: text/event-stream", "Content-Encoding: gzip"], gzipSync(events.join("")));
+      return response("200 OK", [...json, "Content-Encoding: compress"], Buffer.from([1, 2, 3]));
+    });
+    try {
+      const base = `http://127.0.0.1:${s.port}`;
+      for (const coding of ["gzip", "x-gzip", "deflate", "br", "both"]) assert.deepEqual(await seen(`${base}/${coding}`), { http: "200 OK", body: JSON_BODY, frames: [], errors: [] }, coding);
+      // An empty body has no coding to undo, whatever its Content-Encoding says.
+      assert.deepEqual(await seen(`${base}/empty`), { http: "200 OK", body: "", frames: [], errors: [] });
+      assert.deepEqual(await seen(`${base}/sse`), { http: "200 OK", body: undefined, frames: ['{"n":1}', '{"n":2}', '{"n":3}'], errors: [] });
+      assert.deepEqual((await seen(`${base}/compress`)).errors, ["The response is encoded as compress, which this inspector cannot decode. It decodes gzip, deflate and br."]);
+    } finally {
+      s.server.close();
+    }
+  });
+
+  // Redirects are followed as fetch follows them: up to 20, then the request fails, as it fails for a
+  // Location that is no http or https URL; a 303, and a 301 or 302 after a POST, go on as a GET
+  // without the body and the headers that describe it.
+  it("follows redirects as fetch follows them, and fails where fetch fails", async () => {
+    const heard: Heard[] = [];
+    const redirect = (status: number, location: string) => response(`${status} Moved`, [`Location: ${location}`]);
+    const s = await answering((h) => {
+      const target = path(h);
+      if (target.startsWith("/chain/")) {
+        const n = Number(target.slice("/chain/".length));
+        return n === 0 ? response("200 OK", ["Content-Type: application/json"], Buffer.from('{"end":true}')) : redirect(302, `/chain/${n - 1}`);
+      }
+      if (target === "/loop") return redirect(302, "/loop");
+      if (target.startsWith("/echo/") || h.line.includes("?z=2")) return response("200 OK", ["Content-Type: application/json"], Buffer.from(h.line.split(" ")[1]!));
+      if (target.startsWith("/back/")) return redirect(302, decodeURIComponent(target.slice("/back/".length).split("/")[0]!));
+      if (target.startsWith("/to/")) {
+        const [status, location] = target.slice("/to/".length).split(/\/(.*)/s);
+        return redirect(Number(status), decodeURIComponent(location!));
+      }
+      return response("200 OK", ["Content-Type: application/json"], Buffer.from("{}"));
+    }, heard);
+    try {
+      const base = `http://127.0.0.1:${s.port}`;
+      const where = `127.0.0.1:${s.port}`;
+      const tooMany = `The request was redirected 20 times, and the server at ${where} redirects it again. A browser follows no more.`;
+      assert.deepEqual(await seen(`${base}/chain/20`), { http: "200 OK", body: '{"end":true}', frames: [], errors: [] });
+      assert.deepEqual((await seen(`${base}/chain/21`)).errors, [tooMany]);
+      assert.deepEqual((await seen(`${base}/loop`)).errors, [tooMany]);
+      for (const location of ["http://[::1", "ftp://127.0.0.1/x", "http://127.0.0.1:99999/x"]) {
+        assert.deepEqual((await seen(`${base}/to/302/${encodeURIComponent(location)}`)).errors, [`The server at ${where} redirects to ${location}, which is not a valid http:// or https:// URL.`], location);
+      }
+      // A relative Location is read as a browser reads it.
+      const relative: (string | undefined)[] = [];
+      for (const location of ["%3Fz%3D2", "..%2F..%2F..%2F..%2F..%2F..%2Fecho%2Fx", ".%2Fy%2F..%2Fz%3Fz%3D2"]) relative.push((await seen(`${base}/back/${location}/a/b`)).body);
+      assert.deepEqual(relative, ["/back/%3Fz%3D2/a/b?z=2", "/echo/x", "/back/.%2Fy%2F..%2Fz%3Fz%3D2/a/z?z=2"]);
+      const hops = async (method: string, status: number) => {
+        heard.length = 0;
+        await seen(`${base}/to/${status}/%2Fend`, { method, signals: '{"a":1}', headers: { "Content-Type": "application/json" } });
+        return heard.map((h) => `${h.line.split(" HTTP/")[0]} ${JSON.stringify(h.header("content-type"))} ${h.body}`);
+      };
+      const got: string[][] = [];
+      for (const [method, status] of [["POST", 302], ["POST", 301], ["PUT", 303], ["PUT", 302], ["POST", 307]] as const) got.push(await hops(method, status));
+      assert.deepEqual(got, [
+        ['POST /to/302/%2Fend ["application/json"] {"a":1}', "GET /end [] "],
+        ['POST /to/301/%2Fend ["application/json"] {"a":1}', "GET /end [] "],
+        ['PUT /to/303/%2Fend ["application/json"] {"a":1}', "GET /end [] "],
+        ['PUT /to/302/%2Fend ["application/json"] {"a":1}', 'PUT /end ["application/json"] {"a":1}'],
+        ['POST /to/307/%2Fend ["application/json"] {"a":1}', 'POST /end ["application/json"] {"a":1}'],
+      ]);
+    } finally {
+      s.server.close();
+    }
+  });
+
+  // VS Code sends the request through its proxy agent, which tells the request which proxy it tried
+  // and how that failed before it gives up in words of its own (@vscode/proxy-agent's PacProxyAgent).
+  // The agent here does the same, as VS Code's patch of node:http puts it in place of the client's.
+  it("names a proxy that cannot be reached, not the server the request was for", async () => {
+    const dead = await failing(() => {});
+    const port = dead.port;
+    await new Promise<void>((resolve) => dead.server.close(() => resolve()));
+    const original = http.request;
+    http.request = ((url: URL, options: RequestOptions, callback?: (r: IncomingMessage) => void) => {
+      // addRequest is how node:http hands a request to its agent, and not in Node's types.
+      const agent = new Agent() as Agent & { addRequest: (req: ClientRequest) => void };
+      // As agent-base's createSocket fails a request: after the agent's own events, through onSocket.
+      agent.addRequest = (req: ClientRequest) =>
+        process.nextTick(() => {
+          const refused = Object.assign(new Error(`connect ECONNREFUSED 127.0.0.1:${port}`), { code: "ECONNREFUSED", syscall: "connect" });
+          req.emit("proxy", { proxy: `PROXY 127.0.0.1:${port}`, error: refused });
+          (req as ClientRequest & { onSocket: (socket: undefined, error: Error) => void }).onSocket(undefined, new Error(`Failed to establish a socket connection to proxies: PROXY 127.0.0.1:${port}`));
+        });
+      return original(url, { ...options, agent }, callback);
+    }) as typeof http.request;
+    syncBuiltinESMExports();
+    try {
+      assert.deepEqual((await seen("http://remote.invalid:8080/x")).errors, [`The proxy at 127.0.0.1:${port}, which the editor's proxy settings name, cannot be reached.`]);
+    } finally {
+      http.request = original;
+      syncBuiltinESMExports();
     }
   });
 });
