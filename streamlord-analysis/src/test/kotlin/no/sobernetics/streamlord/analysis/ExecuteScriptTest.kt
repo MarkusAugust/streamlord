@@ -126,6 +126,8 @@ class ExecuteScriptTest {
                 "val s = \"go('\" + q + \"')\"" to "q",
                 "val s = \"go('%s')\".format(q)" to "q",
                 "val s = \"go('\${hero.name}')\"" to "\${hero.name}",
+                "val s =\n        \"\"\"\n        go('\$q')\n        \"\"\".trimIndent()" to "\$q",
+                "val s = \"go('%s')\".format(q) // the query" to "q",
             )
         for ((set, value) in told) {
             val src = after(set, "s")

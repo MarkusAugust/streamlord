@@ -439,7 +439,7 @@ internal fun uncommented(
     return if (last == a.end) a else a.copy(end = last, text = src.substring(a.start, last))
 }
 
-private fun makeArg(
+internal fun makeArg(
     src: String,
     from: Int,
     to: Int,

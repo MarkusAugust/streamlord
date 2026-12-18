@@ -112,8 +112,8 @@ All notable changes to Streamlord are recorded here. The format follows
   `GET /orders/http://x`.
 - IntelliJ and the check in a build read `executeScript` alike: a script sent through a class that
   overrides Streamlord's is judged in IntelliJ too, a script the official SDK sends gets the SDK's
-  advice where the file imports neither library, and a script held whole in a `val`,
-  `val s = "go('$q')"; executeScript(s)`, is read.
+  advice whatever the file imports, where it imports both libraries or neither, and a script held
+  whole in a `val`, `val s = "go('$q')"; executeScript(s)`, is read, with `trimIndent()` too.
 
 ## [0.26.0] - 2026-12-15
 

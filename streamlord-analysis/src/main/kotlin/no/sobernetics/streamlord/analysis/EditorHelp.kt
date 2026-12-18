@@ -33,8 +33,9 @@ public data class Source(
      */
     val foreign: (name: String, nameStart: Int) -> Boolean? = NO_HOST,
     /**
-     * Whether the call whose name starts there is the official SDK's, judged as Streamlord's by [foreign], as a host that resolves
-     * calls tells: its advice is then the SDK's, whatever the file imports. False where no host says so.
+     * Whether the call whose name starts there is the official SDK's `patchElements` or `executeScript`, judged as Streamlord's by
+     * [foreign], as a host that resolves calls tells: whatever the file imports, its markup is then not read and a script gets the
+     * SDK's advice. False where no host says so.
      */
     val official: (nameStart: Int) -> Boolean = NONE_OFFICIAL,
     /** What the editor knows of a Kotlin value the analysis asks about, which only resolving tells: see [Analyzer.valueQuestions]. */

@@ -115,6 +115,35 @@ class ForeignCallTest : StreamlordTestCase() {
         assertEquals(listOf("unsafe-interpolation \${r.label}", "unsafe-interpolation q"), codes(kotlin))
     }
 
+    fun `test a script held in a val with trimIndent is read as one written in the call is`() {
+        val kotlin =
+            "import no.sobernetics.streamlord.core.port.driving.DatastarStream\n" +
+                "suspend fun f(s: DatastarStream, q: String) {\n    val raw =\n        \"\"\"\n        box.value = '\$q'\n" +
+                "        \"\"\".trimIndent()\n    s.executeScript(raw)\n}\n"
+        assertEquals(listOf("unsafe-interpolation \$q"), codes(kotlin))
+    }
+
+    fun `test a script the official sdk sends is given its advice in a file that imports Streamlord too`() {
+        myFixture.addFileToProject(
+            "dev/datastar/kotlin/sdk/blocking/ServerSentEventGenerator.kt",
+            "package dev.datastar.kotlin.sdk.blocking\nenum class Mode { OUTER, INNER }\nclass ServerSentEventGenerator {\n" +
+                "    fun executeScript(script: String) {}\n    fun patchElements(elements: String, mode: Mode = Mode.OUTER) {}\n}\n",
+        )
+        // Streamlord's patchElements refuses this mode without a selector; the SDK's is not judged by Streamlord's rules.
+        val kotlin =
+            "import dev.datastar.kotlin.sdk.blocking.*\n" +
+                "import no.sobernetics.streamlord.core.port.driving.DatastarStream\n" +
+                "fun official(g: ServerSentEventGenerator, q: String) = g.executeScript(\"go('\$q')\")\n" +
+                "fun markup(sse: () -> ServerSentEventGenerator) = sse().patchElements(\"<p>Hi</p>\", mode = Mode.INNER)\n" +
+                "suspend fun ours(s: DatastarStream, q: String) = s.executeScript(\"go('\$q')\")\n"
+        val file = myFixture.configureByText("Mixed.kt", kotlin) as KtFile
+        val told = inBackground { StreamlordAnalysis.getInstance(project).kotlinIssues(file) }.flatMap { it.issues }
+
+        // The function a finding stands in, and the first word of its advice.
+        fun where(at: Int) = kotlin.substring(kotlin.lastIndexOf("fun ", at) + 4).substringBefore('(')
+        assertEquals(listOf("official Put", "ours Write"), told.map { "${where(it.start)} ${it.message.substringBefore(' ')}" })
+    }
+
     fun `test a call is whose its declaration is, however it is inherited`() {
         val stream = "import no.sobernetics.streamlord.core.port.driving.DatastarStream\n"
         val own = "interface Feed { fun patchElements(elements: String, selector: String) }\n"

@@ -149,7 +149,7 @@ class SentScriptTest {
             driver.executeScript("say('${'$'}q')")
             """.trimIndent()
         page("Official", official, "ServerSentEventGenerator", sent)
-        // What Streamlord refuses and escapes is not said of the SDK's call.
+        // What Streamlord refuses and escapes is not said of the SDK's call where the file imports Streamlord too: it is the SDK's.
         page("Both", "$official\n$ours", "ServerSentEventGenerator", sent)
         val told =
             inSession(dir, classPath("kotlin-stdlib")) { _, files ->
@@ -170,7 +170,7 @@ class SentScriptTest {
             told["Outside"],
         )
         assertEquals(listOf("$unsafe \$q"), told["Official"])
-        assertEquals(emptyList(), told["Both"])
+        assertEquals(listOf("$unsafe \$q"), told["Both"])
         val mine = listOf("\${listOf(\"a\")[q]}", "\$k", "\$acc", "\$lazily")
         assertEquals(mine.map { "$unsafe $it" }, told["Mine"])
         assertEquals(List(3) { "$unsafe \$q" }, told["Wrapped"])

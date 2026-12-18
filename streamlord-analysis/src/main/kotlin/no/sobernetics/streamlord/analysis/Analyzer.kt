@@ -453,10 +453,10 @@ public class Analyzer {
         fun officialSends(site: CallSite) =
             importsOfficialSdk(src) && (resolved || eventCalls.receiverType(site).let { it == null || it == OFFICIAL_STREAM })
 
-        // A script the host resolves to the official SDK's is so whatever the file imports.
+        // A call the host resolves to the official SDK's is so whatever the file imports.
         fun official(site: CallSite) =
-            (opts.modules.officialSdk && (site.name == "patchElements" || officialSends(site))) ||
-                (site.name == "executeScript" && opts.modules.official(site.nameStart))
+            opts.modules.official(site.nameStart) ||
+                (opts.modules.officialSdk && (site.name == "patchElements" || officialSends(site)))
 
         for (site in findCallSites(src, allSiteNames, lex)) {
             // The official SDK's: the same client takes its script, whose values are judged here; its markup is not read.
@@ -935,12 +935,15 @@ public class Analyzer {
         spec: CallSiteSpec,
         src: String,
         lex: KotlinLex,
+    ): KotlinString? = site.selectArg(spec.arg, spec.named)?.let { argString(it, src, lex) }
+
+    /** The string [arg] is: one literal, with a trim call after it or not, or a `+` chain that starts with one. */
+    private fun argString(
+        arg: Arg,
+        src: String,
+        lex: KotlinLex,
     ): KotlinString? {
-        val positional = site.positional
-        val arg =
-            spec.named?.let { site.named(it) }
-                ?: (if (spec.arg == null) positional.lastOrNull() else positional.getOrNull(spec.arg))
-                ?: return null
+        arg.string?.let { return it }
         // The strings come in the order of the file, so the one the argument starts with is looked up, not searched for.
         val first = lex.strings.getOrNull(lex.strings.binarySearchBy(arg.start) { it.start }) ?: return null
         return chainFrom(src, first, lex.mask)?.takeIf { it.end == arg.end }
@@ -1529,12 +1532,8 @@ public class Analyzer {
     ): List<Issue> {
         val spec = catalog.scriptCallSites.getValue(site.name)
         val arg = site.selectArg(spec.arg, spec.named) ?: return emptyList()
-        val held = heldScript(arg, opts, src)?.takeIf { read.add(it.second) }
-        val s =
-            markupString(site, spec, src, lex)
-                ?: held?.let { (text, at) -> literalAt(at, at + text.length, src, lex) }
-                ?: return held?.let { (text, at) -> formattedScript(text, at, opts, src, official) }
-                    ?: formattedScript(arg.text, arg.start, opts, src, official)
+        val sent = heldScript(arg, opts, src)?.takeIf { read.add(it.start) } ?: arg
+        val s = argString(sent, src, lex) ?: return formattedScript(sent.text, sent.start, opts, src, official)
         if (s.unterminated) return emptyList()
         val regions = jsRegions(markupView(src, s))
         return s.interpolations.mapNotNull { ip ->
@@ -1554,14 +1553,15 @@ public class Analyzer {
     }
 
     /**
-     * What the `val` [arg] names is set to, and where, when a host with types finds the name declared where the text does:
-     * `val s = "go('$q')"`. By the text alone a name may mean another declaration than the one its text finds, so it is not read.
+     * What the `val` [arg] names is set to, as an argument written in its place, when a host with types finds the name declared where
+     * the text does: `val s = "go('$q')"`. By the text alone a name may mean another declaration than the one its text finds, so it
+     * is not read.
      */
     private fun heldScript(
         arg: Arg,
         opts: Reading,
         src: String,
-    ): Pair<String, Int>? {
+    ): Arg? {
         val name = arg.text.trim()
         if (!opts.typed || KOTLIN_NAME.matchEntire(name) == null) return null
         val start = arg.start + arg.text.indexOf(name)
@@ -1570,18 +1570,8 @@ public class Analyzer {
         // No answer says yet where the name is declared, so what the text finds is read for its questions.
         if (declaredAt != declared.at && !opts.gathering) return null
         val set = declared.setTo?.let { valueText(src, it) } ?: return null
-        return src.indexOf(set.text, set.start).takeIf { it in set.start until set.end }?.let { set.text to it }
-    }
-
-    /** The literal, or the `+` chain that starts with one, written from [start] to [end]. */
-    private fun literalAt(
-        start: Int,
-        end: Int,
-        src: String,
-        lex: KotlinLex,
-    ): KotlinString? {
-        val first = lex.strings.getOrNull(lex.strings.binarySearchBy(start) { it.start }) ?: return null
-        return (if (first.end == end) first else chainFrom(src, first, lex.mask))?.takeIf { it.end == end }
+        val at = src.indexOf(set.text, set.start).takeIf { it in set.start until set.end } ?: return null
+        return makeArg(src, at, at + set.text.length)
     }
 
     /** The values of a script written `"say('%s')".format(name)`, [text] written at [start], each judged where its specifier stands. */
