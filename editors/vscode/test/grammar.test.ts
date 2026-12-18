@@ -178,11 +178,10 @@ describe("kotlin injection grammar", () => {
       assert.match(scopeOf(t, "count"), /meta\.embedded\.inline\.datastar/, `signal, import ${withDsl}`);
     }
     const embedded = (t: { text: string; scopes: string[] }[]) => t.some((x) => x.scopes.includes("meta.embedded.inline.datastar"));
-    // Only a value the diagnostics judge: an expression attribute's, the whole statement, in one double-quoted literal.
+    // Only a value the diagnostics judge: an expression attribute's, the whole statement, in double-quoted literals.
     for (const [why, source] of [
       ["a signal name", `input { attributes["data-bind"] = "username" }`],
       ["a nonce", `script { attributes["data-nonce"] = "r4nd0m-ABC" }`],
-      ["joined to more", `span { attributes["data-text"] = "\\$a + " + b }`],
       ["a raw string", `button { attributes["data-on:click"] = """@post('/x')""" }`],
     ] as const) {
       const t = await tokens("source.kotlin", source, false);
@@ -199,6 +198,21 @@ describe("kotlin injection grammar", () => {
       assert.ok(embedded(t[1]!), source);
       assert.ok(t[2]!.every((x) => !x.scopes.some((s) => s.startsWith("string"))), `${source}: the next line is code`);
     }
+    // A + chain is read as the one string it makes: each literal is the expression's, on its own line too, and the code between is Kotlin's.
+    const joined = await tokens("source.kotlin", `span { attributes["data-text"] = "\\$a + " + b }`, false);
+    assert.match(scopeOf(joined, "a"), /meta\.embedded\.inline\.datastar/, "the literal of a value joined to more");
+    assert.ok(!scopeOf(joined, " b").includes("datastar") && !scopeOf(joined, "b").includes("datastar"), "the Kotlin value joined to it");
+    const lines = await tokenLines("source.kotlin", [
+      "fun FORM.f() {",
+      `    attributes["data-on:click"] =`,
+      `        "evt.preventDefault() && " +`,
+      `        "@post('/order')"`,
+      `    val after = "plain"`,
+      "}",
+    ]);
+    assert.match(scopeOf(lines[2]!, "evt"), /datastar/, "a literal on the line after the assignment");
+    assert.match(scopeOf(lines[3]!, "post"), /entity\.name\.function\.action\.backend\.datastar/, "the last literal of the chain");
+    assert.ok(lines[4]!.every((x) => !x.scopes.some((sc) => sc.includes("datastar"))), "the statement after the chain is Kotlin's");
     const named = await tokens("source.kotlin", `div { attributes["data-text"] = handler }`, false);
     assert.match(scopeOf(named, "text"), /entity\.other\.attribute-name\.datastar/, "a key whose value is no literal");
     // A data-* attribute of the page's own, or a typo, is no Datastar attribute.
@@ -211,12 +225,13 @@ describe("kotlin injection grammar", () => {
   it("knows exactly the catalog's attributes, and its expression attributes, in the attributes form", () => {
     const catalog = JSON.parse(readFileSync(new URL("../../catalog/datastar-1.0.5.json", root), "utf8")) as { attributes: { name: string; valueKind: string }[] };
     const grammar = JSON.parse(readFileSync(new URL("syntaxes/kotlin-injection.tmLanguage.json", root), "utf8"));
-    const [value, name] = grammar.repository["attributes-index"].patterns as [{ begin: string }, { match: string }];
+    const [value, chain, name] = grammar.repository["attributes-index"].patterns as [{ begin: string }, { begin: string }, { match: string }];
     // The alternation of names: the group after data-(?:star-)?.
     const names = (pattern: string) => /\(\?:((?:[a-z-]+\|)+[a-z-]+)\)/.exec(pattern)?.[1]?.split("|").sort() ?? [];
     const of = (kinds: (k: string) => boolean) => [...new Set(catalog.attributes.filter((a) => kinds(a.valueKind)).map((a) => a.name))].sort();
     assert.deepEqual(names(name.match), of(() => true));
     assert.deepEqual(names(value.begin), of((k) => k === "expression"));
+    assert.deepEqual(names(chain.begin), of((k) => k === "expression"));
     assert.ok(names(value.begin).length > 10 && names(name.match).length > names(value.begin).length);
   });
 

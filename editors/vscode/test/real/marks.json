@@ -139,7 +139,7 @@
   {"file": "kotlin/JoinedExpressions.kt", "at": "\"@¦get('/more')\""},
   {"file": "kotlin/JoinedExpressions.kt", "at": "\"@po¦ts('/quests')\""},
   {"file": "kotlin/JoinedExpressions.kt", "at": "\"!el.query¦Selector"},
-  {"file": "kotlin/JoinedExpressions.kt", "at": "\"${'$'}rew¦ard > 0 && \""},
-  {"file": "kotlin/PropertySignals.kt", "at": "dataBind(QuestSignals::pa¦ge)"},
-  {"file": "html/property-signals.html", "at": "$tit¦le + "}
+  {"file": "kotlin/JoinedExpressions.kt", "at": "\"${'$'}questRew¦ard > 0 && \""},
+  {"file": "kotlin/PropertySignals.kt", "at": "dataBind(QuestSignals::questPa¦ge)"},
+  {"file": "html/property-signals.html", "at": "$questTit¦le + "}
 ]

@@ -8,7 +8,7 @@ fun FORM.order() {
         "!el.querySelector('[aria-invalid=true]') && " +
         "(document.getElementById('order-errors').hidden = true)"
     attributes["data-on:click"] =
-        "${'$'}reward > 0 && " +
+        "${'$'}questReward > 0 && " +
         "@pots('/quests')"
-    button { dataOnClick("${'$'}reward = 1; " + "@get('/more')") }
+    button { dataOnClick("${'$'}questReward = 1; " + "@get('/more')") }
 }

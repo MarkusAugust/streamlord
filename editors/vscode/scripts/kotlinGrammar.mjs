@@ -206,6 +206,32 @@ export function kotlinInjectionGrammar(catalog) {
           name: STRING,
         },
         {
+          comment:
+            "A + chain that starts with a literal, over as many lines as it takes: the diagnostics read it as the one string it makes, so each of its literals is the expression's, and the code between them is Kotlin's. It ends at the end of the first line that does not end with + or =, or before a ; or }.",
+          begin:
+            r`\b(attributes)(\s*\[\s*)(")(data-(?:star-)?(?:` +
+            expressionAttributes +
+            r`)(?=[:"]|__)[A-Za-z0-9_:.-]*)(")(\s*\])(\s*)(=)(?=\s*(?:\$*"(?!"")|$))`,
+          beginCaptures: {
+            3: { name: DQ_START },
+            4: { patterns: [{ include: "streamlord.html.injection#attribute-name" }] },
+            5: { name: DQ_END },
+            8: { name: "keyword.operator.assignment.kotlin" },
+          },
+          end: r`(?<=[^+=\s])(?=[ \t]*$)|(?=[ \t]*[;}])`,
+          patterns: [
+            {
+              begin: r`(\$*")(?!"")`,
+              beginCaptures: { 1: { name: DQ_START } },
+              end: '(")',
+              endCaptures: { 1: { name: DQ_END } },
+              patterns: marked('"', false, EMB, [{ include: "source.datastar" }]).map((p) => ({ ...p, patterns: [{ include: "source.datastar" }, { include: "#kotlin-escapes" }] })),
+              name: STRING,
+            },
+            { include: "source.kotlin" },
+          ],
+        },
+        {
           match: r`\b(attributes)(\s*\[\s*)(")(data-(?:star-)?(?:` + allAttributes + r`)(?=[:"]|__)[A-Za-z0-9_:.-]*)(")(\s*\])`,
           captures: {
             3: { name: DQ_START },
