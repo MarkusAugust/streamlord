@@ -118,6 +118,10 @@ All notable changes to Streamlord are recorded here. The format follows
   `GET /orders/http://x`.
 - The IntelliJ plugin's test of the Stream Inspector's IPv6 fallback no longer fails when another
   program, such as OrbStack for a container, takes the same port on 127.0.0.1 while it runs.
+- The Stream Inspector says "Connection timed out at localhost:8080." in both editors when nothing
+  answers the connection. IntelliJ said it was refused and asked whether the server was running,
+  and VS Code gave Node's error code, or on macOS said `::1` refused. VS Code names a refused
+  connection as the URL writes it, `localhost:8080`, as IntelliJ does, not by the address it tried.
 
 ## [0.26.0] - 2026-12-15
 
