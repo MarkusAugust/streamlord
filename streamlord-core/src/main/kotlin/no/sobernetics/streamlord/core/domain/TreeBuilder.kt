@@ -101,9 +101,12 @@ internal class TreeBuilder(
     private val fallback = HashMap<Int, Node?>()
     private val first = HashMap<Int, Node>()
 
-    // The tag being processed.
+    // The tag being processed, whether the walk reads what follows it as markup whatever this decides, and whether the
+    // tokenizer reads what follows it as text.
     private var tagStart = -1
     private var tagAttrs: List<Pair<String, String>> = emptyList()
+    private var readsMarkup = false
+    private var textFollows = false
 
     private val current: Node? get() = stack.last
 
@@ -137,29 +140,33 @@ internal class TreeBuilder(
         character(visible)
     }
 
+    /**
+     * A start tag. Returns whether the tokenizer reads what follows it as text, as the tree builder decides it: the body
+     * of a `<title>`, `<script>` or `<plaintext>` it inserts as an HTML element, and not of one it ignores or inserts as
+     * an svg or math element. With [markup], what follows is read as markup all the same, as where the tag stands in a
+     * template's comment.
+     */
     fun startTag(
         name: String,
         start: Int,
         selfClosing: Boolean,
         attrs: List<Pair<String, String>>,
-        rawText: Boolean,
-    ) {
+        markup: Boolean = false,
+    ): Boolean {
         if (!started) begin()
         tagStart = start
         tagAttrs = attrs
         starts += start
         // On a page, a second `<html>` or `<body>` gives its attributes to the page's own, which nothing but the page holds.
         fallback[start] = if (page && (name == "html" || name == "head" || name == "body")) null else insertionParent()
-        val before = current
+        readsMarkup = markup
+        textFollows = false
         processStartTag(name, selfClosing)
-        // The walk reads the body of a raw-text element as text, so the element stays current until its end tag; one the
-        // walk reads tags in, as where it takes an svg for closed, is closed by the first tag of it.
-        val top = current
-        if (top != null && top !== before && top.tag == start && top.ns == NS_HTML && (rawText || name in TEXT_ELEMENTS)) {
-            if (mode != TEXT) original = mode
-            mode = TEXT
-        }
+        return textFollows
     }
+
+    /** Whether a `<![CDATA[` here is a section: where the current node is an svg or math element and no integration point. */
+    fun inForeignNode(): Boolean = current.let { it != null && it.ns != NS_HTML && !isIntegrationPoint(it) }
 
     fun endTag(name: String) {
         if (!started) begin()
@@ -277,6 +284,16 @@ internal class TreeBuilder(
         ns: Int = NS_HTML,
     ) {
         attach(create(name, ns))
+    }
+
+    // Inserts an element whose body the tokenizer reads as text to its end tag, as the generic raw text and RCDATA
+    // element parsing algorithms do.
+    private fun insertText(name: String) {
+        insertElement(name)
+        if (readsMarkup) return
+        textFollows = true
+        original = mode
+        mode = TEXT
     }
 
     private fun insertFake(name: String) {
@@ -555,8 +572,6 @@ internal class TreeBuilder(
     private fun isIntegrationPoint(node: Node): Boolean = isHtmlIntegrationPoint(node) || isMathTextIntegrationPoint(node)
 
     private fun currentNotInHtml(): Boolean = current.let { it != null && it.ns != NS_HTML }
-
-    private fun inForeignNode(): Boolean = current.let { it != null && it.ns != NS_HTML && !isIntegrationPoint(it) }
 
     private fun shouldProcessInForeign(name: String): Boolean {
         val node = current ?: return false
@@ -1055,12 +1070,6 @@ internal class TreeBuilder(
                 }
             }
 
-            TEXT -> {
-                // The walk read this as a tag, where the tree builder reads text: the text element ends here.
-                pop()
-                mode = original
-                startTagOutsideForeign(name, selfClosing)
-            }
         }
     }
 
@@ -1078,7 +1087,7 @@ internal class TreeBuilder(
             }
 
             "title", "noframes", "style", "script" -> {
-                insertElement(name)
+                insertText(name)
             }
 
             "noscript" -> {
@@ -1241,7 +1250,7 @@ internal class TreeBuilder(
                 closePInButtonScope()
                 reconstructFormatting()
                 framesetOk = false
-                insertElement(name)
+                insertText(name)
             }
 
             "svg", "math" -> {
@@ -1322,7 +1331,7 @@ internal class TreeBuilder(
 
             "iframe" -> {
                 framesetOk = false
-                insertElement(name)
+                insertText(name)
             }
 
             "select" -> {
@@ -1339,7 +1348,7 @@ internal class TreeBuilder(
             }
 
             "noembed", "noframes" -> {
-                insertElement(name)
+                insertText(name)
             }
 
             "frameset" -> {
@@ -1353,13 +1362,15 @@ internal class TreeBuilder(
             }
 
             "textarea" -> {
-                insertElement(name)
+                insertText(name)
                 framesetOk = false
             }
 
+            // The tokenizer reads the rest as text, which the tree builder still reads in body.
             "plaintext" -> {
                 closePInButtonScope()
                 insertElement(name)
+                textFollows = !readsMarkup
             }
 
             "col", "th", "td", "tr", "head", "frame", "tbody", "tfoot", "thead", "caption", "colgroup" -> {}
@@ -2237,9 +2248,6 @@ internal class TreeBuilder(
             if (QUIRKS_PUBLIC_PREFIXES.any { publicId.startsWith(it) }) return true
             return systemId == null && QUIRKS_WITHOUT_SYSTEM.any { publicId.startsWith(it) }
         }
-
-        // The HTML elements whose content the tree builder reads as text.
-        val TEXT_ELEMENTS = setOf("title", "textarea", "style", "xmp", "iframe", "noembed", "noframes", "script", "plaintext")
 
         const val DEFAULT_SCOPE = 0
         const val BUTTON_SCOPE = 1

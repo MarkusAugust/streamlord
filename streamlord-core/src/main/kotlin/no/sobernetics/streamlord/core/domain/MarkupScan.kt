@@ -588,7 +588,7 @@ private fun scanMarkupTracked(
                 i = close + closer.length
                 continue
             }
-            if (foreignNow && html.startsWith("<![CDATA[", lt)) {
+            if ((tree?.inForeignNode() ?: foreignNow) && html.startsWith("<![CDATA[", lt)) {
                 val close = html.indexOf("]]>", lt + 9)
                 visitor.declaration(lt, if (close < 0) n else close + 3)
                 if (close < 0) return false
@@ -644,7 +644,7 @@ private fun scanMarkupTracked(
             visitor.tag(lt, if (end < 0) n else end)
             if (end < 0) {
                 visitor.startTag(name, lt, n, selfClosing = false, rawText = false)
-                tree?.startTag(name, lt, false, snoop.attributes, false)
+                tree?.startTag(name, lt, false, snoop.attributes)
                 return false
             }
             // A `/` that ends an unquoted value is part of the value, not a self-closing mark.
@@ -661,27 +661,30 @@ private fun scanMarkupTracked(
             val svgInAnnotation =
                 !exits && name == "svg" && stackNs.isNotEmpty() && stackNs.last() == NS_MATH && stackName.last() == "annotation-xml"
             val html5 = exits || svgInAnnotation || (insertionNs() == NS_HTML && !mathInText)
-            val raw =
-                (if (html5) RAW_TEXT.firstOrNull { it == name } else null)
-                    ?.takeUnless { within >= 0 && ends?.closesBefore("</$it", i, within, ignoreCase = true) == false }
+            // A raw-text opener in a template's comment or construct that does not close in there opens nothing.
+            val markup = within >= 0 && name in RAW_TEXT && ends?.closesBefore("</$name", i, within, ignoreCase = true) == false
+            // Where the tree builder runs, it decides whether the body is text, as the browser's decides it for its tokenizer.
+            val text = tree?.startTag(name, lt, selfClosing, snoop.attributes, markup)
+            val raw = name.takeIf { text ?: (html5 && name in RAW_TEXT && !markup) }
             visitor.startTag(name, lt, end, selfClosing, raw != null)
-            tree?.startTag(name, lt, selfClosing, snoop.attributes, raw != null)
 
             if (html5) {
                 if (name in IGNORED_IN_BODY) continue
                 if (name in TABLE_PARTS && context != NS_HTML && opened("table") == 0 && opened("template") == 0) continue
                 if (name != "svg" && name != "math") closeImplied(name, lt)
-                // HTML raw-text and code elements swallow their body to their own close tag.
-                if (raw != null) {
-                    val close = if (raw == "plaintext") -1 else rawTextEnd(html, raw, i)
-                    if (raw in CODE_TEXT && foreignCode == 0) visitor.code(i, if (close < 0) n else close)
-                    visitor.opaque(i, if (close < 0) n else close)
-                    if (close < 0) return false
-                    // Open until the end tag the body ends at, which closes it.
-                    push(NS_HTML, raw, false, i)
-                    i = close
-                    continue
-                }
+            }
+            // HTML raw-text and code elements swallow their body to their own close tag.
+            if (raw != null) {
+                val close = if (raw == "plaintext") -1 else rawTextEnd(html, raw, i)
+                if (raw in CODE_TEXT && foreignCode == 0) visitor.code(i, if (close < 0) n else close)
+                visitor.opaque(i, if (close < 0) n else close)
+                if (close < 0) return false
+                // Open until the end tag the body ends at, which closes it.
+                push(NS_HTML, raw, false, i)
+                i = close
+                continue
+            }
+            if (html5) {
                 // HTML ignores a self-closing mark on its own elements; only an svg or a math takes one.
                 if (name in VOID || (selfClosing && (name == "svg" || name == "math"))) continue
                 val ns =

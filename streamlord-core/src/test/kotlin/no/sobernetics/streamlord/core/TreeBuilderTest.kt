@@ -217,6 +217,26 @@ class TreeBuilderTest {
     }
 
     @Test
+    fun `a raw-text start tag the tree builder ignores leaves what follows it markup`() {
+        assertEquals(mapOf("s" to "-", "u" to "-"), tree("<select id=s><xmp></select><u id=u>"))
+        assertEquals(mapOf("a" to "-", "b" to "-"), tree("<col id=a><xmp><col id=b>"))
+        assertEquals(mapOf("f" to "-", "r" to "f"), tree("<frameset id=f></head><style><frame id=r>"))
+        assertEquals(mapOf("t" to "-", "s" to "-", "d" to "t"), tree("<table id=t><select id=s><noembed><td id=d>"))
+    }
+
+    @Test
+    fun `where the tree builder keeps an svg or a math open or drops it, what follows is read as the tree builder reads it`() {
+        // The </i> and the </td> close nothing to the tree builder, so the <title> and the <xmp> are MathML and SVG.
+        assertEquals(
+            mapOf("i" to "-", "t" to "i", "m" to "i", "x" to "m", "e" to "i"),
+            tree("<i id=i><table id=t><math id=m></i><title id=x><em id=e>"),
+        )
+        assertEquals(mapOf("s" to "-", "x" to "s", "a" to "x"), tree("<td><svg id=s></td><xmp id=x><a id=a></body>"))
+        // A select drops the <svg>, so the <![CDATA[ is a bogus comment that the first > ends.
+        assertEquals(mapOf("a" to "-", "o" to "a"), tree("<select id=a><svg><![CDATA[<b><optgroup id=o>"))
+    }
+
+    @Test
     fun `an end tag of an svg element whose name has capitals closes nothing in HTML`() {
         assertEquals(
             mapOf("s" to "-", "f" to "s", "a" to "f", "b" to "a"),
