@@ -374,4 +374,25 @@ class TreeBuilderTest {
         // would have stood.
         assertEquals("a#a,frameset#f,m#m,p#p", elements("<p id=p><a id=a><m id=m><frameset id=f></frameset></html>\n"))
     }
+
+    @Test
+    fun `the text of a CDATA section is text to the tree builder, which a frameset then finds`() {
+        // The frameset the tree builder ignores is reported where it would have stood.
+        assertEquals(
+            "div#d,frameset#f,math#m(m#n)",
+            elements("<math id=m><m id=n><![CDATA[y]]></m></math><frameset id=f><div id=d></body>"),
+        )
+    }
+
+    @Test
+    fun `a CDATA section is one wherever the current node is an svg or math element, an integration point included`() {
+        assertEquals("svg#s(desc#d)", elements("<svg id=s><desc id=d><![CDATA[><a id=a>x</a>]]></desc></svg></body>"))
+        // Its text is read in body there.
+        assertEquals(
+            "div#v,frameset#f,svg#s(desc#d)",
+            elements("<svg id=s><desc id=d><![CDATA[x]]></desc></svg><frameset id=f><div id=v></body>"),
+        )
+        // In a patch, a section the markup ends in holds the end of Datastar's template, which is text that reopens the <b>.
+        assertEquals("svg#s(desc#d(b#b,p#p(b#b)))", elements("<svg id=s><desc id=d><p id=p><b id=b></p><![CDATA["))
+    }
 }

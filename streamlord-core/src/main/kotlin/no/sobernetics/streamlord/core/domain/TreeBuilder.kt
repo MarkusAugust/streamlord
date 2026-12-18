@@ -119,7 +119,9 @@ internal class TreeBuilder(
     private var tagAttrs: List<Pair<String, String>> = emptyList()
     private var readsMarkup = false
     private var textFollows = false
-    private var plaintext = false
+
+    // Whether the tokenizer reads the markup's end as text, in a `<plaintext>` or a CDATA section left open.
+    private var endsInText = false
 
     /** Whether the start tag just read drops a line feed right after it, as a `<pre>` or a `<listing>` does. */
     var dropsNewline = false
@@ -155,7 +157,7 @@ internal class TreeBuilder(
         }
         runSpaces = spaces
         runNul = nul
-        if (inForeignNode()) {
+        if (textInForeign()) {
             if (visible) framesetOk = false
             return
         }
@@ -188,14 +190,23 @@ internal class TreeBuilder(
         return textFollows
     }
 
-    /** Whether a `<![CDATA[` here is a section: where the current node is an svg or math element and no integration point. */
-    fun inForeignNode(): Boolean = current.let { it != null && it.ns != NS_HTML && !isIntegrationPoint(it) }
+    /**
+     * Whether a `<![CDATA[` here is a section: where the current node is an svg or math element, an integration point
+     * included ("If there is an adjusted current node and its parser namespace is not the HTML namespace", the markup
+     * declaration open state).
+     */
+    fun inForeignNode(): Boolean = current.let { it != null && it.ns != NS_HTML }
+
+    /** A CDATA section the markup ends in, whose text runs to the end. */
+    fun cdataOpenAtEnd() {
+        endsInText = true
+    }
 
     fun endTag(name: String) {
         if (!started) begin()
         tagStart = -1
         tagAttrs = emptyList()
-        if (currentNotInHtml()) endTagInForeign(name) else endTagOutsideForeign(name)
+        if (inForeignNode()) endTagInForeign(name) else endTagOutsideForeign(name)
     }
 
     /**
@@ -212,8 +223,8 @@ internal class TreeBuilder(
      * Where the tree no longer holds a tag's own element, as when a frameset took the body out, its first copy is 0.
      */
     fun finish() {
-        // In a patch, the `</template></body>` Datastar closes it with is text in a plaintext.
-        if (!page && plaintext) text(visible = true, spaces = false)
+        // In a patch, the `</template></body>` Datastar closes it with is text there.
+        if (!page && endsInText) text(visible = true, spaces = false)
         // The nodes the tree holds, each before those it holds, and the nearest element a tag made at or above each,
         // which is also where a tag the tree builder drops is reported.
         val held = ArrayList<Node>()
@@ -637,17 +648,19 @@ internal class TreeBuilder(
 
     private fun isIntegrationPoint(node: Node): Boolean = isHtmlIntegrationPoint(node) || isMathTextIntegrationPoint(node)
 
-    private fun currentNotInHtml(): Boolean = current.let { it != null && it.ns != NS_HTML }
+    // Whether text and most start tags are read by the rules for foreign content: the current node is an svg or math
+    // element and no integration point.
+    private fun textInForeign(): Boolean = current.let { it != null && it.ns != NS_HTML && !isIntegrationPoint(it) }
 
     private fun shouldProcessInForeign(name: String): Boolean {
         val node = current ?: return false
         if (node.ns == NS_HTML) return false
         if (name == "svg" && node.name == "annotation-xml" && node.ns == NS_MATH) return false
-        return inForeignNode() || ((name == "mglyph" || name == "malignmark") && !isHtmlIntegrationPoint(node))
+        return textInForeign() || ((name == "mglyph" || name == "malignmark") && !isHtmlIntegrationPoint(node))
     }
 
     private fun popUntilHtmlOrIntegrationPoint() {
-        while (current.let { it != null && it.ns != NS_HTML && !isIntegrationPoint(it) }) pop()
+        while (textInForeign()) pop()
     }
 
     private fun causesExit(name: String): Boolean =
@@ -1423,7 +1436,7 @@ internal class TreeBuilder(
                 closePInButtonScope()
                 insertElement(name)
                 textFollows = !readsMarkup
-                plaintext = textFollows
+                endsInText = textFollows
             }
 
             "col", "th", "td", "tr", "head", "frame", "tbody", "tfoot", "thead", "caption", "colgroup" -> {}

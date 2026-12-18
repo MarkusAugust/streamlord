@@ -338,8 +338,9 @@ internal val EXITS_FOREIGN =
  * that the rule at each point, a CDATA section or a bogus comment, an element's body as text or as
  * markup, is the one in force where the markup actually sits. Where the fixed readings each hold
  * one rule throughout, this one switches as the browser does: a `<![CDATA[` is a section only
- * inside an `<svg>` or `<math>` that is not at an integration point, and once an `</svg>` or an
- * exiting tag returns to HTML the same bytes are a bogus comment again.
+ * inside an `<svg>` or `<math>` that is not at an integration point (with [parents], wherever the
+ * tree builder's current node is an svg or math element, as the standard says), and once an
+ * `</svg>` or an exiting tag returns to HTML the same bytes are a bogus comment again.
  *
  * [context] is the namespace of the element the markup is parsed inside, as a patch in the svg
  * namespace is parsed inside an `<svg>`: no end tag closes it, and an exiting tag only steps out
@@ -605,6 +606,12 @@ private fun scanMarkupTracked(
             if ((tree?.inForeignNode() ?: foreignNow) && html.startsWith("<![CDATA[", lt)) {
                 val close = html.indexOf("]]>", lt + 9)
                 visitor.declaration(lt, if (close < 0) n else close + 3)
+                // Its text is text to the tree builder, which reads it in body at an integration point.
+                if (tree != null) {
+                    val to = if (close < 0) n else close
+                    if (to > lt + 9) text(tree, html, lt + 9, to)
+                    if (close < 0) tree.cdataOpenAtEnd()
+                }
                 if (close < 0) return false
                 i = close + 3
                 continue
