@@ -154,6 +154,95 @@ class ClassSignalsController(private val streamlord: Streamlord) {
 Give every field a default. The browser only sends the signals it has, so a missing one takes the
 default. `readSignalsOr` returns the whole default when the request carried no signals.
 
+## Signals from properties
+
+The page names a signal, and the handler reads it into a class. The two have to agree, and with a
+name in a string nothing checks that they do: `dataBind("qurey")` compiles, and the server reads
+the default. In the kotlinx.html DSL you can name the signal by the property you read it into
+instead:
+
+```kotlin sample=html
+input { dataBind(SearchSignals::query) }
+span { dataText(signal(SearchSignals::page)) }
+```
+
+That writes `data-bind="query"` and `data-text="$page"`, the same as `dataBind("query")` and
+`signal("page")`. A misspelled property does not compile, and a rename of the property in IntelliJ
+renames the reference with it.
+
+Every helper that takes a signal's name also takes a property: `signal`, `set`, `setExpr`,
+`increment`, `decrement`, `toggle` and `not` among the expression helpers, and `dataBind`,
+`dataSignals`, `dataComputed` and `dataIndicator` among the attributes.
+
+### A nested signal
+
+Join properties with `/` to reach a signal inside another:
+
+```kotlin sample=declarations
+@Serializable
+data class Address(val city: String = "")
+
+@Serializable
+data class QuestSignals(
+    val title: String = "",
+    val reward: Int = 0,
+    val open: Boolean = false,
+    val address: Address = Address(),
+)
+```
+
+```kotlin sample=html
+input { dataBind(QuestSignals::address / Address::city) }
+span { dataText(signal(QuestSignals::address / Address::city)) }
+```
+
+That is `data-bind="address.city"` and `$address.city`. Each step has to be a property of the class
+the step before holds, so `QuestSignals::address / QuestSignals::title` does not compile. A
+nullable property may lead on, as `address: Address?` would.
+
+### Values of the property's type
+
+Where a value goes with the name, it has to be of the property's type:
+
+```kotlin sample=html
+button {
+    dataOnClick(statements(set(QuestSignals::title, "Ride out"), increment(QuestSignals::reward), toggle(QuestSignals::open)))
+    +"Ride out"
+}
+```
+
+`set(QuestSignals::reward, "ten")` does not compile, `increment` takes only a number and `toggle`
+and `not` only a boolean, and so does `dataIndicator`. `set` takes a string, a boolean, an `Int`,
+a `Long`, a `Double` or an enum, which it writes by its name, as a codec does. For a property of
+another type, such as a list, use `setExpr` with the property and write the value as an
+expression: `setExpr(QuestSignals::address, "{city: ''}")`.
+
+### When the codec writes another name
+
+The DSL writes the property's name as Kotlin has it. A codec that writes the property under
+another name sends the handler a signal the page never declared:
+
+```kotlin sample=none
+@Serializable
+data class Search(@SerialName("page_no") val page: Int = 0)
+
+input { dataBind(Search::page) }   // binds "page", and the server reads "page_no"
+```
+
+The [check](/editors/#check-the-same-in-ci) and both editors refuse that, as
+[`signal-property-renamed`](/messages/#signal-property-renamed), for `@SerialName` and
+`@JsonProperty`. Write the name as a string there, `dataBind("page_no")`. A naming strategy set on
+a Jackson mapper renames every property the same way, and the check cannot see it, so do not
+name signals by property in a project that sets one.
+
+The editors and the check read a property as they read the name: a page that binds
+`SearchSignals::query` declares `query`, so a template that reads `$query` reads a signal the
+project declares. A signal named by a property is renamed by renaming the property, and the
+editors' rename of the signal says so.
+
+`dataRef` and the filters of `SignalFilter` still take a string: a reference holds an element and
+a filter a pattern, and neither is a property of a class the server reads.
+
 ## Names
 
 Write signal names in camelCase, such as `heroName`.

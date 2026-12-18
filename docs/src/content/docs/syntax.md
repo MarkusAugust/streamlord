@@ -87,6 +87,28 @@ button {
 `InvalidKeyException`; write `signal("['first-name']")`. **More:** [Read and write
 signals](/signals/#names).
 
+### Signals from properties
+
+**Form:** `dataBind(SearchSignals::query)`, `signal(SearchSignals::page)`, and a nested signal by
+a path, `signal(QuestSignals::address / Address::city)`. The helpers above and `dataBind`,
+`dataSignals`, `dataComputed` and `dataIndicator` take one.
+
+**Use it when** the server reads the signal into a class: the page and the handler then share one
+name, and the compiler checks it.
+
+```kotlin sample=html
+input { dataBind(SearchSignals::query) }
+button {
+    dataOnClick(statements(set(QuestSignals::title, "Ride out"), toggle(QuestSignals::open)))
+    +"Ride out"
+}
+```
+
+**If you get it wrong:** a misspelled property, or a value of another type,
+`set(QuestSignals::reward, "ten")`, does not compile. A property the class renames with
+`@SerialName` or `@JsonProperty` is an error in the editors and the check, since the DSL writes
+the Kotlin name. **More:** [Signals from properties](/signals/#signals-from-properties).
+
 ### Modifiers
 
 **Form:** `dataOnInput(...) { debounce = 300.milliseconds }` in the DSL, a suffix such as

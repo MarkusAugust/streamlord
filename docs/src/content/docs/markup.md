@@ -65,11 +65,33 @@ input {
 
 That writes `data-on:input__debounce.300ms`.
 
+A long expression can be split over several lines with `+`, in a helper or in kotlinx.html's own
+`attributes["data-..."]`:
+
+```kotlin sample=html
+form {
+    attributes["data-on:datastar-fetch"] =
+        "evt.detail.el === el && evt.detail.type === 'error' && " +
+        "(document.getElementById('order-errors').hidden = false)"
+    button {
+        dataOnClick("evt.target.closest('form').reportValidity() && " + post("/order"))
+        +"Order"
+    }
+}
+```
+
+The editors and the [check](/editors/#check-the-same-in-ci) read the joined string as the browser
+gets it: a mistake in any line is marked where it stands, and completion and colouring work in every
+literal. A value joined between the literals, such as a variable, is judged as a value in
+`${...}` is, so request data there is flagged as it would be inside the literal. See
+[Values from outside](/values/).
+
 <details>
 <summary>Every helper</summary>
 
-Each helper extends a kotlinx.html tag and writes one attribute once. A signal name is a plain
-string, an expression comes from the helpers above, and an action's options, `post("/save") { ...
+Each helper extends a kotlinx.html tag and writes one attribute once. A signal name is a string or
+the property the server reads it into, `dataBind(SearchSignals::query)` (see
+[Signals from properties](/signals/#signals-from-properties)), an expression comes from the helpers above, and an action's options, `post("/save") { ...
 }`, are written only when set.
 
 | Helper | Writes | Example |
