@@ -107,6 +107,7 @@ internal class TreeBuilder(
     private var tagAttrs: List<Pair<String, String>> = emptyList()
     private var readsMarkup = false
     private var textFollows = false
+    private var plaintext = false
 
     private val current: Node? get() = stack.last
 
@@ -176,10 +177,20 @@ internal class TreeBuilder(
     }
 
     /**
+     * A `</` the markup ends in. On a page it is text. In a patch the `</template>` Datastar closes the template with
+     * follows it, and the tokenizer reads the two as one bogus comment.
+     */
+    fun endTagOpenAtEnd() {
+        if (page) text(visible = true, spaces = false)
+    }
+
+    /**
      * Reports each element the tree holds that a tag made: its tag, which of the tag's elements it is (0 for the
      * tag's own, 1 and on for its copies), and the same of the nearest such element it stands in, or -1 for none.
      */
     fun finish() {
+        // In a patch, the `</template></body>` Datastar closes it with is text in a plaintext.
+        if (!page && plaintext) text(visible = true, spaces = false)
         val copies = HashMap<Int, Int>()
         val number = HashMap<Node, Int>()
         val nodes = ArrayList<Node>()
@@ -1371,6 +1382,7 @@ internal class TreeBuilder(
                 closePInButtonScope()
                 insertElement(name)
                 textFollows = !readsMarkup
+                plaintext = textFollows
             }
 
             "col", "th", "td", "tr", "head", "frame", "tbody", "tfoot", "thead", "caption", "colgroup" -> {}

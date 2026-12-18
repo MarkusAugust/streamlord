@@ -237,6 +237,22 @@ class TreeBuilderTest {
     }
 
     @Test
+    fun `the text in a plaintext opens a copy of a formatting element left open`() {
+        assertEquals("p#p(b#b),plaintext#t(b#b)", elements("<p id=p><b id=b><plaintext id=t>x"))
+        assertEquals("p#p(b#b),plaintext#t(b#b)", elements("<p id=p><b id=b></p><plaintext id=t></body>"))
+        // In a patch, the end of the template Datastar reads it in is text in the plaintext.
+        assertEquals("p#p(b#b),plaintext#t(b#b)", elements("<p id=p><b id=b></p><plaintext id=t>"))
+    }
+
+    @Test
+    fun `a less-than sign at the end is text that opens a copy of a formatting element left open`() {
+        assertEquals("b#b,p#p(b#b)", elements("<p id=p><b id=b></p><"))
+        assertEquals("form#f(i#i),p#p(i#i)", elements("<p id=p><i id=i><form id=f></head></"))
+        // In a patch, the `</template>` Datastar closes it with follows, and makes a bogus comment of the `</`.
+        assertEquals("p#p(b#b)", elements("<p id=p><b id=b></p></"))
+    }
+
+    @Test
     fun `an end tag of an svg element whose name has capitals closes nothing in HTML`() {
         assertEquals(
             mapOf("s" to "-", "f" to "s", "a" to "f", "b" to "a"),

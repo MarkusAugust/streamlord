@@ -595,7 +595,13 @@ private fun scanMarkupTracked(
                 i = close + 3
                 continue
             }
-            val first = html.getOrNull(lt + 1) ?: return false
+            // A `<` at the end is text, and so is a `</` (see TreeBuilder.endTagOpenAtEnd).
+            val first =
+                html.getOrNull(lt + 1) ?: run {
+                    tree?.text(visible = true, spaces = false)
+                    return false
+                }
+            if (first == '/' && lt + 2 == n) tree?.endTagOpenAtEnd()
             if (first == '!' || first == '?' ||
                 (first == '/' && !html.getOrNull(lt + 2).isAsciiLetter() && html.getOrNull(lt + 2) != '>')
             ) {
@@ -676,8 +682,10 @@ private fun scanMarkupTracked(
             // HTML raw-text and code elements swallow their body to their own close tag.
             if (raw != null) {
                 val close = if (raw == "plaintext") -1 else rawTextEnd(html, raw, i)
-                if (raw in CODE_TEXT && foreignCode == 0) visitor.code(i, if (close < 0) n else close)
-                visitor.opaque(i, if (close < 0) n else close)
+                val to = if (close < 0) n else close
+                if (raw in CODE_TEXT && foreignCode == 0) visitor.code(i, to)
+                visitor.opaque(i, to)
+                if (tree != null && to > i) text(tree, html, i, to)
                 if (close < 0) return false
                 // Open until the end tag the body ends at, which closes it.
                 push(NS_HTML, raw, false, i)
