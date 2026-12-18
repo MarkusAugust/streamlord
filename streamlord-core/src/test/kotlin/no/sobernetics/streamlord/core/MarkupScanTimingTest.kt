@@ -129,4 +129,27 @@ class MarkupScanTimingTest {
             assertGrowsLinearly(line.trim(), 1_000, { line.repeat(it) }) { walkMarkup(it, Discard, templates = true) }
         }
     }
+
+    // Each engine's reading of its code, strings and blocks, that close and that never do (#517).
+    @OptIn(InternalStreamlordApi::class)
+    @Test
+    fun `the file's engine's comments are found in time that grows with the markup`() {
+        val lines =
+            listOf(
+                "@*" to "@{ var s = \"@*\"; } <p>@* x *@</p>\n",
+                "@*" to "@if (a) { <div><p>@x.y(\"z\") \"@* x\n",
+                "@*" to "@{ <p>\"x</p> // @(\"a\n",
+                "{{--" to "@verbatim {{-- x\n",
+                "{{--" to "@php \$x = \"{{--\"; @endphp {{-- x --}}\n",
+                "#*" to "#set(\$s = \"#*\") \$a.b(\"x\") #[[ #* ]]# ## #*\n",
+                "#*" to "\$a.b(\"#* x\n",
+                "{{/*" to "{{ \"{{/*\" }} {{/* x */}}\n",
+                "{{/*" to "{{ \"x }}\n",
+            )
+        for ((opener, line) in lines) {
+            assertGrowsLinearly(line.trim(), 1_000, { line.repeat(it) }) {
+                walkMarkup(it, Discard, templates = true, comments = setOf(opener))
+            }
+        }
+    }
 }

@@ -60,6 +60,109 @@ class TemplateCommentsTest {
         assertEquals(read, codes("<p>@@* $tag @* x *@</p>", "page.cshtml"))
     }
 
+    /*
+     * An opener the engine reads as something else, and a comment the engine reads around other code (#517). What
+     * each engine keeps was found by running it on these sources: Razor in ASP.NET Core 9, Blade in illuminate/view
+     * 13, Velocity 2.4.1 and 1.7, Go 1.27's html/template. TAG stands for [tag].
+     */
+    private val engineKeeps =
+        listOf(
+            "@{ var glob = \"@*\"; }\nTAG\n@* real *@" to "page.cshtml",
+            "@(\"@*\")\nTAG\n@* real *@" to "page.cshtml",
+            "<p>x@(\"@*\")y</p>\nTAG\n@* real *@" to "page.cshtml",
+            "@Html.Raw(\"@*\")\nTAG\n@* real *@" to "page.cshtml",
+            "@DateTime.Now.ToString(\"@*\").Length\nTAG\n@* real *@" to "page.cshtml",
+            "@{ var d = new Dictionary<string, string>(); d[\"k\"] = \"@*\"; }\nTAG\n@* real *@" to "page.cshtml",
+            "@{ var v = @\"a\"\"@*\"; }\nTAG\n@* real *@" to "page.cshtml",
+            "@{ var s = @\"line1\n@*line2\"; }\nTAG\n@* real *@" to "page.cshtml",
+            "@{ var s = \"a\\\"@*\"; }\nTAG\n@* real *@" to "page.cshtml",
+            "@{ var s = \"}\"; var t = \"@*\"; }\nTAG\n@* real *@" to "page.cshtml",
+            "@{ // say @* here\n}\nTAG\n@* real *@" to "page.cshtml",
+            "@{ /* @* */ }\nTAG\n@* real *@" to "page.cshtml",
+            "@if (1 == 1 && \"x\" != \"@*\") { <p>yes</p> }\nTAG\n@* real *@" to "page.cshtml",
+            "@if (true) { <p>a</p> } else { var s = \"@*\"; }\nTAG\n@* real *@" to "page.cshtml",
+            "@foreach (var s in new[] { \"@*\" }) { <p>@s</p> }\nTAG\n@* real *@" to "page.cshtml",
+            "@functions { string s = \"@*\"; }\nTAG\n@* real *@" to "page.cshtml",
+            "@@* writes an at sign\nTAG\n@* real *@" to "page.cshtml",
+            "@if (true) { <p>a</p> var s = \"@*\"; }\nTAG\n@* real *@" to "page.cshtml",
+            "@if (true) { <p>@(\"@*\")</p> }\nTAG\n@* real *@" to "page.cshtml",
+            "@{ <text>@(\"@*\")</text> }\nTAG\n@* real *@" to "page.cshtml",
+            "@{\n    @:x @(\"@*\")\n}\nTAG\n@* real *@" to "page.cshtml",
+            "@if (1 < 2) { var s = \"@*\"; }\nTAG\n@* real *@" to "page.cshtml",
+            "@verbatim {{-- @endverbatim\nTAG\n{{-- real --}}" to "page.blade.php",
+            "@php \$x = \"{{--\"; @endphp\nTAG\n{{-- real --}}" to "page.blade.php",
+            "@php\n  \$w = \"{{--\";\n@endphp\nTAG\n{{-- real --}}" to "page.blade.php",
+            "#[[ #* ]]#\nTAG\n#* real *#" to "page.vm",
+            "## see #* below\nTAG\n#* real *#" to "page.vm",
+            "#set(\$s = \"#*\")\nTAG\n#* real *#" to "page.vm",
+            "#set(\$s = '#*')\nTAG\n#* real *#" to "page.vm",
+            "#set (\$s = \"#*\")\nTAG\n#* real *#" to "page.vm",
+            "#{set}(\$s = \"#*\")\nTAG\n#* real *#" to "page.vm",
+            "#set(\$s = \"a\n#*\")\nTAG\n#* real *#" to "page.vm",
+            "#if(\"#*\" == \$a)x#end\nTAG\n#* real *#" to "page.vm",
+            "#nomacro(\"#*\")\nTAG\n#* real *#" to "page.vm",
+            "\$a.concat(\"#*\")\nTAG\n#* real *#" to "page.vm",
+            "\${a.concat(\"#*\")}\nTAG\n#* real *#" to "page.vm",
+            "{{ \"{{/*\" }}\nTAG\n{{/* real */}}" to "page.gohtml",
+            "{{ `{{/*` }}\nTAG\n{{/* real */}}" to "page.gohtml",
+            "{{ printf \"%s\" \"}}{{/*\" }}\nTAG\n{{/* real */}}" to "page.gohtml",
+            "{{ if eq .a \"{{/*\" }}x{{ end }}\nTAG\n{{/* real */}}" to "page.gohtml",
+            "{{/* a */ -}}\nTAG\n{{/* b */}}" to "page.gohtml",
+        )
+
+    private val engineRemoves =
+        listOf(
+            "@{ <p>@* TAG *@</p> }" to "page.cshtml",
+            "@{ if (true) { <p>@* TAG *@</p> } }" to "page.cshtml",
+            "@{ <p>don't</p> }\n@* TAG *@" to "page.cshtml",
+            "@{ var x = 1; } \"@* TAG *@" to "page.cshtml",
+            "<p>\"@* TAG *@" to "page.cshtml",
+            "a@* TAG *@b" to "page.cshtml",
+            "@@@* TAG *@" to "page.cshtml",
+            "@* <img alt=\"@*\"> TAG *@" to "page.cshtml",
+            "@if (true) { <p>\"Quote @* TAG *@</p> }" to "page.cshtml",
+            "@if (true) { <p class=\"x\">He said \"hi</p> @* TAG *@ <a href=\"y\">link</a> }" to "page.cshtml",
+            "@if (true) { <p>see https://example.com @* TAG *@</p> }" to "page.cshtml",
+            "@{\n    @:He said \"hi @* TAG *@ there\n}" to "page.cshtml",
+            "@{ Func<dynamic, object> f = @<p>\"x @* TAG *@</p>; }" to "page.cshtml",
+            "@if (true) { <p>route /api/*</p> }\n<p>@* TAG *@</p>" to "page.cshtml",
+            "@if (true) { <p>:(</p> }\n<p>\"quote @* TAG *@ \"</p>" to "page.cshtml",
+            "@if (true) { <p>{</p> }\n<p>\"x @* TAG *@</p>" to "page.cshtml",
+            "@{ <text>\"x @* TAG *@</text> }" to "page.cshtml",
+            "@if (true) { <div><div>\"</div> @* TAG *@</div> }" to "page.cshtml",
+            "@if (true) { <br> var s = 1; } <p>\"@* TAG *@</p>" to "page.cshtml",
+            "@if (true) { <p title=\"@(1 > 2 ? \"a\" : \"b\")\">\"x @* TAG *@</p> }" to "page.cshtml",
+            "@php(\$x = \"{{--\")\nTAG\n{{-- real --}}" to "page.blade.php",
+            "{{ \"{{--\" }}\nTAG\n{{-- real --}}" to "page.blade.php",
+            "@@verbatim {{-- @endverbatim\nTAG\n{{-- real --}}" to "page.blade.php",
+            "@verbatim x @endverbatim@php \$y = \"{{--\"; @endphp\nTAG\n{{-- real --}}" to "page.blade.php",
+            "@verbatim unclosed {{-- TAG --}}" to "page.blade.php",
+            "{{-- a @verbatim --}} TAG @endverbatim c --}}" to "page.blade.php",
+            "\$a.concat (\"#*\")\nTAG\n#* real *#" to "page.vm",
+            "#*#### banner ####*#\nTAG\n*#" to "page.vm",
+            "#* x #*# TAG *# z" to "page.vm",
+            "#[[ unparsed #* ]]# <p>#* TAG *#</p>" to "page.vm",
+            "text (a #* TAG *# b)" to "page.vm",
+            "\\#* TAG *#" to "page.vm",
+            "<script>\$(function(){ \$('#a').hide(); });</script>#* TAG *#" to "page.vm",
+            "<p>Price: \$5 (approx)</p>#* TAG *#" to "page.vm",
+            "<script>var a = {{ .a }};</script>{{/* TAG */}}" to "page.gohtml",
+            "{{ \"a\" }}{{/* TAG */}}" to "page.gohtml",
+            "{{-\n/* TAG */}}" to "page.gohtml",
+        )
+
+    @Test
+    fun `an opener the engine reads as something else hides nothing`() {
+        val wrong = engineKeeps.filter { (src, file) -> codes(src.replace("TAG", tag), file) != listOf("unknown-attribute") }
+        assertEquals(emptyList(), wrong)
+    }
+
+    @Test
+    fun `a comment the engine reads around other code holds no markup`() {
+        val wrong = engineRemoves.filter { (src, file) -> codes(src.replace("TAG", tag), file).isNotEmpty() }
+        assertEquals(emptyList(), wrong)
+    }
+
     // An element a comment holds is no page's: a `data-ignore` written there leaves what follows declared.
     @Test
     fun `a data-ignore in such a comment ignores nothing`() {
