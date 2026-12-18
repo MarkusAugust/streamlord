@@ -237,7 +237,16 @@ private fun driftOf(
 /** What the workspace's other files say about signals, as the analysis holds it. */
 private fun facts(others: Array<DriftFacts>): List<SignalFacts> =
     others.map { o ->
-        val classes = o.classes.associate { c -> c.name to c.properties.map { SignalProperty(it, 0, 0) } }
+        val classes =
+            o.classes.associate { c ->
+                c.name to
+                    c.properties.mapIndexed {
+                        i,
+                        name,
+                        ->
+                        SignalProperty(name, 0, 0, c.kotlinNames.getOrNull(i)?.takeIf { it.isNotEmpty() })
+                    }
+            }
         SignalFacts(
             o.declared.toSet(),
             o.readInto.toSet(),
@@ -321,6 +330,9 @@ interface FileSignals {
 interface SignalClass {
     val name: String
     val properties: Array<String>
+
+    /** Each property's name in Kotlin where the codec writes it under another, beside [properties]; empty where the two are one. */
+    val kotlinNames: Array<String>
 }
 
 /**
@@ -373,8 +385,13 @@ private fun plain(facts: SignalFacts): DriftFacts =
         "patched" to facts.patchedTypes.plain(),
         "classes" to
             facts.classes
-                .map { (name, properties) -> plain<SignalClass>("name" to name, "properties" to properties.map { it.name }.plain()) }
-                .toTypedArray(),
+                .map { (name, properties) ->
+                    plain<SignalClass>(
+                        "name" to name,
+                        "properties" to properties.map { it.name }.plain(),
+                        "kotlinNames" to properties.map { it.kotlinName.orEmpty() }.plain(),
+                    )
+                }.toTypedArray(),
         "packageName" to facts.packageName,
         "imports" to facts.imports.plain(),
         "renamesSignals" to facts.renamesSignals,

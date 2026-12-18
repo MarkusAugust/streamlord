@@ -32,6 +32,13 @@ private val KOTLIN_PATTERNS =
         regex("""\b$KEYED_OR_OBJECT\(\s*"([A-Za-z_][A-Za-z0-9_.-]*)"\s*,"""),
     )
 
+/** The same calls given a property or a path of them, `dataBind(QuestForm::title)`, which name the signal the DSL writes. */
+private val PROPERTY_PATTERNS =
+    listOf(
+        regex("""\b(?:${NAMING_CALLS.joinToString("|")})\(\s*($PROPERTY_PATH)\s*[,)]"""),
+        regex("""\b$KEYED_OR_OBJECT\(\s*($PROPERTY_PATH)\s*,"""),
+    )
+
 /** A dollar escaped in a Kotlin string: a signal read, which completion offers and a definition is not. */
 private val KOTLIN_READS =
     listOf(
@@ -903,6 +910,17 @@ private fun declared(
                 // A helper called on a receiver, `headers.set("Cache-Control", ...)`, is not the top-level helper.
                 if (name in SIGNAL_NAME_HELPERS && onReceiver(src, m.range.first)) continue
                 named(declarationAt(re.groupAt(src, m, 1)!!, 0))
+            }
+        }
+        // A property names the signal by its name in Kotlin, which Kotlin's own rename renames.
+        for (re in PROPERTY_PATTERNS) {
+            for (m in re.findAll(src)) {
+                val name = m.value.substringBefore('(')
+                if (!code[m.range.first] || foreign(name, m.range.first)) continue
+                if (name in SIGNAL_NAME_HELPERS && onReceiver(src, m.range.first)) continue
+                val path = re.groupAt(src, m, 1)!!
+                out +=
+                    SignalDeclaration(path.range.first, path.range.last + 1, propertyPathName(path.value), SignalDeclaration.Kind.PROPERTY)
             }
         }
         // kotlinx.html writes an attribute as a string that is its whole name, and its value as the literal after it:

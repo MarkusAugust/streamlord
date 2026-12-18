@@ -33,6 +33,8 @@ public data class SignalProperty(
     val name: String,
     val start: Int,
     val end: Int,
+    /** The property's name in Kotlin where [name] is another, given by `@SerialName` or `@JsonProperty`; null where the two are one. */
+    val kotlinName: String? = null,
 )
 
 /**
@@ -57,6 +59,7 @@ public data class SignalProperty(
  * @property writesAtRunTime Whether the file writes signals whose names are known only at run time:
  *   a page whose `data-signals` a template writes, or JSON text a handler patches.
  * @property jacksonClasses The Jackson classes among [classes], by simple name.
+ * @property propertyNamings The properties the file's DSL calls name a signal by, `dataBind(QuestForm::title)`.
  */
 @InternalStreamlordApi
 public data class SignalFacts(
@@ -72,6 +75,7 @@ public data class SignalFacts(
     val opaqueClasses: Set<String> = emptySet(),
     val writesAtRunTime: Boolean = false,
     val jacksonClasses: Set<String> = emptySet(),
+    val propertyNamings: List<PropertyNaming> = emptyList(),
 )
 
 private val SIGNAL_TYPE_PARAMETER = regex("""\breadSignals\s*<\s*([A-Za-z_][A-Za-z0-9_]*)\s*>""")
@@ -151,6 +155,7 @@ public fun collectSignalFacts(source: Source): SignalFacts {
         classes.filter { !it.serializable && !it.readable }.mapTo(LinkedHashSet()) { it.name },
         writesSignalsAtRunTime(src, language, source.prefix, lex, patched),
         classes.filter { !it.serializable && it.readable }.mapTo(LinkedHashSet()) { it.name },
+        collectPropertyNamings(src, lex),
     )
 }
 
@@ -365,10 +370,10 @@ internal fun signalDriftIn(
     others: () -> Iterable<SignalFacts>,
     switch: String? = null,
 ): List<Issue> {
-    if (own.classes.isEmpty() && own.lookups.isEmpty()) return emptyList()
+    if (own.classes.isEmpty() && own.lookups.isEmpty() && own.propertyNamings.isEmpty()) return emptyList()
     val facts = HashMap<String, SignalFacts>()
-    // Only this file's issues are asked for, so another file's lookups play no part.
-    others().forEachIndexed { i, o -> facts["$i"] = o.copy(lookups = emptyList()) }
+    // Only this file's issues are asked for, so another file's lookups and properties play no part.
+    others().forEachIndexed { i, o -> facts["$i"] = o.copy(lookups = emptyList(), propertyNamings = emptyList()) }
     facts[OWN_FILE] = own
     return signalDrift(facts, switch).issues[OWN_FILE].orEmpty()
 }
@@ -523,6 +528,22 @@ internal fun signalDrift(
                 )
         }
 
+        // The DSL writes a property's name in Kotlin, so one its codec writes under another is a signal the server never reads.
+        for (naming in one.propertyNamings) {
+            val c = resolve(one, naming.owner, byName).singleOrNull() ?: continue
+            val p = c.properties.firstOrNull { it.kotlinName == naming.property } ?: continue
+            issues +=
+                Issue(
+                    start = naming.start,
+                    end = naming.end,
+                    message =
+                        "The codec writes ${naming.owner}.${naming.property} as the signal '${p.name}', and the DSL names " +
+                            "the signal '${naming.property}'. Write the name as a string, \"${p.name}\", or drop the rename.",
+                    severity = Severity.ERROR,
+                    code = IssueCode.SIGNAL_PROPERTY_RENAMED,
+                )
+        }
+
         if (issues.isNotEmpty()) out[file] = issues
     }
     return SignalDriftReport(out, declared, read, byCodec)
@@ -572,7 +593,7 @@ public fun projectSignalIssues(
     return defined?.let { unknownSignalIssues(refs, it, project.switch) }.orEmpty() +
         own
             // A file with no signals class and no lookup can report nothing, so the project is not asked.
-            ?.takeIf { it.classes.isNotEmpty() || it.lookups.isNotEmpty() }
+            ?.takeIf { it.classes.isNotEmpty() || it.lookups.isNotEmpty() || it.propertyNamings.isNotEmpty() }
             ?.let { project.drift() ?: signalDriftIn(it, project::others, project.switch) }
             .orEmpty()
 }

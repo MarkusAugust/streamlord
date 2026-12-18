@@ -83,7 +83,7 @@ inspection's name, so a `@Suppress` you write today silences the same findings i
 | `KotlinInterpolationInspection` | `kotlin-interpolation`, `unsafe-interpolation` |
 | `DatastarExpressionInspection` | `expression-syntax`, `empty-expression`, `one-value`, `unknown-action`, `action-space`, `pro-action`, `signal-kebab`, `literal-rewritten`, `signal-not-read`, `statement-split`, `scope-name`, `unknown-option`, `option-value`, `action-arity`, `action-argument`, `fetch-event-type` |
 | `DatastarAttributeInspection` | `unknown-attribute`, `unknown-modifier`, `modifier-args`, `missing-key`, `unexpected-key`, `wrong-element`, `signal-name-expected`, `unexpected-value`, `missing-value`, `key-and-value`, `missing-key-or-value`, `pro-attribute`, `prefix-mismatch`, `indicator-without-action`, `indicator-order`, `indicator-shared`, `indicator-invalid-form`, `show-with-hidden`, `repeated-attribute`, `signal-name`, `computed-value`, `filter-pattern`, `signal-null`, `missing-nonce`, `invalid-nonce`, `unneeded-unsafe-eval` |
-| `UnknownSignalInspection` | `unknown-signal`, `signal-never-declared` |
+| `UnknownSignalInspection` | `unknown-signal`, `signal-never-declared`, `signal-property-renamed` |
 | `DatastarKeyCaseInspection` | `key-case`, `key-case-wire`, `signal-name-hyphen`, `attribute-name-case`, `key-refused` |
 | `StreamlordMarkupInspection` | `mode-needs-selector`, `selector-without-transition`, `blank-selector`, `selector-newline`, `script-close`, `event-refused` |
 

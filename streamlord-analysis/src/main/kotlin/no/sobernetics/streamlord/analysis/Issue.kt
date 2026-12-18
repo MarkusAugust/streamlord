@@ -145,6 +145,7 @@ public enum class IssueCode(
     UNNEEDED_UNSAFE_EVAL("unneeded-unsafe-eval"),
     UNKNOWN_SIGNAL("unknown-signal"),
     SIGNAL_NEVER_DECLARED("signal-never-declared"),
+    SIGNAL_PROPERTY_RENAMED("signal-property-renamed"),
     KEY_CASE("key-case"),
     KEY_CASE_WIRE("key-case-wire"),
     SIGNAL_NAME_HYPHEN("signal-name-hyphen"),

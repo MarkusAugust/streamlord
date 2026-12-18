@@ -311,6 +311,8 @@ private fun ownArgument(
 ): Boolean {
     val a = arg.replaceFirst(ARGUMENT_NAME, "").trim()
     if (a.startsWith("*")) return false
+    // A property, `QuestForm::title`, is a name Kotlin checks, which the DSL writes as the signal's.
+    if (isPropertyPath(a)) return true
     val kind = weakest(templateValues(a).map { valueKind(src, it.text, at, constants, it.nonNull, sdk, editor, depth) })
     return kind.writesItself()
 }
