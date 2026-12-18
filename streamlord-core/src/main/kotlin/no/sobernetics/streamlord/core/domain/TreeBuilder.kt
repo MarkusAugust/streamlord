@@ -1,40 +1,52 @@
 package no.sobernetics.streamlord.core.domain
 
+import no.sobernetics.streamlord.core.client.indexOfAsciiIgnoreCase
 import no.sobernetics.streamlord.core.client.regex
+import kotlin.math.pow
 
 /**
  * The HTML standard's tree construction, as far as it decides which element each element ends up in: the insertion
  * modes, the stack of open elements and its scopes, the list of active formatting elements and the adoption agency,
- * foster parenting, the form pointer and foreign content. It follows parse5, which the tests hold the walk to, step by
- * step; text, comments and errors make no elements and are left out, but text still closes and reopens elements as
- * the standard says.
+ * foster parenting, the form pointer and foreign content. It follows the standard as it reads today, step by step as
+ * parse5 does, and the standard where parse5 has not caught up with it: a select is read in body since customizable
+ * select (2025), and a `<![CDATA[` at an integration point is a section. Text, comments and errors make no elements
+ * and are left out, but text still closes and reopens elements as the standard says.
  *
  * Markup is read as Datastar reads a patch ([page]): as a page where it holds `</html>`, `</head>` or `</body>`
  * outside an svg, and otherwise inside `<body><template>`. [walkMarkup] tells it each tag and each run of text, and
- * [finish] reports each element the tree holds by the tag it was made for, and the element of a tag it stands in:
- * the tag's own element, and each copy the tree builder makes of a formatting element left open. A tag the tree
- * builder drops is reported where it would have stood.
+ * asks it what the tokenizer reads next: text after a start tag, or a CDATA section. [finish] reports each element
+ * the tree holds by the tag it was made for, and the element of a tag it stands in: the tag's own element, and each
+ * copy the tree builder makes of a formatting element left open. A tag the tree builder drops is reported where it
+ * would have stood.
  */
 internal class TreeBuilder(
     private val report: (start: Int, copy: Int, parent: Int, parentCopy: Int) -> Unit,
     private val page: Boolean,
 ) {
+    // A place in a list kept in order by a number that grows along it, so that two places are compared without a walk.
+    private abstract class Ordered {
+        var order = 0L
+        abstract val lower: Ordered?
+        abstract val higher: Ordered?
+    }
+
     private class Node(
         val name: String,
         val ns: Int,
         val tag: Int,
         val attrs: List<Pair<String, String>>,
-    ) {
+    ) : Ordered() {
         var parent: Node? = null
         val children = ArrayList<Node>()
 
-        // Its place on the stack of open elements: a key that grows up the stack, its link in the stack and in each list
-        // of open elements it belongs to, and what a search down the stack from it finds.
-        var key = 0L
+        // Its place on the stack of open elements, ordered up the stack: its link in the stack and in each list of open
+        // elements it belongs to, and what a search down the stack from it finds.
         var links: List<Link> = emptyList()
         val onStack: Boolean get() = links.isNotEmpty()
         val below: Node? get() = links.firstOrNull()?.below?.node
         val above: Node? get() = links.firstOrNull()?.above?.node
+        override val lower: Ordered? get() = below
+        override val higher: Ordered? get() = above
         var item: Node? = null
         var definition: Node? = null
         var decider: Node? = null
@@ -44,16 +56,17 @@ internal class TreeBuilder(
         var entry: Entry? = null
     }
 
-    // An entry of the list of active formatting elements, linked to the entries before and after it and ordered by
-    // a number that grows along the list; a marker has no node.
+    // An entry of the list of active formatting elements, linked to the entries before and after it and ordered from
+    // the oldest; a marker has no node.
     private class Entry(
         var node: Node?,
         val alike: String?,
-    ) {
+    ) : Ordered() {
         var older: Entry? = null
         var newer: Entry? = null
-        var order = 0.0
         var linked = false
+        override val lower: Ordered? get() = older
+        override val higher: Ordered? get() = newer
     }
 
     // A list of open elements in the order of the stack, linked both ways, so that one is taken out of its middle or put
@@ -81,6 +94,7 @@ internal class TreeBuilder(
     private val entriesNamed = HashMap<String, ArrayList<Entry>>()
     private val entriesAlike = HashMap<String, ArrayList<Entry>>()
     private var runSpaces = false
+    private var runNul = false
     private val templateModes = ArrayList<Int>() // Nearest last.
     private var mode = INITIAL
     private var original = INITIAL
@@ -100,9 +114,19 @@ internal class TreeBuilder(
     private val fallback = HashMap<Int, Node?>()
     private val first = HashMap<Int, Node>()
 
-    // The tag being processed.
+    // The tag being processed, whether the walk reads what follows it as markup whatever this decides, and whether the
+    // tokenizer reads what follows it as text.
     private var tagStart = -1
     private var tagAttrs: List<Pair<String, String>> = emptyList()
+    private var readsMarkup = false
+    private var textFollows = false
+
+    // Whether the tokenizer reads the markup's end as text, in a `<plaintext>` or a CDATA section left open.
+    private var endsInText = false
+
+    /** Whether the start tag just read drops a line feed right after it, as a `<pre>` or a `<listing>` does. */
+    var dropsNewline = false
+        private set
 
     private val current: Node? get() = stack.last
 
@@ -118,89 +142,117 @@ internal class TreeBuilder(
         }
     }
 
-    /** A run of text; [visible] when it holds more than spaces, and [spaces] when it holds any. */
+    /**
+     * A run of text; [visible] when it holds a character other than a space or a NUL, [spaces] when it holds a space,
+     * and [nul] when it holds a NUL, which ends the head as any other character does and is dropped in body.
+     */
     fun text(
         visible: Boolean,
         spaces: Boolean,
+        nul: Boolean = false,
     ) {
         if (!started) {
             // Text before anything else of a page opens it, in quirks mode.
-            if (!page || !visible) return
+            if (!page || !(visible || nul)) return
             begin()
         }
         runSpaces = spaces
-        if (inForeignNode()) {
+        runNul = nul
+        if (textInForeign()) {
             if (visible) framesetOk = false
             return
         }
         character(visible)
     }
 
+    /**
+     * A start tag. Returns whether the tokenizer reads what follows it as text, as the tree builder decides it: the body
+     * of a `<title>`, `<script>` or `<plaintext>` it inserts as an HTML element, and not of one it ignores or inserts as
+     * an svg or math element. With [markup], what follows is read as markup all the same, as where the tag stands in a
+     * template's comment.
+     */
     fun startTag(
         name: String,
         start: Int,
         selfClosing: Boolean,
         attrs: List<Pair<String, String>>,
-        rawText: Boolean,
-    ) {
+        markup: Boolean = false,
+    ): Boolean {
         if (!started) begin()
         tagStart = start
         tagAttrs = attrs
         starts += start
         // On a page, a second `<html>` or `<body>` gives its attributes to the page's own, which nothing but the page holds.
         fallback[start] = if (page && (name == "html" || name == "head" || name == "body")) null else insertionParent()
-        val before = current
+        readsMarkup = markup
+        textFollows = false
+        dropsNewline = false
         processStartTag(name, selfClosing)
-        // The walk reads the body of a raw-text element as text, so the element stays current until its end tag; one the
-        // walk reads tags in, as where it takes an svg for closed, is closed by the first tag of it.
-        val top = current
-        if (top != null && top !== before && top.tag == start && top.ns == NS_HTML && (rawText || name in TEXT_ELEMENTS)) {
-            if (mode != TEXT) original = mode
-            mode = TEXT
-        }
+        return textFollows
+    }
+
+    /**
+     * Whether a `<![CDATA[` here is a section: where the current node is an svg or math element, an integration point
+     * included ("If there is an adjusted current node and its parser namespace is not the HTML namespace", the markup
+     * declaration open state).
+     */
+    fun inForeignNode(): Boolean = current.let { it != null && it.ns != NS_HTML }
+
+    /** A CDATA section the markup ends in, whose text runs to the end. */
+    fun cdataOpenAtEnd() {
+        endsInText = true
     }
 
     fun endTag(name: String) {
-        if (!started) return
+        if (!started) begin()
         tagStart = -1
         tagAttrs = emptyList()
-        if (currentNotInHtml()) endTagInForeign(name) else endTagOutsideForeign(name)
+        if (inForeignNode()) endTagInForeign(name) else endTagOutsideForeign(name)
+    }
+
+    /**
+     * A `</` the markup ends in. On a page it is text. In a patch the `</template>` Datastar closes the template with
+     * follows it, and the tokenizer reads the two as one bogus comment.
+     */
+    fun endTagOpenAtEnd() {
+        if (page) text(visible = true, spaces = false)
     }
 
     /**
      * Reports each element the tree holds that a tag made: its tag, which of the tag's elements it is (0 for the
      * tag's own, 1 and on for its copies), and the same of the nearest such element it stands in, or -1 for none.
+     * Where the tree no longer holds a tag's own element, as when a frameset took the body out, its first copy is 0.
      */
     fun finish() {
-        val copies = HashMap<Int, Int>()
-        val number = HashMap<Node, Int>()
-        val nodes = ArrayList<Node>()
-        val above = ArrayList<Node?>()
-        for (child in document.children) {
-            nodes += child
-            above += null
-        }
-        // The nearest element a tag made at or above each node, for the tags the tree builder drops.
+        // In a patch, the `</template></body>` Datastar closes it with is text there.
+        if (!page && endsInText) text(visible = true, spaces = false)
+        // The nodes the tree holds, each before those it holds, and the nearest element a tag made at or above each,
+        // which is also where a tag the tree builder drops is reported.
+        val held = ArrayList<Node>()
         val inside = HashMap<Node, Node?>()
+        val nodes = ArrayList(document.children)
         while (nodes.isNotEmpty()) {
             val node = nodes.removeAt(nodes.size - 1)
-            val parent = above.removeAt(above.size - 1)
-            var here = parent
-            if (node.tag >= 0) {
-                val n = if (first[node.tag] === node) 0 else (copies[node.tag] ?: 0) + 1
-                if (n > 0) copies[node.tag] = n
-                number[node] = n
-                report(node.tag, n, parent?.tag ?: -1, parent?.let { number.getValue(it) } ?: 0)
-                here = node
-            }
-            inside[node] = here
-            for (child in node.children) {
-                nodes += child
-                above += here
+            held += node
+            inside[node] = if (node.tag >= 0) node else node.parent?.let { inside[it] }
+            nodes += node.children
+        }
+        val number = HashMap<Node, Int>()
+        val next = HashMap<Int, Int>()
+        for (node in held) {
+            if (node.tag >= 0 && first[node.tag] === node) {
+                number[node] = 0
+                next[node.tag] = 1
             }
         }
+        for (node in held) {
+            if (node.tag < 0) continue
+            val n = number.getOrPut(node) { next.getOrElse(node.tag) { 0 }.also { next[node.tag] = it + 1 } }
+            val parent = node.parent?.let { inside[it] }
+            report(node.tag, n, parent?.tag ?: -1, parent?.let { number.getValue(it) } ?: 0)
+        }
         for (start in starts) {
-            if (first[start]?.let { it in number } == true) continue
+            if (start in next) continue
             val at = fallback[start]?.let { inside[it] }
             report(start, 0, at?.tag ?: -1, at?.let { number.getValue(it) } ?: 0)
         }
@@ -278,6 +330,16 @@ internal class TreeBuilder(
         attach(create(name, ns))
     }
 
+    // Inserts an element whose body the tokenizer reads as text to its end tag, as the generic raw text and RCDATA
+    // element parsing algorithms do.
+    private fun insertText(name: String) {
+        insertElement(name)
+        if (readsMarkup) return
+        textFollows = true
+        original = mode
+        mode = TEXT
+    }
+
     private fun insertFake(name: String) {
         val node = Node(name, NS_HTML, -1, emptyList())
         attach(node)
@@ -289,7 +351,6 @@ internal class TreeBuilder(
     // each scope are linked in order besides, so that no search goes through the stack.
 
     private val stack = Chain()
-    private val named = HashMap<String, Chain>()
     private val namedAny = HashMap<String, Chain>()
     private val htmlNodes = Chain()
     private val namedHtml = HashMap<String, Chain>()
@@ -329,7 +390,7 @@ internal class TreeBuilder(
     // Whether [node] changes what a search down the stack finds: the list item loop, a reset of the insertion mode,
     // the search for a table or a template.
     private fun decides(node: Node): Boolean =
-        node.name == "li" || node.name == "dd" || node.name == "dt" || isSpecial(node) || node.name in DECIDERS
+        node.name == "li" || node.name == "dd" || node.name == "dt" || isSpecial(node) || (node.ns == NS_HTML && node.name in DECIDERS)
 
     private fun settle(
         node: Node,
@@ -352,8 +413,11 @@ internal class TreeBuilder(
             } else {
                 below?.definition
             }
-        node.decider = if (node.name in DECIDERS) node else below?.decider
-        node.tableOrTemplate = if (node.name == "table" || node.name == "template") node else below?.tableOrTemplate
+        // A reset of the insertion mode and the search for a table or a template stop at HTML elements alone: a MathML
+        // <th> is no cell.
+        val html = node.ns == NS_HTML
+        node.decider = if (html && node.name in DECIDERS) node else below?.decider
+        node.tableOrTemplate = if (html && (node.name == "table" || node.name == "template")) node else below?.tableOrTemplate
     }
 
     // The lists [node] belongs to, the stack first.
@@ -361,8 +425,6 @@ internal class TreeBuilder(
         val out = ArrayList<Chain>(8)
         out += stack
         out += namedAny.getOrPut(node.name) { Chain() }
-        // An svg element whose name the tree builder writes with capitals is closed by no end tag in HTML.
-        if (!(node.ns == NS_SVG && node.name in SVG_CAPITALS)) out += named.getOrPut(node.name) { Chain() }
         if (node.ns == NS_HTML) {
             out += namedHtml.getOrPut(node.name) { Chain() }
             out += htmlNodes
@@ -386,10 +448,9 @@ internal class TreeBuilder(
     }
 
     private fun push(node: Node) {
-        val below = current
-        node.key = (below?.key ?: 0L) + KEY_STEP
-        settle(node, below)
+        settle(node, current)
         node.links = lists(node).map { place(Link(node, it), it.top) }
+        number(node)
         if (node.name == "template" && node.ns == NS_HTML) templates++
     }
 
@@ -433,24 +494,57 @@ internal class TreeBuilder(
         furthest: Node,
         copy: Node,
     ) {
-        val next = furthest.above
-        if (next != null && next.key - furthest.key < 2) {
-            var link = stack.bottom
-            var k = 0L
-            while (link != null) {
-                link.node.key = ++k * KEY_STEP
-                link = link.above
-            }
-        }
-        copy.key = if (next == null) furthest.key + KEY_STEP else furthest.key + (next.key - furthest.key) / 2
         settle(copy, furthest)
+        val onStack = place(Link(copy, stack), furthest.links.first())
+        copy.links = listOf(onStack)
+        number(copy)
         copy.links =
             element.links.map { link ->
+                if (link.chain === stack) return@map onStack
                 var below = link
-                while (below.above.let { it != null && it.node.key < copy.key }) below = below.above!!
+                while (below.above.let { it != null && it.node.order < copy.order }) below = below.above!!
                 place(Link(copy, link.chain), below)
             }
         removeFromStack(element)
+    }
+
+    // Numbers [item], just linked in between its neighbours. Where they leave no room, the fewest places around it whose
+    // numbers fill an aligned range sparsely enough are numbered again evenly across it, as Bender et al. do ("Two
+    // simplified algorithms for maintaining order in a list", 2002), so that a place is numbered again O(log n) times
+    // on average however often new places go in at the same point.
+    private fun number(item: Ordered) {
+        val low = item.lower?.order ?: -1L
+        val high = item.higher?.order ?: ORDER_END
+        if (high - low > 1) {
+            item.order = if (item.higher == null && low + ORDER_STEP < ORDER_END) low + ORDER_STEP else low + (high - low) / 2
+            return
+        }
+        var first: Ordered = item.lower ?: item
+        var last: Ordered = item
+        var count = if (item.lower == null) 1 else 2
+        val at = maxOf(low, 0L)
+        var bits = 0
+        while (true) {
+            bits++
+            val size = 1L shl bits
+            val start = at and (size - 1).inv()
+            while (first.lower.let { it != null && it.order >= start }) {
+                first = first.lower!!
+                count++
+            }
+            while (last.higher.let { it != null && it.order < start + size }) {
+                last = last.higher!!
+                count++
+            }
+            if (bits < ORDER_BITS && count > SPARSE.pow(bits)) continue
+            val step = size / count
+            var place: Ordered? = first
+            for (k in 0 until count) {
+                place!!.order = start + k * step
+                place = place.higher
+            }
+            return
+        }
     }
 
     // Puts [copy] where [node] stands on the stack, and in each list [node] is in, which are the copy's.
@@ -458,7 +552,7 @@ internal class TreeBuilder(
         node: Node,
         copy: Node,
     ) {
-        copy.key = node.key
+        copy.order = node.order
         copy.links = node.links
         node.links = emptyList()
         for (link in copy.links) link.node = copy
@@ -483,7 +577,9 @@ internal class TreeBuilder(
 
     private fun clearBackTo(names: Set<String>) = popTo(nearestHtml(names))
 
-    private fun currentName(): String? = current?.name
+    // The current node's name where it is an HTML element: the rules that ask for one, an implied end tag among them,
+    // pass an svg or math element of the same name by.
+    private fun currentName(): String? = current?.takeIf { it.ns == NS_HTML }?.name
 
     // Whether an open HTML element of one of [names] stands above every element that bounds [scope]. With none open
     // and nothing that bounds it, the standard's search runs off the stack and says yes.
@@ -495,10 +591,10 @@ internal class TreeBuilder(
         var nearest: Node? = null
         for (name in names) {
             val node = namedHtml[name]?.last ?: continue
-            if (nearest == null || node.key > nearest.key) nearest = node
+            if (nearest == null || node.order > nearest.order) nearest = node
         }
         if (nearest == null) return bound == null
-        return bound == null || nearest.key >= bound.key
+        return bound == null || nearest.order >= bound.order
     }
 
     private fun hasInScope(name: String) = inScope(DEFAULT_SCOPE, name)
@@ -512,18 +608,6 @@ internal class TreeBuilder(
     private fun hasInTableScope(name: String) = inScope(TABLE_SCOPE, name)
 
     private fun hasTableBodyContextInTableScope() = inScope(TABLE_SCOPE, "tbody", "thead", "tfoot")
-
-    private fun hasInSelectScope(name: String): Boolean {
-        var node = current
-        while (node != null) {
-            if (node.ns == NS_HTML) {
-                if (node.name == name) return true
-                if (node.name != "option" && node.name != "optgroup") return false
-            }
-            node = node.below
-        }
-        return true
-    }
 
     private fun generateImpliedEndTags() {
         while (currentName() in IMPLIED_END) pop()
@@ -553,19 +637,19 @@ internal class TreeBuilder(
 
     private fun isIntegrationPoint(node: Node): Boolean = isHtmlIntegrationPoint(node) || isMathTextIntegrationPoint(node)
 
-    private fun currentNotInHtml(): Boolean = current.let { it != null && it.ns != NS_HTML }
-
-    private fun inForeignNode(): Boolean = current.let { it != null && it.ns != NS_HTML && !isIntegrationPoint(it) }
+    // Whether text and most start tags are read by the rules for foreign content: the current node is an svg or math
+    // element and no integration point.
+    private fun textInForeign(): Boolean = current.let { it != null && it.ns != NS_HTML && !isIntegrationPoint(it) }
 
     private fun shouldProcessInForeign(name: String): Boolean {
         val node = current ?: return false
         if (node.ns == NS_HTML) return false
         if (name == "svg" && node.name == "annotation-xml" && node.ns == NS_MATH) return false
-        return inForeignNode() || ((name == "mglyph" || name == "malignmark") && !isHtmlIntegrationPoint(node))
+        return textInForeign() || ((name == "mglyph" || name == "malignmark") && !isHtmlIntegrationPoint(node))
     }
 
     private fun popUntilHtmlOrIntegrationPoint() {
-        while (current.let { it != null && it.ns != NS_HTML && !isIntegrationPoint(it) }) pop()
+        while (textInForeign()) pop()
     }
 
     private fun causesExit(name: String): Boolean =
@@ -596,7 +680,7 @@ internal class TreeBuilder(
         }
     }
 
-    private fun lastMarkerOrder(): Double = markers.lastOrNull()?.order ?: Double.NEGATIVE_INFINITY
+    private fun lastMarkerOrder(): Long = markers.lastOrNull()?.order ?: Long.MIN_VALUE
 
     private fun addMarker() {
         val marker = Entry(null, null)
@@ -604,7 +688,7 @@ internal class TreeBuilder(
         markers += marker
     }
 
-    // Links [entry] in after [after], or at the oldest end, and gives it an order between its neighbours.
+    // Links [entry] in after [after], or at the oldest end, and numbers it between its neighbours.
     private fun link(
         after: Entry?,
         entry: Entry,
@@ -616,19 +700,7 @@ internal class TreeBuilder(
         after?.newer = entry
         next?.older = entry
         if (after === newest) newest = entry
-        val low = after?.order ?: 0.0
-        entry.order = if (next == null) low + 1 else (low + next.order) / 2
-        if (next != null && !(entry.order > low && entry.order < next.order)) {
-            // The gap between two entries is used up: number the whole list again.
-            var oldest: Entry = entry
-            while (true) oldest = oldest.older ?: break
-            var n = 1.0
-            var e: Entry? = oldest
-            while (e != null) {
-                e.order = n++
-                e = e.newer
-            }
-        }
+        number(entry)
         val node = entry.node ?: return
         node.entry = entry
         insertByOrder(entriesNamed.getOrPut(node.name) { ArrayList() }, entry)
@@ -691,6 +763,8 @@ internal class TreeBuilder(
     // The adoption agency.
 
     private fun adoptionAgency(name: String) {
+        // A current node of the name that is off the list, as Noah's ark leaves one, is popped and nothing more.
+        current?.let { if (it.ns == NS_HTML && it.name == name && it.entry == null) return pop() }
         repeat(8) {
             val entry = formattingInScopeNamed(name)
             if (entry == null) {
@@ -781,7 +855,6 @@ internal class TreeBuilder(
                 "table" -> return run { mode = IN_TABLE }
                 "body" -> return run { mode = IN_BODY }
                 "frameset" -> return run { mode = IN_FRAMESET }
-                "select" -> return resetForSelect(node)
                 "template" -> return run { mode = templateModes.last() }
                 "html" -> return run { mode = if (head != null) AFTER_HEAD else BEFORE_HEAD }
                 "td", "th" -> if (node.below != null) return run { mode = IN_CELL }
@@ -790,13 +863,6 @@ internal class TreeBuilder(
             node = node.below?.decider
         }
         mode = IN_BODY
-    }
-
-    // A select in a table, short of a template, is read in the table's mode for it.
-    private fun resetForSelect(select: Node) {
-        val below = select.below
-        val found = if (below?.below != null) below.tableOrTemplate else null
-        mode = if (found != null && found.name == "table" && found.below != null) IN_SELECT_IN_TABLE else IN_SELECT
     }
 
     private fun closeTableCell() {
@@ -819,16 +885,12 @@ internal class TreeBuilder(
 
     private fun character(visible: Boolean) {
         when (mode) {
-            INITIAL, BEFORE_HTML, BEFORE_HEAD -> {
-                if (visible) reprocessText(visible)
-            }
-
-            IN_HEAD, IN_HEAD_NO_SCRIPT, AFTER_HEAD -> {
-                if (visible) reprocessText(visible)
+            INITIAL, BEFORE_HTML, BEFORE_HEAD, IN_HEAD, IN_HEAD_NO_SCRIPT, AFTER_HEAD -> {
+                if (visible || runNul) reprocessText(visible)
             }
 
             IN_BODY, IN_CAPTION, IN_CELL, IN_TEMPLATE -> {
-                reconstructFormatting()
+                if (visible || runSpaces) reconstructFormatting()
                 if (visible) framesetOk = false
             }
 
@@ -841,7 +903,7 @@ internal class TreeBuilder(
             }
 
             IN_COLUMN_GROUP -> {
-                if (visible && currentName() == "colgroup") {
+                if ((visible || runNul) && currentName() == "colgroup") {
                     pop()
                     mode = IN_TABLE
                     character(visible)
@@ -849,7 +911,7 @@ internal class TreeBuilder(
             }
 
             AFTER_BODY, AFTER_AFTER_BODY -> {
-                if (visible) {
+                if (visible || runNul) {
                     mode = IN_BODY
                     character(visible)
                 } else {
@@ -1017,14 +1079,6 @@ internal class TreeBuilder(
                 startTagInCell(name, selfClosing)
             }
 
-            IN_SELECT -> {
-                startTagInSelect(name, selfClosing)
-            }
-
-            IN_SELECT_IN_TABLE -> {
-                startTagInSelectInTable(name, selfClosing)
-            }
-
             IN_TEMPLATE -> {
                 startTagInTemplate(name, selfClosing)
             }
@@ -1053,13 +1107,6 @@ internal class TreeBuilder(
                     "noframes" -> startTagInHead(name, selfClosing)
                 }
             }
-
-            TEXT -> {
-                // The walk read this as a tag, where the tree builder reads text: the text element ends here.
-                pop()
-                mode = original
-                startTagOutsideForeign(name, selfClosing)
-            }
         }
     }
 
@@ -1077,7 +1124,7 @@ internal class TreeBuilder(
             }
 
             "title", "noframes", "style", "script" -> {
-                insertElement(name)
+                insertText(name)
             }
 
             "noscript" -> {
@@ -1216,6 +1263,7 @@ internal class TreeBuilder(
 
             "hr" -> {
                 closePInButtonScope()
+                if (hasInScope("select")) generateImpliedEndTags()
                 appendElement(name)
                 framesetOk = false
             }
@@ -1234,13 +1282,14 @@ internal class TreeBuilder(
                 closePInButtonScope()
                 insertElement(name)
                 framesetOk = false
+                dropsNewline = true
             }
 
             "xmp" -> {
                 closePInButtonScope()
                 reconstructFormatting()
                 framesetOk = false
-                insertElement(name)
+                insertText(name)
             }
 
             "svg", "math" -> {
@@ -1287,6 +1336,7 @@ internal class TreeBuilder(
             }
 
             "input" -> {
+                if (hasInScope("select")) popUntilNamePopped("select")
                 reconstructFormatting()
                 appendElement(name)
                 if (!hiddenInput()) framesetOk = false
@@ -1321,24 +1371,42 @@ internal class TreeBuilder(
 
             "iframe" -> {
                 framesetOk = false
-                insertElement(name)
+                insertText(name)
             }
 
+            // Since customizable select, a select holds what the body holds, and is read in the mode it stands in.
             "select" -> {
+                if (hasInScope("select")) {
+                    popUntilNamePopped("select")
+                } else {
+                    reconstructFormatting()
+                    insertElement(name)
+                    framesetOk = false
+                }
+            }
+
+            "option" -> {
+                if (hasInScope("select")) {
+                    generateImpliedEndTagsExcept("optgroup")
+                } else if (currentName() == "option") {
+                    pop()
+                }
                 reconstructFormatting()
                 insertElement(name)
-                framesetOk = false
-                mode = if (mode in TABLE_MODES) IN_SELECT_IN_TABLE else IN_SELECT
             }
 
-            "option", "optgroup" -> {
-                if (currentName() == "option") pop()
+            "optgroup" -> {
+                if (hasInScope("select")) {
+                    generateImpliedEndTags()
+                } else if (currentName() == "option") {
+                    pop()
+                }
                 reconstructFormatting()
                 insertElement(name)
             }
 
             "noembed", "noframes" -> {
-                insertElement(name)
+                insertText(name)
             }
 
             "frameset" -> {
@@ -1352,13 +1420,16 @@ internal class TreeBuilder(
             }
 
             "textarea" -> {
-                insertElement(name)
+                insertText(name)
                 framesetOk = false
             }
 
+            // The tokenizer reads the rest as text, which the tree builder still reads in body.
             "plaintext" -> {
                 closePInButtonScope()
                 insertElement(name)
+                textFollows = !readsMarkup
+                endsInText = textFollows
             }
 
             "col", "th", "td", "tr", "head", "frame", "tbody", "tfoot", "thead", "caption", "colgroup" -> {}
@@ -1558,59 +1629,6 @@ internal class TreeBuilder(
         }
     }
 
-    private fun startTagInSelect(
-        name: String,
-        selfClosing: Boolean,
-    ) {
-        when (name) {
-            "html" -> {
-                startTagInBody(name, selfClosing)
-            }
-
-            "option" -> {
-                if (currentName() == "option") pop()
-                insertElement(name)
-            }
-
-            "optgroup" -> {
-                if (currentName() == "option") pop()
-                if (currentName() == "optgroup") pop()
-                insertElement(name)
-            }
-
-            "hr" -> {
-                if (currentName() == "option") pop()
-                if (currentName() == "optgroup") pop()
-                appendElement(name)
-            }
-
-            "input", "keygen", "textarea", "select" -> {
-                if (hasInSelectScope("select")) {
-                    popUntilNamePopped("select")
-                    resetInsertionMode()
-                    if (name != "select") processStartTag(name, selfClosing)
-                }
-            }
-
-            "script", "template" -> {
-                startTagInHead(name, selfClosing)
-            }
-        }
-    }
-
-    private fun startTagInSelectInTable(
-        name: String,
-        selfClosing: Boolean,
-    ) {
-        if (name in SELECT_IN_TABLE_EXITS) {
-            popUntilNamePopped("select")
-            resetInsertionMode()
-            processStartTag(name, selfClosing)
-        } else {
-            startTagInSelect(name, selfClosing)
-        }
-    }
-
     private fun startTagInTemplate(
         name: String,
         selfClosing: Boolean,
@@ -1671,7 +1689,7 @@ internal class TreeBuilder(
         // The nearest of an element of the name, of any namespace, and an HTML element, short of the stack's first.
         val match = namedAny[name]?.last?.takeIf { it.below != null }
         val html = htmlNodes.last?.takeIf { it.below != null }
-        if (match != null && (html == null || match.key > html.key)) {
+        if (match != null && (html == null || match.order > html.order)) {
             popTo(match.below)
         } else if (html != null) {
             endTagOutsideForeign(name)
@@ -1801,22 +1819,6 @@ internal class TreeBuilder(
 
             IN_CELL -> {
                 endTagInCell(name)
-            }
-
-            IN_SELECT -> {
-                endTagInSelect(name)
-            }
-
-            IN_SELECT_IN_TABLE -> {
-                if (name in SELECT_IN_TABLE_EXITS) {
-                    if (hasInTableScope(name)) {
-                        popUntilNamePopped("select")
-                        resetInsertionMode()
-                        endTag(name)
-                    }
-                } else {
-                    endTagInSelect(name)
-                }
             }
 
             IN_TEMPLATE -> {
@@ -1952,9 +1954,9 @@ internal class TreeBuilder(
     }
 
     private fun genericEndTagInBody(name: String) {
-        val node = named[name]?.last ?: return
+        val node = namedHtml[name]?.last ?: return
         val special = specials.last
-        if (special != null && special.key > node.key) return
+        if (special != null && special.order > node.order) return
         if (node.below == null) return
         generateImpliedEndTagsExcept(name)
         if (node.onStack) popTo(node.below)
@@ -2090,77 +2092,44 @@ internal class TreeBuilder(
         }
     }
 
-    private fun endTagInSelect(name: String) {
-        when (name) {
-            "optgroup" -> {
-                if (currentName() == "option" && current?.below?.name == "optgroup") pop()
-                if (currentName() == "optgroup") pop()
-            }
-
-            "option" -> {
-                if (currentName() == "option") pop()
-            }
-
-            "select" -> {
-                if (hasInSelectScope("select")) {
-                    popUntilNamePopped("select")
-                    resetInsertionMode()
-                }
-            }
-
-            "template" -> {
-                templateEndTag()
-            }
-        }
-    }
-
     companion object {
-        private val SVG_BLOCK = regex("""<svg(\s[^>]*>|>)([\s\S]*?)</svg>""", RegexOption.IGNORE_CASE)
         private val DOCUMENT_END = regex("""</html>|</head>|</body>""")
 
-        /** Whether Datastar reads [html] as a page and not inside a template: it holds `</html>`, `</head>` or `</body>` outside an svg. */
-        fun readsAsPage(html: String): Boolean = DOCUMENT_END.containsMatchIn(SVG_BLOCK.replace(html, ""))
+        /**
+         * Whether Datastar reads [html] as a page and not inside a template: whether it holds `</html>`, `</head>` or
+         * `</body>` once each match of `/<svg(\s[^>]*>|>)([\s\S]*?)<\/svg>/gi` is taken out, as patchElements.ts tests it.
+         * In one pass: where no `>`, or no `</svg>`, follows an `<svg`, none follows a later one either, which the
+         * expression searches the rest of the markup again to find out.
+         */
+        fun readsAsPage(html: String): Boolean {
+            val kept = StringBuilder()
+            var from = 0
+            var at = 0
+            while (true) {
+                val open = html.indexOfAsciiIgnoreCase("<svg", at)
+                if (open < 0) break
+                at = open + 1
+                val next = html.getOrNull(open + 4) ?: break
+                val head =
+                    when {
+                        next == '>' -> open + 5
+                        next.isJsSpace() -> html.indexOf('>', open + 5).takeIf { it >= 0 }?.plus(1) ?: break
+                        else -> continue
+                    }
+                val close = html.indexOfAsciiIgnoreCase("</svg>", head)
+                if (close < 0) break
+                kept.append(html, from, open)
+                from = close + 6
+                at = from
+            }
+            kept.append(html, from, html.length)
+            return DOCUMENT_END.containsMatchIn(kept)
+        }
 
-        // The svg elements whose names the tree builder writes with capitals, as parse5 lists them.
-        val SVG_CAPITALS =
-            setOf(
-                "altglyph",
-                "altglyphdef",
-                "altglyphitem",
-                "animatecolor",
-                "animatemotion",
-                "animatetransform",
-                "clippath",
-                "feblend",
-                "fecolormatrix",
-                "fecomponenttransfer",
-                "fecomposite",
-                "feconvolvematrix",
-                "fediffuselighting",
-                "fedisplacementmap",
-                "fedistantlight",
-                "feflood",
-                "fefunca",
-                "fefuncb",
-                "fefuncg",
-                "fefuncr",
-                "fegaussianblur",
-                "feimage",
-                "femerge",
-                "femergenode",
-                "femorphology",
-                "feoffset",
-                "fepointlight",
-                "fespecularlighting",
-                "fespotlight",
-                "fetile",
-                "feturbulence",
-                "foreignobject",
-                "glyphref",
-                "lineargradient",
-                "radialgradient",
-                "textpath",
-            )
+        // What `\s` matches in JavaScript.
+        private fun Char.isJsSpace(): Boolean =
+            this == ' ' || this in '\t'..'\r' || this == '\u00a0' || this == '\u1680' || this in '\u2000'..'\u200a' ||
+                this == '\u2028' || this == '\u2029' || this == '\u202f' || this == '\u205f' || this == '\u3000' || this == '\ufeff'
 
         private val DOCTYPE =
             regex(
@@ -2246,15 +2215,18 @@ internal class TreeBuilder(
             return systemId == null && QUIRKS_WITHOUT_SYSTEM.any { publicId.startsWith(it) }
         }
 
-        // The HTML elements whose content the tree builder reads as text.
-        val TEXT_ELEMENTS = setOf("title", "textarea", "style", "xmp", "iframe", "noembed", "noframes", "script", "plaintext")
-
         const val DEFAULT_SCOPE = 0
         const val BUTTON_SCOPE = 1
         const val LIST_SCOPE = 2
         const val TABLE_SCOPE = 3
         const val SCOPES = 4
-        const val KEY_STEP = 1L shl 20
+
+        // Places are numbered below 2^62, an appended one [ORDER_STEP] above the last, and a range of 2^k numbers is
+        // sparse enough while it holds no more than (4/3)^k places, the density Bender et al. take with T = 1.5.
+        const val ORDER_BITS = 62
+        const val ORDER_END = 1L shl ORDER_BITS
+        const val ORDER_STEP = 1L shl 20
+        const val SPARSE = 4.0 / 3.0
 
         // The elements a reset of the insertion mode stops at.
         val DECIDERS =
@@ -2268,7 +2240,6 @@ internal class TreeBuilder(
                 "table",
                 "body",
                 "frameset",
-                "select",
                 "template",
                 "html",
                 "td",
@@ -2290,8 +2261,6 @@ internal class TreeBuilder(
         const val IN_TABLE_BODY = 12
         const val IN_ROW = 13
         const val IN_CELL = 14
-        const val IN_SELECT = 15
-        const val IN_SELECT_IN_TABLE = 16
         const val IN_TEMPLATE = 17
         const val AFTER_BODY = 18
         const val IN_FRAMESET = 19
@@ -2299,7 +2268,6 @@ internal class TreeBuilder(
         const val AFTER_AFTER_BODY = 21
         const val AFTER_AFTER_FRAMESET = 22
 
-        val TABLE_MODES = setOf(IN_TABLE, IN_CAPTION, IN_TABLE_BODY, IN_ROW, IN_CELL)
         val HEADINGS = setOf("h1", "h2", "h3", "h4", "h5", "h6")
         val CELLS = setOf("td", "th")
         val TABLE_SECTIONS = setOf("tbody", "thead", "tfoot")
@@ -2308,10 +2276,9 @@ internal class TreeBuilder(
         val TABLE_BODY_CONTEXT = setOf("tbody", "tfoot", "thead", "template", "html")
         val TABLE_ROW_CONTEXT = setOf("tr", "template", "html")
         val TABLE_VOID = setOf("caption", "col", "colgroup", "tbody", "td", "tfoot", "th", "thead", "tr")
-        val SELECT_IN_TABLE_EXITS = setOf("caption", "table", "tbody", "tfoot", "thead", "tr", "td", "th")
         val IMPLIED_END = setOf("dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc")
         val IMPLIED_END_THOROUGHLY = IMPLIED_END + setOf("caption", "colgroup", "tbody", "td", "tfoot", "th", "thead", "tr")
-        val SCOPING = setOf("applet", "caption", "html", "marquee", "object", "table", "td", "template", "th")
+        val SCOPING = setOf("applet", "caption", "html", "marquee", "object", "select", "table", "td", "template", "th")
         val SCOPING_LIST = SCOPING + setOf("ol", "ul")
         val SCOPING_BUTTON = SCOPING + "button"
         val SCOPING_MATH = setOf("annotation-xml", "mi", "mn", "mo", "ms", "mtext")
@@ -2368,6 +2335,7 @@ internal class TreeBuilder(
                 "article",
                 "details",
                 "search",
+                "select",
                 "section",
                 "summary",
                 "listing",

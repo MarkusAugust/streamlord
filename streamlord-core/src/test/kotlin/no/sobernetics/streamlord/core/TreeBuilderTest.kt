@@ -1,13 +1,18 @@
 package no.sobernetics.streamlord.core
 
 import no.sobernetics.streamlord.core.domain.MarkupVisitor
+import no.sobernetics.streamlord.core.domain.TreeBuilder
 import no.sobernetics.streamlord.core.domain.walkMarkup
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * Where the walk says the browser's tree puts each element (#411). Each tag is named by its `id`, and each answer is
- * the one parse5 gives; treeBuilder.test.ts in the VS Code tests holds the analysis to parse5 over generated markup.
+ * the one Brave 159's DOMParser gives, which is parse5's but for a select and a CDATA section at an integration point,
+ * where parse5 8.1.1 reads markup as the standard did before; treeBuilder.test.ts in the VS Code tests holds the
+ * analysis to parse5 over generated markup.
  */
 @OptIn(InternalStreamlordApi::class)
 class TreeBuilderTest {
@@ -179,6 +184,24 @@ class TreeBuilderTest {
     }
 
     @Test
+    fun `markup is told from a patch as Datastar's own expression tells it`() {
+        // Each answer is what `/<\/html>|<\/head>|<\/body>/.test(m.replace(/<svg(\s[^>]*>|>)([\s\S]*?)<\/svg>/gim, ""))` gives in Node.
+        for (page in listOf("<svg><svg><svg></body>", "</bo<svg></svg>dy>", "<svgx></body></svg>", "<svg\u001cx></body></svg>")) {
+            assertTrue(TreeBuilder.readsAsPage(page), page)
+        }
+        for (page in listOf("<svg><svg></svg></body></svg>", "<svg/></body></svg>")) assertTrue(TreeBuilder.readsAsPage(page), page)
+        val patches =
+            listOf(
+                "<svg></body></svg>",
+                "<SVG x></body></Svg>",
+                "<svg\u00a0x></body></svg>",
+                "<svg x>y</body></svg>",
+                "<svg </body>></svg>",
+            )
+        for (patch in patches + listOf("<svg x</body></svg>", "</BODY>")) assertFalse(TreeBuilder.readsAsPage(patch), patch)
+    }
+
+    @Test
     fun `a table in an svg leaves the svg`() {
         assertEquals(mapOf("s" to "-", "t" to "-"), tree("""<svg id=s><table id=t>"""))
     }
@@ -194,11 +217,62 @@ class TreeBuilderTest {
             mapOf("l" to "-", "m" to "l", "t" to "m", "x" to "t", "y" to "t", "d" to "m"),
             tree("""<li id=l><marquee id=m><math id=t></li><textarea id=x></textarea><textarea id=y></textarea><div id=d>"""),
         )
-        // The other way round: the tree builder reads the <script> as text, the walk does not.
+        // The other way round: the frameset drops the <math>, so the tree builder reads the <noframes> as text, the walk does not.
         assertEquals(
-            mapOf("h" to "-", "s" to "-", "m" to "s", "x" to "s", "r" to "s"),
-            tree("""<head id=h><select id=s><math id=m><script id=x></script><hr id=r></head>"""),
+            mapOf("f" to "-", "m" to "f", "x" to "f", "y" to "f"),
+            tree("""<frameset id=f><math id=m><noframes id=x><frame id=r></noframes><frame id=y></html>"""),
         )
+    }
+
+    @Test
+    fun `a raw-text start tag the tree builder ignores leaves what follows it markup`() {
+        assertEquals(mapOf("a" to "-", "b" to "-"), tree("<col id=a><xmp><col id=b>"))
+        assertEquals(mapOf("f" to "-", "r" to "f"), tree("<frameset id=f></head><style><frame id=r>"))
+        assertEquals(mapOf("f" to "-", "u" to "-"), tree("<html><frameset id=f></frameset></html><xmp><u id=u>"))
+    }
+
+    @Test
+    fun `where the tree builder keeps an svg or a math open or drops it, what follows is read as the tree builder reads it`() {
+        // The </i> and the </td> close nothing to the tree builder, so the <title> and the <xmp> are MathML and SVG.
+        assertEquals(
+            mapOf("i" to "-", "t" to "i", "m" to "i", "x" to "m", "e" to "i"),
+            tree("<i id=i><table id=t><math id=m></i><title id=x><em id=e>"),
+        )
+        assertEquals(mapOf("s" to "-", "x" to "s", "a" to "x"), tree("<td><svg id=s></td><xmp id=x><a id=a></body>"))
+        // A frameset drops the <svg>, so the <![CDATA[ is a bogus comment that the first > ends.
+        assertEquals(mapOf("f" to "-", "r" to "f"), tree("<frameset id=f><svg><![CDATA[><frame id=r></html>"))
+    }
+
+    @Test
+    fun `the text in a plaintext opens a copy of a formatting element left open`() {
+        assertEquals("p#p(b#b),plaintext#t(b#b)", elements("<p id=p><b id=b><plaintext id=t>x"))
+        assertEquals("p#p(b#b),plaintext#t(b#b)", elements("<p id=p><b id=b></p><plaintext id=t></body>"))
+        // In a patch, the end of the template Datastar reads it in is text in the plaintext.
+        assertEquals("p#p(b#b),plaintext#t(b#b)", elements("<p id=p><b id=b></p><plaintext id=t>"))
+    }
+
+    @Test
+    fun `a less-than sign at the end is text that opens a copy of a formatting element left open`() {
+        assertEquals("b#b,p#p(b#b)", elements("<p id=p><b id=b></p><"))
+        assertEquals("form#f(i#i),p#p(i#i)", elements("<p id=p><i id=i><form id=f></head></"))
+        // In a patch, the `</template>` Datastar closes it with follows, and makes a bogus comment of the `</`.
+        assertEquals("p#p(b#b)", elements("<p id=p><b id=b></p></"))
+    }
+
+    @Test
+    fun `a line feed right after a pre or a listing is dropped, and opens no copy of a formatting element`() {
+        assertEquals("p#p(b#b),pre#r", elements("<p id=p><b id=b></p><pre id=r>\n</pre>"))
+        assertEquals("p#p(b#b),pre#r", elements("<p id=p><b id=b></p><pre id=r>\r\n</pre>"))
+        assertEquals("listing#r(b#b),p#p(b#b)", elements("<p id=p><b id=b></p><listing id=r>\n\n</listing>"))
+        // A comment between them is a token of its own: the line feed after it stays.
+        assertEquals("p#p(b#b),pre#r(b#b)", elements("<p id=p><b id=b></p><pre id=r><!---->\n</pre>"))
+    }
+
+    @Test
+    fun `a NUL ends the head as text does, and in body is dropped without opening a copy of a formatting element`() {
+        assertEquals(mapOf("b" to "-", "d" to "-"), tree("</col>\u0000<body id=b><div id=d></body>"))
+        assertEquals("noscript#n(script#s),style", elements("<style></style>\u0000<noscript id=n><script id=s></script></body>"))
+        assertEquals("p#p(b#b),title#t", elements("<p id=p><b id=b></p>\u0000<title id=t></title>"))
     }
 
     @Test
@@ -206,6 +280,27 @@ class TreeBuilderTest {
         assertEquals(
             mapOf("s" to "-", "f" to "s", "a" to "f", "b" to "a"),
             tree("""<!DOCTYPE html><svg id=s><foreignObject id=f><span id=a></foreignObject><i id=b></body>"""),
+        )
+    }
+
+    @Test
+    fun `an end tag in HTML closes no MathML or SVG element of its name, which stops it as special`() {
+        assertEquals("math#m(mtext#t(a#a(span#s)))", elements("<math id=m><mtext id=t><a id=a></mtext><span id=s>"))
+        assertEquals("svg#g(title#t(b#b(nobr#n)))", elements("<svg id=g><title id=t><b id=b></title><nobr id=n>"))
+        assertEquals("math#m(mi#i(span#s(blockquote#q)))", elements("<math id=m><mi id=i><span id=s></mi><blockquote id=q>"))
+    }
+
+    @Test
+    fun `an end tag in body implies the end of no svg element of an HTML name`() {
+        assertEquals("form#f(svg#s(option#o(style#y)))", elements("<form id=f><svg id=s><option id=o></form><style id=y></body>"))
+    }
+
+    @Test
+    fun `a MathML cell is no cell to the table modes`() {
+        // #549: a </table> in the MathML <mi> threw, after the MathML <th> set the mode to "in cell".
+        assertEquals(
+            "div#d,math#m(th#h(mi#i(template#p))),table#t",
+            elements("<table id=t><math id=m><th id=h><mi id=i><template id=p></template></table><div id=d>"),
         )
     }
 
@@ -225,6 +320,14 @@ class TreeBuilderTest {
         assertEquals(p, tree("""<!DOCTYPE><p id=p><table id=t></body>"""))
         assertEquals(p, tree("""x<!DOCTYPE html><p id=p><table id=t></body>"""))
         assertEquals(p, tree("""<p id=p><table id=t>"""))
+    }
+
+    @Test
+    fun `an end tag before anything else of a page opens the page's own elements`() {
+        // The <body> after it gives its attributes to the page's own body, so it is reported at the top.
+        assertEquals(mapOf("b" to "-", "u" to "-"), tree("</body><body id=b><u id=u>"))
+        assertEquals(mapOf("b" to "-", "i" to "-"), tree("</br><body id=b></body><i id=i>"))
+        assertEquals(mapOf("n" to "-", "x" to "n"), tree("</head><noscript id=n><x id=x>"))
     }
 
     @Test
@@ -250,5 +353,58 @@ class TreeBuilderTest {
         // closes it: the text after it opens no further copy.
         val html = "<b id=b>" + "<div>".repeat(7) + "<div id=d><svg id=s></b></b>x"
         assertEquals("b#b,div(b#b,div(b#b,div(b#b,div(b#b,div(b#b,div(b#b,div(b#b,div#d(b#b(svg#s)))))))))", elements(html))
+    }
+
+    @Test
+    fun `an end tag of a formatting element Noah's ark took off the list pops the current node and does no more`() {
+        // The fourth <big> takes the first off the list of active formatting elements; the </big> then pops that first
+        // one as the current node, and the text reopens the three left on the list at the top.
+        assertEquals(
+            "big#k(big#k(big#k)),big#k(dl#d(big#k(big#k(big#k))))",
+            elements("<big id=k><dl id=d><big id=k><big id=k><big id=k></dl></big>e"),
+        )
+        assertEquals(
+            "small#k(nobr#n(small#k(small#k(small#k)))),small#k(small#k(small#k))",
+            elements("<small id=k><nobr id=n><small id=k><small id=k><small id=k></NOBR></small>n"),
+        )
+    }
+
+    @Test
+    fun `a tag whose element a frameset took out with the body is reported once, by the copy the tree holds`() {
+        // The line feed reopens the <a> in the <html>; the <p> and the <m> went with the body and are reported where they
+        // would have stood.
+        assertEquals("a#a,frameset#f,m#m,p#p", elements("<p id=p><a id=a><m id=m><frameset id=f></frameset></html>\n"))
+    }
+
+    @Test
+    fun `the text of a CDATA section is text to the tree builder, which a frameset then finds`() {
+        // The frameset the tree builder ignores is reported where it would have stood.
+        assertEquals(
+            "div#d,frameset#f,math#m(m#n)",
+            elements("<math id=m><m id=n><![CDATA[y]]></m></math><frameset id=f><div id=d></body>"),
+        )
+    }
+
+    @Test
+    fun `a CDATA section is one wherever the current node is an svg or math element, an integration point included`() {
+        assertEquals("svg#s(desc#d)", elements("<svg id=s><desc id=d><![CDATA[><a id=a>x</a>]]></desc></svg></body>"))
+        // Its text is read in body there.
+        assertEquals(
+            "div#v,frameset#f,svg#s(desc#d)",
+            elements("<svg id=s><desc id=d><![CDATA[x]]></desc></svg><frameset id=f><div id=v></body>"),
+        )
+        // In a patch, a section the markup ends in holds the end of Datastar's template, which is text that reopens the <b>.
+        assertEquals("svg#s(desc#d(b#b,p#p(b#b)))", elements("<svg id=s><desc id=d><p id=p><b id=b></p><![CDATA["))
+    }
+
+    @Test
+    fun `a select holds what the body holds, as the standard reads it since customizable select`() {
+        assertEquals("select#s(style#y)", elements("<select id=s><style id=y><b id=b></b></style></select>"))
+        assertEquals("select#s(b#b(i#i))", elements("<select id=s><b id=b><i id=i></select>"))
+        // What a select held as markup in the in select mode, its raw-text elements' bodies are text now.
+        assertEquals("select#s(xmp)", elements("<select id=s><xmp></select><u id=u>"))
+        assertEquals("select#s(noembed),table#t", elements("<table id=t><select id=s><noembed><td id=d>"))
+        // A select holds the <svg>, so the <![CDATA[ is a section that runs to the end.
+        assertEquals("select#a(svg)", elements("<select id=a><svg><![CDATA[<b><optgroup id=o>"))
     }
 }
