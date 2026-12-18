@@ -67,8 +67,9 @@ class TreeBuilderTest {
         }
     }
 
-    // The whole tree, each element and copy by its name and `#id`, as `name(children)` with the children sorted, since
-    // the tree builder keeps no order among them; the form the expected trees were printed in from parse5.
+    // The tree as the walk reports it, each element and copy by its tag's name and `#id`, as `name(children)` with the
+    // children sorted, since the reports carry no order among them; the form the expected trees were printed in from
+    // parse5. A tag the tree builder drops is reported where it would have stood, so it shows here as an element.
     private fun elements(html: String): String {
         val names = HashMap<Int, String>()
         val children = HashMap<Pair<Int, Int>, MutableList<Pair<Int, Int>>>()
@@ -244,7 +245,7 @@ class TreeBuilderTest {
 
     @Test
     fun `an end tag in an svg reaches a copy of a formatting element as the HTML element it stands in`() {
-        // The first </b> carries the <b> up past the eight blocks and leaves its copy open under the svg. The second is
+        // The first </b> carries the <b> up past the eight blocks and leaves its copy open with the svg in it. The second is
         // read in body by that copy, and the adoption agency takes it off the list of active formatting elements as it
         // closes it: the text after it opens no further copy.
         val html = "<b id=b>" + "<div>".repeat(7) + "<div id=d><svg id=s></b></b>x"

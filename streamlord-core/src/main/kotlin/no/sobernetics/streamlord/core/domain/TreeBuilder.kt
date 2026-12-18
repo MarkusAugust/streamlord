@@ -28,9 +28,13 @@ internal class TreeBuilder(
         var parent: Node? = null
         val children = ArrayList<Node>()
 
-        // Its place on the stack of open elements, and what a search down the stack from it finds.
+        // Its place on the stack of open elements: a key that grows up the stack, its link in the stack and in each list
+        // of open elements it belongs to, and what a search down the stack from it finds.
         var key = 0L
-        var onStack = false
+        var links: List<Link> = emptyList()
+        val onStack: Boolean get() = links.isNotEmpty()
+        val below: Node? get() = links.firstOrNull()?.below?.node
+        val above: Node? get() = links.firstOrNull()?.above?.node
         var item: Node? = null
         var definition: Node? = null
         var decider: Node? = null
@@ -52,8 +56,24 @@ internal class TreeBuilder(
         var linked = false
     }
 
+    // A list of open elements in the order of the stack, linked both ways, so that one is taken out of its middle or put
+    // in there without moving the rest: the adoption agency does both, once for each block it carries an element past.
+    private class Chain {
+        var top: Link? = null
+        var bottom: Link? = null
+        val last: Node? get() = top?.node
+    }
+
+    // An open element's place in a [Chain]; a copy that replaces the element on the stack takes over its places.
+    private class Link(
+        var node: Node,
+        val chain: Chain,
+    ) {
+        var below: Link? = null
+        var above: Link? = null
+    }
+
     private val document = Node("#document", NS_HTML, -1, emptyList())
-    private val stack = ArrayList<Node>()
 
     // The list of active formatting elements, its markers, and its entries by name and by what Noah's ark compares.
     private var newest: Entry? = null
@@ -84,7 +104,10 @@ internal class TreeBuilder(
     private var tagStart = -1
     private var tagAttrs: List<Pair<String, String>> = emptyList()
 
-    private val current: Node? get() = stack.lastOrNull()
+    private val current: Node? get() = stack.last
+
+    // The element right above the stack's first: the body, where one is open.
+    private val second: Node? get() = stack.bottom?.above?.node
 
     /** A doctype, [declaration] from its `<` to past its `>`: before anything else of a page, it decides quirks mode. */
     fun doctype(declaration: String) {
@@ -262,15 +285,16 @@ internal class TreeBuilder(
     }
 
     // The stack of open elements. Each open element has a key that grows up the stack, and keeps what a search down
-    // the stack from it finds; the open elements of each name, the special ones and those that bound each scope are
-    // kept in order besides, so that no search goes through the stack.
+    // the stack from it finds; the open elements of each name, the HTML ones, the special ones and those that bound
+    // each scope are linked in order besides, so that no search goes through the stack.
 
-    private val named = HashMap<String, ArrayList<Node>>()
-    private val namedAny = HashMap<String, ArrayList<Node>>()
-    private val htmlNodes = ArrayList<Node>()
-    private val namedHtml = HashMap<String, ArrayList<Node>>()
-    private val specials = ArrayList<Node>()
-    private val bounds = Array(SCOPES) { ArrayList<Node>() }
+    private val stack = Chain()
+    private val named = HashMap<String, Chain>()
+    private val namedAny = HashMap<String, Chain>()
+    private val htmlNodes = Chain()
+    private val namedHtml = HashMap<String, Chain>()
+    private val specials = Chain()
+    private val bounds = Array(SCOPES) { Chain() }
 
     private fun isSpecial(node: Node): Boolean =
         when (node.ns) {
@@ -332,145 +356,132 @@ internal class TreeBuilder(
         node.tableOrTemplate = if (node.name == "table" || node.name == "template") node else below?.tableOrTemplate
     }
 
-    private fun lists(node: Node): List<ArrayList<Node>> {
-        val out = ArrayList<ArrayList<Node>>(6)
-        out += namedAny.getOrPut(node.name) { ArrayList() }
+    // The lists [node] belongs to, the stack first.
+    private fun lists(node: Node): List<Chain> {
+        val out = ArrayList<Chain>(8)
+        out += stack
+        out += namedAny.getOrPut(node.name) { Chain() }
         // An svg element whose name the tree builder writes with capitals is closed by no end tag in HTML.
-        if (!(node.ns == NS_SVG && node.name in SVG_CAPITALS)) out += named.getOrPut(node.name) { ArrayList() }
-        if (node.ns == NS_HTML) out += namedHtml.getOrPut(node.name) { ArrayList() }
+        if (!(node.ns == NS_SVG && node.name in SVG_CAPITALS)) out += named.getOrPut(node.name) { Chain() }
+        if (node.ns == NS_HTML) {
+            out += namedHtml.getOrPut(node.name) { Chain() }
+            out += htmlNodes
+        }
         if (isSpecial(node)) out += specials
         for (scope in 0 until SCOPES) if (bounds(node, scope)) out += bounds[scope]
         return out
     }
 
+    // Links [link] into its list right above [below], or at the bottom.
+    private fun place(
+        link: Link,
+        below: Link?,
+    ): Link {
+        val above = if (below == null) link.chain.bottom else below.above
+        link.below = below
+        link.above = above
+        if (below == null) link.chain.bottom = link else below.above = link
+        if (above == null) link.chain.top = link else above.below = link
+        return link
+    }
+
     private fun push(node: Node) {
         val below = current
         node.key = (below?.key ?: 0L) + KEY_STEP
-        node.onStack = true
         settle(node, below)
-        stack += node
-        for (list in lists(node)) list += node
-        if (node.ns == NS_HTML) htmlNodes += node
+        node.links = lists(node).map { place(Link(node, it), it.top) }
         if (node.name == "template" && node.ns == NS_HTML) templates++
     }
 
-    private fun pop() {
-        val node = stack.removeAt(stack.size - 1)
-        node.onStack = false
-        for (list in lists(node)) list.removeAt(list.lastIndexOf(node))
-        if (node.name == "template" && node.ns == NS_HTML) templates--
+    private fun pop() = removeFromStack(current!!)
+
+    // Pops the open elements above [node], or all of them for none.
+    private fun popTo(node: Node?) {
+        while (current.let { it != null && it !== node }) pop()
     }
 
-    private fun shortenTo(length: Int) {
-        while (stack.size > length) pop()
-    }
-
-    // Where [node] stands on the stack, by its key.
-    private fun indexOf(node: Node): Int {
-        if (!node.onStack) return -1
-        var low = 0
-        var high = stack.size - 1
-        while (low <= high) {
-            val mid = (low + high) ushr 1
-            val key = stack[mid].key
-            when {
-                key < node.key -> low = mid + 1
-                key > node.key -> high = mid - 1
-                else -> return mid
-            }
+    // What a search down from [from] and each element above it finds, after an element below that decides one came or
+    // went.
+    private fun resettle(from: Node?) {
+        var node = from
+        while (node != null) {
+            settle(node, node.below)
+            node = node.above
         }
-        return -1
-    }
-
-    // What a search down from each element above [from] finds, after an element that decides one came or went.
-    private fun resettle(from: Int) {
-        for (i in maxOf(from, 0) until stack.size) settle(stack[i], stack.getOrNull(i - 1))
     }
 
     private fun removeFromStack(node: Node) {
-        val i = indexOf(node)
-        if (i < 0) return
-        if (i == stack.size - 1) {
-            pop()
-            return
+        if (!node.onStack) return
+        val next = node.above
+        for (link in node.links) {
+            val below = link.below
+            val above = link.above
+            if (below == null) link.chain.bottom = above else below.above = above
+            if (above == null) link.chain.top = below else above.below = below
         }
-        stack.removeAt(i)
-        node.onStack = false
-        for (list in lists(node)) list.removeAt(list.lastIndexOf(node))
+        node.links = emptyList()
         if (node.name == "template" && node.ns == NS_HTML) templates--
-        if (decides(node)) resettle(i)
+        if (next != null && decides(node)) resettle(next)
     }
 
-    // Puts [node] on the stack right after [after], as the adoption agency does with a formatting element's copy.
-    private fun insertAfter(
-        after: Node,
-        node: Node,
+    // Takes the formatting [element] off the stack and puts its [copy] in right after [furthest], as the adoption agency
+    // does. The copy is in the lists the element is in, and goes into each above the last of its elements up to
+    // [furthest]: going up from the element, that passes only the few the adoption agency left between the two. A
+    // formatting element is no template and decides no search down the stack, so nothing above it is settled again.
+    private fun carryPast(
+        element: Node,
+        furthest: Node,
+        copy: Node,
     ) {
-        val i = indexOf(after) + 1
-        val next = stack.getOrNull(i)
-        if (next != null && next.key - after.key < 2) {
-            for ((k, n) in stack.withIndex()) n.key = (k + 1) * KEY_STEP
+        val next = furthest.above
+        if (next != null && next.key - furthest.key < 2) {
+            var link = stack.bottom
+            var k = 0L
+            while (link != null) {
+                link.node.key = ++k * KEY_STEP
+                link = link.above
+            }
         }
-        node.key = if (next == null) after.key + KEY_STEP else after.key + (next.key - after.key) / 2
-        node.onStack = true
-        stack.add(i, node)
-        settle(node, after)
-        for (list in lists(node)) list.add(insertionPoint(list, node.key), node)
-        if (node.name == "template" && node.ns == NS_HTML) templates++
-        if (decides(node)) resettle(i + 1)
+        copy.key = if (next == null) furthest.key + KEY_STEP else furthest.key + (next.key - furthest.key) / 2
+        settle(copy, furthest)
+        copy.links =
+            element.links.map { link ->
+                var below = link
+                while (below.above.let { it != null && it.node.key < copy.key }) below = below.above!!
+                place(Link(copy, link.chain), below)
+            }
+        removeFromStack(element)
     }
 
-    private fun insertionPoint(
-        list: ArrayList<Node>,
-        key: Long,
-    ): Int {
-        var i = list.size
-        while (i > 0 && list[i - 1].key > key) i--
-        return i
-    }
-
-    // Puts [copy] where [node] stands on the stack.
+    // Puts [copy] where [node] stands on the stack, and in each list [node] is in, which are the copy's.
     private fun replaceOnStack(
         node: Node,
         copy: Node,
     ) {
-        val i = indexOf(node)
         copy.key = node.key
-        copy.onStack = true
-        node.onStack = false
-        stack[i] = copy
-        settle(copy, stack.getOrNull(i - 1))
-        for (list in lists(node)) list[list.lastIndexOf(node)] = copy
+        copy.links = node.links
+        node.links = emptyList()
+        for (link in copy.links) link.node = copy
+        settle(copy, copy.below)
     }
 
+    // Pops down to the nearest HTML element of [name], or one of any namespace at the bottom, and pops it too; with
+    // none, pops everything.
     private fun popUntilNamePopped(name: String) {
-        var i = stack.size
-        do {
-            i = lastIndexOfName(name, i - 1)
-        } while (i > 0 && stack[i].ns != NS_HTML)
-        shortenTo(maxOf(i, 0))
+        var node = current
+        while (node != null && (node.name != name || (node.ns != NS_HTML && node.below != null))) node = node.below
+        popTo(node?.below)
     }
 
-    private fun lastIndexOfName(
-        name: String,
-        from: Int,
-    ): Int {
-        var i = from
-        while (i >= 0 && stack[i].name != name) i--
-        return i
+    private fun nearestHtml(names: Set<String>): Node? {
+        var node = current
+        while (node != null && !(node.name in names && node.ns == NS_HTML)) node = node.below
+        return node
     }
 
-    private fun popUntilPopped(names: Set<String>) {
-        var i = stack.size - 1
-        while (i >= 0 && !(stack[i].name in names && stack[i].ns == NS_HTML)) i--
-        shortenTo(maxOf(i, 0))
-    }
+    private fun popUntilPopped(names: Set<String>) = popTo(nearestHtml(names)?.below)
 
-    private fun clearBackTo(names: Set<String>) {
-        var i = stack.size - 1
-        while (i >= 0 && !(stack[i].name in names && stack[i].ns == NS_HTML)) i--
-        shortenTo(i + 1)
-    }
+    private fun clearBackTo(names: Set<String>) = popTo(nearestHtml(names))
 
     private fun currentName(): String? = current?.name
 
@@ -480,10 +491,10 @@ internal class TreeBuilder(
         scope: Int,
         vararg names: String,
     ): Boolean {
-        val bound = bounds[scope].lastOrNull()
+        val bound = bounds[scope].last
         var nearest: Node? = null
         for (name in names) {
-            val node = namedHtml[name]?.lastOrNull() ?: continue
+            val node = namedHtml[name]?.last ?: continue
             if (nearest == null || node.key > nearest.key) nearest = node
         }
         if (nearest == null) return bound == null
@@ -503,11 +514,13 @@ internal class TreeBuilder(
     private fun hasTableBodyContextInTableScope() = inScope(TABLE_SCOPE, "tbody", "thead", "tfoot")
 
     private fun hasInSelectScope(name: String): Boolean {
-        for (i in stack.indices.reversed()) {
-            val node = stack[i]
-            if (node.ns != NS_HTML) continue
-            if (node.name == name) return true
-            if (node.name != "option" && node.name != "optgroup") return false
+        var node = current
+        while (node != null) {
+            if (node.ns == NS_HTML) {
+                if (node.name == name) return true
+                if (node.name != "option" && node.name != "optgroup") return false
+            }
+            node = node.below
         }
         return true
     }
@@ -690,26 +703,22 @@ internal class TreeBuilder(
                 return
             }
             if (!hasInScope(element.name)) return
-            // The lowest special element above the formatting element.
-            var low = 0
-            var high = specials.size
-            while (low < high) {
-                val mid = (low + high) ushr 1
-                if (specials[mid].key <= element.key) low = mid + 1 else high = mid
-            }
-            val furthest = specials.getOrNull(low)
+            // The lowest special element above the formatting element. Of the elements this passes, those below it are
+            // each copied or taken off the stack next, and those above are popped where there is none.
+            var furthest = element.above
+            while (furthest != null && !isSpecial(furthest)) furthest = furthest.above
             if (furthest == null) {
-                shortenTo(maxOf(indexOf(element), 0))
+                popTo(element.below)
                 unlink(entry)
                 return
             }
             bookmark = entry
             var last: Node = furthest
-            var next = commonAncestor(furthest)
+            var next = furthest.below
             var i = 0
             var node = next
             while (node !== element) {
-                next = commonAncestor(node!!)
+                next = node!!.below
                 val nodeEntry = entryOf(node)
                 val overflow = nodeEntry != null && i >= 3
                 if (nodeEntry == null || overflow) {
@@ -729,7 +738,7 @@ internal class TreeBuilder(
                 i++
                 node = next
             }
-            val ancestor = commonAncestor(element)
+            val ancestor = element.below
             detach(last)
             if (ancestor != null) {
                 if (ancestor.name in TABLE_STRUCTURE && ancestor.ns == NS_HTML) append(fosterParent(), last) else append(ancestor, last)
@@ -741,14 +750,8 @@ internal class TreeBuilder(
             append(furthest, copy)
             link(bookmark, Entry(copy, entry.alike))
             unlink(entry)
-            removeFromStack(element)
-            insertAfter(furthest, copy)
+            carryPast(element, furthest, copy)
         }
-    }
-
-    private fun commonAncestor(node: Node): Node? {
-        val i = indexOf(node) - 1
-        return if (i >= 0) stack[i] else null
     }
 
     // Foster parenting.
@@ -756,12 +759,13 @@ internal class TreeBuilder(
     private fun shouldFoster(): Boolean = fostering && current.let { it != null && it.name in TABLE_STRUCTURE }
 
     private fun fosterParent(): Node {
-        for (i in stack.indices.reversed()) {
-            val node = stack[i]
+        var node = current
+        while (node != null) {
             if (node.name == "template" && node.ns == NS_HTML) return node
-            if (node.name == "table") return node.parent ?: stack[i - 1]
+            if (node.name == "table") return node.parent ?: node.below!!
+            node = node.below
         }
-        return stack.firstOrNull() ?: document
+        return stack.bottom?.node ?: document
     }
 
     // Insertion modes.
@@ -769,7 +773,6 @@ internal class TreeBuilder(
     private fun resetInsertionMode() {
         var node = current?.decider
         while (node != null) {
-            val i = node.key
             when (node.name) {
                 "tr" -> return run { mode = IN_ROW }
                 "tbody", "thead", "tfoot" -> return run { mode = IN_TABLE_BODY }
@@ -781,19 +784,19 @@ internal class TreeBuilder(
                 "select" -> return resetForSelect(node)
                 "template" -> return run { mode = templateModes.last() }
                 "html" -> return run { mode = if (head != null) AFTER_HEAD else BEFORE_HEAD }
-                "td", "th" -> if (i > stack[0].key) return run { mode = IN_CELL }
-                "head" -> if (i > stack[0].key) return run { mode = IN_HEAD }
+                "td", "th" -> if (node.below != null) return run { mode = IN_CELL }
+                "head" -> if (node.below != null) return run { mode = IN_HEAD }
             }
-            node = stack.getOrNull(indexOf(node) - 1)?.decider
+            node = node.below?.decider
         }
         mode = IN_BODY
     }
 
     // A select in a table, short of a template, is read in the table's mode for it.
     private fun resetForSelect(select: Node) {
-        val i = indexOf(select)
-        val found = if (i > 1) stack[i - 1].tableOrTemplate else null
-        mode = if (found != null && found.name == "table" && indexOf(found) >= 1) IN_SELECT_IN_TABLE else IN_SELECT
+        val below = select.below
+        val found = if (below?.below != null) below.tableOrTemplate else null
+        mode = if (found != null && found.name == "table" && found.below != null) IN_SELECT_IN_TABLE else IN_SELECT
     }
 
     private fun closeTableCell() {
@@ -1254,7 +1257,7 @@ internal class TreeBuilder(
             }
 
             "body" -> {
-                if (stack.size > 1 && stack[1].name == "body" && templates == 0) framesetOk = false
+                if (second?.name == "body" && templates == 0) framesetOk = false
             }
 
             "form" -> {
@@ -1339,9 +1342,10 @@ internal class TreeBuilder(
             }
 
             "frameset" -> {
-                if (framesetOk && stack.size > 1 && stack[1].name == "body") {
-                    detach(stack[1])
-                    shortenTo(1)
+                val body = second
+                if (framesetOk && body?.name == "body") {
+                    detach(body)
+                    popTo(body.below)
                     insertElement(name)
                     mode = IN_FRAMESET
                 }
@@ -1665,12 +1669,10 @@ internal class TreeBuilder(
             return
         }
         // The nearest of an element of the name, of any namespace, and an HTML element, short of the stack's first.
-        val match = namedAny[name]?.lastOrNull()?.takeIf { indexOf(it) > 0 }
-        // The HTML elements in the order they were opened, those since closed taken off the end as they are met.
-        while (htmlNodes.lastOrNull()?.onStack == false) htmlNodes.removeAt(htmlNodes.size - 1)
-        val html = htmlNodes.lastOrNull()?.takeIf { indexOf(it) > 0 }
+        val match = namedAny[name]?.last?.takeIf { it.below != null }
+        val html = htmlNodes.last?.takeIf { it.below != null }
         if (match != null && (html == null || match.key > html.key)) {
-            shortenTo(indexOf(match))
+            popTo(match.below)
         } else if (html != null) {
             endTagOutsideForeign(name)
         }
@@ -1831,7 +1833,7 @@ internal class TreeBuilder(
             }
 
             IN_FRAMESET -> {
-                if (name == "frameset" && !(stack.size == 1 && stack[0].name == "html")) {
+                if (name == "frameset" && !current.let { it != null && it.below == null && it.name == "html" }) {
                     pop()
                     if (currentName() != "frameset") mode = AFTER_FRAMESET
                 }
@@ -1950,13 +1952,12 @@ internal class TreeBuilder(
     }
 
     private fun genericEndTagInBody(name: String) {
-        val node = named[name]?.lastOrNull() ?: return
-        val special = specials.lastOrNull()
+        val node = named[name]?.last ?: return
+        val special = specials.last
         if (special != null && special.key > node.key) return
-        if (stack.isEmpty() || node === stack[0]) return
+        if (node.below == null) return
         generateImpliedEndTagsExcept(name)
-        val i = indexOf(node)
-        if (i >= 0 && stack.size > i) shortenTo(i)
+        if (node.onStack) popTo(node.below)
     }
 
     private fun endTagInTable(name: String) {
@@ -2092,7 +2093,7 @@ internal class TreeBuilder(
     private fun endTagInSelect(name: String) {
         when (name) {
             "optgroup" -> {
-                if (stack.size > 1 && currentName() == "option" && stack[stack.size - 2].name == "optgroup") pop()
+                if (currentName() == "option" && current?.below?.name == "optgroup") pop()
                 if (currentName() == "optgroup") pop()
             }
 

@@ -110,6 +110,11 @@ All notable changes to Streamlord are recorded here. The format follows
   `streamlord-analysis`: `GET /` for a URL with no path, where IntelliJ offered `GET ` with nothing
   after it, and `GET /orders/{{id}}` for a variable in the path, where both offered
   `GET /orders/http://x`.
+- Markup that closes a formatting element past thousands of other formatting elements and blocks,
+  `<b><i><div><i><div>…</b></b>…`, is read in time that grows with it (#520): core's walk took about
+  6 seconds over 64,000 of each, and now takes a fifth of one. An end tag in an `<svg>` that stands
+  right in a copy of a formatting element closes the copy as the browser does, so the text after it
+  no longer opens another.
 
 ## [0.26.0] - 2026-12-15
 
