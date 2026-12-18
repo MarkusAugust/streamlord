@@ -762,6 +762,8 @@ internal class TreeBuilder(
     // The adoption agency.
 
     private fun adoptionAgency(name: String) {
+        // A current node of the name that is off the list, as Noah's ark leaves one, is popped and nothing more.
+        current?.let { if (it.ns == NS_HTML && it.name == name && it.entry == null) return pop() }
         repeat(8) {
             val entry = formattingInScopeNamed(name)
             if (entry == null) {

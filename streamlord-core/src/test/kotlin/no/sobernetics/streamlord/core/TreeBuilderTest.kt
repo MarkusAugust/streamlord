@@ -353,4 +353,18 @@ class TreeBuilderTest {
         val html = "<b id=b>" + "<div>".repeat(7) + "<div id=d><svg id=s></b></b>x"
         assertEquals("b#b,div(b#b,div(b#b,div(b#b,div(b#b,div(b#b,div(b#b,div(b#b,div#d(b#b(svg#s)))))))))", elements(html))
     }
+
+    @Test
+    fun `an end tag of a formatting element Noah's ark took off the list pops the current node and does no more`() {
+        // The fourth <big> takes the first off the list of active formatting elements; the </big> then pops that first
+        // one as the current node, and the text reopens the three left on the list at the top.
+        assertEquals(
+            "big#k(big#k(big#k)),big#k(dl#d(big#k(big#k(big#k))))",
+            elements("<big id=k><dl id=d><big id=k><big id=k><big id=k></dl></big>e"),
+        )
+        assertEquals(
+            "small#k(nobr#n(small#k(small#k(small#k)))),small#k(small#k(small#k))",
+            elements("<small id=k><nobr id=n><small id=k><small id=k><small id=k></NOBR></small>n"),
+        )
+    }
 }
