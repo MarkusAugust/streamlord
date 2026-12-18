@@ -41,8 +41,8 @@ private data class PageSignals(
 )
 
 private data class Refused(
-    val `first-name`: String = "",
     val constructor: String = "",
+    val foo__bar: String = "",
 )
 
 class PropertySignalsTest {
@@ -144,9 +144,13 @@ class PropertySignalsTest {
 
     @Test
     fun `a property the client cannot hold as a signal is refused as its name would be`() {
-        assertFailsWith<InvalidKeyException> { signal(Refused::`first-name`) }
-        assertFailsWith<InvalidKeyException> { elements { input { dataBind(Refused::`first-name`) } } }
-        assertFailsWith<InvalidKeyException> { elements { div { dataSignals(Refused::constructor, "''") } } }
-        assertFailsWith<InvalidKeyException> { set(Refused::`first-name`, "x") }
+        for (property in listOf(Refused::constructor, Refused::foo__bar)) {
+            assertFailsWith<InvalidKeyException> { elements { input { dataBind(property) } } }
+            assertFailsWith<InvalidKeyException> { elements { div { dataSignals(property, "''") } } }
+            assertEquals(
+                runCatching { elements { input { dataBind(property.name) } } }.exceptionOrNull()?.message,
+                runCatching { elements { input { dataBind(property) } } }.exceptionOrNull()?.message,
+            )
+        }
     }
 }
