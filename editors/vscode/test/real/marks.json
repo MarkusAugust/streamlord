@@ -135,5 +135,11 @@
   {"file": "kotlin/RewriteAudit.kt", "at": "\"<button data-on:click=\\\"@post('${SA¦VE}')", "actions": true},
   {"file": "kotlin/RewriteAudit.kt", "at": "\"<ul>\" + u.tags.map { \"<li>$i¦t</li>\" }", "actions": true},
   {"file": "templates/comment.cshtml", "at": "@* <div data-text=\"$co¦unt\""},
-  {"file": "templates/comment.cshtml", "at": "data-on:load=\"@get(¦'/x'"}
+  {"file": "templates/comment.cshtml", "at": "data-on:load=\"@get(¦'/x'"},
+  {"file": "kotlin/JoinedExpressions.kt", "at": "\"@¦get('/more')\""},
+  {"file": "kotlin/JoinedExpressions.kt", "at": "\"@po¦ts('/quests')\""},
+  {"file": "kotlin/JoinedExpressions.kt", "at": "\"!el.query¦Selector"},
+  {"file": "kotlin/JoinedExpressions.kt", "at": "\"${'$'}rew¦ard > 0 && \""},
+  {"file": "kotlin/PropertySignals.kt", "at": "dataBind(QuestSignals::pa¦ge)"},
+  {"file": "html/property-signals.html", "at": "$tit¦le + "}
 ]

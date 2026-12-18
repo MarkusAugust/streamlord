@@ -13366,6 +13366,7 @@ unknown-attribute 204-217 warning: Unknown Datastar attribute data-no. Did you m
   fix "Change to data-on" 204-211 "data-on"
 unknown-attribute 559-568 hint: data-shwo is not a Datastar attribute. Did you mean data-show?
   fix "Change to data-show" 559-568 "data-show"
+== real/html/property-signals.html
 == real/html/repeated.html
 repeated-attribute 110-119 warning: The browser keeps the first data-show of an element and drops this one, so Datastar never reads it. Move its value into the first.
 repeated-attribute 170-183 warning: The browser keeps the first data-on:click of an element and drops this one, so Datastar never reads it. Move its value into the first.
@@ -13422,6 +13423,9 @@ key-case-wire 786-794 hint: Written on the wire as data-signals:hs-flag, which D
 == real/kotlin/InPlace.kt
 == real/kotlin/InterpolateValues.kt
 == real/kotlin/JacksonForms.kt
+== real/kotlin/JoinedExpressions.kt
+unknown-action 533-538 warning: Unknown action @pots. Did you mean @post?
+  fix "Change to @post" 533-538 "@post"
 == real/kotlin/KtorRoutes.kt
 == real/kotlin/Names.kt
 unknown-attribute 444-456 hint: data-persits is not a Datastar attribute. Did you mean data-persist?
@@ -13433,6 +13437,7 @@ unknown-attribute 534-543 hint: data-shwo is not a Datastar attribute. Did you m
 unknown-attribute 582-595 warning: Unknown Datastar attribute data-no. Did you mean data-on?
   fix "Change to data-on" 582-589 "data-on"
 == real/kotlin/Plain.kt
+== real/kotlin/PropertySignals.kt
 == real/kotlin/Repeated.kt
 == real/kotlin/RewriteAudit.kt
 == real/kotlin/RewriteAuditRoutes.kt
