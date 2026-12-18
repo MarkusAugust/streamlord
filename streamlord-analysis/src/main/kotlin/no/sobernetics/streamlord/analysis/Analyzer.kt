@@ -38,6 +38,9 @@ internal class Reading(
      */
     val typed: Boolean get() = source.valueAnswer != null || asked != null
 
+    /** Whether this reading gathers the questions, before any is answered: it then asks of all a reading with answers may ask of. */
+    val gathering: Boolean get() = asked != null
+
     /**
      * What the editor knows of the value at [start] to [end]. Asked whatever the answers to the others are, so a reading with
      * no answers notes every value one with answers asks about.
@@ -436,6 +439,9 @@ public class Analyzer {
         // At a DSL call the DSL is there; an import from elsewhere may still take a helper's name.
         val siteHelpers by lazy(LazyThreadSafetyMode.NONE) { unshadowed(src, EXPRESSION_HELPERS) }
 
+        // Where each script held in a `val` is written that has been read: it is told of once, however often it is sent.
+        val held = HashSet<Int>()
+
         // Other libraries have an executeScript too, a browser's driver and a database's among them, and a host says nothing of a
         // call it cannot resolve. So the file imports the library, and the text goes by the receiver where no host resolves.
         val resolved = opts.modules.hosted
@@ -447,15 +453,20 @@ public class Analyzer {
         fun officialSends(site: CallSite) =
             importsOfficialSdk(src) && (resolved || eventCalls.receiverType(site).let { it == null || it == OFFICIAL_STREAM })
 
+        // A call the host resolves to the official SDK's is so whatever the file imports.
+        fun official(site: CallSite) =
+            opts.modules.official(site.nameStart) ||
+                (opts.modules.officialSdk && (site.name == "patchElements" || officialSends(site)))
+
         for (site in findCallSites(src, allSiteNames, lex)) {
             // The official SDK's: the same client takes its script, whose values are judged here; its markup is not read.
-            if (site.name in OFFICIAL_CALLS && opts.modules.officialSdk && (site.name == "patchElements" || officialSends(site))) {
+            if (site.name in OFFICIAL_CALLS && official(site)) {
                 val own = opts.modules.foreign(site.name, site.nameStart) || callsFileFunction(src, site.name, site.nameStart)
                 val issues =
                     when {
                         own -> emptyList()
                         site.name == "patchElements" -> emptyList()
-                        else -> scriptValues(site, opts, src, lex)
+                        else -> scriptValues(site, opts, src, lex, true, held)
                     }
                 if (issues.isNotEmpty()) out += SiteIssues(site, null, issues)
                 continue
@@ -464,7 +475,11 @@ public class Analyzer {
             if (foreign(site.name, site.nameStart)) continue
             val issues = ArrayList<Issue>()
             catalog.expressionCallSites[site.name]?.let { issues += checkExpressionSite(site, it, src, lex, hyphenated, opts, siteHelpers) }
-            if (site.name in catalog.scriptCallSites && sends(site)) issues += scriptValues(site, opts, src, lex)
+            if (site.name in catalog.scriptCallSites &&
+                sends(site)
+            ) {
+                issues += scriptValues(site, opts, src, lex, opts.modules.officialSdk, held)
+            }
             // An answer sends its script as it is, and the client sets it as the element's text: only a stream escapes a script end.
             val answer = catalog.eventCalls[site.name]?.response == true
             if (!answer) catalog.scriptCallSites[site.name]?.let { issues += checkScriptSite(site, it) }
@@ -920,12 +935,15 @@ public class Analyzer {
         spec: CallSiteSpec,
         src: String,
         lex: KotlinLex,
+    ): KotlinString? = site.selectArg(spec.arg, spec.named)?.let { argString(it, src, lex) }
+
+    /** The string [arg] is: one literal, with a trim call after it or not, or a `+` chain that starts with one. */
+    private fun argString(
+        arg: Arg,
+        src: String,
+        lex: KotlinLex,
     ): KotlinString? {
-        val positional = site.positional
-        val arg =
-            spec.named?.let { site.named(it) }
-                ?: (if (spec.arg == null) positional.lastOrNull() else positional.getOrNull(spec.arg))
-                ?: return null
+        arg.string?.let { return it }
         // The strings come in the order of the file, so the one the argument starts with is looked up, not searched for.
         val first = lex.strings.getOrNull(lex.strings.binarySearchBy(arg.start) { it.start }) ?: return null
         return chainFrom(src, first, lex.mask)?.takeIf { it.end == arg.end }
@@ -1500,41 +1518,78 @@ public class Analyzer {
         )
     }
 
-    /** The values in the script [site] sends that the source shows to be text from outside: the browser runs what they hold. */
+    /**
+     * The values in the script [site] sends that the source shows to be text from outside: the browser runs what they hold. The advice
+     * is the [official] SDK's or Streamlord's. A script held in a `val` is read where it is written, unless [read] holds it already.
+     */
     private fun scriptValues(
         site: CallSite,
         opts: Reading,
         src: String,
         lex: KotlinLex,
+        official: Boolean,
+        read: MutableSet<Int>,
     ): List<Issue> {
         val spec = catalog.scriptCallSites.getValue(site.name)
-        val s = markupString(site, spec, src, lex) ?: return formattedScript(site, spec, opts, src)
+        val arg = site.selectArg(spec.arg, spec.named) ?: return emptyList()
+        val sent = heldScript(arg, opts, src)?.takeIf { read.add(it.start) } ?: arg
+        val s = argString(sent, src, lex) ?: return formattedScript(sent.text, sent.start, opts, src, official)
         if (s.unterminated) return emptyList()
         val regions = jsRegions(markupView(src, s))
         return s.interpolations.mapNotNull { ip ->
             val text = ip.text.trim()
             val message =
-                scriptMessage(valueShown(ip), text, codeSpan(src, ip, text)?.first ?: ip.start, regions[ip.decodedStart], opts, src)
+                scriptMessage(
+                    valueShown(ip),
+                    text,
+                    codeSpan(src, ip, text)?.first ?: ip.start,
+                    regions[ip.decodedStart],
+                    opts,
+                    src,
+                    official,
+                )
             message?.let { Issue(ip.start, ip.end, it, Severity.WARNING, IssueCode.UNSAFE_INTERPOLATION) }
         }
     }
 
-    /** The values of a script written `"say('%s')".format(name)`, each judged where its specifier stands. */
-    private fun formattedScript(
-        site: CallSite,
-        spec: CallSiteSpec,
+    /**
+     * What the `val` [arg] names is set to, as an argument written in its place, when a host with types finds the name declared where
+     * the text does: `val s = "go('$q')"`. By the text alone a name may mean another declaration than the one its text finds, so it
+     * is not read.
+     */
+    private fun heldScript(
+        arg: Arg,
         opts: Reading,
         src: String,
+    ): Arg? {
+        val name = arg.text.trim()
+        if (!opts.typed || KOTLIN_NAME.matchEntire(name) == null) return null
+        val start = arg.start + arg.text.indexOf(name)
+        val declaredAt = opts.answer(start, start + name.length)?.declaredAt
+        val declared = declarationOf(src, name, start)?.takeIf { !it.mutable } ?: return null
+        // No answer says yet where the name is declared, so what the text finds is read for its questions.
+        if (declaredAt != declared.at && !opts.gathering) return null
+        val set = declared.setTo?.let { valueText(src, it) } ?: return null
+        val at = src.indexOf(set.text, set.start).takeIf { it in set.start until set.end } ?: return null
+        return makeArg(src, at, at + set.text.length)
+    }
+
+    /** The values of a script written `"say('%s')".format(name)`, [text] written at [start], each judged where its specifier stands. */
+    private fun formattedScript(
+        text: String,
+        start: Int,
+        opts: Reading,
+        src: String,
+        official: Boolean,
     ): List<Issue> {
-        val arg = site.selectArg(spec.arg, spec.named) ?: return emptyList()
-        val format = formatted(arg.text) ?: return emptyList()
+        val format = formatted(text) ?: return emptyList()
         val regions = jsRegions(format.literal.text)
         return format
             .texts()
             .mapNotNull { (at, value) ->
-                val start = arg.start + value.second
-                scriptMessage("the value `${shortened(value.first)}`", value.first, start, regions[at], opts, src)?.let {
-                    Issue(start, start + value.first.length, it, Severity.WARNING, IssueCode.UNSAFE_INTERPOLATION)
+                val from = start + value.second
+                scriptMessage("the value `${shortened(value.first)}`", value.first, from, regions[at], opts, src, official)?.let {
+                    Issue(from, from + value.first.length, it, Severity.WARNING, IssueCode.UNSAFE_INTERPOLATION)
                 }
             }.distinctBy { it.start }
     }
@@ -1547,6 +1602,7 @@ public class Analyzer {
         region: Byte,
         opts: Reading,
         src: String,
+        official: Boolean,
     ): String? {
         if (WRITES_JSON.containsMatchIn(text)) {
             if (region != Region.STRING && region != Region.TEMPLATE) return null
@@ -1554,7 +1610,7 @@ public class Analyzer {
                 "JSON brings quotes of its own, and a ' in the text ends the script's."
         }
         if (!outsideInCode(src, opts, text, start)) return null
-        if (opts.modules.officialSdk) {
+        if (official) {
             return "Put $shown in a signal or a data-* attribute, and read it from there. $RUNS_SCRIPT $shown could be code."
         }
         return "Write $shown with JsonWriter.writeString, outside the script's own quotes, as in 'Hi ' + it. " +

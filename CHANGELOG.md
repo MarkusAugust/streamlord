@@ -122,6 +122,10 @@ All notable changes to Streamlord are recorded here. The format follows
   answers the connection. IntelliJ said it was refused and asked whether the server was running,
   and VS Code gave Node's error code, or on macOS said `::1` refused. VS Code names a refused
   connection as the URL writes it, `localhost:8080`, as IntelliJ does, not by the address it tried.
+- IntelliJ and the check in a build read `executeScript` alike: a script sent through a class that
+  overrides Streamlord's is judged in IntelliJ too, a script the official SDK sends gets the SDK's
+  advice whatever the file imports, where it imports both libraries or neither, and a script held
+  whole in a `val`, `val s = "go('$q')"; executeScript(s)`, is read, with `trimIndent()` too.
 - Markup that closes a formatting element past thousands of other formatting elements and blocks,
   `<b><i><div><i><div>…</b></b>…`, is read in time that grows with it (#520): core's walk took about
   6 seconds over 64,000 of each, and now takes a fifth of one. An end tag in an `<svg>` that stands

@@ -19,47 +19,38 @@ private const val OFFICIAL_SDK = "dev.datastar.kotlin."
 private val OFFICIAL_CALLS = setOf("patchElements", "executeScript")
 
 /**
- * Whether a call named [name] in [file] is judged as the official SDK's where it resolves to that: not in a file that imports Streamlord
- * as well, where what Streamlord refuses and escapes would be said of it.
- */
-internal fun judgedAsOfficial(
-    file: KtFile,
-    name: String,
-): Boolean =
-    name in OFFICIAL_CALLS &&
-        file.importDirectives.none {
-            it.importPath
-                ?.pathStr
-                .orEmpty()
-                .startsWith(STREAMLORD)
-        }
-
-/**
  * Whose the call in [file] whose name starts at [nameStart] is: true where it is of something else than Streamlord's, false for
- * Streamlord's, a function that overrides one of Streamlord's, and a call of the official SDK's that is [judgedAsOfficial], and null
- * where it does not resolve.
+ * Streamlord's, a function that overrides one of Streamlord's, and the official SDK's [Whose.OFFICIAL] calls, and null where it does
+ * not resolve.
  */
 fun KaSession.foreign(
     file: KtFile,
     nameStart: Int,
-): Boolean? {
+): Boolean? = whose(file, nameStart)?.let { it == Whose.OTHER }
+
+/** Whose a call is: Streamlord's, the official SDK's `patchElements` or `executeScript`, or something else's. */
+enum class Whose { STREAMLORD, OFFICIAL, OTHER }
+
+/**
+ * Whose the call in [file] whose name starts at [nameStart] is: Streamlord's where it or a function it overrides is, the official
+ * SDK's where it is one of its calls that send what Streamlord's do, whatever the file imports, something else's where every package
+ * it is declared in is known, and null where it does not resolve.
+ */
+fun KaSession.whose(
+    file: KtFile,
+    nameStart: Int,
+): Whose? {
     val name = PsiTreeUtil.getParentOfType(file.findElementAt(nameStart), KtNameReferenceExpression::class.java, false) ?: return null
     val call = name.parent as? KtCallExpression
     if (call?.calleeExpression != name || name.startOffset != nameStart) return null
     val called = call.resolveToCall()?.successfulCallOrNull<KaCallableMemberCall<*, *>>()?.symbol ?: return null
     val declared = original(called) as? KaCallableSymbol ?: return null
     val packages = (sequenceOf(declared) + declared.allOverriddenSymbols).map { packageOf(it)?.let { p -> "$p." } }.toList()
-    val ours =
-        packages.any {
-            it != null &&
-                (it.startsWith(STREAMLORD) || (it.startsWith(OFFICIAL_SDK) && judgedAsOfficial(file, name.text)))
-        }
-    return if (ours) {
-        false
-    } else if (packages.all { it != null }) {
-        true
-    } else {
-        null
+    return when {
+        packages.any { it != null && it.startsWith(STREAMLORD) } -> Whose.STREAMLORD
+        packages.any { it != null && it.startsWith(OFFICIAL_SDK) } && name.text in OFFICIAL_CALLS -> Whose.OFFICIAL
+        packages.all { it != null } -> Whose.OTHER
+        else -> null
     }
 }
 

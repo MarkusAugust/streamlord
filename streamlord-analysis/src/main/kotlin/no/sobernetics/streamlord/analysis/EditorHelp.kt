@@ -32,6 +32,12 @@ public data class Source(
      * host the text alone decides.
      */
     val foreign: (name: String, nameStart: Int) -> Boolean? = NO_HOST,
+    /**
+     * Whether the call whose name starts there is the official SDK's `patchElements` or `executeScript`, judged as Streamlord's by
+     * [foreign], as a host that resolves calls tells: whatever the file imports, its markup is then not read and a script gets the
+     * SDK's advice. False where no host says so.
+     */
+    val official: (nameStart: Int) -> Boolean = NONE_OFFICIAL,
     /** What the editor knows of a Kotlin value the analysis asks about, which only resolving tells: see [Analyzer.valueQuestions]. */
     val valueAnswer: ((start: Int, end: Int) -> ValueAnswer?)? = null,
     /** How the editor names its attribute prefix setting, where a message sends the reader to it. */
@@ -85,6 +91,9 @@ internal val NOT_FOREIGN: (name: String, nameStart: Int) -> Boolean = { _, _ -> 
 
 /** No host that resolves calls: [Source.foreign] of a source read by its text alone, told apart by being this very function. */
 internal val NO_HOST: (name: String, nameStart: Int) -> Boolean? = { _, _ -> null }
+
+/** No call is told to be the official SDK's. */
+internal val NONE_OFFICIAL: (nameStart: Int) -> Boolean = { false }
 
 /** No `@Suppress` is told of: what a host that reads no tree says. */
 internal val NO_SUPPRESSION_TOLD: (at: Int, inspection: String) -> Boolean? = { _, _ -> null }
