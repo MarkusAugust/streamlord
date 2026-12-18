@@ -162,7 +162,7 @@ internal class TreeBuilder(
     }
 
     fun endTag(name: String) {
-        if (!started) return
+        if (!started) begin()
         tagStart = -1
         tagAttrs = emptyList()
         if (currentNotInHtml()) endTagInForeign(name) else endTagOutsideForeign(name)

@@ -259,6 +259,14 @@ class TreeBuilderTest {
     }
 
     @Test
+    fun `an end tag before anything else of a page opens the page's own elements`() {
+        // The <body> after it gives its attributes to the page's own body, so it is reported at the top.
+        assertEquals(mapOf("b" to "-", "u" to "-"), tree("</body><body id=b><u id=u>"))
+        assertEquals(mapOf("b" to "-", "i" to "-"), tree("</br><body id=b></body><i id=i>"))
+        assertEquals(mapOf("n" to "-", "x" to "n"), tree("</head><noscript id=n><x id=x>"))
+    }
+
+    @Test
     fun `text before the page's own elements opens its body`() {
         assertEquals(mapOf("e" to "-", "t" to "-"), tree("""x<html><head id=e><title id=t></title></html>"""))
     }
