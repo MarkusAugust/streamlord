@@ -1,9 +1,9 @@
 package no.sobernetics.streamlord.analysis
 
+import no.sobernetics.streamlord.fixtures.assertGrowsLinearly
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.time.TimeSource
 
 class SignalDriftTest {
     private val page =
@@ -428,12 +428,11 @@ class SignalDriftTest {
     // The check looks only where `signals` stands in a tag: a page with one declaration and many rows
     // is read in time that grows with the page.
     @Test
-    fun `whether a long page writes signals at run time is read in time`() {
+    fun `whether a long page writes signals at run time is read in time that grows with it`() {
         val row = """<tr><td data-text="${'$'}name" class="cell">x</td><td><button data-on:click="@get('/r')">go</button></td></tr>"""
-        val page = """<div data-signals="{a: 1}"></div><table>""" + row.repeat(8000) + "</table>"
-        val started = TimeSource.Monotonic.markNow()
-        assertEquals(false, html(page).writesAtRunTime)
-        assertTrue(started.elapsedNow().inWholeMilliseconds < 1500, "took ${started.elapsedNow()}")
+        val page = { rows: Int -> """<div data-signals="{a: 1}"></div><table>""" + row.repeat(rows) + "</table>" }
+        assertEquals(false, html(page(8)).writesAtRunTime)
+        assertGrowsLinearly("rows of a page that declares its signals once", 50, page) { html(it).writesAtRunTime }
     }
 
     @Test

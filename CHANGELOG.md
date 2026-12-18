@@ -83,6 +83,12 @@ All notable changes to Streamlord are recorded here. The format follows
   `InvalidKeyException`, since it is thrown for any key, `data-attr:aria-label`'s as well. The
   message of a refused stream says "authorization" too, for a test that matches on it.
 
+### Added
+
+- A documentation page, [What 1.0 promises](https://streamlord.sobernetics.no/stability/), says what
+  stays the same through every 1.x release and what is left out: API marked as internal, calls from
+  Java, and `streamlord-check` started on its own.
+
 ### Changed
 
 - A flow on WebFlux gets the instance's heartbeat, as a stream on Ktor and WebMVC does:
@@ -116,6 +122,10 @@ All notable changes to Streamlord are recorded here. The format follows
   answers the connection. IntelliJ said it was refused and asked whether the server was running,
   and VS Code gave Node's error code, or on macOS said `::1` refused. VS Code names a refused
   connection as the URL writes it, `localhost:8080`, as IntelliJ does, not by the address it tried.
+- IntelliJ and the check in a build read `executeScript` alike: a script sent through a class that
+  overrides Streamlord's is judged in IntelliJ too, a script the official SDK sends gets the SDK's
+  advice whatever the file imports, where it imports both libraries or neither, and a script held
+  whole in a `val`, `val s = "go('$q')"; executeScript(s)`, is read, with `trimIndent()` too.
 - The Stream Inspector says what happened when a request fails, in the same words in both editors:
   a host that does not exist, a connection reset as it opened, a server that closed the connection
   before it answered or before the stream ended, a certificate that is not trusted, and an https

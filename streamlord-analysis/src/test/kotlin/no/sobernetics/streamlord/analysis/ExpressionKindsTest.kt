@@ -1,9 +1,9 @@
 package no.sobernetics.streamlord.analysis
 
+import no.sobernetics.streamlord.fixtures.assertGrowsLinearly
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.time.TimeSource
 
 /** What the highlighting of both editors reads: every part of an expression gets the kind the VS Code grammar gives it. */
 class ExpressionKindsTest {
@@ -270,10 +270,9 @@ class ExpressionKindsTest {
     }
 
     @Test
-    fun `a long line is read in time`() {
-        val line = (1..2000).joinToString(" + ") { "\$a / 2 / \$b + {k: {n: [(\$c)]}}" }
-        val started = TimeSource.Monotonic.markNow()
-        assertTrue(tokenizeExpression(line).isNotEmpty())
-        assertTrue(started.elapsedNow().inWholeMilliseconds < 2000, "took ${started.elapsedNow()}")
+    fun `a long line is read in time that grows with it`() {
+        val line = { terms: Int -> (1..terms).joinToString(" + ") { "\$a / 2 / \$b + {k: {n: [(\$c)]}}" } }
+        assertTrue(tokenizeExpression(line(8)).isNotEmpty())
+        assertGrowsLinearly("terms of an expression", 20, line) { tokenizeExpression(it) }
     }
 }

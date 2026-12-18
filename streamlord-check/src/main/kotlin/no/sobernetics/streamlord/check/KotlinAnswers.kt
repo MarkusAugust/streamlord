@@ -4,8 +4,9 @@ import com.intellij.openapi.util.Disposer
 import no.sobernetics.streamlord.analysis.Analyzer
 import no.sobernetics.streamlord.analysis.Modules
 import no.sobernetics.streamlord.analysis.Source
-import no.sobernetics.streamlord.semantics.foreign
+import no.sobernetics.streamlord.semantics.Whose
 import no.sobernetics.streamlord.semantics.valueAnswers
+import no.sobernetics.streamlord.semantics.whose
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.analysis.api.standalone.buildStandaloneAnalysisAPISession
@@ -143,11 +144,12 @@ internal class KotlinAnswers(
         val parsed = source.copy(suppressed = { start, inspection -> suppressed(file, start, inspection) })
         return try {
             missing(file)?.let { failed(at, "$it is imported, and neither the class path nor a folder has it") }
-            val foreign = answers(at, file, null, KaSession::foreign)
+            val whose = answers(at, file, null, KaSession::whose)
             val known =
                 parsed.copy(
                     modules = modules,
-                    foreign = { _, start -> foreign(start) },
+                    foreign = { _, start -> whose(start)?.let { it == Whose.OTHER } },
+                    official = { start -> whose(start) == Whose.OFFICIAL },
                 )
             val values = analyzer.answered(known) { asked -> analyze(file) { contextOf<KaSession>().valueAnswers(file, asked) } }
             known.copy(valueAnswer = { start, end -> values[start to end] })
