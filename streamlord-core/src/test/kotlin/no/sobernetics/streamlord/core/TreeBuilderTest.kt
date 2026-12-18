@@ -225,6 +225,22 @@ class TreeBuilderTest {
     }
 
     @Test
+    fun `an end tag in HTML closes no MathML or SVG element of its name, which stops it as special`() {
+        assertEquals("math#m(mtext#t(a#a(span#s)))", elements("<math id=m><mtext id=t><a id=a></mtext><span id=s>"))
+        assertEquals("svg#g(title#t(b#b(nobr#n)))", elements("<svg id=g><title id=t><b id=b></title><nobr id=n>"))
+        assertEquals("math#m(mi#i(span#s(blockquote#q)))", elements("<math id=m><mi id=i><span id=s></mi><blockquote id=q>"))
+    }
+
+    @Test
+    fun `a MathML cell is no cell to the table modes`() {
+        // #549: a </table> in the MathML <mi> threw, after the MathML <th> set the mode to "in cell".
+        assertEquals(
+            "div#d,math#m(th#h(mi#i(template#p))),table#t",
+            elements("<table id=t><math id=m><th id=h><mi id=i><template id=p></template></table><div id=d>"),
+        )
+    }
+
+    @Test
     fun `a page's doctype decides whether a table closes the paragraph, as the standard says`() {
         val p = mapOf("p" to "-", "t" to "p")
         val top = mapOf("p" to "-", "t" to "-")

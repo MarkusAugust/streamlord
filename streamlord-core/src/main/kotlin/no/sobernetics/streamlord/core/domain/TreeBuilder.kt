@@ -290,7 +290,6 @@ internal class TreeBuilder(
     // each scope are linked in order besides, so that no search goes through the stack.
 
     private val stack = Chain()
-    private val named = HashMap<String, Chain>()
     private val namedAny = HashMap<String, Chain>()
     private val htmlNodes = Chain()
     private val namedHtml = HashMap<String, Chain>()
@@ -330,7 +329,7 @@ internal class TreeBuilder(
     // Whether [node] changes what a search down the stack finds: the list item loop, a reset of the insertion mode,
     // the search for a table or a template.
     private fun decides(node: Node): Boolean =
-        node.name == "li" || node.name == "dd" || node.name == "dt" || isSpecial(node) || node.name in DECIDERS
+        node.name == "li" || node.name == "dd" || node.name == "dt" || isSpecial(node) || (node.ns == NS_HTML && node.name in DECIDERS)
 
     private fun settle(
         node: Node,
@@ -353,8 +352,11 @@ internal class TreeBuilder(
             } else {
                 below?.definition
             }
-        node.decider = if (node.name in DECIDERS) node else below?.decider
-        node.tableOrTemplate = if (node.name == "table" || node.name == "template") node else below?.tableOrTemplate
+        // A reset of the insertion mode and the search for a table or a template stop at HTML elements alone: a MathML
+        // <th> is no cell.
+        val html = node.ns == NS_HTML
+        node.decider = if (html && node.name in DECIDERS) node else below?.decider
+        node.tableOrTemplate = if (html && (node.name == "table" || node.name == "template")) node else below?.tableOrTemplate
     }
 
     // The lists [node] belongs to, the stack first.
@@ -362,8 +364,6 @@ internal class TreeBuilder(
         val out = ArrayList<Chain>(8)
         out += stack
         out += namedAny.getOrPut(node.name) { Chain() }
-        // An svg element whose name the tree builder writes with capitals is closed by no end tag in HTML.
-        if (!(node.ns == NS_SVG && node.name in SVG_CAPITALS)) out += named.getOrPut(node.name) { Chain() }
         if (node.ns == NS_HTML) {
             out += namedHtml.getOrPut(node.name) { Chain() }
             out += htmlNodes
@@ -1953,7 +1953,7 @@ internal class TreeBuilder(
     }
 
     private fun genericEndTagInBody(name: String) {
-        val node = named[name]?.last ?: return
+        val node = namedHtml[name]?.last ?: return
         val special = specials.last
         if (special != null && special.key > node.key) return
         if (node.below == null) return
@@ -2153,47 +2153,6 @@ internal class TreeBuilder(
         private fun Char.isJsSpace(): Boolean =
             this == ' ' || this in '\t'..'\r' || this == '\u00a0' || this == '\u1680' || this in '\u2000'..'\u200a' ||
                 this == '\u2028' || this == '\u2029' || this == '\u202f' || this == '\u205f' || this == '\u3000' || this == '\ufeff'
-
-        // The svg elements whose names the tree builder writes with capitals, as parse5 lists them.
-        val SVG_CAPITALS =
-            setOf(
-                "altglyph",
-                "altglyphdef",
-                "altglyphitem",
-                "animatecolor",
-                "animatemotion",
-                "animatetransform",
-                "clippath",
-                "feblend",
-                "fecolormatrix",
-                "fecomponenttransfer",
-                "fecomposite",
-                "feconvolvematrix",
-                "fediffuselighting",
-                "fedisplacementmap",
-                "fedistantlight",
-                "feflood",
-                "fefunca",
-                "fefuncb",
-                "fefuncg",
-                "fefuncr",
-                "fegaussianblur",
-                "feimage",
-                "femerge",
-                "femergenode",
-                "femorphology",
-                "feoffset",
-                "fepointlight",
-                "fespecularlighting",
-                "fespotlight",
-                "fetile",
-                "feturbulence",
-                "foreignobject",
-                "glyphref",
-                "lineargradient",
-                "radialgradient",
-                "textpath",
-            )
 
         private val DOCTYPE =
             regex(
