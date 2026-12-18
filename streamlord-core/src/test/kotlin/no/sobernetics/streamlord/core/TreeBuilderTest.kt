@@ -1,9 +1,12 @@
 package no.sobernetics.streamlord.core
 
 import no.sobernetics.streamlord.core.domain.MarkupVisitor
+import no.sobernetics.streamlord.core.domain.TreeBuilder
 import no.sobernetics.streamlord.core.domain.walkMarkup
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * Where the walk says the browser's tree puts each element (#411). Each tag is named by its `id`, and each answer is
@@ -176,6 +179,18 @@ class TreeBuilderTest {
         assertEquals(mapOf("h" to "-", "d" to "-"), tree("""<html id=h><div id=d>"""))
         assertEquals(mapOf("h" to "-", "d" to "-"), tree("""<html id=h><svg><desc></body></desc></svg><div id=d>"""))
         assertEquals(mapOf("h" to "-", "d" to "h"), tree("""<html id=h><div id=d></html>"""))
+    }
+
+    @Test
+    fun `markup is told from a patch as Datastar's own expression tells it`() {
+        // Each answer is what `/<\/html>|<\/head>|<\/body>/.test(m.replace(/<svg(\s[^>]*>|>)([\s\S]*?)<\/svg>/gim, ""))` gives in Node.
+        for (page in listOf("<svg><svg><svg></body>", "</bo<svg></svg>dy>", "<svgx></body></svg>", "<svg\u001cx></body></svg>")) {
+            assertTrue(TreeBuilder.readsAsPage(page), page)
+        }
+        for (page in listOf("<svg><svg></svg></body></svg>", "<svg/></body></svg>")) assertTrue(TreeBuilder.readsAsPage(page), page)
+        val patches =
+            listOf("<svg></body></svg>", "<SVG x></body></Svg>", "<svg\u00a0x></body></svg>", "<svg x>y</body></svg>", "<svg </body>></svg>")
+        for (patch in patches + listOf("<svg x</body></svg>", "</BODY>")) assertFalse(TreeBuilder.readsAsPage(patch), patch)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package no.sobernetics.streamlord.core.domain
 
+import no.sobernetics.streamlord.core.client.indexOfAsciiIgnoreCase
 import no.sobernetics.streamlord.core.client.regex
 
 /**
@@ -2115,11 +2116,43 @@ internal class TreeBuilder(
     }
 
     companion object {
-        private val SVG_BLOCK = regex("""<svg(\s[^>]*>|>)([\s\S]*?)</svg>""", RegexOption.IGNORE_CASE)
         private val DOCUMENT_END = regex("""</html>|</head>|</body>""")
 
-        /** Whether Datastar reads [html] as a page and not inside a template: it holds `</html>`, `</head>` or `</body>` outside an svg. */
-        fun readsAsPage(html: String): Boolean = DOCUMENT_END.containsMatchIn(SVG_BLOCK.replace(html, ""))
+        /**
+         * Whether Datastar reads [html] as a page and not inside a template: whether it holds `</html>`, `</head>` or
+         * `</body>` once each match of `/<svg(\s[^>]*>|>)([\s\S]*?)<\/svg>/gi` is taken out, as patchElements.ts tests it.
+         * In one pass: where no `>`, or no `</svg>`, follows an `<svg`, none follows a later one either, which the
+         * expression searches the rest of the markup again to find out.
+         */
+        fun readsAsPage(html: String): Boolean {
+            val kept = StringBuilder()
+            var from = 0
+            var at = 0
+            while (true) {
+                val open = html.indexOfAsciiIgnoreCase("<svg", at)
+                if (open < 0) break
+                at = open + 1
+                val next = html.getOrNull(open + 4) ?: break
+                val head =
+                    when {
+                        next == '>' -> open + 5
+                        next.isJsSpace() -> html.indexOf('>', open + 5).takeIf { it >= 0 }?.plus(1) ?: break
+                        else -> continue
+                    }
+                val close = html.indexOfAsciiIgnoreCase("</svg>", head)
+                if (close < 0) break
+                kept.append(html, from, open)
+                from = close + 6
+                at = from
+            }
+            kept.append(html, from, html.length)
+            return DOCUMENT_END.containsMatchIn(kept)
+        }
+
+        // What `\s` matches in JavaScript.
+        private fun Char.isJsSpace(): Boolean =
+            this == ' ' || this in '\t'..'\r' || this == '\u00a0' || this == '\u1680' || this in '\u2000'..'\u200a' ||
+                this == '\u2028' || this == '\u2029' || this == '\u202f' || this == '\u205f' || this == '\u3000' || this == '\ufeff'
 
         // The svg elements whose names the tree builder writes with capitals, as parse5 lists them.
         val SVG_CAPITALS =

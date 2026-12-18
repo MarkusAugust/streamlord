@@ -10,6 +10,7 @@ import no.sobernetics.streamlord.core.domain.ElementPatchMode
 import no.sobernetics.streamlord.core.domain.PatchElements
 import no.sobernetics.streamlord.core.domain.PatchSignals
 import no.sobernetics.streamlord.core.domain.SignalNames
+import no.sobernetics.streamlord.core.domain.TreeBuilder
 import no.sobernetics.streamlord.core.domain.Wire
 import no.sobernetics.streamlord.core.domain.hashOf
 import no.sobernetics.streamlord.core.json.JsText
@@ -211,11 +212,9 @@ public object SseDecoder {
     // element of the page (patchElements.ts).
     private val START_TAG = regex("<[A-Za-z]")
     private val COMMENT = regex("(?s)<!--(?:-?>|.*?(?:--!?>|$))")
-    private val SVG = regex("(?s)<svg(?:\\s[^>]*>|>).*?</svg>", RegexOption.IGNORE_CASE)
-    private val DOCUMENT_END = regex("</(?:body|head|html)>")
 
     private fun holdsElement(elements: String): Boolean =
-        DOCUMENT_END.containsMatchIn(elements.replace(SVG, "")) || START_TAG.containsMatchIn(elements.replace(COMMENT, ""))
+        TreeBuilder.readsAsPage(elements) || START_TAG.containsMatchIn(elements.replace(COMMENT, ""))
 
     // The client runs what JSON.parse refuses as JavaScript (jsStrToObject in utils/text.ts), and the
     // reference writes signals as a data-signals value; an object literal of plain values is that JSON.

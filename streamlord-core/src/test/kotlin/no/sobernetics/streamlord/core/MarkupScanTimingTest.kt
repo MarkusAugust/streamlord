@@ -2,6 +2,7 @@ package no.sobernetics.streamlord.core
 
 import no.sobernetics.streamlord.core.domain.Discard
 import no.sobernetics.streamlord.core.domain.ElementsGuard
+import no.sobernetics.streamlord.core.domain.TreeBuilder
 import no.sobernetics.streamlord.core.domain.walkMarkup
 import no.sobernetics.streamlord.fixtures.assertGrowsLinearly
 import kotlin.test.Test
@@ -80,6 +81,12 @@ class MarkupScanTimingTest {
         for ((name, markup) in shapes) {
             assertGrowsLinearly(name, 1_000, markup) { walkMarkup(it, Discard, parents = true) }
         }
+    }
+
+    @Test
+    fun `markup is told from a patch in time that grows with it`() {
+        assertGrowsLinearly("<svg> that never closes", 1_000, { "<svg>".repeat(it) }) { TreeBuilder.readsAsPage(it) }
+        assertGrowsLinearly("<svg x that never closes", 1_000, { "<svg x".repeat(it) }) { TreeBuilder.readsAsPage(it) }
     }
 
     @OptIn(InternalStreamlordApi::class)
