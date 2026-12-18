@@ -259,6 +259,15 @@ class TreeBuilderTest {
     }
 
     @Test
+    fun `a line feed right after a pre or a listing is dropped, and opens no copy of a formatting element`() {
+        assertEquals("p#p(b#b),pre#r", elements("<p id=p><b id=b></p><pre id=r>\n</pre>"))
+        assertEquals("p#p(b#b),pre#r", elements("<p id=p><b id=b></p><pre id=r>\r\n</pre>"))
+        assertEquals("listing#r(b#b),p#p(b#b)", elements("<p id=p><b id=b></p><listing id=r>\n\n</listing>"))
+        // A comment between them is a token of its own: the line feed after it stays.
+        assertEquals("p#p(b#b),pre#r(b#b)", elements("<p id=p><b id=b></p><pre id=r><!---->\n</pre>"))
+    }
+
+    @Test
     fun `a NUL ends the head as text does, and in body is dropped without opening a copy of a formatting element`() {
         assertEquals(mapOf("b" to "-", "d" to "-"), tree("</col>\u0000<body id=b><div id=d></body>"))
         assertEquals("noscript#n(script#s),style", elements("<style></style>\u0000<noscript id=n><script id=s></script></body>"))

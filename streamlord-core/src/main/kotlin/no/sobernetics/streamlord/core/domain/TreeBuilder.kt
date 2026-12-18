@@ -121,6 +121,10 @@ internal class TreeBuilder(
     private var textFollows = false
     private var plaintext = false
 
+    /** Whether the start tag just read drops a line feed right after it, as a `<pre>` or a `<listing>` does. */
+    var dropsNewline = false
+        private set
+
     private val current: Node? get() = stack.last
 
     // The element right above the stack's first: the body, where one is open.
@@ -179,6 +183,7 @@ internal class TreeBuilder(
         fallback[start] = if (page && (name == "html" || name == "head" || name == "body")) null else insertionParent()
         readsMarkup = markup
         textFollows = false
+        dropsNewline = false
         processStartTag(name, selfClosing)
         return textFollows
     }
@@ -1289,6 +1294,7 @@ internal class TreeBuilder(
                 closePInButtonScope()
                 insertElement(name)
                 framesetOk = false
+                dropsNewline = true
             }
 
             "xmp" -> {

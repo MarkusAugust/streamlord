@@ -541,9 +541,22 @@ private fun scanMarkupTracked(
         var constructSpan = -1
         // The end of the span an opener at this `<` stands in, or -1 where it opens as ever.
         var within = -1
+        // Where a line feed is dropped, right after a `<pre>` or a `<listing>` the tree builder inserts.
+        var newlineAt = -1
         while (i < n) {
             val lt = if (templates) nextTagOrBrace(html, i) else html.indexOf('<', i)
-            if (tree != null && (if (lt < 0) n else lt) > i) text(tree, html, i, if (lt < 0) n else lt)
+            if (tree != null) {
+                val to = if (lt < 0) n else lt
+                // The input stream reads a CR, and a CR LF, as a line feed.
+                val from =
+                    when {
+                        i != newlineAt -> i
+                        html.startsWith("\r\n", i) -> i + 2
+                        html.startsWith("\r", i) || html.startsWith("\n", i) -> i + 1
+                        else -> i
+                    }
+                if (to > from) text(tree, html, from, to)
+            }
             if (lt < 0) break
             within = -1
             if (ends != null) {
@@ -651,7 +664,8 @@ private fun scanMarkupTracked(
             visitor.tag(lt, if (end < 0) n else end)
             if (end < 0) {
                 visitor.startTag(name, lt, n, selfClosing = false, rawText = false)
-                tree?.startTag(name, lt, false, snoop.attributes)
+                // No text follows a tag the markup ends in: a patch's own end follows it, as attributes or as its name.
+                tree?.startTag(name, lt, false, snoop.attributes, markup = true)
                 return false
             }
             // A `/` that ends an unquoted value is part of the value, not a self-closing mark.
@@ -672,6 +686,7 @@ private fun scanMarkupTracked(
             val markup = within >= 0 && name in RAW_TEXT && ends?.closesBefore("</$name", i, within, ignoreCase = true) == false
             // Where the tree builder runs, it decides whether the body is text, as the browser's decides it for its tokenizer.
             val text = tree?.startTag(name, lt, selfClosing, snoop.attributes, markup)
+            if (tree?.dropsNewline == true) newlineAt = end
             val raw = name.takeIf { text ?: (html5 && name in RAW_TEXT && !markup) }
             visitor.startTag(name, lt, end, selfClosing, raw != null)
 
