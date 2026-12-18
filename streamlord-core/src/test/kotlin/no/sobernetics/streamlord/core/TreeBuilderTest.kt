@@ -367,4 +367,11 @@ class TreeBuilderTest {
             elements("<small id=k><nobr id=n><small id=k><small id=k><small id=k></NOBR></small>n"),
         )
     }
+
+    @Test
+    fun `a tag whose element a frameset took out with the body is reported once, by the copy the tree holds`() {
+        // The line feed reopens the <a> in the <html>; the <p> and the <m> went with the body and are reported where they
+        // would have stood.
+        assertEquals("a#a,frameset#f,m#m,p#p", elements("<p id=p><a id=a><m id=m><frameset id=f></frameset></html>\n"))
+    }
 }

@@ -209,39 +209,38 @@ internal class TreeBuilder(
     /**
      * Reports each element the tree holds that a tag made: its tag, which of the tag's elements it is (0 for the
      * tag's own, 1 and on for its copies), and the same of the nearest such element it stands in, or -1 for none.
+     * Where the tree no longer holds a tag's own element, as when a frameset took the body out, its first copy is 0.
      */
     fun finish() {
         // In a patch, the `</template></body>` Datastar closes it with is text in a plaintext.
         if (!page && plaintext) text(visible = true, spaces = false)
-        val copies = HashMap<Int, Int>()
-        val number = HashMap<Node, Int>()
-        val nodes = ArrayList<Node>()
-        val above = ArrayList<Node?>()
-        for (child in document.children) {
-            nodes += child
-            above += null
-        }
-        // The nearest element a tag made at or above each node, for the tags the tree builder drops.
+        // The nodes the tree holds, each before those it holds, and the nearest element a tag made at or above each,
+        // which is also where a tag the tree builder drops is reported.
+        val held = ArrayList<Node>()
         val inside = HashMap<Node, Node?>()
+        val nodes = ArrayList(document.children)
         while (nodes.isNotEmpty()) {
             val node = nodes.removeAt(nodes.size - 1)
-            val parent = above.removeAt(above.size - 1)
-            var here = parent
-            if (node.tag >= 0) {
-                val n = if (first[node.tag] === node) 0 else (copies[node.tag] ?: 0) + 1
-                if (n > 0) copies[node.tag] = n
-                number[node] = n
-                report(node.tag, n, parent?.tag ?: -1, parent?.let { number.getValue(it) } ?: 0)
-                here = node
-            }
-            inside[node] = here
-            for (child in node.children) {
-                nodes += child
-                above += here
+            held += node
+            inside[node] = if (node.tag >= 0) node else node.parent?.let { inside[it] }
+            nodes += node.children
+        }
+        val number = HashMap<Node, Int>()
+        val next = HashMap<Int, Int>()
+        for (node in held) {
+            if (node.tag >= 0 && first[node.tag] === node) {
+                number[node] = 0
+                next[node.tag] = 1
             }
         }
+        for (node in held) {
+            if (node.tag < 0) continue
+            val n = number.getOrPut(node) { next.getOrElse(node.tag) { 0 }.also { next[node.tag] = it + 1 } }
+            val parent = node.parent?.let { inside[it] }
+            report(node.tag, n, parent?.tag ?: -1, parent?.let { number.getValue(it) } ?: 0)
+        }
         for (start in starts) {
-            if (first[start]?.let { it in number } == true) continue
+            if (start in next) continue
             val at = fallback[start]?.let { inside[it] }
             report(start, 0, at?.tag ?: -1, at?.let { number.getValue(it) } ?: 0)
         }
