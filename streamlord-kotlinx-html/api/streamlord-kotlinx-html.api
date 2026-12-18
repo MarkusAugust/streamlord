@@ -298,6 +298,47 @@ public final class no/sobernetics/streamlord/html/OnModifiers : no/sobernetics/s
 	public final fun setWindow (Z)V
 }
 
+public final class no/sobernetics/streamlord/html/PropertiesKt {
+	public static final fun dataBind (Lkotlinx/html/HTMLTag;Lkotlin/reflect/KProperty1;Lkotlin/jvm/functions/Function1;)V
+	public static final fun dataBind (Lkotlinx/html/HTMLTag;Lno/sobernetics/streamlord/html/SignalPath;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun dataBind$default (Lkotlinx/html/HTMLTag;Lkotlin/reflect/KProperty1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static synthetic fun dataBind$default (Lkotlinx/html/HTMLTag;Lno/sobernetics/streamlord/html/SignalPath;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun dataComputed (Lkotlinx/html/HTMLTag;Lkotlin/reflect/KProperty1;Ljava/lang/String;)V
+	public static final fun dataComputed (Lkotlinx/html/HTMLTag;Lno/sobernetics/streamlord/html/SignalPath;Ljava/lang/String;)V
+	public static final fun dataIndicator (Lkotlinx/html/HTMLTag;Lkotlin/reflect/KProperty1;)V
+	public static final fun dataIndicator (Lkotlinx/html/HTMLTag;Lno/sobernetics/streamlord/html/SignalPath;)V
+	public static final fun dataSignals (Lkotlinx/html/HTMLTag;Lkotlin/reflect/KProperty1;Ljava/lang/String;Z)V
+	public static final fun dataSignals (Lkotlinx/html/HTMLTag;Lno/sobernetics/streamlord/html/SignalPath;Ljava/lang/String;Z)V
+	public static synthetic fun dataSignals$default (Lkotlinx/html/HTMLTag;Lkotlin/reflect/KProperty1;Ljava/lang/String;ZILjava/lang/Object;)V
+	public static synthetic fun dataSignals$default (Lkotlinx/html/HTMLTag;Lno/sobernetics/streamlord/html/SignalPath;Ljava/lang/String;ZILjava/lang/Object;)V
+	public static final fun decrement (Lkotlin/reflect/KProperty1;)Ljava/lang/String;
+	public static final fun decrement (Lno/sobernetics/streamlord/html/SignalPath;)Ljava/lang/String;
+	public static final fun div (Lkotlin/reflect/KProperty1;Lkotlin/reflect/KProperty1;)Lno/sobernetics/streamlord/html/SignalPath;
+	public static final fun div (Lno/sobernetics/streamlord/html/SignalPath;Lkotlin/reflect/KProperty1;)Lno/sobernetics/streamlord/html/SignalPath;
+	public static final fun increment (Lkotlin/reflect/KProperty1;)Ljava/lang/String;
+	public static final fun increment (Lno/sobernetics/streamlord/html/SignalPath;)Ljava/lang/String;
+	public static final fun not (Lkotlin/reflect/KProperty1;)Ljava/lang/String;
+	public static final fun not (Lno/sobernetics/streamlord/html/SignalPath;)Ljava/lang/String;
+	public static final fun set (Lkotlin/reflect/KProperty1;D)Ljava/lang/String;
+	public static final fun set (Lkotlin/reflect/KProperty1;I)Ljava/lang/String;
+	public static final fun set (Lkotlin/reflect/KProperty1;J)Ljava/lang/String;
+	public static final fun set (Lkotlin/reflect/KProperty1;Ljava/lang/Enum;)Ljava/lang/String;
+	public static final fun set (Lkotlin/reflect/KProperty1;Ljava/lang/String;)Ljava/lang/String;
+	public static final fun set (Lkotlin/reflect/KProperty1;Z)Ljava/lang/String;
+	public static final fun set (Lno/sobernetics/streamlord/html/SignalPath;D)Ljava/lang/String;
+	public static final fun set (Lno/sobernetics/streamlord/html/SignalPath;I)Ljava/lang/String;
+	public static final fun set (Lno/sobernetics/streamlord/html/SignalPath;J)Ljava/lang/String;
+	public static final fun set (Lno/sobernetics/streamlord/html/SignalPath;Ljava/lang/Enum;)Ljava/lang/String;
+	public static final fun set (Lno/sobernetics/streamlord/html/SignalPath;Ljava/lang/String;)Ljava/lang/String;
+	public static final fun set (Lno/sobernetics/streamlord/html/SignalPath;Z)Ljava/lang/String;
+	public static final fun setExpr (Lkotlin/reflect/KProperty1;Ljava/lang/String;)Ljava/lang/String;
+	public static final fun setExpr (Lno/sobernetics/streamlord/html/SignalPath;Ljava/lang/String;)Ljava/lang/String;
+	public static final fun signal (Lkotlin/reflect/KProperty1;)Ljava/lang/String;
+	public static final fun signal (Lno/sobernetics/streamlord/html/SignalPath;)Ljava/lang/String;
+	public static final fun toggle (Lkotlin/reflect/KProperty1;)Ljava/lang/String;
+	public static final fun toggle (Lno/sobernetics/streamlord/html/SignalPath;)Ljava/lang/String;
+}
+
 public final class no/sobernetics/streamlord/html/SignalFilter {
 	public static final field Companion Lno/sobernetics/streamlord/html/SignalFilter$Companion;
 	public fun <init> ()V
@@ -316,6 +357,13 @@ public final class no/sobernetics/streamlord/html/SignalFilter {
 public final class no/sobernetics/streamlord/html/SignalFilter$Companion {
 	public final fun exclude (Ljava/lang/String;)Lno/sobernetics/streamlord/html/SignalFilter;
 	public final fun include (Ljava/lang/String;)Lno/sobernetics/streamlord/html/SignalFilter;
+}
+
+public final class no/sobernetics/streamlord/html/SignalPath {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public class no/sobernetics/streamlord/html/TimingModifiers {
