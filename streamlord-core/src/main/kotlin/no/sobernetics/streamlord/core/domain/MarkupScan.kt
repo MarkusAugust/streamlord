@@ -685,7 +685,7 @@ private fun scanMarkupTracked(
                 val to = if (close < 0) n else close
                 if (raw in CODE_TEXT && foreignCode == 0) visitor.code(i, to)
                 visitor.opaque(i, to)
-                if (tree != null && to > i) text(tree, html, i, to)
+                if (tree != null && to > i) text(tree, html, i, to, raw = true)
                 if (close < 0) return false
                 // Open until the end tag the body ends at, which closes it.
                 push(NS_HTML, raw, false, i)
@@ -726,24 +726,31 @@ private fun scanMarkupTracked(
         stackName.indices.all { stackNs[it] == context && !stackHtmlContent[it] && stackName[it] !in CHANGES_MODE }
 }
 
-/** Tells [tree] of the text from [from] to [to]: whether it holds more than spaces, a NUL left out, and any space. */
+/**
+ * Tells [tree] of the text from [from] to [to]: whether it holds more than spaces and NULs, any space, and any NUL. In
+ * the [raw] body of a raw-text element the tokenizer reads a NUL as U+FFFD, which is no NUL to the tree builder.
+ */
 private fun text(
     tree: TreeBuilder,
     html: String,
     from: Int,
     to: Int,
+    raw: Boolean = false,
 ) {
     var visible = false
     var spaces = false
+    var nul = false
     for (k in from until to) {
         val c = html[k]
         if (c.isHtmlSpace()) {
             spaces = true
-        } else if (c != '\u0000') {
+        } else if (c == '\u0000' && !raw) {
+            nul = true
+        } else {
             visible = true
         }
     }
-    tree.text(visible, spaces)
+    tree.text(visible, spaces, nul)
 }
 
 /**

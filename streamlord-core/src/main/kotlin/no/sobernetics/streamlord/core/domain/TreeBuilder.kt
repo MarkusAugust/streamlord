@@ -82,6 +82,7 @@ internal class TreeBuilder(
     private val entriesNamed = HashMap<String, ArrayList<Entry>>()
     private val entriesAlike = HashMap<String, ArrayList<Entry>>()
     private var runSpaces = false
+    private var runNul = false
     private val templateModes = ArrayList<Int>() // Nearest last.
     private var mode = INITIAL
     private var original = INITIAL
@@ -123,17 +124,22 @@ internal class TreeBuilder(
         }
     }
 
-    /** A run of text; [visible] when it holds more than spaces, and [spaces] when it holds any. */
+    /**
+     * A run of text; [visible] when it holds a character other than a space or a NUL, [spaces] when it holds a space,
+     * and [nul] when it holds a NUL, which ends the head as any other character does and is dropped in body.
+     */
     fun text(
         visible: Boolean,
         spaces: Boolean,
+        nul: Boolean = false,
     ) {
         if (!started) {
             // Text before anything else of a page opens it, in quirks mode.
-            if (!page || !visible) return
+            if (!page || !(visible || nul)) return
             begin()
         }
         runSpaces = spaces
+        runNul = nul
         if (inForeignNode()) {
             if (visible) framesetOk = false
             return
@@ -846,16 +852,12 @@ internal class TreeBuilder(
 
     private fun character(visible: Boolean) {
         when (mode) {
-            INITIAL, BEFORE_HTML, BEFORE_HEAD -> {
-                if (visible) reprocessText(visible)
-            }
-
-            IN_HEAD, IN_HEAD_NO_SCRIPT, AFTER_HEAD -> {
-                if (visible) reprocessText(visible)
+            INITIAL, BEFORE_HTML, BEFORE_HEAD, IN_HEAD, IN_HEAD_NO_SCRIPT, AFTER_HEAD -> {
+                if (visible || runNul) reprocessText(visible)
             }
 
             IN_BODY, IN_CAPTION, IN_CELL, IN_TEMPLATE -> {
-                reconstructFormatting()
+                if (visible || runSpaces) reconstructFormatting()
                 if (visible) framesetOk = false
             }
 
@@ -868,7 +870,7 @@ internal class TreeBuilder(
             }
 
             IN_COLUMN_GROUP -> {
-                if (visible && currentName() == "colgroup") {
+                if ((visible || runNul) && currentName() == "colgroup") {
                     pop()
                     mode = IN_TABLE
                     character(visible)
@@ -876,7 +878,7 @@ internal class TreeBuilder(
             }
 
             AFTER_BODY, AFTER_AFTER_BODY -> {
-                if (visible) {
+                if (visible || runNul) {
                     mode = IN_BODY
                     character(visible)
                 } else {

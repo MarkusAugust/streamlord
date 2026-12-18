@@ -253,6 +253,13 @@ class TreeBuilderTest {
     }
 
     @Test
+    fun `a NUL ends the head as text does, and in body is dropped without opening a copy of a formatting element`() {
+        assertEquals(mapOf("b" to "-", "d" to "-"), tree("</col>\u0000<body id=b><div id=d></body>"))
+        assertEquals("noscript#n(script#s),style", elements("<style></style>\u0000<noscript id=n><script id=s></script></body>"))
+        assertEquals("p#p(b#b),title#t", elements("<p id=p><b id=b></p>\u0000<title id=t></title>"))
+    }
+
+    @Test
     fun `an end tag of an svg element whose name has capitals closes nothing in HTML`() {
         assertEquals(
             mapOf("s" to "-", "f" to "s", "a" to "f", "b" to "a"),
