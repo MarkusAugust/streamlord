@@ -1,12 +1,13 @@
 package no.sobernetics.streamlord.intellij.analysis
 
 import com.intellij.psi.PsiElement
-import com.intellij.psi.util.PsiTreeUtil
-import no.sobernetics.streamlord.semantics.judgedAsOfficial
-import org.jetbrains.kotlin.idea.references.mainReference
-import org.jetbrains.kotlin.psi.KtCallExpression
+import no.sobernetics.streamlord.semantics.Whose
+import no.sobernetics.streamlord.semantics.whose
+import org.jetbrains.kotlin.analysis.api.KaSession
+import org.jetbrains.kotlin.analysis.api.analyze
+import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
+import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
 import org.jetbrains.kotlin.psi.KtFile
-import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 
 /**
  * Names first, resolve as confirmation. The scanner finds a call by its name, which works before
@@ -20,30 +21,23 @@ object StreamlordResolve {
     private const val PACKAGE = "no.sobernetics.streamlord"
 
     /**
-     * Whose the call whose name starts at [nameStart] is: true where it resolves to something else than Streamlord's, false where
-     * it is Streamlord's or the official SDK's judged as Streamlord's, and null where it does not resolve.
+     * Whose the call whose name starts at [nameStart] is, by streamlord-semantics' reading, which the check in a build shares: a call
+     * of a function that overrides one of Streamlord's is Streamlord's. Null where it does not resolve.
      */
-    fun foreign(
+    fun whose(
         file: KtFile,
         nameStart: Int,
-    ): Boolean? {
-        val callee = calleeAt(file, nameStart) ?: return null
-        val target = callee.mainReference.resolve() ?: return null
-        // A declaration whose package cannot be told is nobody's this can name.
-        val streamlord = inPackage(target, PACKAGE) ?: return null
-        return !(streamlord || (isOfficialSdk(target) && judgedAsOfficial(file, callee.text)))
-    }
+    ): Whose? = resolved(file) { this.whose(file, nameStart) }
 
-    /** The reference expression of the call whose name starts at [nameStart], if the PSI agrees with the scanner. */
-    private fun calleeAt(
+    /**
+     * What [read] finds in [file] with Kotlin's analysis. The platform asks for references on the UI thread too, where the Kotlin
+     * plugin's own references allow the analysis as this does.
+     */
+    @OptIn(KaAllowAnalysisOnEdt::class)
+    private fun <T> resolved(
         file: KtFile,
-        nameStart: Int,
-    ): KtNameReferenceExpression? {
-        val leaf = file.findElementAt(nameStart) ?: return null
-        val ref = PsiTreeUtil.getParentOfType(leaf, KtNameReferenceExpression::class.java, false) ?: return null
-        if (ref.textRange.startOffset != nameStart) return null
-        return ref.takeIf { (it.parent as? KtCallExpression)?.calleeExpression == it }
-    }
+        read: KaSession.() -> T,
+    ): T = allowAnalysisOnEdt { analyze(file) { read() } }
 
     /**
      * Does the declaration live in a Streamlord package? Kotlin sources and decompiled Kotlin name their package; anything else is

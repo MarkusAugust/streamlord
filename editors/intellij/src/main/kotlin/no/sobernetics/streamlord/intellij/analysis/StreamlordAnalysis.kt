@@ -30,6 +30,7 @@ import no.sobernetics.streamlord.analysis.ValueAnswer
 import no.sobernetics.streamlord.analysis.ValueQuestion
 import no.sobernetics.streamlord.analysis.datastarStrings
 import no.sobernetics.streamlord.intellij.settings.StreamlordSettings
+import no.sobernetics.streamlord.semantics.Whose
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import java.util.Optional
@@ -73,7 +74,13 @@ class StreamlordAnalysis(
     }
 
     /** A Kotlin file as the analysis reads it, with each call it asks about resolved by the Kotlin plugin. */
-    private fun source(file: KtFile): Source = source(file.text, SourceLanguage.KOTLIN, file).copy(foreign = resolving(file))
+    private fun source(file: KtFile): Source {
+        val text = source(file.text, SourceLanguage.KOTLIN, file)
+        // Kotlin's analysis is not to run in a write action, as when a file is moved: there the names decide, as on the UI thread.
+        if (ApplicationManager.getApplication().isWriteAccessAllowed) return text
+        val calls = resolving(file)
+        return text.copy(foreign = calls.foreign, official = calls.official)
+    }
 
     /**
      * [file] as the analysis reads it for colouring, spelling, completion and hover, by the verdicts the issues are found by.
@@ -119,30 +126,37 @@ class StreamlordAnalysis(
         return issues
     }
 
+    /** Whose a call is, as [Source.foreign] and [Source.official] ask, by the one verdict [resolving] keeps for it. */
+    private class Calls(
+        val foreign: (name: String, nameStart: Int) -> Boolean?,
+        val official: (nameStart: Int) -> Boolean,
+    )
+
     /**
-     * Whether the call whose name starts at an offset of [file] resolves to something other than Streamlord, each call resolved
-     * once. A call comes to resolve elsewhere through this file's own text, its imports among it, or through a change of the
-     * project's libraries, so the verdicts, and this function with them, are kept until one of those changes; a declaration
-     * moved in another file is seen at this file's next edit. While the IDE indexes, every call is taken by its name.
+     * Whose the call whose name starts at an offset of [file] is, each call resolved once. A call comes to resolve elsewhere
+     * through this file's own text, its imports among it, or through a change of the project's libraries, so the verdicts, and
+     * the functions with them, are kept until one of those changes; a declaration moved in another file is seen at this file's
+     * next edit. While the IDE indexes, every call is taken by its name.
      */
-    private fun resolving(file: KtFile): (name: String, nameStart: Int) -> Boolean? =
+    private fun resolving(file: KtFile): Calls =
         CachedValuesManager.getCachedValue(file) {
-            val verdicts = ConcurrentHashMap<Int, Optional<Boolean>>()
+            val verdicts = ConcurrentHashMap<Int, Optional<Whose>>()
             val dumb = DumbService.getInstance(project)
-            val foreign = { _: String, at: Int ->
+            val whose = { at: Int ->
                 // Two highlighting passes may resolve the same call at once; the first verdict kept is the one that counts.
                 if (dumb.isDumb) {
                     null
                 } else {
                     (
-                        verdicts[at] ?: Optional.ofNullable(StreamlordResolve.foreign(file, at)).let {
+                        verdicts[at] ?: Optional.ofNullable(StreamlordResolve.whose(file, at)).let {
                             UiThreadWork.note()
                             verdicts.putIfAbsent(at, it) ?: it.also { resolves.incrementAndGet() }
                         }
                     ).orElse(null)
                 }
             }
-            CachedValueProvider.Result.create(foreign, file, ProjectRootManager.getInstance(project), dumb.modificationTracker)
+            val calls = Calls({ _, at -> whose(at)?.let { it == Whose.OTHER } }, { at -> whose(at) == Whose.OFFICIAL })
+            CachedValueProvider.Result.create(calls, file, ProjectRootManager.getInstance(project), dumb.modificationTracker)
         }
 
     /**
