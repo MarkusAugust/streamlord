@@ -338,8 +338,9 @@ internal val EXITS_FOREIGN =
  * that the rule at each point, a CDATA section or a bogus comment, an element's body as text or as
  * markup, is the one in force where the markup actually sits. Where the fixed readings each hold
  * one rule throughout, this one switches as the browser does: a `<![CDATA[` is a section only
- * inside an `<svg>` or `<math>` that is not at an integration point, and once an `</svg>` or an
- * exiting tag returns to HTML the same bytes are a bogus comment again.
+ * inside an `<svg>` or `<math>` that is not at an integration point (with [parents], wherever the
+ * tree builder's current node is an svg or math element, as the standard says), and once an
+ * `</svg>` or an exiting tag returns to HTML the same bytes are a bogus comment again.
  *
  * [context] is the namespace of the element the markup is parsed inside, as a patch in the svg
  * namespace is parsed inside an `<svg>`: no end tag closes it, and an exiting tag only steps out
@@ -347,7 +348,8 @@ internal val EXITS_FOREIGN =
  *
  * Its own stack is not the tree builder's: it keeps only each open element's namespace and whether its
  * content is HTML, enough to know the context. Where the browser's tree puts each element is the
- * [TreeBuilder]'s, run beside the walk when [parents] asks for it. An end tag closes the nearest open
+ * [TreeBuilder]'s, run beside the walk when [parents] asks for it; where it runs, the walk takes from it whether a
+ * start tag's body is text and whether a `<![CDATA[` is a section, as the browser's tokenizer does. An end tag closes the nearest open
  * element of its name, unless a special element stands nearer for one the tree builder has no rule of
  * its own for. A formatting element's closes everything opened inside it, where the adoption agency
  * would keep some of it open, so a later end tag for one of those finds nothing open and counts as
@@ -540,9 +542,22 @@ private fun scanMarkupTracked(
         var constructSpan = -1
         // The end of the span an opener at this `<` stands in, or -1 where it opens as ever.
         var within = -1
+        // Where a line feed is dropped, right after a `<pre>` or a `<listing>` the tree builder inserts.
+        var newlineAt = -1
         while (i < n) {
             val lt = if (templates) nextTagOrBrace(html, i) else html.indexOf('<', i)
-            if (tree != null && (if (lt < 0) n else lt) > i) text(tree, html, i, if (lt < 0) n else lt)
+            if (tree != null) {
+                val to = if (lt < 0) n else lt
+                // The input stream reads a CR, and a CR LF, as a line feed.
+                val from =
+                    when {
+                        i != newlineAt -> i
+                        html.startsWith("\r\n", i) -> i + 2
+                        html.startsWith("\r", i) || html.startsWith("\n", i) -> i + 1
+                        else -> i
+                    }
+                if (to > from) text(tree, html, from, to)
+            }
             if (lt < 0) break
             within = -1
             if (ends != null) {
@@ -588,14 +603,26 @@ private fun scanMarkupTracked(
                 i = close + closer.length
                 continue
             }
-            if (foreignNow && html.startsWith("<![CDATA[", lt)) {
+            if ((tree?.inForeignNode() ?: foreignNow) && html.startsWith("<![CDATA[", lt)) {
                 val close = html.indexOf("]]>", lt + 9)
                 visitor.declaration(lt, if (close < 0) n else close + 3)
+                // Its text is text to the tree builder, which reads it in body at an integration point.
+                if (tree != null) {
+                    val to = if (close < 0) n else close
+                    if (to > lt + 9) text(tree, html, lt + 9, to)
+                    if (close < 0) tree.cdataOpenAtEnd()
+                }
                 if (close < 0) return false
                 i = close + 3
                 continue
             }
-            val first = html.getOrNull(lt + 1) ?: return false
+            // A `<` at the end is text, and so is a `</` (see TreeBuilder.endTagOpenAtEnd).
+            val first =
+                html.getOrNull(lt + 1) ?: run {
+                    tree?.text(visible = true, spaces = false)
+                    return false
+                }
+            if (first == '/' && lt + 2 == n) tree?.endTagOpenAtEnd()
             if (first == '!' || first == '?' ||
                 (first == '/' && !html.getOrNull(lt + 2).isAsciiLetter() && html.getOrNull(lt + 2) != '>')
             ) {
@@ -644,7 +671,8 @@ private fun scanMarkupTracked(
             visitor.tag(lt, if (end < 0) n else end)
             if (end < 0) {
                 visitor.startTag(name, lt, n, selfClosing = false, rawText = false)
-                tree?.startTag(name, lt, false, snoop.attributes, false)
+                // No text follows a tag the markup ends in: a patch's own end follows it, as attributes or as its name.
+                tree?.startTag(name, lt, false, snoop.attributes, markup = true)
                 return false
             }
             // A `/` that ends an unquoted value is part of the value, not a self-closing mark.
@@ -661,27 +689,33 @@ private fun scanMarkupTracked(
             val svgInAnnotation =
                 !exits && name == "svg" && stackNs.isNotEmpty() && stackNs.last() == NS_MATH && stackName.last() == "annotation-xml"
             val html5 = exits || svgInAnnotation || (insertionNs() == NS_HTML && !mathInText)
-            val raw =
-                (if (html5) RAW_TEXT.firstOrNull { it == name } else null)
-                    ?.takeUnless { within >= 0 && ends?.closesBefore("</$it", i, within, ignoreCase = true) == false }
+            // A raw-text opener in a template's comment or construct that does not close in there opens nothing.
+            val markup = within >= 0 && name in RAW_TEXT && ends?.closesBefore("</$name", i, within, ignoreCase = true) == false
+            // Where the tree builder runs, it decides whether the body is text, as the browser's decides it for its tokenizer.
+            val text = tree?.startTag(name, lt, selfClosing, snoop.attributes, markup)
+            if (tree?.dropsNewline == true) newlineAt = end
+            val raw = name.takeIf { text ?: (html5 && name in RAW_TEXT && !markup) }
             visitor.startTag(name, lt, end, selfClosing, raw != null)
-            tree?.startTag(name, lt, selfClosing, snoop.attributes, raw != null)
 
             if (html5) {
                 if (name in IGNORED_IN_BODY) continue
                 if (name in TABLE_PARTS && context != NS_HTML && opened("table") == 0 && opened("template") == 0) continue
                 if (name != "svg" && name != "math") closeImplied(name, lt)
-                // HTML raw-text and code elements swallow their body to their own close tag.
-                if (raw != null) {
-                    val close = if (raw == "plaintext") -1 else rawTextEnd(html, raw, i)
-                    if (raw in CODE_TEXT && foreignCode == 0) visitor.code(i, if (close < 0) n else close)
-                    visitor.opaque(i, if (close < 0) n else close)
-                    if (close < 0) return false
-                    // Open until the end tag the body ends at, which closes it.
-                    push(NS_HTML, raw, false, i)
-                    i = close
-                    continue
-                }
+            }
+            // HTML raw-text and code elements swallow their body to their own close tag.
+            if (raw != null) {
+                val close = if (raw == "plaintext") -1 else rawTextEnd(html, raw, i)
+                val to = if (close < 0) n else close
+                if (raw in CODE_TEXT && foreignCode == 0) visitor.code(i, to)
+                visitor.opaque(i, to)
+                if (tree != null && to > i) text(tree, html, i, to, raw = true)
+                if (close < 0) return false
+                // Open until the end tag the body ends at, which closes it.
+                push(NS_HTML, raw, false, i)
+                i = close
+                continue
+            }
+            if (html5) {
                 // HTML ignores a self-closing mark on its own elements; only an svg or a math takes one.
                 if (name in VOID || (selfClosing && (name == "svg" || name == "math"))) continue
                 val ns =
@@ -715,24 +749,31 @@ private fun scanMarkupTracked(
         stackName.indices.all { stackNs[it] == context && !stackHtmlContent[it] && stackName[it] !in CHANGES_MODE }
 }
 
-/** Tells [tree] of the text from [from] to [to]: whether it holds more than spaces, a NUL left out, and any space. */
+/**
+ * Tells [tree] of the text from [from] to [to]: whether it holds more than spaces and NULs, any space, and any NUL. In
+ * the [raw] body of a raw-text element the tokenizer reads a NUL as U+FFFD, which is no NUL to the tree builder.
+ */
 private fun text(
     tree: TreeBuilder,
     html: String,
     from: Int,
     to: Int,
+    raw: Boolean = false,
 ) {
     var visible = false
     var spaces = false
+    var nul = false
     for (k in from until to) {
         val c = html[k]
         if (c.isHtmlSpace()) {
             spaces = true
-        } else if (c != '\u0000') {
+        } else if (c == '\u0000' && !raw) {
+            nul = true
+        } else {
             visible = true
         }
     }
-    tree.text(visible, spaces)
+    tree.text(visible, spaces, nul)
 }
 
 /**

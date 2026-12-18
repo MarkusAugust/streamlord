@@ -2,6 +2,7 @@ package no.sobernetics.streamlord.core
 
 import no.sobernetics.streamlord.core.domain.Discard
 import no.sobernetics.streamlord.core.domain.ElementsGuard
+import no.sobernetics.streamlord.core.domain.TreeBuilder
 import no.sobernetics.streamlord.core.domain.walkMarkup
 import no.sobernetics.streamlord.fixtures.assertGrowsLinearly
 import kotlin.test.Test
@@ -69,6 +70,8 @@ class MarkupScanTimingTest {
                 "</p> after many <span>" to { n: Int -> "<p>" + "<span>".repeat(n) + "</p>".repeat(n) },
                 "</x> after many <span>" to { n: Int -> "<span>".repeat(n) + "</x>".repeat(n) },
                 "a formatting element closed past many <span>" to { n: Int -> "<b>" + "<span>".repeat(n) + "<div></b>" },
+                "a formatting element closed past many formatting elements and blocks" to
+                    { n: Int -> "<b>" + "<i><div>".repeat(n) + "</b>".repeat(n) },
                 "</x> in an svg after many <g>" to { n: Int -> "<svg>" + "<g>".repeat(n) + "</x>".repeat(n) },
                 "formatting elements with attributes of their own" to { n: Int -> (0 until n).joinToString("") { "<b id=$it>" } },
                 "</i> after formatting elements with attributes of their own" to
@@ -78,6 +81,12 @@ class MarkupScanTimingTest {
         for ((name, markup) in shapes) {
             assertGrowsLinearly(name, 1_000, markup) { walkMarkup(it, Discard, parents = true) }
         }
+    }
+
+    @Test
+    fun `markup is told from a patch in time that grows with it`() {
+        assertGrowsLinearly("<svg> that never closes", 1_000, { "<svg>".repeat(it) }) { TreeBuilder.readsAsPage(it) }
+        assertGrowsLinearly("<svg x that never closes", 1_000, { "<svg x".repeat(it) }) { TreeBuilder.readsAsPage(it) }
     }
 
     @OptIn(InternalStreamlordApi::class)
