@@ -116,6 +116,8 @@ All notable changes to Streamlord are recorded here. The format follows
   `streamlord-analysis`: `GET /` for a URL with no path, where IntelliJ offered `GET ` with nothing
   after it, and `GET /orders/{{id}}` for a variable in the path, where both offered
   `GET /orders/http://x`.
+- The IntelliJ plugin's test of the Stream Inspector's IPv6 fallback no longer fails when another
+  program, such as OrbStack for a container, takes the same port on 127.0.0.1 while it runs.
 
 ## [0.26.0] - 2026-12-15
 

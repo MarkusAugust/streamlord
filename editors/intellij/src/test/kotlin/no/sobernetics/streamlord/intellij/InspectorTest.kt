@@ -700,51 +700,62 @@ class InspectorTest : BasePlatformTestCase() {
         assertEquals(null, StreamClient.ipv6Loopback("http://localhost.example.com/x"))
         assertEquals(null, StreamClient.ipv6Loopback("http://127.0.0.1:8080/x"))
 
-        val server =
-            try {
-                HttpServer.create(InetSocketAddress(java.net.InetAddress.getByName("::1"), 0), 0)
-            } catch (_: java.io.IOException) {
-                return // No IPv6 loopback on this machine, so nothing to fall back to.
+        /*
+         * Another program can bind the server's port on 127.0.0.1 by number while the test runs, as OrbStack
+         * does for a container's port. The client then rightly takes that program's answer and has nothing to
+         * fall back from (#524), so a port found taken that way is given up for another.
+         */
+        repeat(5) {
+            val server =
+                try {
+                    HttpServer.create(InetSocketAddress(java.net.InetAddress.getByName("::1"), 0), 0)
+                } catch (_: java.io.IOException) {
+                    return // No IPv6 loopback on this machine, so nothing to fall back to.
+                }
+            server.createContext("/v6") { exchange ->
+                exchange.responseHeaders.add("Content-Type", "text/event-stream")
+                exchange.sendResponseHeaders(200, 0)
+                exchange.responseBody.use { it.write("event: datastar-patch-signals\ndata: signals {\"v6\":true}\n\n".toByteArray()) }
             }
-        server.createContext("/v6") { exchange ->
-            exchange.responseHeaders.add("Content-Type", "text/event-stream")
-            exchange.sendResponseHeaders(200, 0)
-            exchange.responseBody.use { it.write("event: datastar-patch-signals\ndata: signals {\"v6\":true}\n\n".toByteArray()) }
-        }
-        server.start()
-        try {
-            val frames = CopyOnWriteArrayList<DatastarFrame>()
-            val errors = CopyOnWriteArrayList<String>()
-            val done = CountDownLatch(1)
-            StreamClient(background).open(
-                "http://localhost:${server.address.port}/v6",
-                "GET",
-                "{}",
-                emptyMap(),
-                object : StreamClient.Handlers {
-                    override fun onFrame(frame: DatastarFrame) {
-                        frames += frame
-                    }
+            server.start()
+            try {
+                val frames = CopyOnWriteArrayList<DatastarFrame>()
+                val errors = CopyOnWriteArrayList<String>()
+                val done = CountDownLatch(1)
+                StreamClient(background).open(
+                    "http://localhost:${server.address.port}/v6",
+                    "GET",
+                    "{}",
+                    emptyMap(),
+                    object : StreamClient.Handlers {
+                        override fun onFrame(frame: DatastarFrame) {
+                            frames += frame
+                        }
 
-                    override fun onError(message: String) {
-                        errors += message
-                    }
+                        override fun onError(message: String) {
+                            errors += message
+                        }
 
-                    override fun onStatus(
-                        status: StreamClient.Status,
-                        http: String?,
-                        contentType: String?,
-                    ) {
-                        if (status == StreamClient.Status.CLOSED) done.countDown()
-                    }
-                },
-            )
-            assertTrue(done.await(10, TimeUnit.SECONDS))
-            assertEquals(emptyList<String>(), errors)
-            assertEquals(listOf("{\"v6\":true}"), frames.map { it.args["signals"] })
-        } finally {
-            server.stop(0)
+                        override fun onStatus(
+                            status: StreamClient.Status,
+                            http: String?,
+                            contentType: String?,
+                        ) {
+                            if (status == StreamClient.Status.CLOSED) done.countDown()
+                        }
+                    },
+                )
+                assertTrue(done.await(10, TimeUnit.SECONDS))
+                val taken = runCatching { java.net.Socket().use { it.connect(InetSocketAddress("127.0.0.1", server.address.port), 1000) } }
+                if (frames.isEmpty() && taken.isSuccess) return@repeat
+                assertEquals(emptyList<String>(), errors)
+                assertEquals(listOf("{\"v6\":true}"), frames.map { it.args["signals"] })
+                return
+            } finally {
+                server.stop(0)
+            }
         }
+        fail("Another program listened on 127.0.0.1 at every port the IPv6 server took")
     }
 
     /**
