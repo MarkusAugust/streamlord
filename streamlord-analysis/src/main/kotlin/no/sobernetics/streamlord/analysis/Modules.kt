@@ -63,6 +63,8 @@ internal class FileModules(
     val officialSdk: Boolean = false,
     /** Whether a host resolved the call found by its name to Streamlord's, as [Source.foreign] says. */
     val streamlord: (name: String, nameStart: Int) -> Boolean = NONE_RESOLVED,
+    /** Whether a host resolved the call whose name starts there to the official SDK's, as [Source.official] says. */
+    val official: (nameStart: Int) -> Boolean = NONE_OFFICIAL,
     /** Whether a host that resolves calls reads the file, where the text alone would decide whose a call is. */
     val hosted: Boolean = false,
     /** Whether a host with types answers the values, as [Reading.typed] says: the text's own readings then stand in for none. */
@@ -128,6 +130,7 @@ internal fun settle(
         foreign,
         officialSdk,
         streamlord,
+        source.official,
         hosted = whose !== NO_HOST,
         typed = source.valueAnswer != null,
     )

@@ -174,6 +174,51 @@ class CheckTest {
     }
 
     @Test
+    fun `a script sent by a class that overrides Streamlord's executeScript is judged as Streamlord's`() {
+        write(
+            "src/main/kotlin/Logged.kt",
+            "import no.sobernetics.streamlord.core.port.driving.DatastarStream\nabstract class Logged : DatastarStream {\n" +
+                "    override suspend fun executeScript(script: String, autoRemove: Boolean, attributes: Map<String, String>, " +
+                "eventId: String?, retry: kotlin.time.Duration?) {}\n}\n" +
+                "suspend fun f(s: Logged, q: String) = s.executeScript(\"go('${'$'}q')\")\n",
+        )
+        val found = check().out.trim().lines()
+        assertEquals(2, found.size, found.joinToString("\n"))
+        assertContains(found[1], Regex("""^src/main/kotlin/Logged\.kt:5:\d+: warning: .*JsonWriter.*\[unsafe-interpolation]"""))
+    }
+
+    @Test
+    fun `a script the official SDK sends is given its advice where the file imports neither library`() {
+        write(
+            "src/main/kotlin/dev/datastar/kotlin/sdk/ServerSentEventGenerator.kt",
+            "package dev.datastar.kotlin.sdk\nclass ServerSentEventGenerator { fun executeScript(script: String) {} }\n",
+        )
+        write(
+            "src/main/kotlin/own/Gen.kt",
+            "package own\nimport dev.datastar.kotlin.sdk.ServerSentEventGenerator\nfun gen() = ServerSentEventGenerator()\n",
+        )
+        write("src/main/kotlin/page/Page.kt", "package page\nimport own.gen\nfun f(q: String) = gen().executeScript(\"go('${'$'}q')\")\n")
+        val found = check().out.trim().lines()
+        assertEquals(2, found.size, found.joinToString("\n"))
+        assertContains(found[1], Regex("""^src/main/kotlin/page/Page\.kt:3:\d+: warning: Put .* in a signal .*\[unsafe-interpolation]"""))
+    }
+
+    @Test
+    fun `a script held whole in a val is read where Kotlin finds the val`() {
+        write("src/main/kotlin/shop/Rows.kt", rows)
+        write(
+            "src/main/kotlin/Page.kt",
+            "import no.sobernetics.streamlord.core.port.driving.DatastarStream\nimport shop.Row\n" +
+                "suspend fun f(s: DatastarStream, q: String, r: Row) {\n    val script = \"go('${'$'}{r.label}', ${'$'}{r.count})\"\n" +
+                "    s.executeScript(script)\n    val format = \"go('%s')\".format(q)\n    s.executeScript(format)\n}\n",
+        )
+        val found = check().out.trim().lines()
+        assertEquals(3, found.size, found.joinToString("\n"))
+        assertContains(found[1], Regex("""^src/main/kotlin/Page\.kt:4:23: warning: .*r\.label.*\[unsafe-interpolation]"""))
+        assertContains(found[2], Regex("""^src/main/kotlin/Page\.kt:6:36: warning: .*\[unsafe-interpolation]"""))
+    }
+
+    @Test
     fun `generated code is resolved and not judged, and folders that are not there are passed over`() {
         write(
             "build/generated/Gen.kt",

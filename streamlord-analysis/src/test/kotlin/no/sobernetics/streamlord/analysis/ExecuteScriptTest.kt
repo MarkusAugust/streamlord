@@ -119,6 +119,29 @@ class ExecuteScriptTest {
     }
 
     @Test
+    fun `a script held whole in a val is read where a host with types finds the val, and not by text alone`() {
+        val told =
+            listOf(
+                "val s = \"go('\$q')\"" to "\$q",
+                "val s = \"go('\" + q + \"')\"" to "q",
+                "val s = \"go('%s')\".format(q)" to "q",
+                "val s = \"go('\${hero.name}')\"" to "\${hero.name}",
+            )
+        for ((set, value) in told) {
+            val src = after(set, "s")
+            assertEquals(emptyList(), found(src).map { it.message }, set)
+            val issue = typed(src).singleOrNull() ?: error("one issue on $set, not ${typed(src).map { it.message }}")
+            assertEquals(listOf(IssueCode.UNSAFE_INTERPOLATION, value), listOf(issue.code, src.substring(issue.start, issue.end)), set)
+            assertEquals(src.indexOf(value, src.indexOf("val s")), issue.start, set)
+        }
+        // Sent twice, it is told of once, where it is written.
+        assertEquals(1, typed(after("val s = \"go('\$q')\"", "s); executeScript(s")).size)
+        // The author's own words, and a `var`, which may be given anything after.
+        val quiet = listOf("val s = \"go('\$n')\"", "var s = \"go('\$q')\"")
+        for (set in quiet) assertEquals(emptyList(), typed(after(set, "s")).map { it.message }, set)
+    }
+
+    @Test
     fun `JSON inside the script's own quotes is told of, since a quote in it ends them`() {
         for (script in listOf("\"say('\${JsonWriter.writeString(q)}')\"", "\"say('Hi \${JsonWriter.writeString(q)}')\"")) {
             val issue = found(page(script)).single()

@@ -110,6 +110,10 @@ All notable changes to Streamlord are recorded here. The format follows
   `streamlord-analysis`: `GET /` for a URL with no path, where IntelliJ offered `GET ` with nothing
   after it, and `GET /orders/{{id}}` for a variable in the path, where both offered
   `GET /orders/http://x`.
+- IntelliJ and the check in a build read `executeScript` alike: a script sent through a class that
+  overrides Streamlord's is judged in IntelliJ too, a script the official SDK sends gets the SDK's
+  advice where the file imports neither library, and a script held whole in a `val`,
+  `val s = "go('$q')"; executeScript(s)`, is read.
 
 ## [0.26.0] - 2026-12-15
 

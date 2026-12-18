@@ -184,6 +184,7 @@ class SentScriptTest {
                 SourceLanguage.KOTLIN,
                 modules = Modules.known(core = true, htmlDsl = false),
                 foreign = { _, at -> analyze(file) { contextOf<KaSession>().foreign(file, at) } },
+                official = { at -> analyze(file) { contextOf<KaSession>().whose(file, at) } == Whose.OFFICIAL },
             )
         val answers = Analyzer().answered(source) { asked -> analyze(file) { contextOf<KaSession>().valueAnswers(file, asked) } }
         return Analyzer()

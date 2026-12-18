@@ -81,6 +81,40 @@ class ForeignCallTest : StreamlordTestCase() {
         assertEquals(List(3) { "unsafe-interpolation \$q" }, codes(kotlin))
     }
 
+    fun `test a script on a class that overrides Streamlord's executeScript is judged as Streamlord's`() {
+        val kotlin =
+            "import no.sobernetics.streamlord.core.port.driving.DatastarStream\n" +
+                "abstract class Logged : DatastarStream {\n" +
+                "    override suspend fun executeScript(script: String, autoRemove: Boolean, attributes: Map<String, String>, " +
+                "eventId: String?, retry: kotlin.time.Duration?) {}\n}\n" +
+                "suspend fun f(s: Logged, q: String) = s.executeScript(\"go('\$q')\")\n"
+        assertEquals(listOf("unsafe-interpolation \$q"), codes(kotlin))
+    }
+
+    fun `test a script the official sdk sends is given its advice where the file imports neither library`() {
+        myFixture.addFileToProject(
+            "dev/datastar/kotlin/sdk/ServerSentEventGenerator.kt",
+            "package dev.datastar.kotlin.sdk\nclass ServerSentEventGenerator { fun executeScript(script: String) {} }",
+        )
+        myFixture.addFileToProject(
+            "own/Gen.kt",
+            "package own\nimport dev.datastar.kotlin.sdk.ServerSentEventGenerator\nfun gen() = ServerSentEventGenerator()\n",
+        )
+        val file = myFixture.configureByText("Own.kt", "import own.gen\nfun f(q: String) = gen().executeScript(\"go('\$q')\")\n") as KtFile
+        val told = inBackground { StreamlordAnalysis.getInstance(project).kotlinIssues(file) }.flatMap { it.issues }
+        assertEquals(listOf("unsafe-interpolation"), told.map { it.code.id })
+        assertTrue(told.single().message, told.single().message.startsWith("Put \$q in a signal"))
+    }
+
+    fun `test a script held whole in a val is read where Kotlin finds the val`() {
+        myFixture.addFileToProject("shop/Rows.kt", "package shop\nclass Row(val count: Int, val label: String)\n")
+        val kotlin =
+            "import no.sobernetics.streamlord.core.port.driving.DatastarStream\nimport shop.Row\n" +
+                "suspend fun f(s: DatastarStream, q: String, r: Row) {\n    val script = \"go('\${r.label}', \${r.count})\"\n" +
+                "    s.executeScript(script)\n    val format = \"go('%s')\".format(q)\n    s.executeScript(format)\n}\n"
+        assertEquals(listOf("unsafe-interpolation \${r.label}", "unsafe-interpolation q"), codes(kotlin))
+    }
+
     fun `test a call is whose its declaration is, however it is inherited`() {
         val stream = "import no.sobernetics.streamlord.core.port.driving.DatastarStream\n"
         val own = "interface Feed { fun patchElements(elements: String, selector: String) }\n"
@@ -88,6 +122,16 @@ class ForeignCallTest : StreamlordTestCase() {
             listOf(
                 // Streamlord's, through a class of the project's own that delegates to it.
                 Triple(stream + "class Logged(val to: DatastarStream) : DatastarStream by to\n", "Logged", false),
+                // Streamlord's, through a class of the project's own that overrides it: the build's check reads it so.
+                Triple(
+                    stream +
+                        "abstract class Over : DatastarStream { override suspend fun patchElements(elements: String, selector: String?, " +
+                        "mode: no.sobernetics.streamlord.core.domain.ElementPatchMode, " +
+                        "namespace: no.sobernetics.streamlord.core.domain.ElementNamespace, useViewTransition: Boolean, " +
+                        "viewTransitionSelector: String?, eventId: String?, retry: kotlin.time.Duration?) {} }\n",
+                    "Over",
+                    false,
+                ),
                 // The project's own, through two supertypes of which one overrides the other's.
                 Triple(
                     own + "interface A : Feed\ninterface B : Feed { override fun patchElements(elements: String, selector: String) {} }\n" +

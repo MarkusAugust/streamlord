@@ -42,24 +42,31 @@ internal fun judgedAsOfficial(
 fun KaSession.foreign(
     file: KtFile,
     nameStart: Int,
-): Boolean? {
+): Boolean? = whose(file, nameStart)?.let { it == Whose.OTHER }
+
+/** Whose a call is: Streamlord's, the official SDK's judged as Streamlord's, or something else's. */
+enum class Whose { STREAMLORD, OFFICIAL, OTHER }
+
+/**
+ * Whose the call in [file] whose name starts at [nameStart] is: Streamlord's where it or a function it overrides is, the official
+ * SDK's where it is that and [judgedAsOfficial], something else's where every package it is declared in is known, and null where it
+ * does not resolve.
+ */
+fun KaSession.whose(
+    file: KtFile,
+    nameStart: Int,
+): Whose? {
     val name = PsiTreeUtil.getParentOfType(file.findElementAt(nameStart), KtNameReferenceExpression::class.java, false) ?: return null
     val call = name.parent as? KtCallExpression
     if (call?.calleeExpression != name || name.startOffset != nameStart) return null
     val called = call.resolveToCall()?.successfulCallOrNull<KaCallableMemberCall<*, *>>()?.symbol ?: return null
     val declared = original(called) as? KaCallableSymbol ?: return null
     val packages = (sequenceOf(declared) + declared.allOverriddenSymbols).map { packageOf(it)?.let { p -> "$p." } }.toList()
-    val ours =
-        packages.any {
-            it != null &&
-                (it.startsWith(STREAMLORD) || (it.startsWith(OFFICIAL_SDK) && judgedAsOfficial(file, name.text)))
-        }
-    return if (ours) {
-        false
-    } else if (packages.all { it != null }) {
-        true
-    } else {
-        null
+    return when {
+        packages.any { it != null && it.startsWith(STREAMLORD) } -> Whose.STREAMLORD
+        packages.any { it != null && it.startsWith(OFFICIAL_SDK) } && judgedAsOfficial(file, name.text) -> Whose.OFFICIAL
+        packages.all { it != null } -> Whose.OTHER
+        else -> null
     }
 }
 
