@@ -307,6 +307,10 @@ fun suggestName(request: SavedRequest): String = Requests.suggestName(analysed(r
 @JsExport
 fun connectionRefused(where: String): String = Requests.connectionRefused(where)
 
+/** What the inspector says when nothing answers a connection to [where], a host and its port, in time. */
+@JsExport
+fun connectionTimedOut(where: String): String = Requests.connectionTimedOut(where)
+
 /** What the inspector says when [host] has no address. */
 @JsExport
 fun hostNotFound(host: String): String = Requests.hostNotFound(host)
