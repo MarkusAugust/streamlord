@@ -1,4 +1,4 @@
-import { connectionRefused, hostNotFound, responseReading, streamRequest, StreamReader, type DatastarFrame, type StreamEvent } from "./analysis.ts";
+import { connectionRefused, connectionTimedOut, hostNotFound, responseReading, streamRequest, StreamReader, type DatastarFrame, type StreamEvent } from "./analysis.ts";
 
 /**
  * The network half of the Stream Inspector, free of any editor API so it can be tested against a
@@ -82,23 +82,39 @@ export async function openStream(req: StreamRequest, handlers: StreamHandlers, s
       handlers.onStatus?.("closed");
       return;
     }
-    handlers.onError?.(describeError(e));
+    handlers.onError?.(describeError(e, built.url));
   }
 }
 
-/** `fetch failed` says nothing; the cause underneath usually says everything. */
-export function describeError(e: unknown): string {
-  type Cause = { code?: string; message?: string; address?: string; port?: number; errors?: Cause[] };
+/** Node's two ways of saying a connect was not answered in time: the system's, and fetch's own after ten seconds. */
+const TIMED_OUT = new Set(["ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT"]);
+
+/** `fetch failed` says nothing; the cause underneath usually says everything. [url] is where the request went. */
+export function describeError(e: unknown, url: string): string {
+  type Cause = { code?: string; message?: string; address?: string; errors?: Cause[] };
   const err = e as Error & { cause?: Cause };
   const cause = err.cause;
-  // A refused connection to localhost is an AggregateError over ::1 and 127.0.0.1; the details sit in errors[].
+  // A failed connection to localhost is an AggregateError over ::1 and 127.0.0.1; the details sit in errors[].
   const first = cause?.errors?.[0] ?? cause;
-  const where = first?.address ? `${first.address}:${first.port ?? "?"}` : new URL(err.message.startsWith("http") ? err.message : "http://unknown").host;
-  if (cause?.code === "ECONNREFUSED") return connectionRefused(where);
+  // The attempt that ended it: Node calls an address it gave up on after 250 ms timed out, and tries the next.
+  const last = cause?.errors?.at(-1) ?? cause;
+  const where = hostAndPort(url);
+  if (TIMED_OUT.has(last?.code ?? "")) return connectionTimedOut(where);
+  if (last?.code === "ECONNREFUSED") return connectionRefused(where);
   if (cause?.code === "ENOTFOUND") return hostNotFound(first?.address ?? cause.message ?? err.message);
   if (cause?.code) return `${cause.code}: ${cause.message || err.message}`;
   if (cause?.message) return `${err.message}: ${cause.message}`;
   return err.message;
+}
+
+/** The host and port of [url] as written, as the IntelliJ inspector names them, not the address the system gave for the host. */
+function hostAndPort(url: string): string {
+  try {
+    const u = new URL(url);
+    return `${u.hostname}:${u.port || (u.protocol === "https:" ? 443 : 80)}`;
+  } catch {
+    return url;
+  }
 }
 
 /** The body as text, read up to the limit, so a large response does not land in memory whole. */

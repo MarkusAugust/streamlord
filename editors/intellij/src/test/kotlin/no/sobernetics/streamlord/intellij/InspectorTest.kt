@@ -759,6 +759,62 @@ class InspectorTest : BasePlatformTestCase() {
     }
 
     /**
+     * A connection that is never answered times out, and says so; refused would send the user looking
+     * for a server that is not running when one may hold the port and not answer.
+     */
+    fun `test a connection that times out says it timed out`() {
+        val loopback = java.net.InetAddress.getByName("127.0.0.1")
+        val held = mutableListOf<java.io.Closeable>()
+
+        /** Whether a connect to [port] times out; a connect that succeeds is kept open in [held]. */
+        fun timesOut(port: Int): Boolean {
+            val socket = java.net.Socket()
+            return try {
+                socket.connect(InetSocketAddress(loopback, port), 300)
+                held += socket
+                false
+            } catch (_: java.net.SocketTimeoutException) {
+                socket.close()
+                true
+            } catch (_: java.net.ConnectException) {
+                socket.close()
+                false
+            }
+        }
+        try {
+            // macOS lets a connect to a socket bound and not listening time out; Linux refuses it.
+            val bound = java.net.Socket()
+            held += bound
+            bound.bind(InetSocketAddress(loopback, 0))
+            var port = bound.localPort
+            if (!timesOut(port)) {
+                // Linux drops a connect to a listener whose queue is full, which macOS refuses.
+                val full = java.net.ServerSocket(0, 1, loopback).also { held += it }
+                port = full.localPort
+                if ((1..50).none { timesOut(port) }) fail("No connect to a full listener timed out")
+            }
+            val failed = CountDownLatch(1)
+            var error: String? = null
+            StreamClient(background).open(
+                "http://localhost:$port/x",
+                "GET",
+                "{}",
+                emptyMap(),
+                object : StreamClient.Handlers {
+                    override fun onError(message: String) {
+                        error = message
+                        failed.countDown()
+                    }
+                },
+            )
+            assertTrue(failed.await(30, TimeUnit.SECONDS))
+            assertEquals("Connection timed out at localhost:$port.", error)
+        } finally {
+            held.forEach { it.close() }
+        }
+    }
+
+    /**
      * A connection hands over bytes in whatever pieces it likes, so a character can arrive in two
      * reads, and the server may send a byte that is not UTF-8 at all. The browser's decoder keeps
      * the one and replaces the other; the stream carries on either way.

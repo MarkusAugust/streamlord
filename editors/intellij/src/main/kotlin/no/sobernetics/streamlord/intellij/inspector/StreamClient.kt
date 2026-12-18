@@ -20,6 +20,7 @@ import java.net.ConnectException
 import java.net.URI
 import java.net.UnknownHostException
 import java.net.http.HttpClient
+import java.net.http.HttpConnectTimeoutException
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.nio.channels.UnresolvedAddressException
@@ -262,6 +263,11 @@ class StreamClient(
             var cause: Throwable? = e
             while (cause != null) {
                 when (cause) {
+                    // Before the ConnectException it holds as its cause.
+                    is HttpConnectTimeoutException -> {
+                        return Requests.connectionTimedOut(host)
+                    }
+
                     is ConnectException -> {
                         return Requests.connectionRefused(host)
                     }
