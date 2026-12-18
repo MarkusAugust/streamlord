@@ -80,8 +80,8 @@ const TAGS = [
   "mtext", "foreignObject", "desc", "title", "ul", "li", "a", "button", "object", "xmp", "iframe", "style", "textarea",
   "script", "noembed", "noscript", "b", "h1", "pre", "dd",
 ];
-// No select, option or optgroup: the standard changed how a select is read in 2025, and which reading parse5 and
-// the browsers follow today is not settled here.
+// No select, option or optgroup: the standard changed how a select is read in 2025, which the analysis and the
+// browsers follow and parse5 8.1.1 does not.
 const LONE = [`<form/>`, `<br>`, `<input>`, `<img>`, `x`, `<!-- </form> -->`];
 
 /** A small generator of a fixed sequence, so every run reads the same markup. */

@@ -10,7 +10,9 @@ import kotlin.test.assertTrue
 
 /**
  * Where the walk says the browser's tree puts each element (#411). Each tag is named by its `id`, and each answer is
- * the one parse5 gives; treeBuilder.test.ts in the VS Code tests holds the analysis to parse5 over generated markup.
+ * the one Brave 159's DOMParser gives, which is parse5's but for a select and a CDATA section at an integration point,
+ * where parse5 8.1.1 reads markup as the standard did before; treeBuilder.test.ts in the VS Code tests holds the
+ * analysis to parse5 over generated markup.
  */
 @OptIn(InternalStreamlordApi::class)
 class TreeBuilderTest {
@@ -215,19 +217,18 @@ class TreeBuilderTest {
             mapOf("l" to "-", "m" to "l", "t" to "m", "x" to "t", "y" to "t", "d" to "m"),
             tree("""<li id=l><marquee id=m><math id=t></li><textarea id=x></textarea><textarea id=y></textarea><div id=d>"""),
         )
-        // The other way round: the tree builder reads the <script> as text, the walk does not.
+        // The other way round: the frameset drops the <math>, so the tree builder reads the <noframes> as text, the walk does not.
         assertEquals(
-            mapOf("h" to "-", "s" to "-", "m" to "s", "x" to "s", "r" to "s"),
-            tree("""<head id=h><select id=s><math id=m><script id=x></script><hr id=r></head>"""),
+            mapOf("f" to "-", "m" to "f", "x" to "f", "y" to "f"),
+            tree("""<frameset id=f><math id=m><noframes id=x><frame id=r></noframes><frame id=y></html>"""),
         )
     }
 
     @Test
     fun `a raw-text start tag the tree builder ignores leaves what follows it markup`() {
-        assertEquals(mapOf("s" to "-", "u" to "-"), tree("<select id=s><xmp></select><u id=u>"))
         assertEquals(mapOf("a" to "-", "b" to "-"), tree("<col id=a><xmp><col id=b>"))
         assertEquals(mapOf("f" to "-", "r" to "f"), tree("<frameset id=f></head><style><frame id=r>"))
-        assertEquals(mapOf("t" to "-", "s" to "-", "d" to "t"), tree("<table id=t><select id=s><noembed><td id=d>"))
+        assertEquals(mapOf("f" to "-", "u" to "-"), tree("<html><frameset id=f></frameset></html><xmp><u id=u>"))
     }
 
     @Test
@@ -238,8 +239,8 @@ class TreeBuilderTest {
             tree("<i id=i><table id=t><math id=m></i><title id=x><em id=e>"),
         )
         assertEquals(mapOf("s" to "-", "x" to "s", "a" to "x"), tree("<td><svg id=s></td><xmp id=x><a id=a></body>"))
-        // A select drops the <svg>, so the <![CDATA[ is a bogus comment that the first > ends.
-        assertEquals(mapOf("a" to "-", "o" to "a"), tree("<select id=a><svg><![CDATA[<b><optgroup id=o>"))
+        // A frameset drops the <svg>, so the <![CDATA[ is a bogus comment that the first > ends.
+        assertEquals(mapOf("f" to "-", "r" to "f"), tree("<frameset id=f><svg><![CDATA[><frame id=r></html>"))
     }
 
     @Test
@@ -394,5 +395,16 @@ class TreeBuilderTest {
         )
         // In a patch, a section the markup ends in holds the end of Datastar's template, which is text that reopens the <b>.
         assertEquals("svg#s(desc#d(b#b,p#p(b#b)))", elements("<svg id=s><desc id=d><p id=p><b id=b></p><![CDATA["))
+    }
+
+    @Test
+    fun `a select holds what the body holds, as the standard reads it since customizable select`() {
+        assertEquals("select#s(style#y)", elements("<select id=s><style id=y><b id=b></b></style></select>"))
+        assertEquals("select#s(b#b(i#i))", elements("<select id=s><b id=b><i id=i></select>"))
+        // What a select held as markup in the in select mode, its raw-text elements' bodies are text now.
+        assertEquals("select#s(xmp)", elements("<select id=s><xmp></select><u id=u>"))
+        assertEquals("select#s(noembed),table#t", elements("<table id=t><select id=s><noembed><td id=d>"))
+        // A select holds the <svg>, so the <![CDATA[ is a section that runs to the end.
+        assertEquals("select#a(svg)", elements("<select id=a><svg><![CDATA[<b><optgroup id=o>"))
     }
 }

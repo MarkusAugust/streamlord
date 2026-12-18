@@ -7,9 +7,10 @@ import kotlin.math.pow
 /**
  * The HTML standard's tree construction, as far as it decides which element each element ends up in: the insertion
  * modes, the stack of open elements and its scopes, the list of active formatting elements and the adoption agency,
- * foster parenting, the form pointer and foreign content. It follows parse5, which the tests hold the walk to, step by
- * step; text, comments and errors make no elements and are left out, but text still closes and reopens elements as
- * the standard says.
+ * foster parenting, the form pointer and foreign content. It follows the standard as it reads today, step by step as
+ * parse5 does, and the standard where parse5 has not caught up with it: a select is read in body since customizable
+ * select (2025), and a `<![CDATA[` at an integration point is a section. Text, comments and errors make no elements
+ * and are left out, but text still closes and reopens elements as the standard says.
  *
  * Markup is read as Datastar reads a patch ([page]): as a page where it holds `</html>`, `</head>` or `</body>`
  * outside an svg, and otherwise inside `<body><template>`. [walkMarkup] tells it each tag and each run of text, and
@@ -608,18 +609,6 @@ internal class TreeBuilder(
 
     private fun hasTableBodyContextInTableScope() = inScope(TABLE_SCOPE, "tbody", "thead", "tfoot")
 
-    private fun hasInSelectScope(name: String): Boolean {
-        var node = current
-        while (node != null) {
-            if (node.ns == NS_HTML) {
-                if (node.name == name) return true
-                if (node.name != "option" && node.name != "optgroup") return false
-            }
-            node = node.below
-        }
-        return true
-    }
-
     private fun generateImpliedEndTags() {
         while (currentName() in IMPLIED_END) pop()
     }
@@ -866,7 +855,6 @@ internal class TreeBuilder(
                 "table" -> return run { mode = IN_TABLE }
                 "body" -> return run { mode = IN_BODY }
                 "frameset" -> return run { mode = IN_FRAMESET }
-                "select" -> return resetForSelect(node)
                 "template" -> return run { mode = templateModes.last() }
                 "html" -> return run { mode = if (head != null) AFTER_HEAD else BEFORE_HEAD }
                 "td", "th" -> if (node.below != null) return run { mode = IN_CELL }
@@ -875,13 +863,6 @@ internal class TreeBuilder(
             node = node.below?.decider
         }
         mode = IN_BODY
-    }
-
-    // A select in a table, short of a template, is read in the table's mode for it.
-    private fun resetForSelect(select: Node) {
-        val below = select.below
-        val found = if (below?.below != null) below.tableOrTemplate else null
-        mode = if (found != null && found.name == "table" && found.below != null) IN_SELECT_IN_TABLE else IN_SELECT
     }
 
     private fun closeTableCell() {
@@ -1098,14 +1079,6 @@ internal class TreeBuilder(
                 startTagInCell(name, selfClosing)
             }
 
-            IN_SELECT -> {
-                startTagInSelect(name, selfClosing)
-            }
-
-            IN_SELECT_IN_TABLE -> {
-                startTagInSelectInTable(name, selfClosing)
-            }
-
             IN_TEMPLATE -> {
                 startTagInTemplate(name, selfClosing)
             }
@@ -1290,6 +1263,7 @@ internal class TreeBuilder(
 
             "hr" -> {
                 closePInButtonScope()
+                if (hasInScope("select")) generateImpliedEndTags()
                 appendElement(name)
                 framesetOk = false
             }
@@ -1362,6 +1336,7 @@ internal class TreeBuilder(
             }
 
             "input" -> {
+                if (hasInScope("select")) popUntilNamePopped("select")
                 reconstructFormatting()
                 appendElement(name)
                 if (!hiddenInput()) framesetOk = false
@@ -1399,15 +1374,33 @@ internal class TreeBuilder(
                 insertText(name)
             }
 
+            // Since customizable select, a select holds what the body holds, and is read in the mode it stands in.
             "select" -> {
-                reconstructFormatting()
-                insertElement(name)
-                framesetOk = false
-                mode = if (mode in TABLE_MODES) IN_SELECT_IN_TABLE else IN_SELECT
+                if (hasInScope("select")) {
+                    popUntilNamePopped("select")
+                } else {
+                    reconstructFormatting()
+                    insertElement(name)
+                    framesetOk = false
+                }
             }
 
-            "option", "optgroup" -> {
-                if (currentName() == "option") pop()
+            "option" -> {
+                if (hasInScope("select")) {
+                    generateImpliedEndTagsExcept("optgroup")
+                } else if (currentName() == "option") {
+                    pop()
+                }
+                reconstructFormatting()
+                insertElement(name)
+            }
+
+            "optgroup" -> {
+                if (hasInScope("select")) {
+                    generateImpliedEndTags()
+                } else if (currentName() == "option") {
+                    pop()
+                }
                 reconstructFormatting()
                 insertElement(name)
             }
@@ -1636,59 +1629,6 @@ internal class TreeBuilder(
         }
     }
 
-    private fun startTagInSelect(
-        name: String,
-        selfClosing: Boolean,
-    ) {
-        when (name) {
-            "html" -> {
-                startTagInBody(name, selfClosing)
-            }
-
-            "option" -> {
-                if (currentName() == "option") pop()
-                insertElement(name)
-            }
-
-            "optgroup" -> {
-                if (currentName() == "option") pop()
-                if (currentName() == "optgroup") pop()
-                insertElement(name)
-            }
-
-            "hr" -> {
-                if (currentName() == "option") pop()
-                if (currentName() == "optgroup") pop()
-                appendElement(name)
-            }
-
-            "input", "keygen", "textarea", "select" -> {
-                if (hasInSelectScope("select")) {
-                    popUntilNamePopped("select")
-                    resetInsertionMode()
-                    if (name != "select") processStartTag(name, selfClosing)
-                }
-            }
-
-            "script", "template" -> {
-                startTagInHead(name, selfClosing)
-            }
-        }
-    }
-
-    private fun startTagInSelectInTable(
-        name: String,
-        selfClosing: Boolean,
-    ) {
-        if (name in SELECT_IN_TABLE_EXITS) {
-            popUntilNamePopped("select")
-            resetInsertionMode()
-            processStartTag(name, selfClosing)
-        } else {
-            startTagInSelect(name, selfClosing)
-        }
-    }
-
     private fun startTagInTemplate(
         name: String,
         selfClosing: Boolean,
@@ -1879,22 +1819,6 @@ internal class TreeBuilder(
 
             IN_CELL -> {
                 endTagInCell(name)
-            }
-
-            IN_SELECT -> {
-                endTagInSelect(name)
-            }
-
-            IN_SELECT_IN_TABLE -> {
-                if (name in SELECT_IN_TABLE_EXITS) {
-                    if (hasInTableScope(name)) {
-                        popUntilNamePopped("select")
-                        resetInsertionMode()
-                        endTag(name)
-                    }
-                } else {
-                    endTagInSelect(name)
-                }
             }
 
             IN_TEMPLATE -> {
@@ -2168,30 +2092,6 @@ internal class TreeBuilder(
         }
     }
 
-    private fun endTagInSelect(name: String) {
-        when (name) {
-            "optgroup" -> {
-                if (currentName() == "option" && current?.below?.name == "optgroup") pop()
-                if (currentName() == "optgroup") pop()
-            }
-
-            "option" -> {
-                if (currentName() == "option") pop()
-            }
-
-            "select" -> {
-                if (hasInSelectScope("select")) {
-                    popUntilNamePopped("select")
-                    resetInsertionMode()
-                }
-            }
-
-            "template" -> {
-                templateEndTag()
-            }
-        }
-    }
-
     companion object {
         private val DOCUMENT_END = regex("""</html>|</head>|</body>""")
 
@@ -2340,7 +2240,6 @@ internal class TreeBuilder(
                 "table",
                 "body",
                 "frameset",
-                "select",
                 "template",
                 "html",
                 "td",
@@ -2362,8 +2261,6 @@ internal class TreeBuilder(
         const val IN_TABLE_BODY = 12
         const val IN_ROW = 13
         const val IN_CELL = 14
-        const val IN_SELECT = 15
-        const val IN_SELECT_IN_TABLE = 16
         const val IN_TEMPLATE = 17
         const val AFTER_BODY = 18
         const val IN_FRAMESET = 19
@@ -2371,7 +2268,6 @@ internal class TreeBuilder(
         const val AFTER_AFTER_BODY = 21
         const val AFTER_AFTER_FRAMESET = 22
 
-        val TABLE_MODES = setOf(IN_TABLE, IN_CAPTION, IN_TABLE_BODY, IN_ROW, IN_CELL)
         val HEADINGS = setOf("h1", "h2", "h3", "h4", "h5", "h6")
         val CELLS = setOf("td", "th")
         val TABLE_SECTIONS = setOf("tbody", "thead", "tfoot")
@@ -2380,10 +2276,9 @@ internal class TreeBuilder(
         val TABLE_BODY_CONTEXT = setOf("tbody", "tfoot", "thead", "template", "html")
         val TABLE_ROW_CONTEXT = setOf("tr", "template", "html")
         val TABLE_VOID = setOf("caption", "col", "colgroup", "tbody", "td", "tfoot", "th", "thead", "tr")
-        val SELECT_IN_TABLE_EXITS = setOf("caption", "table", "tbody", "tfoot", "thead", "tr", "td", "th")
         val IMPLIED_END = setOf("dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc")
         val IMPLIED_END_THOROUGHLY = IMPLIED_END + setOf("caption", "colgroup", "tbody", "td", "tfoot", "th", "thead", "tr")
-        val SCOPING = setOf("applet", "caption", "html", "marquee", "object", "table", "td", "template", "th")
+        val SCOPING = setOf("applet", "caption", "html", "marquee", "object", "select", "table", "td", "template", "th")
         val SCOPING_LIST = SCOPING + setOf("ol", "ul")
         val SCOPING_BUTTON = SCOPING + "button"
         val SCOPING_MATH = setOf("annotation-xml", "mi", "mn", "mo", "ms", "mtext")
@@ -2440,6 +2335,7 @@ internal class TreeBuilder(
                 "article",
                 "details",
                 "search",
+                "select",
                 "section",
                 "summary",
                 "listing",
