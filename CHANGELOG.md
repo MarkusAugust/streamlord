@@ -115,6 +115,14 @@ All notable changes to Streamlord are recorded here. The format follows
   6 seconds over 64,000 of each, and now takes a fifth of one. An end tag in an `<svg>` that stands
   right in a copy of a formatting element closes the copy as the browser does, so the text after it
   no longer opens another.
+- Where the browser puts each element is read as it is in the corners a comparison with parse5
+  found (#554 to #559): a `<title>` or `<xmp>` the browser ignores in a `<select>` or a frameset, or
+  reads as MathML in a `<math>` it keeps open, no longer hides the tags after it as text; an end tag
+  no longer closes a MathML `<mtext>` or an svg `<title>` past the HTML in it; and the text in a
+  `<plaintext>`, a NUL, a `<` at the end and a page that opens with an end tag are read as the
+  browser reads them. `<table><math><th><mi><template></template></table>` no longer stops the
+  reading with an error (#549). Telling a patch from a page, and many copies of formatting elements
+  put in at one place, take time that grows with the markup (#550, #560).
 
 ## [0.26.0] - 2026-12-15
 
