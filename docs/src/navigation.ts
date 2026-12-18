@@ -67,6 +67,7 @@ export const NAVIGATION: Section[] = [
     pages: [
       { slug: "roadmap", title: "Roadmap" },
       { slug: "changelog", title: "Changelog" },
+      { slug: "stability", title: "What 1.0 promises" },
       { slug: "licence", title: "Licence and cost" },
     ],
   },
