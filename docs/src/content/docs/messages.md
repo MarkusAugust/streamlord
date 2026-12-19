@@ -24,11 +24,12 @@ Kotlin fills in `$count` itself, so the browser never gets a signal named `count
 If you mean the server's value, only a number or a boolean is safe in an expression. Put text in an
 attribute of its own, `data-label`, and read it with `el.dataset.label`.
 
-Severity: Error. Also in an attribute that takes a signal's name, such as `data-bind`, where the
-name is written without the dollar.
+Severity: Error. Also in an attribute or a DSL call that takes a signal's name, such as `data-bind`
+or `dataBind("$query")`, where the name is written without the dollar.
 
-Quick fix: write `signal("count")`, make the literal `$$"..."`, or escape the dollar. In
-`data-bind`, write the name without the dollar.
+Quick fix: write the helper that says it, `signal("count")`, or `increment("count")` for
+`$count++`; make the literal `$$"..."`; or escape the dollar. Where a name is taken, write it without
+the dollar.
 
 ```kotlin sample=none
 // wrong
@@ -661,7 +662,7 @@ More: [Live views and loading indicators](/live-views/#show-that-a-request-is-ru
 Another element's `data-indicator` writes the same signal. Each counts only its own element's
 requests, so the first to end sets the signal false while the other still runs.
 
-Severity: Warning.
+Severity: Warning, on the second element and each after it.
 
 Give each its own signal.
 

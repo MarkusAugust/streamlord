@@ -85,6 +85,25 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Added
 
+- The checks markup gets of an element as a whole reach the kotlinx.html DSL: `indicator-without-action`,
+  `indicator-shared`, `indicator-invalid-form`, `show-with-hidden` and `wrong-element`, for the calls
+  that stand in one element's block, `div { dataIndicator("busy"); button { ... } }`. An element in a
+  branch of an `if` or in a loop, and an expression the text cannot read, are left alone.
+- Completion offers the project's signals in a helper that takes a signal's name, `signal("|")`,
+  `set("|", 1)`, `dataBind("|")` and the key of `dataSignals("|", "0")`; ids and classes in a selector
+  while its literal is still being typed, `removeElements("#|`; and in an action's `selector` option in
+  markup, `@post('/x', {contentType: 'form', selector: '#|'})`.
+- `fetch-event-type` offers each type Datastar dispatches as a fix where none is near the one written,
+  as messages.md says.
+- `unsafe-interpolation` is a hint in VS Code and the check as a test for a value written as a plain
+  name, a chain or an index into one in a script, `executeScript("say('Hi $name')")`, whose type the
+  text cannot tell; the build and IntelliJ, which know the type, warn as before.
+- VS Code reads a template no other extension gives a language, `.peb`, `.jte`, `.twig` and the rest
+  its index already read, by its file name: it opens as plain text, and gets diagnostics, completion
+  and hover all the same.
+- IntelliJ's quick documentation on a call of the DSL, `dataText`, explains the attribute it writes,
+  as VS Code's hover does there.
+- A table of what to import, on the install page: the examples leave their imports out.
 - A documentation page, [What 1.0 promises](https://streamlord.sobernetics.no/stability/), says what
   stays the same through every 1.x release and what is left out: API marked as internal, calls from
   Java, and `streamlord-check` started on its own.
@@ -127,6 +146,14 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Fixed
 
+- `dataBind("$name")`, `dataIndicator`, `dataRef` and the key of `dataSignals` with a Kotlin
+  template are the `kotlin-interpolation` error messages.md says they are, with the name as the fix.
+- `attributes["data-ignore"] = "true"` is told `unexpected-value`; the element it ignores hid its own
+  attribute's finding too.
+- A misspelt Datastar attribute with a key, `data-signal:count`, made the page read as a template, which
+  hid `indicator-shared` on the rest of it.
+- The editors page said VS Code and the check as a test silence nothing for a `@Suppress` after `=`, in
+  a `when` branch or as a loop's body. They place it as Kotlin does, and the page says so now.
 - The drift check no longer warns that no page declares a signal that holds a nested one a page
   declares: `data-bind="address.city"` declares `address` too, as Datastar makes it an object to
   hold `city`, so a class with an `address` property read from that page is quiet.
