@@ -150,6 +150,37 @@ internal fun Analyzer.outsideInCode(
         }
     }
 
+/**
+ * Whether the value [text], written at [at] where no markup is, may be text whose type the source does not show: neither the
+ * author's own nor text from outside it names, so that only a host with types can tell. [outsideInCode] read for UNKNOWN.
+ */
+internal fun Analyzer.unknownInCode(
+    src: String,
+    opts: Reading,
+    text: String,
+    at: Int,
+    links: Int = 0,
+): Boolean =
+    partsOf(text).any { part ->
+        val start = src.indexOf(part, at).coerceAtLeast(at)
+        val fact = factOf(src, opts, start, start + part.length, part, false, start)
+        val set = if (links < VALUE_DEPTH) setBy(src, part, start) else null
+        val changed = lastCall(part)?.takeIf { it.name in TEXT_TRANSFORMS || it.name in TRIMS }?.receiver
+        when {
+            fact.isConstant() || fact.digitsOrBoolean() || ownWords(src, opts, part, start) -> false
+
+            set != null -> unknownInCode(src, opts, set.text, set.start, links + 1)
+
+            changed != null -> unknownInCode(src, opts, changed, start, links)
+
+            // What a call gives is let be, as it is for a warning: a name, a chain or an index into one is not.
+            else -> '(' !in part && textOrigin(src, opts, part, start, 0) == TextOrigin.UNKNOWN
+        }
+    }
+
+/** Whether [text] is written as a plain name or a chain of properties, `name` or `ticket.id`. */
+internal fun plainChain(text: String): Boolean = PROPERTY_CHAIN.matchEntire(text) != null && !text.endsWith("!!")
+
 /** What the value [text] is made of: each value an `if` or an `?:` may give, each operand of a sum and each template of a literal. */
 private fun partsOf(text: String): List<String> {
     val values = templateValues(text).map { it.text.trim() }

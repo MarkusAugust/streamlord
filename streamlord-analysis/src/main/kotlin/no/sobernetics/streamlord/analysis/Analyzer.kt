@@ -522,6 +522,16 @@ public class Analyzer {
         }
 
         val ignored = dslIgnored(src, lex, namesakes(opts), opts.prefix)
+        // The attribute that ignores the element is no part of what it ignores: `attributes["data-ignore"] = "true"` is told of.
+        val ignoring =
+            attributesForm(opts.prefix)
+                .index
+                .findAll(src)
+                .filter { m ->
+                    lex.mask[m.range.first] &&
+                        catalog.parseAttributeName(m.groupValues[1].asciiLowercase(), opts.prefix)?.spec?.name == "ignore"
+                }.map { m -> m.range.first until (attributesIndexValue(src, m, lex)?.end ?: (m.range.last + 1)) }
+                .toList()
         return out.mapNotNull { s ->
             val kept = s.issues.filter { !ignored(it.start) || ownIssue(it) }
             if (kept.size == s.issues.size) s else s.copy(issues = kept).takeIf { kept.isNotEmpty() }
@@ -1312,7 +1322,17 @@ public class Analyzer {
         val key = namedKey ?: positional.firstOrNull()?.string ?: return emptyList()
         // With an expression helper, one positional string is the object form (dataClass("{...}")); the key form has two.
         val objectForm = namedKey == null && expr != null && positional.size < 2 && site.named("expression") == null
-        if (key.interpolations.isNotEmpty() || objectForm) return emptyList()
+        if (objectForm) return emptyList()
+        // A Kotlin template in a signal's name is the trap there as in data-bind: the name is written without the dollar.
+        if (key.interpolations.isNotEmpty()) {
+            return if (spec.keyCase ==
+                KeyCase.CAMEL
+            ) {
+                signalNameTemplates(key, src, opts, site.name)
+            } else {
+                emptyList()
+            }
+        }
         val name = key.text
         // dataSignals("{fooBar: 1}", ...) is the object form: an expression, not a key.
         if (OPENS_OBJECT_OR_ARRAY.containsMatchIn(name)) return emptyList()
@@ -1592,9 +1612,33 @@ public class Analyzer {
     }
 
     /**
+                ?: scriptHint(valueShown(ip), text, codeSpan(src, ip, text)?.first ?: ip.start, opts, src, official)
+                    ?.let { Issue(ip.start, ip.end, it, Severity.HINT, IssueCode.UNSAFE_INTERPOLATION) }
      * What the `val` [arg] names is set to, as an argument written in its place, when a host with types finds the name declared where
      * the text does: `val s = "go('$q')"`. By the text alone a name may mean another declaration than the one its text finds, so it
      * is not read.
+    /**
+     * A hint, where no host with types answers, for a value written as a plain name or a chain of properties whose type the text
+     * cannot tell: it may be text from outside, which only a host with types can say.
+     */
+    private fun scriptHint(
+        shown: String,
+        text: String,
+        start: Int,
+        opts: Reading,
+        src: String,
+        official: Boolean,
+    ): String? {
+        if (opts.typed || !plainChain(text) || WRITES_JSON.containsMatchIn(text) || !unknownInCode(src, opts, text, start)) return null
+        val write =
+            if (official) {
+                "put it in a signal or a data-* attribute, and read it from there"
+            } else {
+                "write it with JsonWriter.writeString, outside the script's own quotes"
+            }
+        return "The type of $shown cannot be told from the text. If it is text from outside, $write. $RUNS_SCRIPT $shown could be code."
+    }
+
      */
     private fun heldScript(
         arg: Arg,
