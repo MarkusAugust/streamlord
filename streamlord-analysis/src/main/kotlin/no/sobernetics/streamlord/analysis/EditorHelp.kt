@@ -409,8 +409,8 @@ private class Asked(
         ): Completions {
             // A name written as a value defines the signal it names, which is what is being typed.
             val own = if (dollar == null) definitions() - typed else definitions()
-            // Written bare, a name is offered only as the client reads one after a `$`.
-            val names = (workspace.signals + own).filter { ':' !in it && (dollar != null || SIGNAL_NAME.matchEntire(it) != null) }
+            // A name is offered only as the client reads one after a `$`, bare or after one: `$$user` or `$@name` reads no signal.
+            val names = (workspace.signals + own).filter { ':' !in it && SIGNAL_NAME.matchEntire(it) != null }
             val items =
                 names.toSet().map { name ->
                     val here = name in own

@@ -38,6 +38,30 @@ class CompletionContextsTest {
         }
     }
 
+    // A name no `$` reaches, such as one a refused dataBind($$"$user") wrote, is no signal an expression can read.
+    @Test
+    fun `after a dollar only names a dollar reaches are offered`() {
+        val odd = Workspace(listOf("count", "user.name", "\$user", "@name", "a b", "x[0]"), emptyList(), emptyList(), called = "workspace")
+        for (kotlin in listOf(false, true)) {
+            val before = if (kotlin) "fun f() { dataText(\"\\$" else "<p data-text=\"$"
+            val after = if (kotlin) "\") }" else "\"></p>"
+            val found =
+                analyzer.complete(
+                    Source(before + after, if (kotlin) SourceLanguage.KOTLIN else SourceLanguage.HTML),
+                    before.length,
+                    odd,
+                )
+            assertEquals(
+                listOf("\$count", "\$user.name"),
+                found.items
+                    .map { it.label }
+                    .filter { it != "\$user" }
+                    .sorted(),
+                "kotlin=$kotlin",
+            )
+        }
+    }
+
     @Test
     fun `what a caret in markup stands in, a value, a name or neither`() = offered("completion-contexts.json")
 
