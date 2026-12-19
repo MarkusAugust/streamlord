@@ -67,7 +67,8 @@ class JoinedExpressionsTest {
         val src =
             "import kotlinx.html.*\n\nfun DIV.f() {\n" +
                 "    attributes[\"data-on:click\"] = \"@get('/rides'\" // the closing parenthesis is missing\n" +
-                "    attributes[\"data-on:submit\"] =\n        \"evt.target.reportValidity() && \" +\n            \"@post('/order'\" /* here too */\n" +
+                "    attributes[\"data-on:submit\"] =\n" +
+                "        \"evt.target.reportValidity() && \" +\n            \"@post('/order'\" /* here too */\n" +
                 "}\n"
         assertEquals(listOf(IssueCode.EXPRESSION_SYNTAX, IssueCode.EXPRESSION_SYNTAX), judged(src).map { it.second })
     }
