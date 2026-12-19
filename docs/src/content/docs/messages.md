@@ -502,6 +502,8 @@ Severity: Warning.
 <html data-nonce="YWJjMTIz"></html>
 ```
 
+In the kotlinx.html DSL too, by the element a call stands in: `body { dataNonce(nonce) }`.
+
 More: [Security](/security/#csp) and [Datastar:
 CSP](https://data-star.dev/reference/security#content-security-policy).
 
@@ -629,6 +631,9 @@ Severity: Warning.
 <button data-indicator:busy data-on:click="@get('/rides')"></button>
 ```
 
+In the kotlinx.html DSL it is told of the same way:
+`div { dataIndicator("busy"); button { dataOnClick(get("/rides")) } }`.
+
 More: [Live views and loading indicators](/live-views/#show-that-a-request-is-running) and
 [Datastar: data-indicator](https://data-star.dev/reference/attributes#data-indicator).
 
@@ -669,6 +674,9 @@ Give each its own signal.
 <button data-indicator:saving data-on:click="@get('/b')"></button>
 ```
 
+In the kotlinx.html DSL too, for two elements both written whatever the code does; two in the
+branches of an `if`, or in a loop, are left alone.
+
 More: [Datastar: data-indicator](https://data-star.dev/reference/attributes#data-indicator).
 
 ### `indicator-invalid-form`
@@ -688,6 +696,9 @@ Send it from `data-on:submit` on the form.
 <form data-indicator:busy data-on:submit="@post('/ride', {contentType: 'form'})"></form>
 ```
 
+In the kotlinx.html DSL too, for a `button` inside `form { }` with
+`dataIndicator("riding")` and `dataOnClick(post("/ride") { contentType = FetchOptions.ContentType.FORM })`.
+
 More: [Datastar: actions](https://data-star.dev/reference/actions).
 
 ### `show-with-hidden`
@@ -705,6 +716,8 @@ Toggle `hidden` with `data-attr:hidden`.
 <!-- right -->
 <p hidden data-attr:hidden="!$open"></p>
 ```
+
+In the kotlinx.html DSL too: `p { hidden = true; dataShow(signal("open")) }`.
 
 More: [Live views and loading indicators](/live-views/#show-that-a-request-is-running).
 
