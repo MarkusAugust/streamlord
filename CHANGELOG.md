@@ -146,6 +146,9 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Fixed
 
+- Completion after a dollar offers only names a dollar reaches. A name a refused call wrote, such as
+  `$$user` from `dataBind($$"$user")` or `$@name`, and one with a letter beyond ASCII, `$år`, which
+  Datastar's client does not read as a signal, are no longer offered.
 - `dataBind("$name")`, `dataIndicator`, `dataRef` and the key of `dataSignals` with a Kotlin
   template are the `kotlin-interpolation` error messages.md says they are, with the name as the fix.
 - `attributes["data-ignore"] = "true"` is told `unexpected-value`; the element it ignores hid its own
