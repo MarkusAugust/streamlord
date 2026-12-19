@@ -26,6 +26,21 @@ function activated(documents: MockDocument[]) {
 }
 
 describe("the extension, activated", () => {
+  // A template no other extension gives a language opens as plain text: it is read by its file name, as the workspace index reads it.
+  it("reads a template that opens as plain text by its file name, and leaves other plain text alone", () => {
+    const broken = `<button data-on:click="@get('/rides'">Ride</button>`;
+    const templates = [".peb", ".jte", ".twig"].map((ext) => new MockDocument(broken, "plaintext", `/w/templates/card${ext}`));
+    const notes = new MockDocument(broken, "plaintext", "/w/notes.txt");
+    const extension = activated([...templates, notes]);
+    try {
+      extension.change("streamlord.diagnostics.unknownSignals");
+      for (const doc of templates) assert.equal(shown.get(doc.uri.toString())?.length, 1, doc.uri.path);
+      assert.equal(shown.get(notes.uri.toString()), undefined);
+    } finally {
+      extension.dispose();
+    }
+  });
+
   // A fix is an edit at the place its problem was last read at, and a document no longer read moves on from it.
   it("offers no fix for a problem it no longer shows, once diagnostics are turned off", () => {
     const doc = new MockDocument(`<button data-on:click="@gett('/items')"></button>`, "html");
