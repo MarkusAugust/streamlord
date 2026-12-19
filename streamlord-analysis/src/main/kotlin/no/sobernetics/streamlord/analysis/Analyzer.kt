@@ -497,6 +497,7 @@ public class Analyzer {
             if (issues.isNotEmpty()) out += SiteIssues(site, null, issues)
         }
         out += indicatorOrderIssues(src, lex, foreign)
+        out += dslElementIssues(src, lex, foreign)
         for (site in findCallSites(src, nonceCalls, lex)) {
             if (foreign(site.name, site.nameStart)) continue
             val issues = checkNonceSite(site)

@@ -12866,6 +12866,7 @@ key-case-wire 83-97 hint: Written on the wire as data-on:widget-loaded__case.cam
 == corpus/kotlin-attribute-names.json: dataIndicator after a dataInit that sends at once, in the same element
 indicator-order 109-122 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
 indicator-order 227-240 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+indicator-without-action 194-207 warning: dataIndicator tracks the requests this element sends, and nothing on it sends one. Put it on the element whose attribute calls @get, @post, @put, @patch, @delete, @query.
 == corpus/kotlin-attribute-names.json: an empty expression handed to the dsl, which refuses it as the page renders
 empty-expression 90-92 error: dataShow throws as the page renders: Streamlord refuses an empty expression.
 empty-expression 114-117 error: dataOnClick throws as the page renders: Streamlord refuses an empty expression.
@@ -13207,6 +13208,7 @@ signal-name-hyphen 69-75 error: A signal name holds no hyphen: Datastar's client
   fix "Change to myX" 70-74 "myX"
 == corpus/kotlin-sdk.json: dataNonce is somebody else's without the DSL
 == corpus/kotlin-sdk.json: dataNonce of the DSL refuses an empty nonce
+wrong-element 6-15 warning: dataNonce writes data-nonce, which only works on <html>.
 missing-nonce 16-18 error: The CSP nonce is empty. Datastar raises NonceRequired for an empty data-nonce and does not start. dataNonce refuses it as the page renders.
 == corpus/kotlin-sdk.json: a dataNonce the host knows is somebody else's is not checked
 == corpus/kotlin-sdk.json: peek is the DSL's, so a receiver's peek is somebody else's without it
@@ -13410,6 +13412,7 @@ attribute-name-case 15-24 error: Streamlord refuses "viewBox" at runtime: it has
 key-refused 17-23 error: Streamlord refuses "a__b" at runtime: it contains __, where Datastar starts reading modifiers.
 key-refused 41-47 error: Streamlord refuses "c__d" at runtime: it contains __, where Datastar starts reading modifiers.
 key-refused 73-79 error: Streamlord refuses "e__f" at runtime: it contains __, where Datastar starts reading modifiers.
+indicator-without-action 50-63 warning: dataIndicator tracks the requests this element sends, and nothing on it sends one. Put it on the element whose attribute calls @get, @post, @put, @patch, @delete, @query.
 == corpus/kotlin.json: a hyphenated signal key ending in _ is the hyphen's error
 signal-name-hyphen 18-28 error: A signal name holds no hyphen: Datastar's client reads one as a capital in an attribute key and as a hyphen in an expression or a patch, so Streamlord refuses "foo-bar_" at runtime. Write fooBar_.
   fix "Change to fooBar_" 19-27 "fooBar_"
@@ -13418,6 +13421,7 @@ key-refused 35-40 error: Streamlord refuses "a:b" at runtime: it is not a name a
 key-refused 52-58 error: Streamlord refuses "über" at runtime: it is not a name a $ reference reaches: Datastar reads ASCII letters, digits and _, in parts joined by dots.
 key-refused 75-88 error: Streamlord refuses "constructor" at runtime: it has the part constructor, which every object already has, so the client cannot hold a signal there.
 key-refused 103-108 error: Streamlord refuses "a:b" at runtime: it is not a name a $ reference reaches: Datastar reads ASCII letters, digits and _, in parts joined by dots.
+indicator-without-action 61-74 warning: dataIndicator tracks the requests this element sends, and nothing on it sends one. Put it on the element whose attribute calls @get, @post, @put, @patch, @delete, @query.
 key-refused 128-143 error: Streamlord refuses "x.constructor" at runtime: it has the part constructor, which every object already has, so the client cannot hold a signal there.
 == corpus/kotlin.json: a name with a hyphen and a __ is the __'s error
 key-refused 36-44 error: Streamlord refuses "a-b__c" at runtime: it contains __, where Datastar starts reading modifiers.
