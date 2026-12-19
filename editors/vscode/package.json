@@ -342,7 +342,8 @@
     "vscode:prepublish": "npm run build",
     "test:live": "npm run analysis && node --experimental-transform-types --import ./test/hooks.mjs --test test/live/*.live.ts",
     "generate": "node scripts/generate.mjs",
-    "real": "node test/real/real.mjs"
+    "real": "node test/real/real.mjs",
+    "real:kotlin": "node test/real/kotlin-hosts.mjs"
   },
   "devDependencies": {
     "@types/node": "22.20.8",

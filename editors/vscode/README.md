@@ -295,6 +295,11 @@ has no Kotlin of its own, and the run shows that a `.kt` file works with Streaml
 are read with the same engine (`vscode-textmate`), VS Code's own HTML grammar and the extension's
 grammars; Kotlin, which VS Code ships no grammar for, is read with `test/fixtures/host-kotlin.json`.
 
+A user's Kotlin grammar comes from a Kotlin extension. `npm run real:kotlin` installs the three with
+the most installs (mathiasfrohlich, fwcd and JetBrains), each in a VS Code of its own, opens every
+`.kt` file of the workspace, and checks that VS Code colours each character with the scopes the
+snapshot holds. It needs the network once and is left out of `./check`.
+
 ### Publishing
 
 The extension is published to the VS Code Marketplace from CI only, never from a developer
