@@ -11226,6 +11226,7 @@ kotlin-interpolation 27-29 error: Kotlin interpolates $a here; the browser will 
   fix "Escape as ${'$'}a" 27-28 "${'$'}"
   fix "Escape as \\$a" 27-27 "\\"
 == corpus/kotlin.json: the kotlinx attributes form with a broken expression
+expression-syntax 36-37 error: Datastar expression: Unexpected end of input
 == corpus/kotlin.json: the kotlinx attributes form keeps the dollar escape in a fix
 signal-kebab 27-37 warning: Datastar reads $my-value as one signal named my-value, and nothing here declares it: a key my-value is the signal $myValue. For a subtraction write $my - value, with spaces.
   fix "Change to $myValue" 27-37 "\\$myValue"
@@ -13192,6 +13193,8 @@ blank-selector 125-127 error: removeElements throws: selector must not be blank.
 expression-syntax 141-142 error: Datastar expression: Unexpected end of input
 == real/drawn/kotlin/expression-syntax-2.kt
 expression-syntax 142-143 error: Datastar expression: Unexpected end of input
+== real/drawn/kotlin/expression-syntax-3.kt
+expression-syntax 36-37 error: Datastar expression: Unexpected end of input
 == real/drawn/kotlin/kotlin-interpolation-1.kt
 kotlin-interpolation 60-66 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
   fix "Use signal(\"count\")" 59-67 "signal(\"count\")"
@@ -13227,7 +13230,6 @@ signal-name-hyphen 59-68 error: A signal name holds no hyphen: Datastar's client
 == real/drawn/kotlin/silent-2.kt
 == real/drawn/kotlin/silent-3.kt
 == real/drawn/kotlin/silent-4.kt
-== real/drawn/kotlin/silent-5.kt
 == real/drawn/kotlin/silent-6.kt
 == real/drawn/kotlin/silent-7.kt
 == real/drawn/kotlin/silent-8.kt
@@ -13364,6 +13366,7 @@ unknown-attribute 204-217 warning: Unknown Datastar attribute data-no. Did you m
   fix "Change to data-on" 204-211 "data-on"
 unknown-attribute 559-568 hint: data-shwo is not a Datastar attribute. Did you mean data-show?
   fix "Change to data-show" 559-568 "data-show"
+== real/html/property-signals.html
 == real/html/repeated.html
 repeated-attribute 110-119 warning: The browser keeps the first data-show of an element and drops this one, so Datastar never reads it. Move its value into the first.
 repeated-attribute 170-183 warning: The browser keeps the first data-on:click of an element and drops this one, so Datastar never reads it. Move its value into the first.
@@ -13420,6 +13423,9 @@ key-case-wire 786-794 hint: Written on the wire as data-signals:hs-flag, which D
 == real/kotlin/InPlace.kt
 == real/kotlin/InterpolateValues.kt
 == real/kotlin/JacksonForms.kt
+== real/kotlin/JoinedExpressions.kt
+unknown-action 538-543 warning: Unknown action @pots. Did you mean @post?
+  fix "Change to @post" 538-543 "@post"
 == real/kotlin/KtorRoutes.kt
 == real/kotlin/Names.kt
 unknown-attribute 444-456 hint: data-persits is not a Datastar attribute. Did you mean data-persist?
@@ -13431,6 +13437,7 @@ unknown-attribute 534-543 hint: data-shwo is not a Datastar attribute. Did you m
 unknown-attribute 582-595 warning: Unknown Datastar attribute data-no. Did you mean data-on?
   fix "Change to data-on" 582-589 "data-on"
 == real/kotlin/Plain.kt
+== real/kotlin/PropertySignals.kt
 == real/kotlin/Repeated.kt
 == real/kotlin/RewriteAudit.kt
 == real/kotlin/RewriteAuditRoutes.kt

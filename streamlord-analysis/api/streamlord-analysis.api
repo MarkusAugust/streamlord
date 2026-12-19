@@ -66,6 +66,7 @@ public final class no/sobernetics/streamlord/analysis/IssueCode : java/lang/Enum
 	public static final field SIGNAL_NEVER_DECLARED Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field SIGNAL_NOT_READ Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field SIGNAL_NULL Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field SIGNAL_PROPERTY_RENAMED Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field STATEMENT_SPLIT Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field UNEXPECTED_KEY Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field UNEXPECTED_VALUE Lno/sobernetics/streamlord/analysis/IssueCode;

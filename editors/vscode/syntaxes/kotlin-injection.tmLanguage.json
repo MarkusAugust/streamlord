@@ -105,6 +105,93 @@
           "name": "meta.kotlin-string.streamlord"
         },
         {
+          "comment": "A + chain that starts with a literal, over as many lines as it takes: the diagnostics read it as the one string it makes, so each of its literals is the expression's, and the code between them is Kotlin's. It ends at the end of the first line that does not end with + or =, or before a ; or }.",
+          "begin": "\\b(attributes)(\\s*\\[\\s*)(\")(data-(?:star-)?(?:custom-validity|on-signal-patch|view-transition|on-intersect|on-interval|replace-url|on-resize|computed|animate|signals|effect|on-raf|class|style|attr|init|show|text|on)(?=[:\"]|__)[A-Za-z0-9_:.-]*)(\")(\\s*\\])(\\s*)(=)(?=\\s*(?:\\$*\"(?!\"\")|$))",
+          "beginCaptures": {
+            "3": {
+              "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
+            },
+            "4": {
+              "patterns": [
+                {
+                  "include": "streamlord.html.injection#attribute-name"
+                }
+              ]
+            },
+            "5": {
+              "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
+            },
+            "8": {
+              "name": "keyword.operator.assignment.kotlin"
+            }
+          },
+          "end": "(?<=[^+=\\s])(?=[ \\t]*$)|(?=[ \\t]*[;}])",
+          "patterns": [
+            {
+              "begin": "(\\$*\")(?!\"\")",
+              "beginCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
+                }
+              },
+              "end": "(\")",
+              "endCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
+                }
+              },
+              "patterns": [
+                {
+                  "begin": "\\G(?<=\\$\\$\\$\")",
+                  "end": "(?=\")",
+                  "name": "meta.kotlin-template.three.streamlord",
+                  "contentName": "meta.embedded.inline.datastar",
+                  "patterns": [
+                    {
+                      "include": "source.datastar"
+                    },
+                    {
+                      "include": "#kotlin-escapes"
+                    }
+                  ]
+                },
+                {
+                  "begin": "\\G(?<=\\$\\$\")",
+                  "end": "(?=\")",
+                  "name": "meta.kotlin-template.two.streamlord",
+                  "contentName": "meta.embedded.inline.datastar",
+                  "patterns": [
+                    {
+                      "include": "source.datastar"
+                    },
+                    {
+                      "include": "#kotlin-escapes"
+                    }
+                  ]
+                },
+                {
+                  "begin": "\\G",
+                  "end": "(?=\")",
+                  "name": "meta.kotlin-template.one.streamlord",
+                  "contentName": "meta.embedded.inline.datastar",
+                  "patterns": [
+                    {
+                      "include": "source.datastar"
+                    },
+                    {
+                      "include": "#kotlin-escapes"
+                    }
+                  ]
+                }
+              ],
+              "name": "meta.kotlin-string.streamlord"
+            },
+            {
+              "include": "source.kotlin"
+            }
+          ]
+        },
+        {
           "match": "\\b(attributes)(\\s*\\[\\s*)(\")(data-(?:star-)?(?:on-signal-patch-filter|scroll-into-view|custom-validity|on-signal-patch|view-transition|preserve-attr|ignore-morph|json-signals|on-intersect|query-string|match-media|on-interval|replace-url|indicator|on-resize|computed|animate|persist|signals|effect|ignore|on-raf|class|nonce|style|attr|bind|init|show|text|ref|on)(?=[:\"]|__)[A-Za-z0-9_:.-]*)(\")(\\s*\\])",
           "captures": {
             "3": {

@@ -106,9 +106,9 @@ class DatastarStringsTest {
     }
 
     @Test
-    fun `gives nothing for the value of an attribute that takes no expression, and nothing for half a concatenation`() {
+    fun `gives nothing for the value of an attribute that takes no expression, and reads a concatenation as the expression it makes`() {
         val text = "fun T.f(x: String) { attributes[\"data-ignore\"] = \"a\"; attributes[\"data-text\"] = \"1 + \" + x }"
-        assertEquals(listOf("AttributeName" to "data-ignore", "AttributeName" to "data-text"), roles(text))
+        assertEquals(listOf("AttributeName" to "data-ignore", "AttributeName" to "data-text", "Expression" to "1 + "), roles(text))
     }
 
     @Test

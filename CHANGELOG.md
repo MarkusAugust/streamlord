@@ -88,6 +88,26 @@ All notable changes to Streamlord are recorded here. The format follows
 - A documentation page, [What 1.0 promises](https://streamlord.sobernetics.no/stability/), says what
   stays the same through every 1.x release and what is left out: API marked as internal, calls from
   Java, and `streamlord-check` started on its own.
+- The kotlinx.html DSL names a signal by the Kotlin property the server reads it into:
+  `dataBind(SearchSignals::query)`, `signal(SearchSignals::page)`, and a nested signal by a path of
+  properties joined with `then`, `signal(QuestSignals::address then Address::city)`. Each writes what the
+  same call with the name in a string writes. A misspelled property does not compile, and
+  `set(QuestSignals::reward, "ten")` does not either: `set` takes a value of the property's type,
+  `increment` and `decrement` a number, `toggle`, `not` and `dataIndicator` a boolean. `signal`,
+  `set`, `setExpr`, `increment`, `decrement`, `toggle`, `not`, `dataBind`, `dataSignals`,
+  `dataComputed` and `dataIndicator` take one; see
+  [Signals from properties](https://streamlord.sobernetics.no/signals/#signals-from-properties).
+- The analysis, in both editors and the build check, reads a signal named by a property as one
+  named by a string: a page that binds `SearchSignals::query` declares `query`, and a helper given a
+  property inside `${...}` is the author's own. A new error, `signal-property-renamed`, marks a
+  property the DSL names whose class renames it for the codec with `@SerialName` or
+  `@JsonProperty`, since the server then reads a signal the page never declared.
+- The analysis reads an expression joined from literals with `+` as the one string Kotlin makes of
+  it, in `attributes["data-..."] = ...` and in the options of a backend action as it already did in
+  a DSL call: a mistake in any of its literals is marked where it stands, and a value joined between
+  them is judged as one in `${...}` is. In both editors, completion and colouring work in every
+  literal of such an expression, in a DSL call too, and its signals are found for go to definition
+  and the unknown-signal check.
 
 ### Changed
 
@@ -107,6 +127,9 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Fixed
 
+- The drift check no longer warns that no page declares a signal that holds a nested one a page
+  declares: `data-bind="address.city"` declares `address` too, as Datastar makes it an object to
+  hold `city`, so a class with an `address` property read from that page is quiet.
 - A map or list given to an event, a response, an `SseMessage` or an `SseFrame` is copied when it
   is made, and the checks read the copy. Before, a change to it afterwards got past the checks and
   reached the wire: an attribute name such as `onerror=alert(1) x` put into the map after

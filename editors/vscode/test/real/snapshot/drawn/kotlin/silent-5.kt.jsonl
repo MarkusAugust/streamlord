@@ -1,4 +1,0 @@
-{"what":"file","language":"kotlin"}
-{"what":"hover","at":"1:13-1:22","answers":[{"contents":["**data-text**\n\nSets the element's text content from an expression.\n\n`data-text=\"expr\"`"],"range":"1:13-1:22"}]}
-{"what":"rename","at":"1:1-2:1","error":"No signal here to rename."}
-{"what":"scopes","line":1,"tokens":[["attributes[",""],["\"","punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"],["data-","entity.other.attribute-name.datastar.prefix"],["text","entity.other.attribute-name.datastar.plugin"],["\"","punctuation.definition.string.end.kotlin string.quoted.double.kotlin"],["]",""],[" = ",""],["\"","string.quoted.double.kotlin"],["$","string.quoted.double.kotlin"],["\"","string.quoted.double.kotlin"],[" + ",""],["\"","string.quoted.double.kotlin"],["a +","string.quoted.double.kotlin"],["\"","string.quoted.double.kotlin"]]}

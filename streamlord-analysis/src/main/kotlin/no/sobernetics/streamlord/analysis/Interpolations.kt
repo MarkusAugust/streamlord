@@ -552,3 +552,13 @@ internal fun formatted(text: String): Formatted? {
 
 /** A specifier of Java's Formatter: its position where it names one, its flags, and its conversion. */
 private val JAVA_FORMAT_SPECIFIER = regex("""%(?:(\d+)\$)?([-#+ 0,(<]*)\d*(?:\.\d+)?([a-zA-Z%])""")
+
+/** The `+` chain [arg] is, from a literal to its end, or null where it is something else. */
+internal fun joinedArg(
+    src: String,
+    arg: Arg,
+    lex: KotlinLex,
+): KotlinString? {
+    val first = lex.strings.getOrNull(lex.strings.binarySearchBy(arg.start) { it.start })?.takeIf { it.start == arg.start } ?: return null
+    return chainFrom(src, first, lex.mask)?.takeIf { it.end == uncommented(src, arg).end }
+}

@@ -795,6 +795,26 @@ fun page() = div { dataSignals("seats" to 0) }
 
 More: [The analysis](/editors/#signals-no-page-declares).
 
+### `signal-property-renamed`
+
+The DSL names a signal by a Kotlin property, `dataBind(Search::page)`, and writes the property's
+name in Kotlin. The class renames the property for its codec, with `@SerialName` or `@JsonProperty`,
+so the server reads a signal of another name, and the one the page binds never reaches it.
+
+Severity: Error.
+
+```kotlin sample=none
+@Serializable
+data class Search(@SerialName("page_no") val page: Int = 0)
+// wrong
+fun page() = input { dataBind(Search::page) }
+// right
+fun page() = input { dataBind("page_no") }
+```
+
+A naming strategy set on a Jackson mapper renames every property in the same way, and the check
+cannot see it. More: [Signals from properties](/signals/#signals-from-properties).
+
 ### `key-case`
 
 The browser lowercases attribute names, so a camel-case key reaches Datastar lowercased.

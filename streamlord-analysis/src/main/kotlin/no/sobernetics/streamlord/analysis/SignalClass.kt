@@ -121,14 +121,14 @@ private fun readClasses(
             val start = open + group.range.first
             val written = SignalProperty(group.value, start, start + group.value.length)
             if (serializable) {
-                properties += renamed(src, own, "SerialName") ?: written
+                properties += renamed(src, own, "SerialName", written.name) ?: written
                 continue
             }
             if (own.annotations.any { it.name in JACKSON_PROPERTY_OWN || it.arguments?.contains("access") == true }) readable = false
             // Jackson writes no private property, and none it is told to ignore.
             if ("private" in own.modifiers || "protected" in own.modifiers) continue
             if (own.annotations.any { it.name == "JsonIgnore" && it.arguments?.trim() != "false" }) continue
-            properties += renamed(src, own, "JsonProperty") ?: written
+            properties += renamed(src, own, "JsonProperty", written.name) ?: written
         }
         out += SignalClass(name, serializable, readable, properties)
     }
@@ -143,6 +143,7 @@ private fun renamed(
     src: String,
     header: Header,
     annotation: String,
+    kotlinName: String,
 ): SignalProperty? {
     val a = header.annotations.firstOrNull { it.name == annotation } ?: return null
     val arguments = a.arguments ?: return null
@@ -151,7 +152,7 @@ private fun renamed(
     // An empty name is none: the property keeps its own.
     if (group.value.isEmpty()) return null
     val start = a.argumentsStart + group.range.first
-    return SignalProperty(group.value, start, start + group.value.length)
+    return SignalProperty(group.value, start, start + group.value.length, kotlinName.takeIf { it != group.value })
 }
 
 /** Where the constructor of a class whose name ends before [from] opens: after `constructor`, its modifiers and annotations, if any. */

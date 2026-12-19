@@ -71,6 +71,7 @@ public fun topicOf(code: IssueCode): Topic =
 
         IssueCode.UNKNOWN_SIGNAL,
         IssueCode.SIGNAL_NEVER_DECLARED,
+        IssueCode.SIGNAL_PROPERTY_RENAMED,
         -> Topic.UNKNOWN_SIGNAL
 
         IssueCode.KEY_CASE,

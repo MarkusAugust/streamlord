@@ -230,8 +230,8 @@ private var lastAttributesForm: AttributesForm? = null
 private fun attributesForm(prefix: String): AttributesForm =
     lastAttributesForm?.takeIf { it.prefix == prefix } ?: AttributesForm(prefix).also { lastAttributesForm = it }
 
-/** What may follow the value of an assignment: the end of the statement, nothing more of an expression. */
-private val STATEMENT_END = regex("""[ \t]*(?:[;}\n\r]|$)""")
+/** What may follow the value of an assignment: the end of the statement, or a comment before it, nothing more of an expression. */
+private val STATEMENT_END = regex("""[ \t]*(?:[;}\n\r]|//|/\*|$)""")
 
 /** A declaration of the name that follows, `val payloadExpr = `, which sets no option. */
 private val DECLARED_BEFORE = regex("""\bva[lr]\s+\z""")
@@ -698,7 +698,9 @@ public class Analyzer {
                     continue
                 }
             val value = lex.stringAt(assigned.range.last + 2)?.takeIf { it.start == assigned.range.last + 1 }
-            out += AttributesIndex(m.groupValues[1], nameStart, value, attributesIndexValue(src, assigned, lex) != null)
+            val whole = attributesIndexValue(src, assigned, lex)
+            // A chain is the value as a whole, so completion and colouring read it from its first literal.
+            out += AttributesIndex(m.groupValues[1], nameStart, whole ?: value, whole != null)
         }
         return out
     }
@@ -725,7 +727,11 @@ public class Analyzer {
             val after = m.range.last + 1
             if ("map" !in catalog.expressionOptions.getValue(name)) {
                 val value = lex.stringAt(after + 1)?.takeIf { it.start == after } ?: continue
-                if (value.unterminated || STATEMENT_END.matchesAt(src, value.end)) out += ExpressionOption(name, at, value)
+                if (value.unterminated || STATEMENT_END.matchesAt(src, value.end)) {
+                    out += ExpressionOption(name, at, value)
+                } else {
+                    wholeChain(src, value, lex)?.let { out += ExpressionOption(name, at, it) }
+                }
                 continue
             }
             val call = maps.firstOrNull { it.nameStart == after } ?: continue
@@ -774,15 +780,29 @@ public class Analyzer {
             .toSet() +
             catalog.expressionCallSites.filterValues { spec -> catalog.actions.any { it.name == spec.action && it.kind == "backend" } }.keys
 
-    /** The string literal assigned in an `attributes["..."] =` match, when it is the whole value: not the first half of a concatenation. */
+    /**
+     * The string assigned in an `attributes["..."] =` match, when it is the whole value: a literal, or a `+` chain that starts with
+     * one, `"a && " + "b"`, read as the one string Kotlin makes of it.
+     */
     private fun attributesIndexValue(
         src: String,
         m: MatchResult,
         lex: KotlinLex,
     ): KotlinString? {
         val s = lex.stringAt(m.range.last + 2)?.takeIf { it.start == m.range.last + 1 && !it.unterminated } ?: return null
-        return s.takeIf { STATEMENT_END.matchesAt(src, it.end) }
+        if (STATEMENT_END.matchesAt(src, s.end)) return s
+        return wholeChain(src, s, lex)
     }
+
+    /** The `+` chain that starts with [first] when it is the whole of what is assigned: nothing of an expression after it. */
+    private fun wholeChain(
+        src: String,
+        first: KotlinString,
+        lex: KotlinLex,
+    ): KotlinString? =
+        chainFrom(src, first, lex.mask)?.takeIf {
+            it.end > first.end && it.literals.none { l -> l.unterminated } && STATEMENT_END.matchesAt(src, it.end)
+        }
 
     /**
      * The signals with a hyphen [src] declares as the client stores them, so `$my-value` is not a slip
@@ -929,6 +949,18 @@ public class Analyzer {
         return chainArg(site, spec, src, lex)
     }
 
+    /** The strings of a call's expressions, as [CallSite.expressionStrings] reads them, with a `+` chain where the expression is one. */
+    internal fun joinedExpressionStrings(
+        site: CallSite,
+        spec: CallSiteSpec,
+        src: String,
+        lex: KotlinLex,
+    ): List<KotlinString> {
+        val strings = site.expressionStrings(spec)
+        if (site.selectString(spec) != null) return strings
+        return listOfNotNull(chainArg(site, spec, src, lex)) + strings
+    }
+
     /** The argument a call site takes its string from, when it is a `+` chain that starts with a literal: `patchElements("<p>" + name + "</p>")`. */
     private fun chainArg(
         site: CallSite,
@@ -1025,7 +1057,14 @@ public class Analyzer {
             if (foreign(site.name, site.nameStart)) continue
             catalog.expressionCallSites[site.name]?.let { spec ->
                 if (spec.onlyIfStringArgs && site.args.any { it.named == null && it.string == null }) return@let
-                for (s in site.expressionStrings(spec)) if (!s.unterminated) add(s, expressionSignalReferences(s.text), site)
+                for (s in joinedExpressionStrings(
+                    site,
+                    spec,
+                    src,
+                    lex,
+                )) {
+                    if (!s.unterminated) add(s, expressionSignalReferences(s.text), site)
+                }
             }
         }
         // A helper in a template's code is a call too, `"${signal("shown")}"`, as the readings of signals take it.

@@ -32,6 +32,13 @@ private val KOTLIN_PATTERNS =
         regex("""\b$KEYED_OR_OBJECT\(\s*"([A-Za-z_][A-Za-z0-9_.-]*)"\s*,"""),
     )
 
+/** The same calls given a property or a path of them, `dataBind(QuestForm::title)`, which name the signal the DSL writes. */
+private val PROPERTY_PATTERNS =
+    listOf(
+        regex("""\b(?:${NAMING_CALLS.joinToString("|")})\(\s*($PROPERTY_PATH)\s*[,)]"""),
+        regex("""\b$KEYED_OR_OBJECT\(\s*($PROPERTY_PATH)\s*,"""),
+    )
+
 /** A dollar escaped in a Kotlin string: a signal read, which completion offers and a definition is not. */
 private val KOTLIN_READS =
     listOf(
@@ -881,7 +888,8 @@ private fun declared(
                 }
                 // dataSignals("{quests: {urgent: 0}}") writes data-signals="{...}": its keys are the signals.
                 if (site.name == KEYED_OR_OBJECT && idx == 0 && !site.keyed) {
-                    a.string?.let { out += objectDeclarations(it, "") }
+                    // The object in one literal, or in literals joined with +, as the browser gets it.
+                    (a.string ?: joinedArg(src, a, lex))?.let { out += objectDeclarations(it, "") }
                 }
                 val name = NAME.find(a.text)?.let { NAME.groupAt(a.text, it, 1) } ?: return@forEachIndexed
                 // removeSignals("a", "b"), and dataSignals("name", "expression"), whose key the client reads back as the name.
@@ -903,6 +911,17 @@ private fun declared(
                 // A helper called on a receiver, `headers.set("Cache-Control", ...)`, is not the top-level helper.
                 if (name in SIGNAL_NAME_HELPERS && onReceiver(src, m.range.first)) continue
                 named(declarationAt(re.groupAt(src, m, 1)!!, 0))
+            }
+        }
+        // A property names the signal by its name in Kotlin, which Kotlin's own rename renames.
+        for (re in PROPERTY_PATTERNS) {
+            for (m in re.findAll(src)) {
+                val name = m.value.substringBefore('(')
+                if (!code[m.range.first] || foreign(name, m.range.first)) continue
+                if (name in SIGNAL_NAME_HELPERS && onReceiver(src, m.range.first)) continue
+                val path = re.groupAt(src, m, 1)!!
+                out +=
+                    SignalDeclaration(path.range.first, path.range.last + 1, propertyPathName(path.value), SignalDeclaration.Kind.PROPERTY)
             }
         }
         // kotlinx.html writes an attribute as a string that is its whole name, and its value as the literal after it:
@@ -1020,7 +1039,13 @@ private fun collect(
 ): Set<String> {
     val out = LinkedHashSet<String>()
     val spread = Spread()
-    for (d in declared(src, language, spread, foreign, prefix = prefix, engine = engine)) out += d.name
+    for (d in declared(src, language, spread, foreign, prefix = prefix, engine = engine)) {
+        out += d.name
+        // Datastar makes `address` an object to hold `address.city`, so a nested signal a page declares declares each object it is in.
+        d.name.indices
+            .filter { d.name[it] == '.' }
+            .forEach { out += d.name.substring(0, it) }
+    }
     if (spread.any) out += ANY_SIGNAL
     if (language == SourceLanguage.KOTLIN) {
         val lex by lazy(LazyThreadSafetyMode.NONE) { lexKotlin(src) }

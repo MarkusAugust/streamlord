@@ -243,7 +243,7 @@
   "corpus": "kotlin.json",
   "case": "a parameter annotation with a default before a string"
  },
- "drawn/kotlin/silent-5.kt": {
+ "drawn/kotlin/expression-syntax-3.kt": {
   "corpus": "kotlin.json",
   "case": "the kotlinx attributes form with a broken expression"
  },

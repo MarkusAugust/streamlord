@@ -68,17 +68,40 @@ private fun Analyzer.readDatastarStrings(source: Source): List<DatastarString> {
     val options = if (dsl) expressionOptions(src, lex).mapTo(HashSet()) { it.value.start } else emptySet()
     // A string is the expression of the call it is an argument of, so of the innermost: `dataOnClick(getExpr("..."))` is getExpr's.
     val handed = HashMap<Int, CallSite>()
+    // Each literal of an expression joined with `+`, by where it starts: the chain is read as one, and each literal coloured as part of it.
+    val joined = HashMap<Int, KotlinString>()
+
+    fun join(chain: KotlinString) {
+        for (l in chain.literals) joined[l.start] = chain
+    }
     if (dsl) {
         for (site in findCallSites(src, catalog.expressionCallSites.keys, lex)) {
-            for (s in site.expressionStrings(catalog.expressionCallSites.getValue(site.name))) handed[s.start] = site
+            for (s in joinedExpressionStrings(site, catalog.expressionCallSites.getValue(site.name), src, lex)) {
+                handed[s.start] = site
+                if (s.literals.isNotEmpty()) {
+                    join(s)
+                    for (l in s.literals) handed[l.start] = site
+                }
+            }
         }
+        expressionOptions(src, lex).forEach { if (it.value.literals.isNotEmpty()) join(it.value) }
+    }
+    for (at in indexes) {
+        if (!at.whole || datastarName(at.name, source.prefix)?.spec?.valueKind !in EXPRESSIONS) continue
+        at.value?.takeIf { it.literals.isNotEmpty() }?.let(::join)
     }
     val out = ArrayList<DatastarString>()
     for (s in lex.strings) {
         val value = values[s.start]
         val key = keys[s.contentStart]
+        val chain = joined[s.start]
         out +=
             when {
+                chain != null -> {
+                    val site = handed[s.start]
+                    if (site != null && source.foreign(site.name, site.nameStart) == true) null else joinedExpression(src, chain, s)
+                }
+
                 value != null -> {
                     val kind = datastarName(value.name, source.prefix)?.spec?.valueKind
                     when {
@@ -171,6 +194,29 @@ private fun expression(
     src: String,
     s: KotlinString,
 ) = DatastarString.Expression(s, { expressionTokens(src, s, 0, s.text.length) }, { prose(src, s) })
+
+/** The [literal] of the `+` chain [chain], coloured with the tokens of the whole expression that fall in it. */
+private fun joinedExpression(
+    src: String,
+    chain: KotlinString,
+    literal: KotlinString,
+) = DatastarString.Expression(
+    literal,
+    { joinedTokens(chain).filter { it.start >= literal.contentStart && it.end <= literal.contentEnd } },
+    { prose(src, literal) },
+)
+
+/** The tokens of the expression a `+` chain makes, each where it stands in the source; a value joined in is Kotlin's to colour. */
+private fun joinedTokens(chain: KotlinString): List<Token> {
+    val opaque = chain.interpolations.map { it.decodedStart until it.decodedStart + PLACEHOLDER.length }
+    return tokenizeExpression(chain.text, opaque).mapNotNull {
+        if (it.end <= it.start) return@mapNotNull null
+        val start = chain.map[it.start]
+        val end = chain.map[it.end - 1] + 1
+        // A token that runs over the join of two literals stands in neither, and is left uncoloured.
+        if (chain.literals.none { l -> start >= l.contentStart && end <= l.contentEnd }) null else Token(start, end, it.kind)
+    }
+}
 
 /** The tokens of the expression in the decoded range [from, to) of [s]. */
 private fun expressionTokens(
