@@ -290,6 +290,16 @@
         "#order"
       ],
       "alone": true
+    },
+    {
+      "name": "a selector typed before code already on the line, whose quote closes the literal",
+      "kotlin": true,
+      "before": "fun f(s: DatastarStream) { p { id = \"feed\" }\n    s.removeElements(\"#",
+      "after": "    s.executeScript(\"el.focus()\")\n}\n",
+      "labels": [
+        "#feed"
+      ],
+      "alone": true
     }
   ]
 }
