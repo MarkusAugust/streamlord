@@ -237,8 +237,10 @@ name signals by property in a project that sets one.
 
 The editors and the check read a property as they read the name: a page that binds
 `SearchSignals::query` declares `query`, so a template that reads `$query` reads a signal the
-project declares. A signal named by a property is renamed by renaming the property, and the
-editors' rename of the signal says so.
+project declares. To rename such a signal, rename the property with Kotlin's rename, which also
+changes every `SearchSignals::query`. A template that reads `$query` keeps the old name, and the
+editors then mark it as a signal the project does not declare, so you can change it there. The
+editors' own rename of the signal says to rename the property instead.
 
 `dataRef` and the filters of `SignalFilter` still take a string: a reference holds an element and
 a filter a pattern, and neither is a property of a class the server reads.
