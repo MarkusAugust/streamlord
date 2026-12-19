@@ -7,6 +7,7 @@ import com.intellij.lang.html.HTMLLanguage
 import com.intellij.model.Pointer
 import com.intellij.openapi.fileTypes.PlainTextLanguage
 import com.intellij.openapi.project.IndexNotReadyException
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.platform.backend.documentation.DocumentationResult
 import com.intellij.platform.backend.documentation.DocumentationTarget
 import com.intellij.platform.backend.documentation.DocumentationTargetProvider
@@ -16,6 +17,7 @@ import com.intellij.psi.PsiFile
 import no.sobernetics.streamlord.analysis.markdownToHtml
 import no.sobernetics.streamlord.intellij.completion.LookupDoc
 import org.jetbrains.kotlin.idea.references.mainReference
+import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 
@@ -35,9 +37,9 @@ class StreamlordDocumentationTarget(
 }
 
 /**
- * Quick documentation at a place in a Kotlin file, an HTML file or a template read as text. The
- * Kotlin plugin's own KDoc is left in charge of a call it can resolve; this speaks where nothing
- * else does.
+ * Quick documentation at a place in a Kotlin file, an HTML file or a template read as text. On a call of
+ * Streamlord's DSL it explains the attribute the call writes, beside the call's KDoc, as VS Code's hover does;
+ * a call the Kotlin plugin resolves to somebody else's function is left to its KDoc.
  */
 class StreamlordDocumentationTargetProvider : DocumentationTargetProvider {
     override fun documentationTargets(
@@ -49,22 +51,58 @@ class StreamlordDocumentationTargetProvider : DocumentationTargetProvider {
         ) {
             return emptyList()
         }
-        // A DSL call the Kotlin plugin can resolve has KDoc of its own, which says more.
-        if (file is KtFile && resolves(file, offset)) return emptyList()
+        // A call of somebody else's that the Kotlin plugin resolves is that function's, with KDoc of its own.
+        if (file is KtFile && resolvesElsewhere(file, offset)) return emptyList()
         val (html, word) = StreamlordDocumentation.at(file, offset) ?: return emptyList()
-        return listOf(StreamlordDocumentationTarget(word, html))
+        // The platform shows one provider's targets, so the call's own KDoc, where its source has one, follows the attribute's.
+        val kdoc = if (file is KtFile) kdocAt(file, offset) else null
+        return listOf(
+            StreamlordDocumentationTarget(
+                word,
+                if (kdoc ==
+                    null
+                ) {
+                    html
+                } else {
+                    "$html<hr/><p>${StringUtil.escapeXmlEntities(kdoc)}</p>"
+                },
+            ),
+        )
     }
 
-    private fun resolves(
+    /** The text of the KDoc of the DSL function the name at [offset] calls, where its source has one. */
+    private fun kdocAt(
+        file: KtFile,
+        offset: Int,
+    ): String? {
+        val ref = file.findElementAt(offset)?.parent as? KtNameReferenceExpression ?: return null
+        val target =
+            try {
+                ref.mainReference.resolve()
+            } catch (_: IndexNotReadyException) {
+                null
+            }
+        return (target as? KtDeclaration)
+            ?.docComment
+            ?.getDefaultSection()
+            ?.getContent()
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+    }
+
+    /** Whether the name at [offset] is a call the Kotlin plugin resolves to a function outside Streamlord's DSL. */
+    private fun resolvesElsewhere(
         file: KtFile,
         offset: Int,
     ): Boolean {
         val ref = file.findElementAt(offset)?.parent as? KtNameReferenceExpression ?: return false
-        return try {
-            ref.mainReference.resolve() != null
-        } catch (_: IndexNotReadyException) {
-            false
-        }
+        val target =
+            try {
+                ref.mainReference.resolve()
+            } catch (_: IndexNotReadyException) {
+                null
+            } ?: return false
+        return (target.containingFile as? KtFile)?.packageFqName?.asString() != DSL_PACKAGE
     }
 }
 
@@ -79,3 +117,6 @@ class StreamlordLookupDocumentationTargetProvider : LookupElementDocumentationTa
         return item.markdown?.let { StreamlordDocumentationTarget(item.name, markdownToHtml(it)) }
     }
 }
+
+/** The package of Streamlord's kotlinx.html DSL, whose calls write the attributes this explains. */
+private const val DSL_PACKAGE = "no.sobernetics.streamlord.html"
