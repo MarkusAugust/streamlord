@@ -223,7 +223,7 @@ internal fun Analyzer.selectorBefore(
         site.args.firstOrNull { a ->
             val s = a.string
             s != null && s.start < offset && offset <= s.contentEnd + (if (s.unterminated) 1 else 0)
-        } ?: return null
+        } ?: return typedSelector(src, offset, sites)
     val selector =
         arg.named in SELECTOR_ARGUMENTS || (arg.named == null && site.name in catalog.selectorCallSites && site.args.indexOf(arg) == 0)
     return if (selector) src.substring(arg.string!!.contentStart, offset) else null
@@ -235,7 +235,7 @@ private val NAMED_ARGUMENT = regex("""\b([A-Za-z_][A-Za-z0-9_]*)\s*=\s*$""")
 private val ANY_CALL = regex("""\b([A-Za-z_][A-Za-z0-9_]*)\s*\(""")
 
 /**
- * The selector typed before [offset] in a literal still being typed, which has no closing quote or parenthesis yet:
+ * The selector typed before [offset] in a literal still being typed, which has no closing quote or parenthesis of its own yet:
  * `removeElements("#|` as the first argument of a call that takes a selector first, or `selector = "#|` in one of [sites].
  */
 private fun Analyzer.typedSelector(
@@ -243,7 +243,8 @@ private fun Analyzer.typedSelector(
     offset: Int,
     sites: Set<String>,
 ): String? {
-    val s = lex(src).strings.lastOrNull { it.unterminated && it.start < offset && offset <= it.contentEnd + 1 } ?: return null
+    // A literal still being typed has no closing quote, or takes one from the code after it on its line.
+    val s = lex(src).strings.lastOrNull { it.start < offset && offset <= it.contentEnd + (if (it.unterminated) 1 else 0) } ?: return null
     val head = src.substring(maxOf(0, s.start - 400), s.start)
     OPENED_CALL.find(head)?.let { m ->
         return if (m.groupValues[1] in catalog.selectorCallSites &&
