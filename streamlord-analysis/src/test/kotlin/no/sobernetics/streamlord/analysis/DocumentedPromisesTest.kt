@@ -131,13 +131,17 @@ class DocumentedPromisesTest {
 
     @Test
     fun `two elements sharing an indicator are told of in the DSL, not two in branches of an if`() {
-        val pair = "button { dataIndicator(\"busyC\"); dataOnClick(get(\"/a\")) }\nbutton { dataIndicator(\"busyC\"); dataOnClick(get(\"/b\")) }"
+        val pair =
+            "button { dataIndicator(\"busyC\"); dataOnClick(get(\"/a\")) }\n" +
+                "button { dataIndicator(\"busyC\"); dataOnClick(get(\"/b\")) }"
         assertEquals(listOf(IssueCode.INDICATOR_SHARED to "dataIndicator"), codes(pair))
         val branches =
             "if (a) button { dataIndicator(\"busyC\"); dataOnClick(get(\"/a\")) }\n" +
                 "else button { dataIndicator(\"busyC\"); dataOnClick(get(\"/b\")) }"
         assertEquals(emptyList(), codes(branches))
-        val blocks = "if (a) { button { dataIndicator(\"busyC\"); dataOnClick(get(\"/a\")) } }\nbutton { dataIndicator(\"busyC\"); dataOnClick(get(\"/b\")) }"
+        val blocks =
+            "if (a) { button { dataIndicator(\"busyC\"); dataOnClick(get(\"/a\")) } }\n" +
+                "button { dataIndicator(\"busyC\"); dataOnClick(get(\"/b\")) }"
         assertEquals(emptyList(), codes(blocks))
     }
 
@@ -147,13 +151,17 @@ class DocumentedPromisesTest {
             "form {\n    input { required = true }\n" +
                 "    button { dataIndicator(\"riding\"); dataOnClick(post(\"/ride\") { contentType = FetchOptions.ContentType.FORM }) }\n}"
         assertEquals(listOf(IssueCode.INDICATOR_INVALID_FORM to "dataOnClick"), codes(form))
-        val submit = "form {\n    dataIndicator(\"riding\")\n    dataOnSubmit(post(\"/ride\") { contentType = FetchOptions.ContentType.FORM })\n}"
+        val submit =
+            "form {\n    dataIndicator(\"riding\")\n" +
+                "    dataOnSubmit(post(\"/ride\") { contentType = FetchOptions.ContentType.FORM })\n}"
         assertEquals(emptyList(), codes(submit))
     }
 
     @Test
     fun `an attribute on an element it does not work on is told of in the DSL`() {
-        val src = "${dsl}fun page() = createHTML().html { body { dataNonce(\"YWJjMTIz\") } }\nfun right() = createHTML().html { dataNonce(\"YWJjMTIz\") }\n"
+        val src =
+            "${dsl}fun page() = createHTML().html { body { dataNonce(\"YWJjMTIz\") } }\n" +
+                "fun right() = createHTML().html { dataNonce(\"YWJjMTIz\") }\n"
         assertEquals(
             listOf(IssueCode.WRONG_ELEMENT to "dataNonce"),
             kotlin(src).filter { it.code == IssueCode.WRONG_ELEMENT }.map {
