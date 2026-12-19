@@ -96,4 +96,70 @@ class DocumentedPromisesTest {
         val found = analyzer.analyzeKotlin(Source(src, SourceLanguage.KOTLIN, modules = Modules.FROM_IMPORTS))
         assertEquals(listOf(Triple(IssueCode.UNSAFE_INTERPOLATION, Severity.HINT, "\$name")), marked(src, found))
     }
+
+    private fun codes(body: String): List<Pair<IssueCode, String>> {
+        val src = "${dsl}fun FlowContent.f(handler: String, a: Boolean) {\n$body\n}\n"
+        val element =
+            setOf(
+                IssueCode.INDICATOR_WITHOUT_ACTION,
+                IssueCode.INDICATOR_SHARED,
+                IssueCode.SHOW_WITH_HIDDEN,
+                IssueCode.INDICATOR_INVALID_FORM,
+                IssueCode.WRONG_ELEMENT,
+            )
+        return kotlin(src).filter { it.code in element }.map { it.code to src.substring(it.start, it.end) }
+    }
+
+    // messages.md's element checks, which the DSL writes the same attributes for as markup does.
+    @Test
+    fun `an indicator on an element that sends nothing is told of in the DSL`() {
+        assertEquals(
+            listOf(IssueCode.INDICATOR_WITHOUT_ACTION to "dataIndicator"),
+            codes("div { dataIndicator(\"busy\"); button { dataOnClick(get(\"/rides\")) } }"),
+        )
+        assertEquals(emptyList(), codes("button { dataIndicator(\"busy\"); dataOnClick(get(\"/rides\")) }"))
+        assertEquals(emptyList(), codes("button { dataIndicator(\"busy\"); dataOnClick(\"@post('/rides')\") }"))
+        // An expression the text cannot read may send one.
+        assertEquals(emptyList(), codes("button { dataIndicator(\"busy\"); dataOnClick(handler) }"))
+    }
+
+    @Test
+    fun `show beside hidden is told of in the DSL`() {
+        assertEquals(listOf(IssueCode.SHOW_WITH_HIDDEN to "dataShow"), codes("p { hidden = true; dataShow(signal(\"open\")) }"))
+        assertEquals(emptyList(), codes("p { dataShow(signal(\"open\")) }"))
+    }
+
+    @Test
+    fun `two elements sharing an indicator are told of in the DSL, not two in branches of an if`() {
+        val pair = "button { dataIndicator(\"busyC\"); dataOnClick(get(\"/a\")) }\nbutton { dataIndicator(\"busyC\"); dataOnClick(get(\"/b\")) }"
+        assertEquals(listOf(IssueCode.INDICATOR_SHARED to "dataIndicator"), codes(pair))
+        val branches =
+            "if (a) button { dataIndicator(\"busyC\"); dataOnClick(get(\"/a\")) }\n" +
+                "else button { dataIndicator(\"busyC\"); dataOnClick(get(\"/b\")) }"
+        assertEquals(emptyList(), codes(branches))
+        val blocks = "if (a) { button { dataIndicator(\"busyC\"); dataOnClick(get(\"/a\")) } }\nbutton { dataIndicator(\"busyC\"); dataOnClick(get(\"/b\")) }"
+        assertEquals(emptyList(), codes(blocks))
+    }
+
+    @Test
+    fun `an indicator whose click sends a form is told of in the DSL`() {
+        val form =
+            "form {\n    input { required = true }\n" +
+                "    button { dataIndicator(\"riding\"); dataOnClick(post(\"/ride\") { contentType = FetchOptions.ContentType.FORM }) }\n}"
+        assertEquals(listOf(IssueCode.INDICATOR_INVALID_FORM to "dataOnClick"), codes(form))
+        val submit = "form {\n    dataIndicator(\"riding\")\n    dataOnSubmit(post(\"/ride\") { contentType = FetchOptions.ContentType.FORM })\n}"
+        assertEquals(emptyList(), codes(submit))
+    }
+
+    @Test
+    fun `an attribute on an element it does not work on is told of in the DSL`() {
+        val src = "${dsl}fun page() = createHTML().html { body { dataNonce(\"YWJjMTIz\") } }\nfun right() = createHTML().html { dataNonce(\"YWJjMTIz\") }\n"
+        assertEquals(
+            listOf(IssueCode.WRONG_ELEMENT to "dataNonce"),
+            kotlin(src).filter { it.code == IssueCode.WRONG_ELEMENT }.map {
+                it.code to
+                    src.substring(it.start, it.end)
+            },
+        )
+    }
 }
