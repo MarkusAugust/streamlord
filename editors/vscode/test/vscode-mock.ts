@@ -312,10 +312,10 @@ export class MockDocument {
   readonly text: string;
   readonly languageId: string;
   readonly uri: { toString: () => string; path: string };
-  constructor(text: string, languageId: string) {
+  constructor(text: string, languageId: string, path = `/mock.${languageId}`) {
     this.text = text;
     this.languageId = languageId;
-    this.uri = { toString: () => `file:///mock.${languageId}`, path: `/mock.${languageId}` };
+    this.uri = { toString: () => `file://${path}`, path };
     for (let i = 0; i < text.length; i++) if (text[i] === "\n") this.lineStarts.push(i + 1);
   }
   getText(range?: Range): string {

@@ -486,7 +486,7 @@ public class Analyzer {
             catalog.htmlCallSites[site.name]?.let { issues += checkPatchSite(site, it, opts, src, lex, eventCalls) }
             val event = site.name in eventCallNames && site.name !in htmlSiteNames
             if (event) issues += eventArgumentIssues(site, null, eventCalls, opts.prefix)
-            issues += checkKeyCaseSite(site, src, lex, opts.prefix)
+            issues += checkKeyCaseSite(site, src, lex, opts)
             issues += modifierLambdaIssues(site, src, lex)
             if (issues.isNotEmpty()) out += SiteIssues(site, null, issues)
         }
@@ -497,6 +497,7 @@ public class Analyzer {
             if (issues.isNotEmpty()) out += SiteIssues(site, null, issues)
         }
         out += indicatorOrderIssues(src, lex, foreign)
+        out += dslElementIssues(src, lex, foreign)
         for (site in findCallSites(src, nonceCalls, lex)) {
             if (foreign(site.name, site.nameStart)) continue
             val issues = checkNonceSite(site)
@@ -522,8 +523,18 @@ public class Analyzer {
         }
 
         val ignored = dslIgnored(src, lex, namesakes(opts), opts.prefix)
+        // The attribute that ignores the element is no part of what it ignores: `attributes["data-ignore"] = "true"` is told of.
+        val ignoring =
+            attributesForm(opts.prefix)
+                .index
+                .findAll(src)
+                .filter { m ->
+                    lex.mask[m.range.first] &&
+                        catalog.parseAttributeName(m.groupValues[1].asciiLowercase(), opts.prefix)?.spec?.name == "ignore"
+                }.map { m -> m.range.first until (attributesIndexValue(src, m, lex)?.end ?: (m.range.last + 1)) }
+                .toList()
         return out.mapNotNull { s ->
-            val kept = s.issues.filter { !ignored(it.start) || ownIssue(it) }
+            val kept = s.issues.filter { !ignored(it.start) || ownIssue(it) || ignoring.any { r -> it.start in r } }
             if (kept.size == s.issues.size) s else s.copy(issues = kept).takeIf { kept.isNotEmpty() }
         }
     }
@@ -1296,10 +1307,11 @@ public class Analyzer {
         site: CallSite,
         src: String,
         lex: KotlinLex,
-        prefix: String,
+        opts: Reading,
     ): List<Issue> {
+        val prefix = opts.prefix
         val spec = catalog.attributesByKotlin[site.name] ?: return emptyList()
-        if (site.name in valueNameHelpers) return valueNameIssues(site, spec)
+        if (site.name in valueNameHelpers) return valueNameIssues(site, spec, src, opts)
         if (!spec.keyed || spec.keyCase == null) return emptyList()
         // Only helpers whose first parameter is a key: those whose expression is a later argument
         // (dataOn, dataSignals, dataClass, ...) and the two Pro helpers that take a key and no
@@ -1312,7 +1324,17 @@ public class Analyzer {
         val key = namedKey ?: positional.firstOrNull()?.string ?: return emptyList()
         // With an expression helper, one positional string is the object form (dataClass("{...}")); the key form has two.
         val objectForm = namedKey == null && expr != null && positional.size < 2 && site.named("expression") == null
-        if (key.interpolations.isNotEmpty() || objectForm) return emptyList()
+        if (objectForm) return emptyList()
+        // A Kotlin template in a signal's name is the trap there as in data-bind: the name is written without the dollar.
+        if (key.interpolations.isNotEmpty()) {
+            return if (spec.keyCase ==
+                KeyCase.CAMEL
+            ) {
+                signalNameTemplates(key, src, opts, site.name)
+            } else {
+                emptyList()
+            }
+        }
         val name = key.text
         // dataSignals("{fooBar: 1}", ...) is the object form: an expression, not a key.
         if (OPENS_OBJECT_OR_ARRAY.containsMatchIn(name)) return emptyList()
@@ -1493,9 +1515,12 @@ public class Analyzer {
     private fun valueNameIssues(
         site: CallSite,
         spec: AttributeSpec,
+        src: String,
+        opts: Reading,
     ): List<Issue> {
         val name = (site.named("signal") ?: site.named("name") ?: site.positional.firstOrNull())?.string ?: return emptyList()
-        if (name.interpolations.isNotEmpty()) return emptyList()
+        // `dataBind("$name")` binds the Kotlin value, not a signal: the trap, as in attributes["data-bind"].
+        if (name.interpolations.isNotEmpty()) return signalNameTemplates(name, src, opts, site.name)
         return listOfNotNull(signalNameRefusal(name.text)?.let { refusedKey(spec, name, name.text, it) })
     }
 
@@ -1588,7 +1613,31 @@ public class Analyzer {
                     official,
                 )
             message?.let { Issue(ip.start, ip.end, it, Severity.WARNING, IssueCode.UNSAFE_INTERPOLATION) }
+                ?: scriptHint(valueShown(ip), text, codeSpan(src, ip, text)?.first ?: ip.start, opts, src, official)
+                    ?.let { Issue(ip.start, ip.end, it, Severity.HINT, IssueCode.UNSAFE_INTERPOLATION) }
         }
+    }
+
+    /**
+     * A hint, where no host with types answers, for a value written as a plain name or a chain of properties whose type the text
+     * cannot tell: it may be text from outside, which only a host with types can say.
+     */
+    private fun scriptHint(
+        shown: String,
+        text: String,
+        start: Int,
+        opts: Reading,
+        src: String,
+        official: Boolean,
+    ): String? {
+        if (opts.typed || !plainChain(text) || WRITES_JSON.containsMatchIn(text) || !unknownInCode(src, opts, text, start)) return null
+        val write =
+            if (official) {
+                "put it in a signal or a data-* attribute, and read it from there"
+            } else {
+                "write it with JsonWriter.writeString, outside the script's own quotes"
+            }
+        return "The type of $shown cannot be told from the text. If it is text from outside, $write. $RUNS_SCRIPT $shown could be code."
     }
 
     /**

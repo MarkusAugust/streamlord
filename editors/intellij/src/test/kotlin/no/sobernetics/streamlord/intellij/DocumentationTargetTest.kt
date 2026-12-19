@@ -35,16 +35,23 @@ class DocumentationTargetTest : StreamlordTestCase() {
         assertTrue(action.streamlord().single().html, "@post" in action.streamlord().single().html)
     }
 
-    fun `test an action in a Kotlin string is documented, and a call Kotlin resolves is left to its KDoc`() {
+    fun `test an action in a Kotlin string is documented, and a DSL call explains the attribute it writes`() {
         myFixture.configureByText(
             "View.kt",
             "import no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\nfun DIV.f() { dataOnClick(\"@post('/x')\") }",
         )
         assertEquals(1, at(myFixture.file.text.indexOf("@post") + 2).streamlord().size)
 
+        // As VS Code's hover does there: what the attribute does.
         val call = at(myFixture.file.text.indexOf("dataOnClick") + 3)
+        assertEquals(1, call.streamlord().size)
+    }
+
+    fun `test a call of the same name that is somebody else's is left to its KDoc`() {
+        myFixture.addFileToProject("other/Text.kt", "package other\n/** Mine. */\nfun dataText(expression: String) = expression")
+        myFixture.configureByText("View.kt", "import other.dataText\nfun f() { dataText(\"x\") }")
+        val call = at(myFixture.file.text.indexOf("dataText(") + 3)
         assertEquals(emptyList<StreamlordDocumentationTarget>(), call.streamlord())
-        assertFalse(call.isEmpty())
     }
 
     fun `test a word that is no Datastar is nobody's`() {

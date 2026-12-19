@@ -1,0 +1,5 @@
+{# A Pebble template no extension gives a language: VS Code opens it as plain text, and Streamlord reads it by its name. #}
+<div data-signals="{pebbleOpen: false}">
+  <button data-on:click="@get('/rides'">{{ label }}</button>
+  <span data-text="$pebbleOpen"></span>
+</div>
