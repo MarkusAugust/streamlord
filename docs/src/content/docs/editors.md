@@ -148,18 +148,18 @@ fun FlowContent.openCase(slug: String) = a { dataOnClick("@get('/cases/$slug')")
 ```
 
 The build places every `@Suppress` where Kotlin's parser hangs it. VS Code and the check as a test
-read the text alone, so they honour one only where the text shows what it stands on:
+read the text alone, and place it the same way, which a test holds to Kotlin's parser:
 
 - `@file:Suppress` before the package, for the whole file,
 - an annotation that starts a declaration, a parameter or an enum entry,
 - one on its own line above a statement,
-- one before a single postfix expression on the same line, such as
-  `@Suppress("KotlinInterpolationInspection") send(html)`.
+- one before a single postfix expression, such as
+  `@Suppress("KotlinInterpolationInspection") send(html)`, also after `=`, in a `when` branch, and as
+  the body of a loop or a one-line `if`: `val page = @Suppress(...) render(q)` and
+  `for (q in qs) @Suppress(...) send(q)` silence `render(q)` and `send(q)`.
 
-They silence nothing for one after `=`, `val page = @Suppress(...) render(q)`, in a `when` branch, or
-before the body of a loop or a one-line `if`, `for (q in qs) @Suppress(...) send(q)`. Put it on the
-declaration or on a line of its own above the statement instead. `<!--suppress ... -->` in HTML works
-in IntelliJ alone.
+The expression ends where Kotlin ends it, so `@Suppress(...) div { ... } == span { ... }` silences
+the `div` alone. `<!--suppress ... -->` in HTML works in IntelliJ alone.
 
 Every finding, those that fail nothing among them, is in `build/reports/streamlord/main.txt`. If the check
 runs out of memory in a large project, raise `maxHeapSize` in `streamlord { }`, which is `512m`. The program
