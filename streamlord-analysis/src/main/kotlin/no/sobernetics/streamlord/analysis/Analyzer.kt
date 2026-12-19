@@ -486,7 +486,7 @@ public class Analyzer {
             catalog.htmlCallSites[site.name]?.let { issues += checkPatchSite(site, it, opts, src, lex, eventCalls) }
             val event = site.name in eventCallNames && site.name !in htmlSiteNames
             if (event) issues += eventArgumentIssues(site, null, eventCalls, opts.prefix)
-            issues += checkKeyCaseSite(site, src, lex, opts.prefix)
+            issues += checkKeyCaseSite(site, src, lex, opts)
             issues += modifierLambdaIssues(site, src, lex)
             if (issues.isNotEmpty()) out += SiteIssues(site, null, issues)
         }
@@ -1306,10 +1306,11 @@ public class Analyzer {
         site: CallSite,
         src: String,
         lex: KotlinLex,
-        prefix: String,
+        opts: Reading,
     ): List<Issue> {
+        val prefix = opts.prefix
         val spec = catalog.attributesByKotlin[site.name] ?: return emptyList()
-        if (site.name in valueNameHelpers) return valueNameIssues(site, spec)
+        if (site.name in valueNameHelpers) return valueNameIssues(site, spec, src, opts)
         if (!spec.keyed || spec.keyCase == null) return emptyList()
         // Only helpers whose first parameter is a key: those whose expression is a later argument
         // (dataOn, dataSignals, dataClass, ...) and the two Pro helpers that take a key and no
@@ -1513,9 +1514,12 @@ public class Analyzer {
     private fun valueNameIssues(
         site: CallSite,
         spec: AttributeSpec,
+        src: String,
+        opts: Reading,
     ): List<Issue> {
         val name = (site.named("signal") ?: site.named("name") ?: site.positional.firstOrNull())?.string ?: return emptyList()
-        if (name.interpolations.isNotEmpty()) return emptyList()
+        // `dataBind("$name")` binds the Kotlin value, not a signal: the trap, as in attributes["data-bind"].
+        if (name.interpolations.isNotEmpty()) return signalNameTemplates(name, src, opts, site.name)
         return listOfNotNull(signalNameRefusal(name.text)?.let { refusedKey(spec, name, name.text, it) })
     }
 
@@ -1608,15 +1612,11 @@ public class Analyzer {
                     official,
                 )
             message?.let { Issue(ip.start, ip.end, it, Severity.WARNING, IssueCode.UNSAFE_INTERPOLATION) }
+                ?: scriptHint(valueShown(ip), text, codeSpan(src, ip, text)?.first ?: ip.start, opts, src, official)
+                    ?.let { Issue(ip.start, ip.end, it, Severity.HINT, IssueCode.UNSAFE_INTERPOLATION) }
         }
     }
 
-    /**
-                ?: scriptHint(valueShown(ip), text, codeSpan(src, ip, text)?.first ?: ip.start, opts, src, official)
-                    ?.let { Issue(ip.start, ip.end, it, Severity.HINT, IssueCode.UNSAFE_INTERPOLATION) }
-     * What the `val` [arg] names is set to, as an argument written in its place, when a host with types finds the name declared where
-     * the text does: `val s = "go('$q')"`. By the text alone a name may mean another declaration than the one its text finds, so it
-     * is not read.
     /**
      * A hint, where no host with types answers, for a value written as a plain name or a chain of properties whose type the text
      * cannot tell: it may be text from outside, which only a host with types can say.
@@ -1639,6 +1639,10 @@ public class Analyzer {
         return "The type of $shown cannot be told from the text. If it is text from outside, $write. $RUNS_SCRIPT $shown could be code."
     }
 
+    /**
+     * What the `val` [arg] names is set to, as an argument written in its place, when a host with types finds the name declared where
+     * the text does: `val s = "go('$q')"`. By the text alone a name may mean another declaration than the one its text finds, so it
+     * is not read.
      */
     private fun heldScript(
         arg: Arg,
