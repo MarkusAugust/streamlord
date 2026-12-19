@@ -97,6 +97,30 @@ class SignalDriftTest {
         )
     }
 
+    /** A page that only reads `$place.city` declares neither, so a class that holds `place` is told of it. */
+    @Test
+    fun `a nested signal a page only reads declares no object`() {
+        val nested =
+            """
+            @Serializable
+            data class Place(val city: String = "")
+
+            @Serializable
+            data class Q(val place: Place = Place())
+
+            fun route() {
+                val signals = call.readSignalsOr(Q())
+            }
+            """.trimIndent()
+
+        assertEquals(
+            listOf("place"),
+            drift("page.html" to html("<p data-text=\"${'$'}place.city\"></p>"), "Routes.kt" to kotlin(nested))["Routes.kt"]!!.map {
+                nested.substring(it.start, it.end)
+            },
+        )
+    }
+
     // The point of the check: neither file is wrong on its own.
     @Test
     fun `the declaration may be in any file`() {
