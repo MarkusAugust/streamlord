@@ -1506,7 +1506,9 @@ public class MarkupValidator(
             for (a in tag.attributes) {
                 val name = a.name.asciiLowercase()
                 if (catalog.parseAttributeName(name, prefix)?.spec == null) {
-                    if (engineAttribute(name)) return false
+                    // A name under the bundle's prefix that is no Datastar attribute is a slip of one, `data-signal:count`, not an engine's.
+                    val slip = name.startsWith(prefix) && !ENGINE_PREFIX.matchesAt(name, 0) && name.none { it in DIRECTIVE_CHARACTERS }
+                    if (!slip && engineAttribute(name)) return false
                 } else if (a.value != null) {
                     if (hasTemplateSyntax(a.value)) return false
                     outside.fill(' ', a.valueStart, a.valueEnd)
