@@ -463,6 +463,8 @@ private class Asked(
             val items = BOOLEANS.mapIndexed { n, v -> Completion(v, CompletionKind.VALUE, offset - value.typed.length, key = "$n") }
             return ordered(items, alone = false)
         }
+        // The form a request sends, {selector: '#|'}: the ids and classes of the project, as a selector argument is.
+        call?.value?.takeIf { it.quoted && it.field.option.name == "selector" }?.let { return selectors(it.typed, workspace) }
         call?.value?.let { value ->
             // In a string already opened the value is written bare, and quoted otherwise, as an action's path is.
             val items =

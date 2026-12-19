@@ -142,6 +142,8 @@ internal fun Analyzer.expressionAtCaret(
         val at = decodedIndex(s, offset)
         return ExpressionAtCaret(s.text.substring(0, at), allowActions = true, patchInScope = false, after = s.text.substring(at))
     }
+    // A helper's argument that names a signal, signal("|") or dataBind("|"): a name, as data-bind's value is.
+    signalNameAtCaret(src, offset)?.let { return it }
     // The innermost call: a helper's string handed to another, dataOnClick(getExpr("...")), is the helper's.
     val site =
         findCallSites(src, catalog.expressionCallSites.keys, lex(src)).lastOrNull { it.openParen < offset && offset <= it.closeParen }
@@ -386,4 +388,25 @@ public fun proseRanges(text: String): List<IntRange> {
         out += start until i
     }
     return out
+}
+
+/**
+ * The name the caret stands in, where a helper takes a signal's name as its first argument: `signal("|")`,
+ * `set("|", 1)`, `dataBind("|")`, the key of `dataSignals("|", "0")`. Read as data-bind's value is, a name without a dollar.
+ */
+private fun Analyzer.signalNameAtCaret(
+    src: String,
+    offset: Int,
+): ExpressionAtCaret? {
+    val names = catalog.signalNameHelpers.keys + catalog.namingHelpers
+    val site = findCallSites(src, names, lex(src)).lastOrNull { it.openParen < offset && offset <= it.closeParen } ?: return null
+    // One argument to a helper that also takes an expression is the object form, `dataSignals("{...}")`: no name.
+    if (site.name in catalog.expressionCallSites && site.positional.size < 2) return null
+    val arg = site.named("name") ?: site.named("signal") ?: site.positional.firstOrNull() ?: return null
+    val s = arg.string ?: return null
+    if (offset <= s.start || offset > s.contentEnd + (if (s.unterminated) 1 else 0) || s.interpolations.isNotEmpty()) return null
+    val at = decodedIndex(s, offset)
+    val before = s.text.substring(0, at)
+    if (before.startsWith("{")) return null
+    return ExpressionAtCaret(before, allowActions = false, patchInScope = false, after = s.text.substring(at))
 }
