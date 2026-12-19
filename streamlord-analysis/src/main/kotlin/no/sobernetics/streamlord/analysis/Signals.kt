@@ -1039,7 +1039,13 @@ private fun collect(
 ): Set<String> {
     val out = LinkedHashSet<String>()
     val spread = Spread()
-    for (d in declared(src, language, spread, foreign, prefix = prefix, engine = engine)) out += d.name
+    for (d in declared(src, language, spread, foreign, prefix = prefix, engine = engine)) {
+        out += d.name
+        // Datastar makes `address` an object to hold `address.city`, so a nested signal a page declares declares each object it is in.
+        d.name.indices
+            .filter { d.name[it] == '.' }
+            .forEach { out += d.name.substring(0, it) }
+    }
     if (spread.any) out += ANY_SIGNAL
     if (language == SourceLanguage.KOTLIN) {
         val lex by lazy(LazyThreadSafetyMode.NONE) { lexKotlin(src) }
