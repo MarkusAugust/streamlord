@@ -63,6 +63,35 @@ class JoinedExpressionsTest {
     }
 
     @Test
+    fun `a comment after the value is no part of the statement, for one literal and for a chain`() {
+        val src =
+            "import kotlinx.html.*\n\nfun DIV.f() {\n" +
+                "    attributes[\"data-on:click\"] = \"@get('/rides'\" // the closing parenthesis is missing\n" +
+                "    attributes[\"data-on:submit\"] =\n        \"evt.target.reportValidity() && \" +\n            \"@post('/order'\" /* here too */\n" +
+                "}\n"
+        assertEquals(listOf(IssueCode.EXPRESSION_SYNTAX, IssueCode.EXPRESSION_SYNTAX), judged(src).map { it.second })
+    }
+
+    @Test
+    fun `an object a call is handed in joined literals declares its keys`() {
+        val files =
+            mapOf(
+                "src/main/kotlin/app/Page.kt" to
+                    "package app\n\nimport no.sobernetics.streamlord.html.*\n\n" +
+                    "fun FlowContent.f() { div { dataSignals(\"{towerCount: 0, \" + \"towerName: ''}\") } }\n",
+                "src/main/kotlin/app/Routes.kt" to
+                    "package app\n\nfun Route.r() { post(\"/t\") { val name = call.readSignals().string(\"towerName\") } }\n",
+                "src/main/resources/templates/t.html" to "<p data-text=\"\$towerCount + \$towerName + \$towerNaem\"></p>",
+            )
+        val found =
+            analyzer
+                .analyzeProject(MemoryTree(files))
+                .filter { it.issue.code == IssueCode.UNKNOWN_SIGNAL || it.issue.code == IssueCode.SIGNAL_NEVER_DECLARED }
+                .map { files.getValue(it.path).substring(it.issue.start, it.issue.end) }
+        assertEquals(listOf("\$towerNaem"), found)
+    }
+
+    @Test
     fun `a value joined between the literals is judged as a template is`() {
         val src =
             "import kotlinx.html.*\n\nfun DIV.f(name: String, n: Int) {\n" +
