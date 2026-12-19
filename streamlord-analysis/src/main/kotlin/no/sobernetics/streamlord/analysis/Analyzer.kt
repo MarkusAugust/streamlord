@@ -230,8 +230,8 @@ private var lastAttributesForm: AttributesForm? = null
 private fun attributesForm(prefix: String): AttributesForm =
     lastAttributesForm?.takeIf { it.prefix == prefix } ?: AttributesForm(prefix).also { lastAttributesForm = it }
 
-/** What may follow the value of an assignment: the end of the statement, nothing more of an expression. */
-private val STATEMENT_END = regex("""[ \t]*(?:[;}\n\r]|$)""")
+/** What may follow the value of an assignment: the end of the statement, or a comment before it, nothing more of an expression. */
+private val STATEMENT_END = regex("""[ \t]*(?:[;}\n\r]|//|/\*|$)""")
 
 /** A declaration of the name that follows, `val payloadExpr = `, which sets no option. */
 private val DECLARED_BEFORE = regex("""\bva[lr]\s+\z""")

@@ -888,7 +888,8 @@ private fun declared(
                 }
                 // dataSignals("{quests: {urgent: 0}}") writes data-signals="{...}": its keys are the signals.
                 if (site.name == KEYED_OR_OBJECT && idx == 0 && !site.keyed) {
-                    a.string?.let { out += objectDeclarations(it, "") }
+                    // The object in one literal, or in literals joined with +, as the browser gets it.
+                    (a.string ?: joinedArg(src, a, lex))?.let { out += objectDeclarations(it, "") }
                 }
                 val name = NAME.find(a.text)?.let { NAME.groupAt(a.text, it, 1) } ?: return@forEachIndexed
                 // removeSignals("a", "b"), and dataSignals("name", "expression"), whose key the client reads back as the name.
