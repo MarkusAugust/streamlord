@@ -89,6 +89,23 @@ This works for WebMVC and for WebFlux.
 - **`streamlord-kotlinx-html`** lets you write HTML in Kotlin with the kotlinx.html DSL. Leave it out for
   strings or templates.
 
+### What to import
+
+The examples on these pages leave their imports out. These are the packages they use:
+
+| Import | What is in it |
+|---|---|
+| `no.sobernetics.streamlord.ktor.*` | Ktor's calls: `respondDatastar`, `readSignals`, `StreamlordPlugin` |
+| `no.sobernetics.streamlord.spring.*` | Spring's calls: `datastarStream`, `readSignals`, `StreamlordExceptionHandler` |
+| `no.sobernetics.streamlord.html.*` | the kotlinx.html DSL: `dataOnClick`, `signal`, `post`, `patchElements { }` |
+| `no.sobernetics.streamlord.core.application.*` | `Streamlord`, the instance and its settings |
+| `no.sobernetics.streamlord.core.domain.*` | the values the calls take, such as `ElementPatchMode` |
+| `no.sobernetics.streamlord.core.port.driving.*` | `DatastarStream`, the stream a handler writes to, and `patchSignals` of a class |
+| `no.sobernetics.streamlord.core.*` | `StreamlordException` and the exceptions a handler answers, such as `SignalsTooLargeException` |
+| `no.sobernetics.streamlord.json.kotlinx.*`, `no.sobernetics.streamlord.json.jackson.*` | the codecs, `KotlinxSignalsCodec` and `JacksonSignalsCodec` |
+| `no.sobernetics.streamlord.test.*` | the assertions of `streamlord-test` |
+| `no.sobernetics.streamlord.spring.test.*` | `mvc.datastar` and the other test helpers for Spring |
+
 ## 2. Add Datastar to your page
 
 Datastar runs in the browser, so your page loads it:
