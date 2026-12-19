@@ -533,7 +533,7 @@ public class Analyzer {
                 }.map { m -> m.range.first until (attributesIndexValue(src, m, lex)?.end ?: (m.range.last + 1)) }
                 .toList()
         return out.mapNotNull { s ->
-            val kept = s.issues.filter { !ignored(it.start) || ownIssue(it) }
+            val kept = s.issues.filter { !ignored(it.start) || ownIssue(it) || ignoring.any { r -> it.start in r } }
             if (kept.size == s.issues.size) s else s.copy(issues = kept).takeIf { kept.isNotEmpty() }
         }
     }
