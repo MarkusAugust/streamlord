@@ -45,8 +45,20 @@ class CompletionContextsTest {
         for (kotlin in listOf(false, true)) {
             val before = if (kotlin) "fun f() { dataText(\"\\$" else "<p data-text=\"$"
             val after = if (kotlin) "\") }" else "\"></p>"
-            val found = analyzer.complete(Source(before + after, if (kotlin) SourceLanguage.KOTLIN else SourceLanguage.HTML), before.length, odd)
-            assertEquals(listOf("\$count", "\$user.name"), found.items.map { it.label }.filter { it != "\$user" }.sorted(), "kotlin=$kotlin")
+            val found =
+                analyzer.complete(
+                    Source(before + after, if (kotlin) SourceLanguage.KOTLIN else SourceLanguage.HTML),
+                    before.length,
+                    odd,
+                )
+            assertEquals(
+                listOf("\$count", "\$user.name"),
+                found.items
+                    .map { it.label }
+                    .filter { it != "\$user" }
+                    .sorted(),
+                "kotlin=$kotlin",
+            )
         }
     }
 
