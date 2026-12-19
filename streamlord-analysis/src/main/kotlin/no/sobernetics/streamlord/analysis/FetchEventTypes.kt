@@ -68,7 +68,9 @@ internal fun fetchTypeIssues(
                     (near?.let { " Did you mean $it?" } ?: ""),
                 Severity.WARNING,
                 IssueCode.FETCH_EVENT_TYPE,
-                listOfNotNull(near?.let { Fix("Change to $it", start + 1, end - 1, it) }),
+                // One near is the one to take; with none near, each type Datastar dispatches is offered, none before another.
+                near?.let { listOf(Fix("Change to $it", start + 1, end - 1, it)) }
+                    ?: catalog.fetchEvents.map { Fix("Change to $it", start + 1, end - 1, it, preferred = false) },
             )
     }
     return out
