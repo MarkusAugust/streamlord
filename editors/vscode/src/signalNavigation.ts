@@ -49,7 +49,13 @@ export class SignalNavigationProvider implements vscode.DefinitionProvider, vsco
     if (newName !== old && this.index.allDefinitions().includes(newName)) throw new Error(`The workspace already defines the signal '${newName}'.`);
     const edit = new vscode.WorkspaceEdit();
     const byFile = new Map<string, Found[]>();
-    for (const found of await this.sitesOf(old, true)) byFile.set(found.uri, [...(byFile.get(found.uri) ?? []), found]);
+    const all = await this.sitesOf(old, true);
+    // A place that refuses a rename, such as the property a page names the signal by, refuses it from every place: its reason is said, not that a place cannot be written.
+    for (const { site: s } of all) {
+      const refused = renameRefusal(s);
+      if (refused) throw new Error(refused);
+    }
+    for (const found of all) byFile.set(found.uri, [...(byFile.get(found.uri) ?? []), found]);
     for (const [uri, sites] of byFile) {
       const text = await textOf(uri);
       if (text === null) continue;
