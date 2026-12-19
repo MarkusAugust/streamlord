@@ -122,4 +122,34 @@ class PropertiesAndJoinedTest : StreamlordTestCase() {
         )
         assertEquals(listOf("Search::page"), described("page_no"))
     }
+
+    private fun renameConflicts(newName: String): List<String> =
+        try {
+            myFixture.renameElementAtCaretUsingHandler(newName)
+            emptyList()
+        } catch (e: com.intellij.refactoring.BaseRefactoringProcessor.ConflictsInTestsException) {
+            e.messages.toList()
+        }
+
+    fun `test a rename from a template of a signal a page binds by property says to rename the property`() {
+        myFixture.addFileToProject("SearchSignals.kt", "data class SearchSignals(val query: String = \"\")")
+        myFixture.addFileToProject(
+            "Page.kt",
+            "import no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\nfun FlowContent.f() { input { dataBind(SearchSignals::query) } }",
+        )
+        myFixture.configureByText("search.html", "<p data-text=\"\$que<caret>ry\"></p>")
+        val conflicts = renameConflicts("term")
+        assertTrue(conflicts.toString(), conflicts.any { "SearchSignals::query" in it && "Kotlin's rename" in it })
+        assertEquals("<p data-text=\"\$query\"></p>", myFixture.file.text)
+    }
+
+    fun `test a rename from a template of a signal a serializable class declares says to rename the property`() {
+        myFixture.addFileToProject(
+            "SearchSignals.kt",
+            "import kotlinx.serialization.*\n@Serializable\ndata class SearchSignals(val query: String = \"\")",
+        )
+        myFixture.configureByText("search.html", "<p data-text=\"\$que<caret>ry\"></p>")
+        val conflicts = renameConflicts("term")
+        assertTrue(conflicts.toString(), conflicts.any { "query" in it && "Kotlin's rename" in it })
+    }
 }
