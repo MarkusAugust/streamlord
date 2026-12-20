@@ -613,6 +613,29 @@ val applyRunnables =
     }
 
 tasks.named("checkDocSamples") { dependsOn(applyRunnables) }
+
+/*
+ * The codes of the analysis, written to docs/src/generated/codes.json, which the rules for coding agents list them from. In CI a
+ * stale file fails the build rather than being rewritten, as the transcripts do. Codes.kt says the rest.
+ */
+val applyCodes =
+    tasks.register<JavaExec>("applyCodes") {
+        description = "Writes the analysis's codes for the site's rules for coding agents."
+        group = "verification"
+        dependsOn(tasks.named("compileKotlin"))
+        classpath = sourceSets.main.get().runtimeClasspath
+        mainClass.set("CodesKt")
+        val failOnChange =
+            objects.property<Boolean>().value(providers.environmentVariable("CI").map { it.isNotBlank() }.orElse(false))
+        inputs.property("failOnChange", failOnChange)
+        val codes = rootProject.layout.projectDirectory.file("docs/src/generated/codes.json").asFile.absolutePath
+        argumentProviders.add(CommandLineArgumentProvider { listOf(codes, if (failOnChange.get()) "fail" else "write") })
+        // It edits the generated folder in place; see ApplyWireTranscripts.
+        outputs.upToDateWhen { false }
+    }
+
+tasks.named("checkDocSamples") { dependsOn(applyCodes) }
+tasks.named("test") { mustRunAfter(applyCodes) }
 // The test holds the committed pages and panels to the demo, so it reads them after they are written.
 tasks.named("test") { mustRunAfter(applyRunnables) }
 

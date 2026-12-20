@@ -146,8 +146,9 @@ const VSCODE =
   "https://marketplace.visualstudio.com/items?itemName=MarkusAugust.streamlord"
 const INTELLIJ = "https://plugins.jetbrains.com/plugin/34587-streamlord"
 
-// The test from the testing page that reads a project's own sources, as it stands there.
-const CI_TEST = fence(samples, "ci-test")
+// The check in one line, as Editors and CI has it. docs-samples compiles it, so the CI panel and the section under the stage
+// show a call that builds against the analysis as it is.
+const CI_CHECK = fence(samples, "ci-check")
 
 const DEPENDENCY = `testImplementation("${MAVEN_GROUP}:streamlord-analysis:${VERSION}")`
 
@@ -178,7 +179,7 @@ const TOOLS = [
   {
     id: "analysis",
     title: "The CI check",
-    line: "One test walks src/main/kotlin and fails on a swallowed signal.",
+    line: "One line in a test fails the build on a swallowed signal.",
     fact: "Runs in CI. No editor needed.",
   },
 ]
@@ -560,9 +561,19 @@ const TOOLS = [
             data-on-signal-patch-filter="{include: /^source$/}"
           >
             <p class="block__lead">
-              Ignore the editor, and CI stops it anyway. The test below runs the same analysis
-              over <code>src/main/kotlin</code>. Type, and it judges.
+              Ignore the editor, and CI stops it anyway. This one line in a test runs the same
+              analysis over <code>src/main</code>. Type, and it judges.
             </p>
+
+            <div class="sample judge__check">
+              <Code
+                code={CI_CHECK}
+                lang="kotlin"
+                themes={shikiThemes}
+                langs={datastarLangs}
+                transformers={[hangingIndent]}
+              />
+            </div>
 
             <label class="lt-label" for="source">Markup or Kotlin</label>
             <textarea
@@ -602,8 +613,8 @@ const TOOLS = [
       <section class="block">
         <h2 class="lt-heading" data-size="m">Try it on the repo you have open right now.</h2>
         <p class="block__lead">
-          One dependency and one test, and every Datastar string under{" "}
-          <code>src/main/kotlin</code> is read before it ships.{" "}
+          One dependency and one line in a test, and every Datastar string under{" "}
+          <code>src/main</code> is read before it ships.{" "}
           <a class="lt-link" href="/editors/#check-the-same-in-ci">More on the analysis</a>
         </p>
         <div class="sample">
@@ -617,7 +628,7 @@ const TOOLS = [
         </div>
         <div class="sample">
           <Code
-            code={CI_TEST}
+            code={CI_CHECK}
             lang="kotlin"
             themes={shikiThemes}
             langs={datastarLangs}
@@ -1091,6 +1102,10 @@ const TOOLS = [
         color: var(--lt-color-neutral-text-subtle);
       }
 
+      /* The one-line check, as wide as the field it judges for. */
+      .judge__check {
+        max-inline-size: 48rem;
+      }
       .judge__source {
         inline-size: 100%;
         max-inline-size: 48rem;

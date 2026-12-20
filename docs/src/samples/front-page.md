@@ -70,25 +70,11 @@ fun FlowContent.wall(heads: Int) {
 }
 ```
 
-The test from the testing page that reads a project's own sources:
+The one-line check, as Editors and CI has it: a test that reads every Kotlin, HTML and template
+file under `src/main` and fails with one line for each mistake. The CI panel shows it, and so does
+the section under the stage.
 
-```kotlin sample=test name=ci-test
-private val analyzer = Analyzer()
-
+```kotlin sample=test name=ci-check
 @Test
-fun `no source file interpolates a signal into Datastar`() {
-    val offenders =
-        java.io.File("src/main/kotlin")
-            .walkTopDown()
-            .filter { it.extension == "kt" }
-            .flatMap { file ->
-                val source = file.readText()
-                analyzer
-                    .analyzeKotlin(source)
-                    .filter { it.severity == Severity.ERROR }
-                    .map { it.format(file.path, source) }
-            }.toList()
-
-    assertTrue(offenders.isEmpty(), offenders.joinToString("\n"))
-}
+fun `markup holds`() = Analyzer().checkProject()
 ```

@@ -85,6 +85,28 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Added
 
+- The check in the build writes every finding as JSON too, one object to a line, in
+  `build/reports/streamlord/main.jsonl` with Gradle and `target/streamlord/main.jsonl` with Maven: its
+  code, severity, whether it fails the build, file, line and column where it starts and ends, message,
+  link, and its fixes as edits. [Coding agents](https://streamlord.sobernetics.no/coding-agents/#findings-as-json)
+  lists the fields.
+- `./gradlew streamlordCheck --fix`, and `-Dstreamlord.fix` with Maven, makes each fix that is the one
+  right answer, such as taking out the space in `@get ('/rides')`, and prints the others under their
+  findings. A fix that is a choice, such as which helper to write or moving a value into a `data-*`
+  attribute, is never made. The fixes `--fix` makes are those of `action-space`, `signal-not-read`,
+  `signal-name`, `indicator-order`, `filter-pattern`, `prefix-mismatch`, and the dollar trap in a
+  helper that takes a signal's name, `dataBind("$query")`.
+- `./gradlew -q streamlordExplain --code <code>`, and `mvn -q streamlord:explain -Dstreamlord.code=<code>`,
+  print what a code means, with a wrong and a right form, from its entry on the page of editor
+  messages, which the jar carries.
+- [`rules.txt`](https://streamlord.sobernetics.no/rules.txt), beside `llms.txt`: the rules alone for a
+  coding agent, the `$` trap, which values are yours, where a value from outside must never stand, what
+  throws and the check that fails a build, with every code the check gives, listed from the analysis
+  itself.
+- A documentation page, [Coding agents](https://streamlord.sobernetics.no/coding-agents/), with a hook
+  for Claude Code that runs the check after each edit and once more before the agent says it is done.
+- The front page's CI panel shows the check in one line, `Analyzer().checkProject()`, compiled with the
+  documentation's examples, and so do the section under it and the README.
 - The checks markup gets of an element as a whole reach the kotlinx.html DSL: `indicator-without-action`,
   `indicator-shared`, `indicator-invalid-form`, `show-with-hidden` and `wrong-element`, for the calls
   that stand in one element's block, `div { dataIndicator("busy"); button { ... } }`. An element in a
@@ -149,6 +171,9 @@ All notable changes to Streamlord are recorded here. The format follows
 - The walk with `parents` reports the copies a `<selectedcontent>` holds of what the selected `<option>` holds, as
   Chromium builds them: a `data-*` attribute in an option's content stands in the page twice, and `data-ignore` and
   the other checks that read the browser's tree now see both (#563).
+- The check in a build reads a Kotlin file that starts with a byte order mark as Kotlin does, so what it
+  knows of each value stands where the value does; the mark was counted as text, which put every answer
+  one character off.
 - Completion after a dollar offers only names a dollar reaches. A name a refused call wrote, such as
   `$$user` from `dataBind($$"$user")` or `$@name`, and one with a letter beyond ASCII, `$år`, which
   Datastar's client does not read as a signal, are no longer offered.
