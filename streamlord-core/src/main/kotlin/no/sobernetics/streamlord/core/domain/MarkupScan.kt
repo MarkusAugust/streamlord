@@ -651,7 +651,7 @@ private fun scanMarkupTracked(
                 visitor.tag(lt, if (end < 0) n else end)
                 val name = tagName(html, lt + 2)
                 visitor.endTag(name, lt, if (end < 0) n else end)
-                if (end < 0) return false
+                if (end < 0) return false.also { tree?.endTagAtEnd(name, html, lt + 2) }
                 tree?.endTag(name)
                 // A `</p>` or `</br>` in foreign content closes the foreign elements, as an exiting tag does.
                 if (foreignNow && (name == "p" || name == "br")) exitForeign(lt)
@@ -682,7 +682,7 @@ private fun scanMarkupTracked(
             if (end < 0) {
                 visitor.startTag(name, lt, n, selfClosing = false, rawText = false)
                 // No text follows a tag the markup ends in: a patch's own end follows it, as attributes or as its name.
-                tree?.startTag(name, lt, false, snoop.attributes, markup = true)
+                tree?.startTagAtEnd(name, lt, snoop.attributes, html, lt + 1)
                 return false
             }
             // A `/` that ends an unquoted value is part of the value, not a self-closing mark.
