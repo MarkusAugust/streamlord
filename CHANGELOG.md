@@ -28,12 +28,13 @@ All notable changes to Streamlord are recorded here. The format follows
   no Streamlord help in its Kotlin files from this release of them, for the SDK's calls and the
   DSL alike; its templates and HTML files are read as before.
 - The events (`PatchElements`, `PatchSignals`, `ExecuteScript`), the responses (`ElementsResponse`,
-  `SignalsResponse`, `ScriptResponse`), `SseMessage`, `SseFrame` and `SignalFilter` are plain
-  classes, no longer data classes: a new field changed `copy` and `componentN`, so with the old
-  constructor kept beside the new one a field can now be added without breaking code built
-  against it. They are still values: equal, with the same hash and the same `toString`, when every
-  field is. What goes is `copy` and taking one apart with `val (a, b) = event`; build a new one
-  with the fields you want instead.
+  `SignalsResponse`, `ScriptResponse`), `SseMessage`, `SseFrame`, `SignalFilter` and the JSON
+  values `JsonString`, `JsonNumber` and `JsonBoolean` are plain classes, no longer data classes: a
+  new field changed `copy` and `componentN`, so with the old constructor kept beside the new one a
+  field can now be added without breaking code built against it. They are still values: equal,
+  with the same hash and the same `toString`, when every field is. What goes is `copy` and taking
+  one apart with `val (a, b) = event` or `val (text) = number`; build a new one with the fields you
+  want instead, or read the field, `number.text`.
 - `streamlord-analysis` promises only what a build check needs: `Analyzer()`, its `analyzeKotlin`
   and `analyzeHtml` of a string, `analyzeProject` and `checkProject` of a folder, `failures()`,
   and `ProjectIssue`, `Issue`, `IssueCode` and `Severity` to read the findings. The rest, which

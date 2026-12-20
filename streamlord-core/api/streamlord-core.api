@@ -313,9 +313,6 @@ public final class no/sobernetics/streamlord/core/json/JsonArray : java/util/Lis
 public final class no/sobernetics/streamlord/core/json/JsonBoolean : no/sobernetics/streamlord/core/json/JsonValue {
 	public static final field Companion Lno/sobernetics/streamlord/core/json/JsonBoolean$Companion;
 	public fun <init> (Z)V
-	public final fun component1 ()Z
-	public final fun copy (Z)Lno/sobernetics/streamlord/core/json/JsonBoolean;
-	public static synthetic fun copy$default (Lno/sobernetics/streamlord/core/json/JsonBoolean;ZILjava/lang/Object;)Lno/sobernetics/streamlord/core/json/JsonBoolean;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getValue ()Z
 	public fun hashCode ()I
@@ -346,9 +343,6 @@ public final class no/sobernetics/streamlord/core/json/JsonNull : no/sobernetics
 
 public final class no/sobernetics/streamlord/core/json/JsonNumber : no/sobernetics/streamlord/core/json/JsonValue {
 	public fun <init> (Ljava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;)Lno/sobernetics/streamlord/core/json/JsonNumber;
-	public static synthetic fun copy$default (Lno/sobernetics/streamlord/core/json/JsonNumber;Ljava/lang/String;ILjava/lang/Object;)Lno/sobernetics/streamlord/core/json/JsonNumber;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getText ()Ljava/lang/String;
 	public fun hashCode ()I
@@ -425,9 +419,6 @@ public final class no/sobernetics/streamlord/core/json/JsonObject$Companion {
 
 public final class no/sobernetics/streamlord/core/json/JsonString : no/sobernetics/streamlord/core/json/JsonValue {
 	public fun <init> (Ljava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;)Lno/sobernetics/streamlord/core/json/JsonString;
-	public static synthetic fun copy$default (Lno/sobernetics/streamlord/core/json/JsonString;Ljava/lang/String;ILjava/lang/Object;)Lno/sobernetics/streamlord/core/json/JsonString;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getValue ()Ljava/lang/String;
 	public fun hashCode ()I
