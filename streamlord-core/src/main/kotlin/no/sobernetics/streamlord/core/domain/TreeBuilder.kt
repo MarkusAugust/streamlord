@@ -1702,10 +1702,12 @@ internal class TreeBuilder(
                 startTagInColumnGroup(name, selfClosing)
             }
 
+            // In a template's content the form pointer counts for nothing, as in body; parse5 8.1.1 drops the form there.
             "form" -> {
-                if (form == null && templates == 0) {
+                val inTemplate = templates > 0
+                if (form == null || inTemplate) {
                     insertElement(name)
-                    form = current
+                    if (!inTemplate) form = current
                     pop()
                 }
             }
@@ -2286,7 +2288,8 @@ internal class TreeBuilder(
             }
 
             "tbody", "tfoot", "thead" -> {
-                if (hasInTableScope(name) || hasInTableScope("tr")) {
+                // Both, as the standard says; parse5 8.1.1 takes either.
+                if (hasInTableScope(name) && hasInTableScope("tr")) {
                     clearBackTo(TABLE_ROW_CONTEXT)
                     pop()
                     mode = IN_TABLE_BODY
