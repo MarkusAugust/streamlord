@@ -158,6 +158,10 @@ All notable changes to Streamlord are recorded here. The format follows
   lambda, and nothing declared on a receiver. What a `val` set to such a call gives is read from the top-level function
   Kotlin calls. `cases/call-resolution.json` is back, 381 calls compiled and run: of the 139 readings the release had wrong in its
   361 calls of before, 86 are now right, and none is read worse (#394).
+- `executeScript` reads a literal trimmed before it is formatted, `"""…""".trimIndent().format(q)` and `trimMargin`, and,
+  where a host with types finds the `val`, a format held in one, `val f = "go('%s')"; executeScript(f.format(q))`. A `val`
+  of the body of a `@Serializable` class is text from outside whatever it is set to, as kotlinx.serialization sets it from
+  the JSON; one marked `@Transient` stays the author's own (#453).
 - VS Code finds the signals of a file no folder of the workspace holds wherever the file lies. One under a hidden
   folder or a `build` folder, such as a checkout in `~/.worktrees/`, was left out of the index, so go to definition,
   find references and rename of its signals found nothing, though its checks ran.

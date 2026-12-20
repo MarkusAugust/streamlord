@@ -231,6 +231,8 @@ internal class ParameterShape(
  */
 internal class ClassBraces(
     val open: Int,
+    /** Just past the `class`, `interface` or `object` of its head, or -1 where that is not read. */
+    val head: Int,
     val nested: Boolean,
     val isObject: Boolean,
     val supertypes: Boolean,
@@ -2147,7 +2149,7 @@ private fun declarations(
                     opened(f, i, false)
                     bodies?.let { list ->
                         val nested = f.kind == "class" && !f.innerClass && !f.anonymous
-                        val body = ClassBraces(i, nested, f.objectClass, supertypesIn(f.classWordEnd, i), f.anonymous)
+                        val body = ClassBraces(i, f.classWordEnd, nested, f.objectClass, supertypesIn(f.classWordEnd, i), f.anonymous)
                         list += body
                         g.classBody = body
                     }
