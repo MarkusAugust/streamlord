@@ -146,6 +146,9 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Fixed
 
+- VS Code finds the signals of a file no folder of the workspace holds wherever the file lies. One under a hidden
+  folder or a `build` folder, such as a checkout in `~/.worktrees/`, was left out of the index, so go to definition,
+  find references and rename of its signals found nothing, though its checks ran.
 - The walk with `parents` reports the copies a `<selectedcontent>` holds of what the selected `<option>` holds, as
   Chromium builds them: a `data-*` attribute in an option's content stands in the page twice, and `data-ignore` and
   the other checks that read the browser's tree now see both (#563).
