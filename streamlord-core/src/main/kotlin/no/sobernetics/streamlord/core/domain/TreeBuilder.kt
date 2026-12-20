@@ -2370,13 +2370,25 @@ internal class TreeBuilder(
                 }
                 val space = c == ' ' || c == '\t' || c == '\n' || c == '\u000c' || c == '\r'
                 state =
-                    when (state) {
-                        name -> if (space || c == '/') beforeName else name
-                        beforeName -> if (space || c == '/') beforeName else attribute
-                        attribute -> if (space) afterName else if (c == '/') beforeName else if (c == '=') beforeValue else attribute
-                        afterName -> if (space) afterName else if (c == '/') beforeName else if (c == '=') beforeValue else attribute
-                        beforeValue -> if (space) beforeValue else if (c == '"' || c == '\'') beforeValue.also { quote = c } else unquoted
-                        else -> if (space) beforeName else unquoted
+                    when {
+                        state == name -> if (space || c == '/') beforeName else name
+
+                        state == beforeName -> if (space || c == '/') beforeName else attribute
+
+                        state == beforeValue && (c == '"' || c == '\'') -> beforeValue.also { quote = c }
+
+                        state == beforeValue -> if (space) beforeValue else unquoted
+
+                        state == unquoted -> if (space) beforeName else unquoted
+
+                        // In a name, or after one.
+                        space -> afterName
+
+                        c == '/' -> beforeName
+
+                        c == '=' -> beforeValue
+
+                        else -> attribute
                     }
             }
             return when {

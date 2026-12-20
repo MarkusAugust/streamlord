@@ -212,7 +212,10 @@ class TreeBuilderTest {
     @Test
     fun `a tag the tree builder drops is reported as dropped, and one whose attributes go to the page's own element is not`() {
         // A table part outside a table, in a patch and on a page; a patch that opens with one keeps it.
-        assertEquals("c,d,g,h,k,r,t", dropped("<p id=p>x</p><tr id=r><td id=d><caption id=c><col id=k><colgroup id=g><tbody id=t><th id=h>"))
+        assertEquals(
+            "c,d,g,h,k,r,t",
+            dropped("<p id=p>x</p><tr id=r><td id=d><caption id=c><col id=k><colgroup id=g><tbody id=t><th id=h>"),
+        )
         assertEquals("d", dropped("<!DOCTYPE html><body><td id=d></body>"))
         assertEquals("", dropped("<tr id=r><td id=d>"))
         // A second form on a page, a second head, a frame outside a frameset.
