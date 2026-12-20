@@ -95,7 +95,7 @@ describe("inspector signal store", () => {
 
 describe("inspector replay", () => {
   type Replay = { at: number | null; newest: number; label: string; back: boolean; forward: boolean; live: boolean };
-  const last = (posted: { type: string; [k: string]: unknown }[]) => posted.filter((m) => m.type === "signals").at(-1) as { signals: unknown; replay: Replay };
+  const last = (posted: { type: string; [k: string]: unknown }[]) => posted.filter((m) => m.type === "signals").at(-1) as unknown as { signals: unknown; replay: Replay };
 
   it("numbers each event as it posts it, and says the store is live", () => {
     const { apply, elements, posted } = inspector();

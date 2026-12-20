@@ -1639,9 +1639,16 @@ class InspectorTest : BasePlatformTestCase() {
 
     /** The card the store shown is the one after, and what its header says first, or null when no card is marked. */
     private fun marked(panel: InspectorPanel): String? {
-        val card = panel.javaClass.getDeclaredField("marked").apply { isAccessible = true }.get(panel) as JComponent? ?: return null
+        val card =
+            panel.javaClass
+                .getDeclaredField("marked")
+                .apply { isAccessible = true }
+                .get(panel) as JComponent? ?: return null
         val list = SwingUtilities.getAncestorOfClass(JScrollPane::class.java, card) as JScrollPane?
-        assertTrue("the marked card is in the event list", list != null && UIUtil.findComponentsOfType(list, JLabel::class.java).any { it.text == "datastar-patch-signals" })
+        assertTrue(
+            "the marked card is in the event list",
+            list != null && UIUtil.findComponentsOfType(list, JLabel::class.java).any { it.text == "datastar-patch-signals" },
+        )
         return UIUtil.findComponentsOfType(card, JLabel::class.java).first().text
     }
 
@@ -1713,19 +1720,24 @@ class InspectorTest : BasePlatformTestCase() {
         assertEquals("At event #1, the newest", replayAt(panel))
     }
 
-    fun `test the replay buttons fit a narrow panel at a zoom`() {
-        val panel = InspectorPanel(project, testRootDisposable)
-        receive(panel, signalPatch("""{"a":1}"""))
-        button(panel, "Back").doClick()
-        zoom(panel, 1.75f)
+    // Each width in a panel of its own: the Variables box beside the store keeps the widest width it was laid out at, as it did before the replay.
+    fun `test the replay buttons and where it is go on to more lines in a narrow panel at a zoom`() {
+        zoom(InspectorPanel(project, testRootDisposable), 1.75f)
         val found =
             listOf(1575, 805, 630, 480, 320).flatMap { width ->
+                val panel = InspectorPanel(project, testRootDisposable)
+                receive(panel, signalPatch("""{"a":1}"""))
+                button(panel, "Back").doClick()
+                SwingUtilities.updateComponentTreeUI(panel)
                 layOut(panel, width, 1225)
-                (listOf("Back", "Forward", "Live").map { button(panel, it) } + UIUtil.findComponentsOfType(panel, JBLabel::class.java).single { it.text.startsWith("At event #") })
-                    .mapNotNull { c ->
-                        val b = boundsIn(panel, c)
-                        if (b.width > 0 && b.x >= 0 && b.x + b.width <= panel.width) null else "${(c as? JButton)?.text ?: (c as JLabel).text} at x ${b.x} to ${b.x + b.width} of $width"
-                    }
+                val parts =
+                    listOf("Back", "Forward", "Live").map { button(panel, it) } +
+                        UIUtil.findComponentsOfType(panel, JBLabel::class.java).single { it.text.startsWith("At event #") }
+                parts.mapNotNull { c ->
+                    val b = boundsIn(panel, c)
+                    val name = (c as? JButton)?.text ?: (c as JLabel).text
+                    if (b.width > 0 && b.x >= 0 && b.x + b.width <= panel.width) null else "$name at x ${b.x} to ${b.x + b.width} of $width"
+                }
             }
         assertEquals(emptyList<String>(), found)
     }

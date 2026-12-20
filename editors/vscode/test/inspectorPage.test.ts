@@ -328,7 +328,7 @@ describe("inspector page", () => {
       assert.deepEqual(element("dirty").written.filter((w) => !w.startsWith("style.visibility=")), []);
     });
   });
-  /** The page over the extension: what the extension posts is what the page is sent. `i` is the inspector, whose handle and applyFrame are private. */
+  /** The page over the extension: what the extension posts is what the page is sent. `i` is the inspector, whose handle and receive are private. */
   function overExtension() {
     files.clear();
     unreadable.clear();
@@ -435,8 +435,8 @@ describe("inspector page", () => {
             what: "a signal patch the signal store cannot take",
             run: async (p) => {
               const frame = (signals: string): DatastarFrame => ({ event: "datastar-patch-signals", id: null, retry: null, args: { signals }, raw: "", receivedAt: 0 });
-              p.i.applyFrame(frame('{"a":[1,2]}'));
-              p.i.applyFrame(frame('{"a":{"length":-1}}'));
+              p.i.receive(frame('{"a":[1,2]}'));
+              p.i.receive(frame('{"a":{"length":-1}}'));
             },
           },
         ];

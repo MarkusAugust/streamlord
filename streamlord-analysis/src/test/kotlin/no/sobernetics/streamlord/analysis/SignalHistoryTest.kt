@@ -12,7 +12,19 @@ class SignalHistoryTest {
     private fun patch(
         signals: String,
         onlyIfMissing: String? = null,
-    ) = DatastarFrame("datastar-patch-signals", null, null, listOfNotNull("signals" to signals, onlyIfMissing?.let { "onlyIfMissing" to it }).toMap(), "", 0L)
+    ) = DatastarFrame(
+        "datastar-patch-signals",
+        null,
+        null,
+        listOfNotNull(
+            "signals" to signals,
+            onlyIfMissing?.let {
+                "onlyIfMissing" to it
+            },
+        ).toMap(),
+        "",
+        0L,
+    )
 
     private val elements = DatastarFrame("datastar-patch-elements", null, null, mapOf("elements" to "<p>x</p>"), "", 0L)
 
