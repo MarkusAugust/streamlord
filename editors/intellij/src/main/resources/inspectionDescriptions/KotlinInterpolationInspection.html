@@ -20,7 +20,8 @@ A whole expression handed to the DSL that is no literal, <code>dataText(userName
 code Datastar runs, and is a warning. Nothing is reported where the types show it is the author's own: a constant, a
 <code>val</code> of the author's words, or a helper of Streamlord's given the author's own names, <code>signal("count")</code>,
 or writing its argument as a string, <code>post(url)</code>. Where the attribute shows or sets the value as text, a quick fix
-moves it into a <code>data-*</code> attribute and reads it with <code>el.dataset</code>.
+moves it into a <code>data-*</code> attribute and reads it with <code>el.dataset</code>; not for <code>dataAttr</code> into a
+link, a script or a style, <code>href</code>, <code>src</code> or <code>onclick</code>, where it would be as unsafe.
 </p>
 <p>
 Quick fixes for a signal that was meant: the DSL helper (<code>increment("count")</code>, <code>signal("count")</code>,
