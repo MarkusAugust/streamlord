@@ -377,13 +377,13 @@ public class Analyzer {
     }
 
     /**
-     * The issues of a Kotlin file of which nothing more is known than its text, its attributes read under [prefix],
-     * `data-star-` where the page loads the aliased bundle.
+     * The issues of a Kotlin file of which nothing more is known than its text, [source], its attributes read
+     * under [prefix], `data-star-` where the page loads the aliased bundle.
      */
     public fun analyzeKotlin(
-        src: String,
+        source: String,
         prefix: String = CatalogNames.PREFIX,
-    ): List<Issue> = analyzeKotlin(Source(src, SourceLanguage.KOTLIN, prefix))
+    ): List<Issue> = analyzeKotlin(Source(source, SourceLanguage.KOTLIN, prefix))
 
     @InternalStreamlordApi
     public fun analyzeKotlin(source: Source): List<Issue> = analyzeKotlinSites(source).flatMap { it.issues }
@@ -997,9 +997,9 @@ public class Analyzer {
      * attributes read under [prefix] as in [analyzeKotlin].
      */
     public fun analyzeHtml(
-        src: String,
+        source: String,
         prefix: String = CatalogNames.PREFIX,
-    ): List<Issue> = analyzeHtml(Source(src, SourceLanguage.HTML, prefix))
+    ): List<Issue> = analyzeHtml(Source(source, SourceLanguage.HTML, prefix))
 
     /** As [analyzeHtml], for markup the host knows more of: its prefix, and how it names the prefix setting. */
     @InternalStreamlordApi

@@ -123,7 +123,7 @@ What each framework needs in your test dependencies:
 - **Ktor:** `ktor-server-test-host`.
 - **Spring WebMVC:** `spring-boot-starter-webmvc-test` on Spring Boot 4. `mvc.datastar(...)`
   comes from `streamlord-spring`. It sends the request as Datastar's client would, with the signals
-  you give it, and waits until the stream has ended.
+  you give it, `{}` if you give none, and waits until the stream has ended.
 - **Spring WebFlux:** `spring-test`, for `WebTestClient`.
 
 With `@WebMvcTest`, Spring loads your controller but not your `@Configuration`. Add `@Import` of
@@ -272,8 +272,9 @@ fun `a click reaches the page that is already open`() =
 ```
 
 `LiveDatastarStream.open` connects to a URL, so it needs a real server on a real port. On Spring
-Boot, use `@SpringBootTest(webEnvironment = RANDOM_PORT)` and `@LocalServerPort`. Each `await` waits
-up to five seconds for what it asks for.
+Boot, use `@SpringBootTest(webEnvironment = RANDOM_PORT)` and `@LocalServerPort`. It takes the
+signals second, as `mvc.datastar` does, `{}` if you give none. Each `await` waits up to five
+seconds for what it asks for.
 
 ## One trap on Ktor
 

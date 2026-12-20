@@ -366,13 +366,13 @@ public class DatastarEvents internal constructor(
 private fun carried(text: String): String = Wire.lines(text).joinToString("\n")
 
 /**
- * Read a Datastar response body back into the events it carried.
+ * Read a Datastar response [body] back into the events it carried.
  *
  * Give it whatever your test host hands you: `client.get("/feed").bodyAsText()` on Ktor,
  * `response.contentAsString` on Spring's `MockHttpServletResponse`. For an answer that is no
  * stream, hand over its headers as well, to the other `datastarEvents`.
  */
-public fun datastarEvents(wire: String): DatastarEvents = DatastarEvents(SseDecoder.decode(wire), SseDecoder.messages(wire))
+public fun datastarEvents(body: String): DatastarEvents = DatastarEvents(SseDecoder.decode(body), SseDecoder.messages(body))
 
 /**
  * Read any Datastar answer back into the events it carried, a stream or one that is no stream, by

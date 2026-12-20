@@ -110,6 +110,21 @@ All notable changes to Streamlord are recorded here. The format follows
 
   `StreamRefusedException` stays public: a stream's block that catches exceptions sees it, and
   should let it through. `ElementPatchModeConverter` stays too: an application registers it.
+- A parameter that means the same has the same name, and the two test helpers that open a request
+  take theirs in the same order, so a call that names them reads alike everywhere. A call that
+  passes them by position compiles as before, but for the first `LiveDatastarStream.open` row:
+
+  | Was | Is |
+  | --- | --- |
+  | `analyzeKotlin(src = text)`, `analyzeHtml(src = text)` | `analyzeKotlin(source = text)`, `analyzeHtml(source = text)`, as `Issue.format(file, source)` names it |
+  | `datastarEvents(wire = body)` | `datastarEvents(body = body)`, as the form with the headers names it |
+  | `LiveDatastarStream.open(uri, headers, timeout, signals)` | `LiveDatastarStream.open(uri, signals, headers, timeout)` |
+  | `mvc.datastar(method, uri, signals, asyncTimeout = t)` | `mvc.datastar(method, uri, signals, timeout = t)` |
+  | `mvc.datastarRequestFactory(asyncTimeout = t)` | `mvc.datastarRequestFactory(timeout = t)` |
+
+  `mvc.datastar` sends `{}` when it is given no signals, as `LiveDatastarStream.open` does and as
+  Datastar's client always does: in the query for GET and DELETE, as the body otherwise. A handler
+  that reads signals sees an empty object where it saw none. Pass `signals = null` to send none.
 
 ### Added
 
