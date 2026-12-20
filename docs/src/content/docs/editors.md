@@ -160,7 +160,16 @@ read the text alone, and place it the same way, which a test holds to Kotlin's p
   `for (q in qs) @Suppress(...) send(q)` silence `render(q)` and `send(q)`.
 
 The expression ends where Kotlin ends it, so `@Suppress(...) div { ... } == span { ... }` silences
-the `div` alone. `<!--suppress ... -->` in HTML works in IntelliJ alone.
+the `div` alone.
+
+In HTML and templates, write IntelliJ's comment, with the inspection's name, or several with commas,
+or `ALL`. VS Code and the check read it as IntelliJ does: it silences the tag right after it, not
+the elements inside that tag, and before the first tag of the file it silences the whole file.
+
+```html
+<!--suppress KotlinInterpolationInspection -->
+<button data-on:click="@delete('/rows/{{ row.id }}')">Remove</button>
+```
 
 Every finding, those that fail nothing among them, is in `build/reports/streamlord/main.txt`. If the check
 runs out of memory in a large project, raise `maxHeapSize` in `streamlord { }`, which is `512m`. The program

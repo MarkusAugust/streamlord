@@ -169,7 +169,7 @@
 
         <localInspection
             shortName="KotlinInterpolationInspection"
-            displayName="Kotlin value in a Datastar expression"
+            displayName="Value written into a Datastar expression"
             groupName="Streamlord"
             enabledByDefault="true"
             level="ERROR"

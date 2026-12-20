@@ -29,6 +29,8 @@ browser undoes the engine's escaping before Datastar reads the attribute, so no 
 reported for a tag that writes nothing, such as <code>{% if %}</code> or a comment, nor for a tag in an attribute Datastar
 takes as a name or as text: <code>data-value="{{ name }}"</code>, read with <code>el.dataset.value</code>, is the safe form.
 Where the tag stands in a JavaScript string of <code>data-text</code>, a quick fix moves it into such an attribute.
+For a value you know is safe, such as a number, <code>&lt;!--suppress KotlinInterpolationInspection --&gt;</code> before
+the tag silences it here, in VS Code and in the check in the build alike.
 </p>
 <p>
 Quick fixes for a signal that was meant: the DSL helper (<code>increment("count")</code>, <code>signal("count")</code>,

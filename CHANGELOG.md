@@ -102,6 +102,12 @@ All notable changes to Streamlord are recorded here. The format follows
   tag in an attribute of its own read with `el.dataset`, `data-value="{{ name }}"`. Where the tag
   stands in a JavaScript string of `data-text`, a fix moves it into such an attribute; it is your
   choice, so it is never preferred.
+- `<!--suppress KotlinInterpolationInspection -->` in HTML and templates silences a finding in VS
+  Code and in the check in the build too, not in IntelliJ alone, and in IntelliJ in a template it
+  reads as text. All three read it as IntelliJ does: the names of the inspections, with commas
+  between, or `ALL`; it silences the tag right after it, and before the first tag of the file the
+  whole file. In IntelliJ the inspection that shows `value-as-expression` is now named "Value
+  written into a Datastar expression"; its id, which `@Suppress` takes, is the same.
 - The checks markup gets of an element as a whole reach the kotlinx.html DSL: `indicator-without-action`,
   `indicator-shared`, `indicator-invalid-form`, `show-with-hidden` and `wrong-element`, for the calls
   that stand in one element's block, `div { dataIndicator("busy"); button { ... } }`. An element in a

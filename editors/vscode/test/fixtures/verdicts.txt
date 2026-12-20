@@ -13649,6 +13649,35 @@ event-refused 926-932 error: ScriptResponse throws: script attribute must not co
 blank-selector 423-425 error: PatchElements.remove throws: selector must not be blank.
 signal-name-hyphen 455-467 error: A signal name holds no hyphen: Datastar's client reads one as a capital in an attribute key and as a hyphen in an expression or a patch, so Streamlord refuses "first-name" at runtime. Write firstName.
   fix "Change to firstName" 456-466 "firstName"
+== corpus/markup-suppression.json: a suppress comment silences the inspection it names on the tag after it, and not on the next one
+value-as-expression 110-117 warning: Datastar runs data-text as code, and the template writes `{{ b }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-b, and read it with el.dataset.b.
+  fix "Move the value into data-b" 109-118 "el.dataset.b" (not preferred)
+    edit 98-98 "data-b=\"{{ b }}\" "
+== corpus/markup-suppression.json: before the first tag of the file it silences the whole file
+== corpus/markup-suppression.json: after a doctype it is still before the first tag, and ALL names every inspection
+== corpus/markup-suppression.json: it silences the tag after it, not the elements inside that tag
+value-as-expression 101-108 warning: Datastar runs data-text as code, and the template writes `{{ b }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-b, and read it with el.dataset.b.
+  fix "Move the value into data-b" 100-109 "el.dataset.b" (not preferred)
+    edit 89-89 "data-b=\"{{ b }}\" "
+== corpus/markup-suppression.json: it takes a list of inspections and silences those alone
+unknown-attribute 128-142 warning: Unknown Datastar attribute data-onn. Did you mean data-on?
+  fix "Change to data-on" 128-136 "data-on"
+== corpus/markup-suppression.json: it names inspections, as @Suppress does, not codes
+value-as-expression 61-68 warning: Datastar runs data-text as code, and the template writes `{{ a }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-a, and read it with el.dataset.a.
+  fix "Move the value into data-a" 60-69 "el.dataset.a" (not preferred)
+    edit 49-49 "data-a=\"{{ a }}\" "
+== corpus/markup-suppression.json: a tag between the comment and the element ends what it silences
+value-as-expression 76-83 warning: Datastar runs data-text as code, and the template writes `{{ a }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-a, and read it with el.dataset.a.
+  fix "Move the value into data-a" 75-84 "el.dataset.a" (not preferred)
+    edit 64-64 "data-a=\"{{ a }}\" "
+== corpus/markup-suppression.json: text and template tags between the comment and the element do not
+== corpus/markup-suppression.json: the comment is read as IntelliJ reads it: suppress right after the opener, and the name as it is spelt
+value-as-expression 72-79 warning: Datastar runs data-text as code, and the template writes `{{ a }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-a, and read it with el.dataset.a.
+  fix "Move the value into data-a" 71-80 "el.dataset.a" (not preferred)
+    edit 60-60 "data-a=\"{{ a }}\" "
+value-as-expression 149-156 warning: Datastar runs data-text as code, and the template writes `{{ b }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-b, and read it with el.dataset.b.
+  fix "Move the value into data-b" 148-157 "el.dataset.b" (not preferred)
+    edit 137-137 "data-b=\"{{ b }}\" "
 == corpus/markup.json: text inside a body is inside an element
 == corpus/markup.json: a complete element with an id
 == corpus/markup.json: top-level text in a patch with a selector, which the client patches too

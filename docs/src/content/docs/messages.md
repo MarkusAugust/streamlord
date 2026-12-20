@@ -97,8 +97,10 @@ it for HTML. The file shows neither, so the tag is warned of.
 
 Severity: Warning, which `checkProject` fails on too. A function of yours that passes its
 parameter on, `fun HTMLTag.label(e: String) = dataText(e)`, is warned of where it passes it:
-`@Suppress("KotlinInterpolationInspection")` on it says the expression is yours. A template has
-no `@Suppress`: move the tag.
+`@Suppress("KotlinInterpolationInspection")` on it says the expression is yours. In a template,
+where you know the value is safe, such as a number in `@delete('/rows/{{ row.id }}')`,
+`<!--suppress KotlinInterpolationInspection -->` right before the tag says so, in every editor and
+in the check.
 
 Quick fix, where the attribute shows or sets the value as text (`dataText`, and `dataAttr`,
 `dataStyle` and `dataComputed` with a key): move the value into a `data-*` attribute and read it
