@@ -87,7 +87,8 @@ public interface MarkupVisitor {
      * An element the browser's tree holds, by the tag it was made for, and the element of a tag it stands in, or -1
      * for none, past those the tree builder makes up, as the `<tbody>` of a `<tr>` in a `<table>`. [copy] says which
      * of a tag's elements it is: 0 for the tag's own, 1 and on for the copies the tree builder makes of a formatting
-     * element left open, `<b>` opened again after a `</p>`; [parentCopy] says the same of the parent. It follows the
+     * element left open, `<b>` opened again after a `</p>`, and those a `<selectedcontent>` holds of what the selected
+     * `<option>` holds; [parentCopy] says the same of the parent. It follows the
      * HTML standard's tree construction, where the walk's own stack of open elements does not: a `<div>` in a table
      * stands before the table, a `<form>` in one holds nothing. A tag the tree builder drops is reported where it
      * would have stood. The markup is read as Datastar reads a patch: as a page where it holds `</html>`, `</head>`

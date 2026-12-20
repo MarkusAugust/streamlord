@@ -407,4 +407,83 @@ class TreeBuilderTest {
         // A select holds the <svg>, so the <![CDATA[ is a section that runs to the end.
         assertEquals("select#a(svg)", elements("<select id=a><svg><![CDATA[<b><optgroup id=o>"))
     }
+
+    // Customizable select: a <selectedcontent> holds a copy of what the selected <option> holds (#563). Each tree is
+    // Chromium 161's, a patch as Datastar puts it into the page and a page as DOMParser reads it.
+    @Test
+    fun `a selectedcontent holds a copy of what the selected option holds, attributes and all`() {
+        val select = "<select id=s><button id=t><selectedcontent id=c></selectedcontent></button>"
+        assertEquals(
+            mapOf("s" to "-", "t" to "s", "c" to "t", "o" to "s", "b" to "o+c"),
+            tree("$select<option id=o><b id=b data-signals:x=\"1\">x</b></option></select>"),
+        )
+        assertEquals(
+            mapOf("s" to "-", "t" to "s", "c" to "t", "o" to "s", "b" to "o+c"),
+            tree("<!DOCTYPE html><body>$select<option id=o><b id=b data-signals:x=\"1\">x</b></option></select></body>"),
+        )
+        // The option with `selected`, else the first that is not disabled.
+        val two = "<option id=o1><b id=b1>a</b></option><option id=o2 selected><b id=b2>b</b></option></select>"
+        assertEquals("o1" to "o2+c", tree("$select$two").let { it["b1"] to it["b2"] })
+        val disabled = "<option id=o1 disabled><b id=b1>a</b></option><option id=o2><b id=b2>b</b></option></select>"
+        assertEquals("o1" to "o2+c", tree("$select$disabled").let { it["b1"] to it["b2"] })
+        val optgroup =
+            "<optgroup id=g disabled><option id=o1><b id=b1></b></option></optgroup><option id=o2><b id=b2></b></option></select>"
+        assertEquals("o1" to "o2+c", tree("$select$optgroup").let { it["b1"] to it["b2"] })
+        // Each selectedcontent of the select, and what is left open at the end, copies inside copies.
+        val both = "<button id=t><selectedcontent id=c></selectedcontent><selectedcontent id=d></selectedcontent></button>"
+        assertEquals(
+            listOf("c", "d", "o"),
+            tree("<select id=s>$both<option id=o><b id=b></b></option></select>").getValue("b").split("+").sorted(),
+        )
+        assertEquals("o+c" to "b+b'", tree("$select<option id=o><b id=b><i id=i>x").let { it["b"] to it["i"] })
+    }
+
+    @Test
+    fun `a copy leaves out scripts and frames, and a selectedcontent in an option shows nothing`() {
+        val select = "<select id=s><button id=t><selectedcontent id=c></selectedcontent></button>"
+        assertEquals(
+            mapOf("x" to "o", "f" to "o", "b" to "o+c"),
+            tree("$select<option id=o><script id=x>1</script><iframe id=f></iframe><b id=b>x</b></option></select>").filterKeys {
+                it in
+                    "xfb"
+            },
+        )
+        assertEquals(
+            mapOf("v" to "o+c", "x" to "v", "y" to "v+v'"),
+            tree("$select<option id=o><svg id=v><script id=x></script><g id=y></g></svg></option></select>").filterKeys { it in "vxy" },
+        )
+        // c is in the option, so only d shows it, and holds the copy of c.
+        assertEquals(
+            "o+d" to "o+d",
+            tree(
+                "<select id=s><option id=o><b id=b></b><selectedcontent id=c></selectedcontent></option>" +
+                    "<button id=t><selectedcontent id=d></selectedcontent></button></select>",
+            ).let { it["b"] to it["c"] },
+        )
+    }
+
+    @Test
+    fun `a select that shows no single option copies nothing, as Chromium reads it`() {
+        val shown = "<button id=t><selectedcontent id=c><u id=u></u></selectedcontent></button><option id=o><b id=b></b></option></select>"
+        // Several rows select no option; `multiple` copies none in Chromium 161, where the standard copies each option.
+        assertEquals("o", tree("<select id=s size=2>$shown")["b"])
+        assertEquals("o", tree("<!DOCTYPE html><body><select id=s size=2>$shown</body>")["b"])
+        assertEquals("o", tree("<select id=s multiple>$shown")["b"])
+        // A size of 0 shows one row in Chromium, where the standard shows none.
+        assertEquals("o+c", tree("<select id=s size=0>$shown")["b"])
+    }
+
+    @Test
+    fun `a page's selectedcontent is updated as the parser goes, and a template's only when an option is parsed`() {
+        val after =
+            "<select id=s><option id=o><b id=b>x</b></option>" +
+                "<button id=t><selectedcontent id=c><i id=i>y</i></selectedcontent></button></select>"
+        // On a page the copy goes in as the selectedcontent is inserted, and what it then holds of its own stays.
+        assertEquals("o+c" to "c", tree("<!DOCTYPE html><body>$after</body>").let { it["b"] to it["i"] })
+        // A patch is parsed in a template, where nothing is updated until it goes into the page; there the copy takes
+        // the place of what the selectedcontent held (the i is reported where it stood).
+        assertEquals("o+c", tree(after)["b"])
+        // A template's content stays out of the page, so its option was parsed before there was a selectedcontent.
+        assertEquals("o", tree("<!DOCTYPE html><body><template id=p>$after</template></body>")["b"])
+    }
 }

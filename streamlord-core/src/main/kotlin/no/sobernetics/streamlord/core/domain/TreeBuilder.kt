@@ -15,8 +15,9 @@ import kotlin.math.pow
  * Markup is read as Datastar reads a patch ([page]): as a page where it holds `</html>`, `</head>` or `</body>`
  * outside an svg, and otherwise inside `<body><template>`. [walkMarkup] tells it each tag and each run of text, and
  * asks it what the tokenizer reads next: text after a start tag, or a CDATA section. [finish] reports each element
- * the tree holds by the tag it was made for, and the element of a tag it stands in: the tag's own element, and each
- * copy the tree builder makes of a formatting element left open. A tag the tree builder drops is reported where it
+ * the tree holds by the tag it was made for, and the element of a tag it stands in: the tag's own element, each
+ * copy the tree builder makes of a formatting element left open, and each copy a `<selectedcontent>` holds of what the
+ * selected `<option>` holds. A tag the tree builder drops is reported where it
  * would have stood.
  */
 internal class TreeBuilder(
@@ -54,6 +55,9 @@ internal class TreeBuilder(
 
         // Its entry in the list of active formatting elements.
         var entry: Entry? = null
+
+        // An option's selectedness.
+        var selected = false
     }
 
     // An entry of the list of active formatting elements, linked to the entries before and after it and ordered from
@@ -123,6 +127,13 @@ internal class TreeBuilder(
 
     // Whether the tokenizer reads the markup's end as text, in a `<plaintext>` or a CDATA section left open.
     private var endsInText = false
+
+    // Whether a `<selectedcontent>` was made, which a select fills with copies of what its selected option holds; each
+    // option's select, each select's selected option, and the selectedcontents each select fills.
+    private var selectedcontents = false
+    private val selectOfOption = HashMap<Node, Node>()
+    private val chosen = HashMap<Node, Node>()
+    private val shownIn = HashMap<Node, ArrayList<Node>>()
 
     /** Whether the start tag just read drops a line feed right after it, as a `<pre>` or a `<listing>` does. */
     var dropsNewline = false
@@ -226,6 +237,13 @@ internal class TreeBuilder(
     fun finish() {
         // In a patch, the `</template></body>` Datastar closes it with is text there.
         if (!page && endsInText) text(visible = true, spaces = false)
+        // The parser pops what is still open once the markup ends.
+        var open = current
+        while (open != null) {
+            if (open.isHtml("option")) optionParsed(open)
+            open = open.below
+        }
+        if (!page && selectedcontents) importPatch()
         // The nodes the tree holds, each before those it holds, and the nearest element a tag made at or above each,
         // which is also where a tag the tree builder drops is reported.
         val held = ArrayList<Node>()
@@ -255,6 +273,170 @@ internal class TreeBuilder(
             if (start in next) continue
             val at = fallback[start]?.let { inside[it] }
             report(start, 0, at?.tag ?: -1, at?.let { number.getValue(it) } ?: 0)
+        }
+    }
+
+    /*
+     * Customizable select (2025): a `<selectedcontent>` in a select holds a copy of what the select's selected option
+     * holds, in place of what it held ("update a select's descendant selectedcontent elements", the select element).
+     * A copy carries the attributes of the element it copies, so it is reported as one of its tag's copies. The parser
+     * updates it as Chromium does: when an option is inserted that is selected or becomes so, when a selectedcontent is
+     * inserted, both only in the document and not in a template's content, and when a selected option is popped. What
+     * a selectedcontent holds of its own after that stays. Where the standard and Chromium 161 differ, this follows
+     * Chromium: a select with `multiple` copies nothing (the standard copies each option), and a `size` of 0 shows one
+     * row (the standard shows none, and selects no option for it).
+     */
+
+    // An option inserted: it joins its select's options, and the selectedcontents show it if it is selected.
+    private fun optionInserted(option: Node) {
+        val select = nearestSelect(option) ?: return
+        selectOfOption[option] = select
+        if (select.has("multiple")) return
+        val before = chosen[select]
+        // An option inserted selected deselects the one before it; else the first that is not disabled is selected,
+        // where the select shows one row ("the selectedness setting algorithm").
+        if (option.selected) {
+            if (before != null && before !== option) before.selected = false
+            chosen[select] = option
+        } else if (before == null && displaySize(select) <= 1 && !disabledOption(option)) {
+            option.selected = true
+            chosen[select] = option
+        } else {
+            return
+        }
+        if (templates == 0) show(select)
+    }
+
+    // An option whose content is parsed: a selected one is copied into its select's selectedcontents.
+    private fun optionParsed(option: Node) {
+        val select = selectOfOption[option] ?: return
+        if (option.selected && !select.has("multiple")) show(select)
+    }
+
+    private fun selectedcontentInserted(selectedcontent: Node) {
+        val select = selectOf(selectedcontent) ?: return
+        shownIn.getOrPut(select) { ArrayList() } += selectedcontent
+        if (templates == 0 && !select.has("multiple")) show(select)
+    }
+
+    // Copies what the selected option of [select] holds into each of its selectedcontents, or empties them for none.
+    private fun show(
+        select: Node,
+        option: Node? = chosen[select],
+    ) {
+        for (target in shownIn[select].orEmpty()) {
+            if (selectOf(target) !== select) continue
+            for (child in ArrayList(target.children)) detach(child)
+            if (option != null) copyChildren(option, target)
+        }
+    }
+
+    // A patch, which Datastar puts into the page once it is parsed: each select in it, not in a template it holds,
+    // shows its selected option as the tree has them then.
+    private fun importPatch() {
+        val todo = ArrayList<Node>(document.children)
+        while (todo.isNotEmpty()) {
+            val node = todo.removeAt(todo.size - 1)
+            if (node.isHtml("select") && !node.has("multiple") && shownIn[node] != null) {
+                val options = optionsOf(node)
+                val option =
+                    options.lastOrNull { it.selected } ?: options.firstOrNull { !disabledOption(it) }.takeIf { displaySize(node) <= 1 }
+                show(node, option)
+            }
+            if (node.isHtml("template") && node !== patchTemplate) continue
+            todo += node.children
+        }
+    }
+
+    // The select an option is one of ("get the nearest ancestor select"): not in a datalist, an hr, an option, a
+    // selectedcontent, or an optgroup in an optgroup.
+    private fun nearestSelect(option: Node): Node? {
+        var optgroup = false
+        var node = option.parent
+        while (node != null && node !== document && !node.isHtml("template")) {
+            if (node.ns == NS_HTML) {
+                when (node.name) {
+                    "datalist", "hr", "option", "selectedcontent" -> return null
+                    "optgroup" -> if (optgroup) return null else optgroup = true
+                    "select" -> return node
+                }
+            }
+            node = node.parent
+        }
+        return null
+    }
+
+    private fun Node.isHtml(name: String): Boolean = ns == NS_HTML && this.name == name
+
+    private fun Node.has(attribute: String): Boolean = attrs.any { it.first == attribute }
+
+    // The select a `<selectedcontent>` shows, or null for one that is disabled: in an option or a selectedcontent, or
+    // in two selects ("recalculate a selectedcontent element's disabledness").
+    private fun selectOf(selectedcontent: Node): Node? {
+        var nearest: Node? = null
+        var node = selectedcontent.parent
+        while (node != null && node !== document && !node.isHtml("template")) {
+            if (node.isHtml("select")) {
+                if (nearest != null) return null
+                nearest = node
+            } else if (node.isHtml("option") || node.isHtml("selectedcontent")) {
+                return null
+            }
+            node = node.parent
+        }
+        return nearest
+    }
+
+    // The select's list of options: those under it, but not in an option, a select, an hr, a datalist, a
+    // selectedcontent, or an optgroup in an optgroup ("get the list of options").
+    private fun optionsOf(select: Node): List<Node> {
+        val out = ArrayList<Node>()
+        val todo = ArrayList<Pair<Node, Boolean>>()
+        for (i in select.children.indices.reversed()) todo += select.children[i] to false
+        while (todo.isNotEmpty()) {
+            val (node, inOptgroup) = todo.removeAt(todo.size - 1)
+            if (node.isHtml("option")) out += node
+            val skip =
+                node.ns == NS_HTML &&
+                    (node.name in OPTIONS_SKIP || node.name == "template" || (node.name == "optgroup" && inOptgroup))
+            if (skip) continue
+            val inside = inOptgroup || node.isHtml("optgroup")
+            for (i in node.children.indices.reversed()) todo += node.children[i] to inside
+        }
+        return out
+    }
+
+    private fun disabledOption(option: Node): Boolean =
+        option.has("disabled") || option.parent.let { it != null && it.isHtml("optgroup") && it.has("disabled") }
+
+    // The rows a select shows: its `size` read as a non-negative integer, or 4 with `multiple` and 1 without.
+    private fun displaySize(select: Node): Int {
+        val size = select.attrs.firstOrNull { it.first == "size" }?.second
+        val digits = size?.trimStart(' ', '\t', '\n', '\u000c', '\r')?.removePrefix("+")?.takeWhile { it in '0'..'9' }
+        if (!digits.isNullOrEmpty()) {
+            return digits
+                .take(10)
+                .toLongOrNull()
+                ?.coerceAtMost(Int.MAX_VALUE.toLong())
+                ?.toInt() ?: Int.MAX_VALUE
+        }
+        return if (select.has("multiple")) 4 else 1
+    }
+
+    // Puts a copy of what [source] holds into [target], but no script, frame, iframe, embed or object, nor what one
+    // holds ("clone an option's children").
+    private fun copyChildren(
+        source: Node,
+        target: Node,
+    ) {
+        val todo = ArrayList<Pair<Node, Node>>()
+        for (i in source.children.indices.reversed()) todo += source.children[i] to target
+        while (todo.isNotEmpty()) {
+            val (node, into) = todo.removeAt(todo.size - 1)
+            if ((node.ns == NS_HTML && node.name in NOT_COPIED) || (node.ns == NS_SVG && node.name == "script")) continue
+            val copy = Node(node.name, node.ns, node.tag, node.attrs)
+            append(into, copy)
+            for (i in node.children.indices.reversed()) todo += node.children[i] to copy
         }
     }
 
@@ -305,6 +487,8 @@ internal class TreeBuilder(
     ): Node {
         val node = Node(name, ns, tagStart, tagAttrs)
         if (tagStart >= 0) first.getOrPut(tagStart) { node }
+        if (ns == NS_HTML && name == "selectedcontent") selectedcontents = true
+        if (ns == NS_HTML && name == "option") node.selected = node.has("selected")
         return node
     }
 
@@ -312,6 +496,11 @@ internal class TreeBuilder(
 
     private fun attach(node: Node) {
         append(insertionParent() ?: document, node)
+        if (node.isHtml("option")) {
+            optionInserted(node)
+        } else if (node.isHtml("selectedcontent")) {
+            selectedcontentInserted(node)
+        }
     }
 
     private fun insertElement(
@@ -483,6 +672,7 @@ internal class TreeBuilder(
         node.links = emptyList()
         if (node.name == "template" && node.ns == NS_HTML) templates--
         if (next != null && decides(node)) resettle(next)
+        if (node.isHtml("option")) optionParsed(node)
     }
 
     // Takes the formatting [element] off the stack and puts its [copy] in right after [furthest], as the adoption agency
@@ -2093,6 +2283,12 @@ internal class TreeBuilder(
     }
 
     companion object {
+        // What stops the search for a select's options below it.
+        private val OPTIONS_SKIP = setOf("select", "hr", "option", "datalist", "selectedcontent")
+
+        // What a copy of an option's content leaves out ("is excluded from a selectedcontent").
+        private val NOT_COPIED = setOf("script", "frame", "iframe", "embed", "object")
+
         private val DOCUMENT_END = regex("""</html>|</head>|</body>""")
 
         /**

@@ -514,8 +514,8 @@ private fun readTokens(
  * `data-ignore`, nor one inside it, nor one with `data-ignore__self` (shouldIgnore in engine.ts).
  * An element that carries the ignore attribute itself keeps that attribute alone, so that what is
  * wrong with it is still said. [elements] gives each tag's elements in the browser's tree, as core's walk reads
- * them: its own, and the copies the tree builder makes of a formatting element left open, each of which carries the
- * tag's attributes. A tag is applied where any of its elements stands outside every element with `data-ignore`.
+ * them: its own, the copies the tree builder makes of a formatting element left open, and those a `<selectedcontent>`
+ * holds of the selected option's content, each of which carries the tag's attributes. A tag is applied where any of its elements stands outside every element with `data-ignore`.
  */
 internal fun appliedTags(
     tags: List<Tag>,
