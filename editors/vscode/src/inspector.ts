@@ -494,8 +494,11 @@ function html(cspSource: string): string {
     $('replayAt').textContent = r.label;
     $('back').disabled = !r.back; $('forward').disabled = !r.forward; $('live').disabled = r.live;
     $('store').classList.toggle('replaying', !r.live);
+    const card = r.at === null ? null : frames.querySelector('[data-n="' + r.at + '"]');
+    // Scrolled to when the event shown changes, and not as each new one arrives, so the list can be read meanwhile.
+    if (card === marked) return;
     if (marked) { marked.classList.remove('replayed'); marked.removeAttribute('aria-current'); }
-    marked = r.at === null ? null : frames.querySelector('[data-n="' + r.at + '"]');
+    marked = card;
     if (marked) { marked.classList.add('replayed'); marked.setAttribute('aria-current', 'true'); marked.scrollIntoView({ block: 'nearest' }); }
   };
   window.addEventListener('message', (ev) => {

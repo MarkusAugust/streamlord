@@ -1016,13 +1016,16 @@ class InspectorPanel(
         forwardButton.isEnabled = history.canForward
         liveButton.isEnabled = !history.isLive
         replayAt.text = history.label
-        marked?.border = cardBorder()
         // A card the list no longer holds is not marked: its event is still kept, and its store shown.
-        marked =
+        val card =
             history.at?.let { n ->
                 frames.components.filterIsInstance<JComponent>().firstOrNull { it.getClientProperty(EVENT) == n }
             }
-        marked?.let {
+        // Scrolled to when the event shown changes, and not as each new one arrives, so the list can be read meanwhile.
+        if (card === marked) return
+        marked?.border = cardBorder()
+        marked = card
+        card?.let {
             it.border = cardBorder(marked = true)
             it.scrollRectToVisible(Rectangle(0, 0, it.width, it.height))
         }
