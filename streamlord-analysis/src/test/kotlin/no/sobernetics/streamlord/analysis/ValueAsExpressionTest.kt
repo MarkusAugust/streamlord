@@ -54,7 +54,8 @@ class ValueAsExpressionTest {
 
     @Test
     fun `the source after the fix gives no finding`() {
-        val src = head + "fun FlowContent.f(userName: String, text: String) = span {\n    dataText(userName)\n    dataAttr(\"title\", text)\n}\n"
+        val src =
+            head + "fun FlowContent.f(userName: String, text: String) = span {\n    dataText(userName)\n    dataAttr(\"title\", text)\n}\n"
         var fixed = src
         while (true) {
             val issue = analyzer.analyzeKotlin(fixed).firstOrNull { it.code == IssueCode.VALUE_AS_EXPRESSION } ?: break
@@ -73,7 +74,9 @@ class ValueAsExpressionTest {
         val failing = analyzer.analyzeProject(root).failures().map { it.issue.code }
         assertEquals(listOf(IssueCode.VALUE_AS_EXPRESSION), failing)
         assertFailsWith<AssertionError> { analyzer.checkProject(root) }
-        page.writeText(head + "@Suppress(\"KotlinInterpolationInspection\")\nfun FlowContent.f(userName: String) = span { dataText(userName) }\n")
+        page.writeText(
+            head + "@Suppress(\"KotlinInterpolationInspection\")\nfun FlowContent.f(userName: String) = span { dataText(userName) }\n",
+        )
         analyzer.checkProject(root)
     }
 }
