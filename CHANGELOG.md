@@ -125,6 +125,20 @@ All notable changes to Streamlord are recorded here. The format follows
   `mvc.datastar` sends `{}` when it is given no signals, as `LiveDatastarStream.open` does and as
   Datastar's client always does: in the query for GET and DELETE, as the body otherwise. A handler
   that reads signals sees an empty object where it saw none. Pass `signals = null` to send none.
+- A default is named one way, as Kotlin's conventions name it: a codec with no arguments is the one
+  with the defaults, as `KotlinxSignalsCodec()` already was; a default value of plain data is
+  `SCREAMING_CASE`, as `Streamlord.DEFAULT_HEARTBEAT` and `DatastarProtocol.DEFAULT_RETRY` are; and
+  a default object that does something, `Streamlord.Default` and `KotlinxSignalsCodec.DefaultJson`,
+  is named as an object is. Two names did not follow it:
+
+  | Was | Is |
+  | --- | --- |
+  | `JacksonSignalsCodec.default()` | `JacksonSignalsCodec()` |
+  | `Jackson2SignalsCodec.default()` | `Jackson2SignalsCodec()` |
+  | `ElementsGuard.defaultPrefixes` | `ElementsGuard.DEFAULT_PREFIXES` |
+
+  Each Jackson codec still builds a mapper of its own with every module on the class path. Hand it
+  your application's mapper, as the Spring pages do, and nothing changes.
 
 ### Added
 

@@ -144,7 +144,7 @@ public final class no/sobernetics/streamlord/core/domain/ElementsGuard {
 	public static final field INSTANCE Lno/sobernetics/streamlord/core/domain/ElementsGuard;
 	public final fun check (Ljava/lang/String;Ljava/util/List;)Ljava/lang/String;
 	public static synthetic fun check$default (Lno/sobernetics/streamlord/core/domain/ElementsGuard;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Ljava/lang/String;
-	public final fun getDefaultPrefixes ()Ljava/util/List;
+	public final fun getDEFAULT_PREFIXES ()Ljava/util/List;
 }
 
 public final class no/sobernetics/streamlord/core/domain/ElementsResponse : no/sobernetics/streamlord/core/domain/DatastarResponse {

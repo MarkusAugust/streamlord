@@ -58,7 +58,7 @@ public object ElementsGuard {
      * standard bundle and `data-star-` for the aliased one. A bundle built with another alias
      * passes its own list to [check], or sets `attributePrefixes` on `Streamlord`.
      */
-    public val defaultPrefixes: List<String> = listOf(CatalogNames.PREFIX, CatalogNames.ALIASED_PREFIX).sortedByDescending { it.length }
+    public val DEFAULT_PREFIXES: List<String> = listOf(CatalogNames.PREFIX, CatalogNames.ALIASED_PREFIX).sortedByDescending { it.length }
 
     /**
      * Returns [elements] untouched, or throws for the first broken attribute:
@@ -69,7 +69,7 @@ public object ElementsGuard {
      */
     public fun check(
         elements: String,
-        prefixes: List<String> = defaultPrefixes,
+        prefixes: List<String> = DEFAULT_PREFIXES,
     ): String = check(elements, prefixes, foreign = false)
 
     /**
@@ -82,7 +82,7 @@ public object ElementsGuard {
         foreign: Boolean,
     ): String {
         // Longest first, so `data-x-` is tried before `data-` whatever order the caller used.
-        val ordered = if (prefixes === defaultPrefixes) prefixes else prefixes.sortedByDescending { it.length }
+        val ordered = if (prefixes === DEFAULT_PREFIXES) prefixes else prefixes.sortedByDescending { it.length }
         val roots = ArrayList<Int>()
         scanMarkup(
             elements,

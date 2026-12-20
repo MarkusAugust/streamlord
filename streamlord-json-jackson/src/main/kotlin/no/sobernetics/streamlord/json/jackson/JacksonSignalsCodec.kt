@@ -36,8 +36,9 @@ import kotlin.reflect.javaType
  * A [SignalsCodec] backed by Jackson 3 (`tools.jackson`).
  *
  * Hand it the `ObjectMapper` your application already owns (in Spring Boot, the auto-configured
- * bean) so signals obey the same rules as every other JSON in the realm. [default] builds a
- * mapper that discovers registered modules, including `jackson-module-kotlin` when present.
+ * bean) so signals obey the same rules as every other JSON in the realm. Without one,
+ * `JacksonSignalsCodec()`, as `KotlinxSignalsCodec()`, builds a mapper that discovers registered
+ * modules, including `jackson-module-kotlin` when present.
  *
  * Four rules hold whatever the mapper says, because the type is what a request may send. A
  * `null` for a primitive is refused, also when the parameter has a default and when the mapper
@@ -73,7 +74,7 @@ import kotlin.reflect.javaType
  * ```
  */
 public class JacksonSignalsCodec(
-    mapper: ObjectMapper,
+    mapper: ObjectMapper = JsonMapper.builder().findAndAddModules().build(),
 ) : SignalsCodec {
     // A mapper of its own, so the one handed over keeps its rules.
     private val mapper: ObjectMapper = withOwnJson<JsonMapper, JsonMapper.Builder>(mapper)
@@ -119,7 +120,7 @@ public class JacksonSignalsCodec(
 
     private fun hasKotlinModule(): Boolean = mapper.registeredModules().any { it.registrationId == KOTLIN_MODULE }
 
-    public companion object {
+    private companion object {
         private const val KOTLIN_MODULE = "tools.jackson.module.kotlin.KotlinModule"
 
         /*
@@ -167,9 +168,6 @@ public class JacksonSignalsCodec(
             "Could not decode signals into $type: ${klass.qualifiedName} is a Kotlin class and the mapper has no " +
                 "jackson-module-kotlin, without which Jackson drops what the browser sent",
         )
-
-        /** A codec over a fresh mapper with every module on the classpath registered. */
-        public fun default(): JacksonSignalsCodec = JacksonSignalsCodec(JsonMapper.builder().findAndAddModules().build())
     }
 }
 

@@ -100,7 +100,7 @@ public class Streamlord(
     public val codec: SignalsCodec = BuiltInSignalsCodec,
     public val maxSignalsSize: Int = DEFAULT_MAX_SIGNALS_SIZE,
     public val guardElements: Boolean = false,
-    public val attributePrefixes: List<String> = ElementsGuard.defaultPrefixes,
+    public val attributePrefixes: List<String> = ElementsGuard.DEFAULT_PREFIXES,
     public val heartbeat: Duration? = DEFAULT_HEARTBEAT,
     public val compress: Boolean = false,
     public val requireJsonContentType: Boolean = true,
