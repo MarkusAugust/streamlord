@@ -82,6 +82,13 @@ All notable changes to Streamlord are recorded here. The format follows
   `Expr` elsewhere means JavaScript in place of a Kotlin value; and `InvalidSignalNameException` is
   `InvalidKeyException`, since it is thrown for any key, `data-attr:aria-label`'s as well. The
   message of a refused stream says "authorization" too, for a test that matches on it.
+- `DatastarProtocol.VERSION`, `Streamlord.DEFAULT_MAX_SIGNALS_SIZE`, `Streamlord.MAX_SIGNALS_DEPTH`
+  and `JsonWriter.DEFAULT_MAX_DEPTH` are `val`s, no longer `const val`s. The compiler copied a
+  constant into the code that read it, so a newer Datastar 1.x in a minor release, or a limit raised
+  in one, would not have reached a jar built against this one. Kotlin reads them as before; what no
+  longer compiles is one used where only a constant may stand, in an annotation or a `const val` of
+  your own. The protocol's words in `DatastarProtocol`, its event names, data lines and headers,
+  stay constants: Datastar 1 does not change them.
 
 ### Added
 
