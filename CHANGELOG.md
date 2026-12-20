@@ -89,6 +89,13 @@ All notable changes to Streamlord are recorded here. The format follows
   longer compiles is one used where only a constant may stand, in an annotation or a `const val` of
   your own. The protocol's words in `DatastarProtocol`, its event names, data lines and headers,
   stay constants: Datastar 1 does not change them.
+- `analyzeProject` and `checkProject` of a folder are compiled into the class
+  `no.sobernetics.streamlord.analysis.ProjectFolders`, named for what they read, where
+  `PlatformJvmKt` was named for the file that splits the JVM from JavaScript. Kotlin source calls
+  them as before; a jar built against an older release is built again, and Java calls
+  `ProjectFolders.checkProject(...)`. Every other file's class keeps its name, among them
+  `ProjectKt`, which holds `failures()`, and the ones the inline functions call into, such as
+  Ktor's `SignalsKt` for `readSignals<T>()`.
 
 ### Added
 

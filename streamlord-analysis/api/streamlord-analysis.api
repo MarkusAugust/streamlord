@@ -85,7 +85,7 @@ public final class no/sobernetics/streamlord/analysis/IssueCode : java/lang/Enum
 	public static fun values ()[Lno/sobernetics/streamlord/analysis/IssueCode;
 }
 
-public final class no/sobernetics/streamlord/analysis/PlatformJvmKt {
+public final class no/sobernetics/streamlord/analysis/ProjectFolders {
 	public static final fun analyzeProject (Lno/sobernetics/streamlord/analysis/Analyzer;Ljava/io/File;Ljava/lang/String;)Ljava/util/List;
 	public static synthetic fun analyzeProject$default (Lno/sobernetics/streamlord/analysis/Analyzer;Ljava/io/File;Ljava/lang/String;ILjava/lang/Object;)Ljava/util/List;
 	public static final fun checkProject (Lno/sobernetics/streamlord/analysis/Analyzer;Ljava/io/File;Ljava/lang/String;)V

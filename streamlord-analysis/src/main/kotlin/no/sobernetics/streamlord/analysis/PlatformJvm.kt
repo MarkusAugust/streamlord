@@ -1,3 +1,7 @@
+// The class analyzeProject and checkProject of a folder are compiled into, which a jar built against them
+// names. Named for what they read, and not for this file, which is named for the platform split.
+@file:JvmName("ProjectFolders")
+
 package no.sobernetics.streamlord.analysis
 
 import no.sobernetics.streamlord.core.catalog.CatalogNames
