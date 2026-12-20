@@ -56,9 +56,13 @@ private fun expressionArguments(
             }
 
             // `dataClass("hidden", expression, case)` and `dataClass(expression)`: the expression after the key, or alone.
-            spec.last -> positional.getOrNull(1) ?: positional.singleOrNull()
+            spec.last -> {
+                positional.getOrNull(1) ?: positional.singleOrNull()
+            }
 
-            else -> positional.getOrNull(spec.arg!!)
+            else -> {
+                positional.getOrNull(spec.arg!!)
+            }
         }
     val more = spec.more.mapIndexedNotNull { i, name -> site.named(name) ?: spec.arg?.let { positional.getOrNull(it + 1 + i) } }
     return listOfNotNull(main) + more
@@ -73,7 +77,7 @@ private fun typedString(
 /**
  * The `value-as-expression` warnings of [site], an expression call of the DSL, by [spec]: each argument that is the
  * expression and no literal, nor a `+` chain that starts with one, which nothing shows to be the author's own
- * ([ownExpression]). [named] is how the message names what Datastar runs, `data-text`.
+ * ([ownExpression]). The message names what Datastar runs as the expression issues do, `data-text`.
  */
 internal fun Analyzer.valueAsExpressionIssues(
     site: CallSite,
@@ -81,9 +85,9 @@ internal fun Analyzer.valueAsExpressionIssues(
     src: String,
     lex: KotlinLex,
     opts: Reading,
-    named: String,
-    attribute: AttributeSpec?,
 ): List<Issue> {
+    val attribute = catalog.attributesByKotlin[site.name]
+    val named = attribute?.let { opts.prefix + it.name } ?: "the expression of ${site.name}"
     val out = ArrayList<Issue>()
     for ((n, whole) in expressionArguments(site, spec, opts).withIndex()) {
         val arg = uncommented(src, whole)
@@ -140,8 +144,9 @@ private fun ownText(
 ): Boolean =
     templateValues(text).all { v ->
         // A helper is read by what it does with its arguments, so the host is asked of no more of them than that needs.
-        ownHelper(src, opts, v.text.trim(), at, editor, depth) ?: valueKind(src, v.text, at, opts.constants, v.nonNull, opts.modules, editor)
-            .writesItself()
+        ownHelper(src, opts, v.text.trim(), at, editor, depth)
+            ?: valueKind(src, v.text, at, opts.constants, v.nonNull, opts.modules, editor)
+                .writesItself()
     }
 
 /**
@@ -170,8 +175,8 @@ private fun ownHelper(
 
         in NAME_HELPERS -> {
             val name =
-                call.arguments.firstOrNull { a -> ARGUMENT_NAME.find(a)?.value?.substringBefore('=')?.trim() in NAME_PARAMETERS }
-                    ?: call.arguments.firstOrNull()?.takeIf { ARGUMENT_NAME.find(it) == null }
+                call.arguments.firstOrNull { parameterOf(it) in NAME_PARAMETERS }
+                    ?: call.arguments.firstOrNull()?.takeIf { parameterOf(it) == null }
             name != null && ownArgument(src, name, at, opts.constants, opts.modules, editor)
         }
 
@@ -180,6 +185,14 @@ private fun ownHelper(
         }
     }
 }
+
+/** The parameter an argument is given to by name, `name` of `name = "x"`; null for one given by its place. */
+private fun parameterOf(argument: String): String? =
+    ARGUMENT_NAME
+        .find(argument)
+        ?.value
+        ?.substringBefore('=')
+        ?.trim()
 
 /**
  * The name of the `data-*` attribute the fix writes, by the value: a name, or the last of a chain of properties, in kebab case,
@@ -191,8 +204,8 @@ private fun Analyzer.attributeName(
     prefix: String,
 ): String {
     val last = if (PROPERTY_CHAIN.matchEntire(text) != null) KOTLIN_NAME.findAll(text.removeSuffix("!!")).last().value else null
-    val kebab = last?.let { ClientCasing.kebab(it.replaceFirstChar(Char::lowercaseChar)) }?.takeIf { ATTRIBUTE_PART.matchEntire(it) != null }
-    val name = kebab ?: "value"
+    val kebab = last?.replaceFirstChar(Char::lowercaseChar)?.let(ClientCasing::kebab)
+    val name = kebab?.takeIf { ATTRIBUTE_PART.matchEntire(it) != null } ?: "value"
 
     fun taken(n: String) =
         catalog.parseAttributeName("${CatalogNames.PREFIX}$n", CatalogNames.PREFIX)?.spec != null ||
