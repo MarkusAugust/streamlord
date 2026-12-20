@@ -88,6 +88,16 @@ class InspectionTest : StreamlordTestCase() {
         assertEquals(listOf("data-onn:x"), highlights.map { it.text })
     }
 
+    fun `test a template tag in an attribute datastar runs is a warning, with a fix that moves it into an attribute of its own`() {
+        myFixture.configureByText("card.peb", "<span data-text=\"'{{ name }}'\"></span>")
+        val found = myFixture.doHighlighting().filter { it.description?.contains("the template writes") == true }
+        assertEquals(listOf("{{ name }}"), found.map { it.text })
+        assertEquals(HighlightSeverity.WARNING, found.single().severity)
+        myFixture.launchAction(myFixture.getAllQuickFixes().single { it.text == "Move the value into data-name" })
+        myFixture.checkResult("<span data-name=\"{{ name }}\" data-text=\"el.dataset.name\"></span>")
+        assertEquals(emptyList<String>(), myFixture.doHighlighting().mapNotNull { it.description }.filter { "the template writes" in it })
+    }
+
     fun `test key case warns in html and hints in the dsl`() {
         myFixture.configureByText("keys.html", "<div data-signals:fooBar=\"1\"></div>")
         val html = myFixture.doHighlighting().filter { it.description?.contains("browser lowercases") == true }

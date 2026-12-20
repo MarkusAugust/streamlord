@@ -135,6 +135,8 @@ internal fun corpusIssues(
     val source = case.string("source")!!
     // A case may give the attribute prefix of an aliased bundle; the default bundle's otherwise.
     val prefix = case.string("prefix") ?: "data-"
+    // A case may give the file's path, whose extension names the template engine that writes into it, as in a build.
+    val engine = case.string("path")?.let(ProjectFiles::engineOf)
     // A case may give the workspace's `const val` names, which modules the project has, and the calls that are not Streamlord's.
     val foreign = case.array("foreign")?.strings()?.toSet()
     val starts = foreign?.let { callStarts(analyzer, source, it).toSet() } ?: emptySet()
@@ -147,6 +149,7 @@ internal fun corpusIssues(
             case.modules(Modules.UNKNOWN),
             constants = case.array("constants")?.strings()?.toSet() ?: emptySet(),
             foreign = { _, at -> at in starts },
+            engine = engine,
         )
     return when (kind) {
         "expression" -> {
