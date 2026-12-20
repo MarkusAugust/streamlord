@@ -62,8 +62,6 @@ public final class no/sobernetics/streamlord/core/application/Streamlord {
 	public final fun getHeartbeat-FghU774 ()Lkotlin/time/Duration;
 	public final fun getMaxSignalsSize ()I
 	public final fun getRequireJsonContentType ()Z
-	public final fun guard (Lno/sobernetics/streamlord/core/domain/DatastarEvent;)Lno/sobernetics/streamlord/core/domain/DatastarEvent;
-	public final fun guard (Lno/sobernetics/streamlord/core/domain/DatastarResponse;)Lno/sobernetics/streamlord/core/domain/DatastarResponse;
 }
 
 public final class no/sobernetics/streamlord/core/application/Streamlord$Companion {
@@ -575,7 +573,6 @@ public final class no/sobernetics/streamlord/core/protocol/SseEncoder {
 }
 
 public final class no/sobernetics/streamlord/core/protocol/SseMessage {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;)V
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getComments ()Ljava/util/List;
 	public final fun getData ()Ljava/util/List;

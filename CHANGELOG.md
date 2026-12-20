@@ -96,6 +96,20 @@ All notable changes to Streamlord are recorded here. The format follows
   `ProjectFolders.checkProject(...)`. Every other file's class keeps its name, among them
   `ProjectKt`, which holds `failures()`, and the ones the inline functions call into, such as
   Ktor's `SignalsKt` for `readSignals<T>()`.
+- Four more declarations that only Streamlord's own modules use are no application's to use, so
+  1.0 need not promise them:
+  - behind `InternalStreamlordApi`: `Streamlord.guard`, both forms, which the adapters call before
+    anything reaches the wire, and which an event or a response passes through a stream, `encode`
+    or an adapter as before; the constructor of `SseMessage`, which the readers of a stream make, as
+    `DatastarEvents.messages` holds them; and `JsLiteral` in streamlord-kotlinx-html, whose members
+    already were. Write a JavaScript string with `js(value)`;
+  - `internal`: the constructor of `TimingModifiers`, which the DSL makes for `dataOnSignalPatch`
+    and which `OnModifiers` and `IntersectModifiers` extend. The block of `dataOnSignalPatch` sets
+    its `delay`, `debounce` and `throttle` as before; what goes is `TimingModifiers()` in your code
+    and a class of yours that extends it.
+
+  `StreamRefusedException` stays public: a stream's block that catches exceptions sees it, and
+  should let it through. `ElementPatchModeConverter` stays too: an application registers it.
 
 ### Added
 

@@ -204,8 +204,10 @@ public class Streamlord(
 
     /**
      * The event, unchanged. When [guardElements] is on and the event patches elements, the HTML
-     * has passed [ElementsGuard] first. Adapters call this before anything reaches the wire.
+     * has passed [ElementsGuard] first. Adapters call this before anything reaches the wire; an
+     * application's events pass it on their way through a stream, [encode] or an adapter.
      */
+    @InternalStreamlordApi
     public fun guard(event: DatastarEvent): DatastarEvent {
         if (guardElements && event is PatchElements) {
             event.elements?.let { ElementsGuard.check(it, attributePrefixes, foreign = event.namespace != ElementNamespace.DEFAULT) }
@@ -217,6 +219,7 @@ public class Streamlord(
     }
 
     /** The response, unchanged; with [guardElements] on, an [ElementsResponse] has passed [ElementsGuard] first. */
+    @InternalStreamlordApi
     public fun guard(response: DatastarResponse): DatastarResponse {
         if (guardElements && response is ElementsResponse) {
             ElementsGuard.check(response.elements, attributePrefixes, foreign = response.namespace != ElementNamespace.DEFAULT)
