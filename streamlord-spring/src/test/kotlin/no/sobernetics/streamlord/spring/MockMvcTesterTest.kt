@@ -257,8 +257,16 @@ class MockMvcTesterTest {
         assertEquals("""{"heads":13}""", seen["body"])
         assertEquals(null, seen["datastar"])
 
+        // A page with no signals sends `{}`, as LiveDatastarStream does; null sends none.
         mvc.datastar(HttpMethod.POST, "/echo")
         assertEquals("application/json", seen["Content-Type"])
+        assertEquals("{}", seen["body"])
+
+        mvc.datastar(HttpMethod.GET, "/echo")
+        assertEquals("datastar=%7B%7D", seen["query"])
+
+        mvc.datastar(HttpMethod.GET, "/echo", signals = null)
+        assertEquals(null, seen["query"])
     }
 
     @Test
@@ -299,7 +307,7 @@ class MockMvcTesterTest {
 
     @Test
     fun `a stream that does not end is stopped when the wait fails`() {
-        assertFailsWith<IllegalStateException> { mvc.datastar(HttpMethod.GET, "/endless", asyncTimeout = 200.milliseconds) }
+        assertFailsWith<IllegalStateException> { mvc.datastar(HttpMethod.GET, "/endless", timeout = 200.milliseconds) }
         Thread.sleep(50) // a write already under way when the stream was told
         val after = ticks.get()
         Thread.sleep(300)
@@ -309,7 +317,7 @@ class MockMvcTesterTest {
 
     @Test
     fun `the timeout is for the whole answer, every cycle together`() {
-        val failure = assertFailsWith<IllegalStateException> { mvc.datastar(HttpMethod.GET, "/slow", asyncTimeout = 200.milliseconds) }
+        val failure = assertFailsWith<IllegalStateException> { mvc.datastar(HttpMethod.GET, "/slow", timeout = 200.milliseconds) }
 
         assertTrue("had not ended after 200ms" in failure.message.orEmpty(), failure.message)
     }
@@ -339,7 +347,7 @@ class MockMvcTesterTest {
     fun `a request completed without a dispatch is answered as it stands`() {
         mvc.datastar(HttpMethod.GET, "/feed")
         val started = System.nanoTime()
-        val result = mvc.datastar(HttpMethod.GET, "/raw", asyncTimeout = 5.seconds)
+        val result = mvc.datastar(HttpMethod.GET, "/raw", timeout = 5.seconds)
 
         assertEquals("done", result.response.contentAsString)
         assertTrue(System.nanoTime() - started < 4_000_000_000, "took ${(System.nanoTime() - started) / 1_000_000} ms")
@@ -347,7 +355,7 @@ class MockMvcTesterTest {
 
     @Test
     fun `a request completed at once without a dispatch is answered every time`() {
-        repeat(200) { assertEquals("done", mvc.datastar(HttpMethod.GET, "/rawNow", asyncTimeout = 5.seconds).response.contentAsString) }
+        repeat(200) { assertEquals("done", mvc.datastar(HttpMethod.GET, "/rawNow", timeout = 5.seconds).response.contentAsString) }
     }
 
     // The dispatched answer is written on the test's thread, where Spring itself may clear an
@@ -399,7 +407,7 @@ class MockMvcTesterTest {
 
     @Test
     fun `an infinite timeout is taken, and waits for the answer`() {
-        val result = mvc.datastar(HttpMethod.GET, "/slow", asyncTimeout = kotlin.time.Duration.INFINITE)
+        val result = mvc.datastar(HttpMethod.GET, "/slow", timeout = kotlin.time.Duration.INFINITE)
 
         assertThat(result).hasStatusOk()
     }
@@ -416,7 +424,7 @@ class MockMvcTesterTest {
             }
 
         val failure =
-            assertFailsWith<IllegalStateException> { tester.datastar(HttpMethod.GET, "/byfilter", asyncTimeout = 500.milliseconds) }
+            assertFailsWith<IllegalStateException> { tester.datastar(HttpMethod.GET, "/byfilter", timeout = 500.milliseconds) }
 
         assertTrue(!Thread.currentThread().isInterrupted, failure.message)
         assertTrue("had not ended" in failure.message.orEmpty(), failure.message)
@@ -424,14 +432,14 @@ class MockMvcTesterTest {
 
     @Test
     fun `a timeout that is not positive is refused`() {
-        assertFailsWith<IllegalArgumentException> { mvc.datastar(HttpMethod.GET, "/feed", asyncTimeout = kotlin.time.Duration.ZERO) }
+        assertFailsWith<IllegalArgumentException> { mvc.datastar(HttpMethod.GET, "/feed", timeout = kotlin.time.Duration.ZERO) }
     }
 
     @Test
     fun `a stream that does not end fails the wait, naming the way to read one`() {
         val failure =
             try {
-                assertFailsWith<IllegalStateException> { mvc.datastar(HttpMethod.GET, "/gated", asyncTimeout = 200.milliseconds) }
+                assertFailsWith<IllegalStateException> { mvc.datastar(HttpMethod.GET, "/gated", timeout = 200.milliseconds) }
             } finally {
                 gate.complete(Unit)
             }

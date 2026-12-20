@@ -466,7 +466,8 @@ class LiveDatastarStreamTest {
             LiveDatastarStream.open(URI(accept)).use { }
             assertEquals("datastar=%7B%7D", acceptedQuery)
 
-            LiveDatastarStream.open(URI("$accept?page=2"), signals = """{"q":"a b"}""").use { }
+            // Second, after the URI, as with MockMvcTester.datastar.
+            LiveDatastarStream.open(URI("$accept?page=2"), """{"q":"a b"}""").use { }
             assertEquals("page=2&datastar=%7B%22q%22%3A%22a+b%22%7D", acceptedQuery)
 
             // One the URI carries is replaced where it stands, as URLSearchParams.set replaces it.
