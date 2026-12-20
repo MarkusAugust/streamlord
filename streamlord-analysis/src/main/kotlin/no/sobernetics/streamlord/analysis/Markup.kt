@@ -513,6 +513,12 @@ private fun readTokens(
         comments,
         parents = true,
     )
+    // A quote the markup never closes may be one a template's value opens, `{{ "<a title='" }}`: the browser would drop
+    // its tag with all that follows, but what follows may reach the page, so the tag is still read.
+    tags
+        .lastOrNull { !it.closing }
+        ?.takeIf { tag -> tag.attributes.lastOrNull()?.let { it.quoted && it.valueEnd >= html.length } == true }
+        ?.let { dropped -= it.start }
     return Walked(Tokens(tags), code, skipped, elements, dropped)
 }
 
