@@ -1618,6 +1618,118 @@ class InspectorTest : BasePlatformTestCase() {
         assertEquals("""{"a":1,"b":3,"c":3}""", JsonParser.parse(store.text).toJson())
     }
 
+    /** What the panel does with a frame that arrives: the store after it, then its card, as the stream's handler does. */
+    private fun receive(
+        panel: InspectorPanel,
+        frame: DatastarFrame,
+    ) {
+        for (step in listOf("applyFrame", "addFrame")) {
+            panel.javaClass
+                .getDeclaredMethod(step, DatastarFrame::class.java)
+                .apply { isAccessible = true }
+                .invoke(panel, frame)
+        }
+    }
+
+    private fun signalPatch(signals: String) = DatastarFrame("datastar-patch-signals", null, null, mapOf("signals" to signals), "", 0L)
+
+    /** The label that says where the replay of the store is: live, or at an event. */
+    private fun replayAt(panel: InspectorPanel) =
+        UIUtil.findComponentsOfType(panel, JBLabel::class.java).single { it.text == "Live" || it.text.startsWith("At event #") }.text
+
+    /** The card the store shown is the one after, and what its header says first, or null when no card is marked. */
+    private fun marked(panel: InspectorPanel): String? {
+        val card = panel.javaClass.getDeclaredField("marked").apply { isAccessible = true }.get(panel) as JComponent? ?: return null
+        val list = SwingUtilities.getAncestorOfClass(JScrollPane::class.java, card) as JScrollPane?
+        assertTrue("the marked card is in the event list", list != null && UIUtil.findComponentsOfType(list, JLabel::class.java).any { it.text == "datastar-patch-signals" })
+        return UIUtil.findComponentsOfType(card, JLabel::class.java).first().text
+    }
+
+    // The same control as VS Code's: Back, Forward and Live, the place said beside them, and the event it is at marked in the list.
+    fun `test Back, Forward and Live step the signal store through the events, and a new event leaves it where it is`() {
+        val panel = InspectorPanel(project, testRootDisposable)
+        val events = events(panel)
+        val store = areas(panel).single { it.text == "{}" }
+        val back = button(panel, "Back")
+        val forward = button(panel, "Forward")
+        val live = button(panel, "Live")
+        assertEquals(listOf(false, false, false), listOf(back, forward, live).map { it.isEnabled })
+        assertEquals("Live", replayAt(panel))
+        receive(panel, signalPatch("""{"n":1,"gone":true}"""))
+        receive(panel, DatastarFrame("datastar-patch-elements", null, null, mapOf("elements" to "<p>x</p>"), "", 0L))
+        receive(panel, signalPatch("""{"n":2,"gone":null}"""))
+        assertEquals("""{"n":2}""", JsonParser.parse(store.text).toJson())
+        assertEquals(listOf(true, false, false), listOf(back, forward, live).map { it.isEnabled })
+        assertNull(marked(panel))
+
+        back.doClick()
+        assertEquals("""{"n":2}""", JsonParser.parse(store.text).toJson())
+        assertEquals("At event #3, the newest", replayAt(panel))
+        assertEquals("#3", marked(panel))
+        back.doClick()
+        assertEquals("""{"n":1,"gone":true}""", JsonParser.parse(store.text).toJson())
+        assertEquals("#2", marked(panel))
+        back.doClick()
+        assertEquals("At event #1, 2 newer", replayAt(panel))
+        assertEquals(listOf(false, true, true), listOf(back, forward, live).map { it.isEnabled })
+
+        // A new event is kept and said, and the store shown stays at the one before it.
+        receive(panel, signalPatch("""{"n":3}"""))
+        assertEquals("""{"n":1,"gone":true}""", JsonParser.parse(store.text).toJson())
+        assertEquals("At event #1, 3 newer", replayAt(panel))
+        assertEquals("#1", marked(panel))
+        forward.doClick()
+        assertEquals("At event #2, 2 newer", replayAt(panel))
+        live.doClick()
+        assertEquals("""{"n":3}""", JsonParser.parse(store.text).toJson())
+        assertEquals("Live", replayAt(panel))
+        assertNull(marked(panel))
+        assertEquals(listOf(true, false, false), listOf(back, forward, live).map { it.isEnabled })
+
+        // Each is a button: Tab reaches it, and Space presses it.
+        for (b in listOf(back, forward, live)) assertTrue(b.text, b.isFocusable && b.toolTipText.isNotEmpty())
+        assertTrue(UIUtil.findComponentsOfType(events, JLabel::class.java).any { it.text == "#4" })
+    }
+
+    fun `test Reset signals and Clear take the replay back to live, and Clear numbers the events from one again`() {
+        val panel = InspectorPanel(project, testRootDisposable)
+        val store = areas(panel).single { it.text == "{}" }
+        receive(panel, signalPatch("""{"a":1}"""))
+        button(panel, "Back").doClick()
+        button(panel, "Reset signals").doClick()
+        assertEquals("{}", JsonParser.parse(store.text).toJson())
+        assertEquals("Live", replayAt(panel))
+        assertNull(marked(panel))
+        receive(panel, signalPatch("""{"b":2}"""))
+        button(panel, "Back").doClick()
+        assertEquals("""{"b":2}""", JsonParser.parse(store.text).toJson())
+        button(panel, "Clear").doClick()
+        assertEquals("Live", replayAt(panel))
+        assertFalse(button(panel, "Back").isEnabled)
+        assertEquals("""{"b":2}""", JsonParser.parse(store.text).toJson())
+        receive(panel, signalPatch("""{"c":3}"""))
+        button(panel, "Back").doClick()
+        assertEquals("#1", marked(panel))
+        assertEquals("At event #1, the newest", replayAt(panel))
+    }
+
+    fun `test the replay buttons fit a narrow panel at a zoom`() {
+        val panel = InspectorPanel(project, testRootDisposable)
+        receive(panel, signalPatch("""{"a":1}"""))
+        button(panel, "Back").doClick()
+        zoom(panel, 1.75f)
+        val found =
+            listOf(1575, 805, 630, 480, 320).flatMap { width ->
+                layOut(panel, width, 1225)
+                (listOf("Back", "Forward", "Live").map { button(panel, it) } + UIUtil.findComponentsOfType(panel, JBLabel::class.java).single { it.text.startsWith("At event #") })
+                    .mapNotNull { c ->
+                        val b = boundsIn(panel, c)
+                        if (b.width > 0 && b.x >= 0 && b.x + b.width <= panel.width) null else "${(c as? JButton)?.text ?: (c as JLabel).text} at x ${b.x} to ${b.x + b.width} of $width"
+                    }
+            }
+        assertEquals(emptyList<String>(), found)
+    }
+
     // The request sends a param encoded, and the line under the URL is there to show what is sent.
     fun `test the line under the URL shows a param as the request sends it`() {
         write(Requests.ENV_FILE, "{\"baseUrl\":\"http://h:1\",\"params\":{\"id\":\"4 2/x\"}}")
