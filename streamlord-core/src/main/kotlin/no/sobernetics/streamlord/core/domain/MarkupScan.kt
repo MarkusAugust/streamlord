@@ -1239,9 +1239,6 @@ private fun isTemplateComment(
     at: Int,
 ): Boolean = html.startsWith("<#--", at) || html.startsWith("<%--", at) || TEMPLATE_COMMENTS.any { html.startsWith(it.first, at) }
 
-/** Where Go's comment ends: at its closing braces, or at ` -}}` where it trims the space after it. */
-private val GO_COMMENT_CLOSERS = listOf("*/}}", "*/ -}}")
-
 /**
  * The comments a tag's walk reads itself: not those the catalog's `{{` and `<%` end, nor `{#`, which
  * [TemplateEnds.end] ends at its closer wherever that stands. Each ends only where no tag starts before its closer.
@@ -1269,14 +1266,8 @@ internal class TemplateEnds(
     private val html: String,
     comments: Set<String> = emptySet(),
 ) {
-    /**
-     * The comments of [TEMPLATE_COMMENTS] the file's engine removes, each with the closers that end it, which end
-     * in text wherever they close: Go's trims the space beside it too, `{{- /* */ -}}`.
-     */
-    private val own: List<Pair<String, List<String>>> =
-        TEMPLATE_COMMENTS.filter { it.first in comments }.flatMap { (open, close) ->
-            if (open == "{{/*") listOf(open to GO_COMMENT_CLOSERS, "{{- /*" to GO_COMMENT_CLOSERS) else listOf(open to listOf(close))
-        }
+    /** The comments the file's engine removes, as that engine reads them, which end in text wherever they close. */
+    private val own: EngineComments? by lazy(LazyThreadSafetyMode.NONE) { comments.firstOrNull()?.let { EngineComments(html, it) } }
 
     /** Where the `)` that closes each `(` stands, counting brackets from it, or -1 where none does. */
     private val closingBracket: IntArray by lazy(LazyThreadSafetyMode.NONE) { closing('(', ')') }
@@ -1339,14 +1330,8 @@ internal class TemplateEnds(
         return if (end < 0) -1 else end + close.length
     }
 
-    /** Where a comment the file's engine removes that starts at [at] ends, at the first of its closers; or -1. Razor's `@@*` writes `@*`. */
-    private fun ownCommentEnd(at: Int): Int {
-        val (open, closers) = own.firstOrNull { html.startsWith(it.first, at) } ?: return -1
-        if (open == "@*" && html.getOrNull(at - 1) == '@') return -1
-        return closers
-            .minOf { close -> indexOf(close, at + open.length).let { if (it < 0) Int.MAX_VALUE else it + close.length } }
-            .takeIf { it != Int.MAX_VALUE } ?: -1
-    }
+    /** Where a comment the file's engine removes that starts at [at] ends, or -1. */
+    private fun ownCommentEnd(at: Int): Int = own?.endAt(at) ?: -1
 
     /** Where the line that holds [at] ends. */
     private fun lineEnd(at: Int): Int = indexOf("\n", at).let { if (it < 0) html.length else it }

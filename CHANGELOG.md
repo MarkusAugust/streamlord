@@ -218,6 +218,13 @@ All notable changes to Streamlord are recorded here. The format follows
   fails with a message instead of showing the last 302. IntelliJ shows the server's own reason
   phrase, sends a GET the server does not answer once instead of twice, and no longer offers
   HTTP/2 on every http:// request or sends `Content-Length: 0` with a GET.
+- A template engine's comment opener that is something else to that engine no longer hides the
+  markup after it, up to the engine's next comment, from the checks, completion and hover:
+  `"@*"` in Razor's C#, `@{ var s = "@*"; }` or `@("@*")`, `{{--` in Blade's `@verbatim` or `@php`
+  block, `#*` in Velocity's `#[[ ]]#`, after its `##` or in a `#set("...")` string, and `"{{/*"` in a
+  Go action (#517). Each engine's comment also ends where that engine ends it: a Velocity comment
+  at the first `*#` that is not the star of a `#*`, so `#*#### x ####*#` runs on to a later `*#`,
+  as Velocity runs it.
 
 ## [0.26.0] - 2026-12-15
 
