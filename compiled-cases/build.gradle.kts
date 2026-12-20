@@ -6,6 +6,7 @@ val generator: SourceSet by sourceSets.creating
 dependencies {
     "generatorImplementation"(project(":streamlord-core"))
     testImplementation(project(":streamlord-core"))
+    testImplementation(project(":streamlord-kotlinx-html"))
     testImplementation(kotlin("test"))
 }
 
@@ -13,8 +14,8 @@ kotlin.compilerOptions.optIn.add("no.sobernetics.streamlord.core.InternalStreaml
 
 /*
  * The cases are text. Each value of nullable-values.json is written as a function the compiler types,
- * so the test can ask whether it may be null, and each file of call-resolution.json as a file of its own
- * package, so the test can run it.
+ * so the test can ask whether it may be null, and each file of call-resolution.json and helper-calls.json
+ * as a file of its own package, so the test can run it.
  */
 val cases = rootProject.layout.projectDirectory.dir("editors/vscode/test/fixtures/cases")
 val probes = layout.buildDirectory.dir("generated/probes")
@@ -25,7 +26,7 @@ val generateProbes =
         classpath = generator.runtimeClasspath
         mainClass.set("no.sobernetics.streamlord.probes.GenerateKt")
         inputs
-            .files(cases.file("nullable-values.json"), cases.file("call-resolution.json"))
+            .files(cases.file("nullable-values.json"), cases.file("call-resolution.json"), cases.file("helper-calls.json"))
             .withPathSensitivity(PathSensitivity.RELATIVE)
         outputs.dir(probes)
         args(cases.asFile.path, probes.get().asFile.path)

@@ -71,6 +71,32 @@ private fun callResolution(
     )
 }
 
+/**
+ * Each file of helper-calls.json in a package of its own, so that its declarations meet no other row's, and the list of them
+ * with the file's text, what the table says Kotlin calls and what its `run()` gives.
+ */
+private fun helperCalls(
+    file: File,
+    out: File,
+) {
+    val rows = JsonParser.parseObject(file.readText()).array("calls")!!.objects()
+    val calls = File(out, "helpers").apply { mkdirs() }
+    // Shapes users write that the compiler warns of, which it must still compile.
+    val suppressed = listOf("UNUSED_PARAMETER", "UNUSED_VARIABLE", "unused", "ktlint")
+    rows.forEachIndexed { k, row ->
+        File(calls, "H$k.kt").writeText(
+            "@file:Suppress(${suppressed.joinToString(", ") { literal(it) }})\n\npackage $PACKAGE.helpers.h$k\n\n" +
+                row.string("source")!!,
+        )
+    }
+    File(out, "HelperCalls.kt").writeText(
+        "package $PACKAGE\n\nval HELPER_CALLS: List<HelperCall> = listOf(\n" +
+            rows.withIndex().joinToString("") { (k, row) ->
+                "    HelperCall(${literal(row.string("source")!!)}, ${literal(row.string("calls")!!)}, $PACKAGE.helpers.h$k.run()),\n"
+            } + ")\n",
+    )
+}
+
 fun main(args: Array<String>) {
     val cases = File(args[0])
     val out = File(args[1], PACKAGE.replace('.', '/'))
@@ -78,4 +104,5 @@ fun main(args: Array<String>) {
     out.mkdirs()
     File(out, "NullableValues.kt").writeText(nullableValues(File(cases, "nullable-values.json")))
     callResolution(File(cases, "call-resolution.json"), out)
+    helperCalls(File(cases, "helper-calls.json"), out)
 }
