@@ -146,6 +146,9 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Fixed
 
+- The walk with `parents` reports the copies a `<selectedcontent>` holds of what the selected `<option>` holds, as
+  Chromium builds them: a `data-*` attribute in an option's content stands in the page twice, and `data-ignore` and
+  the other checks that read the browser's tree now see both (#563).
 - Completion after a dollar offers only names a dollar reaches. A name a refused call wrote, such as
   `$$user` from `dataBind($$"$user")` or `$@name`, and one with a letter beyond ASCII, `$år`, which
   Datastar's client does not read as a signal, are no longer offered.
