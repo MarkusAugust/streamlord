@@ -106,7 +106,7 @@ internal fun markupSignalReferences(
 ): List<SignalReference> {
     val out = ArrayList<SignalReference>()
     val walk = walked(html, true, engine)
-    for (tag in appliedTags(walk.tokens.tags, prefix, walk.elements)) {
+    for (tag in appliedTags(walk.tokens.tags, prefix, walk.elements, walk.dropped)) {
         for (attr in tag.attributes) {
             val spec = catalog.parseAttributeName(attr.name.lowercase(), prefix)?.spec ?: continue
             val value = attr.value ?: continue

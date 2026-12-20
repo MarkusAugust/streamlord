@@ -18,11 +18,13 @@ import kotlin.math.pow
  * the tree holds by the tag it was made for, and the element of a tag it stands in: the tag's own element, each
  * copy the tree builder makes of a formatting element left open, and each copy a `<selectedcontent>` holds of what the
  * selected `<option>` holds. A tag the tree builder drops is reported where it
- * would have stood.
+ * would have stood, and to [dropped] too where no element of the tree takes its attributes, as a `<td>` outside a
+ * table: all but a page's second `<html>` or `<body>`, whose attributes go to the page's own.
  */
 internal class TreeBuilder(
     private val report: (start: Int, copy: Int, parent: Int, parentCopy: Int) -> Unit,
     private val page: Boolean,
+    private val dropped: (start: Int) -> Unit = {},
 ) {
     // A place in a list kept in order by a number that grows along it, so that two places are compared without a walk.
     private abstract class Ordered {
@@ -117,6 +119,9 @@ internal class TreeBuilder(
     private val starts = ArrayList<Int>()
     private val fallback = HashMap<Int, Node?>()
     private val first = HashMap<Int, Node>()
+
+    // The tags that make no element but give their attributes to the page's own html or body element.
+    private val merged = HashSet<Int>()
 
     // The tag being processed, whether the walk reads what follows it as markup whatever this decides, and whether the
     // tokenizer reads what follows it as text.
@@ -273,6 +278,7 @@ internal class TreeBuilder(
             if (start in next) continue
             val at = fallback[start]?.let { inside[it] }
             report(start, 0, at?.tag ?: -1, at?.let { number.getValue(it) } ?: 0)
+            if (start !in merged) dropped(start)
         }
     }
 
@@ -1488,7 +1494,11 @@ internal class TreeBuilder(
                 if (selfClosing) appendElement(name, ns) else insertElement(name, ns)
             }
 
-            "html" -> {}
+            // On a page its attributes go to the page's html element; a template on the stack drops it, as Datastar's
+            // does in a patch.
+            "html" -> {
+                if (page && templates == 0) merged += tagStart
+            }
 
             // Its attributes go to the page's html element, which holds everything anyway.
             "base", "link", "meta", "style", "title", "script", "bgsound", "basefont", "template" -> {
@@ -1496,7 +1506,10 @@ internal class TreeBuilder(
             }
 
             "body" -> {
-                if (second?.name == "body" && templates == 0) framesetOk = false
+                if (second?.name == "body" && templates == 0) {
+                    framesetOk = false
+                    if (page) merged += tagStart
+                }
             }
 
             "form" -> {

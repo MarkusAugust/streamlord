@@ -91,9 +91,9 @@ public interface MarkupVisitor {
      * `<option>` holds; [parentCopy] says the same of the parent. It follows the
      * HTML standard's tree construction, where the walk's own stack of open elements does not: a `<div>` in a table
      * stands before the table, a `<form>` in one holds nothing. A tag the tree builder drops is reported where it
-     * would have stood. The markup is read as Datastar reads a patch: as a page where it holds `</html>`, `</head>`
-     * or `</body>` outside an svg, and otherwise inside `<body><template>`. Reported, once the markup is walked, only
-     * when [walkMarkup] is asked for it.
+     * would have stood, and to [dropped]. The markup is read as Datastar reads a patch: as a page where it holds
+     * `</html>`, `</head>` or `</body>` outside an svg, and otherwise inside `<body><template>`. Reported, once the
+     * markup is walked, only when [walkMarkup] is asked for it.
      */
     public fun parent(
         start: Int,
@@ -101,6 +101,15 @@ public interface MarkupVisitor {
         parent: Int,
         parentCopy: Int,
     ): Unit = Unit
+
+    /**
+     * A start tag of which the browser's tree holds no element, and whose attributes no element takes: a `<td>` or a
+     * `<caption>` outside a table, a second `<form>` on a page, a `<frame>` outside a frameset, what a `<frameset>`
+     * takes out with the body, and what a `<selectedcontent>` held where a copy of the selected option takes its
+     * place. A page's second `<html>` or `<body>` is none: its attributes go to the page's own. Reported with
+     * [parent], only when [walkMarkup] is asked for it.
+     */
+    public fun dropped(start: Int): Unit = Unit
 
     /**
      * Template code between a tag's attributes, which [walkMarkup] passes over with templates and which
@@ -374,7 +383,7 @@ private fun scanMarkupTracked(
     comments: Set<String> = emptySet(),
     parents: Boolean = false,
 ): Boolean {
-    val tree = if (parents && context == NS_HTML) TreeBuilder(visitor::parent, TreeBuilder.readsAsPage(html)) else null
+    val tree = if (parents && context == NS_HTML) TreeBuilder(visitor::parent, TreeBuilder.readsAsPage(html), visitor::dropped) else null
     val stackNs = ArrayList<Int>()
     val ends = if (templates) TemplateEnds(html, comments) else null
     val stackName = ArrayList<String>()
