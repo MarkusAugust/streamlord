@@ -87,7 +87,12 @@ internal class FileFacts(
     val receivers: List<Declaration> = emptyList(),
     /** Each `@Suppress` whose reach Kotlin's grammar proves from the text. */
     val suppressions: List<WalkerSuppression> = emptyList(),
+    /** The body of each class, interface and object the file declares, by where it opens. */
+    val classBodies: List<ClassBraces> = emptyList(),
 ) {
+    /** The body of the innermost class, interface or object whose braces hold [at], or null at the top level. */
+    fun classAround(at: Int): ClassBraces? = classBodies.lastOrNull { at in it }
+
     /**
      * The property [name] the class named [cls] declares, a `val` or `var` of its constructor or one of its body; null where
      * it declares none, or two classes of the file have that name.
@@ -202,6 +207,25 @@ internal class FunctionDeclaration(
     val values: List<Span>,
 )
 
+/**
+ * The braces of a class, an interface or an object, from its `{` to just past its `}`, or to the end of a file where it is
+ * still being typed, and what says whether the members of a class around it are in sight in it: whether it is declared in
+ * another class's body and is not `inner` ([nested]), whether it is an object, whether its head names a supertype, and whether
+ * it is an object expression, `object : X { }`.
+ */
+internal class ClassBraces(
+    val open: Int,
+    val nested: Boolean,
+    val isObject: Boolean,
+    val supertypes: Boolean,
+    val anonymous: Boolean,
+) {
+    var end = Int.MAX_VALUE
+
+    /** Whether [at] is inside the braces. */
+    operator fun contains(at: Int): Boolean = at > open && at < end
+}
+
 @Volatile
 private var lastFacts: FileFacts? = null
 
@@ -218,9 +242,12 @@ internal fun fileFacts(
     val classes = HashMap<String, ClassOpens>()
     val receivers = ArrayList<Declaration>()
     val suppressions = ArrayList<WalkerSuppression>()
-    val names = declarations(src, code, comments, types, functions, classes = classes, receivers = receivers, suppressions = suppressions)
+    val bodies = ArrayList<ClassBraces>()
+    val names =
+        declarations(src, code, comments, types, functions, classes, receivers, suppressions, bodies)
     receivers.sortBy { it.start }
-    val facts = FileFacts(src, code, comments, types, names, functions, classes, receivers, suppressions)
+    bodies.sortBy { it.open }
+    val facts = FileFacts(src, code, comments, types, names, functions, classes, receivers, suppressions, bodies)
     lastFacts = facts
     return facts
 }
@@ -919,6 +946,14 @@ private class ScopeFrame(
     /** For a function's parameters: whether it is declared on a receiver, `fun Other.g()`, which `this` is in it. */
     var receiver = false
 
+    /** Of the class last declared in this frame, until its body opens: just past its `class` or `object`, and what [ClassBraces] says of it. */
+    var classWordEnd = -1
+    var innerClass = false
+    var objectClass = false
+
+    /** For a class's body: what [ClassBraces] says of it. */
+    var classBody: ClassBraces? = null
+
     /** For a class's body: whether the class can be extended, and whether it is an interface. */
     var extended = false
     var contract = false
@@ -1155,6 +1190,7 @@ private const val CONST = 2
 private const val EXTENDED = 4
 private const val OVERRIDES = 8
 private const val COMPANION = 32
+private const val INNER = 64
 
 /**
  * What stands between `fun`, past its type parameters, and a function's own brackets, on its line: a receiver and the
@@ -1174,10 +1210,10 @@ internal val RECEIVER_DOT = regex("""\s*\??\s*\.""")
 
 /** The words that may stand before a declaration, each with what it says of it. */
 internal val MODIFIER_WORDS: Map<String, Int> =
-    "public protected internal final lateinit inline suspend tailrec operator infix external data annotation inner value actual expect"
+    "public protected internal final lateinit inline suspend tailrec operator infix external data annotation value actual expect"
         .split(" ")
         .associateWith { 0 } + listOf("open", "abstract", "sealed", "enum").associateWith { EXTENDED } +
-        mapOf("private" to PRIVATE, "const" to CONST, "override" to OVERRIDES, "companion" to COMPANION)
+        mapOf("private" to PRIVATE, "const" to CONST, "override" to OVERRIDES, "companion" to COMPANION, "inner" to INNER)
 
 private val QUOTED = regex("`[^`\n]+`")
 
@@ -1493,6 +1529,7 @@ private fun declarations(
     classes: MutableMap<String, ClassOpens>? = null,
     receivers: MutableList<Declaration>? = null,
     suppressions: MutableList<WalkerSuppression> = ArrayList(),
+    bodies: MutableList<ClassBraces>? = null,
 ): Map<String, List<Declaration>> {
     // Each function's brackets and where they close, read once the classes have closed.
     val declared = ArrayList<Pair<ScopeFrame, Int>>()
@@ -1608,6 +1645,47 @@ private fun declarations(
             if (src[k] in "{}=;" || (src[k] == 'f' && src.startsWith("fun", k) && !isWordPart(src.getOrNull(k + 3)))) return false
         }
         return false
+    }
+
+    /**
+     * Whether the head of a class from [from], just past its `class` or `object`, to its body at [to] names a supertype: a `:`
+     * outside its constructor's brackets and its type parameters, which come before them and hold no comparison. A head not read
+     * so is taken to name one.
+     */
+    fun supertypesIn(
+        from: Int,
+        to: Int,
+    ): Boolean {
+        if (from < 0 || from > to) return true
+        var parens = 0
+        var angles = 0
+        var opened = false
+        for (k in from until to) {
+            if (!code[k]) continue
+            when (src[k]) {
+                '(' -> {
+                    parens++
+                    opened = true
+                }
+
+                ')' -> {
+                    parens--
+                }
+
+                '<' -> {
+                    if (parens == 0 && !opened) angles++
+                }
+
+                '>' -> {
+                    if (parens == 0 && !opened) angles--
+                }
+
+                ':' -> {
+                    if (parens == 0 && angles == 0) return true
+                }
+            }
+        }
+        return parens != 0 || angles != 0
     }
 
     /** What is written from [from] to [to], each annotation blank, the brackets and quotes of its arguments and its type arguments too. */
@@ -1907,6 +1985,9 @@ private fun declarations(
                     f.className = nameAfter(src, end)?.also { classes?.getOrPut(it) { ClassOpens() }?.let { c -> c.declared++ } }
                     f.anonymous = word == "object" && f.modifiers and COMPANION == 0 && UNNAMED.getValue("object").matchAt(src, end) != null
                     f.privateClass = (if (f.word == "fun") f.funModifiers else f.modifiers) and PRIVATE != 0
+                    f.classWordEnd = end
+                    f.innerClass = f.modifiers and INNER != 0
+                    f.objectClass = word == "object"
                     val contract = word == "interface"
                     f.declares = (contract || (word == "class" && f.modifiers and EXTENDED != 0)) to contract
                 }
@@ -2028,6 +2109,12 @@ private fun declarations(
                 } else if (f.cls) {
                     g.kind = "class"
                     opened(f, i, false)
+                    bodies?.let { list ->
+                        val nested = f.kind == "class" && !f.innerClass && !f.anonymous
+                        val body = ClassBraces(i, nested, f.objectClass, supertypesIn(f.classWordEnd, i), f.anonymous)
+                        list += body
+                        g.classBody = body
+                    }
                     g.member = !f.anonymous
                     f.cls = false
                     g.extended = f.declares.first
@@ -2093,6 +2180,7 @@ private fun declarations(
             g.function?.body?.end = i + 1
             for (d in g.ends) d.end = i + 1
             g.closeAt = i + 1
+            g.classBody?.end = i + 1
             if (g.kind == "params") {
                 val around = outer.pending?.takeIf { it.unended }?.decls ?: emptyList()
                 handOver(PendingScope(parameters(g, i) + around + receiverOf(g, receivers), g))
@@ -2204,36 +2292,102 @@ private fun returnType(
 
 /**
  * The functions [name] can mean at [at] where it is called without a receiver: the members of the class the call is in,
- * before those of the top level. Null where the text cannot say which it means: the file declares a function of that
- * name inside another, a value of that name is in sight, or a class the call is not in has a member of that name, which
- * a companion or a class it extends may give it.
+ * before those of the top level, and none of a class around a nested one the members are surely out of sight in
+ * ([memberInSight]). Null where the text cannot say which it means: the file declares a function of that name inside another,
+ * a value of that name is in sight, or a class the call is not in has a member of that name, which a companion or a class it
+ * extends may give it.
  */
 internal fun functionsNamed(
     src: String,
     name: String,
     at: Int,
 ): List<FunctionDeclaration>? {
-    val all = fileFacts(src).functions[name].orEmpty()
+    val facts = fileFacts(src)
+    val all = facts.functions[name].orEmpty()
     if (all.any { it.local } || declarationOf(src, name, at) != null) return null
-    val members = all.filter { f -> f.owner?.let { at in it } == true }
-    val innermost = members.minOfOrNull { it.owner!!.last - it.owner.first } ?: return all.takeIf { f -> f.all { it.owner == null } }
+    val inSight = all.filter { f -> f.owner?.let { at !in it || memberInSight(facts, it, at) != false } ?: true }
+    val members = inSight.filter { f -> f.owner?.let { at in it } == true }
+    val innermost = members.minOfOrNull { it.owner!!.last - it.owner.first } ?: return inSight.takeIf { f -> f.all { it.owner == null } }
     return members.filter { it.owner!!.last - it.owner.first == innermost }
 }
 
 /**
  * Whether a call of [name] at [at] may mean a function of the file. Without a [receiver], or on `this`: one of the top level, of
- * a class the call is in, or declared inside another. On another receiver, `Lt.table()`: only a member or one declared on a
- * receiver, as Kotlin calls no other on one.
+ * a class the call is in where its members are not surely out of sight ([memberInSight]), or declared inside another. On another
+ * receiver, `Lt.table()`: only a member or one declared on a receiver, as Kotlin calls no other on one.
  */
 internal fun callsFileFunction(
     src: String,
     name: String,
     at: Int,
     receiver: String? = null,
-): Boolean =
-    fileFacts(src).functions[name].orEmpty().any { f ->
-        if (receiver != null && receiver.trim() != "this") f.receiver || f.owner != null else f.local || f.owner?.let { at in it } != false
+): Boolean {
+    val facts = fileFacts(src)
+    val all = facts.functions[name].orEmpty()
+    // A member out of sight is told only where nothing else of the file the call may mean is: a value of that name, or a member of
+    // a class the call is not in, which a companion may give it.
+    val told = declarationOf(src, name, at) == null && all.none { f -> f.owner?.let { at !in it } == true }
+    return all.any { f ->
+        if (receiver != null && receiver.trim() != "this") {
+            f.receiver || f.owner != null
+        } else {
+            f.local || f.owner?.let { at in it && (!told || memberInSight(facts, it, at) != false) } != false
+        }
     }
+}
+
+/**
+ * Whether the members of the class whose body is [owner] are in sight at [at], which that body holds: true where no class
+ * between is nested in another and not `inner`, or the body is a named object's, whose members are in sight in all it holds.
+ * False where a nested class between, `class B` in `class A`, surely has no `this` of A's kind (#394): its head names no
+ * supertype, no class in it on the way to [at] does, no companion or other object of a class around [at] does, no object around
+ * [at] does, no lambda in it holds [at], `with(a) { }`, and nothing in it is declared on a receiver, `fun A.g()`, `val A.p` or
+ * `fun A.() { }`. Null where the text cannot say.
+ */
+internal fun memberInSight(
+    facts: FileFacts,
+    owner: IntRange,
+    at: Int,
+): Boolean? {
+    val bodies = facts.classBodies
+    val between = bodies.filter { it.open > owner.first && at in it }
+    if (between.none { it.nested }) return true
+    if (bodies.firstOrNull { it.open == owner.first }?.let { it.isObject && !it.anonymous } == true) return true
+    val nested = between.last { it.nested }
+    if (between.any { it.open >= nested.open && it.supertypes } || UNTOLD_FUNCTIONS.containsMatchIn(facts.src)) return null
+    // Each class body in it is a `this` [between] has read; any other is a lambda's or a receiver's, whose type the text does not show.
+    val classes = between.map { it.open + 1 }.toSet()
+    if (facts.receivers.any { it.start > nested.open + 1 && it.start <= at && at < it.end && it.start !in classes }) return null
+    // The file's code alone, each comment and literal blank.
+    val written = CharArray(facts.src.length) { if (facts.code[it]) facts.src[it] else ' ' }.concatToString()
+    // An object's members are in sight in all it holds, and a companion's in the class it is declared in, with or without a body.
+    for (o in bodies) if (o.isObject && !o.anonymous && o.supertypes && at in o) return null
+    for (m in OBJECT_WITH_SUPERTYPE.findAll(written)) if (bodies.lastOrNull { m.range.first in it }?.let { at in it } == true) return null
+    val inside = written.substring(nested.open + 1, minOf(nested.end, written.length))
+    val receiver =
+        ON_RECEIVER.containsMatchIn(inside) || FUN_WORD.findAll(inside).any { PLAIN_FUN.matchAt(inside, it.range.first) == null }
+    return if (receiver) null else false
+}
+
+/** An object whose head names a supertype: `companion object : A()`, `object Factory : A()`, the `:` on a line of its own too. */
+private val OBJECT_WITH_SUPERTYPE = regex("""\bobject\b(?:\s+[\p{L}_][\p{L}\p{Nd}_]*)?\s*:""")
+
+/**
+ * A property on a receiver, `val A.p`, `val (A).p`, `val @Ty A.p` or `val <T> T.p`, or a destructuring declaration or an annotated
+ * name, which are read as one.
+ */
+private val ON_RECEIVER = regex("""\b(?:val|var)\s+(?:[<(@]|[\p{L}_`][^\s:=(),;{}]*\s*[.<])""")
+private val FUN_WORD = regex("""\bfun\b""")
+
+/** A function declared by a name alone, with no receiver: `fun g(`, `fun <T> g(`. */
+private val PLAIN_FUN = regex("""fun\s+(?:<[^<>]*>\s*)?[\p{L}_][\p{L}\p{Nd}_]*\s*\(""")
+
+/**
+ * What leaves the text unable to say which function a call means: `@Deprecated(level = HIDDEN)`, which hides a function that is
+ * in sight, a context parameter, which gives a `this` the text does not show, and the DSL's own package.
+ */
+private val UNTOLD_FUNCTIONS =
+    regex("""\bHIDDEN\b|\bcontext\s*\(|(?:^|\n)[ \t]*package[ \t]+no\.sobernetics\.streamlord\.html(?![\p{L}\p{Nd}_])""")
 
 /** The value [src] writes in [at], each comment in it left out, or null where that is nothing. */
 internal fun valueText(

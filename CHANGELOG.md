@@ -146,6 +146,11 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Fixed
 
+- A member of an outer class is no longer read as in sight from a nested class that is not `inner`, or from a companion
+  object, where nothing in the nested class can give it: no supertype of it or of a class or object around the call, no
+  lambda, and nothing declared on a receiver. What a `val` set to such a call gives is read from the top-level function
+  Kotlin calls. `cases/call-resolution.json` is back, 381 calls compiled and run: of the 139 readings the release had wrong in its
+  361 calls of before, 86 are now right, and none is read worse (#394).
 - VS Code finds the signals of a file no folder of the workspace holds wherever the file lies. One under a hidden
   folder or a `build` folder, such as a checkout in `~/.worktrees/`, was left out of the index, so go to definition,
   find references and rename of its signals found nothing, though its checks ran.
