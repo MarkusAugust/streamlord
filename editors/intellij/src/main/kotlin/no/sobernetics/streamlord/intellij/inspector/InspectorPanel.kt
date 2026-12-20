@@ -44,7 +44,7 @@ import no.sobernetics.streamlord.analysis.DatastarFrame
 import no.sobernetics.streamlord.analysis.Requests
 import no.sobernetics.streamlord.analysis.RequestsFile
 import no.sobernetics.streamlord.analysis.SavedRequest
-import no.sobernetics.streamlord.core.json.JsonObject
+import no.sobernetics.streamlord.analysis.SignalHistory
 import no.sobernetics.streamlord.core.json.toPrettyJson
 import no.sobernetics.streamlord.intellij.Streamlord
 import java.awt.BorderLayout
@@ -96,8 +96,12 @@ class InspectorPanel(
 
     /** Counts the requests stopped, so one stopped or followed by another no longer speaks for the status. */
     private var stopped = 0
-    private var signals: JsonObject = JsonObject.EMPTY
-    private var count = 0
+
+    /** The signal store after each event of the list, and which of them the store shows; VS Code keeps it by the same code. */
+    private val history = SignalHistory()
+
+    /** The card of the event whose store is shown, or null when the store is live. */
+    private var marked: JComponent? = null
 
     /** An entry of the request list: a saved request, a recent one, or the blank one at the top. */
     private class Choice(
@@ -164,6 +168,12 @@ class InspectorPanel(
         }
     private val deleteButton = JButton("Delete")
     private val stopButton = JButton("Stop").apply { isEnabled = false }
+
+    /** The replay of the store, as VS Code has it: buttons, so Tab reaches each and Space presses it, and where it is beside them. */
+    private val backButton = replayButton("Back", "The store after the event before") { history.back() }
+    private val forwardButton = replayButton("Forward", "The store after the event after") { history.forward() }
+    private val liveButton = replayButton("Live", "The store as it is now") { history.toLive() }
+    private val replayAt = Plain("Live", Font.PLAIN)
 
     /** The request as loaded from the list, to detect edits. */
     private var loaded: SavedRequest? = null
@@ -403,8 +413,8 @@ class InspectorPanel(
                 JButton("Clear").apply { addActionListener { clearFrames("Cleared.") } },
                 JButton("Reset signals").apply {
                     addActionListener {
-                        signals = JsonObject.EMPTY
-                        storeView.text = "{}"
+                        history.reset()
+                        showStore()
                     }
                 },
                 JButton("Copy as curl").apply {
@@ -640,9 +650,26 @@ class InspectorPanel(
         override fun getScrollableTracksViewportHeight(): Boolean = false
     }
 
+    private fun replayButton(
+        text: String,
+        tip: String,
+        step: () -> Unit,
+    ) = JButton(text).apply {
+        toolTipText = tip
+        isEnabled = false
+        addActionListener {
+            step()
+            showStore()
+        }
+    }
+
     private fun aside(): JComponent =
         panel {
             row { label("Signal store").bold() }
+            // The buttons go on to a second line in a narrow store, and the place stays beside them where there is room.
+            row {
+                cell(Line(listOf(backButton, forwardButton, liveButton), replayAt)).align(AlignX.FILL).resizableColumn()
+            }
             row { cell(Lines(storeView, STORE_LINES)).align(com.intellij.ui.dsl.builder.Align.FILL).resizableColumn() }.resizableRow()
             // Not indented, so its box lines up with the store's.
             collapsibleGroup("Variables", indent = false) {
@@ -971,14 +998,34 @@ class InspectorPanel(
         ToolWindowManager.getInstance(project).invokeLater(block)
     }
 
-    /** The store as the client would hold it after this frame, see [Requests.patchedStore]; a patch that is no JSON is shown raw in the frame itself. */
+    /**
+     * Keep this frame as the next event, with the store as the client would hold it after it, see
+     * [Requests.patchedStore]; a patch that is no JSON is shown raw in the frame itself. The store
+     * shown stays where the replay is.
+     */
     private fun applyFrame(frame: DatastarFrame) {
-        if (frame.event != "datastar-patch-signals") return
-        val text = frame.args["signals"] ?: return
-        val patched = Requests.patchedStore(signals, text, frame.args["onlyIfMissing"]) ?: return
-        signals = patched.store
-        storeView.text = cut(signals.toPrettyJson())
-        patched.message?.let(::error)
+        val message = history.add(frame)
+        showStore()
+        message?.let(::error)
+    }
+
+    /** The store the replay shows, the buttons that can step from it, where it is, and the card of its event marked. */
+    private fun showStore() {
+        storeView.text = cut(history.store.toPrettyJson())
+        backButton.isEnabled = history.canBack
+        forwardButton.isEnabled = history.canForward
+        liveButton.isEnabled = !history.isLive
+        replayAt.text = history.label
+        marked?.border = cardBorder()
+        // A card the list no longer holds is not marked: its event is still kept, and its store shown.
+        marked =
+            history.at?.let { n ->
+                frames.components.filterIsInstance<JComponent>().firstOrNull { it.getClientProperty(EVENT) == n }
+            }
+        marked?.let {
+            it.border = cardBorder(marked = true)
+            it.scrollRectToVisible(Rectangle(0, 0, it.width, it.height))
+        }
     }
 
     // ---- rendering -----------------------------------------------------------------------------
@@ -1002,7 +1049,9 @@ class InspectorPanel(
 
     private fun clearFrames(message: String) {
         frames.removeAll()
-        count = 0
+        // The events are numbered from 1 again, and the store is the one now.
+        history.clear()
+        showStore()
         val note =
             plainLabel(message).apply {
                 foreground = JBColor.GRAY
@@ -1033,18 +1082,19 @@ class InspectorPanel(
         frames.repaint()
     }
 
+    /** The card of the event [applyFrame] kept last, numbered as the replay steps by it. */
     private fun addFrame(frame: DatastarFrame) {
-        count++
+        val n = history.newest
         val kindColor =
             when {
                 frame.event.endsWith("elements") -> JBColor(0x1A6EB5, 0x4FA3E0)
                 frame.event.endsWith("signals") -> JBColor(0x7B3FA0, 0xB98BE0)
                 else -> JBColor.foreground()
             }
-        val header = mutableListOf("#$count", frame.event)
+        val header = mutableListOf("#$n", frame.event)
         frame.id?.let { header += "id $it" }
         frame.retry?.let { header += "retry ${it}ms" }
-        prepend(card(header, kindColor, time(frame.receivedAt), frame.args))
+        prepend(card(header, kindColor, time(frame.receivedAt), frame.args).apply { putClientProperty(EVENT, n) })
     }
 
     // A label draws one line, so a message of several lines is a label for each, the time on the first.
@@ -1146,7 +1196,7 @@ class InspectorPanel(
         prose: Set<String> = emptySet(),
     ): JComponent {
         val card = JPanel(BorderLayout())
-        card.border = JBUI.Borders.compound(JBUI.Borders.emptyBottom(6), JBUI.Borders.customLine(JBColor.border(), 1))
+        card.border = cardBorder()
         // The time keeps to the right end, and goes on to a line of its own where the names leave it no room.
         val head =
             Line(
@@ -1189,7 +1239,25 @@ class InspectorPanel(
     }
 
     companion object {
-        private const val MAX_FRAMES = 500
+        private const val MAX_FRAMES = SignalHistory.LIMIT
+
+        /** The number of the event a card shows, which the replay marks it by. */
+        private const val EVENT = "streamlord.event"
+
+        /** A card's frame; the card of the event whose store is shown, [marked], has it in the focus colour and twice as wide. */
+        private fun cardBorder(marked: Boolean = false) =
+            JBUI.Borders.compound(
+                JBUI.Borders.emptyBottom(6),
+                if (marked) {
+                    JBUI.Borders.customLine(
+                        JBUI.CurrentTheme.Focus.focusColor(),
+                        2,
+                    )
+                } else {
+                    JBUI.Borders.customLine(JBColor.border(), 1)
+                },
+            )
+
         private const val MAX_SHOWN = 10_000
         private const val CUT = "\n\n(cut at 10,000 characters)"
         private const val MODIFIED = "● modified"
