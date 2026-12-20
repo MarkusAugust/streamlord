@@ -12940,6 +12940,10 @@ unsafe-interpolation 89-122 warning: Put the value in an attribute of its own, s
 == corpus/kotlin-helper-values.json: js with a literal is the author's own
 == corpus/kotlin-helper-values.json: a spread argument is not the author's own
 unsafe-interpolation 97-115 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${statements(*xs)} could run: only a number or a boolean is safe there.
+== corpus/kotlin-keyed-calls.json: the key of a keyed call is its key, never its expression, where the expression is a value
+== corpus/kotlin-keyed-calls.json: the expression after a key is judged where a case or a key follows or comes before it, a + chain too
+unsafe-interpolation 131-133 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-class as code or as a signal's path, so text in the value `id` could run: only a number or a boolean is safe there.
+unsafe-interpolation 182-184 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-attr as code or as a signal's path, so text in the value `id` could run: only a number or a boolean is safe there.
 == corpus/kotlin-modifiers.json: modifiers the DSL refuses as it renders
 modifier-args 143-157 error: Streamlord throws at render: leading needs duration, which is not set.
 modifier-args 199-214 error: Streamlord throws at render: threshold must be between 0 and 100.

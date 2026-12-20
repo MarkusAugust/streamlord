@@ -146,6 +146,12 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Fixed
 
+- A keyed DSL call's key is read as its key, in both editors and the check. Where the expression
+  after it was no literal, the key was taken for the expression: `dataAttr("xlink:href", HREF)` was
+  `expression-syntax` on `xlink:href`, and completion in the key of `dataClass("hid", open)` offered
+  an expression's names. Where a case followed the expression, `dataClass("hidden", "go('" + id +
+  "')", Case.CAMEL)`, the expression was not read at all, and the value joined into it is now
+  `unsafe-interpolation`.
 - The walk with `parents` reports the copies a `<selectedcontent>` holds of what the selected `<option>` holds, as
   Chromium builds them: a `data-*` attribute in an option's content stands in the page twice, and `data-ignore` and
   the other checks that read the browser's tree now see both (#563).
