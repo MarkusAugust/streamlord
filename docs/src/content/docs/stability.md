@@ -69,10 +69,10 @@ These names keep their meaning through 1.x:
 
 | Where | What |
 |---|---|
-| Gradle | the plugin id `no.sobernetics.streamlord`, the task `streamlordCheck` that `check` runs, and `prefix`, `maxHeapSize` and `program` in `streamlord { }` |
-| Maven | the plugin `streamlord-check` with the goal `check`, `<prefix>` and `<maxHeapSize>` in its `<configuration>`, and `-Dstreamlord.prefix`, `-Dstreamlord.maxHeapSize` and `-Dstreamlord.skip` |
-| The report | `build/reports/streamlord/main.txt` with Gradle, `target/streamlord/main.txt` with Maven |
-| Each finding | one line, `path:line:column: severity: message [code]` |
+| Gradle | the plugin id `no.sobernetics.streamlord`, the task `streamlordCheck` that `check` runs and its `--fix`, the task `streamlordExplain --code`, and `prefix`, `maxHeapSize` and `program` in `streamlord { }` |
+| Maven | the plugin `streamlord-check` with the goals `check` and `explain`, `<prefix>` and `<maxHeapSize>` in its `<configuration>`, and `-Dstreamlord.prefix`, `-Dstreamlord.maxHeapSize`, `-Dstreamlord.skip`, `-Dstreamlord.fix` and `-Dstreamlord.code` |
+| The report | `build/reports/streamlord/main.txt` and `main.jsonl` with Gradle, `target/streamlord/main.txt` and `main.jsonl` with Maven |
+| Each finding | one line, `path:line:column: severity: message [code]`, and in `main.jsonl` one JSON object to a line with the fields [Coding agents](/coding-agents/#findings-as-json) lists; a field may be added |
 
 Every code on [Editor messages](/messages/), such as `unsafe-interpolation`, keeps its name and
 what it reports. Each code stays under the same IntelliJ inspection, and `@Suppress` takes that

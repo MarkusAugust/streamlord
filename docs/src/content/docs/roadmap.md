@@ -13,38 +13,12 @@ of the work, and nothing has a date.
 
 | Order | Planned | What you do today |
 |---|---|---|
-| 1 | [Findings as JSON and the rules, for coding agents](#findings-as-json-and-the-rules-for-coding-agents) | point the agent at `llms.txt`, and run the check |
-| 2 | [Values from outside, in the DSL](#values-from-outside-in-the-dsl) | keep request data out of expression attributes |
-| 3 | [New names for the kotlinx.html modules](#new-names-for-the-kotlinxhtml-modules) | nothing |
-| 4 | [The front page](#the-front-page) | read [Values from outside](/values/) and [Editors and CI](/editors/#check-the-same-in-ci) |
-| 5 | [Values from outside, in templates](#values-from-outside-in-templates) | keep the tag out of expression attributes |
-| 6 | [Replay in the Stream Inspector](#replay-in-the-stream-inspector) | watch the stream arrive live |
-| 7 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the two habits in that section |
-| 8 | [Starter templates](#starter-templates) | copy the `demo` module |
-
-## Findings as JSON and the rules, for coding agents
-
-A coding agent makes the same mistakes as a person, faster. Telling it the rules is advice it may
-not follow; a check in CI runs whatever it chooses. Planned, three things:
-
-- **Findings as JSON.** The check in [Gradle and Maven](/editors/#check-the-same-in-ci) writes each finding
-  as a line of text. It will also write JSON: code, severity, file, line, column, message, link, and fixes as
-  edits.
-- **Feedback as the agent writes.** The documentation will show a hook, as Claude Code calls it,
-  that runs the check after each edit and once more before the agent says it is done. It is
-  feedback, not a stop, since the agent can edit its own settings. Other harnesses can run the
-  same check.
-- **The rules in one file.** A short file beside [`llms.txt`](/llms.txt) with the rules alone:
-  the `$` trap, how a value is marked, where a value must never stand, what throws, and the check
-  that fails a build, with the list of codes made from the analysis.
-
-After those, `explain <code>` will print a rule with a wrong and a right form, and `--fix` will
-apply a fix only where there is one right answer. A fix that is a choice of yours, such as moving
-a value into a `data-*` attribute, is printed and never applied.
-
-**Until then:** point the agent at [`llms.txt`](/llms.txt), put the
-[check](/editors/#check-the-same-in-ci) in the build, tell the agent to run it before it finishes,
-and have CI run it whatever the agent does.
+| 1 | [Values from outside, in the DSL](#values-from-outside-in-the-dsl) | keep request data out of expression attributes |
+| 2 | [New names for the kotlinx.html modules](#new-names-for-the-kotlinxhtml-modules) | nothing |
+| 3 | [Values from outside, in templates](#values-from-outside-in-templates) | keep the tag out of expression attributes |
+| 4 | [Replay in the Stream Inspector](#replay-in-the-stream-inspector) | watch the stream arrive live |
+| 5 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the two habits in that section |
+| 6 | [Starter templates](#starter-templates) | copy the `demo` module |
 
 ## Values from outside, in the DSL
 
@@ -82,12 +56,6 @@ In the release that renames them, the old names are published too, and point to 
 After that release only the new names are published. Packages and imports do not change.
 
 **Until then:** nothing. In that release, change the two names in your build.
-
-## The front page
-
-Planned: the front page's CI panel shows the one-line check, compiled when the page is built.
-
-**Until then:** [Values from outside](/values/) and [Editors and CI](/editors/#check-the-same-in-ci).
 
 ## Values from outside, in templates
 
