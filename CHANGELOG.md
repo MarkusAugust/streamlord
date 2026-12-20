@@ -150,14 +150,15 @@ All notable changes to Streamlord are recorded here. The format follows
   `setExpr`, `toggle`, `increment`, `decrement` or `not`, that Kotlin surely resolves to the file's own function of that
   name names no signal: a function of the top level with no import of that name, a member of the class the call is in or
   a local one in sight, each where its parameters take the call's arguments. `fun set(n: String, v: Any) = n` with
-  `set("mine", 1)` defined and read `mine`. Where the text cannot tell, a helper imported by name, a function declared on a
-  receiver, one declared after the call in a block, or arguments it does not take, the call is the DSL's, as Kotlin calls
-  it there; `cases/helper-calls.json` holds 64 such calls to what compiled Kotlin calls (#333).
+  `set("mine", 1)` defined and read `mine`. The call stays the DSL's where Kotlin calls the DSL's helper, as with a helper
+  imported by name, a local function declared after the call or arguments the file's function does not take, and where
+  the text cannot tell, as with a function declared on a receiver or a generic one. `cases/helper-calls.json` holds 64
+  such calls to what compiled Kotlin calls (#333).
 - A member of an outer class is no longer read as in sight from a nested class that is not `inner`, or from a companion
   object, where nothing in the nested class can give it: no supertype of it or of a class or object around the call, no
   lambda, and nothing declared on a receiver. What a `val` set to such a call gives is read from the top-level function
-  Kotlin calls. `cases/call-resolution.json` is back, 381 calls compiled and run: of the 139 readings the release had wrong in its
-  361 calls of before, 86 are now right, and none is read worse (#394).
+  Kotlin calls. `cases/call-resolution.json` is back, 381 calls compiled and run: of the 139 readings the release had
+  wrong in its 361 calls of before, 86 are now right, and none is read worse (#394).
 - `executeScript` reads a literal trimmed before it is formatted, `"""…""".trimIndent().format(q)` and `trimMargin`, and,
   where a host with types finds the `val`, a format held in one, `val f = "go('%s')"; executeScript(f.format(q))`. A `val`
   of the body of a `@Serializable` class is text from outside whatever it is set to, as kotlinx.serialization sets it from
