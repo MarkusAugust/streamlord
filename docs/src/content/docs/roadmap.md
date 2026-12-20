@@ -18,9 +18,8 @@ of the work, and nothing has a date.
 | 3 | [New names for the kotlinx.html modules](#new-names-for-the-kotlinxhtml-modules) | nothing |
 | 4 | [The front page](#the-front-page) | read [Values from outside](/values/) and [Editors and CI](/editors/#check-the-same-in-ci) |
 | 5 | [Values from outside, in templates](#values-from-outside-in-templates) | keep the tag out of expression attributes |
-| 6 | [Replay in the Stream Inspector](#replay-in-the-stream-inspector) | watch the stream arrive live |
-| 7 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the two habits in that section |
-| 8 | [Starter templates](#starter-templates) | copy the `demo` module |
+| 6 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the two habits in that section |
+| 7 | [Starter templates](#starter-templates) | copy the `demo` module |
 
 ## Findings as JSON and the rules, for coding agents
 
@@ -97,14 +96,6 @@ safe form, `data-value="{{ name }}"`. It comes after the DSL's because it is har
 
 **Until then:** put the value in an attribute of its own and read it with `el.dataset`, as
 [Write markup](/markup/#a-template) shows. Never put the tag inside a JavaScript string.
-
-## Replay in the Stream Inspector
-
-The inspector shows the signals as they are now, not as they were at an earlier event. Planned: a
-control to step back through the events and see the signals at each one. It needs no new capture,
-only the control, in both editors.
-
-**Until then:** stop the stream at the event you want, and send the request again.
 
 ## The reading of markup, before 1.0
 

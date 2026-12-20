@@ -85,6 +85,12 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Added
 
+- Replay in the Stream Inspector, in both editors: **Back** and **Forward** by the signal store
+  show the store as it was after each event in the list, and **Live** the store now. The event
+  shown is framed in the list, and the line beside the buttons says where you are,
+  `At event #3, 2 newer`; an event that arrives meanwhile is added and counted, and the store
+  shown stays. Both editors keep the store after each event with one implementation in the
+  analysis, `SignalHistory`, folded as the client folds a patch.
 - The checks markup gets of an element as a whole reach the kotlinx.html DSL: `indicator-without-action`,
   `indicator-shared`, `indicator-invalid-form`, `show-with-hidden` and `wrong-element`, for the calls
   that stand in one element's block, `div { dataIndicator("busy"); button { ... } }`. An element in a
