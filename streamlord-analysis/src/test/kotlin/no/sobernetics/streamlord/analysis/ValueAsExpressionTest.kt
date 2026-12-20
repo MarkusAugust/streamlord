@@ -1,25 +1,16 @@
 package no.sobernetics.streamlord.analysis
 
-import kotlin.io.path.createTempDirectory
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
  * `value-as-expression`, an expression handed whole to a DSL call that is no literal, beyond what the corpus in
- * `corpus/kotlin-value-as-expression.json` holds for both editors: what a host that types the file silences, that the
- * check fails on it, and that the fix leaves nothing to warn of.
+ * `corpus/kotlin-value-as-expression.json` holds for both editors: what a host that types the file silences, and that the
+ * fix leaves nothing to warn of. That the check fails on it is ValueAsExpressionJvmTest's.
  */
 class ValueAsExpressionTest {
     private val analyzer = Analyzer()
-    private val root = createTempDirectory("value-as-expression").toFile()
-
-    @AfterTest
-    fun cleanUp() {
-        root.deleteRecursively()
-    }
 
     private val head = "import no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\n"
 
@@ -65,18 +56,5 @@ class ValueAsExpressionTest {
         }
         assertEquals(emptyList(), analyzer.analyzeKotlin(fixed).map { it.code })
         assertTrue("attributes[\"data-user-name\"] = userName" in fixed && "attributes[\"data-text-value\"] = text" in fixed, fixed)
-    }
-
-    @Test
-    fun `the check fails on it, and an annotation of the inspection that shows it silences it`() {
-        val page = root.resolve("src/Page.kt").apply { parentFile.mkdirs() }
-        page.writeText(head + "fun FlowContent.f(userName: String) = span { dataText(userName) }\n")
-        val failing = analyzer.analyzeProject(root).failures().map { it.issue.code }
-        assertEquals(listOf(IssueCode.VALUE_AS_EXPRESSION), failing)
-        assertFailsWith<AssertionError> { analyzer.checkProject(root) }
-        page.writeText(
-            head + "@Suppress(\"KotlinInterpolationInspection\")\nfun FlowContent.f(userName: String) = span { dataText(userName) }\n",
-        )
-        analyzer.checkProject(root)
     }
 }
