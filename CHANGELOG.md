@@ -146,6 +146,13 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Fixed
 
+- Read by its text, in VS Code and in the check as a test, a call of one of the DSL's short helpers, `signal`, `set`,
+  `setExpr`, `toggle`, `increment`, `decrement` or `not`, that Kotlin surely resolves to the file's own function of that
+  name names no signal: a function of the top level with no import of that name, a member of the class the call is in or
+  a local one in sight, each where its parameters take the call's arguments. `fun set(n: String, v: Any) = n` with
+  `set("mine", 1)` defined and read `mine`. Where the text cannot tell, a helper imported by name, a function declared on a
+  receiver, one declared after the call in a block, or arguments it does not take, the call is the DSL's, as Kotlin calls
+  it there; `cases/helper-calls.json` holds 64 such calls to what compiled Kotlin calls (#333).
 - A member of an outer class is no longer read as in sight from a nested class that is not `inner`, or from a companion
   object, where nothing in the nested class can give it: no supertype of it or of a class or object around the call, no
   lambda, and nothing declared on a receiver. What a `val` set to such a call gives is read from the top-level function

@@ -484,7 +484,7 @@ public fun collectSignals(source: Source): Set<String> {
     val foreign = foreignHelpers(source)
     val src = source.text
     val language = source.language
-    val out = LinkedHashSet(collect(src, language, reads = true, { name, _ -> name in foreign }, source.prefix, source.engine))
+    val out = LinkedHashSet(collect(src, language, reads = true, foreign, source.prefix, source.engine))
     if (language == SourceLanguage.KOTLIN) {
         for (properties in serializableProperties(src).values) for (property in properties) out += property.name
     }
@@ -641,11 +641,10 @@ private val KEY_OPENERS = listOf("\${", "{{", "{%", "<%", "[[", "th:", PLACEHOLD
 @InternalStreamlordApi
 public fun collectSignalDefinitions(source: Source): Set<String> {
     if (source.language == SourceLanguage.SETTINGS) return if (settingsRenameSignals(source.text)) setOf(RENAMED_CLASSES) else emptySet()
-    val foreign = foreignHelpers(source)
     return collectSignalDefinitions(
         source.text,
         source.language,
-        { name, _ -> name in foreign },
+        foreignHelpers(source),
         prefix = source.prefix,
         engine = source.engine,
     )
@@ -710,12 +709,11 @@ internal fun collectSignalDefinitions(
 @InternalStreamlordApi
 public fun signalDeclarations(source: Source): List<SignalDeclaration> {
     if (source.language == SourceLanguage.SETTINGS) return emptyList()
-    val foreign = foreignHelpers(source)
     return definedAt(
         source.text,
         source.language,
         Spread(),
-        { name, _ -> name in foreign },
+        foreignHelpers(source),
         prefix = source.prefix,
         engine = source.engine,
     ).sortedWith(

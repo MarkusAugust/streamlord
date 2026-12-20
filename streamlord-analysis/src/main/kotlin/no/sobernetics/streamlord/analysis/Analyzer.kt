@@ -317,8 +317,13 @@ public class Analyzer {
     /** Whether the call named [name] at [nameStart] is not Streamlord's, as [opts] says: then its strings are free strings. */
     private fun foreignCalls(opts: Reading): (name: String, nameStart: Int) -> Boolean {
         val modules = opts.modules
-        // Every call the analysis looks for is core's or the DSL's, so without core none is Streamlord's.
-        return { name, at -> !modules.core || modules.foreign(name, at) || (modules.htmlDsl == false && name in dslNames) }
+        val src = opts.source.text
+        // Every call the analysis looks for is core's or the DSL's, so without core none is Streamlord's. A short helper the host
+        // did not resolve is the file's own function where the text shows Kotlin surely calls that one.
+        return { name, at ->
+            !modules.core || modules.foreign(name, at) || (modules.htmlDsl == false && name in dslNames) ||
+                (!modules.streamlord(name, at) && ownHelper(src, name, at))
+        }
     }
 
     /** `payloadExpr = ` and the other options that take an expression, set: what [expressionOptions] looks for. */

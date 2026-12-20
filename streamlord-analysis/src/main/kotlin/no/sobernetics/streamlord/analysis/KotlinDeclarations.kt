@@ -205,6 +205,22 @@ internal class FunctionDeclaration(
     val receiver: Boolean,
     val type: String?,
     val values: List<Span>,
+    /** Each parameter as its head writes it; null where one is not read so. */
+    val parameters: List<ParameterShape>? = null,
+    /** Of a local function, where a call can mean it: from its parameters to the end of the block it is declared in. */
+    val seen: IntRange? = null,
+)
+
+/**
+ * A parameter of a function the file declares: its name, its type as written where that is a name alone, `String?` or
+ * `kotlin.Int` and not `List<String>` or `() -> Unit`, whether it has a default value, and whether it is a `vararg`, whose
+ * type is then that of each element.
+ */
+internal class ParameterShape(
+    val name: String,
+    val type: String?,
+    val default: Boolean,
+    val vararg: Boolean,
 )
 
 /**
@@ -946,6 +962,10 @@ private class ScopeFrame(
     /** For a function's parameters: whether it is declared on a receiver, `fun Other.g()`, which `this` is in it. */
     var receiver = false
 
+    /** For a function's parameters: each as its head writes it, null where one is not read so; and the block a local one is in. */
+    var shapes: List<ParameterShape>? = null
+    var block: ScopeFrame? = null
+
     /** Of the class last declared in this frame, until its body opens: just past its `class` or `object`, and what [ClassBraces] says of it. */
     var classWordEnd = -1
     var innerClass = false
@@ -1502,6 +1522,7 @@ private fun functionAt(
     val type = body?.takeIf { it.start - close < 1_000 }?.let { returnType(src, types, close + 1, it.start - 1) }
     val results = if (body != null && src[body.start - 1] == '{') g.returns else listOfNotNull(body)
     val values = if (type == null) emptyList() else results
+    val seen = g.block?.let { g.open until (if (it.closeAt < 0) src.length else it.closeAt) }
     return name to
         FunctionDeclaration(
             owner,
@@ -1511,6 +1532,8 @@ private fun functionAt(
             g.receiver,
             type?.ifEmpty { null },
             values,
+            g.shapes?.takeIf { g.own },
+            seen,
         )
 }
 
@@ -1716,6 +1739,9 @@ private fun declarations(
     ): List<Declaration> {
         val out = ArrayList<Declaration>()
         val cuts = listOf(f.open) + f.commas + close
+        // A function's parameters as its head writes them, for which calls they take.
+        val shapes = if (f.kind == "params") ArrayList<ParameterShape>() else null
+        var shaped = true
         for (k in 0 until cuts.size - 1) {
             val written = withoutAnnotations(cuts[k] + 1, cuts[k + 1])
             val m = PARAMETER.find(written)
@@ -1723,11 +1749,19 @@ private fun declarations(
                 val colon = (0 until written.length).firstOrNull { written[it] == ':' && code[cuts[k] + 1 + it] } ?: written.length
                 // A part with no type at all, `fun require(xs.isNotEmpty())`, is no parameter: the brackets are a call's.
                 if (colon == written.length && written.isNotBlank()) f.own = false
+                if (written.isNotBlank()) shaped = false
                 continue
             }
             val modifiers = m.groupValues[1].split(' ', '\t', '\n', '\r').fold(0) { all, word -> all or (MODIFIER_WORDS[word] ?: 0) }
             val vararg = VARARG.containsMatchIn(m.groupValues[1])
             if (vararg && f.vararg < 0) f.vararg = k
+            if (shapes != null) {
+                // Up to a default value the type stands alone, or it is more than a name: `List<String>`, `String.() -> Unit`.
+                val rest = written.substring(m.range.last + 1)
+                val default = rest.indexOf('=')
+                val alone = rest.substring(0, if (default < 0) rest.length else default).isBlank()
+                shapes += ParameterShape(m.groupValues[2], m.groups[3]?.value?.takeIf { alone }, default >= 0, vararg)
+            }
             val type = if (vararg) null else m.groups[3]?.value
             val arguments =
                 if (vararg ||
@@ -1755,6 +1789,7 @@ private fun declarations(
                     ),
                 )
         }
+        if (shapes != null) f.shapes = shapes.takeIf { shaped }
         return out
     }
 
@@ -2055,6 +2090,7 @@ private fun declarations(
                 g.receiver = head != null && '.' in src.substring(named, i)
                 g.owner = f.takeIf { it.kind == "class" }
                 g.local = f.kind != "class" && f.kind != "top"
+                g.block = f.takeIf { g.local }
                 g.funModifiers = f.funModifiers
                 g.name = f.word
                 f.fn = false
@@ -2337,6 +2373,48 @@ internal fun callsFileFunction(
 }
 
 /**
+ * Whether the call of [name] without a receiver, whose name starts at [at], surely means a function of the file, as Kotlin
+ * chooses before it comes to one a star import brings, such as the DSL's helpers: true where one is in sight there and surely
+ * takes the call's arguments, false where none of the file's functions of that name can be the one it means, and null where
+ * the text cannot say. In sight are a local function from its brackets to the end of its block, a member of the class whose
+ * body holds the call, and one of the top level where no import names [name], since an import by name comes before the file's
+ * own package. One declared on a receiver, a member of a class around that one, and a parameter whose type the text does not
+ * show takes the argument are not told.
+ */
+internal fun ownFunctionTakes(
+    src: String,
+    name: String,
+    at: Int,
+): Boolean? {
+    val facts = fileFacts(src)
+    val all = facts.functions[name] ?: return false
+    // A function hidden by `@Deprecated(level = HIDDEN)` or one that asks for a context is in sight and takes nothing; the DSL's own
+    // package has the helpers as its own functions.
+    if (UNTOLD_FUNCTIONS.containsMatchIn(src)) return null
+    if (src.getOrNull(codeBefore(src, facts.code, at)).let { it == '.' || it == ':' }) return null
+    var open = at + name.length
+    while (open < src.length && src[open].isWhitespace()) open++
+    if (src.getOrNull(open) != '(') return null
+    val call = parseArgs(src, open, facts.code) { facts.types } ?: return null
+    val imported = name in facts.imports
+    var verdict: Boolean? = false
+    for (f in all) {
+        val inSight =
+            when {
+                f.receiver -> null
+                f.local -> f.seen?.let { at in it }
+                f.owner != null -> if (at in f.owner) memberInSight(facts, f.owner, at) else null
+                else -> true.takeUnless { imported }
+            }
+        if (inSight == false) continue
+        val takes = f.parameters?.let { takesArguments(facts, it, call) }
+        if (inSight == true && takes == true) return true
+        if (takes != false) verdict = null
+    }
+    return verdict
+}
+
+/**
  * Whether the members of the class whose body is [owner] are in sight at [at], which that body holds: true where no class
  * between is nested in another and not `inner`, or the body is a named object's, whose members are in sight in all it holds.
  * False where a nested class between, `class B` in `class A`, surely has no `this` of A's kind (#394): its head names no
@@ -2384,10 +2462,128 @@ private val PLAIN_FUN = regex("""fun\s+(?:<[^<>]*>\s*)?[\p{L}_][\p{L}\p{Nd}_]*\s
 
 /**
  * What leaves the text unable to say which function a call means: `@Deprecated(level = HIDDEN)`, which hides a function that is
- * in sight, a context parameter, which gives a `this` the text does not show, and the DSL's own package.
+ * in sight, a context parameter, which gives a `this` the text does not show, and the DSL's own package, whose helpers are the
+ * file's own functions.
  */
 private val UNTOLD_FUNCTIONS =
     regex("""\bHIDDEN\b|\bcontext\s*\(|(?:^|\n)[ \t]*package[ \t]+no\.sobernetics\.streamlord\.html(?![\p{L}\p{Nd}_])""")
+
+/**
+ * Whether a function with [parameters] surely takes the arguments of [call], as Kotlin matches them: each named one to the
+ * parameter of its name and the others in order, the rest from a `vararg` on to it, every parameter without a default given
+ * one, and each argument a value of its parameter's type. Null where the text cannot say: a spread, a lambda after the brackets,
+ * or an argument or a type [argumentFits] cannot tell.
+ */
+private fun takesArguments(
+    facts: FileFacts,
+    parameters: List<ParameterShape>,
+    call: ParsedArgs,
+): Boolean? {
+    if (call.trailingLambda) return null
+    val given = BooleanArray(parameters.size)
+    var sure = true
+    var next = 0
+    var named = false
+    for (a in call.args) {
+        if (a.text.startsWith("*")) return null
+        val k =
+            if (a.named != null) {
+                named = true
+                parameters.indexOfFirst { it.name == a.named }.takeIf { it >= 0 } ?: return false
+            } else {
+                if (named) return null
+                if (next >= parameters.size) return false
+                next.also { if (!parameters[it].vararg) next++ }
+            }
+        val p = parameters[k]
+        if ((a.named != null && p.vararg) || (given[k] && !p.vararg)) return null
+        given[k] = true
+        when (argumentFits(facts, a, p.type)) {
+            false -> {
+                return false
+            }
+
+            null -> {
+                sure = false
+            }
+
+            true -> {}
+        }
+    }
+    if (parameters.indices.any { !given[it] && !parameters[it].default && !parameters[it].vararg }) return false
+    return if (sure) true else null
+}
+
+/** The types of Kotlin a literal is a value of, by the literal's own type: an integer is an Int, or a Long where one is wanted. */
+private val LITERAL_TYPES =
+    mapOf(
+        "String" to setOf("String", "CharSequence", "Any"),
+        "Int" to setOf("Int", "Long", "Number", "Any"),
+        "Long" to setOf("Long", "Number", "Any"),
+        "Double" to setOf("Double", "Number", "Any"),
+        "Float" to setOf("Float", "Number", "Any"),
+        "Boolean" to setOf("Boolean", "Any"),
+        "Char" to setOf("Char", "Any"),
+    )
+
+/** The types whose values the literals of [LITERAL_TYPES] are or surely are not; an integer may be a Short or a Byte. */
+private val TOLD_TYPES = LITERAL_TYPES.values.flatten().toSet() + setOf("Short", "Byte")
+
+/**
+ * Whether the argument [a] is surely a value of [type], a parameter's type as written: a literal of a type the file does not
+ * declare or import a namesake of, or `null` of a type that may be null, or anything of `Any?`. False where it surely is not,
+ * and null where the text cannot say.
+ */
+private fun argumentFits(
+    facts: FileFacts,
+    a: Arg,
+    type: String?,
+): Boolean? {
+    val written = type?.filterNot { it.isWhitespace() }
+    val nullable = written?.endsWith("?") == true
+    val base = written?.removeSuffix("?")?.removePrefix("kotlin.")
+    val told =
+        base != null && base in TOLD_TYPES && base !in facts.classes && base !in facts.imports &&
+            !regex("""\btypealias\s+$base\b""").containsMatchIn(facts.src)
+    val text = a.text.trim()
+    val literal =
+        when {
+            a.string != null -> "String"
+
+            text == "true" || text == "false" -> "Boolean"
+
+            text == "null" -> return if (nullable) {
+                true
+            } else if (told) {
+                false
+            } else {
+                null
+            }
+
+            CHAR_LITERAL.matchEntire(text) != null -> "Char"
+
+            KOTLIN_NUMBER.matchEntire(text) != null -> numberType(text)
+
+            else -> null
+        }
+    if (literal == null) return if (told && base == "Any" && nullable) true else null
+    if (!told) return null
+    if (literal == "Int" && (base == "Short" || base == "Byte")) return null
+    return base in LITERAL_TYPES.getValue(literal)
+}
+
+/** The type of the number literal [text]: an Int, a Long, a Double or a Float, or null for an unsigned one. */
+private fun numberType(text: String): String? {
+    val digits = text.removePrefix("-")
+    return when {
+        digits.any { it == 'u' || it == 'U' } -> null
+        digits.endsWith("L") || digits.endsWith("l") -> "Long"
+        digits.startsWith("0x") || digits.startsWith("0X") || digits.startsWith("0b") || digits.startsWith("0B") -> "Int"
+        digits.endsWith("f") || digits.endsWith("F") -> "Float"
+        digits.any { it == '.' || it == 'e' || it == 'E' } || digits.endsWith("d") || digits.endsWith("D") -> "Double"
+        else -> "Int"
+    }
+}
 
 /** The value [src] writes in [at], each comment in it left out, or null where that is nothing. */
 internal fun valueText(

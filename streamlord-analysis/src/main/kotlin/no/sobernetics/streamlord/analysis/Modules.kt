@@ -142,11 +142,25 @@ internal fun Analyzer.settle(source: Source): FileModules = settle(source, ::lex
 private val NONE_RESOLVED: (name: String, nameStart: Int) -> Boolean = { _, _ -> false }
 
 /**
- * The calls of a Kotlin file that are somebody else's and define no signal there: where the file
- * cannot call the DSL, its short helpers, `set`, `toggle` and `signal`, whose names other APIs use too.
+ * Whether a call of a Kotlin file, by its name and where the name starts, is somebody else's and defines no signal there: one of
+ * the DSL's short helpers, `set`, `toggle` and `signal`, whose names other APIs use too, where the file cannot call the DSL, or
+ * where the call surely means the file's own function of that name ([ownFunctionTakes]).
  */
-internal fun foreignHelpers(source: Source): Set<String> =
-    if (source.language != SourceLanguage.KOTLIN || settle(source).dsl) emptySet() else Catalog.default.signalNameHelpers.keys
+internal fun foreignHelpers(source: Source): (name: String, nameStart: Int) -> Boolean {
+    if (source.language != SourceLanguage.KOTLIN) return NOT_FOREIGN
+    if (!settle(source).dsl) return { name, _ -> name in SHORT_HELPERS }
+    val src = source.text
+    return { name, at -> ownHelper(src, name, at) }
+}
+
+/** Whether the call of one of the DSL's short helpers in [src] whose name starts at [at] surely means the file's own function. */
+internal fun ownHelper(
+    src: String,
+    name: String,
+    at: Int,
+): Boolean = name in SHORT_HELPERS && ownFunctionTakes(src, name, at) == true
+
+private val SHORT_HELPERS = Catalog.default.signalNameHelpers.keys
 
 /** Whether [src] imports the DSL, or is in its package, in its code: a line in a comment or a raw string imports nothing. */
 private fun importsDsl(
