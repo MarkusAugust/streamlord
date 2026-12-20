@@ -956,16 +956,17 @@ private fun declared(
     // In markup, a keyed attribute may carry modifiers after the key: data-signals:foo-bar__ifmissing, and
     // `__case` names the signal: data-signals:my-value__case.snake is `$my_value`.
     if (language != SourceLanguage.KOTLIN) declaredInMarkup(src, attributes, spread, out)
-    // The client applies no attribute of an element data-ignore covers, so it declares nothing there.
+    // The client applies no attribute of an element data-ignore covers, so it declares nothing there, nor in a tag
+    // the browser drops, a `<td>` outside a table.
     if (language == SourceLanguage.KOTLIN) {
         val lex = given ?: lexKotlin(src)
         val ignored = dslIgnored(src, lex, foreign, prefix)
         // Markup written in a comment, `// <div data-signals:count="1">`, is no page's.
         val comments = codeMask(src, lex).second
         out.removeAll { d -> comments.getOrElse(d.start) { false } || ignored(d.start) }
-    } else if (src.contains(prefix + "ignore", ignoreCase = true)) {
+    } else if (out.isNotEmpty()) {
         val skipped = ignoredTags(src, prefix, engine)
-        out.removeAll { d -> skipped.any { d.start in it } }
+        if (skipped.isNotEmpty()) out.removeAll { d -> skipped.any { d.start in it } }
     }
     return out
 }
@@ -1011,7 +1012,7 @@ private fun ignoredTags(
 ): List<IntRange> {
     val walk = walked(html, true, engine)
     val tags = walk.tokens.tags
-    val applied = appliedTags(tags, prefix, walk.elements).associateBy { it.start }
+    val applied = appliedTags(tags, prefix, walk.elements, walk.dropped).associateBy { it.start }
     return tags.filter { !it.closing && applied[it.start]?.attributes?.size != it.attributes.size }.map { it.start until it.end }
 }
 

@@ -1022,7 +1022,7 @@ public class Analyzer {
         val walk = walked(src, templates, opts.source.engine)
         val tags = walk.tokens.tags
         val parents = walk.parents
-        val applied = appliedTags(tags, opts.prefix, walk.elements)
+        val applied = appliedTags(tags, opts.prefix, walk.elements, walk.dropped)
         for (tag in applied) {
             issues +=
                 markup.validateAttributes(

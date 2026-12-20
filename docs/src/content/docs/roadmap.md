@@ -13,10 +13,10 @@ of the work, and nothing has a date.
 
 | Order | Planned | What you do today |
 |---|---|---|
-| 2 | [New names for the kotlinx.html modules](#new-names-for-the-kotlinxhtml-modules) | nothing |
-| 3 | [Values from outside, in templates](#values-from-outside-in-templates) | keep the tag out of expression attributes |
-| 5 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the two habits in that section |
-| 6 | [Starter templates](#starter-templates) | copy the `demo` module |
+| 1 | [New names for the kotlinx.html modules](#new-names-for-the-kotlinxhtml-modules) | nothing |
+| 2 | [Values from outside, in templates](#values-from-outside-in-templates) | keep the tag out of expression attributes |
+| 3 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | close each `<template>` in the file that opens it |
+| 4 | [Starter templates](#starter-templates) | copy the `demo` module |
 
 ## New names for the kotlinx.html modules
 
@@ -44,19 +44,22 @@ template tag inside an expression attribute, and silence for the safe form,
 
 ## The reading of markup, before 1.0
 
-The editors read the markup of templates and HTML files as the browser does, but not in every case:
+The editors read the markup of templates and HTML files as the browser builds it, held to Chromium,
+WebKit and parse5. One place is known where they do not:
 
-- Inside a `<select>`, the browser drops tags such as `<title>` or `<style>` that the reading
-  takes as the start of text. Only markup you write can do this, never a value.
-- A table part the browser drops, such as a `<td>`, `<tr>` or `<caption>` outside a table, still
-  declares its signals.
+- A file without `</html>`, `</head>` or `</body>` is a patch, which Datastar parses inside a
+  `<template>` of its own. A `</template>` in it that closes no `<template>` the file opened ends
+  Datastar's instead, and the browser patches in nothing that follows it. The editors read on as
+  if the patch went on.
 
-Planned: the rest of the pass that measures the reading against a real HTML parser, so 1.0 has no
-known place where it is wrong, apart from markup in raw text, such as `<textarea>` or `<script>`,
-which is read as markup on purpose.
+Planned: the editors read what follows such a `</template>` as the browser does.
 
-**Until then:** leave `<title>` and `<style>` out of a `<select>`, and keep rows, cells, captions
-and column groups inside a table.
+**Until then:** close each `<template>` in the file that opens it.
+
+Two readings are not on this list, because they are chosen. Markup in raw text, such as
+`<textarea>` or `<script>`, is read as markup. Where the browsers disagree, the editors follow the
+HTML standard: Chromium closes less than the standard and WebKit do at a `</form>` inside a
+`<template>`.
 
 ## Starter templates
 

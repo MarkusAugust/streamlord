@@ -258,6 +258,24 @@ All notable changes to Streamlord are recorded here. The format follows
 - The check in a build reads a Kotlin file that starts with a byte order mark as Kotlin does, so what it
   knows of each value stands where the value does; the mark was counted as text, which put every answer
   one character off.
+- A tag the browser drops declares no signal, and the checks leave it alone, since the browser applies none of
+  its attributes: a `<td>`, `<tr>`, `<caption>` or other table part outside a table, a second `<form>` on a page,
+  a second `<head>`, a `<frame>` outside a frameset, what a `<frameset>` takes out with the body, and `<html>` or
+  `<body>` in a patch. A page's second `<html>` or `<body>` still declares, as its attributes go to the page's
+  own, and a patch that opens with a row or a cell keeps it, as Datastar's template does. `MarkupVisitor` gains
+  `dropped`.
+- A tag the markup ends inside is read as the browser reads it: on a page it is dropped, and in a patch it runs
+  on into the `</template>` Datastar closes the patch with, so a `<td` at the end is a `td<` the browser keeps,
+  and an end tag cut after its name, `</a `, ends its element. A quote that never closes still leaves what
+  follows it declaring, as a template's value may open one, `{{ "<a title='" }}`.
+- Two corners where parse5 8.1.1 reads an older standard are read as the standard reads them today, and as
+  Chromium 161 and WebKit 26.4 build them: a `</tbody>`, `</thead>` or `</tfoot>` in a row is ignored where none
+  of them is open, and a `<form>` in a table in a template's content, and so in any patch, is kept. In the
+  tests' 2,021 generated pieces of markup, the signals declared differ from parse5's outside raw text in one,
+  where they differed in 25. Against Chromium and WebKit, over 11,953 generated pieces, some with a `<select>`, what
+  is left is a `</template>` that ends Datastar's own, as the
+  [roadmap](https://streamlord.sobernetics.no/roadmap/#the-reading-of-markup-before-10) says, and in Chromium
+  alone three where it reads a `</form>` in a template otherwise than the standard and WebKit do.
 - Completion after a dollar offers only names a dollar reaches. A name a refused call wrote, such as
   `$$user` from `dataBind($$"$user")` or `$@name`, and one with a letter beyond ASCII, `$år`, which
   Datastar's client does not read as a signal, are no longer offered.

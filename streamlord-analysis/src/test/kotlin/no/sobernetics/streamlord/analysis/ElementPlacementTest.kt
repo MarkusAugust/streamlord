@@ -38,8 +38,49 @@ class ElementPlacementTest {
     }
 
     @Test
+    fun `a form in a table in a template is kept, so it declares`() {
+        // A patch is read in a template, where the form pointer counts for nothing.
+        assertEquals(listOf("a"), declared("""<colgroup><form $a></form>"""))
+        assertEquals(listOf("a"), declared("""<table><form $a></form></table>"""))
+    }
+
+    @Test
     fun `a row outside a table is dropped, and so is its data-ignore`() {
         assertEquals(listOf("a"), declared("""<p>x</p><tr data-ignore><div $a></div></tr>"""))
+    }
+
+    @Test
+    fun `a table part the browser drops declares nothing`() {
+        assertEquals(emptyList(), declared("""<p>x</p><tr $a><td data-signals:b="1"><th data-signals:c="1">"""))
+        assertEquals(emptyList(), declared("""<div><caption $a></caption><colgroup data-signals:b="1"><col data-signals:c="1"></div>"""))
+        assertEquals(emptyList(), declared("""<div><tbody $a></tbody><thead data-signals:b="1"><tfoot data-signals:c="1"></div>"""))
+        assertEquals(emptyList(), declared("""<!DOCTYPE html><body><div><td $a></td></div></body>"""))
+        // A patch that opens with a table part keeps it, as a template does.
+        assertEquals(listOf("a", "b"), declared("""<tr $a><td data-signals:b="1"></td></tr>"""))
+        assertEquals(listOf("a"), declared("""<td $a>x</td>"""))
+        // In a table each stands where it belongs.
+        assertEquals(listOf("a", "b", "c"), declared("""<table><caption $a></caption><tr data-signals:b="1"><td data-signals:c="1">"""))
+    }
+
+    @Test
+    fun `any other tag the browser drops declares nothing, and one whose attributes go to the page's own element does`() {
+        // A second form on a page, a frame outside a frameset, a second head.
+        assertEquals(listOf("a"), declared("""<!DOCTYPE html><form $a><form data-signals:b="1"></form></body>"""))
+        assertEquals(emptyList(), declared("""<div><frame $a></div>"""))
+        assertEquals(emptyList(), declared("""<!DOCTYPE html><head></head><head $a></body>"""))
+        // The elements a frameset takes out with the body.
+        assertEquals(emptyList(), declared("""<p $a><frameset></frameset></html>"""))
+        // In a patch the page's own elements are Datastar's, and a template on the stack drops their tags.
+        assertEquals(emptyList(), declared("""<div><html $a><body data-signals:b="1"></div>"""))
+        // On a page, a second <html> or <body> gives its attributes to the page's own.
+        assertEquals(listOf("a", "b"), declared("""<!DOCTYPE html><body><html $a><body data-signals:b="1"></body>"""))
+    }
+
+    @Test
+    fun `a select holds a title or a style as the body does`() {
+        // Since customizable select the browser keeps them, as the reading does, and what follows their end tag is markup.
+        assertEquals(listOf("a", "b"), declared("""<select><title>t</title><option $a>x</option></select><div data-signals:b="1">"""))
+        assertEquals(listOf("a"), declared("""<select><style>p{}</style><option $a>x</option></select>"""))
     }
 
     @Test
