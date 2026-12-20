@@ -92,7 +92,9 @@ All notable changes to Streamlord are recorded here. The format follows
   their argument as a string, `post(url)`. IntelliJ and the check, which know the types, are silent
   too where the compiler shows the value is yours, such as a `val` of words in another file. Where
   the attribute shows or sets the value as text, a fix moves it into a `data-*` attribute read with
-  `el.dataset`; it is your choice, so it is never preferred.
+  `el.dataset`; it is your choice, so it is never preferred. `dataAttr` into a link, a script or a
+  style, `href`, `src`, `srcdoc`, `style`, `action`, `formaction` or `on*`, gets no fix, since a
+  value from outside is as unsafe read from `el.dataset` there.
 - The checks markup gets of an element as a whole reach the kotlinx.html DSL: `indicator-without-action`,
   `indicator-shared`, `indicator-invalid-form`, `show-with-hidden` and `wrong-element`, for the calls
   that stand in one element's block, `div { dataIndicator("busy"); button { ... } }`. An element in a

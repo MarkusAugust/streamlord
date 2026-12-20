@@ -25,6 +25,33 @@ private val TEXT_ATTRIBUTES = setOf("text")
 /** Those the fix serves only in the form with a key, `dataAttr("title", value)`: without one the expression is an object. */
 private val KEYED_TEXT_ATTRIBUTES = setOf("attr", "style", "computed")
 
+/** The attribute whose key is the HTML attribute it sets, `dataAttr("title", value)`. */
+private const val ATTR = "attr"
+
+/** The attributes of `data-attr` that take a link, a script or a style, where a value read with `el.dataset` is as unsafe. */
+private val LINK_OR_CODE = setOf("href", "src", "srcdoc", "style", "action", "formaction", "xlink:href")
+
+/** The parameters a keyed helper takes its key by, when it is given by name. */
+private val KEY_PARAMETERS = setOf("name", "property", "attribute")
+
+/**
+ * Whether `dataAttr` at [site], whose expression is [expression], sets an attribute the fix may fill from `el.dataset`: one named
+ * with a literal, and no link, script or style, `href` or `onclick`, where text from outside is as unsafe read from there.
+ */
+private fun setsText(
+    site: CallSite,
+    expression: Arg,
+): Boolean {
+    val key = site.args.firstOrNull { it !== expression && (it.named == null || it.named in KEY_PARAMETERS) } ?: return false
+    val name =
+        key.string
+            ?.takeIf { it.interpolations.isEmpty() }
+            ?.text
+            ?.trim()
+            ?.lowercase() ?: return false
+    return name !in LINK_OR_CODE && !name.startsWith("on")
+}
+
 /** How deep [ownExpression] reads helpers given to helpers: `statements(statements(...))`. */
 private const val HELPER_DEPTH = 4
 
@@ -99,11 +126,13 @@ internal fun Analyzer.valueAsExpressionIssues(
         val read = "el.dataset.${ClientCasing.camel(name)}"
         // The value is moved only where the attribute shows it or sets it as text, and the call stands as a statement of its own.
         // A helper's call is code, `signal(q)`, which an attribute would turn into text.
+        val keyed = attribute?.name in KEYED_TEXT_ATTRIBUTES && site.positional.firstOrNull() !== whole
         val fits =
             n == 0 &&
                 attribute != null &&
                 helperCall(src, text, arg.start, opts.modules, null) == null &&
-                (attribute.name in TEXT_ATTRIBUTES || (attribute.name in KEYED_TEXT_ATTRIBUTES && site.positional.firstOrNull() !== whole))
+                (attribute.name in TEXT_ATTRIBUTES || keyed) &&
+                (attribute.name != ATTR || setsText(site, whole))
         val fix = if (fits) statementStart(src, lex, site)?.let { moveFix(src, arg, it, name, read) } else null
         out +=
             Issue(
