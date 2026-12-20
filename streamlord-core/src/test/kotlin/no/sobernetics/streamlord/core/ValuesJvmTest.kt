@@ -53,12 +53,22 @@ class ValuesJvmTest {
     fun `no value carries a copy or a componentN`() {
         val values =
             listOf(
-                PatchElements::class, PatchSignals::class, ExecuteScript::class, ElementsResponse::class, SignalsResponse::class,
-                ScriptResponse::class, SseFrame::class, SseMessage::class, JsonString::class, JsonNumber::class, JsonBoolean::class,
+                PatchElements::class,
+                PatchSignals::class,
+                ExecuteScript::class,
+                ElementsResponse::class,
+                SignalsResponse::class,
+                ScriptResponse::class,
+                SseFrame::class,
+                SseMessage::class,
+                JsonString::class,
+                JsonNumber::class,
+                JsonBoolean::class,
             )
         val generated =
             values.flatMap { type ->
-                type.java.methods.filter { it.name == "copy" || it.name.startsWith("component") }.map { "${type.simpleName}.${it.name}" }
+                val made = type.java.methods.filter { it.name == "copy" || it.name.startsWith("component") }
+                made.map { "${type.simpleName}.${it.name}" }
             }
         assertEquals(emptyList(), generated)
     }
