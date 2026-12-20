@@ -29,6 +29,8 @@ tasks.processResources {
     val own = version.toString()
     inputs.property("version", own)
     filesMatching("META-INF/maven/plugin.xml") { filter { it.replace("@version@", own) } }
+    // What `explain` prints is the page of editor messages itself, so the two cannot say different things.
+    from(rootProject.layout.projectDirectory.file("docs/src/content/docs/messages.md")) { into("no/sobernetics/streamlord/check") }
 }
 
 // The program is started on the class path its POM gives it, not on the tests' own.
