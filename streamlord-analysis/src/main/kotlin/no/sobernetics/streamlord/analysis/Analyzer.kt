@@ -1191,12 +1191,15 @@ public class Analyzer {
         opts: Reading,
         helpers: Set<String>,
     ): List<Issue> {
-        if (spec.onlyIfStringArgs && site.args.any { it.named == null && it.string == null }) return emptyList()
         val attribute = catalog.attributesByKotlin[site.name]
         val named = attribute?.let { opts.prefix + it.name } ?: "the expression of ${site.name}"
+        // An expression handed over whole, `dataText(userName)`, that no literal is.
+        val handed = valueAsExpressionIssues(site, spec, src, lex, opts, named, attribute)
+        if (spec.onlyIfStringArgs && site.args.any { it.named == null && it.string == null }) return handed
         val strings = listOfNotNull(expressionString(site, spec, src, lex)) + site.moreStrings(spec)
         val oneValue = site.name.takeIf { spec.oneValue }
-        return strings.flatMap { s ->
+        return handed +
+            strings.flatMap { s ->
             // An attribute's expression passes ExpressionGuard as the page renders, which refuses an empty one.
             if (attribute != null && !s.unterminated && s.interpolations.isEmpty() && s.text.isBlank()) {
                 listOf(

@@ -71,6 +71,37 @@ button {
 
 More: [Values from outside](/values/#where-escaping-is-not-enough).
 
+### `value-as-expression`
+
+A DSL call that takes an expression was handed a value, not a literal: `dataText(userName)` writes
+whatever `userName` holds into code the browser runs. If it holds text from outside, that text runs.
+
+It stays silent where the expression is shown to be yours: a constant, a `val` set to your own
+words, or one of Streamlord's helpers given your own names, such as `signal("count")`. The helpers
+that write their argument as a JavaScript string, `post(url)`, `set("name", value)` and `js(text)`,
+are silent whatever they are given. IntelliJ and the check in the build know the types, so they are
+also silent for a value the compiler shows is yours, such as a `val` of words in another file.
+
+Severity: Warning, which `checkProject` fails on too. A function of yours that passes its
+parameter on, `fun HTMLTag.label(e: String) = dataText(e)`, is warned of where it passes it:
+`@Suppress("KotlinInterpolationInspection")` on it says the expression is yours.
+
+Quick fix, where the attribute shows or sets the value as text (`dataText`, and `dataAttr`,
+`dataStyle` and `dataComputed` with a key): move the value into a `data-*` attribute and read it
+with `el.dataset`. It is your choice, so it is not applied for you.
+
+```kotlin sample=none
+// wrong
+span { dataText(userName) }
+// right
+span {
+    attributes["data-user-name"] = userName
+    dataText("el.dataset.userName")
+}
+```
+
+More: [Values from outside](/values/#where-escaping-is-not-enough).
+
 ## Expressions
 
 ### `expression-syntax`

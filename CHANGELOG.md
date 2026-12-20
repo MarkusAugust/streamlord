@@ -85,6 +85,14 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Added
 
+- `value-as-expression`, a warning in both editors and in the check in the build, which fails on it:
+  a DSL call that takes an expression handed a value that is no literal, `dataText(userName)`,
+  writes whatever the value holds into code the browser runs. It is silent for a constant, a `val`
+  of your own words, and Streamlord's helpers given your own names, `signal("count")`, or writing
+  their argument as a string, `post(url)`. IntelliJ and the check, which know the types, are silent
+  too where the compiler shows the value is yours, such as a `val` of words in another file. Where
+  the attribute shows or sets the value as text, a fix moves it into a `data-*` attribute read with
+  `el.dataset`; it is your choice, so it is never preferred.
 - The checks markup gets of an element as a whole reach the kotlinx.html DSL: `indicator-without-action`,
   `indicator-shared`, `indicator-invalid-form`, `show-with-hidden` and `wrong-element`, for the calls
   that stand in one element's block, `div { dataIndicator("busy"); button { ... } }`. An element in a

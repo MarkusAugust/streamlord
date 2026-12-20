@@ -13226,6 +13226,43 @@ kotlin-interpolation 60-66 error: Kotlin interpolates $count here; the browser w
   fix "Make it a $$ literal, where $count is a signal" 59-67 "$$\"$count\""
   fix "Escape as ${'$'}count" 60-61 "${'$'}"
   fix "Escape as \\$count" 60-60 "\\"
+== corpus/kotlin-value-as-expression.json: a String handed whole to dataText is a warning, with a fix that moves it into a data-* attribute
+value-as-expression 120-128 warning: Datastar runs data-text as code, and nothing shows that `userName` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-user-name, and read it with el.dataset.userName.
+  fix "Move the value into data-user-name" 120-128 "\"el.dataset.userName\"" (not preferred)
+    edit 111-111 "attributes[\"data-user-name\"] = userName\n    "
+== corpus/kotlin-value-as-expression.json: on one line with other code, the fix writes the attribute before the call, after a semicolon
+value-as-expression 116-124 warning: Datastar runs data-text as code, and nothing shows that `userName` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-user-name, and read it with el.dataset.userName.
+  fix "Move the value into data-user-name" 116-124 "\"el.dataset.userName\"" (not preferred)
+    edit 107-107 "attributes[\"data-user-name\"] = userName; "
+== corpus/kotlin-value-as-expression.json: a value written into the literal is unsafe-interpolation, and the literal is no value handed over whole
+unsafe-interpolation 118-127 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-text as code or as a signal's path, so text in $userName could run: only a number or a boolean is safe there.
+== corpus/kotlin-value-as-expression.json: a const val is the author's own
+== corpus/kotlin-value-as-expression.json: a val set to the author's own words is the author's own
+== corpus/kotlin-value-as-expression.json: a name helper given the author's own name is the author's own, and given a String is a warning without a fix
+value-as-expression 169-178 warning: Datastar runs data-text as code, and nothing shows that `signal(q)` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+== corpus/kotlin-value-as-expression.json: a helper that writes its argument as a JavaScript string is the author's own whatever it is given
+== corpus/kotlin-value-as-expression.json: statements is as much the author's own as each expression it is given
+value-as-expression 175-201 warning: Datastar runs data-on as code, and nothing shows that `statements(toggle("a"), q)` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+== corpus/kotlin-value-as-expression.json: the expression of an expression helper is judged where it is written, without a fix
+value-as-expression 129-132 warning: Datastar runs the expression of postExpr as code, and nothing shows that `url` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-url, and read it with el.dataset.url.
+== corpus/kotlin-value-as-expression.json: after a key the value is the expression, and the fix is offered where the attribute sets it as text
+value-as-expression 146-154 warning: Datastar runs data-class as code, and nothing shows that `isHidden` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-is-hidden, and read it with el.dataset.isHidden.
+value-as-expression 178-183 warning: Datastar runs data-attr as code, and nothing shows that `title` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-title, and read it with el.dataset.title.
+  fix "Move the value into data-title" 178-183 "\"el.dataset.title\"" (not preferred)
+    edit 160-160 "attributes[\"data-title\"] = title\n    "
+== corpus/kotlin-value-as-expression.json: a value named as a Datastar attribute is moved into one with -value after its name
+value-as-expression 116-120 warning: Datastar runs data-text as code, and nothing shows that `text` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-text-value, and read it with el.dataset.textValue.
+  fix "Move the value into data-text-value" 116-120 "\"el.dataset.textValue\"" (not preferred)
+    edit 107-107 "attributes[\"data-text-value\"] = text\n    "
+== corpus/kotlin-value-as-expression.json: the last property of a chain names the attribute
+value-as-expression 150-166 warning: Datastar runs data-text as code, and nothing shows that `hero.displayName` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-display-name, and read it with el.dataset.displayName.
+  fix "Move the value into data-display-name" 150-166 "\"el.dataset.displayName\"" (not preferred)
+    edit 141-141 "attributes[\"data-display-name\"] = hero.displayName\n    "
+== corpus/kotlin-value-as-expression.json: a call under an if, or one with a receiver, has no fix: a statement before it would stand elsewhere
+value-as-expression 155-156 warning: Datastar runs data-text as code, and nothing shows that `q` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-q, and read it with el.dataset.q.
+value-as-expression 175-176 warning: Datastar runs data-text as code, and nothing shows that `q` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-q, and read it with el.dataset.q.
+== corpus/kotlin-value-as-expression.json: dataSignals after a name takes the expression; alone, the text cannot tell its overloads apart
+value-as-expression 124-125 warning: Datastar runs data-signals as code, and nothing shows that `q` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-q, and read it with el.dataset.q.
 == corpus/kotlin-values.json: a value joined with + into a DSL expression is judged
 unsafe-interpolation 103-105 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in the value `id` could run: only a number or a boolean is safe there.
 == corpus/kotlin-values.json: a template in a DSL literal joined with + is judged

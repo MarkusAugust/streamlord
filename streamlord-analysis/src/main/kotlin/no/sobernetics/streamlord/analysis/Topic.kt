@@ -21,6 +21,7 @@ public fun topicOf(code: IssueCode): Topic =
     when (code) {
         IssueCode.KOTLIN_INTERPOLATION,
         IssueCode.UNSAFE_INTERPOLATION,
+        IssueCode.VALUE_AS_EXPRESSION,
         -> Topic.INTERPOLATION
 
         IssueCode.EXPRESSION_SYNTAX,

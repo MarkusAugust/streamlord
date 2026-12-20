@@ -16,6 +16,13 @@ cannot tell is a hint. Nothing is reported for constants, literals, numbers, boo
 <code>val</code> set to the author's own words and numbers, <code>"row-${row.id}"</code>.
 </p>
 <p>
+A whole expression handed to the DSL that is no literal, <code>dataText(userName)</code>, writes what the value holds into
+code Datastar runs, and is a warning. Nothing is reported where the types show it is the author's own: a constant, a
+<code>val</code> of the author's words, or a helper of Streamlord's given the author's own names, <code>signal("count")</code>,
+or writing its argument as a string, <code>post(url)</code>. Where the attribute shows or sets the value as text, a quick fix
+moves it into a <code>data-*</code> attribute and reads it with <code>el.dataset</code>.
+</p>
+<p>
 Quick fixes for a signal that was meant: the DSL helper (<code>increment("count")</code>, <code>signal("count")</code>,
 <code>toggle("open")</code>) with its import, where the module has streamlord-kotlinx-html and no import from elsewhere takes the
 helper's name; a <code>$$"..."</code> literal (Kotlin 2.2+) where a single dollar is text; and the <code>${'$'}count</code>

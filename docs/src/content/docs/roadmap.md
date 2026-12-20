@@ -14,13 +14,12 @@ of the work, and nothing has a date.
 | Order | Planned | What you do today |
 |---|---|---|
 | 1 | [Findings as JSON and the rules, for coding agents](#findings-as-json-and-the-rules-for-coding-agents) | point the agent at `llms.txt`, and run the check |
-| 2 | [Values from outside, in the DSL](#values-from-outside-in-the-dsl) | keep request data out of expression attributes |
-| 3 | [New names for the kotlinx.html modules](#new-names-for-the-kotlinxhtml-modules) | nothing |
-| 4 | [The front page](#the-front-page) | read [Values from outside](/values/) and [Editors and CI](/editors/#check-the-same-in-ci) |
-| 5 | [Values from outside, in templates](#values-from-outside-in-templates) | keep the tag out of expression attributes |
-| 6 | [Replay in the Stream Inspector](#replay-in-the-stream-inspector) | watch the stream arrive live |
-| 7 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the two habits in that section |
-| 8 | [Starter templates](#starter-templates) | copy the `demo` module |
+| 2 | [New names for the kotlinx.html modules](#new-names-for-the-kotlinxhtml-modules) | nothing |
+| 3 | [The front page](#the-front-page) | read [Values from outside](/values/) and [Editors and CI](/editors/#check-the-same-in-ci) |
+| 4 | [Values from outside, in templates](#values-from-outside-in-templates) | keep the tag out of expression attributes |
+| 5 | [Replay in the Stream Inspector](#replay-in-the-stream-inspector) | watch the stream arrive live |
+| 6 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the two habits in that section |
+| 7 | [Starter templates](#starter-templates) | copy the `demo` module |
 
 ## Findings as JSON and the rules, for coding agents
 
@@ -46,29 +45,6 @@ a value into a `data-*` attribute, is printed and never applied.
 [check](/editors/#check-the-same-in-ci) in the build, tell the agent to run it before it finishes,
 and have CI run it whatever the agent does.
 
-## Values from outside, in the DSL
-
-The editors judge a value written into the literal of an expression, `dataText("'$userName'")`. They do
-not judge an argument that is no literal: `dataText(userName)` writes whatever `userName` holds into
-an expression the browser runs.
-
-Planned: a warning with its own code, in both editors and in the check, for an expression attribute
-in the DSL whose argument is not a literal, a constant or one of Streamlord's helpers. IntelliJ, which
-knows types, says nothing where the type shows the expression is yours. It comes with a fix that
-moves the value into a `data-*` attribute.
-
-**Until then:** keep request data out of expression attributes. Put it in a `data-*` attribute and
-read it with `el.dataset`:
-
-```kotlin sample=none
-span {
-    attributes["data-name"] = userName
-    dataText("el.dataset.name")
-}
-```
-
-When a value has to reach an expression, send it as a signal from the server instead.
-
 ## New names for the kotlinx.html modules
 
 Planned: the two DSL modules get names that say they are for kotlinx.html.
@@ -92,8 +68,9 @@ Planned: the front page's CI panel shows the one-line check, compiled when the p
 ## Values from outside, in templates
 
 `data-text="'{{ name }}'"` looks safe and is code injection, and the editors say nothing about it.
-Planned: the DSL's warning for a template tag inside an expression attribute, and silence for the
-safe form, `data-value="{{ name }}"`. It comes after the DSL's because it is harder.
+Planned: a warning like the DSL's [`value-as-expression`](/messages/#value-as-expression) for a
+template tag inside an expression attribute, and silence for the safe form,
+`data-value="{{ name }}"`. It came after the DSL's because it is harder.
 
 **Until then:** put the value in an attribute of its own and read it with `el.dataset`, as
 [Write markup](/markup/#a-template) shows. Never put the tag inside a JavaScript string.
@@ -154,7 +131,8 @@ that can fail. It comes once Detekt 2.0, which runs on Kotlin 2.5, is a stable r
 - **A template renderer interface.** It would move `pebble.render(...)` into configuration and
   cost a module per engine, when any engine already works because Streamlord takes a `String`.
 - **A typed expression in the DSL.** It would rewrite every `dataText("$count * 2")` and do nothing
-  for templates. The planned warning covers both styles without changing the SDK.
+  for templates. The DSL's warning, and the one planned for templates, cover both styles without
+  changing the SDK.
 
 ## Open question
 

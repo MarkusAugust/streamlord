@@ -77,6 +77,7 @@ public final class no/sobernetics/streamlord/analysis/IssueCode : java/lang/Enum
 	public static final field UNKNOWN_SIGNAL Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field UNNEEDED_UNSAFE_EVAL Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field UNSAFE_INTERPOLATION Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field VALUE_AS_EXPRESSION Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field WRONG_ELEMENT Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public final fun getId ()Ljava/lang/String;
