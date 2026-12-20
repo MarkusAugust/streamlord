@@ -48,6 +48,12 @@ so code built against the old one still runs.
 An enum may gain entries in a minor release: a new `IssueCode` with a new check, a new
 `ElementPatchMode` with a newer Datastar. Give a `when` over a Streamlord enum an `else` branch.
 
+Two interfaces are yours to implement: `DatastarStream`, for a stream of your own, such as one that
+keeps what a test sends, and `SignalsCodec`, for a JSON library Streamlord has no module for. Only
+`send`, `comment` and `codec` of `DatastarStream`, and `encode` and `decode` of `SignalsCodec`, are
+abstract. A member either of them gains in 1.x comes with a body, so a class of yours compiles and
+runs with every 1.x as it is. The other interfaces are sealed, and only Streamlord implements them.
+
 Every build of Streamlord compares the public API with a recorded copy of it, and fails where the
 two differ. A change to the API is therefore a change to that copy too, and it is reviewed with the
 code. That catches what would break code already built, such as a default parameter added to a

@@ -6,13 +6,17 @@ import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import no.sobernetics.streamlord.core.application.Streamlord
+import no.sobernetics.streamlord.core.domain.DatastarEvent
 import no.sobernetics.streamlord.core.domain.ElementPatchMode
 import no.sobernetics.streamlord.core.domain.PatchElements
 import no.sobernetics.streamlord.core.domain.PatchSignals
 import no.sobernetics.streamlord.core.domain.SignalNames
 import no.sobernetics.streamlord.core.port.driven.BufferedSseSink
+import no.sobernetics.streamlord.core.port.driven.SignalsCodec
 import no.sobernetics.streamlord.core.port.driven.SseSink
+import no.sobernetics.streamlord.core.port.driving.DatastarStream
 import no.sobernetics.streamlord.core.port.driving.patchSignals
+import kotlin.reflect.KType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -168,4 +172,43 @@ class DatastarStreamTest {
                 )
             }
         }
+
+    // As stability.md promises them: implemented with only the members that are abstract today. A member
+    // either interface gains without a body stops this file compiling.
+    @Test
+    fun `a stream and a codec of one's own get every call the interfaces carry`() =
+        runTest {
+            val stream = Kept(Answer)
+
+            stream.patchElements("""<p id="a">A</p>""")
+            stream.patchSignals(42)
+
+            assertEquals(listOf(PatchElements("""<p id="a">A</p>"""), PatchSignals("""{"answer":42}""")), stream.events)
+        }
+
+    /** A stream that keeps what it is sent, as a test of a handler does. */
+    private class Kept(
+        override val codec: SignalsCodec,
+    ) : DatastarStream {
+        val events = mutableListOf<DatastarEvent>()
+
+        override suspend fun send(event: DatastarEvent) {
+            events += event
+        }
+
+        override suspend fun comment(text: String) = Unit
+    }
+
+    /** A codec for a JSON library Streamlord has no module for; this one writes a single shape. */
+    private object Answer : SignalsCodec {
+        override fun encode(
+            value: Any?,
+            type: KType,
+        ): String = """{"answer":$value}"""
+
+        override fun <T : Any> decode(
+            json: String,
+            type: KType,
+        ): T = throw SignalsCodecException("Answer only encodes")
+    }
 }

@@ -18,6 +18,10 @@ import kotlin.reflect.typeOf
  * or `streamlord-json-jackson`), or your own implementation of this interface.
  *
  * Implementations must be thread-safe: one codec serves every request.
+ *
+ * Implement it for a JSON library Streamlord has no module for. Only [encode] and [decode] are
+ * abstract, and a member added in 1.x always comes with a body, so such a class compiles and runs
+ * with every 1.x as it is.
  */
 public interface SignalsCodec {
     /**

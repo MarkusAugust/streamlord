@@ -106,7 +106,9 @@ All notable changes to Streamlord are recorded here. The format follows
 - A table of what to import, on the install page: the examples leave their imports out.
 - A documentation page, [What 1.0 promises](https://streamlord.sobernetics.no/stability/), says what
   stays the same through every 1.x release and what is left out: API marked as internal, calls from
-  Java, and `streamlord-check` started on its own.
+  Java, and `streamlord-check` started on its own. It promises that a `DatastarStream` or a
+  `SignalsCodec` of your own keeps working: only `send`, `comment` and `codec`, and `encode` and
+  `decode`, are abstract, and a member either gains in 1.x comes with a body.
 - The kotlinx.html DSL names a signal by the Kotlin property the server reads it into:
   `dataBind(SearchSignals::query)`, `signal(SearchSignals::page)`, and a nested signal by a path of
   properties joined with `then`, `signal(QuestSignals::address then Address::city)`. Each writes what the

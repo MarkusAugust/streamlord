@@ -29,8 +29,11 @@ import kotlin.time.Duration
  * matter how many coroutines share the stream. The stream stays open for as long as the
  * enclosing response does; return from the response block, and it closes.
  *
- * Only [send] and [comment] are abstract. Everything else is sugar with the defaults the
+ * Only [codec], [send] and [comment] are abstract. Everything else is sugar with the defaults the
  * Datastar SDK specification prescribes.
+ *
+ * Implement it for a stream of your own, such as one that keeps what a test sends: a member added
+ * in 1.x always comes with a body, so such a class compiles and runs with every 1.x as it is.
  */
 public interface DatastarStream {
     /** The codec used by the typed [patchSignals] extension. */
