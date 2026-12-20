@@ -92,7 +92,9 @@ All notable changes to Streamlord are recorded here. The format follows
   their argument as a string, `post(url)`. IntelliJ and the check, which know the types, are silent
   too where the compiler shows the value is yours, such as a `val` of words in another file. Where
   the attribute shows or sets the value as text, a fix moves it into a `data-*` attribute read with
-  `el.dataset`; it is your choice, so it is never preferred.
+  `el.dataset`; it is your choice, so it is never preferred. `dataAttr` into a link, a script or a
+  style, `href`, `src`, `srcdoc`, `style`, `action`, `formaction` or `on*`, gets no fix, since a
+  value from outside is as unsafe read from `el.dataset` there.
 - `value-as-expression` in templates too: a tag that writes a value into an attribute Datastar runs,
   `data-text="'{{ name }}'"` or `data-on:click="@get('/cards/{{ id }}')"`, is the same warning,
   wherever it stands in the expression and in every engine Streamlord reads, Thymeleaf's

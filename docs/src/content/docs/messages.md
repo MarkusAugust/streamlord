@@ -104,9 +104,11 @@ in the check.
 
 Quick fix, where the attribute shows or sets the value as text (`dataText`, and `dataAttr`,
 `dataStyle` and `dataComputed` with a key): move the value into a `data-*` attribute and read it
-with `el.dataset`. In a template the fix is offered for a tag inside a JavaScript string of
-`data-text`, or of `data-attr`, `data-style` and `data-computed` with a key, but not into a link, a
-script or a style. It is your choice, so it is not applied for you.
+with `el.dataset`. It is your choice, so it is not applied for you. There is none for `dataAttr`
+into `href`, `src`, `srcdoc`, `style`, `action`, `formaction` or an `on*` attribute, where a value
+from outside is as unsafe read from `el.dataset`, as [Write markup](/markup/#a-template) says. In a
+template the fix is offered for a tag inside a JavaScript string of `data-text`, or of `data-attr`,
+`data-style` and `data-computed` with a key, with the same exceptions.
 
 ```kotlin sample=none
 // wrong
