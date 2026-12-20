@@ -71,6 +71,21 @@ class CheckTest {
     }
 
     @Test
+    fun `an expression handed whole to the DSL fails the check, unless its type shows it is the author's own`() {
+        write("src/main/kotlin/shop/Labels.kt", "package shop\nobject Labels { val greeting = \"'Hello'\" }\n")
+        write(
+            "src/main/kotlin/page/Page.kt",
+            "package page\nimport no.sobernetics.streamlord.html.dataText\nimport shop.Labels\n" +
+                "fun kotlinx.html.HTMLTag.f(userName: String) {\n    dataText(Labels.greeting)\n    dataText(userName)\n}\n",
+        )
+        val ran = check()
+        assertEquals(1, ran.exit, ran.err)
+        val found = ran.out.trim().lines()
+        assertEquals(2, found.size, ran.out)
+        assertContains(found[1], Regex("""^src/main/kotlin/page/Page\.kt:6:14: warning: .*`userName`.*\[value-as-expression]"""))
+    }
+
+    @Test
     fun `an error fails the check, and the report holds what does not fail it too`() {
         // A signal read with a hyphen, a warning that fails nothing, and an expression that stops short.
         write(
