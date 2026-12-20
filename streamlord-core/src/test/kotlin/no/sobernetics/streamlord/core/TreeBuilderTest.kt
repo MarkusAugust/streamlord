@@ -233,6 +233,25 @@ class TreeBuilderTest {
     }
 
     @Test
+    fun `a tag the markup ends inside reads on into the end of Datastar's template, and on a page is dropped`() {
+        // In a patch the tokenizer reads `</template></body>` next. Cut in its name, a <td> takes the `<` into it and is
+        // a td< to the browser, which it keeps; cut anywhere else but a quoted value, it is a <td>, which it drops.
+        assertEquals("", dropped("<p id=p>x</p><td"))
+        assertEquals("d", dropped("<p id=p>x</p><td id=d "))
+        assertEquals("d", dropped("<p id=p>x</p><td id=\"d\"/"))
+        // Cut in a quoted value, the tag never ends.
+        assertEquals("d", dropped("<div id=d title=\"x"))
+        assertEquals("d", dropped("<div id=d title='x"))
+        assertEquals("", dropped("<div id=d title=x"))
+        // On a page the end of the file comes in the tag.
+        assertEquals("d", dropped("<!DOCTYPE html><body></body><div id=d"))
+        // An end tag cut after its name is an end tag in a patch, here one that runs the adoption agency.
+        assertEquals("a#a,div#d(a#a)", elements("<a id=a><div id=d>x</a "))
+        assertEquals("a#a(div#d)", elements("<a id=a><div id=d>x</a"))
+        assertEquals("body(a#a(div#d))", elements("<!DOCTYPE html><body></body><a id=a><div id=d>x</a "))
+    }
+
+    @Test
     fun `a page's own elements hold the rest`() {
         assertEquals(mapOf("h" to "-", "b" to "h", "d" to "b"), tree("""<html id=h><body id=b><div id=d></body>"""))
         assertEquals(mapOf("h" to "-", "d" to "-"), tree("""<head id=h></head><div id=d>"""))
