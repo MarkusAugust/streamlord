@@ -8,6 +8,10 @@
     "inspection": "KotlinInterpolationInspection"
   },
   {
+    "code": "value-as-expression",
+    "inspection": "KotlinInterpolationInspection"
+  },
+  {
     "code": "expression-syntax",
     "inspection": "DatastarExpressionInspection"
   },
