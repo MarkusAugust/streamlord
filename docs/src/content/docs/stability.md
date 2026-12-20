@@ -76,7 +76,7 @@ These names keep their meaning through 1.x:
 | Where | What |
 |---|---|
 | Gradle | the plugin id `no.sobernetics.streamlord`, the task `streamlordCheck` that `check` runs, and `prefix`, `maxHeapSize` and `program` in `streamlord { }` |
-| Maven | the plugin `streamlord-check` with the goal `check`, `<prefix>` and `<maxHeapSize>` in its `<configuration>`, and `-Dstreamlord.prefix`, `-Dstreamlord.maxHeapSize` and `-Dstreamlord.skip` |
+| Maven | the plugin `streamlord-check` with the goal `check`, `<prefix>`, `<maxHeapSize>` and `<skip>` in its `<configuration>`, and `-Dstreamlord.prefix`, `-Dstreamlord.maxHeapSize` and `-Dstreamlord.skip` |
 | The report | `build/reports/streamlord/main.txt` with Gradle, `target/streamlord/main.txt` with Maven |
 | Each finding | one line, `path:line:column: severity: message [code]` |
 
