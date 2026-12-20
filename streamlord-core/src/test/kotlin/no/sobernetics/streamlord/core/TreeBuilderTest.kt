@@ -251,6 +251,22 @@ class TreeBuilderTest {
         assertEquals("body(a#a(div#d))", elements("<!DOCTYPE html><body></body><a id=a><div id=d>x</a "))
     }
 
+    // Where parse5 8.1.1 reads the standard of 18 December 2026 otherwise; Chromium 161 and WebKit 26.4 build these trees.
+    @Test
+    fun `an end tag of a table body in a row closes the row only where both the body and a row are in table scope`() {
+        // In a patch no <tbody> is open, so the </tbody> is ignored and what follows stays where the row put it.
+        assertEquals("h1#h(ul#u(div#d,p#p)),tr#r", elements("<tr id=r><h1 id=h><ul id=u></tbody><p id=p><div id=d>"))
+        assertEquals("tr#r(td#c)", elements("<tr id=r></tbody><td id=c>"))
+    }
+
+    @Test
+    fun `a form in a table in a template is inserted whatever the form pointer, as in body`() {
+        assertEquals("", dropped("<colgroup id=c><form id=f><div id=d>"))
+        assertEquals("", dropped("<!DOCTYPE html><form id=a><template><table><form id=f></table></template></form></body>"))
+        // On a page outside a template, the form pointer still drops it.
+        assertEquals("f", dropped("<!DOCTYPE html><form id=a><table><form id=f></table></form></body>"))
+    }
+
     @Test
     fun `a page's own elements hold the rest`() {
         assertEquals(mapOf("h" to "-", "b" to "h", "d" to "b"), tree("""<html id=h><body id=b><div id=d></body>"""))

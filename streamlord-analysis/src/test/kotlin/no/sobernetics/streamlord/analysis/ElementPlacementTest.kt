@@ -38,6 +38,13 @@ class ElementPlacementTest {
     }
 
     @Test
+    fun `a form in a table in a template is kept, so it declares`() {
+        // A patch is read in a template, where the form pointer counts for nothing.
+        assertEquals(listOf("a"), declared("""<colgroup><form $a></form>"""))
+        assertEquals(listOf("a"), declared("""<table><form $a></form></table>"""))
+    }
+
+    @Test
     fun `a row outside a table is dropped, and so is its data-ignore`() {
         assertEquals(listOf("a"), declared("""<p>x</p><tr data-ignore><div $a></div></tr>"""))
     }

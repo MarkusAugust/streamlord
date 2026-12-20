@@ -320,7 +320,7 @@
 {"markup":"<template/></ul><foreignObject data-ignore></li><input><textarea data-signals:s0=\"1\"></table><input><table/><div data-signals:s1=\"1\"></div>","page":[],"fragment":[],"analysis":["s1"]},
 {"markup":"x<noembed></p><noscript data-ignore data-signals:s0=\"1\"><ul><noscript data-signals:s1=\"1\"/><b data-signals:s2=\"1\"></div><mtext><button/><div data-signals:s3=\"1\"></div>","page":[],"fragment":[],"analysis":["s0","s1","s2","s3"]},
 {"markup":"<foreignObject><noembed data-ignore/><ul data-ignore><img></li><a data-signals:s0=\"1\"><div data-signals:s1=\"1\"></div>","page":[],"fragment":[],"analysis":["s0","s1"]},
-{"markup":"<template><tr data-ignore data-signals:s0=\"1\"><tr><form data-signals:s1=\"1\"></desc><style data-ignore data-signals:s2=\"1\"><foreignObject><title><div data-signals:s3=\"1\"></div>","page":[],"fragment":[],"analysis":["s3"]},
+{"markup":"<template><tr data-ignore data-signals:s0=\"1\"><tr><form data-signals:s1=\"1\"></desc><style data-ignore data-signals:s2=\"1\"><foreignObject><title><div data-signals:s3=\"1\"></div>","page":[],"fragment":[],"analysis":["s1","s3"]},
 {"markup":"x</noscript><iframe data-signals:s0=\"1\"></dd></button><svg data-ignore></script><noembed><div data-signals:s1=\"1\"></div>","page":["s0"],"fragment":["s0"],"analysis":["s0","s1"]},
 {"markup":"<style></h1>x<p data-ignore data-signals:s0=\"1\"><li data-ignore><div data-signals:s1=\"1\"></div>","page":[],"fragment":[],"analysis":["s0","s1"]},
 {"markup":"<script data-ignore data-signals:s0=\"1\"><script><svg data-ignore><div data-signals:s1=\"1\"></div>","page":[],"fragment":[],"analysis":["s1"]},
