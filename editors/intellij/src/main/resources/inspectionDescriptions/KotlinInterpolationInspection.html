@@ -23,6 +23,14 @@ or writing its argument as a string, <code>post(url)</code>. Where the attribute
 moves it into a <code>data-*</code> attribute and reads it with <code>el.dataset</code>.
 </p>
 <p>
+In an HTML file or a template, a tag that writes a value into an attribute Datastar runs, <code>data-text="'{{ name }}'"</code>,
+is the same warning, wherever it stands in the expression, and so is Thymeleaf's <code>th:data-text="${name}"</code>. The
+browser undoes the engine's escaping before Datastar reads the attribute, so no escaping filter makes it safe. Nothing is
+reported for a tag that writes nothing, such as <code>{% if %}</code> or a comment, nor for a tag in an attribute Datastar
+takes as a name or as text: <code>data-value="{{ name }}"</code>, read with <code>el.dataset.value</code>, is the safe form.
+Where the tag stands in a JavaScript string of <code>data-text</code>, a quick fix moves it into such an attribute.
+</p>
+<p>
 Quick fixes for a signal that was meant: the DSL helper (<code>increment("count")</code>, <code>signal("count")</code>,
 <code>toggle("open")</code>) with its import, where the module has streamlord-kotlinx-html and no import from elsewhere takes the
 helper's name; a <code>$$"..."</code> literal (Kotlin 2.2+) where a single dollar is text; and the <code>${'$'}count</code>

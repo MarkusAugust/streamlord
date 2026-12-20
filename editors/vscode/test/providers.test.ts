@@ -450,6 +450,6 @@ describe("playground html template", () => {
   it("matches the expectations written in the file", () => {
     const html = readFileSync(new URL("./fixtures/template.html", import.meta.url), "utf8");
     const codes = diagnose(html, false, "data-", [], null, null).map((i) => i.code);
-    assert.deepEqual(codes, ["unknown-modifier", "modifier-args", "missing-key", "unknown-attribute", "expression-syntax", "pro-attribute", "pro-attribute", "prefix-mismatch"]);
+    assert.deepEqual(codes, ["unknown-modifier", "modifier-args", "missing-key", "unknown-attribute", "expression-syntax", "value-as-expression", "pro-attribute", "pro-attribute", "prefix-mismatch"]);
   });
 });

@@ -1061,6 +1061,8 @@ public class MarkupValidator(
             }
             if (!lower.startsWith(prefix)) {
                 plainUnderAlias(attr, lower, prefix, prefixSetting)?.let { issues += it }
+                // th:data-text="${name}": Thymeleaf writes the attribute Datastar runs.
+                if (!kotlin) issues += catalog.thymeleafValueIssues(attr, prefix)
                 continue
             }
             val parsed = catalog.parseAttributeName(lower, prefix) ?: continue
@@ -1371,6 +1373,8 @@ public class MarkupValidator(
             if (value == "" && unset == null && spec.valueKind == ValueKind.EXPRESSION && spec.requires != Requires.VALUE) {
                 issues += Issue(attr.nameStart, nameEnd, "Empty Datastar expression.", Severity.WARNING, IssueCode.EMPTY_EXPRESSION)
             }
+            // A template tag that writes a value into what Datastar runs, data-text="'{{ name }}'"; in Kotlin `{{` is text.
+            if (!kotlin && !cut) issues += catalog.templateValueIssues(tag, tagSource, attr, spec, parsed.key, prefix, engine)
             // The value as the checks judge it, the file's engine's own syntax masked; null where it waits for rendering.
             val masked = value?.let { judgedValue(it, engine) }
             val expression = value?.let { judgedValue(it, engine, aroundPlaceholders = true) }

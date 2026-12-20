@@ -93,6 +93,15 @@ All notable changes to Streamlord are recorded here. The format follows
   too where the compiler shows the value is yours, such as a `val` of words in another file. Where
   the attribute shows or sets the value as text, a fix moves it into a `data-*` attribute read with
   `el.dataset`; it is your choice, so it is never preferred.
+- `value-as-expression` in templates too: a tag that writes a value into an attribute Datastar runs,
+  `data-text="'{{ name }}'"` or `data-on:click="@get('/cards/{{ id }}')"`, is the same warning,
+  wherever it stands in the expression and in every engine Streamlord reads, Thymeleaf's
+  `th:data-*` and `th:attr` among them, and the check in the build fails on it. The browser undoes
+  the engine's escaping before Datastar reads the attribute, so no escaping filter silences it. A
+  tag that writes nothing, such as `{% if %}` or a comment, is silent, and so is the safe form, a
+  tag in an attribute of its own read with `el.dataset`, `data-value="{{ name }}"`. Where the tag
+  stands in a JavaScript string of `data-text`, a fix moves it into such an attribute; it is your
+  choice, so it is never preferred.
 - The checks markup gets of an element as a whole reach the kotlinx.html DSL: `indicator-without-action`,
   `indicator-shared`, `indicator-invalid-form`, `show-with-hidden` and `wrong-element`, for the calls
   that stand in one element's block, `div { dataIndicator("busy"); button { ... } }`. An element in a
