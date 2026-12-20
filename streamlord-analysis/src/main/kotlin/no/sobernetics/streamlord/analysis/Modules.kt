@@ -146,12 +146,18 @@ private val NONE_RESOLVED: (name: String, nameStart: Int) -> Boolean = { _, _ ->
  * the DSL's short helpers, `set`, `toggle` and `signal`, whose names other APIs use too, where the file cannot call the DSL, or
  * where the call surely means the file's own function of that name ([ownFunctionTakes]).
  */
-internal fun foreignHelpers(source: Source): (name: String, nameStart: Int) -> Boolean {
-    if (source.language != SourceLanguage.KOTLIN) return NOT_FOREIGN
-    if (!settle(source).dsl) return { name, _ -> name in SHORT_HELPERS }
-    val src = source.text
-    return { name, at -> ownHelper(src, name, at) }
-}
+internal fun foreignHelpers(source: Source) =
+    when {
+        source.language != SourceLanguage.KOTLIN -> NOT_FOREIGN
+        !settle(source).dsl -> ANY_SHORT_HELPER
+        else -> ownHelpers(source.text)
+    }
+
+/** Whether a call is one of the DSL's short helpers, by its name alone. */
+private val ANY_SHORT_HELPER: (name: String, nameStart: Int) -> Boolean = { name, _ -> name in Catalog.default.signalNameHelpers }
+
+/** Whether the call of one of the DSL's short helpers in [src], by its name and where the name starts, means the file's own function. */
+private fun ownHelpers(src: String) = { name: String, at: Int -> ownHelper(src, name, at) }
 
 /** Whether the call of one of the DSL's short helpers in [src] whose name starts at [at] surely means the file's own function. */
 internal fun ownHelper(
