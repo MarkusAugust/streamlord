@@ -116,6 +116,7 @@ public class SignalHistory(
         at = null
     }
 
+    @InternalStreamlordApi
     public companion object {
         /** As many events as the event list of either editor keeps lines. */
         public const val LIMIT: Int = 500
