@@ -1023,7 +1023,7 @@ public class MarkupValidator(
             "The prefix is set to $prefix, so Datastar ignores ${attr.name}. Check $prefixSetting.",
             Severity.WARNING,
             IssueCode.PREFIX_MISMATCH,
-            fixes = listOf(Fix("Change to $aliased", attr.nameStart, attr.nameStart + CatalogNames.PREFIX.length, prefix)),
+            fixes = listOf(Fix("Change to $aliased", attr.nameStart, attr.nameStart + CatalogNames.PREFIX.length, prefix, certain = true)),
         )
     }
 
@@ -1869,7 +1869,7 @@ public class MarkupValidator(
                 val between = source.substring(space, local(indicator.nameStart)).ifEmpty { " " }
                 val text = moved + between + source.substring(local(init.nameStart), space)
                 // In a Kotlin string a quote, a backslash or a dollar may be written escaped, which this text does not know.
-                Fix("Move ${prefix}indicator before ${prefix}init", init.nameStart, end, text).takeIf {
+                Fix("Move ${prefix}indicator before ${prefix}init", init.nameStart, end, text, certain = true).takeIf {
                     movable || replaced.none { c -> c == '"' || c == '\\' || c == '$' || c == '\n' }
                 }
             }
@@ -2043,7 +2043,7 @@ public class MarkupValidator(
                 val fixes =
                     if (path == null && held.startsWith("$") && signalNameProblem(held.drop(1)) == null) {
                         val (fs, fe) = source(0, 1)
-                        listOf(Fix("Change to ${held.drop(1)}", fs, fe, ""))
+                        listOf(Fix("Change to ${held.drop(1)}", fs, fe, "", certain = true))
                     } else {
                         emptyList()
                     }

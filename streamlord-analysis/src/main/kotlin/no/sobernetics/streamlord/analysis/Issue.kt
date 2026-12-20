@@ -29,6 +29,11 @@ public class Fix private constructor(
      * most authors want, where the choice is still theirs. Read only on the first fix of an issue.
      */
     public val leads: Boolean,
+    /**
+     * Whether the fix is the one right answer, so that a build may make it unasked, as `--fix` does: false wherever the
+     * author has a choice, between fixes or in what one of them writes, and wherever it guesses what was meant.
+     */
+    public val certain: Boolean,
 ) {
     public constructor(
         title: String,
@@ -38,7 +43,8 @@ public class Fix private constructor(
         edits: List<Edit> = emptyList(),
         preferred: Boolean = true,
         leads: Boolean = false,
-    ) : this(title, start, end, lazyOf(text), edits, preferred, leads)
+        certain: Boolean = false,
+    ) : this(title, start, end, lazyOf(text), edits, preferred, leads, certain)
 
     /** What `[start, end)` becomes. */
     public val text: String get() = made.value
@@ -59,16 +65,17 @@ public class Fix private constructor(
         edits: List<Edit> = this.edits,
         preferred: Boolean = this.preferred,
         leads: Boolean = this.leads,
-    ): Fix = Fix(title, start, end, if (text != null) lazyOf(text) else made, edits, preferred, leads)
+        certain: Boolean = this.certain,
+    ): Fix = Fix(title, start, end, if (text != null) lazyOf(text) else made, edits, preferred, leads, certain)
 
     override fun equals(other: Any?): Boolean =
         other is Fix && title == other.title && start == other.start && end == other.end && text == other.text &&
-            edits == other.edits && preferred == other.preferred && leads == other.leads
+            edits == other.edits && preferred == other.preferred && leads == other.leads && certain == other.certain
 
-    override fun hashCode(): Int = listOf(title, start, end, text, edits, preferred, leads).hashCode()
+    override fun hashCode(): Int = listOf(title, start, end, text, edits, preferred, leads, certain).hashCode()
 
     override fun toString(): String =
-        "Fix(title=$title, start=$start, end=$end, text=$text, edits=$edits, preferred=$preferred, leads=$leads)"
+        "Fix(title=$title, start=$start, end=$end, text=$text, edits=$edits, preferred=$preferred, leads=$leads, certain=$certain)"
 
     internal companion object {
         /** A fix whose text is made the first time it is read. */
@@ -80,7 +87,7 @@ public class Fix private constructor(
             preferred: Boolean = true,
             leads: Boolean = false,
             text: () -> String,
-        ): Fix = Fix(title, start, end, lazy(LazyThreadSafetyMode.PUBLICATION, text), edits, preferred, leads)
+        ): Fix = Fix(title, start, end, lazy(LazyThreadSafetyMode.PUBLICATION, text), edits, preferred, leads, certain = false)
     }
 }
 
