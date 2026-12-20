@@ -108,6 +108,7 @@ public enum class IssueCode(
 ) {
     KOTLIN_INTERPOLATION("kotlin-interpolation"),
     UNSAFE_INTERPOLATION("unsafe-interpolation"),
+    VALUE_AS_EXPRESSION("value-as-expression"),
     EXPRESSION_SYNTAX("expression-syntax"),
     EMPTY_EXPRESSION("empty-expression"),
     ONE_VALUE("one-value"),

@@ -80,7 +80,7 @@ inspection's name, so a `@Suppress` you write today silences the same findings i
 
 | `@Suppress` name | Codes |
 |---|---|
-| `KotlinInterpolationInspection` | `kotlin-interpolation`, `unsafe-interpolation` |
+| `KotlinInterpolationInspection` | `kotlin-interpolation`, `unsafe-interpolation`, `value-as-expression` |
 | `DatastarExpressionInspection` | `expression-syntax`, `empty-expression`, `one-value`, `unknown-action`, `action-space`, `pro-action`, `signal-kebab`, `literal-rewritten`, `signal-not-read`, `statement-split`, `scope-name`, `unknown-option`, `option-value`, `action-arity`, `action-argument`, `fetch-event-type` |
 | `DatastarAttributeInspection` | `unknown-attribute`, `unknown-modifier`, `modifier-args`, `missing-key`, `unexpected-key`, `wrong-element`, `signal-name-expected`, `unexpected-value`, `missing-value`, `key-and-value`, `missing-key-or-value`, `pro-attribute`, `prefix-mismatch`, `indicator-without-action`, `indicator-order`, `indicator-shared`, `indicator-invalid-form`, `show-with-hidden`, `repeated-attribute`, `signal-name`, `computed-value`, `filter-pattern`, `signal-null`, `missing-nonce`, `invalid-nonce`, `unneeded-unsafe-eval` |
 | `UnknownSignalInspection` | `unknown-signal`, `signal-never-declared`, `signal-property-renamed` |

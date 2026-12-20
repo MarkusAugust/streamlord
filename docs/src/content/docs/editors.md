@@ -89,7 +89,8 @@ Both work in a project with Datastar's official SDK for Kotlin too, without the 
 ## What the plugin does
 
 - **Marks mistakes**, most with a fix a click away: the `$` trap, an expression that does not parse,
-  a misspelled attribute or modifier, a value from outside written into a Datastar expression, a signal
+  a misspelled attribute or modifier, a value from outside written into a Datastar expression or
+  handed to one whole, `dataText(userName)`, a signal
   no page defines.
   An expression joined from literals with `+` over several lines is read as the one string it makes,
   and a signal named by a property, `dataBind(SearchSignals::query)`, as one named by a string.

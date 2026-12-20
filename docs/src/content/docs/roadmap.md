@@ -13,35 +13,11 @@ of the work, and nothing has a date.
 
 | Order | Planned | What you do today |
 |---|---|---|
-| 1 | [Values from outside, in the DSL](#values-from-outside-in-the-dsl) | keep request data out of expression attributes |
 | 2 | [New names for the kotlinx.html modules](#new-names-for-the-kotlinxhtml-modules) | nothing |
 | 3 | [Values from outside, in templates](#values-from-outside-in-templates) | keep the tag out of expression attributes |
 | 4 | [Replay in the Stream Inspector](#replay-in-the-stream-inspector) | watch the stream arrive live |
 | 5 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the two habits in that section |
 | 6 | [Starter templates](#starter-templates) | copy the `demo` module |
-
-## Values from outside, in the DSL
-
-The editors judge a value written into the literal of an expression, `dataText("'$userName'")`. They do
-not judge an argument that is no literal: `dataText(userName)` writes whatever `userName` holds into
-an expression the browser runs.
-
-Planned: a warning with its own code, in both editors and in the check, for an expression attribute
-in the DSL whose argument is not a literal, a constant or one of Streamlord's helpers. IntelliJ, which
-knows types, says nothing where the type shows the expression is yours. It comes with a fix that
-moves the value into a `data-*` attribute.
-
-**Until then:** keep request data out of expression attributes. Put it in a `data-*` attribute and
-read it with `el.dataset`:
-
-```kotlin sample=none
-span {
-    attributes["data-name"] = userName
-    dataText("el.dataset.name")
-}
-```
-
-When a value has to reach an expression, send it as a signal from the server instead.
 
 ## New names for the kotlinx.html modules
 
@@ -60,8 +36,9 @@ After that release only the new names are published. Packages and imports do not
 ## Values from outside, in templates
 
 `data-text="'{{ name }}'"` looks safe and is code injection, and the editors say nothing about it.
-Planned: the DSL's warning for a template tag inside an expression attribute, and silence for the
-safe form, `data-value="{{ name }}"`. It comes after the DSL's because it is harder.
+Planned: a warning like the DSL's [`value-as-expression`](/messages/#value-as-expression) for a
+template tag inside an expression attribute, and silence for the safe form,
+`data-value="{{ name }}"`. It came after the DSL's because it is harder.
 
 **Until then:** put the value in an attribute of its own and read it with `el.dataset`, as
 [Write markup](/markup/#a-template) shows. Never put the tag inside a JavaScript string.
@@ -122,7 +99,8 @@ that can fail. It comes once Detekt 2.0, which runs on Kotlin 2.5, is a stable r
 - **A template renderer interface.** It would move `pebble.render(...)` into configuration and
   cost a module per engine, when any engine already works because Streamlord takes a `String`.
 - **A typed expression in the DSL.** It would rewrite every `dataText("$count * 2")` and do nothing
-  for templates. The planned warning covers both styles without changing the SDK.
+  for templates. The DSL's warning, and the one planned for templates, cover both styles without
+  changing the SDK.
 
 ## Open question
 

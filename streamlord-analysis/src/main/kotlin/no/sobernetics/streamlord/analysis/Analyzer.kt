@@ -474,6 +474,8 @@ public class Analyzer {
             // Somebody else's call: its strings are judged as any string handed to an unknown function.
             if (foreign(site.name, site.nameStart)) continue
             val issues = ArrayList<Issue>()
+            // An expression handed over whole, `dataText(userName)`, which no literal is.
+            catalog.expressionCallSites[site.name]?.let { issues += valueAsExpressionIssues(site, it, src, lex, opts) }
             catalog.expressionCallSites[site.name]?.let { issues += checkExpressionSite(site, it, src, lex, hyphenated, opts, siteHelpers) }
             if (site.name in catalog.scriptCallSites &&
                 sends(site)

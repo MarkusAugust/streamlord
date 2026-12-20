@@ -1,0 +1,259 @@
+package no.sobernetics.streamlord.analysis
+
+import no.sobernetics.streamlord.core.catalog.CatalogNames
+import no.sobernetics.streamlord.core.client.ClientCasing
+import no.sobernetics.streamlord.core.client.regex
+
+/*
+ * A DSL call handed a whole expression that is no literal, `dataText(userName)`: the value is written into code the browser
+ * runs, and only what shows it to be the author's own keeps it quiet. A literal is judged by its templates instead
+ * ([expressionTemplates]), so this reads only the arguments that are no literal.
+ */
+
+/** The helpers whose first argument is the name of a signal, written into the expression as it is. */
+private val NAME_HELPERS: Set<String> = Catalog.default.signalNameHelpers.keys
+
+/** The parameters a name helper takes the name by, when it is given by name. */
+private val NAME_PARAMETERS = setOf("name", "property", "path")
+
+/** The helper whose arguments are each an expression it joins with `;`, as they are. */
+private const val STATEMENTS = "statements"
+
+/** The attributes the fix reads the value from a `data-*` attribute for: those that show it or set it as text. */
+private val TEXT_ATTRIBUTES = setOf("text")
+
+/** Those the fix serves only in the form with a key, `dataAttr("title", value)`: without one the expression is an object. */
+private val KEYED_TEXT_ATTRIBUTES = setOf("attr", "style", "computed")
+
+/** How deep [ownExpression] reads helpers given to helpers: `statements(statements(...))`. */
+private const val HELPER_DEPTH = 4
+
+/** A name as a fix can make an attribute of: ASCII letters, digits and hyphens. */
+private val ATTRIBUTE_PART = regex("""[a-z][a-z0-9-]*""")
+
+/** The first line of a statement that holds another, which a statement put before the call would leave. */
+private val HOLDS_NEXT = regex("""^\s*(?:}\s*)?(?:if|else|for|while|when|do)\b""")
+
+/**
+ * The arguments of [site] that are the expression it writes, the main one and those [CallSiteSpec.more] names, where they
+ * are no literal. `dataSignals`, which a JSON value or pairs may stand for, only where its overload shows the expression:
+ * after a name written as a literal, or where the host types the one argument a String.
+ */
+private fun expressionArguments(
+    site: CallSite,
+    spec: CallSiteSpec,
+    opts: Reading,
+): List<Arg> {
+    val positional = site.positional
+    val main =
+        spec.named?.let { site.named(it) } ?: when {
+            spec.onlyIfStringArgs -> {
+                when {
+                    positional.size >= 2 && positional[0].string != null -> positional[1]
+                    positional.size == 1 && positional[0].string == null -> positional[0].takeIf { typedString(opts, it) }
+                    else -> null
+                }
+            }
+
+            // `dataClass("hidden", expression, case)` and `dataClass(expression)`: the expression after the key, or alone.
+            spec.last -> {
+                positional.getOrNull(1) ?: positional.singleOrNull()
+            }
+
+            else -> {
+                positional.getOrNull(spec.arg!!)
+            }
+        }
+    val more = spec.more.mapIndexedNotNull { i, name -> site.named(name) ?: spec.arg?.let { positional.getOrNull(it + 1 + i) } }
+    return listOfNotNull(main) + more
+}
+
+/** Whether the host types [arg] a String: what tells `dataSignals(expression)` from its other overloads. */
+private fun typedString(
+    opts: Reading,
+    arg: Arg,
+): Boolean = opts.answer(arg.start, arg.end)?.type == "kotlin.String"
+
+/**
+ * The `value-as-expression` warnings of [site], an expression call of the DSL, by [spec]: each argument that is the
+ * expression and no literal, nor a `+` chain that starts with one, which nothing shows to be the author's own
+ * ([ownExpression]). The message names what Datastar runs as the expression issues do, `data-text`.
+ */
+internal fun Analyzer.valueAsExpressionIssues(
+    site: CallSite,
+    spec: CallSiteSpec,
+    src: String,
+    lex: KotlinLex,
+    opts: Reading,
+): List<Issue> {
+    val attribute = catalog.attributesByKotlin[site.name]
+    val named = attribute?.let { opts.prefix + it.name } ?: "the expression of ${site.name}"
+    val out = ArrayList<Issue>()
+    for ((n, whole) in expressionArguments(site, spec, opts).withIndex()) {
+        val arg = uncommented(src, whole)
+        if (arg.end <= arg.start || arg.string != null || src.getOrNull(arg.start) == '{') continue
+        if (isStringStart(src, arg.start) && joinedArg(src, arg, lex) != null) continue
+        if (ownExpression(src, opts, arg)) continue
+        val text = uncommented(arg.text).trim()
+        val name = attributeName(text, opts.prefix)
+        val read = "el.dataset.${ClientCasing.camel(name)}"
+        // The value is moved only where the attribute shows it or sets it as text, and the call stands as a statement of its own.
+        // A helper's call is code, `signal(q)`, which an attribute would turn into text.
+        val fits =
+            n == 0 &&
+                attribute != null &&
+                helperCall(src, text, arg.start, opts.modules, null) == null &&
+                (attribute.name in TEXT_ATTRIBUTES || (attribute.name in KEYED_TEXT_ATTRIBUTES && site.positional.firstOrNull() !== whole))
+        val fix = if (fits) statementStart(src, lex, site)?.let { moveFix(src, arg, it, name, read) } else null
+        out +=
+            Issue(
+                arg.start,
+                arg.end,
+                "Datastar runs $named as code, and nothing shows that `${shortened(text)}` is your own: text from outside in it " +
+                    "would run. Put the value in an attribute of its own, such as data-$name, and read it with $read.",
+                Severity.WARNING,
+                IssueCode.VALUE_AS_EXPRESSION,
+                listOfNotNull(fix),
+            )
+    }
+    return out
+}
+
+/**
+ * Whether the expression [arg] is the author's own, as far as the host or the text shows: what the host answers a constant,
+ * or each value it can result in ([templateValues]) the author's own words or digits ([valueKind]) or a helper of
+ * Streamlord's that writes nothing from outside as code ([ownHelper]). A value is asked about whatever the text shows.
+ */
+private fun Analyzer.ownExpression(
+    src: String,
+    opts: Reading,
+    arg: Arg,
+): Boolean {
+    if (opts.fact(arg.start, arg.end).writesItself()) return true
+    val editor = opts.parts(arg.start, arg.end)
+    return ownText(src, opts, uncommented(arg.text).trim(), arg.start, editor, 0)
+}
+
+private fun ownText(
+    src: String,
+    opts: Reading,
+    text: String,
+    at: Int,
+    editor: Editor,
+    depth: Int,
+): Boolean =
+    templateValues(text).all { v ->
+        // A helper is read by what it does with its arguments, so the host is asked of no more of them than that needs.
+        ownHelper(src, opts, v.text.trim(), at, editor, depth)
+            ?: valueKind(src, v.text, at, opts.constants, v.nonNull, opts.modules, editor)
+                .writesItself()
+    }
+
+/**
+ * Whether [t] is a call to one of Streamlord's helpers that writes nothing from outside as code: a name helper, `signal(...)`
+ * and its like, given a name of the author's own; `statements(...)` given expressions each of the author's own; and any
+ * other, which writes what it is given as a JavaScript string, `post(url)` or `js(text)`, or is an expression call of its
+ * own, `postExpr(...)`, whose expression is judged where it is written. Null where [t] is no such call.
+ */
+private fun ownHelper(
+    src: String,
+    opts: Reading,
+    t: String,
+    at: Int,
+    editor: Editor,
+    depth: Int,
+): Boolean? {
+    val call = helperCall(src, t, at, opts.modules, editor) ?: return null
+    return when (call.name) {
+        STATEMENTS -> {
+            depth < HELPER_DEPTH &&
+                call.arguments.all { a ->
+                    val e = a.replaceFirst(ARGUMENT_NAME, "").trim()
+                    !e.startsWith("*") && ownText(src, opts, e, at, editor, depth + 1)
+                }
+        }
+
+        in NAME_HELPERS -> {
+            val name =
+                call.arguments.firstOrNull { parameterOf(it) in NAME_PARAMETERS }
+                    ?: call.arguments.firstOrNull()?.takeIf { parameterOf(it) == null }
+            name != null && ownArgument(src, name, at, opts.constants, opts.modules, editor)
+        }
+
+        else -> {
+            true
+        }
+    }
+}
+
+/** The parameter an argument is given to by name, `name` of `name = "x"`; null for one given by its place. */
+private fun parameterOf(argument: String): String? =
+    ARGUMENT_NAME
+        .find(argument)
+        ?.value
+        ?.substringBefore('=')
+        ?.trim()
+
+/**
+ * The name of the `data-*` attribute the fix writes, by the value: a name, or the last of a chain of properties, in kebab case,
+ * `user-name` of `userName` and `display-name` of `hero.displayName`; `value` for anything else. One Datastar reads as its own,
+ * `data-text`, gets `-value` after it.
+ */
+private fun Analyzer.attributeName(
+    text: String,
+    prefix: String,
+): String {
+    val last = if (PROPERTY_CHAIN.matchEntire(text) != null) KOTLIN_NAME.findAll(text.removeSuffix("!!")).last().value else null
+    val kebab = last?.replaceFirstChar(Char::lowercaseChar)?.let(ClientCasing::kebab)
+    val name = kebab?.takeIf { ATTRIBUTE_PART.matchEntire(it) != null } ?: "value"
+
+    fun taken(n: String) =
+        catalog.parseAttributeName("${CatalogNames.PREFIX}$n", CatalogNames.PREFIX)?.spec != null ||
+            catalog.parseAttributeName("${CatalogNames.PREFIX}$n", prefix)?.spec != null
+    return if (taken(name)) "$name-value" else name
+}
+
+/**
+ * Where the statement [site] is starts, the call's own name, when it stands as a statement of its own, after a brace, a `;`
+ * or a line that ends another; null where it has a receiver or stands in an expression or under an `if`.
+ */
+private fun statementStart(
+    src: String,
+    lex: KotlinLex,
+    site: CallSite,
+): Int? {
+    val at = site.nameStart
+    val before = codeBefore(src, lex.mask, at)
+    if (before < 0) return at
+    val c = src[before]
+    if (c == '{' || c == ';' || c == '}') return at
+    if (src.substring(before, at).none { it == '\n' }) return null
+    if (!(c.isLetterOrDigit() || c == '_' || c == ')' || c == ']' || c == '"' || c == '\'')) return null
+    val line = src.substring(src.lastIndexOf('\n', before) + 1, before + 1)
+    return at.takeIf { HOLDS_NEXT.find(line) == null }
+}
+
+/**
+ * The fix that writes the value into the attribute [name] before the call, on a line of its own where the call stands on
+ * one, and has the call read it with [read]. A choice of the author's, so not preferred.
+ */
+private fun moveFix(
+    src: String,
+    arg: Arg,
+    at: Int,
+    name: String,
+    read: String,
+): Fix {
+    val lineStart = src.lastIndexOf('\n', at - 1) + 1
+    val indent = src.substring(lineStart, at)
+    val separator = if (indent.isBlank()) "\n" + indent else "; "
+    val assignment = "attributes[\"data-$name\"] = ${src.substring(arg.start, arg.end)}$separator"
+    return Fix(
+        "Move the value into data-$name",
+        arg.start,
+        arg.end,
+        "\"$read\"",
+        listOf(Edit(at, at, assignment)),
+        preferred = false,
+    )
+}
