@@ -88,8 +88,8 @@ public final class no/sobernetics/streamlord/html/pro/ProActionsKt {
 	public static synthetic fun fit$default (Ljava/lang/String;Ljava/lang/Number;Ljava/lang/Number;Ljava/lang/Number;Ljava/lang/Number;ZZILjava/lang/Object;)Ljava/lang/String;
 	public static final fun fitExpr (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)Ljava/lang/String;
 	public static synthetic fun fitExpr$default (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZILjava/lang/Object;)Ljava/lang/String;
-	public static final fun intl (Lno/sobernetics/streamlord/html/pro/IntlType;Ljava/lang/String;Ljava/util/Map;[Ljava/lang/String;)Ljava/lang/String;
-	public static synthetic fun intl$default (Lno/sobernetics/streamlord/html/pro/IntlType;Ljava/lang/String;Ljava/util/Map;[Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
+	public static final fun intl (Lno/sobernetics/streamlord/html/pro/IntlType;Ljava/lang/String;[Ljava/lang/String;Ljava/util/Map;)Ljava/lang/String;
+	public static synthetic fun intl$default (Lno/sobernetics/streamlord/html/pro/IntlType;Ljava/lang/String;[Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Ljava/lang/String;
 }
 
 public final class no/sobernetics/streamlord/html/pro/ProAttributesKt {
