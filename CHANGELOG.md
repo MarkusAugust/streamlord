@@ -157,7 +157,8 @@ All notable changes to Streamlord are recorded here. The format follows
   `dropped`.
 - A tag the markup ends inside is read as the browser reads it: on a page it is dropped, and in a patch it runs
   on into the `</template>` Datastar closes the patch with, so a `<td` at the end is a `td<` the browser keeps,
-  and an end tag cut after its name, `</a `, ends its element.
+  and an end tag cut after its name, `</a `, ends its element. A quote that never closes still leaves what
+  follows it declaring, as a template's value may open one, `{{ "<a title='" }}`.
 - Two corners where parse5 8.1.1 reads an older standard are read as the standard reads them today, and as
   Chromium 161 and WebKit 26.4 build them: a `</tbody>`, `</thead>` or `</tfoot>` in a row is ignored where none
   of them is open, and a `<form>` in a table in a template's content, and so in any patch, is kept. In the
