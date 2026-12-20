@@ -140,15 +140,14 @@ All notable changes to Streamlord are recorded here. The format follows
 
   Each Jackson codec still builds a mapper of its own with every module on the class path. Hand it
   your application's mapper, as the Spring pages do, and nothing changes.
-- Pro's `intl` takes its locales after the value and its options by name, so the call written most
-  often compiles: `intl(IntlType.NUMBER, signal("n"), "nb")`, which did not, as the locales came
+- Pro's `intl` takes its locales after the value and its options by name, so a locale is passed as
+  it is: `intl(IntlType.NUMBER, signal("n"), "nb")`, which did not compile, as the locales came
   after the options. It writes the same `@intl(...)` as before.
 
   | Was | Is |
   | --- | --- |
   | `intl(type, value, mapOf(...), "nb")` | `intl(type, value, "nb", options = mapOf(...))` |
   | `intl(type, value, mapOf(...))` | `intl(type, value, options = mapOf(...))` |
-  | `intl(type, value, locales = arrayOf("nb"))` | `intl(type, value, "nb")` |
 
 ### Added
 
