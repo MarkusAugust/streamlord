@@ -1,5 +1,7 @@
 package no.sobernetics.streamlord.check
 
+import no.sobernetics.streamlord.core.json.JsonObject
+import no.sobernetics.streamlord.core.json.JsonParser
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -156,7 +158,7 @@ class CheckTest {
             "package page%s\nimport shop.rows\n" +
                 "fun kotlinx.html.HTMLTag.f() { attributes[\"data-on:click\"] = \"go(${'$'}{rows().first().count})\" }\n"
         write("src/main/kotlin/page/Crlf.kt", page.format("1").replace("\n", "\r\n"))
-        write("src/main/kotlin/page/Bom.kt", "" + page.format("2"))
+        write("src/main/kotlin/page/Bom.kt", "\uFEFF" + page.format("2"))
         val ran = check("--report", "report.txt")
         assertEquals("", project.resolve("report.txt").readText(), ran.err)
     }
@@ -498,6 +500,107 @@ class CheckTest {
             assertEquals(2, ran.exit, arguments.joinToString(" ").take(200) + "\n" + ran.out + ran.err)
             assertEquals("", ran.out)
             assertTrue(ran.err.startsWith("streamlord-check"), ran.err)
+        }
+    }
+
+    /** A Kotlin page with a space after an action, whose fix is the one right answer, and the dollar trap, whose fix is a choice. */
+    private val mixed =
+        dsl +
+            "fun BUTTON.a() = dataOnClick(\"@get ('/rides')\")\n" +
+            "fun BUTTON.b(count: Int) = dataOnClick(\"${'$'}count++\")\n" +
+            "fun kotlinx.html.HTMLTag.c() { attributes[\"data-text\"] = \"\\${'$'}my-name\" }\n"
+
+    @Test
+    fun `every finding is written as JSON, one object to a line, with its fixes as edits`() {
+        write("src/main/kotlin/Page.kt", mixed)
+        val ran = check("--report", "report.txt", "--json", "build/streamlord.jsonl")
+        assertEquals(1, ran.exit, ran.out + ran.err)
+        val lines = project.resolve("build/streamlord.jsonl").readLines()
+        val found = lines.map { JsonParser.parseObject(it) }
+        assertEquals(listOf("action-space", "kotlin-interpolation", "signal-kebab"), found.map { it.string("code") })
+        assertEquals(project.resolve("report.txt").readLines().size, lines.size)
+        val space = found[0]
+        assertEquals("error", space.string("severity"))
+        assertEquals(true, space.boolean("fails"))
+        assertEquals("src/main/kotlin/Page.kt", space.string("file"))
+        assertEquals("https://streamlord.sobernetics.no/messages/#action-space", space.string("link"))
+        assertEquals(false, space.boolean("fixed"))
+        val line = mixed.lines()[2]
+        val at = line.indexOf(" (") + 1
+        assertEquals(listOf(3, 3), listOf(space.int("line"), space.int("endLine")))
+        // The finding marks the action and the space, and its fix removes the space.
+        assertEquals(line.indexOf("@get") + 1, space.int("column"))
+        assertEquals(at + 1, space.int("endColumn"))
+        val fix = space.array("fixes")!!.single() as JsonObject
+        assertEquals("Remove the space", fix.string("title"))
+        assertEquals(true, fix.boolean("certain"))
+        val edit = fix.array("edits")!!.single() as JsonObject
+        assertEquals(listOf(3, at, 3, at + 1), listOf("line", "column", "endLine", "endColumn").map { edit.int(it) })
+        assertEquals("", edit.string("text"))
+        val trap = found[1]
+        assertTrue(trap.array("fixes")!!.size > 1, trap.toString())
+        assertTrue(trap.array("fixes")!!.all { (it as JsonObject).boolean("certain") == false }, trap.toString())
+        assertEquals(listOf(true, false), listOf(trap, found[2]).map { it.boolean("fails") })
+        assertEquals(
+            found.map {
+                it.string("message")
+            },
+            project.resolve("report.txt").readLines().map { it.substringAfter(": ").substringAfter(": ").substringBeforeLast(" [") },
+        )
+    }
+
+    @Test
+    fun `--fix makes the fix that is the one right answer, and prints and leaves a choice`() {
+        write("src/main/kotlin/Page.kt", mixed.replace("\n", "\r\n"))
+        val ran = check("--fix", "--json", "found.jsonl")
+        assertEquals(1, ran.exit, ran.out + ran.err)
+        val out = ran.out.trim().lines()
+        assertEquals("src/main/kotlin/Page.kt:3:${mixed.lines()[2].indexOf("@get") + 1}: fixed: Remove the space [action-space]", out[0])
+        assertEquals("1 finding", out[1])
+        assertContains(out[2], "[kotlin-interpolation]")
+        assertTrue(out.drop(3).isNotEmpty() && out.drop(3).all { it.startsWith("  fix, yours to choose: ") }, ran.out)
+        assertContains(ran.out, "  fix, yours to choose: Use increment(\"count\")")
+        val fixed = mixed.replace("@get ('/rides')", "@get('/rides')").replace("\n", "\r\n")
+        assertEquals(fixed, project.resolve("src/main/kotlin/Page.kt").readText())
+        val json = project.resolve("found.jsonl").readLines().map { JsonParser.parseObject(it) }
+        assertEquals(listOf(true, false, false), json.map { it.boolean("fixed") })
+
+        // What is left is the choice, and a second run changes nothing.
+        val again = check("--fix")
+        assertEquals(1, again.exit)
+        assertEquals(fixed, project.resolve("src/main/kotlin/Page.kt").readText())
+        assertTrue(again.out.lines().none { ": fixed: " in it }, again.out)
+    }
+
+    @Test
+    fun `--fix passes where all that failed was fixed, and without it nothing is changed`() {
+        val page = dsl + "fun BUTTON.a() = dataOnClick(\"@get ('/rides')\")\n"
+        write("src/main/kotlin/Page.kt", page)
+        assertEquals(1, check().exit)
+        assertEquals(page, project.resolve("src/main/kotlin/Page.kt").readText())
+        val ran = check("--fix")
+        assertEquals(0, ran.exit, ran.out + ran.err)
+        assertEquals(page.replace("@get (", "@get("), project.resolve("src/main/kotlin/Page.kt").readText())
+        assertEquals(0, check().exit)
+    }
+
+    @Test
+    fun `explain prints the entry of a code, with a wrong and a right form, and a code that is none ends with 2`() {
+        val ran = run("explain", "action-space")
+        assertEquals(0, ran.exit, ran.err)
+        val said = ran.out.lines()
+        assertEquals(listOf("action-space", "https://streamlord.sobernetics.no/messages/#action-space"), said.take(2))
+        assertContains(ran.out, "Severity: Error.")
+        assertContains(ran.out, "<!-- wrong -->\n<button data-on:click=\"@get ('/rides')\"></button>\n<!-- right -->")
+        assertContains(ran.out, "[Datastar: @get](https://data-star.dev/reference/actions#get)")
+        assertContains(run("explain", "kotlin-interpolation").out, "](https://streamlord.sobernetics.no/values/#the-dollar-trap)")
+        assertContains(run("explain", "kotlin-interpolation").out, "```kotlin\n// wrong\n")
+
+        for (none in listOf(arrayOf("explain", "no-such-code"), arrayOf("explain"))) {
+            val wrong = run(*none)
+            assertEquals(2, wrong.exit)
+            assertEquals("", wrong.out)
+            assertContains(wrong.err, "kotlin-interpolation, unsafe-interpolation")
         }
     }
 

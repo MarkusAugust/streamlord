@@ -152,6 +152,35 @@ class MavenPluginTest {
     }
 
     @Test
+    fun `every finding is in the JSON report, -Dstreamlord-fix makes the one right fix, and explain prints a code's entry`() {
+        val space = "package page\n\nfun kotlinx.html.HTMLTag.go() { attributes[\"data-on:click\"] = \"@get ('/rides')\" }\n"
+        write("src/main/kotlin/page/Page.kt", space)
+        pom()
+        assertEquals(1, maven("verify").exit)
+        val json = project.resolve("target/streamlord/main.jsonl").readLines()
+        assertContains(json.single(), "\"code\":\"action-space\"")
+        assertContains(json.single(), "\"file\":\"src/main/kotlin/page/Page.kt\"")
+
+        val fixed = maven("verify", "-Dstreamlord.fix")
+        assertEquals(0, fixed.exit, fixed.output)
+        assertContains(
+            fixed.output,
+            Regex("""(?m)^\[INFO] src/main/kotlin/page/Page\.kt:3:\d+: fixed: Remove the space \[action-space]$"""),
+        )
+        assertEquals(space.replace("@get (", "@get("), project.resolve("src/main/kotlin/page/Page.kt").readText())
+
+        for (home in mavens) {
+            val explained = maven("-q", "streamlord:explain", "-Dstreamlord.code=action-space", home = home)
+            assertEquals(0, explained.exit, explained.output)
+            assertContains(explained.output, "action-space\nhttps://streamlord.sobernetics.no/messages/#action-space\n")
+            assertContains(explained.output, "<!-- right -->")
+            val none = maven("streamlord:explain", "-Dstreamlord.code=no-such-code", home = home)
+            assertEquals(1, none.exit)
+            assertContains(none.output, "no-such-code is no code of the check")
+        }
+    }
+
+    @Test
     fun `pages and templates below the main folder are checked, and so is a folder Kotlin alone is told of`() {
         write("src/main/kotlin/page/Page.kt", page)
         for ((path, text) in mapOf("src/main/jte/page.html" to "<b data-text='1 +'></b>\n", "code/page/Wrong.kt" to wrong)) {
