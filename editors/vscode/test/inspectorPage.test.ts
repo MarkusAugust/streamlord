@@ -182,6 +182,10 @@ describe("inspector page", () => {
       assert.deepEqual(cards.map((c) => c.classList.contains("replayed")), [false, true, false]);
       assert.equal(cards[1]?.attributes.get("aria-current"), "true");
       assert.equal(cards[1]?.scrolledTo, 1);
+      // A new event while it is there says so, and leaves the list where the reader scrolled it.
+      p.post(signals({ n: 2 }, { at: 2, newest: 4, label: "At event #2, 2 newer", back: true, forward: true, live: false }));
+      assert.equal(cards[1]?.scrolledTo, 1);
+      assert.equal(p.element("replayAt").textContent, "At event #2, 2 newer");
 
       p.post(signals({ n: 1 }, { at: 1, newest: 3, label: "At event #1, 2 newer", back: false, forward: true, live: false }));
       assert.deepEqual(cards.map((c) => c.classList.contains("replayed")), [false, false, true]);
