@@ -90,7 +90,14 @@ describe("what the port hands over has the shape its types declare", () => {
     const reader = new port.StreamReader();
     check("StreamEvent", reader.feed(": hello\n\nevent: datastar-patch-signals\nid: 1\ndata: signals {\"a\":1}\n\nevent: datastar-patch-elements\ndata: elements <p>x</p>\n"), "feed");
     check("StreamEvent", reader.finish(), "finish");
-    for (const patch of ['{"a": 1}', '{"a": {"__proto__": 1}}']) check("PatchedStore", port.applySignalPatch("{}", patch, null), "applySignalPatch");
+    const replay = new port.SignalReplay();
+    check("ReplayView", replay.view(), "view");
+    for (const patch of ['{"a": 1}', '{"a": {"__proto__": 1}}']) {
+      replay.add({ event: "datastar-patch-signals", id: null, retry: null, args: { signals: patch }, raw: "", receivedAt: 0 });
+      check("ReplayView", replay.view(), "view");
+    }
+    replay.back();
+    check("ReplayView", replay.view(), "view");
     assert.deepEqual(found, []);
   });
 });
