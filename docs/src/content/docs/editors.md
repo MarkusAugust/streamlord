@@ -100,7 +100,9 @@ Both work in a project with Datastar's official SDK for Kotlin too, without the 
   everywhere.
 - **Explains** each attribute and action on hover.
 - **Shows a live stream** decoded, in the Stream Inspector, opened from the code lens or gutter icon
-  beside each route. Keep its variables, `.streamlord/env.json`, out of version control.
+  beside each route. **Back** and **Forward** by the signal store show the signals as they were
+  after each event, and **Live** shows them as they are now. Keep its variables,
+  `.streamlord/env.json`, out of version control.
 
 It works in Kotlin, HTML and template files of every common engine, from JTE and Thymeleaf to Twig,
 Razor and PHP, with the engine's tags left unchecked; in Razor, write Datastar's actions as

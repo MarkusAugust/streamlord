@@ -15,7 +15,6 @@ of the work, and nothing has a date.
 |---|---|---|
 | 2 | [New names for the kotlinx.html modules](#new-names-for-the-kotlinxhtml-modules) | nothing |
 | 3 | [Values from outside, in templates](#values-from-outside-in-templates) | keep the tag out of expression attributes |
-| 4 | [Replay in the Stream Inspector](#replay-in-the-stream-inspector) | watch the stream arrive live |
 | 5 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | the two habits in that section |
 | 6 | [Starter templates](#starter-templates) | copy the `demo` module |
 
@@ -42,14 +41,6 @@ template tag inside an expression attribute, and silence for the safe form,
 
 **Until then:** put the value in an attribute of its own and read it with `el.dataset`, as
 [Write markup](/markup/#a-template) shows. Never put the tag inside a JavaScript string.
-
-## Replay in the Stream Inspector
-
-The inspector shows the signals as they are now, not as they were at an earlier event. Planned: a
-control to step back through the events and see the signals at each one. It needs no new capture,
-only the control, in both editors.
-
-**Until then:** stop the stream at the event you want, and send the request again.
 
 ## The reading of markup, before 1.0
 
