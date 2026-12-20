@@ -87,7 +87,7 @@ internal class SourceFolders(
     override fun read(file: String): String =
         file(file)
             .readText()
-            .removePrefix("")
+            .removePrefix("\uFEFF")
             .replace("\r\n", "\n")
             .replace('\r', '\n')
 }
