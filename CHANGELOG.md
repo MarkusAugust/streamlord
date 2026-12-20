@@ -262,8 +262,10 @@ All notable changes to Streamlord are recorded here. The format follows
   its attributes: a `<td>`, `<tr>`, `<caption>` or other table part outside a table, a second `<form>` on a page,
   a second `<head>`, a `<frame>` outside a frameset, what a `<frameset>` takes out with the body, and `<html>` or
   `<body>` in a patch. A page's second `<html>` or `<body>` still declares, as its attributes go to the page's
-  own, and a patch that opens with a row or a cell keeps it, as Datastar's template does. `MarkupVisitor` gains
-  `dropped`.
+  own, and a patch that opens with a row or a cell keeps it, as Datastar's template does. A template engine's
+  own tag, a name with a colon such as `<th:block>` or `<c:forEach>`, makes no element in the browser's tree,
+  since the engine takes it out: a fragment of rows that one wraps, `<th:block th:fragment="rows"><tr …>`, is
+  read as a file that opens with the rows, and its `data-ignore` hides nothing. `MarkupVisitor` gains `dropped`.
 - A tag the markup ends inside is read as the browser reads it: on a page it is dropped, and in a patch it runs
   on into the `</template>` Datastar closes the patch with, so a `<td` at the end is a `td<` the browser keeps,
   and an end tag cut after its name, `</a `, ends its element. A quote that never closes still leaves what

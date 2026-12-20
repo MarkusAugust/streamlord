@@ -384,6 +384,10 @@ private fun scanMarkupTracked(
     parents: Boolean = false,
 ): Boolean {
     val tree = if (parents && context == NS_HTML) TreeBuilder(visitor::parent, TreeBuilder.readsAsPage(html), visitor::dropped) else null
+
+    // Whether a tag is a template engine's own, `<th:block>` or `<c:forEach>`: a name with a colon, which no HTML or
+    // custom element has, and which the engine takes out before the browser sees the page.
+    fun engineTag(name: String): Boolean = templates && ':' in name
     val stackNs = ArrayList<Int>()
     val ends = if (templates) TemplateEnds(html, comments) else null
     val stackName = ArrayList<String>()
@@ -651,8 +655,8 @@ private fun scanMarkupTracked(
                 visitor.tag(lt, if (end < 0) n else end)
                 val name = tagName(html, lt + 2)
                 visitor.endTag(name, lt, if (end < 0) n else end)
-                if (end < 0) return false.also { tree?.endTagAtEnd(name, html, lt + 2) }
-                tree?.endTag(name)
+                if (end < 0) return false.also { if (!engineTag(name)) tree?.endTagAtEnd(name, html, lt + 2) }
+                if (!engineTag(name)) tree?.endTag(name)
                 // A `</p>` or `</br>` in foreign content closes the foreign elements, as an exiting tag does.
                 if (foreignNow && (name == "p" || name == "br")) exitForeign(lt)
                 val at = if (name == "br") -1 else endTagTarget(name)
@@ -682,7 +686,7 @@ private fun scanMarkupTracked(
             if (end < 0) {
                 visitor.startTag(name, lt, n, selfClosing = false, rawText = false)
                 // No text follows a tag the markup ends in: a patch's own end follows it, as attributes or as its name.
-                tree?.startTagAtEnd(name, lt, snoop.attributes, html, lt + 1)
+                if (engineTag(name)) tree?.engineTag(lt) else tree?.startTagAtEnd(name, lt, snoop.attributes, html, lt + 1)
                 return false
             }
             // A `/` that ends an unquoted value is part of the value, not a self-closing mark.
@@ -702,7 +706,9 @@ private fun scanMarkupTracked(
             // A raw-text opener in a template's comment or construct that does not close in there opens nothing.
             val markup = within >= 0 && name in RAW_TEXT && ends?.closesBefore("</$name", i, within, ignoreCase = true) == false
             // Where the tree builder runs, it decides whether the body is text, as the browser's decides it for its tokenizer.
-            val text = tree?.startTag(name, lt, selfClosing, snoop.attributes, markup)
+            val engine = engineTag(name)
+            if (engine) tree?.engineTag(lt)
+            val text = if (engine) tree?.let { false } else tree?.startTag(name, lt, selfClosing, snoop.attributes, markup)
             if (tree?.dropsNewline == true) newlineAt = end
             val raw = name.takeIf { text ?: (html5 && name in RAW_TEXT && !markup) }
             visitor.startTag(name, lt, end, selfClosing, raw != null)

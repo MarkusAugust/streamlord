@@ -63,6 +63,26 @@ class ElementPlacementTest {
     }
 
     @Test
+    fun `a template engine's own tag stands nowhere in the browser's tree, so a row it wraps is a row the file opens with`() {
+        // A Thymeleaf or JSP fragment of rows, which the server puts into a table; the browser never sees the wrapper.
+        assertEquals(
+            listOf("a", "b"),
+            declared("""<th:block th:fragment="rows"><tr $a><td data-signals:b="1">x</td></tr></th:block>"""),
+        )
+        assertEquals(listOf("a"), declared("""<c:forEach items="${'$'}{rows}" var="r"><tr $a><td>x</td></tr></c:forEach>"""))
+        assertEquals(
+            listOf("a", "b"),
+            declared(
+                """<table><tbody><th:block th:each="r : ${'$'}{rows}"><tr $a><td data-signals:b="1">x</td></tr></th:block></tbody></table>""",
+            ),
+        )
+        // Nor does its data-ignore hide anything, since the engine takes the tag out with its attributes; another
+        // element's still hides what the engine's tag holds.
+        assertEquals(listOf("a"), declared("""<th:block data-ignore><tr $a><td>x</td></tr></th:block>"""))
+        assertEquals(emptyList(), declared("""<div data-ignore><th:block><span $a></span></th:block></div>"""))
+    }
+
+    @Test
     fun `any other tag the browser drops declares nothing, and one whose attributes go to the page's own element does`() {
         // A second form on a page, a frame outside a frameset, a second head.
         assertEquals(listOf("a"), declared("""<!DOCTYPE html><form $a><form data-signals:b="1"></form></body>"""))

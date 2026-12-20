@@ -120,7 +120,8 @@ internal class TreeBuilder(
     private val fallback = HashMap<Int, Node?>()
     private val first = HashMap<Int, Node>()
 
-    // The tags that make no element but give their attributes to the page's own html or body element.
+    // The tags that make no element and are not dropped: those that give their attributes to the page's own html or
+    // body element, and a template engine's own.
     private val merged = HashSet<Int>()
 
     // The tag being processed, whether the walk reads what follows it as markup whatever this decides, and whether the
@@ -232,6 +233,18 @@ internal class TreeBuilder(
      */
     fun endTagOpenAtEnd() {
         if (page) text(visible = true, spaces = false)
+    }
+
+    /**
+     * A start tag of a template engine's own, `<th:block>` or `<c:forEach>`, which the engine takes out before the
+     * browser sees the page. It makes no element and changes nothing of the tree, so a `<tr>` it wraps is read where
+     * the wrapper stands; it is reported where it stands, and not as dropped, as its attributes are the engine's.
+     */
+    fun engineTag(start: Int) {
+        dropsNewline = false
+        starts += start
+        fallback[start] = insertionParent()
+        merged += start
     }
 
     /**
