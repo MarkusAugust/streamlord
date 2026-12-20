@@ -124,6 +124,45 @@ class TreeBuilderTest {
         return inside(-1 to 0)
     }
 
+    // The ids of the tags the walk reports the browser's tree holds no element of, and gives the attributes of to none.
+    private fun dropped(html: String): String {
+        val ids = HashMap<Int, String>()
+        val out = ArrayList<String>()
+        var id: String? = null
+        walkMarkup(
+            html,
+            object : MarkupVisitor {
+                override fun attribute(
+                    tag: String,
+                    name: String,
+                    nameStart: Int,
+                    valueStart: Int,
+                    valueEnd: Int,
+                    quoted: Boolean,
+                ) {
+                    if (name == "id") id = html.substring(valueStart, valueEnd)
+                }
+
+                override fun startTag(
+                    name: String,
+                    start: Int,
+                    end: Int,
+                    selfClosing: Boolean,
+                    rawText: Boolean,
+                ) {
+                    id?.let { ids[start] = it }
+                    id = null
+                }
+
+                override fun dropped(start: Int) {
+                    out += ids[start] ?: "?"
+                }
+            },
+            parents = true,
+        )
+        return out.sorted().joinToString(",")
+    }
+
     @Test
     fun `what a table cannot hold stands before it, and what a cell holds stands in the cell`() {
         assertEquals(mapOf("t" to "-", "d" to "-"), tree("""<table id=t><div id=d></div></table>"""))
@@ -168,6 +207,29 @@ class TreeBuilderTest {
     fun `a patch that opens with a row keeps it, one that opens with anything else drops it where it stands`() {
         assertEquals(mapOf("r" to "-", "c" to "r"), tree("""<tr id=r><td id=c>"""))
         assertEquals(mapOf("p" to "-", "r" to "-", "d" to "-"), tree("""<p id=p></p><tr id=r><div id=d>"""))
+    }
+
+    @Test
+    fun `a tag the tree builder drops is reported as dropped, and one whose attributes go to the page's own element is not`() {
+        // A table part outside a table, in a patch and on a page; a patch that opens with one keeps it.
+        assertEquals("c,d,g,h,k,r,t", dropped("<p id=p>x</p><tr id=r><td id=d><caption id=c><col id=k><colgroup id=g><tbody id=t><th id=h>"))
+        assertEquals("d", dropped("<!DOCTYPE html><body><td id=d></body>"))
+        assertEquals("", dropped("<tr id=r><td id=d>"))
+        // A second form on a page, a second head, a frame outside a frameset.
+        assertEquals("b", dropped("<!DOCTYPE html><form id=a><form id=b></body>"))
+        assertEquals("x", dropped("<!DOCTYPE html><head id=a></head><head id=x></body>"))
+        assertEquals("a", dropped("<div id=d><frame id=a>"))
+        // What a frameset takes out with the body.
+        assertEquals("p", dropped("<p id=p><frameset id=f></frameset></html>"))
+        // A second <html> or <body> gives its attributes to the page's own; in a patch a template stands on the stack.
+        assertEquals("", dropped("<!DOCTYPE html><body id=o><html id=h><body id=b></body>"))
+        assertEquals("b,h,x", dropped("<div id=d><body id=b><html id=h><head id=x>"))
+        // What a selectedcontent held of its own, where the copy of the selected option takes its place.
+        val after =
+            "<select id=s><option id=o><b id=b>x</b></option>" +
+                "<button id=t><selectedcontent id=c><i id=i>y</i></selectedcontent></button></select>"
+        assertEquals("i", dropped(after))
+        assertEquals("", dropped("<!DOCTYPE html><body>$after</body>"))
     }
 
     @Test
