@@ -101,6 +101,17 @@ class CheckTest {
     }
 
     @Test
+    fun `a suppress comment before the first tag of a template silences the inspection it names there, as in IntelliJ`() {
+        write("src/main/kotlin/page/Page.kt", "package page\nfun f() = 1\n")
+        write(
+            "src/main/resources/templates/row.peb",
+            "<!--suppress KotlinInterpolationInspection -->\n<tr><td data-on:click=\"@delete('/rows/{{ id }}')\"></td></tr>\n",
+        )
+        val ran = check("--resources", "src/main/resources")
+        assertEquals(0, ran.exit, ran.out + ran.err)
+    }
+
+    @Test
     fun `an error fails the check, and the report holds what does not fail it too`() {
         // A signal read with a hyphen, a warning that fails nothing, and an expression that stops short.
         write(

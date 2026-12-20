@@ -156,8 +156,9 @@ internal fun corpusIssues(
             analyzer.validateExpression(source)
         }
 
+        // What a `<!--suppress ... -->` leaves of it, as VS Code and the check show it.
         "html" -> {
-            analyzer.analyzeHtml(read(SourceLanguage.HTML))
+            read(SourceLanguage.HTML).let { it.unsuppressed(analyzer.analyzeHtml(it)) }
         }
 
         "kotlin" -> {
