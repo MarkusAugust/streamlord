@@ -514,7 +514,7 @@ private fun oneOfOwnWords(
     depth: Int,
 ): Boolean {
     if (KOTLIN_NAME.matchEntire(name) == null) return false
-    val set = declarationOf(src, name, at)?.takeUnless { it.mutable }?.setTo ?: return false
+    val set = declarationOf(src, name, at)?.takeUnless { it.mutable || filledByCodec(src, it) }?.setTo ?: return false
     if (editor?.fact(name) != null) {
         val declared = editor.answer(name)?.declaredAt ?: return false
         if (declared >= set.start || SET_TO.matchEntire(src.substring(declared, set.start)) == null) return false

@@ -317,8 +317,13 @@ public class Analyzer {
     /** Whether the call named [name] at [nameStart] is not Streamlord's, as [opts] says: then its strings are free strings. */
     private fun foreignCalls(opts: Reading): (name: String, nameStart: Int) -> Boolean {
         val modules = opts.modules
-        // Every call the analysis looks for is core's or the DSL's, so without core none is Streamlord's.
-        return { name, at -> !modules.core || modules.foreign(name, at) || (modules.htmlDsl == false && name in dslNames) }
+        val src = opts.source.text
+        // Every call the analysis looks for is core's or the DSL's, so without core none is Streamlord's. A short helper the host
+        // did not resolve is the file's own function where the text shows Kotlin surely calls that one.
+        return { name, at ->
+            !modules.core || modules.foreign(name, at) || (modules.htmlDsl == false && name in dslNames) ||
+                (!modules.streamlord(name, at) && ownHelper(src, name, at))
+        }
     }
 
     /** `payloadExpr = ` and the other options that take an expression, set: what [expressionOptions] looks for. */
@@ -1664,6 +1669,31 @@ public class Analyzer {
         return makeArg(src, at, at + set.text.length)
     }
 
+    /**
+     * [text], written at [start], a `format` of a `val`, `f.format(q)`, with what the `val` is set to written in its place, as
+     * [heldScript] reads a script held whole in one: where a host with types finds the name declared where the text does. With it,
+     * how much longer the text has grown before the arguments, which stand where they stood less that.
+     */
+    private fun heldFormat(
+        text: String,
+        start: Int,
+        opts: Reading,
+        src: String,
+    ): Pair<String, Int>? {
+        if (!opts.typed) return null
+        val call = lastCall(text)?.takeIf { it.name == "format" && it.lambda == null && it.receiver != null } ?: return null
+        val name = call.receiver!!.trim()
+        if (KOTLIN_NAME.matchEntire(name) == null || name == "String") return null
+        val dot = text.lastIndexOf("format", text.length - call.args.length - 2)
+        val at = start + text.indexOf(name)
+        if (dot < 0 || text.indexOf(name) >= dot) return null
+        val declaredAt = opts.answer(at, at + name.length)?.declaredAt
+        val declared = declarationOf(src, name, at)?.takeIf { !it.mutable } ?: return null
+        if (declaredAt != declared.at && !opts.gathering) return null
+        val set = declared.setTo?.let { valueText(src, it) }?.text ?: return null
+        return "$set.${text.substring(dot)}" to set.length + 1 - dot
+    }
+
     /** The values of a script written `"say('%s')".format(name)`, [text] written at [start], each judged where its specifier stands. */
     private fun formattedScript(
         text: String,
@@ -1672,12 +1702,14 @@ public class Analyzer {
         src: String,
         official: Boolean,
     ): List<Issue> {
-        val format = formatted(text) ?: return emptyList()
-        val regions = jsRegions(format.literal.text)
+        val held = heldFormat(text, start, opts, src)
+        val format = formatted(held?.first ?: text) ?: return emptyList()
+        val shift = held?.second ?: 0
+        val regions = jsRegions(format.code)
         return format
             .texts()
             .mapNotNull { (at, value) ->
-                val from = start + value.second
+                val from = start + value.second - shift
                 scriptMessage("the value `${shortened(value.first)}`", value.first, from, regions[at], opts, src, official)?.let {
                     Issue(from, from + value.first.length, it, Severity.WARNING, IssueCode.UNSAFE_INTERPOLATION)
                 }

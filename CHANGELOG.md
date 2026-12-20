@@ -254,6 +254,26 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Fixed
 
+- Read by its text, in VS Code and in the check as a test, a call of one of the DSL's short helpers, `signal`, `set`,
+  `setExpr`, `toggle`, `increment`, `decrement` or `not`, that Kotlin surely resolves to the file's own function of that
+  name names no signal: a function of the top level with no import of that name, a member of the class the call is in or
+  a local one in sight, each where its parameters take the call's arguments. `fun set(n: String, v: Any) = n` with
+  `set("mine", 1)` defined and read `mine`. The call stays the DSL's where Kotlin calls the DSL's helper, as with a helper
+  imported by name, a local function declared after the call or arguments the file's function does not take, and where
+  the text cannot tell, as with a function declared on a receiver or a generic one. `cases/helper-calls.json` holds 64
+  such calls to what compiled Kotlin calls (#333).
+- A member of an outer class is no longer read as in sight from a nested class that is not `inner`, or from a companion
+  object, where nothing in the nested class can give it: no supertype of it or of a class or object around the call, no
+  lambda, and nothing declared on a receiver. What a `val` set to such a call gives is read from the top-level function
+  Kotlin calls. `cases/call-resolution.json` is back, 381 calls compiled and run: of the 139 readings the release had
+  wrong in its 361 calls of before, 86 are now right, and none is read worse (#394).
+- `executeScript` reads a literal trimmed before it is formatted, `"""…""".trimIndent().format(q)` and `trimMargin`, and,
+  where a host with types finds the `val`, a format held in one, `val f = "go('%s')"; executeScript(f.format(q))`. A `val`
+  of the body of a `@Serializable` class is text from outside whatever it is set to, as kotlinx.serialization sets it from
+  the JSON; one marked `@Transient` stays the author's own (#453).
+- VS Code finds the signals of a file no folder of the workspace holds wherever the file lies. One under a hidden
+  folder or a `build` folder, such as a checkout in `~/.worktrees/`, was left out of the index, so go to definition,
+  find references and rename of its signals found nothing, though its checks ran.
 - The walk with `parents` reports the copies a `<selectedcontent>` holds of what the selected `<option>` holds, as
   Chromium builds them: a `data-*` attribute in an option's content stands in the page twice, and `data-ignore` and
   the other checks that read the browser's tree now see both (#563).
