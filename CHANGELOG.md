@@ -28,12 +28,13 @@ All notable changes to Streamlord are recorded here. The format follows
   no Streamlord help in its Kotlin files from this release of them, for the SDK's calls and the
   DSL alike; its templates and HTML files are read as before.
 - The events (`PatchElements`, `PatchSignals`, `ExecuteScript`), the responses (`ElementsResponse`,
-  `SignalsResponse`, `ScriptResponse`), `SseMessage`, `SseFrame` and `SignalFilter` are plain
-  classes, no longer data classes: a new field changed `copy` and `componentN`, so with the old
-  constructor kept beside the new one a field can now be added without breaking code built
-  against it. They are still values: equal, with the same hash and the same `toString`, when every
-  field is. What goes is `copy` and taking one apart with `val (a, b) = event`; build a new one
-  with the fields you want instead.
+  `SignalsResponse`, `ScriptResponse`), `SseMessage`, `SseFrame`, `SignalFilter` and the JSON
+  values `JsonString`, `JsonNumber` and `JsonBoolean` are plain classes, no longer data classes: a
+  new field changed `copy` and `componentN`, so with the old constructor kept beside the new one a
+  field can now be added without breaking code built against it. They are still values: equal,
+  with the same hash and the same `toString`, when every field is. What goes is `copy` and taking
+  one apart with `val (a, b) = event` or `val (text) = number`; build a new one with the fields you
+  want instead, or read the field, `number.text`.
 - `streamlord-analysis` promises only what a build check needs: `Analyzer()`, its `analyzeKotlin`
   and `analyzeHtml` of a string, `analyzeProject` and `checkProject` of a folder, `failures()`,
   and `ProjectIssue`, `Issue`, `IssueCode` and `Severity` to read the findings. The rest, which
@@ -82,6 +83,71 @@ All notable changes to Streamlord are recorded here. The format follows
   `Expr` elsewhere means JavaScript in place of a Kotlin value; and `InvalidSignalNameException` is
   `InvalidKeyException`, since it is thrown for any key, `data-attr:aria-label`'s as well. The
   message of a refused stream says "authorization" too, for a test that matches on it.
+- `DatastarProtocol.VERSION`, `Streamlord.DEFAULT_MAX_SIGNALS_SIZE`, `Streamlord.MAX_SIGNALS_DEPTH`
+  and `JsonWriter.DEFAULT_MAX_DEPTH` are `val`s, no longer `const val`s. The compiler copied a
+  constant into the code that read it, so a newer Datastar 1.x in a minor release, or a limit raised
+  in one, would not have reached a jar built against this one. Kotlin reads them as before; what no
+  longer compiles is one used where only a constant may stand, in an annotation or a `const val` of
+  your own. The protocol's words in `DatastarProtocol`, its event names, data lines and headers,
+  stay constants: Datastar 1 does not change them.
+- `analyzeProject` and `checkProject` of a folder are compiled into the class
+  `no.sobernetics.streamlord.analysis.ProjectFolders`, named for what they read, where
+  `PlatformJvmKt` was named for the file that splits the JVM from JavaScript. Kotlin source calls
+  them as before; a jar built against an older release is built again, and Java calls
+  `ProjectFolders.checkProject(...)`. Every other file's class keeps its name, among them
+  `ProjectKt`, which holds `failures()`, and the ones the inline functions call into, such as
+  Ktor's `SignalsKt` for `readSignals<T>()`.
+- Four more declarations that only Streamlord's own modules use are no application's to use, so
+  1.0 need not promise them:
+  - behind `InternalStreamlordApi`: `Streamlord.guard`, both forms, which the adapters call before
+    anything reaches the wire, and which an event or a response passes through a stream, `encode`
+    or an adapter as before; the constructor of `SseMessage`, which the readers of a stream make, as
+    `DatastarEvents.messages` holds them; and `JsLiteral` in streamlord-kotlinx-html, whose members
+    already were. Write a JavaScript string with `js(value)`;
+  - `internal`: the constructor of `TimingModifiers`, which the DSL makes for `dataOnSignalPatch`
+    and which `OnModifiers` and `IntersectModifiers` extend. The block of `dataOnSignalPatch` sets
+    its `delay`, `debounce` and `throttle` as before; what goes is `TimingModifiers()` in your code
+    and a class of yours that extends it.
+
+  `StreamRefusedException` stays public: a stream's block that catches exceptions sees it, and
+  should let it through. `ElementPatchModeConverter` stays too: an application registers it.
+- A parameter that means the same has the same name, and the two test helpers that open a request
+  take theirs in the same order, so a call that names them reads alike everywhere. A call that
+  passes them by position compiles as before, but for the first `LiveDatastarStream.open` row:
+
+  | Was | Is |
+  | --- | --- |
+  | `analyzeKotlin(src = text)`, `analyzeHtml(src = text)` | `analyzeKotlin(source = text)`, `analyzeHtml(source = text)`, as `Issue.format(file, source)` names it |
+  | `datastarEvents(wire = body)` | `datastarEvents(body = body)`, as the form with the headers names it |
+  | `LiveDatastarStream.open(uri, headers, timeout, signals)` | `LiveDatastarStream.open(uri, signals, headers, timeout)` |
+  | `mvc.datastar(method, uri, signals, asyncTimeout = t)` | `mvc.datastar(method, uri, signals, timeout = t)` |
+  | `mvc.datastarRequestFactory(asyncTimeout = t)` | `mvc.datastarRequestFactory(timeout = t)` |
+
+  `mvc.datastar` sends `{}` when it is given no signals, as `LiveDatastarStream.open` does and as
+  Datastar's client always does: in the query for GET and DELETE, as the body otherwise. A handler
+  that reads signals sees an empty object where it saw none. Pass `signals = null` to send none.
+- A default is named one way, as Kotlin's conventions name it: a codec with no arguments is the one
+  with the defaults, as `KotlinxSignalsCodec()` already was; a default value of plain data is
+  `SCREAMING_CASE`, as `Streamlord.DEFAULT_HEARTBEAT` and `DatastarProtocol.DEFAULT_RETRY` are; and
+  a default object that does something, `Streamlord.Default` and `KotlinxSignalsCodec.DefaultJson`,
+  is named as an object is. Two names did not follow it:
+
+  | Was | Is |
+  | --- | --- |
+  | `JacksonSignalsCodec.default()` | `JacksonSignalsCodec()` |
+  | `Jackson2SignalsCodec.default()` | `Jackson2SignalsCodec()` |
+  | `ElementsGuard.defaultPrefixes` | `ElementsGuard.DEFAULT_PREFIXES` |
+
+  Each Jackson codec still builds a mapper of its own with every module on the class path. Hand it
+  your application's mapper, as the Spring pages do, and nothing changes.
+- Pro's `intl` takes its locales after the value and its options by name, so a locale is passed as
+  it is: `intl(IntlType.NUMBER, signal("n"), "nb")`, which did not compile, as the locales came
+  after the options. It writes the same `@intl(...)` as before.
+
+  | Was | Is |
+  | --- | --- |
+  | `intl(type, value, mapOf(...), "nb")` | `intl(type, value, "nb", options = mapOf(...))` |
+  | `intl(type, value, mapOf(...))` | `intl(type, value, options = mapOf(...))` |
 
 ### Added
 
@@ -142,7 +208,11 @@ All notable changes to Streamlord are recorded here. The format follows
 - A table of what to import, on the install page: the examples leave their imports out.
 - A documentation page, [What 1.0 promises](https://streamlord.sobernetics.no/stability/), says what
   stays the same through every 1.x release and what is left out: API marked as internal, calls from
-  Java, and `streamlord-check` started on its own.
+  Java, and `streamlord-check` started on its own. It promises that a `DatastarStream` or a
+  `SignalsCodec` of your own keeps working: only `send`, `comment` and `codec`, and `encode` and
+  `decode`, are abstract, and a member either gains in 1.x comes with a body. It promises the Maven
+  plugin's `<skip>` in `<configuration>` beside `-Dstreamlord.skip`, as the plugin has always read
+  both.
 - The kotlinx.html DSL names a signal by the Kotlin property the server reads it into:
   `dataBind(SearchSignals::query)`, `signal(SearchSignals::page)`, and a nested signal by a path of
   properties joined with `then`, `signal(QuestSignals::address then Address::city)`. Each writes what the

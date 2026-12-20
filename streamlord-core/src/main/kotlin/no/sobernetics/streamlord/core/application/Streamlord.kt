@@ -100,7 +100,7 @@ public class Streamlord(
     public val codec: SignalsCodec = BuiltInSignalsCodec,
     public val maxSignalsSize: Int = DEFAULT_MAX_SIGNALS_SIZE,
     public val guardElements: Boolean = false,
-    public val attributePrefixes: List<String> = ElementsGuard.defaultPrefixes,
+    public val attributePrefixes: List<String> = ElementsGuard.DEFAULT_PREFIXES,
     public val heartbeat: Duration? = DEFAULT_HEARTBEAT,
     public val compress: Boolean = false,
     public val requireJsonContentType: Boolean = true,
@@ -204,8 +204,10 @@ public class Streamlord(
 
     /**
      * The event, unchanged. When [guardElements] is on and the event patches elements, the HTML
-     * has passed [ElementsGuard] first. Adapters call this before anything reaches the wire.
+     * has passed [ElementsGuard] first. Adapters call this before anything reaches the wire; an
+     * application's events pass it on their way through a stream, [encode] or an adapter.
      */
+    @InternalStreamlordApi
     public fun guard(event: DatastarEvent): DatastarEvent {
         if (guardElements && event is PatchElements) {
             event.elements?.let { ElementsGuard.check(it, attributePrefixes, foreign = event.namespace != ElementNamespace.DEFAULT) }
@@ -217,6 +219,7 @@ public class Streamlord(
     }
 
     /** The response, unchanged; with [guardElements] on, an [ElementsResponse] has passed [ElementsGuard] first. */
+    @InternalStreamlordApi
     public fun guard(response: DatastarResponse): DatastarResponse {
         if (guardElements && response is ElementsResponse) {
             ElementsGuard.check(response.elements, attributePrefixes, foreign = response.namespace != ElementNamespace.DEFAULT)
@@ -292,8 +295,11 @@ public class Streamlord(
     }
 
     public companion object {
-        /** One mebibyte. Generous for signals, fatal for nobody. */
-        public const val DEFAULT_MAX_SIGNALS_SIZE: Int = 1_048_576
+        /**
+         * One mebibyte. Generous for signals, fatal for nobody. A limit, and no `const`, so a release that
+         * changes it reaches the code built against it.
+         */
+        public val DEFAULT_MAX_SIGNALS_SIZE: Int = 1_048_576
 
         /**
          * How deep objects and arrays may nest in signals read into a type: 64, the depth the
@@ -301,8 +307,9 @@ public class Streamlord(
          * writes. It is checked before the codec runs, because a codec that recurses, as
          * kotlinx.serialization does into a `JsonElement`, overflows the stack on twenty
          * kilobytes of brackets, and a `StackOverflowError` is no exception a handler can answer.
+         * A limit, and no `const`, as [DEFAULT_MAX_SIGNALS_SIZE].
          */
-        public const val MAX_SIGNALS_DEPTH: Int = JsonParser.DEFAULT_MAX_DEPTH
+        public val MAX_SIGNALS_DEPTH: Int = JsonParser.DEFAULT_MAX_DEPTH
 
         /**
          * Thirty seconds: under the idle timeouts of most proxies and load balancers, at one

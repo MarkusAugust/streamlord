@@ -34,7 +34,7 @@ class JacksonSignalsCodecTest {
         val gone: String? = null,
     )
 
-    private val codec = JacksonSignalsCodec.default()
+    private val codec = JacksonSignalsCodec()
 
     data class Form(
         val email: String = "",

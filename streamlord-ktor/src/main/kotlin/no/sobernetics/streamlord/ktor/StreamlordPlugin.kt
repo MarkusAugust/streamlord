@@ -35,7 +35,7 @@ public class StreamlordPluginConfig {
     public var guardElements: Boolean = false
 
     /** The `data-*` prefixes the guard recognises; `data-` and `data-star-` unless you alias the bundle. */
-    public var attributePrefixes: List<String> = ElementsGuard.defaultPrefixes
+    public var attributePrefixes: List<String> = ElementsGuard.DEFAULT_PREFIXES
 
     /**
      * Write an SSE comment whenever a stream has been silent this long, so an idle proxy keeps the

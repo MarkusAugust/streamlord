@@ -192,7 +192,7 @@ Add the check to the build of a Kotlin project. It needs Maven 3.9 or newer, run
 ```
 
 `mvn verify` now runs the same check as [the Gradle plugin](#with-gradle), by type and in a process of its
-own, after the code is compiled. `<maxHeapSize>` in the plugin's `<configuration>` sets the memory, and `-Dstreamlord.skip` leaves it out of one run. Every finding is in
+own, after the code is compiled. `<maxHeapSize>` in the plugin's `<configuration>` sets the memory. `-Dstreamlord.skip` leaves it out of one run, and `<skip>true</skip>` there leaves it out of every run. Every finding is in
 `target/streamlord/main.txt`, and as JSON in `target/streamlord/main.jsonl`. `-Dstreamlord.fix` fixes as
 `--fix` does, and `mvn -q streamlord:explain -Dstreamlord.code=<code>` explains a code. The pages and templates of a resource folder
 are checked whole, whatever its `<excludes>` leave out. A Kotlin file among the resources is not compiled,

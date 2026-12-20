@@ -48,6 +48,12 @@ so code built against the old one still runs.
 An enum may gain entries in a minor release: a new `IssueCode` with a new check, a new
 `ElementPatchMode` with a newer Datastar. Give a `when` over a Streamlord enum an `else` branch.
 
+Two interfaces are yours to implement: `DatastarStream`, for a stream of your own, such as one that
+keeps what a test sends, and `SignalsCodec`, for a JSON library Streamlord has no module for. Only
+`send`, `comment` and `codec` of `DatastarStream`, and `encode` and `decode` of `SignalsCodec`, are
+abstract. A member either of them gains in 1.x comes with a body, so a class of yours compiles and
+runs with every 1.x as it is. The other interfaces are sealed, and only Streamlord implements them.
+
 Every build of Streamlord compares the public API with a recorded copy of it, and fails where the
 two differ. A change to the API is therefore a change to that copy too, and it is reviewed with the
 code. That catches what would break code already built, such as a default parameter added to a
@@ -70,7 +76,7 @@ These names keep their meaning through 1.x:
 | Where | What |
 |---|---|
 | Gradle | the plugin id `no.sobernetics.streamlord`, the task `streamlordCheck` that `check` runs and its `--fix`, the task `streamlordExplain --code`, and `prefix`, `maxHeapSize` and `program` in `streamlord { }` |
-| Maven | the plugin `streamlord-check` with the goals `check` and `explain`, `<prefix>` and `<maxHeapSize>` in its `<configuration>`, and `-Dstreamlord.prefix`, `-Dstreamlord.maxHeapSize`, `-Dstreamlord.skip`, `-Dstreamlord.fix` and `-Dstreamlord.code` |
+| Maven | the plugin `streamlord-check` with the goals `check` and `explain`, `<prefix>`, `<maxHeapSize>` and `<skip>` in its `<configuration>`, and `-Dstreamlord.prefix`, `-Dstreamlord.maxHeapSize`, `-Dstreamlord.skip`, `-Dstreamlord.fix` and `-Dstreamlord.code` |
 | The report | `build/reports/streamlord/main.txt` and `main.jsonl` with Gradle, `target/streamlord/main.txt` and `main.jsonl` with Maven |
 | Each finding | one line, `path:line:column: severity: message [code]`, and in `main.jsonl` one JSON object to a line with the fields [Coding agents](/coding-agents/#findings-as-json) lists; a field may be added |
 
