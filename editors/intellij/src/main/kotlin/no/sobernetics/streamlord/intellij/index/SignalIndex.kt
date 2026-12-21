@@ -28,6 +28,7 @@ import no.sobernetics.streamlord.analysis.SignalDeclaration
 import no.sobernetics.streamlord.analysis.SignalFacts
 import no.sobernetics.streamlord.analysis.SignalReference
 import no.sobernetics.streamlord.analysis.SourceLanguage
+import no.sobernetics.streamlord.analysis.TemplateEngine
 import no.sobernetics.streamlord.intellij.analysis.ProjectLibraries
 import no.sobernetics.streamlord.intellij.analysis.StreamlordAnalysis
 import no.sobernetics.streamlord.intellij.analysis.StreamlordLibrary
@@ -61,11 +62,15 @@ private const val SIGNALS_SWITCH = "the inspection Streamlord | Unknown signals"
 class SignalIndex(
     private val project: Project,
 ) {
-    /** A file the index holds, as it was when read: unchanged while its stamp and its length are these. */
+    /**
+     * A file the index holds, as it was when read: unchanged while its stamp, its length and its engine are these. Overriding
+     * a file's type changes its engine and not its stamp.
+     */
     private class Held(
         val file: VirtualFile?,
         val stamp: Long,
         val length: Int,
+        val engine: TemplateEngine?,
     )
 
     /** A place in a project file where a signal is defined or read, by the file's offsets. */
@@ -285,12 +290,13 @@ class SignalIndex(
         val key = keyOf(file) ?: return null
         val text = file.text
         val stamp = file.modificationStamp
+        val engine = engineOf(key, file.virtualFile)
         asking.set(key to file)
         try {
             // Read and asked in one go: a file another thread reads or forgets meanwhile is not answered for by halves.
             return locked {
                 val cached = files[key]
-                if (cached == null || cached.stamp != stamp || cached.length != text.length) {
+                if (cached == null || cached.stamp != stamp || cached.length != text.length || cached.engine != engine) {
                     read(key, file.virtualFile, stamp, text, languageOf(vfOf(file))!!)
                 }
                 action(key)
@@ -327,9 +333,16 @@ class SignalIndex(
         text: String,
         language: SourceLanguage,
     ) {
-        put(key, text, language, facts = false, engine = file?.let(::templateEngine) ?: ProjectFiles.engineOf(key))
-        files[key] = Held(file, stamp, text.length)
+        val engine = engineOf(key, file)
+        put(key, text, language, facts = false, engine = engine)
+        files[key] = Held(file, stamp, text.length, engine)
     }
+
+    /** The engine of the file [key], by its type where it is a project file and otherwise by its name. */
+    private fun engineOf(
+        key: String,
+        file: VirtualFile?,
+    ): TemplateEngine? = file?.let(::templateEngine) ?: ProjectFiles.engineOf(key)
 
     /** Read every project file the index does not know at its current stamp. Callers hold a read action (completion, inspections). */
     private fun refresh() {
@@ -361,7 +374,8 @@ class SignalIndex(
             seen += vf.path
             val document = FileDocumentManager.getInstance().getCachedDocument(vf)
             val stamp = document?.modificationStamp ?: vf.modificationStamp
-            if (locked { files[vf.path]?.stamp } == stamp) continue
+            val engine = engineOf(vf.path, vf)
+            if (locked { files[vf.path]?.let { it.stamp == stamp && it.engine == engine } } == true) continue
             val text = document?.text ?: loadText(vf) ?: continue
             locked { read(vf.path, vf, stamp, text, language) }
         }

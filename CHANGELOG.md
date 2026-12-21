@@ -430,7 +430,16 @@ All notable changes to Streamlord are recorded here. The format follows
   block, `#*` in Velocity's `#[[ ]]#`, after its `##` or in a `#set("...")` string, and `"{{/*"` in a
   Go action (#517). Each engine's comment also ends where that engine ends it: a Velocity comment
   at the first `*#` that is not the star of a `#*`, so `#*#### x ####*#` runs on to a later `*#`,
-  as Velocity runs it.
+  as Velocity runs it. Razor's `@await Html.PartialAsync("_x", "@*")` is one expression, as Razor
+  reads it past the space after `await`, so its `"@*"` hides nothing either. A generic call written
+  as an implicit expression, `@Html.Foo<T>("@*")`, is read as Razor reads it: `<T>` is a tag and the
+  `@*` after it opens a comment; written as `@(Html.Foo<T>("@*"))` or in a block, it is C#.
+- IntelliJ reads a file with its template engine by its file type wherever another plugin's type
+  names one, whatever the file's name: Blade, Go Template, ERB and EJS, as JetBrains' plugins name
+  them, with Razor, jte, FreeMarker and Velocity as before (#517). The open file's checks, completion
+  and hover ask the file's type, where they asked the type of its HTML tree, which is HTML's. The
+  index (unknown signals, find usages, rename) reads a file again when its type is overridden, where
+  it read it with its earlier engine until the file was edited.
 - VS Code reads a template by its file name whatever language another extension opens it in, as the
   check and IntelliJ read it: `card.html.erb`, which VS Code's own Ruby support opens as `ruby`, had
   no diagnostics, completion or hover, so `data-text="'<%= name %>'"` was no `value-as-expression`.

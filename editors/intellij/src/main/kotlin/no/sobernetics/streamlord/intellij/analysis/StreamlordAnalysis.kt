@@ -284,14 +284,18 @@ class StreamlordAnalysis(
 }
 
 /**
- * The template engine that writes into [file], from its file type as an engine's plugin names it,
- * or from its extension where IntelliJ reads the file as text.
+ * The template engine that writes into [file], from the file's type as an engine's plugin names it, or from its name
+ * where none does. The file's type, not the tree's: the HTML view of a template file has HTML's.
  */
-fun templateEngine(file: PsiFile): TemplateEngine? = templateEngine(file.fileType.name, file.name)
+fun templateEngine(file: PsiFile): TemplateEngine? = templateEngine(file.viewProvider.fileType.name, file.name)
 
 /** [templateEngine] of a file the project index reads, which may be open in no editor. */
 fun templateEngine(file: VirtualFile): TemplateEngine? = templateEngine(file.fileType.name, file.name)
 
+/**
+ * The engine a [fileType] names, by the names of the engines' plugins: `Blade` (com.jetbrains.php.blade), `Go Template`
+ * (org.jetbrains.plugins.go-template), `ERB` (org.jetbrains.plugins.ruby) and `EJS` (com.jetbrains.lang.ejs) among them.
+ */
 private fun templateEngine(
     fileType: String,
     name: String,
@@ -301,5 +305,8 @@ private fun templateEngine(
         "ftl", "freemarker" -> TemplateEngine.FREEMARKER
         "velocity", "vtl" -> TemplateEngine.VELOCITY
         "razor" -> TemplateEngine.RAZOR
+        "blade" -> TemplateEngine.BLADE
+        "go template" -> TemplateEngine.GO
+        "erb", "ejs" -> TemplateEngine.ERB
         else -> ProjectFiles.engineOf(name)
     }
