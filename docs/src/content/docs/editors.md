@@ -110,6 +110,14 @@ Razor and PHP, with the engine's tags left unchecked; in Razor, write Datastar's
 [Write markup](/markup/) says.
 Each message links to its entry in [Editor messages](/messages/).
 
+The markup of templates and HTML files is read as the browser builds it, held to Chromium, WebKit
+and parse5. A file without `</html>`, `</head>` or `</body>` is a patch, which Datastar parses
+inside a `<template>` of its own; a `</template>` in it that ends no `<template>` the file opened
+ends Datastar's, and nothing after it is patched in, so nothing after it declares a signal or is
+checked. Two readings are chosen instead. Markup in raw text, such as `<textarea>` or `<script>`,
+is read as markup. Where the browsers disagree, the editors follow the HTML standard: Chromium
+closes less than the standard and WebKit do at a `</form>` inside a `<template>`.
+
 ## Check the same in CI
 
 ### With Gradle
