@@ -184,10 +184,13 @@ All notable changes to Streamlord are recorded here. The format follows
   a DSL call that takes an expression handed a value that is no literal, `dataText(userName)`,
   writes whatever the value holds into code the browser runs. It is silent for a constant, a `val`
   of your own words, and Streamlord's helpers given your own names, `signal("count")`, or writing
-  their argument as a string, `post(url)`. IntelliJ and the check, which know the types, are silent
-  too where the compiler shows the value is yours, such as a `val` of words in another file. Where
-  the attribute shows or sets the value as text, a fix moves it into a `data-*` attribute read with
-  `el.dataset`; it is your choice, so it is never preferred. `dataAttr` into a link, a script or a
+  their argument as a string, `post(url)`, and for text joined from these with `+` in any order,
+  `signal("heads") + " > 0"`. A helper is the DSL's where the file imports nothing of it, as the
+  examples are written, and where Ktor's routing `get` or `post` is imported by name, which Kotlin
+  passes over for a call without a route and a body. IntelliJ and the check, which know the types,
+  are silent too where the compiler shows the value is yours, such as a `val` of words in another
+  file. Where the attribute shows or sets the value as text, a fix moves it into a `data-*`
+  attribute read with `el.dataset`; it is your choice, so it is never preferred. `dataAttr` into a link, a script or a
   style, `href`, `src`, `srcdoc`, `style`, `action`, `formaction` or `on*`, gets no fix, since a
   value from outside is as unsafe read from `el.dataset` there.
 - `value-as-expression` in templates too: a tag that writes a value into an attribute Datastar runs,
@@ -277,6 +280,13 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Fixed
 
+- `dataBind("$query")` is the `kotlin-interpolation` error messages.md names whatever `query` holds,
+  `val query = "q"` too: a literal that is a Kotlin name alone is the trap, unless it is a `const val`
+  or a number. The name built from a value, `dataBind("row$i")`, stays as it was.
+- A helper's call in a Datastar expression, `"${statements(a, b)}"`, is read the same written over
+  several lines with a comma after its last argument, and where Ktor's routing `get` or `post` is
+  imported by name: neither made it a String any longer. With types, IntelliJ and the check take the
+  call the Kotlin plugin resolves over the imports the text shows.
 - Read by its text, in VS Code and in the check as a test, a call of one of the DSL's short helpers, `signal`, `set`,
   `setExpr`, `toggle`, `increment`, `decrement` or `not`, that Kotlin surely resolves to the file's own function of that
   name names no signal: a function of the top level with no import of that name, a member of the class the call is in or

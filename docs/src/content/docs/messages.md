@@ -79,7 +79,8 @@ whatever `userName` holds into code the browser runs. If it holds text from outs
 It stays silent where the expression is shown to be yours: a constant, a `val` set to your own
 words, or one of Streamlord's helpers given your own names, such as `signal("count")`. The helpers
 that write their argument as a JavaScript string, `post(url)`, `set("name", value)` and `js(text)`,
-are silent whatever they are given. IntelliJ and the check in the build know the types, so they are
+are silent whatever they are given, and so is text joined from such parts with `+`, in any order:
+`signal("heads") + " > 0"`. IntelliJ and the check in the build know the types, so they are
 also silent for a value the compiler shows is yours, such as a `val` of words in another file.
 
 In a template, a tag that writes a value into an attribute Datastar runs is the same mistake,

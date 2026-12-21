@@ -13283,10 +13283,17 @@ value-as-expression 303-306 warning: Datastar runs data-attr as code, and nothin
 value-as-expression 332-336 warning: Datastar runs data-attr as code, and nothing shows that `code` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-code, and read it with el.dataset.code.
 value-as-expression 386-390 warning: Datastar runs data-attr as code, and nothing shows that `code` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-code, and read it with el.dataset.code.
 value-as-expression 410-415 warning: Datastar runs data-attr as code, and nothing shows that `title` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-title, and read it with el.dataset.title.
+== corpus/kotlin-value-as-expression.json: a + chain of the author's own parts is the author's own, whatever part comes first, and one with a String in it is not
+value-as-expression 264-283 warning: Datastar runs data-show as code, and nothing shows that `signal("heads") + q` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+== corpus/kotlin-value-as-expression.json: a helper written over several lines, with a comma after its last argument, reads as on one line
+== corpus/kotlin-value-as-expression.json: Ktor's routing get and post, imported by name, take no call without a route and a body, so the DSL's helpers are called
 == corpus/kotlin-values.json: a value joined with + into a DSL expression is judged
 unsafe-interpolation 103-105 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in the value `id` could run: only a number or a boolean is safe there.
 == corpus/kotlin-values.json: a template in a DSL literal joined with + is judged
 unsafe-interpolation 99-102 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in $id could run: only a number or a boolean is safe there.
+== corpus/kotlin-values.json: $name in dataBind is the trap whatever the val holds, and a const val written braced or by its name is the name it holds
+kotlin-interpolation 152-158 error: Kotlin interpolates $query here, and dataBind takes a signal name, not an expression. Write query.
+  fix "Write query" 152-158 "query"
 == corpus/kotlin.json: an SSE call's selector, view transition selector, event id and retry, held to what core refuses as it runs
 blank-selector 151-154 error: patchElements throws: selector must not be blank.
 event-refused 166-168 error: patchElements throws: eventId must not be empty.
@@ -13663,6 +13670,11 @@ event-refused 926-932 error: ScriptResponse throws: script attribute must not co
 blank-selector 423-425 error: PatchElements.remove throws: selector must not be blank.
 signal-name-hyphen 455-467 error: A signal name holds no hyphen: Datastar's client reads one as a capital in an attribute key and as a hyphen in an expression or a patch, so Streamlord refuses "first-name" at runtime. Write firstName.
   fix "Change to firstName" 456-466 "firstName"
+== corpus/kotlin.json: a helper the file neither imports nor declares is Streamlord's, as an example without its imports means it
+== corpus/kotlin.json: a function of the file by a helper's name is the file's
+value-as-expression 70-85 warning: Datastar runs data-text as code, and nothing shows that `signal("count")` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+  fix "Move the value into data-value" 70-85 "\"el.dataset.value\"" (not preferred)
+    edit 61-61 "attributes[\"data-value\"] = signal(\"count\"); "
 == corpus/markup-suppression.json: a suppress comment silences the inspection it names on the tag after it, and not on the next one
 value-as-expression 110-117 warning: Datastar runs data-text as code, and the template writes `{{ b }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-b, and read it with el.dataset.b.
   fix "Move the value into data-b" 109-118 "el.dataset.b" (not preferred)

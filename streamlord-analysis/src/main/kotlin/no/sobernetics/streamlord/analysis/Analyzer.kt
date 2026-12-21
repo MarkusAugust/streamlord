@@ -918,9 +918,13 @@ public class Analyzer {
     ): List<Issue> {
         val out = ArrayList<Issue>()
         for (ip in s.interpolations) {
-            // A constant or a number the author wrote is the name, as it is in markup.
+            // A constant or a number the author wrote is the name, as it is in markup. A literal that is `$name` alone, of
+            // anything but a `const val` or a number, is the trap whatever the val holds: `val query = "q"`, `dataBind("$query")`.
             val fact = factOf(s, src, opts, ip).plain()
-            if (fact.writesItself()) continue
+            val alone =
+                ip.kind == InterpolationKind.SIMPLE && ip.dollars == 1 && ip.start == s.contentStart && ip.end == s.contentEnd &&
+                    s.literals.isEmpty() && !fact.digitsOrBoolean() && !constantAt(src, ip.text, ip.start, opts.constants)
+            if (!alone && fact.writesItself()) continue
             if (ip.kind == InterpolationKind.SIMPLE && ip.dollars == 1) {
                 // The literal without the dollar, as written: what the fix writes and the message shows.
                 val written = src.substring(s.contentStart, ip.start) + src.substring(ip.start + 1, s.contentEnd)
