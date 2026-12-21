@@ -277,6 +277,65 @@ class TreeBuilderTest {
         assertEquals("", dropped("<!DOCTYPE html><body><template id=t></template></template><div id=b></div></body>"))
     }
 
+    // Where each end tag starts that the walk reports as the end of the template Datastar parses a patch in.
+    private fun patchEnds(
+        html: String,
+        parents: Boolean = true,
+    ): List<Int> {
+        val out = ArrayList<Int>()
+        walkMarkup(
+            html,
+            object : MarkupVisitor {
+                override fun attribute(
+                    tag: String,
+                    name: String,
+                    nameStart: Int,
+                    valueStart: Int,
+                    valueEnd: Int,
+                    quoted: Boolean,
+                ) = Unit
+
+                override fun patchEnded(start: Int) {
+                    out += start
+                }
+            },
+            parents = parents,
+        )
+        return out
+    }
+
+    @Test
+    fun `the end tag that ends Datastar's template is reported where it starts, the first alone`() {
+        fun first(html: String) = listOf(html.indexOf("</template"))
+
+        fun last(html: String) = listOf(html.lastIndexOf("</template"))
+        for (html in listOf(
+            "<div id=a></div></template><div id=b>",
+            "</template>",
+            "<div><p></template><span>",
+            "<table><tr><td></template><div>",
+            "<table><tr></template><td>",
+            "<svg><g></template><circle>",
+            "<math><mi></template><b>",
+            // Cut after its name, it ends at the `</template>` Datastar closes the patch with.
+            "<div></template ",
+        )) {
+            assertEquals(first(html), patchEnds(html), html)
+        }
+        // A second ends nothing: the body has no template open.
+        assertEquals(first("</template></template>"), patchEnds("</template></template>"))
+        // One that ends a template the patch opened is none; the next is.
+        assertEquals(last("<template><p></p></template></template>"), patchEnds("<template><p></p></template></template>"))
+        assertEquals(emptyList(), patchEnds("<template><p></p></template><div></div>"))
+        // In raw text it is text, and on a page no template is open.
+        assertEquals(emptyList(), patchEnds("<textarea></template></textarea><div>"))
+        assertEquals(emptyList(), patchEnds("<script>\"</template>\"</script><div>"))
+        assertEquals(emptyList(), patchEnds("<!DOCTYPE html><body></template><div></div></body>"))
+        assertEquals(emptyList(), patchEnds("<!DOCTYPE html><body><template></template></template></body>"))
+        // Only a walk asked for the tree reports it.
+        assertEquals(emptyList(), patchEnds("</template>", parents = false))
+    }
+
     @Test
     fun `a select after the end of Datastar's template is none of the patch's, nor is a copy it shows`() {
         val select =

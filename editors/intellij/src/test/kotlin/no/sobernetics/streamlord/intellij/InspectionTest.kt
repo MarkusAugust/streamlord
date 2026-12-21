@@ -105,6 +105,16 @@ class InspectionTest : StreamlordTestCase() {
         assertEquals("Value written into a Datastar expression", ep.displayName)
     }
 
+    fun `test a stray template end in a patch is a warning of the patch markup inspection, in html and in a template`() {
+        for (name in listOf("footer.html", "footer.peb")) {
+            myFixture.configureByText(name, "<div data-signals:open=\"false\"></div>\n</template>\n<p data-show=\"\$open\"></p>\n")
+            val found = myFixture.doHighlighting().filter { it.description?.contains("/messages/#stray-template-end") == true }
+            assertEquals(name, listOf("</template>"), found.map { it.text })
+            assertEquals(name, HighlightSeverity.WARNING, found.single().severity)
+            assertEquals(name, "StreamlordMarkupInspection", found.single().inspectionToolId)
+        }
+    }
+
     fun `test key case warns in html and hints in the dsl`() {
         myFixture.configureByText("keys.html", "<div data-signals:fooBar=\"1\"></div>")
         val html = myFixture.doHighlighting().filter { it.description?.contains("browser lowercases") == true }
