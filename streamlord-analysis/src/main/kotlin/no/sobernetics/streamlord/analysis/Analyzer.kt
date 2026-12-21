@@ -906,6 +906,23 @@ public class Analyzer {
     }
 
     /**
+     * Whether the value of [ip], whose [fact] the reading made, is a number or a boolean, which names no signal: by its fact,
+     * by the type the host answers, or by the literal a declaration of this file sets it to, `const val LIMIT = 3`, whose
+     * fact is a constant's.
+     */
+    private fun namesNoSignal(
+        src: String,
+        opts: Reading,
+        ip: Interpolation,
+        fact: ValueFact?,
+    ): Boolean {
+        if (fact.scalar()) return true
+        if (opts.answer(ip.start, ip.end)?.type?.let(::scalarType) == true) return true
+        val declared = declarationOf(src, ip.text, ip.start) ?: return false
+        return declared.literal != null || declared.type?.let { ValueFact.ofTypeName(it) }.scalar()
+    }
+
+    /**
      * The templates in the value of an attribute that takes a signal's name, `data-bind`: `$count`
      * there is a Kotlin value, and the name is written without the dollar. Any other template
      * writes a Kotlin value into the signal path, as in markup.
@@ -918,12 +935,13 @@ public class Analyzer {
     ): List<Issue> {
         val out = ArrayList<Issue>()
         for (ip in s.interpolations) {
-            // A constant or a number the author wrote is the name, as it is in markup. A literal that is `$name` alone, of
-            // anything but a `const val` or a number, is the trap whatever the val holds: `val query = "q"`, `dataBind("$query")`.
+            // A constant or a number the author wrote is the name, as it is in markup, where it is part of it: `"row$i"`. A
+            // literal that is `$name` alone is the trap whatever the val holds, `val query = "q"`, `dataBind("$query")`, and
+            // a number or a boolean alone names no signal at all; only a `const val` of text is a name written so on purpose.
             val fact = factOf(s, src, opts, ip).plain()
             val alone =
                 ip.kind == InterpolationKind.SIMPLE && ip.dollars == 1 && ip.start == s.contentStart && ip.end == s.contentEnd &&
-                    s.literals.isEmpty() && !fact.digitsOrBoolean() && !constantAt(src, ip.text, ip.start, opts.constants)
+                    s.literals.isEmpty() && (namesNoSignal(src, opts, ip, fact) || !constantAt(src, ip.text, ip.start, opts.constants))
             if (!alone && fact.writesItself()) continue
             if (ip.kind == InterpolationKind.SIMPLE && ip.dollars == 1) {
                 // The literal without the dollar, as written: what the fix writes and the message shows.

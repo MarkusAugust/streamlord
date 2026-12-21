@@ -282,7 +282,9 @@ All notable changes to Streamlord are recorded here. The format follows
 
 - `dataBind("$query")` is the `kotlin-interpolation` error messages.md names whatever `query` holds,
   `val query = "q"` too: a literal that is a Kotlin name alone is the trap, unless it is a `const val`
-  or a number. The name built from a value, `dataBind("row$i")`, stays as it was.
+  of text. A number or a boolean, `val count = 3` or a `const val` of digits, names no signal, so it
+  is the trap too, with the same fix. The name built from a value, `dataBind("row$i")`, stays as it
+  was.
 - A helper's call in a Datastar expression, `"${statements(a, b)}"`, is read the same written over
   several lines with a comma after its last argument, and where Ktor's routing `get` or `post` is
   imported by name: neither made it a String any longer. With types, IntelliJ and the check take the

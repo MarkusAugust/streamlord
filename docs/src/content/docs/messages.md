@@ -25,7 +25,10 @@ If you mean the server's value, only a number or a boolean is safe in an express
 attribute of its own, `data-label`, and read it with `el.dataset.label`.
 
 Severity: Error. Also in an attribute or a DSL call that takes a signal's name, such as `data-bind`
-or `dataBind("$query")`, where the name is written without the dollar.
+or `dataBind("$query")`, where the name is written without the dollar. There `"$query"` alone is the
+trap whatever `query` holds, and so is a number or a boolean, which names no signal. Two forms stay
+silent, since they name a signal on purpose: a `const val` of text, `dataBind("$FIELD")` with
+`const val FIELD = "query"`, and a value that is only part of the name, `dataBind("row$i")`.
 
 Quick fix: write the helper that says it, `signal("count")`, or `increment("count")` for
 `$count++`; make the literal `$$"..."`; or escape the dollar. Where a name is taken, write it without
