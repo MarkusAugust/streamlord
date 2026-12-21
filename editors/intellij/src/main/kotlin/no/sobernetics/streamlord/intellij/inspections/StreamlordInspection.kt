@@ -19,6 +19,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import no.sobernetics.streamlord.analysis.Fix
 import no.sobernetics.streamlord.analysis.Issue
+import no.sobernetics.streamlord.analysis.IssueCode
 import no.sobernetics.streamlord.analysis.Severity
 import no.sobernetics.streamlord.analysis.Source
 import no.sobernetics.streamlord.analysis.SourceLanguage
@@ -51,12 +52,18 @@ abstract class StreamlordInspection internal constructor(
 
     /**
      * The issues of the file the editor shows: in a template IntelliJ reads as text, those no `<!--suppress ... -->` silences, read
-     * as the platform reads one in an HTML tree, where it does so itself.
+     * as the platform reads one in an HTML tree, where it does so itself. In an HTML tree the platform reads a comment for the
+     * tag around an end tag that matches nothing, and none before the end tag itself, so a `</template>` that ends Datastar's is
+     * read by the analysis there too, as VS Code and the check read it.
      */
     private fun shownIssues(file: PsiFile): List<Issue>? {
         val issues = issues(file) ?: return null
-        if (!StreamlordAnalysis.isTemplateText(file)) return issues
-        return withoutSuppressedInMarkup(Source(file.text, SourceLanguage.HTML, engine = templateEngine(file)), issues)
+        val source by lazy(LazyThreadSafetyMode.NONE) { Source(file.text, SourceLanguage.HTML, engine = templateEngine(file)) }
+        if (StreamlordAnalysis.isTemplateText(file)) return withoutSuppressedInMarkup(source, issues)
+        val ends = issues.filter { it.code == IssueCode.STRAY_TEMPLATE_END }
+        if (ends.isEmpty()) return issues
+        val kept = withoutSuppressedInMarkup(source, ends)
+        return issues.filter { it.code != IssueCode.STRAY_TEMPLATE_END || it in kept }
     }
 
     override fun checkFile(

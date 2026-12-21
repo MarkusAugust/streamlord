@@ -92,7 +92,7 @@ same findings in every 1.x:
 | `DatastarAttributeInspection` | `unknown-attribute`, `unknown-modifier`, `modifier-args`, `missing-key`, `unexpected-key`, `wrong-element`, `signal-name-expected`, `unexpected-value`, `missing-value`, `key-and-value`, `missing-key-or-value`, `pro-attribute`, `prefix-mismatch`, `indicator-without-action`, `indicator-order`, `indicator-shared`, `indicator-invalid-form`, `show-with-hidden`, `repeated-attribute`, `signal-name`, `computed-value`, `filter-pattern`, `signal-null`, `missing-nonce`, `invalid-nonce`, `unneeded-unsafe-eval` |
 | `UnknownSignalInspection` | `unknown-signal`, `signal-never-declared`, `signal-property-renamed` |
 | `DatastarKeyCaseInspection` | `key-case`, `key-case-wire`, `signal-name-hyphen`, `attribute-name-case`, `key-refused` |
-| `StreamlordMarkupInspection` | `mode-needs-selector`, `selector-without-transition`, `blank-selector`, `selector-newline`, `script-close`, `event-refused` |
+| `StreamlordMarkupInspection` | `mode-needs-selector`, `selector-without-transition`, `blank-selector`, `selector-newline`, `script-close`, `event-refused`, `stray-template-end` |
 
 The wording of a message may change in any release. Match on the code, never on the text.
 

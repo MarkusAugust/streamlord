@@ -113,6 +113,14 @@ public interface MarkupVisitor {
     public fun dropped(start: Int): Unit = Unit
 
     /**
+     * In a patch, the end tag that ends the template Datastar parses the patch in, by where it starts: the first
+     * `</template>` that ends no `<template>` the patch opened, outside raw text. A second ends nothing, as the body has
+     * no template open, and a page has none of Datastar's to end. Reported with [parent], only when [walkMarkup] is
+     * asked for it.
+     */
+    public fun patchEnded(start: Int): Unit = Unit
+
+    /**
      * Template code between a tag's attributes, which [walkMarkup] passes over with templates and which
      * may write attributes of its own, `<div <%= attrs %>>`. A template comment there is not reported.
      */
@@ -384,7 +392,12 @@ private fun scanMarkupTracked(
     comments: Set<String> = emptySet(),
     parents: Boolean = false,
 ): Boolean {
-    val tree = if (parents && context == NS_HTML) TreeBuilder(visitor::parent, TreeBuilder.readsAsPage(html), visitor::dropped) else null
+    val tree =
+        if (parents && context == NS_HTML) {
+            TreeBuilder(visitor::parent, TreeBuilder.readsAsPage(html), visitor::dropped, visitor::patchEnded)
+        } else {
+            null
+        }
 
     // Whether a tag is a template engine's own, `<th:block>` or `<c:forEach>`: a name with a colon, which no HTML or
     // custom element has, and which the engine takes out before the browser sees the page.
@@ -656,8 +669,8 @@ private fun scanMarkupTracked(
                 visitor.tag(lt, if (end < 0) n else end)
                 val name = tagName(html, lt + 2)
                 visitor.endTag(name, lt, if (end < 0) n else end)
-                if (end < 0) return false.also { if (!engineTag(name)) tree?.endTagAtEnd(name, html, lt + 2) }
-                if (!engineTag(name)) tree?.endTag(name)
+                if (end < 0) return false.also { if (!engineTag(name)) tree?.endTagAtEnd(name, lt, html, lt + 2) }
+                if (!engineTag(name)) tree?.endTag(name, lt)
                 // A `</p>` or `</br>` in foreign content closes the foreign elements, as an exiting tag does.
                 if (foreignNow && (name == "p" || name == "br")) exitForeign(lt)
                 val at = if (name == "br") -1 else endTagTarget(name)

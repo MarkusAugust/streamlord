@@ -118,8 +118,9 @@ class ElementPlacementTest {
         fun codes(src: String) = Analyzer().analyzeHtml(src).map { it.code.id }
         val wrong = """<span data-text="${'$'}draft +"></span>"""
         assertEquals(listOf("expression-syntax"), codes("<div></div>$wrong"))
-        assertEquals(emptyList(), codes("<div></div></template>$wrong"))
-        assertEquals(listOf("expression-syntax"), codes("<template></template>$wrong</template>"))
+        // The end tag is warned of, and what follows it is not judged.
+        assertEquals(listOf("stray-template-end"), codes("<div></div></template>$wrong"))
+        assertEquals(listOf("expression-syntax", "stray-template-end"), codes("<template></template>$wrong</template>"))
         assertEquals(listOf("expression-syntax"), codes("<!DOCTYPE html><body></template>$wrong</body>"))
     }
 

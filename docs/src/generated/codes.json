@@ -234,5 +234,9 @@
   {
     "code": "event-refused",
     "inspection": "StreamlordMarkupInspection"
+  },
+  {
+    "code": "stray-template-end",
+    "inspection": "StreamlordMarkupInspection"
   }
 ]

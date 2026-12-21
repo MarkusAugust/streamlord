@@ -28,6 +28,7 @@ internal class TreeBuilder(
     private val report: (start: Int, copy: Int, parent: Int, parentCopy: Int) -> Unit,
     private val page: Boolean,
     private val dropped: (start: Int) -> Unit = {},
+    private val patchEnded: (start: Int) -> Unit = {},
 ) {
     // A place in a list kept in order by a number that grows along it, so that two places are compared without a walk.
     private abstract class Ordered {
@@ -114,8 +115,10 @@ internal class TreeBuilder(
     private var fostering = false
     private var templates = 0
 
-    // The template a patch is read in, whose content is what Datastar patches in.
+    // The template a patch is read in, whose content is what Datastar patches in, and where the end tag starts that
+    // ends it, or -1.
     private var patchTemplate: Node? = null
+    private var patchEnd = -1
     private var started = false
     private var bookmark: Entry? = null
 
@@ -223,11 +226,17 @@ internal class TreeBuilder(
         endsInText = true
     }
 
-    fun endTag(name: String) {
+    /** An end tag, [start] where its `<` stands: the one that ends the template a patch is read in is reported as such. */
+    fun endTag(
+        name: String,
+        start: Int,
+    ) {
         if (!started) begin()
         tagStart = -1
         tagAttrs = emptyList()
+        val open = patchTemplate?.onStack == true
         if (inForeignNode()) endTagInForeign(name) else endTagOutsideForeign(name)
+        if (open && patchTemplate?.onStack == false) patchEnd = start
     }
 
     /**
@@ -276,11 +285,12 @@ internal class TreeBuilder(
     /** An end tag the markup ends inside, as [startTagAtEnd] reads it: in a patch, one cut after its name is an end tag. */
     fun endTagAtEnd(
         name: String,
+        start: Int,
         html: String,
         from: Int,
     ) {
         // One cut in its name is a `</td<>`, which closes nothing.
-        if (!page && cutIn(html, from) == CUT_OTHER) endTag(name)
+        if (!page && cutIn(html, from) == CUT_OTHER) endTag(name, start)
     }
 
     /**
@@ -329,6 +339,7 @@ internal class TreeBuilder(
             report(start, 0, at?.tag ?: -1, at?.let { number.getValue(it) } ?: 0)
             if (start !in merged) dropped(start)
         }
+        if (patchEnd >= 0) patchEnded(patchEnd)
     }
 
     /*
