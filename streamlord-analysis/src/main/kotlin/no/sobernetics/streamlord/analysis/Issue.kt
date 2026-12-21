@@ -165,6 +165,7 @@ public enum class IssueCode(
     SELECTOR_NEWLINE("selector-newline"),
     SCRIPT_CLOSE("script-close"),
     EVENT_REFUSED("event-refused"),
+    STRAY_TEMPLATE_END("stray-template-end"),
     ;
 
     /** The [id], so a Kotlin template that holds a code writes it as the editors show it. */

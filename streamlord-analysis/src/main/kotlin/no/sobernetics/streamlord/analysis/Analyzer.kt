@@ -1062,7 +1062,7 @@ public class Analyzer {
                     engine = opts.source.engine,
                 )
         }
-        issues += markup.documentIssues(src, tags, applied, parents, opts.prefix, movable = templates)
+        issues += markup.documentIssues(src, tags, applied, parents, opts.prefix, movable = templates, patchEnd = walk.patchEnd)
         return issues
     }
 

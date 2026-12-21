@@ -1142,3 +1142,29 @@ executeScript("el.innerHTML = '<\\/script>'")
 ```
 
 More: [Security](/security/#check-where-you-redirect).
+
+### `stray-template-end`
+
+A file without `</html>`, `</head>` or `</body>` is a patch, which Datastar parses inside a
+`<template>` of its own and patches in what that holds. A `</template>` that ends no `<template>`
+the file opened ends Datastar's, and nothing after it is patched in: what follows declares no
+signal and runs nothing, and a signal declared there is `unknown-signal` where it is read. The
+first such `</template>` is warned of; a page has no template of Datastar's to end, and one in a
+`<textarea>` or a `<script>` is text.
+
+Severity: Warning, which the check in the build does not fail on. A partial of a template engine
+may end a `<template>` that the file it is included in opens. Then write
+`<!--suppress StreamlordMarkupInspection -->` right before the `</template>`, or before the first
+tag to cover the whole file, in every editor and in the check.
+
+```html
+<!-- wrong -->
+<div data-signals:open="false"></div>
+</template>
+<p data-show="$open"></p>
+<!-- right -->
+<div data-signals:open="false"></div>
+<p data-show="$open"></p>
+```
+
+More: [Editors and CI](/editors/#what-the-plugin-does).

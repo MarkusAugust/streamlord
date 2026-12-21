@@ -139,6 +139,23 @@ class CheckTest {
     }
 
     @Test
+    fun `a stray template end in a partial is a warning that fails nothing, and a suppress comment silences it`() {
+        write("src/main/kotlin/page/Page.kt", "package page\nfun f() = 1\n")
+        write("src/main/resources/templates/footer.peb", "<p>Bye</p>\n</div>\n</template>\n")
+        val ran = check("--resources", "src/main/resources", "--report", "build/reports/streamlord.txt")
+        assertEquals(0, ran.exit, ran.out + ran.err)
+        val report = project.resolve("build/reports/streamlord.txt").readLines()
+        assertEquals(1, report.size, report.toString())
+        val line = Regex("""^src/main/resources/templates/footer\.peb:3:1: warning: This </template> .*\[stray-template-end]$""")
+        assertContains(report[0], line)
+
+        write("src/main/resources/templates/footer.peb", "<p>Bye</p>\n</div>\n<!--suppress StreamlordMarkupInspection -->\n</template>\n")
+        val silenced = check("--resources", "src/main/resources", "--report", "build/reports/streamlord.txt")
+        assertEquals(0, silenced.exit, silenced.out + silenced.err)
+        assertEquals(emptyList(), project.resolve("build/reports/streamlord.txt").readLines())
+    }
+
+    @Test
     fun `an error fails the check, and the report holds what does not fail it too`() {
         // A signal read with a hyphen, a warning that fails nothing, and an expression that stops short.
         write(

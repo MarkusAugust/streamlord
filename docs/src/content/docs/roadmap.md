@@ -13,27 +13,7 @@ of the work, and nothing has a date.
 
 | Order | Planned | What you do today |
 |---|---|---|
-| 1 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | close each `<template>` in the file that opens it |
-| 2 | [Starter templates](#starter-templates) | copy the `demo` module |
-
-## The reading of markup, before 1.0
-
-The editors read the markup of templates and HTML files as the browser builds it, held to Chromium,
-WebKit and parse5. One place is known where they do not:
-
-- A file without `</html>`, `</head>` or `</body>` is a patch, which Datastar parses inside a
-  `<template>` of its own. A `</template>` in it that closes no `<template>` the file opened ends
-  Datastar's instead, and the browser patches in nothing that follows it. The editors read on as
-  if the patch went on.
-
-Planned: the editors read what follows such a `</template>` as the browser does.
-
-**Until then:** close each `<template>` in the file that opens it.
-
-Two readings are not on this list, because they are chosen. Markup in raw text, such as
-`<textarea>` or `<script>`, is read as markup. Where the browsers disagree, the editors follow the
-HTML standard: Chromium closes less than the standard and WebKit do at a `</form>` inside a
-`<template>`.
+| 1 | [Starter templates](#starter-templates) | copy the `demo` module |
 
 ## Starter templates
 

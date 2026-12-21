@@ -97,6 +97,34 @@ class ElementPlacementTest {
     }
 
     @Test
+    fun `what follows the end of Datastar's template in a patch declares nothing, since Datastar patches in none of it`() {
+        assertEquals(listOf("a"), declared("""<div $a></div></template><div data-signals:b="1"></div>"""))
+        assertEquals(emptyList(), declared("""<div><p></template><span $a></span>"""))
+        assertEquals(emptyList(), declared("""<table><tr><td></template><div $a></div>"""))
+        assertEquals(emptyList(), declared("""<svg><g></template><g $a></g></svg>"""))
+        // One that ends a template the patch opened ends that one alone.
+        assertEquals(listOf("a"), declared("""<template><div $a></div></template></template><div data-signals:b="1"></div>"""))
+        // In raw text it is text.
+        assertEquals(listOf("a"), declared("""<textarea></template></textarea><div $a></div>"""))
+        assertEquals(listOf("a"), declared("""<script>"</template>"</script><div $a></div>"""))
+        // A select after it is never imported.
+        assertEquals(emptyList(), declared("""</template><select><option $a>x</option></select>"""))
+        // A page has no template of Datastar's to end.
+        assertEquals(listOf("a"), declared("""<!DOCTYPE html><body></template><div $a></div></body>"""))
+    }
+
+    @Test
+    fun `what follows the end of Datastar's template in a patch applies nothing, so nothing of it is checked`() {
+        fun codes(src: String) = Analyzer().analyzeHtml(src).map { it.code.id }
+        val wrong = """<span data-text="${'$'}draft +"></span>"""
+        assertEquals(listOf("expression-syntax"), codes("<div></div>$wrong"))
+        // The end tag is warned of, and what follows it is not judged.
+        assertEquals(listOf("stray-template-end"), codes("<div></div></template>$wrong"))
+        assertEquals(listOf("expression-syntax", "stray-template-end"), codes("<template></template>$wrong</template>"))
+        assertEquals(listOf("expression-syntax"), codes("<!DOCTYPE html><body></template>$wrong</body>"))
+    }
+
+    @Test
     fun `a select holds a title or a style as the body does`() {
         // Since customizable select the browser keeps them, as the reading does, and what follows their end tag is markup.
         assertEquals(listOf("a", "b"), declared("""<select><title>t</title><option $a>x</option></select><div data-signals:b="1">"""))

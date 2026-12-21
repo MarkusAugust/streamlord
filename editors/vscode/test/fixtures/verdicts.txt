@@ -13715,6 +13715,11 @@ value-as-expression 72-79 warning: Datastar runs data-text as code, and the temp
 value-as-expression 149-156 warning: Datastar runs data-text as code, and the template writes `{{ b }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-b, and read it with el.dataset.b.
   fix "Move the value into data-b" 148-157 "el.dataset.b" (not preferred)
     edit 137-137 "data-b=\"{{ b }}\" "
+== corpus/markup-suppression.json: a suppress comment right before a </template> that ends Datastar's template silences it
+== corpus/markup-suppression.json: before the first tag it silences such a </template> too
+== corpus/markup-suppression.json: right before such a </template> inside an element left open it silences it
+== corpus/markup-suppression.json: a comment that names another inspection leaves such a </template>
+stray-template-end 57-68 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
 == corpus/markup.json: text inside a body is inside an element
 == corpus/markup.json: a complete element with an id
 == corpus/markup.json: top-level text in a patch with a selector, which the client patches too
@@ -13790,6 +13795,27 @@ unknown-signal 341-345 warning: No markup or code in the project defines the sig
 unknown-signal 348-352 warning: No markup or code in the project defines the signal 'inB'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/references.json: data-star-ignore ends with its element under the alias
 unknown-signal 124-128 warning: No markup or code in the project defines the signal 'inA'. Declared by pages outside this project, or patched from JSON text built elsewhere?
+== corpus/stray-template-end.json: a </template> that ends no <template> of the file is a warning on the end tag, and what follows it is not judged
+stray-template-end 38-49 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
+== corpus/stray-template-end.json: it ends Datastar's template from inside an element left open
+expression-syntax 20-21 error: Datastar expression: Unexpected end of input
+stray-template-end 31-42 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
+== corpus/stray-template-end.json: and from a cell of a table
+stray-template-end 16-27 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
+== corpus/stray-template-end.json: and from an svg
+stray-template-end 8-19 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
+== corpus/stray-template-end.json: one that ends a template the file opened is none, and the next one is
+stray-template-end 28-39 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
+== corpus/stray-template-end.json: the first alone: a second ends nothing, as no template is open
+stray-template-end 0-11 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
+== corpus/stray-template-end.json: a template the file opens and closes is silent
+== corpus/stray-template-end.json: in raw text it is text, and silent
+== corpus/stray-template-end.json: a page has no template of Datastar's to end, so it is silent
+== corpus/stray-template-end.json: in a template file read as a patch it is a warning too
+stray-template-end 43-54 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
+== corpus/stray-template-end.json: a Thymeleaf fragment's own tags change nothing of it
+stray-template-end 36-47 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
+== corpus/stray-template-end.json: a template file read as a page is silent
 == corpus/template-value-as-expression.json: a tag in a JavaScript string of data-text is a warning, with a fix that moves it into a data-* attribute
 value-as-expression 18-28 warning: Datastar runs data-text as code, and the template writes `{{ name }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
   fix "Move the value into data-name" 17-29 "el.dataset.name" (not preferred)
@@ -15704,6 +15730,8 @@ pro-attribute 3524-3544 hint: data-custom-validity is a Datastar Pro attribute; 
 pro-action 3623-3633 hint: @clipboard is a Datastar Pro action; it needs the Pro bundle.
 pro-action 3678-3683 hint: @intl is a Datastar Pro action; it needs the Pro bundle.
 pro-action 3775-3779 hint: @fit is a Datastar Pro action; it needs the Pro bundle.
+== real/html/stray-template.html
+stray-template-end 354-365 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
 == real/html/values.html
 action-argument 295-307 warning: @get takes a string as uri, and function(){} is a function.
 action-argument 377-378 warning: @get takes a string as uri, and 1 is a number, so Datastar throws FetchNoUrlProvided and sends nothing.

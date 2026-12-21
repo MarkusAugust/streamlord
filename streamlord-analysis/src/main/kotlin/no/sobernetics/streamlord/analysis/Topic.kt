@@ -88,6 +88,7 @@ public fun topicOf(code: IssueCode): Topic =
         IssueCode.SELECTOR_NEWLINE,
         IssueCode.SCRIPT_CLOSE,
         IssueCode.EVENT_REFUSED,
+        IssueCode.STRAY_TEMPLATE_END,
         -> Topic.MARKUP
     }
 

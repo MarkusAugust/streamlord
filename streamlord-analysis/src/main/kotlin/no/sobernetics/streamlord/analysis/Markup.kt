@@ -370,8 +370,13 @@ internal class Walked(
     val templateComments: List<IntRange> = emptyList(),
     /** Each tag's elements in the browser's tree, by where the tag starts: its own first, then its copies. */
     val elements: Map<Int, List<Placed>> = emptyMap(),
-    /** Where each start tag starts that the browser drops, whose attributes no element of its tree takes. */
+    /**
+     * Where each start tag starts that the browser drops, whose attributes no element of its tree takes, or of which
+     * Datastar patches in no element: in a patch, each after a `</template>` that ends the template Datastar parses it in.
+     */
     val dropped: Set<Int> = emptySet(),
+    /** In a patch, where the `</template>` starts that ends the template Datastar parses it in, or -1 ([MarkupVisitor.patchEnded]). */
+    val patchEnd: Int = -1,
 ) {
     /** The element the browser's tree puts each opening tag's own element in, by where the tag starts, or null at the top. */
     val parents: Map<Int, Tag?>
@@ -441,6 +446,7 @@ private fun readTokens(
     val skipped = ArrayList<IntRange>()
     val elements = HashMap<Int, ArrayList<Placed>>()
     val dropped = HashSet<Int>()
+    var patchEnd = -1
     walkMarkup(
         withTemplateTagNames(html),
         object : MarkupVisitor {
@@ -501,6 +507,10 @@ private fun readTokens(
                 dropped += start
             }
 
+            override fun patchEnded(start: Int) {
+                patchEnd = start
+            }
+
             override fun declaration(
                 start: Int,
                 end: Int,
@@ -519,7 +529,7 @@ private fun readTokens(
         .lastOrNull { !it.closing }
         ?.takeIf { tag -> tag.attributes.lastOrNull()?.let { it.quoted && it.valueEnd >= html.length } == true }
         ?.let { dropped -= it.start }
-    return Walked(Tokens(tags), code, skipped, elements, dropped)
+    return Walked(Tokens(tags), code, skipped, elements, dropped, patchEnd)
 }
 
 /**
@@ -530,6 +540,8 @@ private fun readTokens(
  * them: its own, the copies the tree builder makes of a formatting element left open, and those a `<selectedcontent>`
  * holds of the selected option's content, each of which carries the tag's attributes. A tag is applied where any of its elements stands outside every element with `data-ignore`.
  * A tag the browser drops ([dropped]), a `<td>` outside a table, applies nothing: no element carries its attributes.
+ * Nor does one in a patch after a `</template>` that ends the template Datastar parses the patch in, since Datastar
+ * patches in nothing that follows it.
  */
 internal fun appliedTags(
     tags: List<Tag>,
@@ -1479,8 +1491,9 @@ public class MarkupValidator(
 
     /**
      * The checks that read the whole document [src] of [tags], of which the client applies [applied]: a
-     * signal two indicators write, an indicator beside a form that may never end its request, and a
-     * `<meta>` policy Datastar cannot run under. [parents] gives the element each tag's element stands in, as core's
+     * signal two indicators write, an indicator beside a form that may never end its request, a
+     * `<meta>` policy Datastar cannot run under, and in a patch the `</template>` that ends Datastar's template, which
+     * starts at [patchEnd]. [parents] gives the element each tag's element stands in, as core's
      * walk reads it. The fix that adds the nonce is offered where the text is [movable], as in [validateAttributes].
      * The indicator checks judge no element from the first `<form>` inside a form ([nestedForm]) on: a page drops
      * the inner one, a patch keeps both, and which the file is cannot always be told.
@@ -1492,11 +1505,37 @@ public class MarkupValidator(
         parents: Map<Int, Tag?>,
         prefix: String,
         movable: Boolean,
+        patchEnd: Int = -1,
     ): List<Issue> {
         val nested = nestedForm(tags)
         val known = applied.takeWhile { it.start < nested }
         return sharedIndicators(src, tags, known, prefix) + indicatorsWithInvalidForm(src, tags, known, prefix, FormsAround(parents)) +
-            metaPolicy(src, tags, applied, prefix, movable)
+            metaPolicy(src, tags, applied, prefix, movable) + strayTemplateEnd(tags, patchEnd)
+    }
+
+    /**
+     * The `</template>` of a patch that ends no `<template>` the file opened, which starts at [patchEnd]: it ends the
+     * template Datastar parses the patch in, and Datastar patches in nothing after it, so what follows declares and
+     * applies nothing. A partial may close a template another file opens, which the file cannot show, so it is a
+     * warning, which a `<!--suppress -->` silences.
+     */
+    private fun strayTemplateEnd(
+        tags: List<Tag>,
+        patchEnd: Int,
+    ): List<Issue> {
+        if (patchEnd < 0) return emptyList()
+        val end = tags.firstOrNull { it.closing && it.start == patchEnd } ?: return emptyList()
+        return listOf(
+            Issue(
+                end.start,
+                end.end,
+                "This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and " +
+                    "Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, " +
+                    "silence it with <!--suppress ${topicOf(IssueCode.STRAY_TEMPLATE_END).inspection} -->.",
+                Severity.WARNING,
+                IssueCode.STRAY_TEMPLATE_END,
+            ),
+        )
     }
 
     /**

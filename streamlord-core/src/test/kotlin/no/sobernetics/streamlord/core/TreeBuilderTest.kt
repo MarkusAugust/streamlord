@@ -254,6 +254,98 @@ class TreeBuilderTest {
         assertEquals("body(a#a(div#d))", elements("<!DOCTYPE html><body></body><a id=a><div id=d>x</a "))
     }
 
+    @Test
+    fun `an end tag of a template a patch did not open ends Datastar's, and what follows is no element of the patch`() {
+        // Datastar takes the content of the template it parses the patch in; what follows the end goes into the body.
+        assertEquals("b,c", dropped("<div id=a></div></template><div id=b><span id=c></span></div>"))
+        assertEquals("a,d,u", dropped("</template><template id=u><div id=a></div></template><div id=d>"))
+        // It ends the template from wherever the patch stands: in an element, a table, an svg or a math.
+        assertEquals("s", dropped("<div id=d><p id=p></template><span id=s>"))
+        assertEquals("x", dropped("<table id=t><tr id=r><td id=c></template><div id=x>"))
+        assertEquals("c", dropped("<table id=t><tr id=r></template><td id=c>"))
+        assertEquals("c", dropped("<svg id=v><g id=g></template><circle id=c>"))
+        assertEquals("b", dropped("<math id=m><mi id=i></template><b id=b>"))
+        // A formatting element left open is not opened again after it.
+        assertEquals("i", dropped("<b id=b></template><i id=i>"))
+        // One that ends a template the patch opened ends that one alone.
+        assertEquals("c", dropped("<template id=t><div id=a></div></template><div id=b></div></template><div id=c>"))
+        // In raw text it is text.
+        assertEquals("", dropped("<textarea id=x></template></textarea><div id=d>"))
+        assertEquals("", dropped("<script id=x>\"</template>\"</script><div id=d>"))
+        // On a page no template is open, so it is ignored.
+        assertEquals("", dropped("<!DOCTYPE html><body><div id=a></div></template><div id=b></div></body>"))
+        assertEquals("", dropped("<!DOCTYPE html><body><template id=t></template></template><div id=b></div></body>"))
+    }
+
+    // Where each end tag starts that the walk reports as the end of the template Datastar parses a patch in.
+    private fun patchEnds(
+        html: String,
+        parents: Boolean = true,
+    ): List<Int> {
+        val out = ArrayList<Int>()
+        walkMarkup(
+            html,
+            object : MarkupVisitor {
+                override fun attribute(
+                    tag: String,
+                    name: String,
+                    nameStart: Int,
+                    valueStart: Int,
+                    valueEnd: Int,
+                    quoted: Boolean,
+                ) = Unit
+
+                override fun patchEnded(start: Int) {
+                    out += start
+                }
+            },
+            parents = parents,
+        )
+        return out
+    }
+
+    @Test
+    fun `the end tag that ends Datastar's template is reported where it starts, the first alone`() {
+        fun first(html: String) = listOf(html.indexOf("</template"))
+
+        fun last(html: String) = listOf(html.lastIndexOf("</template"))
+        for (html in listOf(
+            "<div id=a></div></template><div id=b>",
+            "</template>",
+            "<div><p></template><span>",
+            "<table><tr><td></template><div>",
+            "<table><tr></template><td>",
+            "<svg><g></template><circle>",
+            "<math><mi></template><b>",
+            // Cut after its name, it ends at the `</template>` Datastar closes the patch with.
+            "<div></template ",
+        )) {
+            assertEquals(first(html), patchEnds(html), html)
+        }
+        // A second ends nothing: the body has no template open.
+        assertEquals(first("</template></template>"), patchEnds("</template></template>"))
+        // One that ends a template the patch opened is none; the next is.
+        assertEquals(last("<template><p></p></template></template>"), patchEnds("<template><p></p></template></template>"))
+        assertEquals(emptyList(), patchEnds("<template><p></p></template><div></div>"))
+        // In raw text it is text, and on a page no template is open.
+        assertEquals(emptyList(), patchEnds("<textarea></template></textarea><div>"))
+        assertEquals(emptyList(), patchEnds("<script>\"</template>\"</script><div>"))
+        assertEquals(emptyList(), patchEnds("<!DOCTYPE html><body></template><div></div></body>"))
+        assertEquals(emptyList(), patchEnds("<!DOCTYPE html><body><template></template></template></body>"))
+        // Only a walk asked for the tree reports it.
+        assertEquals(emptyList(), patchEnds("</template>", parents = false))
+    }
+
+    @Test
+    fun `a select after the end of Datastar's template is none of the patch's, nor is a copy it shows`() {
+        val select =
+            "<select id=s><button id=t><selectedcontent id=c></selectedcontent></button>" +
+                "<option id=o><b id=b>x</b></option></select>"
+        assertEquals("o+c", tree(select)["b"])
+        assertEquals("b,c,o,s,t", dropped("<div id=a></div></template>$select"))
+        assertEquals("-", tree("<div id=a></div></template>$select")["b"])
+    }
+
     // Where parse5 8.1.1 reads the standard of 18 December 2026 otherwise; Chromium 161 and WebKit 26.4 build these trees.
     @Test
     fun `an end tag of a table body in a row closes the row only where both the body and a row are in table scope`() {

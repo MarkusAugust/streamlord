@@ -10,7 +10,9 @@ import no.sobernetics.streamlord.core.client.regex
  * - a comment counts where its text holds `<!--suppress ` (one space, as written) and, among its words, the name of the
  *   inspection IntelliJ shows the issue with, or `ALL`, spelt as IntelliJ spells it;
  * - it silences the issues of the tag after it, wherever it stands between that tag and the tag before it, or its parent's
- *   start tag, with text or template tags between; not the elements inside that tag;
+ *   start tag, with text or template tags between; not the elements inside that tag. An end tag that holds an issue of its
+ *   own, a `</template>` that ends Datastar's, is such a tag too: the platform reads the comment before the tag around an end
+ *   tag that matches nothing, or none, so the plugin reads this one by this reading in an HTML tree as well;
  * - before the first tag of the file, after a doctype or text too, it silences the whole file.
  */
 
@@ -47,14 +49,14 @@ private class MarkupSuppressions(
         names(0, tags.firstOrNull { !it.closing }?.start ?: text.length)
     }
 
-    /** Whether a comment silences [inspection] at [at]: one before the start tag that holds it, or one before the first tag. */
+    /** Whether a comment silences [inspection] at [at]: one before the tag that holds it, or one before the first tag. */
     fun silences(
         at: Int,
         inspection: String,
     ): Boolean {
         fun silenced(names: Set<String>) = inspection in names || ALL in names
         if (silenced(file)) return true
-        val tag = tags.firstOrNull { !it.closing && at >= it.start && at < it.end } ?: return false
+        val tag = tags.firstOrNull { at >= it.start && at < it.end } ?: return false
         val before = tags.lastOrNull { it.end <= tag.start }?.end ?: 0
         return silenced(names(before, tag.start))
     }
@@ -72,7 +74,7 @@ internal fun markupUnsuppressed(
 
 /**
  * [markupUnsuppressed] for a host that has no reading of its own of a suppress comment in the file, IntelliJ's for a template it
- * reads as text: where it reads HTML, the platform's own does the same.
+ * reads as text: where it reads HTML, the platform's own does the same, but for an end tag that matches nothing.
  */
 @InternalStreamlordApi
 public fun withoutSuppressedInMarkup(
