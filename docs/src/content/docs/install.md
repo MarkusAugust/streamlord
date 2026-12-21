@@ -97,14 +97,16 @@ The examples on these pages leave their imports out. These are the packages they
 |---|---|
 | `no.sobernetics.streamlord.ktor.*` | Ktor's calls: `respondDatastar`, `readSignals`, `StreamlordPlugin` |
 | `no.sobernetics.streamlord.spring.*` | Spring's calls: `datastarStream`, `readSignals`, `StreamlordExceptionHandler` |
-| `no.sobernetics.streamlord.html.*` | the kotlinx.html DSL: `dataOnClick`, `signal`, `post`, `patchElements { }` |
-| `no.sobernetics.streamlord.core.application.*` | `Streamlord`, the instance and its settings |
+| `no.sobernetics.streamlord.html.*` | the kotlinx.html DSL: `dataOnClick`, `signal`, `post`, `patchElements { }`, and the options of an action, `FetchOptions` |
+| `no.sobernetics.streamlord.core.application.*` | `Streamlord`, the instance and its settings, such as `StreamAuthorization` |
 | `no.sobernetics.streamlord.core.domain.*` | the values the calls take, such as `ElementPatchMode` |
 | `no.sobernetics.streamlord.core.port.driving.*` | `DatastarStream`, the stream a handler writes to, and `patchSignals` of a class |
+| `no.sobernetics.streamlord.core.json.*` | JSON values and how they are written: `JsonValue`, `JsonObject`, `JsonWriter` |
 | `no.sobernetics.streamlord.core.*` | `StreamlordException` and the exceptions a handler answers, such as `SignalsTooLargeException` |
 | `no.sobernetics.streamlord.json.kotlinx.*`, `no.sobernetics.streamlord.json.jackson.*` | the codecs, `KotlinxSignalsCodec` and `JacksonSignalsCodec` |
 | `no.sobernetics.streamlord.test.*` | the assertions of `streamlord-test` |
 | `no.sobernetics.streamlord.spring.test.*` | `mvc.datastar` and the other test helpers for Spring |
+| `no.sobernetics.streamlord.analysis.*` | the check as a test: `Analyzer`, `checkProject`, `IssueCode`, `Severity` |
 
 ## 2. Add Datastar to your page
 
