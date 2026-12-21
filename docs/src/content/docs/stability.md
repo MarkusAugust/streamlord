@@ -7,8 +7,8 @@ description: "What stays the same through every 1.x release, what is left out, a
 >
 > Gorvek of Bonereach
 
-Streamlord is still at 0.x, and until 1.0.0 any minor release may break your code. The
-[changelog](/changelog/) says what each one asks of you.
+Until 1.0.0, any release may break your code, a release candidate such as 1.0.0-rc1 included.
+The [changelog](/changelog/) says what each one asks of you.
 
 From 1.0.0, every 1.x release keeps what this page lists. A minor release adds things, and a patch
 release fixes them. Only 2.0 may change or remove what is listed here. Before 2.0 removes

@@ -13,23 +13,8 @@ of the work, and nothing has a date.
 
 | Order | Planned | What you do today |
 |---|---|---|
-| 1 | [New names for the kotlinx.html modules](#new-names-for-the-kotlinxhtml-modules) | nothing |
-| 2 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | close each `<template>` in the file that opens it |
-| 3 | [Starter templates](#starter-templates) | copy the `demo` module |
-
-## New names for the kotlinx.html modules
-
-Planned: the two DSL modules get names that say they are for kotlinx.html.
-
-| Today | After |
-|---|---|
-| `io.github.markusaugust.streamlord:streamlord-html` | `io.github.markusaugust.streamlord:streamlord-kotlinx-html` |
-| `io.github.markusaugust.streamlord:streamlord-html-pro` | `io.github.markusaugust.streamlord:streamlord-kotlinx-html-datastar-pro` |
-
-In the release that renames them, the old names are published too, and point to the new ones.
-After that release only the new names are published. Packages and imports do not change.
-
-**Until then:** nothing. In that release, change the two names in your build.
+| 1 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | close each `<template>` in the file that opens it |
+| 2 | [Starter templates](#starter-templates) | copy the `demo` module |
 
 ## The reading of markup, before 1.0
 

@@ -149,6 +149,13 @@ All notable changes to Streamlord are recorded here. The format follows
   | `intl(type, value, mapOf(...), "nb")` | `intl(type, value, "nb", options = mapOf(...))` |
   | `intl(type, value, mapOf(...))` | `intl(type, value, options = mapOf(...))` |
 
+- The check in the build fails on a new warning, `value-as-expression`: a value from outside handed
+  to a DSL call that takes an expression, `dataText(userName)`, or a template tag in an attribute
+  Datastar runs, `data-text="'{{ name }}'"`. A build that passed may fail. Move the value into a
+  `data-*` attribute read with `el.dataset`, as
+  [Values from outside](https://streamlord.sobernetics.no/values/) shows, or silence a value you
+  know is yours with `@Suppress` or `<!--suppress -->`.
+
 ### Added
 
 - The check in the build writes every finding as JSON too, one object to a line, in
@@ -196,8 +203,7 @@ All notable changes to Streamlord are recorded here. The format follows
   Code and in the check in the build too, not in IntelliJ alone, and in IntelliJ in a template it
   reads as text. All three read it as IntelliJ does: the names of the inspections, with commas
   between, or `ALL`; it silences the tag right after it, and before the first tag of the file the
-  whole file. In IntelliJ the inspection that shows `value-as-expression` is now named "Value
-  written into a Datastar expression"; its id, which `@Suppress` takes, is the same.
+  whole file.
 - Replay in the Stream Inspector, in both editors: **Back** and **Forward** by the signal store
   show the store as it was after each event in the list, and **Live** the store now. The event
   shown is framed in the list, and the line beside the buttons says where you are,
@@ -259,7 +265,9 @@ All notable changes to Streamlord are recorded here. The format follows
   ended. Drop a keep-alive flow you merged in yourself; `Streamlord(heartbeat = null)` turns it
   off, as a test under `runTest` whose flow waits on a real thread needs, or virtual time runs
   ahead and the comments come without pause.
-
+- In IntelliJ the inspection `KotlinInterpolationInspection` is named "Value written into a
+  Datastar expression", where it was "Kotlin value in a Datastar expression", since it now covers
+  templates too. Its id, which `@Suppress` and `<!--suppress -->` take, is the same.
 - The inline functions you call, `patchElements { }`, `stream.patchElements { }` and
   `elementsResponse { }` of the kotlinx.html module and the typed `readSignals<T>()` of Ktor and
   Spring, have their bodies copied into your code, and so did the constructors and the opt-in
@@ -344,8 +352,6 @@ All notable changes to Streamlord are recorded here. The format follows
   `streamlord-analysis`: `GET /` for a URL with no path, where IntelliJ offered `GET ` with nothing
   after it, and `GET /orders/{{id}}` for a variable in the path, where both offered
   `GET /orders/http://x`.
-- The IntelliJ plugin's test of the Stream Inspector's IPv6 fallback no longer fails when another
-  program, such as OrbStack for a container, takes the same port on 127.0.0.1 while it runs.
 - The Stream Inspector says "Connection timed out at localhost:8080." in both editors when nothing
   answers the connection. IntelliJ said it was refused and asked whether the server was running,
   and VS Code gave Node's error code, or on macOS said `::1` refused. VS Code names a refused
