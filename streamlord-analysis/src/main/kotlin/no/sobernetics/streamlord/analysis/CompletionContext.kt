@@ -150,9 +150,14 @@ internal fun Analyzer.expressionAtCaret(
             ?: return null
     val spec = catalog.expressionCallSites[site.name] ?: return null
     val strings = joinedExpressionStrings(site, spec, src, lex(src))
+    // A key before the expression, `dataClass("hidden", open)`, is no expression however the expression is written.
+    val keys = site.positional.take(spec.arg ?: if (site.positional.size >= 2) 1 else 0)
     val s =
         strings.firstOrNull { it.start < offset && offset <= it.end } ?: strings.firstOrNull()
-            ?: site.args.mapNotNull { it.string }.firstOrNull { it.start < offset && offset <= it.end } ?: return null
+            ?: site.args
+                .filter { it !in keys }
+                .mapNotNull { it.string }
+                .firstOrNull { it.start < offset && offset <= it.end } ?: return null
     if (offset <= s.start || offset > s.contentEnd + (if (s.unterminated) 1 else 0) || !inLiteral(s, offset)) return null
     // dataOnSignalPatch also writes the filter, so the call is looked up among the attribute's own names.
     val patch = catalog.attributesByName["on-signal-patch"]?.kotlin?.contains(site.name) == true
