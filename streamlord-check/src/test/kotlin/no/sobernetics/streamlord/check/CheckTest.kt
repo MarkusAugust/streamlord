@@ -94,7 +94,8 @@ class CheckTest {
             "package page\nimport io.ktor.server.routing.get\nimport io.ktor.server.routing.post\n" +
                 "import io.ktor.server.routing.Route\nimport io.ktor.server.response.respondText\n" +
                 "import no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\n\n" +
-                "fun Route.pages() {\n    get(\"/\") { call.respondText(\"ok\") }\n    post(\"/orders/archive\") { call.respondText(\"ok\") }\n}\n\n" +
+                "fun Route.pages() {\n    get(\"/\") { call.respondText(\"ok\") }\n" +
+                "    post(\"/orders/archive\") { call.respondText(\"ok\") }\n}\n\n" +
                 "fun FlowContent.page(name: String) {\n" +
                 "    button {\n        dataIndicator(\"orders._archiving\")\n        dataOnClick(post(\"/orders/archive\"))\n" +
                 "        +\"Archive\"\n    }\n" +

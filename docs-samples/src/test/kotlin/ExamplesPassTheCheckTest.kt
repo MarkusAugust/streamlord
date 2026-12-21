@@ -37,7 +37,8 @@ class ExamplesPassTheCheckTest {
                 )
             val out = work.resolve("out.txt")
             val err = work.resolve("err.txt")
-            val exit = ProcessBuilder(command).directory(work).redirectOutput(out).redirectError(err).start().waitFor()
+            val process = ProcessBuilder(command).directory(work).redirectOutput(out).redirectError(err)
+            val exit = process.start().waitFor()
             // 2 is a check that could not run or knew no types: then it said nothing of the examples.
             assertEquals(1, exit, "the check ended with $exit:\n${out.readText()}\n${err.readText()}")
             val refused = out.readLines().filter { "[value-as-expression]" in it }
