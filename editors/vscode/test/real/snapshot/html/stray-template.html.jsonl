@@ -1,5 +1,6 @@
 {"what":"file","language":"html"}
 {"what":"diagnostic","code":"unknown-signal","link":"https://streamlord.sobernetics.no/messages/#unknown-signal","message":"No markup or code in the project defines the signal 'strayLost'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the setting streamlord.diagnostics.unknownSignals off.","range":"5:20-5:30","severity":"Warning","source":"streamlord"}
+{"what":"diagnostic","code":"stray-template-end","link":"https://streamlord.sobernetics.no/messages/#stray-template-end","message":"This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.","range":"7:1-7:12","severity":"Warning","source":"streamlord"}
 {"what":"hover","at":"2:2-2:5","answers":[{"contents":[{"value":"4a87e9ccd6f2"}],"range":"2:2-2:5"}]}
 {"what":"hover","at":"2:6-2:29","answers":[{"contents":[{"value":"72a588cb09f2"}],"range":"2:6-2:29"}]}
 {"what":"hover","at":"3:4-3:12","answers":[{"contents":[{"value":"5844d3acba46"}],"range":"3:4-3:12"}]}
