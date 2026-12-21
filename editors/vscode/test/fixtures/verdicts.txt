@@ -15514,6 +15514,9 @@ kotlin-interpolation 60-66 error: Kotlin interpolates $count here; the browser w
   fix "Escape as \\$count" 60-60 "\\"
 == real/drawn/kotlin/kotlin-interpolation-2.kt
 == real/drawn/kotlin/kotlin-interpolation-3.kt
+== real/drawn/kotlin/kotlin-interpolation-4.kt
+kotlin-interpolation 46-48 error: Kotlin interpolates $n here, and data-ref takes a signal name, not an expression. Write n.
+  fix "Write n" 46-48 "n"
 == real/drawn/kotlin/missing-nonce-1.kt
 == real/drawn/kotlin/mode-needs-selector-1.kt
 mode-needs-selector 66-79 error: patchElements throws: Patch mode 'append' requires a selector.
@@ -15540,9 +15543,6 @@ signal-name-hyphen 59-68 error: A signal name holds no hyphen: Datastar's client
 == real/drawn/kotlin/silent-2.kt
 == real/drawn/kotlin/silent-3.kt
 == real/drawn/kotlin/silent-4.kt
-== real/drawn/kotlin/silent-6.kt
-kotlin-interpolation 46-48 error: Kotlin interpolates $n here, and data-ref takes a signal name, not an expression. Write n.
-  fix "Write n" 46-48 "n"
 == real/drawn/kotlin/silent-7.kt
 == real/drawn/kotlin/silent-8.kt
 == real/drawn/kotlin/silent-9.kt
