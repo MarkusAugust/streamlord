@@ -110,10 +110,17 @@ public class JsonArray(
     override fun toString(): String = toJson()
 }
 
-public data class JsonString(
-    val value: String,
+/** A JSON string. A value: equal to another holding the same [value]. */
+public class JsonString(
+    public val value: String,
 ) : JsonValue {
     override fun toKotlin(): String = value
+
+    override fun equals(other: Any?): Boolean = other is JsonString && value == other.value
+
+    override fun hashCode(): Int = value.hashCode()
+
+    override fun toString(): String = "JsonString(value=$value)"
 }
 
 /**
@@ -121,11 +128,13 @@ public data class JsonString(
  * Ask for the width you need. The accessors never throw on a value that merely does not fit,
  * they return `null` (or `Infinity` for [toDouble]).
  *
+ * A value: equal to another written the same, so `1` and `1.0` differ.
+ *
  * @throws SignalsCodecException when [text] is not a JSON number. The writer puts the text
  *   into the output as it is, and Datastar's client runs signals that are not JSON.
  */
-public data class JsonNumber(
-    val text: String,
+public class JsonNumber(
+    public val text: String,
 ) : JsonValue {
     init {
         if (!JsonShape.isNumber(text)) throw SignalsCodecException("Not a JSON number: '$text'")
@@ -139,12 +148,25 @@ public data class JsonNumber(
 
     /** A `Long` when the number is integral and fits, otherwise a `Double`; a negative zero, which a `Long` cannot carry, as `-0.0`. */
     override fun toKotlin(): Number = if (text.startsWith('-') && toDouble() == 0.0) -0.0 else toLongOrNull() ?: toDouble()
+
+    override fun equals(other: Any?): Boolean = other is JsonNumber && text == other.text
+
+    override fun hashCode(): Int = text.hashCode()
+
+    override fun toString(): String = "JsonNumber(text=$text)"
 }
 
-public data class JsonBoolean(
-    val value: Boolean,
+/** A JSON `true` or `false`, [TRUE] and [FALSE]. A value: equal to another holding the same [value]. */
+public class JsonBoolean(
+    public val value: Boolean,
 ) : JsonValue {
     override fun toKotlin(): Boolean = value
+
+    override fun equals(other: Any?): Boolean = other is JsonBoolean && value == other.value
+
+    override fun hashCode(): Int = value.hashCode()
+
+    override fun toString(): String = "JsonBoolean(value=$value)"
 
     public companion object {
         public val TRUE: JsonBoolean = JsonBoolean(true)

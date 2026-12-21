@@ -20,11 +20,14 @@ import com.intellij.psi.PsiFile
 import no.sobernetics.streamlord.analysis.Fix
 import no.sobernetics.streamlord.analysis.Issue
 import no.sobernetics.streamlord.analysis.Severity
+import no.sobernetics.streamlord.analysis.Source
 import no.sobernetics.streamlord.analysis.SourceLanguage
 import no.sobernetics.streamlord.analysis.Topic
 import no.sobernetics.streamlord.analysis.projectSignalIssues
 import no.sobernetics.streamlord.analysis.topicOf
+import no.sobernetics.streamlord.analysis.withoutSuppressedInMarkup
 import no.sobernetics.streamlord.intellij.analysis.StreamlordAnalysis
+import no.sobernetics.streamlord.intellij.analysis.templateEngine
 import no.sobernetics.streamlord.intellij.index.SignalIndex
 import org.jetbrains.kotlin.psi.KtFile
 
@@ -46,12 +49,22 @@ abstract class StreamlordInspection internal constructor(
         }
     }
 
+    /**
+     * The issues of the file the editor shows: in a template IntelliJ reads as text, those no `<!--suppress ... -->` silences, read
+     * as the platform reads one in an HTML tree, where it does so itself.
+     */
+    private fun shownIssues(file: PsiFile): List<Issue>? {
+        val issues = issues(file) ?: return null
+        if (!StreamlordAnalysis.isTemplateText(file)) return issues
+        return withoutSuppressedInMarkup(Source(file.text, SourceLanguage.HTML, engine = templateEngine(file)), issues)
+    }
+
     override fun checkFile(
         file: PsiFile,
         manager: InspectionManager,
         isOnTheFly: Boolean,
     ): Array<ProblemDescriptor> {
-        val issues = issues(file) ?: return ProblemDescriptor.EMPTY_ARRAY
+        val issues = shownIssues(file) ?: return ProblemDescriptor.EMPTY_ARRAY
         val length = file.textLength
         val profiled = profileLevel(file)
 
@@ -76,7 +89,7 @@ abstract class StreamlordInspection internal constructor(
                     described(issue) + covered.joinToString("") { " Also: ${described(it)}" },
                     type,
                     isOnTheFly,
-                    *quickFixes(issue.fixes + covered.flatMap { it.fixes }, range.startOffset, ::issues),
+                    *quickFixes(issue.fixes + covered.flatMap { it.fixes }, range.startOffset, ::shownIssues),
                 )
             }.toTypedArray()
     }

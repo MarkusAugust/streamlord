@@ -124,6 +124,45 @@ class TreeBuilderTest {
         return inside(-1 to 0)
     }
 
+    // The ids of the tags the walk reports the browser's tree holds no element of, and gives the attributes of to none.
+    private fun dropped(html: String): String {
+        val ids = HashMap<Int, String>()
+        val out = ArrayList<String>()
+        var id: String? = null
+        walkMarkup(
+            html,
+            object : MarkupVisitor {
+                override fun attribute(
+                    tag: String,
+                    name: String,
+                    nameStart: Int,
+                    valueStart: Int,
+                    valueEnd: Int,
+                    quoted: Boolean,
+                ) {
+                    if (name == "id") id = html.substring(valueStart, valueEnd)
+                }
+
+                override fun startTag(
+                    name: String,
+                    start: Int,
+                    end: Int,
+                    selfClosing: Boolean,
+                    rawText: Boolean,
+                ) {
+                    id?.let { ids[start] = it }
+                    id = null
+                }
+
+                override fun dropped(start: Int) {
+                    out += ids[start] ?: "?"
+                }
+            },
+            parents = true,
+        )
+        return out.sorted().joinToString(",")
+    }
+
     @Test
     fun `what a table cannot hold stands before it, and what a cell holds stands in the cell`() {
         assertEquals(mapOf("t" to "-", "d" to "-"), tree("""<table id=t><div id=d></div></table>"""))
@@ -168,6 +207,67 @@ class TreeBuilderTest {
     fun `a patch that opens with a row keeps it, one that opens with anything else drops it where it stands`() {
         assertEquals(mapOf("r" to "-", "c" to "r"), tree("""<tr id=r><td id=c>"""))
         assertEquals(mapOf("p" to "-", "r" to "-", "d" to "-"), tree("""<p id=p></p><tr id=r><div id=d>"""))
+    }
+
+    @Test
+    fun `a tag the tree builder drops is reported as dropped, and one whose attributes go to the page's own element is not`() {
+        // A table part outside a table, in a patch and on a page; a patch that opens with one keeps it.
+        assertEquals(
+            "c,d,g,h,k,r,t",
+            dropped("<p id=p>x</p><tr id=r><td id=d><caption id=c><col id=k><colgroup id=g><tbody id=t><th id=h>"),
+        )
+        assertEquals("d", dropped("<!DOCTYPE html><body><td id=d></body>"))
+        assertEquals("", dropped("<tr id=r><td id=d>"))
+        // A second form on a page, a second head, a frame outside a frameset.
+        assertEquals("b", dropped("<!DOCTYPE html><form id=a><form id=b></body>"))
+        assertEquals("x", dropped("<!DOCTYPE html><head id=a></head><head id=x></body>"))
+        assertEquals("a", dropped("<div id=d><frame id=a>"))
+        // What a frameset takes out with the body.
+        assertEquals("p", dropped("<p id=p><frameset id=f></frameset></html>"))
+        // A second <html> or <body> gives its attributes to the page's own; in a patch a template stands on the stack.
+        assertEquals("", dropped("<!DOCTYPE html><body id=o><html id=h><body id=b></body>"))
+        assertEquals("b,h,x", dropped("<div id=d><body id=b><html id=h><head id=x>"))
+        // What a selectedcontent held of its own, where the copy of the selected option takes its place.
+        val after =
+            "<select id=s><option id=o><b id=b>x</b></option>" +
+                "<button id=t><selectedcontent id=c><i id=i>y</i></selectedcontent></button></select>"
+        assertEquals("i", dropped(after))
+        assertEquals("", dropped("<!DOCTYPE html><body>$after</body>"))
+    }
+
+    @Test
+    fun `a tag the markup ends inside reads on into the end of Datastar's template, and on a page is dropped`() {
+        // In a patch the tokenizer reads `</template></body>` next. Cut in its name, a <td> takes the `<` into it and is
+        // a td< to the browser, which it keeps; cut anywhere else but a quoted value, it is a <td>, which it drops.
+        assertEquals("", dropped("<p id=p>x</p><td"))
+        assertEquals("d", dropped("<p id=p>x</p><td id=d "))
+        assertEquals("d", dropped("<p id=p>x</p><td id=\"d\"/"))
+        // Cut in a quoted value, the tag never ends.
+        assertEquals("d", dropped("<div id=d title=\"x"))
+        assertEquals("d", dropped("<div id=d title='x"))
+        assertEquals("", dropped("<div id=d title=x"))
+        // On a page the end of the file comes in the tag.
+        assertEquals("d", dropped("<!DOCTYPE html><body></body><div id=d"))
+        // An end tag cut after its name is an end tag in a patch, here one that runs the adoption agency.
+        assertEquals("a#a,div#d(a#a)", elements("<a id=a><div id=d>x</a "))
+        assertEquals("a#a(div#d)", elements("<a id=a><div id=d>x</a"))
+        assertEquals("body(a#a(div#d))", elements("<!DOCTYPE html><body></body><a id=a><div id=d>x</a "))
+    }
+
+    // Where parse5 8.1.1 reads the standard of 18 December 2026 otherwise; Chromium 161 and WebKit 26.4 build these trees.
+    @Test
+    fun `an end tag of a table body in a row closes the row only where both the body and a row are in table scope`() {
+        // In a patch no <tbody> is open, so the </tbody> is ignored and what follows stays where the row put it.
+        assertEquals("h1#h(ul#u(div#d,p#p)),tr#r", elements("<tr id=r><h1 id=h><ul id=u></tbody><p id=p><div id=d>"))
+        assertEquals("tr#r(td#c)", elements("<tr id=r></tbody><td id=c>"))
+    }
+
+    @Test
+    fun `a form in a table in a template is inserted whatever the form pointer, as in body`() {
+        assertEquals("", dropped("<colgroup id=c><form id=f><div id=d>"))
+        assertEquals("", dropped("<!DOCTYPE html><form id=a><template><table><form id=f></table></template></form></body>"))
+        // On a page outside a template, the form pointer still drops it.
+        assertEquals("f", dropped("<!DOCTYPE html><form id=a><table><form id=f></table></form></body>"))
     }
 
     @Test

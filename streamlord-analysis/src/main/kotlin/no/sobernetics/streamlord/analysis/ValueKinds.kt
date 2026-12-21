@@ -270,37 +270,60 @@ private fun helperArguments(
     sdk: FileModules,
     editor: Editor?,
 ): List<String>? {
+    val call = helperCall(src, t, at, sdk, editor) ?: return null
+    // A statement that sets nothing may do anything, and is no argument the author's own could be.
+    if (call.options.any { ARGUMENT_NAME.find(it) == null }) return listOf("*")
+    return call.arguments + call.options
+}
+
+/** A call to one of Streamlord's helpers, as [helperCall] reads it: its [name], what it is given in brackets, and what its lambda sets. */
+internal class HelperCall(
+    val name: String,
+    val arguments: List<String>,
+    val options: List<String>,
+)
+
+/** [t] as one call to a helper of Streamlord's DSL, by the rules [helperArguments] gives; null when it is not one. */
+internal fun helperCall(
+    src: String,
+    t: String,
+    at: Int,
+    sdk: FileModules,
+    editor: Editor?,
+): HelperCall? {
     val m = CALL_START.find(t) ?: return null
     val name = m.groupValues[1]
-    val facts = fileFacts(src)
-    if (!(sdk.htmlDsl ?: facts.usesDsl)) return null
-    val helpers = facts.helpers ?: unshadowed(src, VALUE_HELPERS).also { facts.helpers = it }
-    if (name !in helpers) return null
-    // What the editor found the call to mean is taken over what the file declares by that name.
+    if (name !in VALUE_HELPERS || sdk.htmlDsl == false) return null
+    // What the editor found the call to mean is taken over what the file declares or imports by that name: Kotlin passes over
+    // an import whose function cannot take the call.
     val found = editor?.answer(t)
-    val foreign =
-        found?.declaration?.let { !HTML_DSL_PACKAGE.containsMatchIn(it) } ?: (found?.declaredAt != null || callsFileFunction(src, name, at))
-    if (foreign) return null
+    val declared = found?.declaration?.let { HTML_DSL_PACKAGE.containsMatchIn(it) }
+    if (declared == false) return null
+    if (declared == null) {
+        // The text alone: a helper no import from elsewhere and no function of the file takes the place of, as an example
+        // written without its imports means it.
+        val facts = fileFacts(src)
+        val helpers = facts.helpers ?: unshadowed(src, VALUE_HELPERS).also { facts.helpers = it }
+        if (name !in helpers || found?.declaredAt != null || callsFileFunction(src, name, at)) return null
+    }
     // `post("/save") { openWhenHidden = true }`: each option the lambda sets is given as an argument is.
     val options = lastCall(t)?.takeIf { it.receiver == null && it.name == name }?.lambda
     val call = if (options == null) t else t.substring(0, t.lastIndexOf(options) - 1).trimEnd()
     if (!wholeCall(call, name)) return null
     val args = call.substring(m.value.length, call.length - 1)
-    val set = options?.let(::statements).orEmpty()
-    // A statement that sets nothing may do anything, and is no argument the author's own could be.
-    if (set.any { ARGUMENT_NAME.find(it) == null }) return listOf("*")
-    return (if (args.isBlank()) emptyList() else splitTop(args, ",")) + set
+    // A comma after the last argument, as a call over several lines is written, ends no argument.
+    return HelperCall(name, splitTop(args, ",").filter { it.isNotBlank() }, options?.let(::statements).orEmpty())
 }
 
 /** A name given to an argument, `value = `, which says nothing of the value. */
-private val ARGUMENT_NAME = regex("""^\s*[\p{L}_][\p{L}\p{Nd}_]*\s*=(?!=)""")
+internal val ARGUMENT_NAME = regex("""^\s*[\p{L}_][\p{L}\p{Nd}_]*\s*=(?!=)""")
 
 /**
  * Whether a helper's argument is the author's own: a literal, a constant, a number or a boolean
  * the file declares or the [editor] types, or a helper call whose arguments are. `signal("x;alert(1)")` returns code, so
  * a helper is only as much the author's own as what it is given.
  */
-private fun ownArgument(
+internal fun ownArgument(
     src: String,
     arg: String,
     at: Int,
@@ -496,7 +519,7 @@ private fun oneOfOwnWords(
     depth: Int,
 ): Boolean {
     if (KOTLIN_NAME.matchEntire(name) == null) return false
-    val set = declarationOf(src, name, at)?.takeUnless { it.mutable }?.setTo ?: return false
+    val set = declarationOf(src, name, at)?.takeUnless { it.mutable || filledByCodec(src, it) }?.setTo ?: return false
     if (editor?.fact(name) != null) {
         val declared = editor.answer(name)?.declaredAt ?: return false
         if (declared >= set.start || SET_TO.matchEntire(src.substring(declared, set.start)) == null) return false

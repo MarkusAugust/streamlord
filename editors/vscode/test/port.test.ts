@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import {
-  applySignalPatch,
+  SignalReplay,
   baseUrlSuggestion,
   complete,
   diagnose,
@@ -43,6 +43,8 @@ interface Case {
   source: string;
   prefix?: string;
   constants?: string[];
+  /** The file's path, whose extension names the template engine that writes into it. */
+  path?: string;
   /** What a host knows of the project beyond the file: whether it has streamlord-kotlinx-html, whether it has core, which calls are not Streamlord's. */
   htmlDsl?: boolean;
   core?: boolean;
@@ -76,7 +78,7 @@ describe("the corpus through the port", () => {
       for (const c of corpus.cases) {
         // What a host knows beyond the text it cannot tell the port.
         if (c.htmlDsl !== undefined || c.core !== undefined || c.foreign !== undefined) continue;
-        const found = diagnose(c.source, corpus.kind === "kotlin", c.prefix ?? "data-", c.constants ?? [], null, null);
+        const found = diagnose(c.source, corpus.kind === "kotlin", c.prefix ?? "data-", c.constants ?? [], null, null, null, c.path ?? null);
         const actual = [...found].sort((a, b) => a.start - b.start || a.end - b.end || byCode(a, b));
         const seen = actual.map((i, n) => {
           const o: Expected = { code: i.code ?? "" };
@@ -219,9 +221,9 @@ describe("what crosses the port", () => {
     assert.equal(event?.frame?.event, "datastar-patch-signals");
     assert.equal(event?.frame?.id, null);
     assert.equal(typeof event?.frame?.receivedAt, "number");
-    const patched = applySignalPatch(`{"b":2}`, event?.frame?.args.signals, null);
+    const patched = applySignalPatch(`{"b":2}`, event?.frame?.args.signals);
     assert.deepEqual({ ...patched, store: JSON.parse(patched.store) }, { store: { b: 2, a: 1 } });
-    const refused = applySignalPatch(`{"b":2}`, `{"a":1,"__proto__":{"x":1}}`, null);
+    const refused = applySignalPatch(`{"b":2}`, `{"a":1,"__proto__":{"x":1}}`);
     assert.deepEqual(JSON.parse(refused.store), { b: 2, a: 1 });
     assert.match(refused.message ?? "", /^Streamlord refuses this signal patch on purpose: .* The store shown keeps the keys before it\.$/);
   });
@@ -241,16 +243,50 @@ describe("what crosses the port", () => {
   });
   it("folds a patch nested deeper than the SDK reads from a request, as the client does", () => {
     const deep = '{"a":'.repeat(200) + "1" + "}".repeat(200);
-    const patched = applySignalPatch(`{"b":2}`, deep, null);
+    const patched = applySignalPatch(`{"b":2}`, deep);
     assert.deepEqual([patched.store, patched.message], [`{"b":2,"a":${deep.slice(5, -1)}}`, undefined]);
     // And once more into the store that now holds it.
-    assert.equal(applySignalPatch(patched.store, deep, null).store, patched.store);
+    assert.equal(applySignalPatch(patched.store, deep).store, patched.store);
   });
   it("leaves the store as it was for a patch too deep or too long to fold, and says so", () => {
     for (const patch of ['{"a":'.repeat(200_000) + "1" + "}".repeat(200_000), '{"a":1' + "0".repeat(1000) + "}"]) {
-      const patched = applySignalPatch(`{"b":2}`, patch, null);
+      const patched = applySignalPatch(`{"b":2}`, patch);
       assert.equal(patched.store, `{"b":2}`);
       assert.match(patched.message ?? "", /the client takes.*left as it was/);
     }
+  });
+});
+
+/** A frame of a signal patch, as the stream reader hands one over. */
+const signalPatch = (signals: string) => ({ event: "datastar-patch-signals", id: null, retry: null, args: { signals }, raw: "", receivedAt: 0 });
+
+/** The store after `patch` lands on one that holds `store`, and what is said of it, through the replay the extension keeps. */
+function applySignalPatch(store: string, patch: string): { store: string; message?: string } {
+  const replay = new SignalReplay();
+  replay.add(signalPatch(store));
+  const message = replay.add(signalPatch(patch));
+  return { store: replay.view().store, ...(message ? { message } : {}) };
+}
+
+describe("the replay of the signal store, through the port", () => {
+  it("keeps the store after each event and steps through them, the newer ones said", () => {
+    const replay = new SignalReplay();
+    replay.add(signalPatch('{"a":1,"b":{"c":2}}'));
+    replay.add({ event: "datastar-patch-elements", id: null, retry: null, args: { elements: "<p>x</p>" }, raw: "", receivedAt: 0 });
+    replay.add(signalPatch('{"b":{"c":null},"d":4}'));
+    assert.deepEqual(replay.view(), { store: '{"a":1,"b":{},"d":4}', at: null, newest: 3, label: "Live", back: true, forward: false, live: true });
+    replay.back();
+    replay.back();
+    assert.deepEqual(replay.view(), { store: '{"a":1,"b":{"c":2}}', at: 2, newest: 3, label: "At event #2, 1 newer", back: true, forward: true, live: false });
+    replay.add(signalPatch('{"e":5}'));
+    assert.equal(replay.view().label, "At event #2, 2 newer");
+    replay.forward();
+    assert.equal(replay.view().at, 3);
+    replay.toLive();
+    assert.equal(replay.view().store, '{"a":1,"b":{},"d":4,"e":5}');
+    replay.reset();
+    assert.equal(replay.view().store, "{}");
+    replay.clear();
+    assert.deepEqual(replay.view(), { store: "{}", at: null, newest: 0, label: "Live", back: false, forward: false, live: true });
   });
 });

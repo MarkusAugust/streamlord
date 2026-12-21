@@ -317,8 +317,13 @@ public class Analyzer {
     /** Whether the call named [name] at [nameStart] is not Streamlord's, as [opts] says: then its strings are free strings. */
     private fun foreignCalls(opts: Reading): (name: String, nameStart: Int) -> Boolean {
         val modules = opts.modules
-        // Every call the analysis looks for is core's or the DSL's, so without core none is Streamlord's.
-        return { name, at -> !modules.core || modules.foreign(name, at) || (modules.htmlDsl == false && name in dslNames) }
+        val src = opts.source.text
+        // Every call the analysis looks for is core's or the DSL's, so without core none is Streamlord's. A short helper the host
+        // did not resolve is the file's own function where the text shows Kotlin surely calls that one.
+        return { name, at ->
+            !modules.core || modules.foreign(name, at) || (modules.htmlDsl == false && name in dslNames) ||
+                (!modules.streamlord(name, at) && ownHelper(src, name, at))
+        }
     }
 
     /** `payloadExpr = ` and the other options that take an expression, set: what [expressionOptions] looks for. */
@@ -377,13 +382,13 @@ public class Analyzer {
     }
 
     /**
-     * The issues of a Kotlin file of which nothing more is known than its text, its attributes read under [prefix],
-     * `data-star-` where the page loads the aliased bundle.
+     * The issues of a Kotlin file of which nothing more is known than its text, [source], its attributes read
+     * under [prefix], `data-star-` where the page loads the aliased bundle.
      */
     public fun analyzeKotlin(
-        src: String,
+        source: String,
         prefix: String = CatalogNames.PREFIX,
-    ): List<Issue> = analyzeKotlin(Source(src, SourceLanguage.KOTLIN, prefix))
+    ): List<Issue> = analyzeKotlin(Source(source, SourceLanguage.KOTLIN, prefix))
 
     @InternalStreamlordApi
     public fun analyzeKotlin(source: Source): List<Issue> = analyzeKotlinSites(source).flatMap { it.issues }
@@ -474,6 +479,8 @@ public class Analyzer {
             // Somebody else's call: its strings are judged as any string handed to an unknown function.
             if (foreign(site.name, site.nameStart)) continue
             val issues = ArrayList<Issue>()
+            // An expression handed over whole, `dataText(userName)`, which no literal is.
+            catalog.expressionCallSites[site.name]?.let { issues += valueAsExpressionIssues(site, it, src, lex, opts) }
             catalog.expressionCallSites[site.name]?.let { issues += checkExpressionSite(site, it, src, lex, hyphenated, opts, siteHelpers) }
             if (site.name in catalog.scriptCallSites &&
                 sends(site)
@@ -899,6 +906,23 @@ public class Analyzer {
     }
 
     /**
+     * Whether the value of [ip], whose [fact] the reading made, is a number or a boolean, which names no signal: by its fact,
+     * by the type the host answers, or by the literal a declaration of this file sets it to, `const val LIMIT = 3`, whose
+     * fact is a constant's.
+     */
+    private fun namesNoSignal(
+        src: String,
+        opts: Reading,
+        ip: Interpolation,
+        fact: ValueFact?,
+    ): Boolean {
+        if (fact.scalar()) return true
+        if (opts.answer(ip.start, ip.end)?.type?.let(::scalarType) == true) return true
+        val declared = declarationOf(src, ip.text, ip.start) ?: return false
+        return declared.literal != null || declared.type?.let { ValueFact.ofTypeName(it) }.scalar()
+    }
+
+    /**
      * The templates in the value of an attribute that takes a signal's name, `data-bind`: `$count`
      * there is a Kotlin value, and the name is written without the dollar. Any other template
      * writes a Kotlin value into the signal path, as in markup.
@@ -911,9 +935,14 @@ public class Analyzer {
     ): List<Issue> {
         val out = ArrayList<Issue>()
         for (ip in s.interpolations) {
-            // A constant or a number the author wrote is the name, as it is in markup.
+            // A constant or a number the author wrote is the name, as it is in markup, where it is part of it: `"row$i"`. A
+            // literal that is `$name` alone is the trap whatever the val holds, `val query = "q"`, `dataBind("$query")`, and
+            // a number or a boolean alone names no signal at all; only a `const val` of text is a name written so on purpose.
             val fact = factOf(s, src, opts, ip).plain()
-            if (fact.writesItself()) continue
+            val alone =
+                ip.kind == InterpolationKind.SIMPLE && ip.dollars == 1 && ip.start == s.contentStart && ip.end == s.contentEnd &&
+                    s.literals.isEmpty() && (namesNoSignal(src, opts, ip, fact) || !constantAt(src, ip.text, ip.start, opts.constants))
+            if (!alone && fact.writesItself()) continue
             if (ip.kind == InterpolationKind.SIMPLE && ip.dollars == 1) {
                 // The literal without the dollar, as written: what the fix writes and the message shows.
                 val written = src.substring(s.contentStart, ip.start) + src.substring(ip.start + 1, s.contentEnd)
@@ -925,7 +954,7 @@ public class Analyzer {
                             "Kotlin interpolates \$${ip.text} here, and $attribute takes a signal name, not an expression. Write $written.",
                         severity = Severity.ERROR,
                         code = IssueCode.KOTLIN_INTERPOLATION,
-                        fixes = listOf(Fix("Write $written", s.contentStart, s.contentEnd, written)),
+                        fixes = listOf(Fix("Write $written", s.contentStart, s.contentEnd, written, certain = true)),
                     )
                 continue
             }
@@ -997,9 +1026,9 @@ public class Analyzer {
      * attributes read under [prefix] as in [analyzeKotlin].
      */
     public fun analyzeHtml(
-        src: String,
+        source: String,
         prefix: String = CatalogNames.PREFIX,
-    ): List<Issue> = analyzeHtml(Source(src, SourceLanguage.HTML, prefix))
+    ): List<Issue> = analyzeHtml(Source(source, SourceLanguage.HTML, prefix))
 
     /** As [analyzeHtml], for markup the host knows more of: its prefix, and how it names the prefix setting. */
     @InternalStreamlordApi
@@ -1020,7 +1049,7 @@ public class Analyzer {
         val walk = walked(src, templates, opts.source.engine)
         val tags = walk.tokens.tags
         val parents = walk.parents
-        val applied = appliedTags(tags, opts.prefix, walk.elements)
+        val applied = appliedTags(tags, opts.prefix, walk.elements, walk.dropped)
         for (tag in applied) {
             issues +=
                 markup.validateAttributes(
@@ -1662,6 +1691,31 @@ public class Analyzer {
         return makeArg(src, at, at + set.text.length)
     }
 
+    /**
+     * [text], written at [start], a `format` of a `val`, `f.format(q)`, with what the `val` is set to written in its place, as
+     * [heldScript] reads a script held whole in one: where a host with types finds the name declared where the text does. With it,
+     * how much longer the text has grown before the arguments, which stand where they stood less that.
+     */
+    private fun heldFormat(
+        text: String,
+        start: Int,
+        opts: Reading,
+        src: String,
+    ): Pair<String, Int>? {
+        if (!opts.typed) return null
+        val call = lastCall(text)?.takeIf { it.name == "format" && it.lambda == null && it.receiver != null } ?: return null
+        val name = call.receiver!!.trim()
+        if (KOTLIN_NAME.matchEntire(name) == null || name == "String") return null
+        val dot = text.lastIndexOf("format", text.length - call.args.length - 2)
+        val at = start + text.indexOf(name)
+        if (dot < 0 || text.indexOf(name) >= dot) return null
+        val declaredAt = opts.answer(at, at + name.length)?.declaredAt
+        val declared = declarationOf(src, name, at)?.takeIf { !it.mutable } ?: return null
+        if (declaredAt != declared.at && !opts.gathering) return null
+        val set = declared.setTo?.let { valueText(src, it) }?.text ?: return null
+        return "$set.${text.substring(dot)}" to set.length + 1 - dot
+    }
+
     /** The values of a script written `"say('%s')".format(name)`, [text] written at [start], each judged where its specifier stands. */
     private fun formattedScript(
         text: String,
@@ -1670,12 +1724,14 @@ public class Analyzer {
         src: String,
         official: Boolean,
     ): List<Issue> {
-        val format = formatted(text) ?: return emptyList()
-        val regions = jsRegions(format.literal.text)
+        val held = heldFormat(text, start, opts, src)
+        val format = formatted(held?.first ?: text) ?: return emptyList()
+        val shift = held?.second ?: 0
+        val regions = jsRegions(format.code)
         return format
             .texts()
             .mapNotNull { (at, value) ->
-                val from = start + value.second
+                val from = start + value.second - shift
                 scriptMessage("the value `${shortened(value.first)}`", value.first, from, regions[at], opts, src, official)?.let {
                     Issue(from, from + value.first.length, it, Severity.WARNING, IssueCode.UNSAFE_INTERPOLATION)
                 }

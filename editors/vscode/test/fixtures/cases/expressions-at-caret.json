@@ -300,6 +300,22 @@
         "#feed"
       ],
       "alone": true
+    },
+    {
+      "name": "the key of dataClass, before a value as its expression, is no expression",
+      "kotlin": true,
+      "before": "fun f() { div { dataClass(\"hid",
+      "after": "\", OPEN) } }",
+      "labels": [],
+      "alone": false
+    },
+    {
+      "name": "the key of dataAttr, before a value as its expression, is no expression",
+      "kotlin": true,
+      "before": "fun f() { div { dataAttr(\"ti",
+      "after": "\", title) } }",
+      "labels": [],
+      "alone": false
     }
   ]
 }

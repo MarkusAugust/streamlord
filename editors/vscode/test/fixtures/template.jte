@@ -1,9 +1,9 @@
 @import no.fristil.Tilstand
 @param Tilstand tilstand
 <!-- Hver linje med kommentar skal gi markeringen kommentaren beskriver. -->
-<div data-signals="{count: ${tilstand.count}}">                      <!-- ingen markering (JTE-uttrykk tolereres) -->
-  <span data-text="${tilstand.navn}"></span>                         <!-- ingen markering -->
-  <span data-text="!{tilstand.raw}"></span>                          <!-- ingen markering (uescapet JTE-uttrykk) -->
+<div data-signals="{count: ${tilstand.count}}">                      <!-- GUL: malen skriver en verdi inn i et uttrykk -->
+  <span data-text="${tilstand.navn}"></span>                         <!-- GUL: malen skriver en verdi inn i et uttrykk -->
+  <span data-text="!{tilstand.raw}"></span>                          <!-- GUL: malen skriver en uescapet verdi inn i et uttrykk -->
   @if(tilstand.open)
   <p data-show="$open" class="@if(tilstand.x)a@endif">x</p>          <!-- ingen markering -->
   @endif

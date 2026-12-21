@@ -310,26 +310,31 @@ public object SseDecoder {
  * @property retry The `retry:` field, as written.
  * @property data Every `data:` line, in order, each without its field name.
  * @property comments Every `:` line, which the client ignores and a proxy sees as traffic.
+ *
+ * Read from a stream, as `DatastarEvents.messages` in streamlord-test holds them; only Streamlord's
+ * own modules make one.
  */
-public class SseMessage(
-    public val event: String?,
-    public val id: String?,
-    public val retry: String?,
-    data: List<String>,
-    comments: List<String>,
-) {
-    public val data: List<String> = data.toList()
-    public val comments: List<String> = comments.toList()
+public class SseMessage
+    @InternalStreamlordApi
+    constructor(
+        public val event: String?,
+        public val id: String?,
+        public val retry: String?,
+        data: List<String>,
+        comments: List<String>,
+    ) {
+        public val data: List<String> = data.toList()
+        public val comments: List<String> = comments.toList()
 
-    override fun equals(other: Any?): Boolean =
-        other is SseMessage &&
-            event == other.event &&
-            id == other.id &&
-            retry == other.retry &&
-            data == other.data &&
-            comments == other.comments
+        override fun equals(other: Any?): Boolean =
+            other is SseMessage &&
+                event == other.event &&
+                id == other.id &&
+                retry == other.retry &&
+                data == other.data &&
+                comments == other.comments
 
-    override fun hashCode(): Int = hashOf(event, id, retry, data, comments)
+        override fun hashCode(): Int = hashOf(event, id, retry, data, comments)
 
-    override fun toString(): String = "SseMessage(event=$event, id=$id, retry=$retry, data=$data, comments=$comments)"
-}
+        override fun toString(): String = "SseMessage(event=$event, id=$id, retry=$retry, data=$data, comments=$comments)"
+    }

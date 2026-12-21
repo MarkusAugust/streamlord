@@ -25,7 +25,10 @@ If you mean the server's value, only a number or a boolean is safe in an express
 attribute of its own, `data-label`, and read it with `el.dataset.label`.
 
 Severity: Error. Also in an attribute or a DSL call that takes a signal's name, such as `data-bind`
-or `dataBind("$query")`, where the name is written without the dollar.
+or `dataBind("$query")`, where the name is written without the dollar. There `"$query"` alone is the
+trap whatever `query` holds, and so is a number or a boolean, which names no signal. Two forms stay
+silent, since they name a signal on purpose: a `const val` of text, `dataBind("$FIELD")` with
+`const val FIELD = "query"`, and a value that is only part of the name, `dataBind("row$i")`.
 
 Quick fix: write the helper that says it, `signal("count")`, or `increment("count")` for
 `$count++`; make the literal `$$"..."`; or escape the dollar. Where a name is taken, write it without
@@ -67,6 +70,65 @@ button {
     attributes["data-name"] = name
     dataOnClick($$"$hero = el.dataset.name")
 }
+```
+
+More: [Values from outside](/values/#where-escaping-is-not-enough).
+
+### `value-as-expression`
+
+A DSL call that takes an expression was handed a value, not a literal: `dataText(userName)` writes
+whatever `userName` holds into code the browser runs. If it holds text from outside, that text runs.
+
+It stays silent where the expression is shown to be yours: a constant, a `val` set to your own
+words, or one of Streamlord's helpers given your own names, such as `signal("count")`. The helpers
+that write their argument as a JavaScript string, `post(url)`, `set("name", value)` and `js(text)`,
+are silent whatever they are given, and so is text joined from such parts with `+`, in any order:
+`signal("heads") + " > 0"`. IntelliJ and the check in the build know the types, so they are
+also silent for a value the compiler shows is yours, such as a `val` of words in another file.
+
+In a template, a tag that writes a value into an attribute Datastar runs is the same mistake,
+wherever it stands in the expression: `data-text="'{{ name }}'"` or
+`data-on:click="@get('/cards/{{ id }}')"`. The engine escapes the value for HTML, the browser undoes
+that before Datastar reads the attribute, and a `'` in the value ends the string. Thymeleaf's
+`th:data-text="${name}"` and `th:attr` are warned of too. A tag that writes nothing, such as
+`{% if %}`, `{{#each}}` or a comment, is silent, and so is any tag in an attribute Datastar takes as
+a name or as text, such as `data-value="{{ name }}"`: that is the safe form.
+
+No escaping filter counts as safe in the expression. `|e('js')` escapes for JavaScript in Twig and
+Pebble but only for HTML in Nunjucks. The `"` that a JSON encoder such as `|tojson` writes, or
+that FreeMarker's `?js_string` leaves as `\"`, ends the attribute unless the engine also escapes
+it for HTML. The file shows neither, so the tag is warned of.
+
+Severity: Warning, which `checkProject` fails on too. A function of yours that passes its
+parameter on, `fun HTMLTag.label(e: String) = dataText(e)`, is warned of where it passes it:
+`@Suppress("KotlinInterpolationInspection")` on it says the expression is yours. In a template,
+where you know the value is safe, such as a number in `@delete('/rows/{{ row.id }}')`,
+`<!--suppress KotlinInterpolationInspection -->` right before the tag says so, in every editor and
+in the check.
+
+Quick fix, where the attribute shows or sets the value as text (`dataText`, and `dataAttr`,
+`dataStyle` and `dataComputed` with a key): move the value into a `data-*` attribute and read it
+with `el.dataset`. It is your choice, so it is not applied for you. There is none for `dataAttr`
+into `href`, `src`, `srcdoc`, `style`, `action`, `formaction` or an `on*` attribute, where a value
+from outside is as unsafe read from `el.dataset`, as [Write markup](/markup/#a-template) says. In a
+template the fix is offered for a tag inside a JavaScript string of `data-text`, or of `data-attr`,
+`data-style` and `data-computed` with a key, with the same exceptions.
+
+```kotlin sample=none
+// wrong
+span { dataText(userName) }
+// right
+span {
+    attributes["data-user-name"] = userName
+    dataText("el.dataset.userName")
+}
+```
+
+```html
+<!-- wrong -->
+<span data-text="'{{ name }}'"></span>
+<!-- right -->
+<span data-value="{{ name }}" data-text="el.dataset.value"></span>
 ```
 
 More: [Values from outside](/values/#where-escaping-is-not-enough).

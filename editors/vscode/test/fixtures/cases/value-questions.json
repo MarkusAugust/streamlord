@@ -50,6 +50,12 @@
       "kotlin": "import no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\n\nfun FlowContent.f(name: String, count: Int) {\n    attributes[\"data-text\"] = \"1 + ${name}\"\n    attributes[\"data-show\"] = \"1 + ${count}\"\n    dataOnClick(post(\"/x\") { payloadExpr = \"1 + ${name}\" })\n}",
       "questions": [
         {
+          "text": "post(\"/x\") { payloadExpr = \"1 + ${name}\" }",
+          "type": "kotlin.String",
+          "fact": "string",
+          "declaration": "package no.sobernetics.streamlord.html\n"
+        },
+        {
           "text": "${name}",
           "type": "kotlin.String",
           "fact": "string"
@@ -533,6 +539,55 @@
         "$it hint",
         "${Kind.TWO.label} hint",
         "${mapOf(q to \"b\").toList()[0]} warning"
+      ]
+    },
+    {
+      "name": "an expression handed whole to a DSL call is silent where the types show it is the author's own",
+      "kotlin": "package page\nimport no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\n\nobject Labels { val greeting = \"'Hello'\" }\nconst val SHOWN = \"1 + 1\"\n\nfun FlowContent.page(userName: String, url: String) {\n    span { dataText(userName) }\n    span { dataText(Labels.greeting) }\n    span { dataText(SHOWN) }\n    span { dataText(signal(userName)) }\n    button { dataOnClick(post(url)) }\n}\n",
+      "questions": [
+        {
+          "text": "userName",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "Labels.greeting",
+          "type": "kotlin.String",
+          "constant": true,
+          "fact": "constant"
+        },
+        {
+          "text": "SHOWN",
+          "type": "kotlin.String",
+          "constant": true,
+          "fact": "constant"
+        },
+        {
+          "text": "signal(userName)",
+          "type": "kotlin.String",
+          "fact": "string",
+          "declaration": "package no.sobernetics.streamlord.html\n"
+        },
+        {
+          "text": "userName",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "post(url)",
+          "type": "kotlin.String",
+          "fact": "string",
+          "declaration": "package no.sobernetics.streamlord.html\n"
+        }
+      ],
+      "issues": [
+        "userName warning",
+        "signal(userName) warning"
+      ],
+      "unanswered": [
+        "userName warning",
+        "Labels.greeting warning",
+        "signal(userName) warning"
       ]
     }
   ]

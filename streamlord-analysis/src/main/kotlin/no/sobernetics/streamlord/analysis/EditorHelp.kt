@@ -599,16 +599,14 @@ private class Asked(
      * The signals this file defines, read with the modules it can use: what makes a signal this
      * file's. The editor is asked about none of its calls, which there may be thousands of.
      */
-    private fun definitions(): Set<String> {
-        val foreign = foreignHelpers(source)
-        return collectSignalDefinitions(
+    private fun definitions(): Set<String> =
+        collectSignalDefinitions(
             text,
             source.language,
-            { name, _ -> name in foreign },
+            foreignHelpers(source),
             if (kotlin) analyzer.lex(text) else null,
             source.prefix,
         )
-    }
 
     /** Attribute names, the events of `data-on:`, modifiers and their values, for a name typed in a tag or the key of the attributes form. */
     private inner class Names(

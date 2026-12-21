@@ -12,11 +12,11 @@
     {"name":"signals from kotlin","kind":"signals","language":"kotlin","source":"dataSignals(\"count\" to 0, \"user\" to mapOf(\"name\" to \"\")); dataBind(\"search\"); signal(\"open\"); patchSignals(Search(q = \"x\"))\n      mapOf(\"notASignal\" to 1); removeSignals(\"gone\", \"away\")\n      @Serializable data class Search(val query: String = \"\", val page: Int = 1)","signals":["away","count","gone","open","page","query","search","user"]},
     {"name":"signals from html","kind":"signals","language":"html","source":"<div data-signals=\"{count: 1, open: false}\" data-bind:first-name data-text=\"$other.x\"></div>","signals":["count","firstName","open","other.x"]},
     {"name":"ids and classes from the kotlin dsl and html","kind":"selectors","source":"div { id = \"feed\"; classes = setOf(\"card\", \"dark\") }\n      patchElements(\"\"\"<ul id=\"list\" class=\"menu open\"><li id=\"${item.id}\" class=\"$cls\"></li></ul>\"\"\")\n      <span id=\"counter\" class=\"big\"></span>","ids":["counter","feed","list"],"classes":["big","card","dark","menu","open"]},
-    {"name":"the jte template","kind":"fixture","file":"template.jte","codes":["unknown-modifier","expression-syntax"]},
-    {"name":"the freemarker template","kind":"fixture","file":"template.ftl","codes":["unknown-attribute","missing-key"]},
-    {"name":"the velocity template","kind":"fixture","file":"template.vm","codes":["modifier-args"]},
-    {"name":"the mustache template","kind":"fixture","file":"template.mustache","codes":["pro-attribute","expression-syntax"]},
-    {"name":"the thymeleaf template","kind":"fixture","file":"template.html","codes":["unknown-modifier","modifier-args","missing-key","unknown-attribute","expression-syntax","pro-attribute","pro-attribute","prefix-mismatch"]},
+    {"name":"the jte template","kind":"fixture","file":"template.jte","codes":["value-as-expression","value-as-expression","value-as-expression","unknown-modifier","expression-syntax"]},
+    {"name":"the freemarker template","kind":"fixture","file":"template.ftl","codes":["value-as-expression","value-as-expression","value-as-expression","value-as-expression","unknown-attribute","missing-key"]},
+    {"name":"the velocity template","kind":"fixture","file":"template.vm","codes":["value-as-expression","modifier-args"]},
+    {"name":"the mustache template","kind":"fixture","file":"template.mustache","codes":["value-as-expression","value-as-expression","pro-attribute","expression-syntax"]},
+    {"name":"the thymeleaf template","kind":"fixture","file":"template.html","codes":["unknown-modifier","modifier-args","missing-key","unknown-attribute","expression-syntax","value-as-expression","pro-attribute","pro-attribute","prefix-mismatch"]},
     {"name":"a companion's removal declares the signals it removes, and a list's remove none","kind":"signals","language":"kotlin","source":"send(PatchSignals.remove(\"left\"))\nnames.remove(\"notASignal\")","signals":["left"]}
   ]
 }

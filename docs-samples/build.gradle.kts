@@ -613,8 +613,62 @@ val applyRunnables =
     }
 
 tasks.named("checkDocSamples") { dependsOn(applyRunnables) }
+
+/*
+ * The codes of the analysis, written to docs/src/generated/codes.json, which the rules for coding agents list them from. In CI a
+ * stale file fails the build rather than being rewritten, as the transcripts do. Codes.kt says the rest.
+ */
+val applyCodes =
+    tasks.register<JavaExec>("applyCodes") {
+        description = "Writes the analysis's codes for the site's rules for coding agents."
+        group = "verification"
+        dependsOn(tasks.named("compileKotlin"))
+        classpath = sourceSets.main.get().runtimeClasspath
+        mainClass.set("CodesKt")
+        val failOnChange =
+            objects.property<Boolean>().value(providers.environmentVariable("CI").map { it.isNotBlank() }.orElse(false))
+        inputs.property("failOnChange", failOnChange)
+        val codes = rootProject.layout.projectDirectory.file("docs/src/generated/codes.json").asFile.absolutePath
+        argumentProviders.add(CommandLineArgumentProvider { listOf(codes, if (failOnChange.get()) "fail" else "write") })
+        // It edits the generated folder in place; see ApplyWireTranscripts.
+        outputs.upToDateWhen { false }
+    }
+
+tasks.named("checkDocSamples") { dependsOn(applyCodes) }
+tasks.named("test") { mustRunAfter(applyCodes) }
 // The test holds the committed pages and panels to the demo, so it reads them after they are written.
 tasks.named("test") { mustRunAfter(applyRunnables) }
+
+/*
+ * The check a build runs, as a program of its own, over the examples the pages show: what the documentation teaches must
+ * pass it. It is started on the class path its POM gives it, and judges the examples against what they compile against.
+ */
+val checkProgram =
+    configurations.create("checkProgram") {
+        isCanBeConsumed = false
+        attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+    }
+
+dependencies { checkProgram(project(":streamlord-check")) }
+
+tasks.named<Test>("test") {
+    val program: FileCollection = checkProgram
+    val libraries: FileCollection = sourceSets.main.get().compileClasspath
+    val samples = generateDocSamples.flatMap { it.target }
+    val own = layout.projectDirectory.dir("src/main/kotlin")
+    inputs.files(program, libraries).withPropertyName("checkClasspath").withNormalizer(ClasspathNormalizer::class)
+    inputs.dir(samples).withPropertyName("samples").withPathSensitivity(PathSensitivity.RELATIVE)
+    jvmArgumentProviders.add(
+        CommandLineArgumentProvider {
+            listOf(
+                "-Dcheck.program=${program.asPath}",
+                "-Dcheck.classpath=${libraries.asPath}",
+                "-Dcheck.samples=${samples.get().asFile.absolutePath}",
+                "-Dcheck.own=${own.asFile.absolutePath}",
+            )
+        },
+    )
+}
 
 
 /*

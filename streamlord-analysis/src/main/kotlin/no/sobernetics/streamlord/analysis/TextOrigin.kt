@@ -218,7 +218,68 @@ private fun setBy(
     src: String,
     name: String,
     at: Int,
-): ValueText? = declarationOf(src, name, at)?.takeUnless { it.mutable }?.setTo?.let { valueText(src, it) }
+): ValueText? = declarationOf(src, name, at)?.takeUnless { it.mutable || filledByCodec(src, it) }?.setTo?.let { valueText(src, it) }
+
+/**
+ * Whether [d] is a `val` of the body of a `@Serializable` class, which kotlinx.serialization sets from the JSON it decodes: what it
+ * is set to is what it holds where the JSON leaves it out, and the JSON may give it anything else. One marked `@Transient` it does
+ * not set.
+ */
+internal fun filledByCodec(
+    src: String,
+    d: Declaration,
+): Boolean {
+    val body = fileFacts(src).classBodies.firstOrNull { it.open == d.start && !it.isObject && it.head >= 0 } ?: return false
+    // The class's own annotations: after the declaration before it, which may stand on the lines above with no brace after it.
+    val around = written(src, before(src, body.head, 0), body.head)
+    val head =
+        around.substring(
+            0,
+            DECLARATION_WORD
+                .findAll(around)
+                .lastOrNull()
+                ?.range
+                ?.first ?: around.length,
+        )
+    val own =
+        head.substring(
+            DECLARATION_WORD
+                .findAll(head)
+                .lastOrNull()
+                ?.range
+                ?.last
+                ?.plus(1) ?: 0,
+        )
+    if (!SERIALIZABLE.containsMatchIn(own)) return false
+    // The annotations and modifiers that stand before the `val`: one of a member before it on another line is read as its, which
+    // leaves it the author's own, as before.
+    return !TRANSIENT.containsMatchIn(written(src, before(src, d.at, d.start + 1), d.at))
+}
+
+/** Where what stands before [at] starts: just past the `;` or brace before it, or [floor]. */
+private fun before(
+    src: String,
+    at: Int,
+    floor: Int,
+): Int {
+    var k = at - 1
+    while (k >= floor && src[k] != ';' && src[k] != '}' && src[k] != '{') k--
+    return k + 1
+}
+
+/** The code of [src] from [from] to [to], each comment and literal blank. */
+private fun written(
+    src: String,
+    from: Int,
+    to: Int,
+): String {
+    val code = fileFacts(src).code
+    return CharArray(to - from) { if (code[from + it]) src[from + it] else ' ' }.concatToString()
+}
+
+private val DECLARATION_WORD = regex("""\b(?:class|interface|object|fun|val|var|typealias|import|package)\b""")
+private val SERIALIZABLE = regex("""@(?:kotlinx\.serialization\.)?Serializable\b""")
+private val TRANSIENT = regex("""@(?:kotlinx\.serialization\.)?Transient\b""")
 
 /**
  * Whether every value [text] may give, read at [at], is what a call gives whose body the source does not show it: no change
@@ -253,7 +314,7 @@ private fun Analyzer.propertyShown(
         d = fileFacts(src).property(cls, name) ?: return null
     }
     if (enumLiteral(src, cls, at, names.last())) return null
-    val set = d.takeUnless { it.property || it.mutable }?.setTo?.let { valueText(src, it) }
+    val set = d.takeUnless { it.property || it.mutable || filledByCodec(src, it) }?.setTo?.let { valueText(src, it) }
     if (set == null) return TextOrigin.OUTSIDE.takeIf { d.type?.let { typeFact(src, it).plain().isString() } == true }
     if (links >= VALUE_DEPTH) return null
     val start = src.indexOf(set.text, set.start).coerceAtLeast(set.start)

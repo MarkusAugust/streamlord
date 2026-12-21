@@ -21,6 +21,7 @@ public fun topicOf(code: IssueCode): Topic =
     when (code) {
         IssueCode.KOTLIN_INTERPOLATION,
         IssueCode.UNSAFE_INTERPOLATION,
+        IssueCode.VALUE_AS_EXPRESSION,
         -> Topic.INTERPOLATION
 
         IssueCode.EXPRESSION_SYNTAX,
@@ -93,9 +94,11 @@ public fun topicOf(code: IssueCode): Topic =
 /**
  * Of [issues], those no `@Suppress` in this Kotlin file silences: one silences each issue in what it stands on, by the name of
  * the inspection IntelliJ shows the issue with. Where it stands, [Source.suppressed] says, and where the host cannot say, the
- * text as far as Kotlin's grammar proves it from the text. In HTML, where `<!--suppress ... -->` is IntelliJ's alone, all of them.
+ * text as far as Kotlin's grammar proves it from the text. In markup, those no `<!--suppress ... -->` silences, as IntelliJ
+ * reads one ([markupUnsuppressed]).
  */
 internal fun Source.unsuppressed(issues: List<Issue>): List<Issue> {
+    if (language == SourceLanguage.HTML) return markupUnsuppressed(this, issues)
     if (language != SourceLanguage.KOTLIN || "Suppress" !in text) return issues
     val suppressions by lazy(LazyThreadSafetyMode.NONE) { suppressions(text) }
     return issues.filterNot { issue ->

@@ -270,4 +270,64 @@ class ExecuteScriptTest {
             assertEquals(told, analyzer.analyzeKotlin(source).count { it.code == IssueCode.UNSAFE_INTERPOLATION }, "$answer")
         }
     }
+
+    @Test
+    fun `a literal trimmed before it is formatted is read, with types and without (#453)`() {
+        val told =
+            listOf(
+                "\"\"\"\n        go('%s')\n    \"\"\".trimIndent().format(q)",
+                "\"go('%s')\".trimIndent().format(q)",
+                "\"\"\"\n        |go('%s')\n    \"\"\".trimMargin().format(q)",
+                "\"\"\"\n        #go('%s')\n    \"\"\".trimMargin(\"#\").format(q)",
+            )
+        for (script in told) {
+            for (read in listOf<(String) -> List<Issue>>(::found, ::typed)) {
+                val src = page(script)
+                val issue = read(src).singleOrNull() ?: error("one issue on $script, not ${read(src).map { it.message }}")
+                assertEquals(listOf(IssueCode.UNSAFE_INTERPOLATION, src.lastIndexOf("q)")), listOf(issue.code, issue.start), script)
+            }
+        }
+        for (script in listOf("\"go(%d)\".trimIndent().format(n)", "\"\"\"\n        |go(%s)\n    \"\"\".trimMargin().format(n)")) {
+            assertEquals(emptyList(), found(page(script)).map { it.message }, script)
+        }
+    }
+
+    @Test
+    fun `a format held in a val is read where a host with types finds the val, and not by text alone (#453)`() {
+        val src = after("val f = \"go('%s')\"", "f.format(q)")
+        assertEquals(emptyList(), found(src).map { it.message })
+        val issue = typed(src).singleOrNull() ?: error("one issue, not ${typed(src).map { it.message }}")
+        assertEquals(listOf(IssueCode.UNSAFE_INTERPOLATION, src.lastIndexOf("q)")), listOf(issue.code, issue.start))
+        // Trimmed where it is held, and one the host finds elsewhere or that may be given anything after.
+        assertEquals(1, typed(after("val f = \"\"\"go('%s')\"\"\".trimIndent()", "f.format(q)")).size)
+        for (set in listOf("val f = \"go(%d)\"", "var f = \"go('%s')\"")) {
+            assertEquals(emptyList(), typed(after(set, "f.format(q)")).map { it.message }, set)
+        }
+    }
+
+    @Test
+    fun `a val of a class kotlinx fills is text from outside, whatever it is set to (#453)`() {
+        val head = "${ours}import kotlinx.serialization.Serializable\nimport kotlinx.serialization.Transient\n"
+        val send = "    suspend fun DatastarStream.send() { executeScript(\"go('\$q')\") }\n"
+        val told =
+            listOf(
+                "@Serializable\nclass Form(val n: Int = 0) {\n    val q: String = \"all\"\n$send}\n",
+                "@Serializable\nclass Form {\n    val q = \"all\"\n    val r: String = \"x\"\n$send}\n",
+            )
+        for (src in told.map { head + it }) {
+            for (read in listOf<(String) -> List<Issue>>(::found, ::typed)) {
+                assertEquals(listOf(IssueCode.UNSAFE_INTERPOLATION), read(src).map { it.code }, src)
+            }
+        }
+        // A class no codec is said to fill, and a `val` kotlinx leaves alone, are the author's own words.
+        val quiet =
+            listOf(
+                "class Form(val n: Int = 0) {\n    val q: String = \"all\"\n$send}\n",
+                "@Serializable\nclass Form(val n: Int = 0) {\n    @Transient val q: String = \"all\"\n$send}\n",
+                "@Serializable\nclass Form(val n: Int = 0) {\n    @Transient\n    val q: String = \"all\"\n$send}\n",
+            )
+        for (src in quiet.map { head + it }) {
+            for (read in listOf<(String) -> List<Issue>>(::found, ::typed)) assertEquals(emptyList(), read(src).map { it.message }, src)
+        }
+    }
 }

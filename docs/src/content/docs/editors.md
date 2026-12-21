@@ -89,8 +89,9 @@ Both work in a project with Datastar's official SDK for Kotlin too, without the 
 ## What the plugin does
 
 - **Marks mistakes**, most with a fix a click away: the `$` trap, an expression that does not parse,
-  a misspelled attribute or modifier, a value from outside written into a Datastar expression, a signal
-  no page defines.
+  a misspelled attribute or modifier, a value from outside written into a Datastar expression or
+  handed to one whole, `dataText(userName)`, a template tag in one, `data-text="'{{ name }}'"`,
+  a signal no page defines.
   An expression joined from literals with `+` over several lines is read as the one string it makes,
   and a signal named by a property, `dataBind(SearchSignals::query)`, as one named by a string.
 - **Completes** signals, actions, attributes, modifiers and ids. Signals come from the whole
@@ -99,7 +100,9 @@ Both work in a project with Datastar's official SDK for Kotlin too, without the 
   everywhere.
 - **Explains** each attribute and action on hover.
 - **Shows a live stream** decoded, in the Stream Inspector, opened from the code lens or gutter icon
-  beside each route. Keep its variables, `.streamlord/env.json`, out of version control.
+  beside each route. **Back** and **Forward** by the signal store show the signals as they were
+  after each event, and **Live** shows them as they are now. Keep its variables,
+  `.streamlord/env.json`, out of version control.
 
 It works in Kotlin, HTML and template files of every common engine, from JTE and Thymeleaf to Twig,
 Razor and PHP, with the engine's tags left unchecked; in Razor, write Datastar's actions as
@@ -159,12 +162,26 @@ read the text alone, and place it the same way, which a test holds to Kotlin's p
   `for (q in qs) @Suppress(...) send(q)` silence `render(q)` and `send(q)`.
 
 The expression ends where Kotlin ends it, so `@Suppress(...) div { ... } == span { ... }` silences
-the `div` alone. `<!--suppress ... -->` in HTML works in IntelliJ alone.
+the `div` alone.
 
-Every finding, those that fail nothing among them, is in `build/reports/streamlord/main.txt`. If the check
+In HTML and templates, write IntelliJ's comment, with the inspection's name, or several with commas,
+or `ALL`. VS Code and the check read it as IntelliJ does: it silences the tag right after it, not
+the elements inside that tag, and before the first tag of the file it silences the whole file.
+
+```html
+<!--suppress KotlinInterpolationInspection -->
+<button data-on:click="@delete('/rows/{{ row.id }}')">Remove</button>
+```
+
+Every finding, those that fail nothing among them, is in `build/reports/streamlord/main.txt`, and as
+JSON in `build/reports/streamlord/main.jsonl`. If the check
 runs out of memory in a large project, raise `maxHeapSize` in `streamlord { }`, which is `512m`. The program
 comes from your project's repositories, so one that lets only some groups through must let through
 `no.sobernetics.streamlord` and what it needs from Maven Central.
+
+`./gradlew streamlordCheck --fix` makes each fix that is the one right answer and prints the others, and
+`./gradlew -q streamlordExplain --code <code>` prints what a code means, with a wrong and a right form.
+[Coding agents](/coding-agents/) has both, the JSON, and a hook that runs the check as an agent writes.
 
 ### With Maven
 
@@ -184,8 +201,9 @@ Add the check to the build of a Kotlin project. It needs Maven 3.9 or newer, run
 ```
 
 `mvn verify` now runs the same check as [the Gradle plugin](#with-gradle), by type and in a process of its
-own, after the code is compiled. `<maxHeapSize>` in the plugin's `<configuration>` sets the memory, and `-Dstreamlord.skip` leaves it out of one run. Every finding is in
-`target/streamlord/main.txt`. The pages and templates of a resource folder
+own, after the code is compiled. `<maxHeapSize>` in the plugin's `<configuration>` sets the memory. `-Dstreamlord.skip` leaves it out of one run, and `<skip>true</skip>` there leaves it out of every run. Every finding is in
+`target/streamlord/main.txt`, and as JSON in `target/streamlord/main.jsonl`. `-Dstreamlord.fix` fixes as
+`--fix` does, and `mvn -q streamlord:explain -Dstreamlord.code=<code>` explains a code. The pages and templates of a resource folder
 are checked whole, whatever its `<excludes>` leave out. A Kotlin file among the resources is not compiled,
 so it is not read.
 

@@ -153,4 +153,6 @@ you typed, so type it there.
 
 Every helper, what it writes and an example: [Write markup](/markup/#the-kotlinxhtml-dsl). An
 attribute with no helper is `DatastarAttributes.write(this, "my-plugin",
-DatastarAttributes.expression("..."))`, checked as a helper's is.
+DatastarAttributes.expression("..."))`. As the page renders, `expression` refuses what a helper
+refuses, such as a `${}` left empty. The editors and the check in the build read the helpers'
+calls, not this one, so they say nothing about the expression it holds.

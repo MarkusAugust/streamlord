@@ -484,7 +484,7 @@ public fun collectSignals(source: Source): Set<String> {
     val foreign = foreignHelpers(source)
     val src = source.text
     val language = source.language
-    val out = LinkedHashSet(collect(src, language, reads = true, { name, _ -> name in foreign }, source.prefix, source.engine))
+    val out = LinkedHashSet(collect(src, language, reads = true, foreign, source.prefix, source.engine))
     if (language == SourceLanguage.KOTLIN) {
         for (properties in serializableProperties(src).values) for (property in properties) out += property.name
     }
@@ -641,11 +641,10 @@ private val KEY_OPENERS = listOf("\${", "{{", "{%", "<%", "[[", "th:", PLACEHOLD
 @InternalStreamlordApi
 public fun collectSignalDefinitions(source: Source): Set<String> {
     if (source.language == SourceLanguage.SETTINGS) return if (settingsRenameSignals(source.text)) setOf(RENAMED_CLASSES) else emptySet()
-    val foreign = foreignHelpers(source)
     return collectSignalDefinitions(
         source.text,
         source.language,
-        { name, _ -> name in foreign },
+        foreignHelpers(source),
         prefix = source.prefix,
         engine = source.engine,
     )
@@ -710,12 +709,11 @@ internal fun collectSignalDefinitions(
 @InternalStreamlordApi
 public fun signalDeclarations(source: Source): List<SignalDeclaration> {
     if (source.language == SourceLanguage.SETTINGS) return emptyList()
-    val foreign = foreignHelpers(source)
     return definedAt(
         source.text,
         source.language,
         Spread(),
-        { name, _ -> name in foreign },
+        foreignHelpers(source),
         prefix = source.prefix,
         engine = source.engine,
     ).sortedWith(
@@ -956,16 +954,17 @@ private fun declared(
     // In markup, a keyed attribute may carry modifiers after the key: data-signals:foo-bar__ifmissing, and
     // `__case` names the signal: data-signals:my-value__case.snake is `$my_value`.
     if (language != SourceLanguage.KOTLIN) declaredInMarkup(src, attributes, spread, out)
-    // The client applies no attribute of an element data-ignore covers, so it declares nothing there.
+    // The client applies no attribute of an element data-ignore covers, so it declares nothing there, nor in a tag
+    // the browser drops, a `<td>` outside a table.
     if (language == SourceLanguage.KOTLIN) {
         val lex = given ?: lexKotlin(src)
         val ignored = dslIgnored(src, lex, foreign, prefix)
         // Markup written in a comment, `// <div data-signals:count="1">`, is no page's.
         val comments = codeMask(src, lex).second
         out.removeAll { d -> comments.getOrElse(d.start) { false } || ignored(d.start) }
-    } else if (src.contains(prefix + "ignore", ignoreCase = true)) {
+    } else if (out.isNotEmpty()) {
         val skipped = ignoredTags(src, prefix, engine)
-        out.removeAll { d -> skipped.any { d.start in it } }
+        if (skipped.isNotEmpty()) out.removeAll { d -> skipped.any { d.start in it } }
     }
     return out
 }
@@ -1011,7 +1010,7 @@ private fun ignoredTags(
 ): List<IntRange> {
     val walk = walked(html, true, engine)
     val tags = walk.tokens.tags
-    val applied = appliedTags(tags, prefix, walk.elements).associateBy { it.start }
+    val applied = appliedTags(tags, prefix, walk.elements, walk.dropped).associateBy { it.start }
     return tags.filter { !it.closing && applied[it.start]?.attributes?.size != it.attributes.size }.map { it.start until it.end }
 }
 

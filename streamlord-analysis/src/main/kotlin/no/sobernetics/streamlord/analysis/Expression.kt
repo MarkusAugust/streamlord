@@ -692,7 +692,7 @@ internal fun filterPatternIssues(
                 "so /$flags stays in it and is matched as text, not read as flags. $advice",
             Severity.WARNING,
             IssueCode.FILTER_PATTERN,
-            if (fixable) listOf(Fix("Change to $literal", start, end, literal)) else emptyList(),
+            if (fixable) listOf(Fix("Change to $literal", start, end, literal, certain = true)) else emptyList(),
         )
     }
 
@@ -817,7 +817,7 @@ public class ExpressionValidator(
                             "With a space the @ reaches the browser, which cannot parse it.",
                     severity = Severity.ERROR,
                     code = IssueCode.ACTION_SPACE,
-                    fixes = listOf(Fix("Remove the space", end, paren, "")),
+                    fixes = listOf(Fix("Remove the space", end, paren, "", certain = true)),
                 )
         }
 
@@ -905,7 +905,7 @@ public class ExpressionValidator(
                             "as a JavaScript variable and throws a ReferenceError.",
                         Severity.WARNING,
                         IssueCode.SIGNAL_NOT_READ,
-                        fixes = listOf(Fix("Remove the extra $extra", start, end, "")),
+                        fixes = listOf(Fix("Remove the extra $extra", start, end, "", certain = true)),
                     )
                 continue
             }

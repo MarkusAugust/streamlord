@@ -33,18 +33,19 @@ describe("what the analysis finds in the open documents", () => {
     const lint = new Lint(() => {});
     const issues = (language: string, page: string, key = "file:///page.x") => lint.issues(key, page, false, "data-", [], null, null, language).map((i) => i.code);
     const backtick = `<div data-text="\`Hi \${user.name!'x'}\`"></div>`;
-    assert.deepEqual(issues("freemarker", backtick), [], "FreeMarker writes ${} inside a JavaScript template");
-    assert.deepEqual(issues("freemarker", backtick, "untitled:Untitled-1"), [], "an untitled FreeMarker file");
+    // What the engine writes into an expression is a value from outside, value-as-expression, by the same rules.
+    assert.deepEqual(issues("freemarker", backtick), ["value-as-expression"], "FreeMarker writes ${} inside a JavaScript template");
+    assert.deepEqual(issues("freemarker", backtick, "untitled:Untitled-1"), ["value-as-expression"], "an untitled FreeMarker file");
     assert.deepEqual(issues("html", backtick), ["expression-syntax"], "JavaScript's own in an HTML file");
-    assert.deepEqual(issues("html", backtick, "file:///t/page.ftl"), [], "a FreeMarker file VS Code calls HTML, by its name");
+    assert.deepEqual(issues("html", backtick, "file:///t/page.ftl"), ["value-as-expression"], "a FreeMarker file VS Code calls HTML, by its name");
     assert.deepEqual(issues("freemarker", `<div data-text="<#if a>$a<#else>$b</#if>"></div>`), [], "a FreeMarker directive");
-    assert.deepEqual(issues("php", `<div data-text="<?= htmlspecialchars("a") ?>"></div>`), [], "PHP");
-    assert.deepEqual(issues("razor", `<div data-on:click="@@post('/save')" data-text="@Model.Name" data-show="@(Model.A + 1)"></div>`), [], "Razor");
+    assert.deepEqual(issues("php", `<div data-text="<?= htmlspecialchars("a") ?>"></div>`), ["value-as-expression"], "PHP");
+    assert.deepEqual(issues("razor", `<div data-on:click="@@post('/save')" data-text="@Model.Name" data-show="@(Model.A + 1)"></div>`), ["value-as-expression", "value-as-expression"], "Razor");
     assert.deepEqual(issues("razor", `<input data-bind:@Model.Key><div data-signals:@(Model.K)="1"></div>`), [], "Razor in a name");
     // Razor writes @@ as the @ Datastar reads: the rest is judged.
     assert.deepEqual(issues("razor", `<div data-on:click="@@post('/save'"></div>`), ["expression-syntax"], "Razor's @@post( is Datastar's @post(");
     // Only the engine's placeholder is left out: what is around it is still judged.
-    assert.deepEqual(issues("jte", "<div data-text=\"`Hi ${name}` + ((\"></div>"), ["expression-syntax"], "the rest of a jte value");
+    assert.deepEqual(issues("jte", "<div data-text=\"`Hi ${name}` + ((\"></div>"), ["value-as-expression", "expression-syntax"], "the rest of a jte value");
     // A comment of the engine's own holds no markup; where the engine is not known, the markup in it is read.
     const shw = `<div data-shw="$a"></div>`;
     assert.deepEqual(issues("razor", `@* ${shw} *@`), [], "a Razor comment");

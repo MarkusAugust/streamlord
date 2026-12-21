@@ -51,8 +51,6 @@ public final class no/sobernetics/streamlord/core/application/StreamAuthorizatio
 
 public final class no/sobernetics/streamlord/core/application/Streamlord {
 	public static final field Companion Lno/sobernetics/streamlord/core/application/Streamlord$Companion;
-	public static final field DEFAULT_MAX_SIGNALS_SIZE I
-	public static final field MAX_SIGNALS_DEPTH I
 	public fun <init> ()V
 	public synthetic fun <init> (Lno/sobernetics/streamlord/core/port/driven/SignalsCodec;IZLjava/util/List;Lkotlin/time/Duration;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Lno/sobernetics/streamlord/core/port/driven/SignalsCodec;IZLjava/util/List;Lkotlin/time/Duration;ZZLkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -64,13 +62,13 @@ public final class no/sobernetics/streamlord/core/application/Streamlord {
 	public final fun getHeartbeat-FghU774 ()Lkotlin/time/Duration;
 	public final fun getMaxSignalsSize ()I
 	public final fun getRequireJsonContentType ()Z
-	public final fun guard (Lno/sobernetics/streamlord/core/domain/DatastarEvent;)Lno/sobernetics/streamlord/core/domain/DatastarEvent;
-	public final fun guard (Lno/sobernetics/streamlord/core/domain/DatastarResponse;)Lno/sobernetics/streamlord/core/domain/DatastarResponse;
 }
 
 public final class no/sobernetics/streamlord/core/application/Streamlord$Companion {
 	public final fun getDEFAULT_HEARTBEAT-UwyO8pc ()J
+	public final fun getDEFAULT_MAX_SIGNALS_SIZE ()I
 	public final fun getDefault ()Lno/sobernetics/streamlord/core/application/Streamlord;
+	public final fun getMAX_SIGNALS_DEPTH ()I
 }
 
 public final class no/sobernetics/streamlord/core/domain/CspNonce {
@@ -146,7 +144,7 @@ public final class no/sobernetics/streamlord/core/domain/ElementsGuard {
 	public static final field INSTANCE Lno/sobernetics/streamlord/core/domain/ElementsGuard;
 	public final fun check (Ljava/lang/String;Ljava/util/List;)Ljava/lang/String;
 	public static synthetic fun check$default (Lno/sobernetics/streamlord/core/domain/ElementsGuard;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Ljava/lang/String;
-	public final fun getDefaultPrefixes ()Ljava/util/List;
+	public final fun getDEFAULT_PREFIXES ()Ljava/util/List;
 }
 
 public final class no/sobernetics/streamlord/core/domain/ElementsResponse : no/sobernetics/streamlord/core/domain/DatastarResponse {
@@ -315,9 +313,6 @@ public final class no/sobernetics/streamlord/core/json/JsonArray : java/util/Lis
 public final class no/sobernetics/streamlord/core/json/JsonBoolean : no/sobernetics/streamlord/core/json/JsonValue {
 	public static final field Companion Lno/sobernetics/streamlord/core/json/JsonBoolean$Companion;
 	public fun <init> (Z)V
-	public final fun component1 ()Z
-	public final fun copy (Z)Lno/sobernetics/streamlord/core/json/JsonBoolean;
-	public static synthetic fun copy$default (Lno/sobernetics/streamlord/core/json/JsonBoolean;ZILjava/lang/Object;)Lno/sobernetics/streamlord/core/json/JsonBoolean;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getValue ()Z
 	public fun hashCode ()I
@@ -348,9 +343,6 @@ public final class no/sobernetics/streamlord/core/json/JsonNull : no/sobernetics
 
 public final class no/sobernetics/streamlord/core/json/JsonNumber : no/sobernetics/streamlord/core/json/JsonValue {
 	public fun <init> (Ljava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;)Lno/sobernetics/streamlord/core/json/JsonNumber;
-	public static synthetic fun copy$default (Lno/sobernetics/streamlord/core/json/JsonNumber;Ljava/lang/String;ILjava/lang/Object;)Lno/sobernetics/streamlord/core/json/JsonNumber;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getText ()Ljava/lang/String;
 	public fun hashCode ()I
@@ -427,9 +419,6 @@ public final class no/sobernetics/streamlord/core/json/JsonObject$Companion {
 
 public final class no/sobernetics/streamlord/core/json/JsonString : no/sobernetics/streamlord/core/json/JsonValue {
 	public fun <init> (Ljava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;)Lno/sobernetics/streamlord/core/json/JsonString;
-	public static synthetic fun copy$default (Lno/sobernetics/streamlord/core/json/JsonString;Ljava/lang/String;ILjava/lang/Object;)Lno/sobernetics/streamlord/core/json/JsonString;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getValue ()Ljava/lang/String;
 	public fun hashCode ()I
@@ -449,8 +438,8 @@ public final class no/sobernetics/streamlord/core/json/JsonValue$DefaultImpls {
 }
 
 public final class no/sobernetics/streamlord/core/json/JsonWriter {
-	public static final field DEFAULT_MAX_DEPTH I
 	public static final field INSTANCE Lno/sobernetics/streamlord/core/json/JsonWriter;
+	public final fun getDEFAULT_MAX_DEPTH ()I
 	public final fun write (Ljava/lang/Object;I)Ljava/lang/String;
 	public static synthetic fun write$default (Lno/sobernetics/streamlord/core/json/JsonWriter;Ljava/lang/Object;IILjava/lang/Object;)Ljava/lang/String;
 	public final fun writeString (Ljava/lang/String;)Ljava/lang/String;
@@ -533,9 +522,9 @@ public final class no/sobernetics/streamlord/core/protocol/DatastarProtocol {
 	public static final field CONTENT_TYPE_JSON Ljava/lang/String;
 	public static final field INSTANCE Lno/sobernetics/streamlord/core/protocol/DatastarProtocol;
 	public static final field SIGNALS_PARAMETER Ljava/lang/String;
-	public static final field VERSION Ljava/lang/String;
 	public final fun getDEFAULT_RETRY-UwyO8pc ()J
 	public final fun getSSE_RESPONSE_HEADERS ()Ljava/util/Map;
+	public final fun getVERSION ()Ljava/lang/String;
 }
 
 public final class no/sobernetics/streamlord/core/protocol/DatastarProtocol$DataLines {
@@ -575,7 +564,6 @@ public final class no/sobernetics/streamlord/core/protocol/SseEncoder {
 }
 
 public final class no/sobernetics/streamlord/core/protocol/SseMessage {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;)V
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getComments ()Ljava/util/List;
 	public final fun getData ()Ljava/util/List;

@@ -2,6 +2,7 @@ package no.sobernetics.streamlord.intellij
 
 import com.intellij.codeHighlighting.HighlightDisplayLevel
 import com.intellij.codeInsight.daemon.HighlightDisplayKey
+import com.intellij.codeInspection.LocalInspectionEP
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.profile.codeInspection.InspectionProjectProfileManager
@@ -86,6 +87,22 @@ class InspectionTest : StreamlordTestCase() {
         )
         val highlights = myFixture.doHighlighting().filter { it.description?.contains("Unknown Datastar attribute") == true }
         assertEquals(listOf("data-onn:x"), highlights.map { it.text })
+    }
+
+    fun `test a template tag in an attribute datastar runs is a warning, with a fix that moves it into an attribute of its own`() {
+        myFixture.configureByText("card.peb", "<span data-text=\"'{{ name }}'\"></span>")
+        val found = myFixture.doHighlighting().filter { it.description?.contains("the template writes") == true }
+        assertEquals(listOf("{{ name }}"), found.map { it.text })
+        assertEquals(HighlightSeverity.WARNING, found.single().severity)
+        myFixture.launchAction(myFixture.getAllQuickFixes().single { it.text == "Move the value into data-name" })
+        myFixture.checkResult("<span data-name=\"{{ name }}\" data-text=\"el.dataset.name\"></span>")
+        assertEquals(emptyList<String>(), myFixture.doHighlighting().mapNotNull { it.description }.filter { "the template writes" in it })
+    }
+
+    // It shows a Kotlin template, a value handed to the DSL and a template tag alike; @Suppress names it by its short name, as before.
+    fun `test the inspection of a value written into an expression is named for markup and kotlin alike`() {
+        val ep = LocalInspectionEP.LOCAL_INSPECTION.extensionList.single { it.shortName == "KotlinInterpolationInspection" }
+        assertEquals("Value written into a Datastar expression", ep.displayName)
     }
 
     fun `test key case warns in html and hints in the dsl`() {
@@ -300,7 +317,7 @@ class InspectionTest : StreamlordTestCase() {
         myFixture.doHighlighting()
         val offered = myFixture.availableIntentions.map { it.text }
         assertContainsElements(offered, "Use increment(\"count\")")
-        assertEquals(emptyList<String>(), offered.filter { it.startsWith("Fix all 'Kotlin value in a Datastar expression") })
+        assertEquals(emptyList<String>(), offered.filter { it.startsWith("Fix all 'Value written into a Datastar expression") })
     }
 
     // The platform reads a description as a template: XML entities, <code>, and its marks #ref, #loc, #end and #treeend.

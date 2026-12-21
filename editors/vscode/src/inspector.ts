@@ -1,6 +1,5 @@
 import * as vscode from "vscode";
 import {
-  applySignalPatch,
   baseUrlSuggestion,
   compactSignals,
   emptyBodyHint,
@@ -9,6 +8,7 @@ import {
   parseHeaderLines,
   resolveRequest,
   saysUnreachable,
+  SignalReplay,
   suggestName,
   toCurl,
   unreachableHint,
@@ -39,7 +39,8 @@ export class Inspector {
   /** What a new panel is opened with: its page asks for the form once its script runs, after the panel is made. */
   private opening: Partial<SavedRequest> | undefined;
   private abort: AbortController | null = null;
-  private signals: Record<string, unknown> = {};
+  /** The signal store after each event of the page's list, and which of them the page shows; the IntelliJ plugin keeps it by the same code. */
+  private readonly replay = new SignalReplay();
 
   constructor(
     private readonly context: vscode.ExtensionContext,
@@ -134,8 +135,9 @@ export class Inspector {
         // The route of the open is the form's once; a page loaded again later gets the request of the moment.
         const opening = this.opening;
         this.opening = undefined;
-        // A page that starts anew shows an empty store, and the next patch is laid on the one held here.
-        this.post({ type: "signals", signals: this.signals });
+        // A page that starts anew shows the store held here, and no events: the next is numbered 1, as after Clear.
+        this.replay.clear();
+        this.postSignals();
         return this.pushRequests(opening ?? this.store.lastUsed() ?? { url: "{{baseUrl}}/" });
       }
       case "connect":
@@ -145,8 +147,18 @@ export class Inspector {
         this.post({ type: "status", status: "idle" });
         return;
       case "reset":
-        this.signals = {};
-        this.post({ type: "signals", signals: this.signals });
+        this.replay.reset();
+        this.postSignals();
+        return;
+      case "clear":
+        this.replay.clear();
+        this.postSignals();
+        return;
+      case "replay":
+        if (msg.step === "back") this.replay.back();
+        else if (msg.step === "forward") this.replay.forward();
+        else this.replay.toLive();
+        this.postSignals();
         return;
       case "save": {
         const name = await vscode.window.showInputBox({ prompt: "Name for this request", value: msg.request.name || suggestName(msg.request), ignoreFocusOut: true });
@@ -244,10 +256,7 @@ export class Inspector {
             this.post({ type: "nonsse", ...r, problems, hint: problems.length ? null : (emptyBodyHint(status, r.body) ?? null) });
           }, LOG_GRACE_MS);
         },
-        onFrame: (frame) => {
-          this.applyFrame(frame);
-          this.post({ type: "frame", frame });
-        },
+        onFrame: (frame) => this.receive(frame),
         onError: (message) => {
           if (!current()) return;
           const unreachable = saysUnreachable(message);
@@ -262,14 +271,23 @@ export class Inspector {
     );
   }
 
-  /** The store as the client would hold it after this frame, see `Requests.patchedStore`; a patch that is no JSON leaves it as it was and is shown raw in the frame. */
-  private applyFrame(frame: DatastarFrame): void {
-    if (frame.event !== "datastar-patch-signals" || !frame.args.signals) return;
+  /**
+   * An event, numbered as the replay keeps it, after the store as the client would hold it after
+   * it, see `Requests.patchedStore`; a patch that is no JSON leaves the store as it was and is shown
+   * raw in the frame. The store shown stays where the replay is.
+   */
+  private receive(frame: DatastarFrame): void {
     // The analysis says why where it leaves the store as it was.
-    const patched = applySignalPatch(JSON.stringify(this.signals), frame.args.signals, frame.args.onlyIfMissing ?? null);
-    this.signals = JSON.parse(patched.store);
-    this.post({ type: "signals", signals: this.signals });
-    if (patched.message) this.post({ type: "error", message: patched.message });
+    const message = this.replay.add(frame);
+    this.postSignals();
+    if (message) this.post({ type: "error", message });
+    this.post({ type: "frame", frame, n: this.replay.view().newest });
+  }
+
+  /** The store shown, and where the replay is: the buttons beside it and the event it is at. */
+  private postSignals(): void {
+    const { store, ...replay } = this.replay.view();
+    this.post({ type: "signals", signals: JSON.parse(store), replay });
   }
 }
 
@@ -278,6 +296,8 @@ type Message =
   | { type: "connect"; request: SavedRequest }
   | { type: "stop" }
   | { type: "reset" }
+  | { type: "clear" }
+  | { type: "replay"; step: "back" | "forward" | "live" }
   | { type: "save"; request: SavedRequest }
   | { type: "delete"; name: string }
   | { type: "curl"; request: SavedRequest }
@@ -342,6 +362,12 @@ function html(cspSource: string): string {
   .quiet { white-space: pre-wrap; opacity: .6; font-style: italic; margin: 0 0 8px; font-family: var(--vscode-editor-font-family); }
   aside h2 { font-size: 1em; margin: 0 0 6px; }
   aside pre { border: 1px solid var(--vscode-widget-border, #444); border-radius: 4px; padding: 8px; min-height: 60px; }
+  /* The buttons go on to a second line in a narrow store, and the place stays beside them where there is room. */
+  .replay { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .replay button { padding: 3px 10px; }
+  #replayAt { opacity: .8; }
+  /* An earlier store is framed as its event is, so it is not taken for the store now. */
+  aside pre.replaying, .frame.replayed { border-color: var(--vscode-focusBorder); box-shadow: 0 0 0 1px var(--vscode-focusBorder); }
   aside details { margin-top: 10px; }
   aside details pre { opacity: .85; }
   .note { opacity: .7; font-size: .9em; margin: 6px 0 0; }
@@ -387,7 +413,14 @@ function html(cspSource: string): string {
 <main>
   <section id="frames"><p class="empty">No events yet. The realm is quiet.</p></section>
   <aside>
-    <h2>Signal store</h2><pre id="store">{}</pre>
+    <h2>Signal store</h2>
+    <div class="replay" role="group" aria-label="Replay of the signal store">
+      <button type="button" class="secondary" id="back" title="The store after the event before" disabled>Back</button>
+      <button type="button" class="secondary" id="forward" title="The store after the event after" disabled>Forward</button>
+      <button type="button" class="secondary" id="live" title="The store as it is now" disabled>Live</button>
+      <span id="replayAt" aria-live="polite">Live</span>
+    </div>
+    <pre id="store">{}</pre>
     <details open><summary>Variables</summary>
       <pre id="vars"></pre>
       <div id="varErrors"></div>
@@ -452,7 +485,22 @@ function html(cspSource: string): string {
   $('delete').addEventListener('click', () => { const n = loadedName(); if (n) vscode.postMessage({ type: 'delete', name: n }); });
   $('curl').addEventListener('click', () => vscode.postMessage({ type: 'curl', request: fields() }));
   $('editVars').addEventListener('click', () => vscode.postMessage({ type: 'defineVariables', names: [] }));
-  $('clear').addEventListener('click', () => { frames.innerHTML = '<p class="empty">Cleared.</p>'; count = 0; });
+  // The extension numbers the events and keeps the store after each, so it starts them again too.
+  $('clear').addEventListener('click', () => { frames.innerHTML = '<p class="empty">Cleared.</p>'; count = 0; marked = null; vscode.postMessage({ type: 'clear' }); });
+  for (const step of ['back', 'forward', 'live']) $(step).addEventListener('click', () => vscode.postMessage({ type: 'replay', step }));
+  // The event whose store is shown, marked in the list and scrolled to.
+  let marked = null;
+  const showReplay = (r) => {
+    $('replayAt').textContent = r.label;
+    $('back').disabled = !r.back; $('forward').disabled = !r.forward; $('live').disabled = r.live;
+    $('store').classList.toggle('replaying', !r.live);
+    const card = r.at === null ? null : frames.querySelector('[data-n="' + r.at + '"]');
+    // Scrolled to when the event shown changes, and not as each new one arrives, so the list can be read meanwhile.
+    if (card === marked) return;
+    if (marked) { marked.classList.remove('replayed'); marked.removeAttribute('aria-current'); }
+    marked = card;
+    if (marked) { marked.classList.add('replayed'); marked.setAttribute('aria-current', 'true'); marked.scrollIntoView({ block: 'nearest' }); }
+  };
   window.addEventListener('message', (ev) => {
     const m = ev.data;
     if (m.type === 'requests') {
@@ -484,13 +532,14 @@ function html(cspSource: string): string {
       if (m.requestUrl !== undefined) { const s = $('status'); s.className = 'status error'; s.textContent = 'error'; s.title = m.requestUrl; }
     }
     if (m.type === 'completions') showCompletions(m);
-    if (m.type === 'signals') { $('store').textContent = JSON.stringify(m.signals, null, 2); }
+    if (m.type === 'signals') { $('store').textContent = JSON.stringify(m.signals, null, 2); if (m.replay) showReplay(m.replay); }
     if (m.type === 'quiet') { const p = document.createElement('p'); p.className = 'quiet'; p.textContent = time(m.at) + '  ' + m.text; show(p); }
     if (m.type === 'nonsse') { const d = document.createElement('div'); d.className = 'frame'; d.innerHTML = '<header><span class="ev">' + esc(m.http) + '</span><span>' + esc(m.contentType || 'no content-type') + '</span><span class="t">non-SSE response</span></header><dl>' + Object.entries(m.headers).map(([k,v]) => '<dt>' + esc(k) + '</dt><dd><pre>' + esc(v) + '</pre></dd>').join('') + '<dt>body</dt><dd><pre>' + esc(m.body) + '</pre></dd>' + (m.problems.length ? '<dt>server log</dt><dd><pre>' + esc(m.problems.join('\\n')) + '</pre></dd>' : '') + (m.hint ? '<dt>note</dt><dd>' + esc(m.hint) + '</dd>' : '') + '</dl>'; show(d); }
     if (m.type === 'frame') {
-      count++;
+      // The extension's number, which the replay steps by.
+      count = m.n ?? count + 1;
       const f = m.frame; const kind = f.event.endsWith('elements') ? 'elements' : f.event.endsWith('signals') ? 'signals' : '';
-      const d = document.createElement('div'); d.className = 'frame';
+      const d = document.createElement('div'); d.className = 'frame'; d.setAttribute('data-n', String(count));
       const rows = Object.entries(f.args).map(([k, v]) => '<dt>' + esc(k) + '</dt><dd><pre>' + esc(v) + '</pre></dd>').join('');
       d.innerHTML = '<header><span>#' + count + '</span><span class="ev ' + kind + '">' + esc(f.event) + '</span>' + (f.id !== null ? '<span>id ' + esc(f.id) + '</span>' : '') + (f.retry !== null ? '<span>retry ' + esc(f.retry) + 'ms</span>' : '') + '<span class="t">' + time(f.receivedAt) + '</span></header><dl>' + rows + '</dl>';
       show(d);

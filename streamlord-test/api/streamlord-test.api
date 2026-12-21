@@ -73,7 +73,7 @@ public final class no/sobernetics/streamlord/test/LiveDatastarStream$Companion {
 	public final fun getDEFAULT_TIMEOUT-UwyO8pc ()J
 	public final fun of (Ljava/io/Reader;Ljava/lang/AutoCloseable;)Lno/sobernetics/streamlord/test/LiveDatastarStream;
 	public static synthetic fun of$default (Lno/sobernetics/streamlord/test/LiveDatastarStream$Companion;Ljava/io/Reader;Ljava/lang/AutoCloseable;ILjava/lang/Object;)Lno/sobernetics/streamlord/test/LiveDatastarStream;
-	public final fun open-exY8QGI (Ljava/net/URI;Ljava/util/Map;JLjava/lang/String;)Lno/sobernetics/streamlord/test/LiveDatastarStream;
-	public static synthetic fun open-exY8QGI$default (Lno/sobernetics/streamlord/test/LiveDatastarStream$Companion;Ljava/net/URI;Ljava/util/Map;JLjava/lang/String;ILjava/lang/Object;)Lno/sobernetics/streamlord/test/LiveDatastarStream;
+	public final fun open-Wn2Vu4Y (Ljava/net/URI;Ljava/lang/String;Ljava/util/Map;J)Lno/sobernetics/streamlord/test/LiveDatastarStream;
+	public static synthetic fun open-Wn2Vu4Y$default (Lno/sobernetics/streamlord/test/LiveDatastarStream$Companion;Ljava/net/URI;Ljava/lang/String;Ljava/util/Map;JILjava/lang/Object;)Lno/sobernetics/streamlord/test/LiveDatastarStream;
 }
 

@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { defaultPrefix, languageOfFile, workspaceFiles, type Issue, type Route } from "./analysis.ts";
+import { defaultPrefix, languageOfFile, markupByName, workspaceFiles, type Issue, type Route } from "./analysis.ts";
 import { IssueStore, StreamlordCodeActionProvider } from "./codeActions.ts";
 import { applyRecommendedColors, followThemeChange, removeRecommendedColors } from "./colors.ts";
 import { StreamlordCompletionProvider } from "./completion.ts";
@@ -24,16 +24,20 @@ export function activate(context: vscode.ExtensionContext): void {
   // A blank prefix is the default one, as in IntelliJ: no Datastar bundle reads an attribute without one.
   const prefix = () => config().get<string>("attributePrefix", defaultPrefix()).trim() || defaultPrefix();
   const markup = new Set(markupLanguages());
-  // A template no other extension gives a language, .peb, .jte or .twig, opens as plain text: it is read by its file
-  // name, as the workspace index reads it, and other plain text is left alone.
-  const plainTemplates = `**/*.{${workspaceFiles().markupExtensions.join(",")}}`;
-  const plainMarkup = (document: vscode.TextDocument) =>
-    document.languageId === "plaintext" && languageOfFile(document.uri.path.slice(document.uri.path.lastIndexOf("/") + 1)) === "html";
-  const isMarkup = (document: vscode.TextDocument) => markup.has(document.languageId) || plainMarkup(document);
+  // A template is read by its file name, as the workspace index reads it, whatever language another extension gives it:
+  // a Ruby extension opens .html.erb as ruby. One no extension gives a language, .peb, .jte or .twig, opens as plain text,
+  // and is read by its extension; other plain text, and Ruby's and PHP's own files, are left alone.
+  const files = workspaceFiles();
+  const plainTemplates = `**/*.{${files.markupExtensions.join(",")}}`;
+  const namedTemplates = `**/*.{${files.markupNames.join(",")}}`;
+  const fileName = (document: vscode.TextDocument) => document.uri.path.slice(document.uri.path.lastIndexOf("/") + 1);
+  const plainMarkup = (document: vscode.TextDocument) => document.languageId === "plaintext" && languageOfFile(fileName(document)) === "html";
+  const isMarkup = (document: vscode.TextDocument) => markup.has(document.languageId) || plainMarkup(document) || markupByName(fileName(document));
   const selector: vscode.DocumentSelector = [
     { language: "kotlin" },
     ...[...markup].map((language) => ({ language })),
     { language: "plaintext", pattern: plainTemplates },
+    { pattern: namedTemplates },
   ];
   const issues = new IssueStore();
 

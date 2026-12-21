@@ -7,8 +7,8 @@ description: "What stays the same through every 1.x release, what is left out, a
 >
 > Gorvek of Bonereach
 
-Streamlord is still at 0.x, and until 1.0.0 any minor release may break your code. The
-[changelog](/changelog/) says what each one asks of you.
+Until 1.0.0, any release may break your code, a release candidate such as 1.0.0-rc1 included.
+The [changelog](/changelog/) says what each one asks of you.
 
 From 1.0.0, every 1.x release keeps what this page lists. A minor release adds things, and a patch
 release fixes them. Only 2.0 may change or remove what is listed here. Before 2.0 removes
@@ -48,6 +48,12 @@ so code built against the old one still runs.
 An enum may gain entries in a minor release: a new `IssueCode` with a new check, a new
 `ElementPatchMode` with a newer Datastar. Give a `when` over a Streamlord enum an `else` branch.
 
+Two interfaces are yours to implement: `DatastarStream`, for a stream of your own, such as one that
+keeps what a test sends, and `SignalsCodec`, for a JSON library Streamlord has no module for. Only
+`send`, `comment` and `codec` of `DatastarStream`, and `encode` and `decode` of `SignalsCodec`, are
+abstract. A member either of them gains in 1.x comes with a body, so a class of yours compiles and
+runs with every 1.x as it is. The other interfaces are sealed, and only Streamlord implements them.
+
 Every build of Streamlord compares the public API with a recorded copy of it, and fails where the
 two differ. A change to the API is therefore a change to that copy too, and it is reviewed with the
 code. That catches what would break code already built, such as a default parameter added to a
@@ -69,18 +75,19 @@ These names keep their meaning through 1.x:
 
 | Where | What |
 |---|---|
-| Gradle | the plugin id `no.sobernetics.streamlord`, the task `streamlordCheck` that `check` runs, and `prefix`, `maxHeapSize` and `program` in `streamlord { }` |
-| Maven | the plugin `streamlord-check` with the goal `check`, `<prefix>` and `<maxHeapSize>` in its `<configuration>`, and `-Dstreamlord.prefix`, `-Dstreamlord.maxHeapSize` and `-Dstreamlord.skip` |
-| The report | `build/reports/streamlord/main.txt` with Gradle, `target/streamlord/main.txt` with Maven |
-| Each finding | one line, `path:line:column: severity: message [code]` |
+| Gradle | the plugin id `no.sobernetics.streamlord`, the task `streamlordCheck` that `check` runs and its `--fix`, the task `streamlordExplain --code`, and `prefix`, `maxHeapSize` and `program` in `streamlord { }` |
+| Maven | the plugin `streamlord-check` with the goals `check` and `explain`, `<prefix>`, `<maxHeapSize>` and `<skip>` in its `<configuration>`, and `-Dstreamlord.prefix`, `-Dstreamlord.maxHeapSize`, `-Dstreamlord.skip`, `-Dstreamlord.fix` and `-Dstreamlord.code` |
+| The report | `build/reports/streamlord/main.txt` and `main.jsonl` with Gradle, `target/streamlord/main.txt` and `main.jsonl` with Maven |
+| Each finding | one line, `path:line:column: severity: message [code]`, and in `main.jsonl` one JSON object to a line with the fields [Coding agents](/coding-agents/#findings-as-json) lists; a field may be added |
 
 Every code on [Editor messages](/messages/), such as `unsafe-interpolation`, keeps its name and
-what it reports. Each code stays under the same IntelliJ inspection, and `@Suppress` takes that
-inspection's name, so a `@Suppress` you write today silences the same findings in every 1.x:
+what it reports. Each code stays under the same IntelliJ inspection, and `@Suppress` in Kotlin and
+`<!--suppress ... -->` in markup take that inspection's name, so one you write today silences the
+same findings in every 1.x:
 
 | `@Suppress` name | Codes |
 |---|---|
-| `KotlinInterpolationInspection` | `kotlin-interpolation`, `unsafe-interpolation` |
+| `KotlinInterpolationInspection` | `kotlin-interpolation`, `unsafe-interpolation`, `value-as-expression` |
 | `DatastarExpressionInspection` | `expression-syntax`, `empty-expression`, `one-value`, `unknown-action`, `action-space`, `pro-action`, `signal-kebab`, `literal-rewritten`, `signal-not-read`, `statement-split`, `scope-name`, `unknown-option`, `option-value`, `action-arity`, `action-argument`, `fetch-event-type` |
 | `DatastarAttributeInspection` | `unknown-attribute`, `unknown-modifier`, `modifier-args`, `missing-key`, `unexpected-key`, `wrong-element`, `signal-name-expected`, `unexpected-value`, `missing-value`, `key-and-value`, `missing-key-or-value`, `pro-attribute`, `prefix-mismatch`, `indicator-without-action`, `indicator-order`, `indicator-shared`, `indicator-invalid-form`, `show-with-hidden`, `repeated-attribute`, `signal-name`, `computed-value`, `filter-pattern`, `signal-null`, `missing-nonce`, `invalid-nonce`, `unneeded-unsafe-eval` |
 | `UnknownSignalInspection` | `unknown-signal`, `signal-never-declared`, `signal-property-renamed` |
@@ -92,8 +99,8 @@ The wording of a message may change in any release. Match on the code, never on 
 **A minor release may add a check that fails a build that passed before,** or raise a code from
 warning to error. A check is added because it finds real mistakes, and holding it back for 2.0
 would leave those in your code. When you upgrade, fix what it finds, or silence one place with
-`@Suppress`. If it reports code that does the right thing in the browser, that is a defect in
-Streamlord, and its fix comes in a patch release. Silence that place with `@Suppress` until then,
+`@Suppress` or `<!--suppress ... -->`. If it reports code that does the right thing in the browser,
+that is a defect in Streamlord, and its fix comes in a patch release. Silence that place until then,
 and [open an issue](https://github.com/MarkusAugust/streamlord/issues).
 
 ### The editors

@@ -18,11 +18,13 @@ import kotlin.math.pow
  * the tree holds by the tag it was made for, and the element of a tag it stands in: the tag's own element, each
  * copy the tree builder makes of a formatting element left open, and each copy a `<selectedcontent>` holds of what the
  * selected `<option>` holds. A tag the tree builder drops is reported where it
- * would have stood.
+ * would have stood, and to [dropped] too where no element of the tree takes its attributes, as a `<td>` outside a
+ * table: all but a page's second `<html>` or `<body>`, whose attributes go to the page's own.
  */
 internal class TreeBuilder(
     private val report: (start: Int, copy: Int, parent: Int, parentCopy: Int) -> Unit,
     private val page: Boolean,
+    private val dropped: (start: Int) -> Unit = {},
 ) {
     // A place in a list kept in order by a number that grows along it, so that two places are compared without a walk.
     private abstract class Ordered {
@@ -117,6 +119,10 @@ internal class TreeBuilder(
     private val starts = ArrayList<Int>()
     private val fallback = HashMap<Int, Node?>()
     private val first = HashMap<Int, Node>()
+
+    // The tags that make no element and are not dropped: those that give their attributes to the page's own html or
+    // body element, and a template engine's own.
+    private val merged = HashSet<Int>()
 
     // The tag being processed, whether the walk reads what follows it as markup whatever this decides, and whether the
     // tokenizer reads what follows it as text.
@@ -230,6 +236,51 @@ internal class TreeBuilder(
     }
 
     /**
+     * A start tag of a template engine's own, `<th:block>` or `<c:forEach>`, which the engine takes out before the
+     * browser sees the page. It makes no element and changes nothing of the tree, so a `<tr>` it wraps is read where
+     * the wrapper stands; it is reported where it stands, and not as dropped, as its attributes are the engine's.
+     */
+    fun engineTag(start: Int) {
+        dropsNewline = false
+        starts += start
+        fallback[start] = insertionParent()
+        merged += start
+    }
+
+    /**
+     * A start tag the markup ends inside, its name read from [from] in [html]. On a page the tokenizer meets the end of
+     * the file in it and drops it. In a patch it reads on into the `</template></body>` Datastar closes the patch with:
+     * a tag cut in its name takes the `<` into it, `<td` is a `td<`; one cut in a quoted value never ends and is
+     * dropped; any other ends with `</template` as an attribute.
+     */
+    fun startTagAtEnd(
+        name: String,
+        start: Int,
+        attrs: List<Pair<String, String>>,
+        html: String,
+        from: Int,
+    ) {
+        val cut = cutIn(html, from)
+        if (page || cut == CUT_QUOTED) {
+            if (!started) begin()
+            starts += start
+            fallback[start] = insertionParent()
+            return
+        }
+        startTag(if (cut == CUT_NAME) "$name<" else name, start, false, attrs, markup = true)
+    }
+
+    /** An end tag the markup ends inside, as [startTagAtEnd] reads it: in a patch, one cut after its name is an end tag. */
+    fun endTagAtEnd(
+        name: String,
+        html: String,
+        from: Int,
+    ) {
+        // One cut in its name is a `</td<>`, which closes nothing.
+        if (!page && cutIn(html, from) == CUT_OTHER) endTag(name)
+    }
+
+    /**
      * Reports each element the tree holds that a tag made: its tag, which of the tag's elements it is (0 for the
      * tag's own, 1 and on for its copies), and the same of the nearest such element it stands in, or -1 for none.
      * Where the tree no longer holds a tag's own element, as when a frameset took the body out, its first copy is 0.
@@ -273,6 +324,7 @@ internal class TreeBuilder(
             if (start in next) continue
             val at = fallback[start]?.let { inside[it] }
             report(start, 0, at?.tag ?: -1, at?.let { number.getValue(it) } ?: 0)
+            if (start !in merged) dropped(start)
         }
     }
 
@@ -1488,7 +1540,11 @@ internal class TreeBuilder(
                 if (selfClosing) appendElement(name, ns) else insertElement(name, ns)
             }
 
-            "html" -> {}
+            // On a page its attributes go to the page's html element; a template on the stack drops it, as Datastar's
+            // does in a patch.
+            "html" -> {
+                if (page && templates == 0) merged += tagStart
+            }
 
             // Its attributes go to the page's html element, which holds everything anyway.
             "base", "link", "meta", "style", "title", "script", "bgsound", "basefont", "template" -> {
@@ -1496,7 +1552,10 @@ internal class TreeBuilder(
             }
 
             "body" -> {
-                if (second?.name == "body" && templates == 0) framesetOk = false
+                if (second?.name == "body" && templates == 0) {
+                    framesetOk = false
+                    if (page) merged += tagStart
+                }
             }
 
             "form" -> {
@@ -1656,10 +1715,12 @@ internal class TreeBuilder(
                 startTagInColumnGroup(name, selfClosing)
             }
 
+            // In a template's content the form pointer counts for nothing, as in body; parse5 8.1.1 drops the form there.
             "form" -> {
-                if (form == null && templates == 0) {
+                val inTemplate = templates > 0
+                if (form == null || inTemplate) {
                     insertElement(name)
-                    form = current
+                    if (!inTemplate) form = current
                     pop()
                 }
             }
@@ -2240,7 +2301,8 @@ internal class TreeBuilder(
             }
 
             "tbody", "tfoot", "thead" -> {
-                if (hasInTableScope(name) || hasInTableScope("tr")) {
+                // Both, as the standard says; parse5 8.1.1 takes either.
+                if (hasInTableScope(name) && hasInTableScope("tr")) {
                     clearBackTo(TABLE_ROW_CONTEXT)
                     pop()
                     mode = IN_TABLE_BODY
@@ -2290,6 +2352,64 @@ internal class TreeBuilder(
         private val NOT_COPIED = setOf("script", "frame", "iframe", "embed", "object")
 
         private val DOCUMENT_END = regex("""</html>|</head>|</body>""")
+
+        // Where the markup ends inside a tag, as the tokenizer's tag states read it: in its name, in a quoted value, or
+        // anywhere else.
+        private const val CUT_NAME = 0
+        private const val CUT_QUOTED = 1
+        private const val CUT_OTHER = 2
+
+        /** Where in a tag whose name starts at [from] the tokenizer stands at the end of [html], which the tag runs to. */
+        private fun cutIn(
+            html: String,
+            from: Int,
+        ): Int {
+            val name = 0
+            val beforeName = 1 // Also after a quoted value and after a `/`, which read on as before a name does.
+            val attribute = 2
+            val afterName = 3
+            val beforeValue = 4
+            val unquoted = 5
+            var state = name
+            var quote = ' '
+            for (i in from until html.length) {
+                val c = html[i]
+                if (quote != ' ') {
+                    if (c == quote) {
+                        quote = ' '
+                        state = beforeName
+                    }
+                    continue
+                }
+                val space = c == ' ' || c == '\t' || c == '\n' || c == '\u000c' || c == '\r'
+                state =
+                    when {
+                        state == name -> if (space || c == '/') beforeName else name
+
+                        state == beforeName -> if (space || c == '/') beforeName else attribute
+
+                        state == beforeValue && (c == '"' || c == '\'') -> beforeValue.also { quote = c }
+
+                        state == beforeValue -> if (space) beforeValue else unquoted
+
+                        state == unquoted -> if (space) beforeName else unquoted
+
+                        // In a name, or after one.
+                        space -> afterName
+
+                        c == '/' -> beforeName
+
+                        c == '=' -> beforeValue
+
+                        else -> attribute
+                    }
+            }
+            return when {
+                quote != ' ' -> CUT_QUOTED
+                state == name -> CUT_NAME
+                else -> CUT_OTHER
+            }
+        }
 
         /**
          * Whether Datastar reads [html] as a page and not inside a template: whether it holds `</html>`, `</head>` or

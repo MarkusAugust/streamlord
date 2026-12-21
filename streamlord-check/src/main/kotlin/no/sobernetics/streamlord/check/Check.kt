@@ -21,6 +21,12 @@ private const val STACK = 256L * 1024 * 1024
  * takes that for a clean one.
  */
 fun main(args: Array<String>) {
+    if (args.firstOrNull() == "explain") {
+        val (said, known) = explain(args.getOrNull(1))
+        if (known) print(said) else System.err.println(said)
+        System.out.flush()
+        exitProcess(if (known) CLEAN else NOT_RUN)
+    }
     var exit = NOT_RUN
     val run =
         Runnable {
@@ -53,20 +59,40 @@ private fun check(arguments: Arguments): Int {
             }.filter { judged(it.path) }
     kotlin.notePassedOver(arguments.sources)
     val here = File("").absoluteFile
-
-    fun shown(issue: ProjectIssue): String {
-        val file = folders.file(issue.path)
-        return issue.copy(path = (file.relativeToOrNull(here) ?: file).invariantSeparatorsPath).format()
-    }
-    val failing = found.failures()
+    val texts = HashMap<String, String>()
+    val findings =
+        found.map { issue ->
+            val file = folders.file(issue.path)
+            Finding(
+                issue,
+                (file.relativeToOrNull(here) ?: file).invariantSeparatorsPath,
+                texts.getOrPut(issue.path) { folders.read(issue.path) },
+            )
+        }
+    // What the analysis knew no types in is not judged whole, so nothing of it is changed.
+    val fixed = if (arguments.fix && kotlin.unanswered.isEmpty()) fix(findings) { folders.file(it.found.path) } else emptySet()
+    findings.filter { it in fixed }.forEach { println(it.fixedLine()) }
+    val failing = findings.filter { it.found.fails && it !in fixed }
     if (failing.isNotEmpty()) {
         println(if (failing.size == 1) "1 finding" else "${failing.size} findings")
-        failing.forEach { println(shown(it)) }
+        for (finding in failing) {
+            println(finding.line())
+            // A fix that is a choice is said, and never made.
+            if (arguments.fix) {
+                val why = if (finding.certain != null) "not made in this run" else "yours to choose"
+                finding.found.issue.fixes
+                    .forEach { println("  fix, $why: ${it.title}") }
+            }
+        }
     }
     // Last, so that a report that cannot be written hides no finding.
     arguments.report?.let { report ->
         report.absoluteFile.parentFile.mkdirs()
-        report.writeText(found.joinToString("") { shown(it) + "\n" })
+        report.writeText(findings.joinToString("") { it.line() + "\n" })
+    }
+    arguments.json?.let { json ->
+        json.absoluteFile.parentFile.mkdirs()
+        json.writeText(findings.joinToString("") { it.json(fixed = it in fixed) + "\n" })
     }
     return when {
         kotlin.unanswered.isNotEmpty() -> NOT_RUN
