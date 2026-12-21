@@ -183,6 +183,21 @@ All notable changes to Streamlord are recorded here. The format follows
   `el.dataset`; it is your choice, so it is never preferred. `dataAttr` into a link, a script or a
   style, `href`, `src`, `srcdoc`, `style`, `action`, `formaction` or `on*`, gets no fix, since a
   value from outside is as unsafe read from `el.dataset` there.
+- `value-as-expression` in templates too: a tag that writes a value into an attribute Datastar runs,
+  `data-text="'{{ name }}'"` or `data-on:click="@get('/cards/{{ id }}')"`, is the same warning,
+  wherever it stands in the expression and in every engine Streamlord reads, Thymeleaf's
+  `th:data-*` and `th:attr` among them, and the check in the build fails on it. The browser undoes
+  the engine's escaping before Datastar reads the attribute, so no escaping filter silences it. A
+  tag that writes nothing, such as `{% if %}` or a comment, is silent, and so is the safe form, a
+  tag in an attribute of its own read with `el.dataset`, `data-value="{{ name }}"`. Where the tag
+  stands in a JavaScript string of `data-text`, a fix moves it into such an attribute; it is your
+  choice, so it is never preferred.
+- `<!--suppress KotlinInterpolationInspection -->` in HTML and templates silences a finding in VS
+  Code and in the check in the build too, not in IntelliJ alone, and in IntelliJ in a template it
+  reads as text. All three read it as IntelliJ does: the names of the inspections, with commas
+  between, or `ALL`; it silences the tag right after it, and before the first tag of the file the
+  whole file. In IntelliJ the inspection that shows `value-as-expression` is now named "Value
+  written into a Datastar expression"; its id, which `@Suppress` takes, is the same.
 - Replay in the Stream Inspector, in both editors: **Back** and **Forward** by the signal store
   show the store as it was after each event in the list, and **Live** the store now. The event
   shown is framed in the list, and the line beside the buttons says where you are,

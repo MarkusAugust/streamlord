@@ -1,10 +1,10 @@
 {{! Hver linje med kommentar skal gi markeringen kommentaren beskriver. }}
-<div data-signals="{count: {{count}}}">                              {{! ingen markering (Mustache-uttrykk tolereres) }}
+<div data-signals="{count: {{count}}}">                              {{! GUL: malen skriver en verdi inn i et uttrykk }}
   {{#open}}
   <span data-text="$count"></span>                                   {{! ingen markering }}
   {{/open}}
   {{#orders}}
-  <li data-on:click="@post('/orders/{{id}}')">{{{navn}}}</li>           {{! ingen markering }}
+  <li data-on:click="@post('/orders/{{id}}')">{{{navn}}}</li>           {{! GUL: malen skriver en verdi inn i et uttrykk }}
   {{/orders}}
   <div data-persist></div>                                           {{! HINT: Pro }}
   <div data-text="$count +"></div>                                   {{! RØD: syntaksfeil }}

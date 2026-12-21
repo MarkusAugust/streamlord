@@ -82,15 +82,33 @@ that write their argument as a JavaScript string, `post(url)`, `set("name", valu
 are silent whatever they are given. IntelliJ and the check in the build know the types, so they are
 also silent for a value the compiler shows is yours, such as a `val` of words in another file.
 
+In a template, a tag that writes a value into an attribute Datastar runs is the same mistake,
+wherever it stands in the expression: `data-text="'{{ name }}'"` or
+`data-on:click="@get('/cards/{{ id }}')"`. The engine escapes the value for HTML, the browser undoes
+that before Datastar reads the attribute, and a `'` in the value ends the string. Thymeleaf's
+`th:data-text="${name}"` and `th:attr` are warned of too. A tag that writes nothing, such as
+`{% if %}`, `{{#each}}` or a comment, is silent, and so is any tag in an attribute Datastar takes as
+a name or as text, such as `data-value="{{ name }}"`: that is the safe form.
+
+No escaping filter counts as safe in the expression. `|e('js')` escapes for JavaScript in Twig and
+Pebble but only for HTML in Nunjucks. The `"` that a JSON encoder such as `|tojson` writes, or
+that FreeMarker's `?js_string` leaves as `\"`, ends the attribute unless the engine also escapes
+it for HTML. The file shows neither, so the tag is warned of.
+
 Severity: Warning, which `checkProject` fails on too. A function of yours that passes its
 parameter on, `fun HTMLTag.label(e: String) = dataText(e)`, is warned of where it passes it:
-`@Suppress("KotlinInterpolationInspection")` on it says the expression is yours.
+`@Suppress("KotlinInterpolationInspection")` on it says the expression is yours. In a template,
+where you know the value is safe, such as a number in `@delete('/rows/{{ row.id }}')`,
+`<!--suppress KotlinInterpolationInspection -->` right before the tag says so, in every editor and
+in the check.
 
 Quick fix, where the attribute shows or sets the value as text (`dataText`, and `dataAttr`,
 `dataStyle` and `dataComputed` with a key): move the value into a `data-*` attribute and read it
 with `el.dataset`. It is your choice, so it is not applied for you. There is none for `dataAttr`
 into `href`, `src`, `srcdoc`, `style`, `action`, `formaction` or an `on*` attribute, where a value
-from outside is as unsafe read from `el.dataset`, as [Write markup](/markup/#a-template) says.
+from outside is as unsafe read from `el.dataset`, as [Write markup](/markup/#a-template) says. In a
+template the fix is offered for a tag inside a JavaScript string of `data-text`, or of `data-attr`,
+`data-style` and `data-computed` with a key, with the same exceptions.
 
 ```kotlin sample=none
 // wrong
@@ -100,6 +118,13 @@ span {
     attributes["data-user-name"] = userName
     dataText("el.dataset.userName")
 }
+```
+
+```html
+<!-- wrong -->
+<span data-text="'{{ name }}'"></span>
+<!-- right -->
+<span data-value="{{ name }}" data-text="el.dataset.value"></span>
 ```
 
 More: [Values from outside](/values/#where-escaping-is-not-enough).

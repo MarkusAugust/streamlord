@@ -20,10 +20,10 @@ private val NAME_PARAMETERS = setOf("name", "property", "path")
 private const val STATEMENTS = "statements"
 
 /** The attributes the fix reads the value from a `data-*` attribute for: those that show it or set it as text. */
-private val TEXT_ATTRIBUTES = setOf("text")
+internal val TEXT_ATTRIBUTES = setOf("text")
 
 /** Those the fix serves only in the form with a key, `dataAttr("title", value)`: without one the expression is an object. */
-private val KEYED_TEXT_ATTRIBUTES = setOf("attr", "style", "computed")
+internal val KEYED_TEXT_ATTRIBUTES = setOf("attr", "style", "computed")
 
 /** The attribute whose key is the HTML attribute it sets, `dataAttr("title", value)`. */
 private const val ATTR = "attr"
@@ -233,12 +233,24 @@ private fun Analyzer.attributeName(
     prefix: String,
 ): String {
     val last = if (PROPERTY_CHAIN.matchEntire(text) != null) KOTLIN_NAME.findAll(text.removeSuffix("!!")).last().value else null
+    return catalog.datasetAttribute(last, prefix)
+}
+
+/**
+ * The name of the `data-*` attribute a fix moves a value into, by [last], the last name of what the value is read from, in kebab
+ * case: `display-name` of `displayName`, and `value` where there is none. One Datastar reads as its own, `data-text`, gets
+ * `-value` after it.
+ */
+internal fun Catalog.datasetAttribute(
+    last: String?,
+    prefix: String,
+): String {
     val kebab = last?.replaceFirstChar(Char::lowercaseChar)?.let(ClientCasing::kebab)
     val name = kebab?.takeIf { ATTRIBUTE_PART.matchEntire(it) != null } ?: "value"
 
     fun taken(n: String) =
-        catalog.parseAttributeName("${CatalogNames.PREFIX}$n", CatalogNames.PREFIX)?.spec != null ||
-            catalog.parseAttributeName("${CatalogNames.PREFIX}$n", prefix)?.spec != null
+        parseAttributeName("${CatalogNames.PREFIX}$n", CatalogNames.PREFIX)?.spec != null ||
+            parseAttributeName("${CatalogNames.PREFIX}$n", prefix)?.spec != null
     return if (taken(name)) "$name-value" else name
 }
 

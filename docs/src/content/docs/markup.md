@@ -172,6 +172,10 @@ of its own and read it from there:
 <span data-value="{{ name }}" data-text="el.dataset.value"></span>
 ```
 
+Both editors and the check in CI warn of a tag that writes a value into an attribute Datastar runs,
+[`value-as-expression`](/messages/#value-as-expression), in every engine they read, and the
+check fails the build on it. No escaping filter silences it.
+
 This is safe only while the engine escapes the value inside a quoted attribute. Unescaped output
 breaks it, such as Pebble's `|raw`, or Thymeleaf's `th:utext` and `[(...)]`. And the value stays
 text only where the expression uses it as text. Never use it as a URL: `@get(el.dataset.value)`

@@ -14,9 +14,8 @@ of the work, and nothing has a date.
 | Order | Planned | What you do today |
 |---|---|---|
 | 1 | [New names for the kotlinx.html modules](#new-names-for-the-kotlinxhtml-modules) | nothing |
-| 2 | [Values from outside, in templates](#values-from-outside-in-templates) | keep the tag out of expression attributes |
-| 3 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | close each `<template>` in the file that opens it |
-| 4 | [Starter templates](#starter-templates) | copy the `demo` module |
+| 2 | [The reading of markup, before 1.0](#the-reading-of-markup-before-10) | close each `<template>` in the file that opens it |
+| 3 | [Starter templates](#starter-templates) | copy the `demo` module |
 
 ## New names for the kotlinx.html modules
 
@@ -31,16 +30,6 @@ In the release that renames them, the old names are published too, and point to 
 After that release only the new names are published. Packages and imports do not change.
 
 **Until then:** nothing. In that release, change the two names in your build.
-
-## Values from outside, in templates
-
-`data-text="'{{ name }}'"` looks safe and is code injection, and the editors say nothing about it.
-Planned: a warning like the DSL's [`value-as-expression`](/messages/#value-as-expression) for a
-template tag inside an expression attribute, and silence for the safe form,
-`data-value="{{ name }}"`. It came after the DSL's because it is harder.
-
-**Until then:** put the value in an attribute of its own and read it with `el.dataset`, as
-[Write markup](/markup/#a-template) shows. Never put the tag inside a JavaScript string.
 
 ## The reading of markup, before 1.0
 
@@ -93,7 +82,7 @@ that can fail. It comes once Detekt 2.0, which runs on Kotlin 2.5, is a stable r
 - **A template renderer interface.** It would move `pebble.render(...)` into configuration and
   cost a module per engine, when any engine already works because Streamlord takes a `String`.
 - **A typed expression in the DSL.** It would rewrite every `dataText("$count * 2")` and do nothing
-  for templates. The DSL's warning, and the one planned for templates, cover both styles without
+  for templates. The warning for a value written into an expression covers both styles without
   changing the SDK.
 
 ## Open question

@@ -43,6 +43,8 @@ interface Case {
   source: string;
   prefix?: string;
   constants?: string[];
+  /** The file's path, whose extension names the template engine that writes into it. */
+  path?: string;
   /** What a host knows of the project beyond the file: whether it has streamlord-kotlinx-html, whether it has core, which calls are not Streamlord's. */
   htmlDsl?: boolean;
   core?: boolean;
@@ -76,7 +78,7 @@ describe("the corpus through the port", () => {
       for (const c of corpus.cases) {
         // What a host knows beyond the text it cannot tell the port.
         if (c.htmlDsl !== undefined || c.core !== undefined || c.foreign !== undefined) continue;
-        const found = diagnose(c.source, corpus.kind === "kotlin", c.prefix ?? "data-", c.constants ?? [], null, null);
+        const found = diagnose(c.source, corpus.kind === "kotlin", c.prefix ?? "data-", c.constants ?? [], null, null, null, c.path ?? null);
         const actual = [...found].sort((a, b) => a.start - b.start || a.end - b.end || byCode(a, b));
         const seen = actual.map((i, n) => {
           const o: Expected = { code: i.code ?? "" };

@@ -88,6 +88,32 @@ class CheckTest {
     }
 
     @Test
+    fun `a template tag in an attribute Datastar runs fails the check, and the tag in an attribute of its own does not`() {
+        write("src/main/kotlin/page/Page.kt", "package page\nfun f() = 1\n")
+        write(
+            "src/main/resources/templates/card.peb",
+            "<span data-text=\"'{{ name }}'\"></span>\n<span data-value=\"{{ name }}\" data-text=\"el.dataset.value\"></span>\n",
+        )
+        val ran = check("--resources", "src/main/resources")
+        assertEquals(1, ran.exit, ran.err)
+        val found = ran.out.trim().lines()
+        assertEquals(2, found.size, ran.out)
+        val tag = Regex("""^src/main/resources/templates/card\.peb:1:19: warning: .*`\{\{ name }}`.*\[value-as-expression]""")
+        assertContains(found[1], tag)
+    }
+
+    @Test
+    fun `a suppress comment before the first tag of a template silences the inspection it names there, as in IntelliJ`() {
+        write("src/main/kotlin/page/Page.kt", "package page\nfun f() = 1\n")
+        write(
+            "src/main/resources/templates/row.peb",
+            "<!--suppress KotlinInterpolationInspection -->\n<tr><td data-on:click=\"@delete('/rows/{{ id }}')\"></td></tr>\n",
+        )
+        val ran = check("--resources", "src/main/resources")
+        assertEquals(0, ran.exit, ran.out + ran.err)
+    }
+
+    @Test
     fun `an error fails the check, and the report holds what does not fail it too`() {
         // A signal read with a hyphen, a warning that fails nothing, and an expression that stops short.
         write(

@@ -90,8 +90,8 @@ Both work in a project with Datastar's official SDK for Kotlin too, without the 
 
 - **Marks mistakes**, most with a fix a click away: the `$` trap, an expression that does not parse,
   a misspelled attribute or modifier, a value from outside written into a Datastar expression or
-  handed to one whole, `dataText(userName)`, a signal
-  no page defines.
+  handed to one whole, `dataText(userName)`, a template tag in one, `data-text="'{{ name }}'"`,
+  a signal no page defines.
   An expression joined from literals with `+` over several lines is read as the one string it makes,
   and a signal named by a property, `dataBind(SearchSignals::query)`, as one named by a string.
 - **Completes** signals, actions, attributes, modifiers and ids. Signals come from the whole
@@ -162,7 +162,16 @@ read the text alone, and place it the same way, which a test holds to Kotlin's p
   `for (q in qs) @Suppress(...) send(q)` silence `render(q)` and `send(q)`.
 
 The expression ends where Kotlin ends it, so `@Suppress(...) div { ... } == span { ... }` silences
-the `div` alone. `<!--suppress ... -->` in HTML works in IntelliJ alone.
+the `div` alone.
+
+In HTML and templates, write IntelliJ's comment, with the inspection's name, or several with commas,
+or `ALL`. VS Code and the check read it as IntelliJ does: it silences the tag right after it, not
+the elements inside that tag, and before the first tag of the file it silences the whole file.
+
+```html
+<!--suppress KotlinInterpolationInspection -->
+<button data-on:click="@delete('/rows/{{ row.id }}')">Remove</button>
+```
 
 Every finding, those that fail nothing among them, is in `build/reports/streamlord/main.txt`, and as
 JSON in `build/reports/streamlord/main.jsonl`. If the check

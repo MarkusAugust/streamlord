@@ -81,8 +81,9 @@ These names keep their meaning through 1.x:
 | Each finding | one line, `path:line:column: severity: message [code]`, and in `main.jsonl` one JSON object to a line with the fields [Coding agents](/coding-agents/#findings-as-json) lists; a field may be added |
 
 Every code on [Editor messages](/messages/), such as `unsafe-interpolation`, keeps its name and
-what it reports. Each code stays under the same IntelliJ inspection, and `@Suppress` takes that
-inspection's name, so a `@Suppress` you write today silences the same findings in every 1.x:
+what it reports. Each code stays under the same IntelliJ inspection, and `@Suppress` in Kotlin and
+`<!--suppress ... -->` in markup take that inspection's name, so one you write today silences the
+same findings in every 1.x:
 
 | `@Suppress` name | Codes |
 |---|---|
@@ -98,8 +99,8 @@ The wording of a message may change in any release. Match on the code, never on 
 **A minor release may add a check that fails a build that passed before,** or raise a code from
 warning to error. A check is added because it finds real mistakes, and holding it back for 2.0
 would leave those in your code. When you upgrade, fix what it finds, or silence one place with
-`@Suppress`. If it reports code that does the right thing in the browser, that is a defect in
-Streamlord, and its fix comes in a patch release. Silence that place with `@Suppress` until then,
+`@Suppress` or `<!--suppress ... -->`. If it reports code that does the right thing in the browser,
+that is a defect in Streamlord, and its fix comes in a patch release. Silence that place until then,
 and [open an issue](https://github.com/MarkusAugust/streamlord/issues).
 
 ### The editors

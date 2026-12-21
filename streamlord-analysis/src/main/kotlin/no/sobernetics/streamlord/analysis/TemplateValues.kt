@@ -1,0 +1,422 @@
+package no.sobernetics.streamlord.analysis
+
+import no.sobernetics.streamlord.core.client.ClientCasing
+import no.sobernetics.streamlord.core.client.asciiLowercase
+import no.sobernetics.streamlord.core.client.regex
+
+/*
+ * A template tag that writes a value into an attribute Datastar runs as code, `data-text="'{{ name }}'"`: the browser undoes the
+ * engine's escaping before Datastar reads the attribute, so whatever the value holds runs, inside a JavaScript string or out of
+ * one. This is the DSL's value-as-expression ([valueAsExpressionIssues]) as markup has it. A tag that writes nothing, a
+ * condition, a section or a comment, is silent, and so is any tag in an attribute Datastar takes as a name or as text,
+ * `data-value="{{ name }}"` read with `el.dataset.value`, which is the safe form. No escaping filter counts as safe: the file
+ * shows neither which engine reads it, where `|e('js')` escapes for JavaScript in Twig and Pebble and for HTML alone in
+ * Nunjucks, nor whether the engine escapes the value for the attribute too, which a JSON encoder's `"` needs.
+ */
+
+/** Whether Datastar runs what [spec] is given: an expression, and a filter, which it reads as JSON or else runs (jsStrToObject in text.ts). */
+internal fun runsAsCode(spec: AttributeSpec): Boolean = spec.valueKind == ValueKind.EXPRESSION || spec.valueKind == ValueKind.FILTER
+
+/** The words that open, continue or close a `{% %}` statement that writes nothing of its own; one that starts with `end` closes one. */
+private val STATEMENT_WORDS =
+    (
+        "if elif elsif elseif else unless for empty break continue while set block extends macro call import from with without " +
+            "autoescape raw verbatim comment spaceless apply filter load case when capture assign do sandbox deprecated guard cache " +
+            "flush parallel ifchanged regroup plural"
+    ).split(' ').toSet()
+
+/** The words of a Go template's actions that write nothing of their own: `template` and `block` write a template, and are not here. */
+private val GO_WORDS = setOf("if", "else", "end", "range", "with", "define", "break", "continue")
+
+/** The words of a PHP block that only decides what is written, `<?php if ($a): ?>`. */
+private val PHP_WORDS =
+    setOf(
+        "if",
+        "else",
+        "elseif",
+        "endif",
+        "foreach",
+        "endforeach",
+        "for",
+        "endfor",
+        "while",
+        "endwhile",
+        "switch",
+        "case",
+        "default",
+        "endswitch",
+    )
+
+/** Razor's keywords and directives after an `@`, which write nothing of their own: `@if (a) { ... }`, `@model Page`. */
+private val RAZOR_WORDS =
+    (
+        "if else for foreach while do switch try catch finally using lock section functions code model inject page layout " +
+            "addTagHelper removeTagHelper tagHelperPrefix namespace implements inherits attribute preservewhitespace rendermode " +
+            "typeparam helper"
+    ).split(' ').toSet()
+
+/** Velocity's directives in braces, `#{else}`, which write nothing as the bare ones do not. */
+private val VELOCITY_BRACED = regex("""#\{(?:if|elseif|else|end|foreach|set|macro|break|stop)}""")
+
+/** The word a construct's body starts with, after the markers that trim white space, and what stands after it. */
+private val FIRST_WORD = regex("""^[-+~]?\s*([\p{L}_][\p{L}\p{Nd}_]*)(\s*\()?""")
+
+/**
+ * The word a construct's body starts with, or null where it starts with none. In an engine whose expressions call functions,
+ * [calls], a word before a parenthesis is a call, `{{ range(3) }}` of Jinja, and null too; PHP's and Razor's `if (` is no call.
+ */
+private fun firstWord(
+    body: String,
+    calls: Boolean = true,
+): String? =
+    FIRST_WORD
+        .find(body)
+        ?.takeIf { !calls || it.groupValues[2].isEmpty() }
+        ?.groupValues
+        ?.get(1)
+
+/**
+ * Whether the construct at [range] of [value], in a file of [engine], writes a value where it stands: an echo of any engine,
+ * `{{ x }}`, `${x}`, `<%= x %>`, `<?= $x ?>` or Razor's `@x`, and one that writes another file or a URL, `{% include %}` and
+ * `{% url %}`. A condition, a loop, a section, an assignment and a comment write nothing, nor does Razor's `@@`.
+ */
+internal fun writesValue(
+    value: String,
+    range: IntRange,
+    engine: TemplateEngine?,
+): Boolean {
+    val text = value.substring(range.first, range.last + 1)
+    return when {
+        text == PLACEHOLDER -> false
+
+        engine == TemplateEngine.RAZOR && text.startsWith("@") -> razorWrites(text)
+
+        text.startsWith("{{{") -> true
+
+        text.startsWith("{{") -> mustacheWrites(text)
+
+        text.startsWith("{%") -> firstWord(text.removePrefix("{%")).let { it != null && it !in STATEMENT_WORDS && !it.startsWith("end") }
+
+        text.startsWith("<?") -> phpWrites(text)
+
+        // The end of a macro FreeMarker calls, whose opener `<@m>` writes.
+        text.startsWith("</@") -> false
+
+        // Thymeleaf's link to a path of the author's, `@{/save}`: only an expression in it, `@{/x(id=${id})}`, writes from outside.
+        text.startsWith("@{") -> THYMELEAF_VALUE.containsMatchIn(text)
+
+        VELOCITY_BRACED.matchAt(text, 0) != null -> false
+
+        else -> !writesNothing(value, range, engine)
+    }
+}
+
+/** `{{ x }}` of Mustache, Handlebars, Jinja, Twig, Pebble, Go and Blade: all but a section, a comment, a delimiter change and Go's conditions. */
+private fun mustacheWrites(text: String): Boolean {
+    // Blade's comment.
+    if (text.startsWith("{{--")) return !text.endsWith("--}}")
+    val body = text.removePrefix("{{").trimStart('-', '~').trimStart()
+    val c = body.firstOrNull() ?: return false
+    // A section, its end, an inverted section, a comment (Go's `/*` among them) and a change of delimiters.
+    if (c in "#/^!=") return false
+    return firstWord(body) !in GO_WORDS
+}
+
+/** `<?= $x ?>` writes, as does a block of PHP that is no condition or loop. */
+private fun phpWrites(text: String): Boolean {
+    if (text.startsWith("<?=")) return true
+    val body =
+        text
+            .removePrefix("<?")
+            .removePrefix("php")
+            .removeSuffix("?>")
+            .trim()
+    if (body.isEmpty() || body[0] == '{' || body[0] == '}') return false
+    return firstWord(body, calls = false)?.lowercase() !in PHP_WORDS
+}
+
+/** Razor's `@name`, `@Model.Name` and `@(...)` write; `@@`, a code block `@{ }`, a comment and a keyword do not. */
+private fun razorWrites(text: String): Boolean {
+    if (text == "@" || text.startsWith("@{") || text.startsWith("@*")) return false
+    return firstWord(text.removePrefix("@"), calls = false) !in RAZOR_WORDS
+}
+
+/**
+ * Output the engine writes without escaping, by its opener or because it is told not to escape: a fix that copied it into an
+ * attribute could break the attribute.
+ */
+private val RAW_OUTPUT = regex("""^(?:\{\{\{|\{\{&|<%-|<%==|!\{)|\|\s*(?:raw|safe)\b|Html\.Raw\(|\?no_esc\b""")
+
+/** An escaping filter, which a fix that copied the tag into an attribute would leave escaped for JavaScript there, showing the wrong text. */
+private val ESCAPED_FOR_CODE = regex("""(?i)json|js_string|escapejs|\b(?:e|escape)\s*\(""")
+
+/** The attributes of `data-attr` that take a link, a script or a style, where a value read with `el.dataset` is as unsafe. */
+private val LINK_OR_CODE = setOf("href", "src", "srcdoc", "style", "action", "formaction", "xlink:href")
+
+/** How a construct opens and closes, which [templatedPath] reads past. */
+private val CONSTRUCT_OPEN = regex("""^(?:\{\{\{|\{\{[-~&]?|\{%[-+~]?|<%[=-]{0,2}|<\?(?:=|php)?|\$!?\{|[#*@!]\{|\[=|@\(?|\[#|<#|<@)""")
+private val CONSTRUCT_CLOSE = regex("""(?:[-~]?}}}?|[-+~]?%}|-?%>|\?>|[})\]>])$""")
+
+/** A path of names the construct writes, `user.name`, `.Name` of Go, `$name` of Blade, before a filter, `name|upper` or `name?upper_case`. */
+private val TEMPLATE_PATH = regex("""^[.$@]?([\p{L}_][\p{L}\p{Nd}_]*(?:\.[\p{L}_][\p{L}\p{Nd}_]*)*)\s*(?:$|[|?!])""")
+
+/** The last name of the path the construct [text] writes, `displayName` of `{{ user.displayName }}`; null where it writes no path. */
+private fun templatedPath(text: String): String? {
+    val inner = text.replace(CONSTRUCT_OPEN, "").replace(CONSTRUCT_CLOSE, "").trim()
+    return TEMPLATE_PATH
+        .find(inner)
+        ?.groupValues
+        ?.get(1)
+        ?.substringAfterLast('.')
+}
+
+/**
+ * The message of a value [tag] that [writer] writes into the attribute [named] runs: where to put it instead, [suggested], read
+ * with [read].
+ */
+private fun message(
+    named: String,
+    writer: String,
+    tag: String,
+    suggested: String,
+    read: String,
+): String =
+    "Datastar runs $named as code, and $writer writes `${shortened(tag)}` into it, where escaping cannot help: the browser " +
+        "undoes it first, and text from outside would run. Put the value in an attribute of its own, such as $suggested, and " +
+        "read it with $read."
+
+/**
+ * The `value-as-expression` warnings of [attr], an attribute of [tag] by [spec] with [key], whose text from its `<` is [tagSource]:
+ * one for each construct of [engine] in its value that writes a value ([writesValue]), where Datastar runs the value. Where the
+ * attribute shows or sets the value as text and the construct stands in a JavaScript string, a fix that is not preferred moves it
+ * into a `data-*` attribute of its own and reads that with `el.dataset`.
+ */
+internal fun Catalog.templateValueIssues(
+    tag: Tag,
+    tagSource: String?,
+    attr: Attribute,
+    spec: AttributeSpec,
+    key: String?,
+    prefix: String,
+    engine: TemplateEngine?,
+): List<Issue> {
+    val value = attr.value ?: return emptyList()
+    if (!runsAsCode(spec)) return emptyList()
+    val constructs = templatePlaceholders(value, engine).distinctBy { it.first }
+    val writing = constructs.filter { writesValue(value, it, engine) }
+    if (writing.isEmpty()) return emptyList()
+    val strings = JsStrings(value, constructs)
+    val named = prefix + spec.name
+    val shows = (spec.name in TEXT_ATTRIBUTES && key == null) || (spec.name in KEYED_TEXT_ATTRIBUTES && key != null)
+    val showsSafely = shows && !(spec.name == "attr" && (key!! in LINK_OR_CODE || key.startsWith("on")))
+    val quote = tagSource?.getOrNull(attr.valueStart - 1 - tag.start)?.takeIf { attr.quoted }
+    return writing.map { r ->
+        val text = value.substring(r.first, r.last + 1)
+        val name = datasetAttribute(templatedPath(text), prefix)
+        val read = "el.dataset.${ClientCasing.camel(name)}"
+        val fix =
+            if (showsSafely && quote != null && '&' !in value && RAW_OUTPUT.find(text) == null && ESCAPED_FOR_CODE.find(text) == null &&
+                tag.attributes.none { it.name.asciiLowercase() == "data-$name" }
+            ) {
+                strings.around(r.first)?.let { string -> moveFix(value, attr, r, string, text, name, read, quote) }
+            } else {
+                null
+            }
+        Issue(
+            attr.valueStart + r.first,
+            attr.valueStart + r.last + 1,
+            message(named, "the template", text, "data-$name", read),
+            Severity.WARNING,
+            IssueCode.VALUE_AS_EXPRESSION,
+            listOfNotNull(fix),
+        )
+    }
+}
+
+/**
+ * The fix that writes the construct [text] at [r] of [attr]'s value into `data-[name]` before [attr], in [quote] as [attr] is,
+ * and has the JavaScript [string] it stands in read it with [read] instead, the text around it joined on with `+`. A choice of
+ * the author's, so not preferred. None where the string is a JavaScript template with code in it, which a `+` would cut.
+ */
+private fun moveFix(
+    value: String,
+    attr: Attribute,
+    r: IntRange,
+    string: IntRange,
+    text: String,
+    name: String,
+    read: String,
+    quote: Char,
+): Fix? {
+    val q = value[string.first]
+    val before = value.substring(string.first + 1, r.first)
+    val after = value.substring(r.last + 1, string.last)
+    if (q == '`' && ("\${" in before || "\${" in after)) return null
+    val joined =
+        listOfNotNull(before.takeIf { it.isNotEmpty() }?.let { "$q$it$q" }, read, after.takeIf { it.isNotEmpty() }?.let { "$q$it$q" })
+    return Fix(
+        "Move the value into data-$name",
+        attr.valueStart + string.first,
+        attr.valueStart + string.last + 1,
+        joined.joinToString(" + "),
+        listOf(Edit(attr.nameStart, attr.nameStart, "data-$name=$quote$text$quote ")),
+        preferred = false,
+    )
+}
+
+/** The JavaScript strings of an expression whose template [constructs] stand for text of their own. */
+private class JsStrings(
+    value: String,
+    constructs: List<IntRange>,
+) {
+    private val text = value.toCharArray().also { chars -> for (r in constructs) chars.fill('_', r.first, r.last + 1) }
+
+    /** The string the offset [at] stands in, from its opening quote to the one that closes it; null outside one, or in one left open. */
+    fun around(at: Int): IntRange? {
+        var open = -1
+        var i = 0
+        while (i < at) {
+            val c = text[i]
+            if (open >= 0 && c == '\\') {
+                i += 2
+                continue
+            }
+            if (open >= 0) {
+                if (c == text[open]) open = -1
+            } else if (c == '\'' || c == '"' || c == '`') {
+                open = i
+            }
+            i++
+        }
+        if (open < 0) return null
+        var j = at
+        while (j < text.size) {
+            if (text[j] == '\\') {
+                j += 2
+                continue
+            }
+            if (text[j] == text[open]) return open..j
+            j++
+        }
+        return null
+    }
+}
+
+/** The Thymeleaf expressions that write a value from the model: a variable expression `${...}` and a selection `*{...}`. */
+private val THYMELEAF_VALUE = regex("""[$*]\{""")
+
+/**
+ * The variable and selection expressions in [value], a Thymeleaf attribute's expression, that are evaluated: all but those in a
+ * text literal, `'...'`, which Thymeleaf writes as it stands. One in a literal substitution, `|@get('/x/${id}')|`, is.
+ */
+private fun thymeleafValues(
+    value: String,
+    from: Int,
+    to: Int,
+): List<IntRange> {
+    val out = ArrayList<IntRange>()
+    var literal = false
+    var substitution = false
+    var i = from
+    while (i < to) {
+        val c = value[i]
+        if (!literal && THYMELEAF_VALUE.matchAt(value, i) != null) {
+            val end = minOf(balanced(value, i + 1, '{', '}'), to)
+            out += i until end
+            i = end
+            continue
+        }
+        when {
+            literal && c == '\\' -> i++
+            literal -> if (c == '\'') literal = false
+            substitution -> if (c == '|') substitution = false
+            c == '\'' -> literal = true
+            c == '|' -> substitution = true
+        }
+        i++
+    }
+    return out
+}
+
+/** Where [value], the list of a `th:attr`, holds each of its `name=expression` pairs: commas inside brackets and literals split none. */
+private fun attrPairs(value: String): List<IntRange> {
+    val out = ArrayList<IntRange>()
+    var depth = 0
+    var literal = false
+    var start = 0
+    var i = 0
+    while (i < value.length) {
+        val c = value[i]
+        when {
+            literal && c == '\\' -> {
+                i++
+            }
+
+            literal -> {
+                if (c == '\'') literal = false
+            }
+
+            c == '\'' -> {
+                literal = true
+            }
+
+            c == '(' || c == '{' || c == '[' -> {
+                depth++
+            }
+
+            c == ')' || c == '}' || c == ']' -> {
+                depth--
+            }
+
+            c == ',' && depth == 0 -> {
+                out += start until i
+                start = i + 1
+            }
+        }
+        i++
+    }
+    out += start until value.length
+    return out
+}
+
+/**
+ * The `value-as-expression` warnings of [attr] where it is a Thymeleaf attribute that writes a Datastar attribute Datastar runs:
+ * `th:data-text="${name}"`, or `th:attr="data-show=${open}"`. Each variable or selection expression in what it writes
+ * is one, without a fix.
+ */
+internal fun Catalog.thymeleafValueIssues(
+    attr: Attribute,
+    prefix: String,
+): List<Issue> {
+    val value = attr.value ?: return emptyList()
+    val lower = attr.name.asciiLowercase()
+    if (!lower.startsWith("th:") || ('$' !in value && '*' !in value)) return emptyList()
+    val written = lower.removePrefix("th:")
+    val targets =
+        if (written == "attr") {
+            attrPairs(value).mapNotNull { pair ->
+                val eq = value.indexOf('=', pair.first).takeIf { it in pair } ?: return@mapNotNull null
+                Triple(value.substring(pair.first, eq).trim().asciiLowercase(), eq + 1, pair.last + 1)
+            }
+        } else {
+            listOf(Triple(written, 0, value.length))
+        }
+    val out = ArrayList<Issue>()
+    for ((name, from, to) in targets) {
+        val spec = parseAttributeName(name, prefix)?.spec ?: continue
+        if (!runsAsCode(spec)) continue
+        for (r in thymeleafValues(value, from, to)) {
+            val text = value.substring(r.first, r.last + 1)
+            val own = datasetAttribute(templatedPath(text), prefix)
+            out +=
+                Issue(
+                    attr.valueStart + r.first,
+                    attr.valueStart + r.last + 1,
+                    message(prefix + spec.name, attr.name, text, "th:data-$own", "el.dataset.${ClientCasing.camel(own)}"),
+                    Severity.WARNING,
+                    IssueCode.VALUE_AS_EXPRESSION,
+                )
+        }
+    }
+    return out
+}
