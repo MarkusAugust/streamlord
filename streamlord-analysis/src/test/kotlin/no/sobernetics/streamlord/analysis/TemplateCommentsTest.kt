@@ -89,6 +89,13 @@ class TemplateCommentsTest {
             "@{ <text>@(\"@*\")</text> }\nTAG\n@* real *@" to "page.cshtml",
             "@{\n    @:x @(\"@*\")\n}\nTAG\n@* real *@" to "page.cshtml",
             "@if (1 < 2) { var s = \"@*\"; }\nTAG\n@* real *@" to "page.cshtml",
+            // A generic call is C# in an explicit expression or a block, and an implicit expression ends before a `<`, a tag's.
+            "@(Html.Foo<T>(\"@*\"))\nTAG\n@* real *@" to "page.cshtml",
+            "@{ var s = Html.Foo<string>(\"@*\"); }\nTAG\n@* real *@" to "page.cshtml",
+            "@Html.FooTAG\n@* real *@" to "page.cshtml",
+            // An implicit expression goes on past the space after `await`, the one space Razor allows in it.
+            "@await Html.PartialAsync(\"_x\", \"@*\")\nTAG\n@* real *@" to "page.cshtml",
+            "<p>@await Component.InvokeAsync(\"x\", new { s = \"@*\" })</p>\nTAG\n@* real *@" to "page.cshtml",
             "@verbatim {{-- @endverbatim\nTAG\n{{-- real --}}" to "page.blade.php",
             "@php \$x = \"{{--\"; @endphp\nTAG\n{{-- real --}}" to "page.blade.php",
             "@php\n  \$w = \"{{--\";\n@endphp\nTAG\n{{-- real --}}" to "page.blade.php",
@@ -132,6 +139,9 @@ class TemplateCommentsTest {
             "@if (true) { <div><div>\"</div> @* TAG *@</div> }" to "page.cshtml",
             "@if (true) { <br> var s = 1; } <p>\"@* TAG *@</p>" to "page.cshtml",
             "@if (true) { <p title=\"@(1 > 2 ? \"a\" : \"b\")\">\"x @* TAG *@</p> }" to "page.cshtml",
+            // Razor reads `<T>` after an implicit expression as a tag, so the `@*` after it is markup's, a comment
+            // (https://learn.microsoft.com/aspnet/core/mvc/views/razor#implicit-razor-expressions).
+            "@Html.Foo<T>(\"@*\")\nTAG\n@* real *@" to "page.cshtml",
             "@php(\$x = \"{{--\")\nTAG\n{{-- real --}}" to "page.blade.php",
             "{{ \"{{--\" }}\nTAG\n{{-- real --}}" to "page.blade.php",
             "@@verbatim {{-- @endverbatim\nTAG\n{{-- real --}}" to "page.blade.php",
