@@ -77,7 +77,10 @@ documentation, so they complete and hover in `.html` files like any other attrib
 **Template languages**: the HTML side (diagnostics, completion, hover) also runs in JTE and
 kte, FreeMarker, Velocity, Mustache, Pebble, Twig, Jinja, Django, Razor, PHP, Blade, ERB,
 Handlebars, EJS, Liquid, Nunjucks, Edge, Astro, Svelte, Vue and Go templates; Thymeleaf files
-are `.html` and need no entry. The list is the setting `streamlord.languages`. The engine's own
+are `.html` and need no entry. The list is the setting `streamlord.languages`. A template is also
+read by its file name, whatever language another extension opens it in: `card.html.erb` that a
+Ruby extension opens as `ruby`, `.html.twig`, `.blade.php`, `.cshtml`, `.peb` and the rest. A
+plain `.rb` or `.php` file, or a `.js.erb`, is read only when the list names its language. The engine's own
 syntax (`${...}`, `!{...}`, `{{...}}`, `@if`, `#if`, `<#if>`, `<@macro>`, `[#if]`) is left
 alone: an attribute value that contains it cannot be judged before rendering, and directives
 are not elements.

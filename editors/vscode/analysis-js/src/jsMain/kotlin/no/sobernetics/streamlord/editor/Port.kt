@@ -282,6 +282,13 @@ interface WorkspaceFiles {
     /** HTML's own extensions and the template files', read as markup whatever language an extension gives them. */
     val markupExtensions: Array<String>
 
+    /**
+     * The endings of a file's name that say it is markup the analysis reads, an open document of any language among
+     * them, as a Ruby extension opens `.html.erb` as `ruby`: [markupExtensions] but `php` and `erb`, which a PHP file and a
+     * Ruby one end in too, and those two only as `.blade.php` and as HTML's extensions before `.erb`. Without dots.
+     */
+    val markupNames: Array<String>
+
     /** How many markup files and how many Kotlin files are listed, and the size above which a listed file is left unread. */
     val fileCap: Int
     val sizeCap: Int
@@ -295,10 +302,23 @@ fun workspaceFiles(): WorkspaceFiles =
     plain(
         "skippedFolders" to ProjectFiles.SKIPPED_FOLDERS.plain(),
         "markupExtensions" to (ProjectFiles.HTML_EXTENSIONS + ProjectFiles.TEMPLATE_EXTENSIONS).plain(),
+        "markupNames" to MARKUP_NAMES.plain(),
         "fileCap" to ProjectFiles.FILE_CAP,
         "sizeCap" to ProjectFiles.SIZE_CAP,
         "settingsGlob" to "**/application*.{properties,yml,yaml}",
     )
+
+/** The extensions a file of code ends in too, read by its name only after the engine's or HTML's own. */
+private val CODE_TOO = setOf("php", "erb")
+
+private val MARKUP_NAMES: List<String> =
+    (ProjectFiles.HTML_EXTENSIONS + ProjectFiles.TEMPLATE_EXTENSIONS).filter { it !in CODE_TOO } +
+        "blade.php" +
+        ProjectFiles.HTML_EXTENSIONS.map { "$it.erb" }
+
+/** Whether a file named [name] is markup by its name alone, whatever language its document has: it ends in one of [WorkspaceFiles.markupNames]. */
+@JsExport
+fun markupByName(name: String): Boolean = name.lowercase().let { lower -> MARKUP_NAMES.any { lower.endsWith(".$it") } }
 
 /** Whether the file at [path], counted from the workspace folder that holds it, lies in a folder left unread. */
 @JsExport

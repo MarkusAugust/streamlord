@@ -416,6 +416,18 @@ All notable changes to Streamlord are recorded here. The format follows
   Go action (#517). Each engine's comment also ends where that engine ends it: a Velocity comment
   at the first `*#` that is not the star of a `#*`, so `#*#### x ####*#` runs on to a later `*#`,
   as Velocity runs it.
+- VS Code reads a template by its file name whatever language another extension opens it in, as the
+  check and IntelliJ read it: `card.html.erb`, which VS Code's own Ruby support opens as `ruby`, had
+  no diagnostics, completion or hover, so `data-text="'<%= name %>'"` was no `value-as-expression`.
+  So are `.html.twig`, `.blade.php`, `.cshtml`, `.jte`, `.peb`, `.ftl`, `.vm`, `.hbs`, `.mustache`,
+  `.njk`, `.gohtml` and every other name the check reads as a template, whatever `streamlord.languages`
+  lists. A plain `.rb` or `.php` file, and an `.erb` after no HTML extension, such as `.js.erb`, is
+  left to its language, and read only where that list names it.
+- VS Code colours every literal of an expression a DSL call joins with `+`, as the analysis reads them
+  as one expression: in `dataOnClick($$"$lanternCount > 0 && " + "@post('/lanterns')")` the second
+  literal was plain Kotlin, though completion and the checks read it. A literal on the next line after
+  a `+` is coloured too, for an option such as `payloadExpr` and an expression passed by name as well;
+  what is joined between the literals is Kotlin's, as before.
 
 ## [0.26.0] - 2026-12-15
 

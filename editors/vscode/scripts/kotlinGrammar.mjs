@@ -126,31 +126,47 @@ function embedded(begin, captures, raw, content, inner) {
   return { patterns: [onItsLine, goesOn] };
 }
 
-/** Two rules, a raw string and a plain one, opened by [head] with the string in group [group]. */
-function expressionCall(comment, head, captures, lookahead = "") {
+/** A raw string's quote and a plain one's, captured by nothing, for a lookahead. */
+const RAW_AHEAD = r`\$*"""`;
+const AHEAD = r`\$*"(?!"")`;
+
+/**
+ * Where an expression a call or an option takes ends: before the `,`, `)`, `;` or `}` after it, or at the end of a
+ * line that does not end with a `+`, which joins the next line's literal on. A bracket inside it is passed whole.
+ */
+const CHAIN_END = r`(?=[ \t]*[,;)}])|(?<=[^+\s])(?=[ \t]*$)`;
+
+/** A literal that holds an expression, [anchor] before its quote. */
+const literal = (raw, anchor) => ({
+  begin: anchor + (raw ? RAW_QUOTE : QUOTE),
+  beginCaptures: { 1: { name: raw ? RAW_START : DQ_START } },
+  end: raw ? '(""")' : '(")',
+  endCaptures: { 1: { name: raw ? RAW_END : DQ_END } },
+  patterns: [{ include: "#expression-string-body" }],
+});
+
+/**
+ * The expression that starts with a literal after [head], raw or plain, with every literal joined to it by `+`: the
+ * analysis reads such a chain as the one expression it makes. What is joined between the literals is Kotlin's.
+ */
+function chained(head, captures, raw, lookahead = "") {
+  const { assigns } = groupsOf(head);
   return {
-    comment,
-    patterns: [true, false].map((raw) => ({
-      begin: head + (raw ? RAW_QUOTE : QUOTE) + lookahead,
-      beginCaptures: opening(head + (raw ? RAW_QUOTE : QUOTE), captures, { name: raw ? RAW_START : DQ_START }),
-      end: raw ? '(""")' : '(")',
-      endCaptures: { 1: { name: raw ? RAW_END : DQ_END } },
-      patterns: [{ include: "#expression-string-body" }],
-      name: STRING,
-    })),
+    begin: head + "(?=" + (raw ? RAW_AHEAD : AHEAD) + lookahead + ")",
+    beginCaptures: { ...Object.fromEntries(assigns.map((n) => [n, ASSIGN])), ...captures },
+    end: CHAIN_END,
+    patterns: [literal(raw, r`\G`), { include: "#expression-chain" }],
+    name: STRING,
   };
 }
 
-/** A string that starts at [anchor] and holds an expression. */
-const expressionString = (anchor) =>
-  [true, false].map((raw) => ({
-    begin: anchor + NAMED + (raw ? RAW_QUOTE : QUOTE),
-    beginCaptures: opening(anchor + NAMED + (raw ? RAW_QUOTE : QUOTE), {}, { name: raw ? RAW_START : DQ_START }),
-    end: raw ? '(""")' : '(")',
-    endCaptures: { 1: { name: raw ? RAW_END : DQ_END } },
-    patterns: [{ include: "#expression-string-body" }],
-    name: STRING,
-  }));
+/** Two rules, a raw string and a plain one, opened by [head]: the expression a call or an option takes. */
+function expressionCall(comment, head, captures, lookahead = "") {
+  return { comment, patterns: [true, false].map((raw) => chained(head, captures, raw, lookahead)) };
+}
+
+/** An expression that starts at [anchor], maybe passed by name. */
+const expressionString = (anchor) => [true, false].map((raw) => chained(anchor + NAMED, {}, raw));
 
 export function kotlinInjectionGrammar(catalog) {
   const sites = catalog.kotlinCallSites;
@@ -260,6 +276,22 @@ export function kotlinInjectionGrammar(catalog) {
           patterns: [{ include: "source.datastar" }, ...(quote === '"' ? [{ include: "#kotlin-escapes" }] : [])],
         })),
       ),
+    },
+    "expression-chain": {
+      comment:
+        "What follows an expression's first literal up to its end: a literal after a +, or first on a line, which only a + at the end of the line before reaches, is the expression's too. A bracket or a brace holds Kotlin, and so does the rest.",
+      patterns: [
+        ...[true, false].map((raw) => literal(raw, r`(?:(?<=\+)|^)[ \t]*`)),
+        { include: "#kotlin-brackets" },
+        { include: "#kotlin-braces" },
+        { include: "source.kotlin" },
+      ],
+    },
+    "kotlin-braces": {
+      comment: "A lambda joined into an expression, run { \"b\" }, whose literals are Kotlin's.",
+      begin: r`\{`,
+      end: r`\}`,
+      patterns: [{ include: "#kotlin-braces" }, { include: "source.kotlin" }],
     },
     "expression-call-first-arg": expressionCall(
       "dataOnClick(\"...\"), dataText(\"...\") and friends: the first argument is the expression, in any kind of string, or passed by name. After a receiver too, where a grammar may colour the call from its dot.",
