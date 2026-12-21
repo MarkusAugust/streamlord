@@ -15704,6 +15704,7 @@ pro-attribute 3524-3544 hint: data-custom-validity is a Datastar Pro attribute; 
 pro-action 3623-3633 hint: @clipboard is a Datastar Pro action; it needs the Pro bundle.
 pro-action 3678-3683 hint: @intl is a Datastar Pro action; it needs the Pro bundle.
 pro-action 3775-3779 hint: @fit is a Datastar Pro action; it needs the Pro bundle.
+== real/html/stray-template.html
 == real/html/values.html
 action-argument 295-307 warning: @get takes a string as uri, and function(){} is a function.
 action-argument 377-378 warning: @get takes a string as uri, and 1 is a number, so Datastar throws FetchNoUrlProvided and sends nothing.
