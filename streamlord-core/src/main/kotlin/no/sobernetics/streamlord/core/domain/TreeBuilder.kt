@@ -13,13 +13,16 @@ import kotlin.math.pow
  * and are left out, but text still closes and reopens elements as the standard says.
  *
  * Markup is read as Datastar reads a patch ([page]): as a page where it holds `</html>`, `</head>` or `</body>`
- * outside an svg, and otherwise inside `<body><template>`. [walkMarkup] tells it each tag and each run of text, and
+ * outside an svg, and otherwise inside `<body><template>`, of which Datastar patches in the template's content. A
+ * `</template>` that ends no template the patch opened ends that one: what follows it goes into the body, and
+ * Datastar patches in none of it. [walkMarkup] tells it each tag and each run of text, and
  * asks it what the tokenizer reads next: text after a start tag, or a CDATA section. [finish] reports each element
  * the tree holds by the tag it was made for, and the element of a tag it stands in: the tag's own element, each
  * copy the tree builder makes of a formatting element left open, and each copy a `<selectedcontent>` holds of what the
  * selected `<option>` holds. A tag the tree builder drops is reported where it
  * would have stood, and to [dropped] too where no element of the tree takes its attributes, as a `<td>` outside a
- * table: all but a page's second `<html>` or `<body>`, whose attributes go to the page's own.
+ * table: all but a page's second `<html>` or `<body>`, whose attributes go to the page's own. In a patch only the
+ * template's content counts as the tree: a tag after the end of the template is reported at the top, and dropped.
  */
 internal class TreeBuilder(
     private val report: (start: Int, copy: Int, parent: Int, parentCopy: Int) -> Unit,
@@ -111,7 +114,7 @@ internal class TreeBuilder(
     private var fostering = false
     private var templates = 0
 
-    // The template a patch is read in, which no end tag in the patch closes.
+    // The template a patch is read in, whose content is what Datastar patches in.
     private var patchTemplate: Node? = null
     private var started = false
     private var bookmark: Entry? = null
@@ -295,11 +298,11 @@ internal class TreeBuilder(
             open = open.below
         }
         if (!page && selectedcontents) importPatch()
-        // The nodes the tree holds, each before those it holds, and the nearest element a tag made at or above each,
-        // which is also where a tag the tree builder drops is reported.
+        // The nodes the tree holds, in a patch those of the template's content, each before those it holds, and the
+        // nearest element a tag made at or above each, which is also where a tag the tree builder drops is reported.
         val held = ArrayList<Node>()
         val inside = HashMap<Node, Node?>()
-        val nodes = ArrayList(document.children)
+        val nodes = ArrayList((patchTemplate ?: document).children)
         while (nodes.isNotEmpty()) {
             val node = nodes.removeAt(nodes.size - 1)
             held += node
@@ -384,9 +387,9 @@ internal class TreeBuilder(
     }
 
     // A patch, which Datastar puts into the page once it is parsed: each select in it, not in a template it holds,
-    // shows its selected option as the tree has them then.
+    // shows its selected option as the tree has them then. What follows the end of the template is not put in.
     private fun importPatch() {
-        val todo = ArrayList<Node>(document.children)
+        val todo = ArrayList<Node>(patchTemplate?.children.orEmpty())
         while (todo.isNotEmpty()) {
             val node = todo.removeAt(todo.size - 1)
             if (node.isHtml("select") && !node.has("multiple") && shownIn[node] != null) {
@@ -395,7 +398,7 @@ internal class TreeBuilder(
                     options.lastOrNull { it.selected } ?: options.firstOrNull { !disabledOption(it) }.takeIf { displaySize(node) <= 1 }
                 show(node, option)
             }
-            if (node.isHtml("template") && node !== patchTemplate) continue
+            if (node.isHtml("template")) continue
             todo += node.children
         }
     }
@@ -2104,9 +2107,10 @@ internal class TreeBuilder(
     }
 
     private fun templateEndTag() {
-        // The template a patch is read in is no element of the patch's: an end tag of it is read as a page reads one
-        // with no template open.
-        if (templates > (if (patchTemplate != null) 1 else 0)) {
+        // In a patch, one that ends no template the patch opened ends the one Datastar reads it in, as it would any
+        // other: what follows goes into the body, outside what Datastar patches in, and Datastar's own `</template>`
+        // after it is an end tag the body ignores.
+        if (templates > 0) {
             generateImpliedEndTagsThoroughly()
             popUntilNamePopped("template")
             clearFormattingToMarker()

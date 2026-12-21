@@ -370,7 +370,10 @@ internal class Walked(
     val templateComments: List<IntRange> = emptyList(),
     /** Each tag's elements in the browser's tree, by where the tag starts: its own first, then its copies. */
     val elements: Map<Int, List<Placed>> = emptyMap(),
-    /** Where each start tag starts that the browser drops, whose attributes no element of its tree takes. */
+    /**
+     * Where each start tag starts that the browser drops, whose attributes no element of its tree takes, or of which
+     * Datastar patches in no element: in a patch, each after a `</template>` that ends the template Datastar parses it in.
+     */
     val dropped: Set<Int> = emptySet(),
 ) {
     /** The element the browser's tree puts each opening tag's own element in, by where the tag starts, or null at the top. */
@@ -530,6 +533,8 @@ private fun readTokens(
  * them: its own, the copies the tree builder makes of a formatting element left open, and those a `<selectedcontent>`
  * holds of the selected option's content, each of which carries the tag's attributes. A tag is applied where any of its elements stands outside every element with `data-ignore`.
  * A tag the browser drops ([dropped]), a `<td>` outside a table, applies nothing: no element carries its attributes.
+ * Nor does one in a patch after a `</template>` that ends the template Datastar parses the patch in, since Datastar
+ * patches in nothing that follows it.
  */
 internal fun appliedTags(
     tags: List<Tag>,

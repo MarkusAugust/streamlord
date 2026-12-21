@@ -338,9 +338,14 @@ All notable changes to Streamlord are recorded here. The format follows
   of them is open, and a `<form>` in a table in a template's content, and so in any patch, is kept. In the
   tests' 2,021 generated pieces of markup, the signals declared differ from parse5's outside raw text in one,
   where they differed in 25. Against Chromium and WebKit, over 11,953 generated pieces, some with a `<select>`, what
-  is left is a `</template>` that ends Datastar's own, as the
-  [roadmap](https://streamlord.sobernetics.no/roadmap/#the-reading-of-markup-before-10) says, and in Chromium
-  alone three where it reads a `</form>` in a template otherwise than the standard and WebKit do.
+  was left then was a `</template>` that ends Datastar's own, which the next entry reads as the browser does, and in
+  Chromium alone three where it reads a `</form>` in a template otherwise than the standard and WebKit do.
+- A `</template>` in a patch that ends no `<template>` the file opened ends the one Datastar parses the patch in,
+  and the browser patches in nothing that follows it. The editors and the check read it so: a tag after it
+  declares no signal and applies nothing, as a tag the browser drops does, so its `data-signals` declares nothing,
+  its attributes are not checked, and a `<select>` after it shows its option in no `<selectedcontent>` of the patch.
+  Before, they read on as if the patch went on. A `</template>` that ends one the file opened, one in raw text
+  such as a `<textarea>` or a `<script>`, and one on a page, which ends nothing, are read as before.
 - Completion after a dollar offers only names a dollar reaches. A name a refused call wrote, such as
   `$$user` from `dataBind($$"$user")` or `$@name`, and one with a letter beyond ASCII, `$år`, which
   Datastar's client does not read as a signal, are no longer offered.

@@ -106,8 +106,9 @@ public interface MarkupVisitor {
      * A start tag of which the browser's tree holds no element, and whose attributes no element takes: a `<td>` or a
      * `<caption>` outside a table, a second `<form>` on a page, a `<frame>` outside a frameset, what a `<frameset>`
      * takes out with the body, and what a `<selectedcontent>` held where a copy of the selected option takes its
-     * place. A page's second `<html>` or `<body>` is none: its attributes go to the page's own. Reported with
-     * [parent], only when [walkMarkup] is asked for it.
+     * place. In a patch, every tag after a `</template>` that ends the template Datastar parses the patch in, since
+     * Datastar patches in nothing that follows it. A page's second `<html>` or `<body>` is none: its attributes go to
+     * the page's own. Reported with [parent], only when [walkMarkup] is asked for it.
      */
     public fun dropped(start: Int): Unit = Unit
 
