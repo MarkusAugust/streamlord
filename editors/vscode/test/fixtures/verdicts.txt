@@ -13079,7 +13079,9 @@ kotlin-interpolation 28-34 error: Kotlin interpolates $panel here, and data-ref 
   fix "Write panel" 28-34 "panel"
 == corpus/kotlin-sdk.json: a constant in a valued-by-name attribute is the name the author chose
 == corpus/kotlin-sdk.json: a braced constant there is the author's too
-== corpus/kotlin-sdk.json: a number there is no signal name to fix
+== corpus/kotlin-sdk.json: a number alone there is no signal name, so it is the trap, and the fix writes the name
+kotlin-interpolation 46-48 error: Kotlin interpolates $n here, and data-ref takes a signal name, not an expression. Write n.
+  fix "Write n" 46-48 "n"
 == corpus/kotlin-sdk.json: the name fix writes letters beyond ASCII as they are
 kotlin-interpolation 27-32 error: Kotlin interpolates $usér here, and data-bind takes a signal name, not an expression. Write usér.näme.
   fix "Write usér.näme" 27-37 "usér.näme"
@@ -13294,6 +13296,15 @@ unsafe-interpolation 99-102 warning: Put the value in an attribute of its own, s
 == corpus/kotlin-values.json: $name in dataBind is the trap whatever the val holds, and a const val written braced or by its name is the name it holds
 kotlin-interpolation 152-158 error: Kotlin interpolates $query here, and dataBind takes a signal name, not an expression. Write query.
   fix "Write query" 152-158 "query"
+== corpus/kotlin-values.json: $name of a number or a boolean in dataBind is the trap, a const val number too, since a number names no signal; a const val String names one
+kotlin-interpolation 192-198 error: Kotlin interpolates $count here, and dataBind takes a signal name, not an expression. Write count.
+  fix "Write count" 192-198 "count"
+kotlin-interpolation 225-231 error: Kotlin interpolates $LIMIT here, and dataBind takes a signal name, not an expression. Write LIMIT.
+  fix "Write LIMIT" 225-231 "LIMIT"
+kotlin-interpolation 258-263 error: Kotlin interpolates $open here, and dataBind takes a signal name, not an expression. Write open.
+  fix "Write open" 258-263 "open"
+kotlin-interpolation 290-292 error: Kotlin interpolates $n here, and dataBind takes a signal name, not an expression. Write n.
+  fix "Write n" 290-292 "n"
 == corpus/kotlin.json: an SSE call's selector, view transition selector, event id and retry, held to what core refuses as it runs
 blank-selector 151-154 error: patchElements throws: selector must not be blank.
 event-refused 166-168 error: patchElements throws: eventId must not be empty.
@@ -15530,6 +15541,8 @@ signal-name-hyphen 59-68 error: A signal name holds no hyphen: Datastar's client
 == real/drawn/kotlin/silent-3.kt
 == real/drawn/kotlin/silent-4.kt
 == real/drawn/kotlin/silent-6.kt
+kotlin-interpolation 46-48 error: Kotlin interpolates $n here, and data-ref takes a signal name, not an expression. Write n.
+  fix "Write n" 46-48 "n"
 == real/drawn/kotlin/silent-7.kt
 == real/drawn/kotlin/silent-8.kt
 == real/drawn/kotlin/silent-9.kt
