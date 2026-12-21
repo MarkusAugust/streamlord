@@ -22,6 +22,8 @@ val checked =
 dependencies {
     checked(project(":streamlord-kotlinx-html"))
     checked(libs.jetbrains.annotations)
+    // A page that imports Ktor's routing by name, whose get and post take no call the DSL's helpers take.
+    checked(libs.ktor.server.core)
 }
 
 // The jar is a Maven plugin too, whose descriptor names its own version.

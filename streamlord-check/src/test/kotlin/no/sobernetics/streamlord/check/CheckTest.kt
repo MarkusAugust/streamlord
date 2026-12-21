@@ -88,6 +88,30 @@ class CheckTest {
     }
 
     @Test
+    fun `a page written from the documentation's examples, with Ktor's routing imported by name, passes the check`() {
+        write(
+            "src/main/kotlin/page/Page.kt",
+            "package page\nimport io.ktor.server.routing.get\nimport io.ktor.server.routing.post\n" +
+                "import io.ktor.server.routing.Route\nimport io.ktor.server.response.respondText\n" +
+                "import no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\n\n" +
+                "fun Route.pages() {\n    get(\"/\") { call.respondText(\"ok\") }\n    post(\"/orders/archive\") { call.respondText(\"ok\") }\n}\n\n" +
+                "fun FlowContent.page(name: String) {\n" +
+                "    button {\n        dataIndicator(\"orders._archiving\")\n        dataOnClick(post(\"/orders/archive\"))\n" +
+                "        +\"Archive\"\n    }\n" +
+                "    p {\n        hidden = true\n        dataAttr(\"hidden\", \"!\" + signal(\"orders._archiving\"))\n    }\n" +
+                "    span { dataShow(signal(\"heads\") + \" > 0\") }\n" +
+                "    button { dataOnClick(get(\"/x\")) }\n" +
+                "    button {\n        dataOnClick(\n            statements(\n                set(\"title\", \"Ride out\"),\n" +
+                "                increment(\"reward\"),\n                toggle(\"open\"),\n            ),\n        )\n    }\n" +
+                "    button {\n        attributes[\"data-name\"] = name\n        dataOnClick(\$\$\"\$hero = el.dataset.name\")\n    }\n" +
+                "}\n",
+        )
+        val ran = check()
+        assertEquals(0, ran.exit, ran.out + ran.err)
+        assertEquals("", ran.out.trim())
+    }
+
+    @Test
     fun `a template tag in an attribute Datastar runs fails the check, and the tag in an attribute of its own does not`() {
         write("src/main/kotlin/page/Page.kt", "package page\nfun f() = 1\n")
         write(
