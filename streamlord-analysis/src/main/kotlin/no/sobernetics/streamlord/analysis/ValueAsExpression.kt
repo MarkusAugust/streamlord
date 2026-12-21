@@ -172,10 +172,16 @@ private fun ownText(
     depth: Int,
 ): Boolean =
     templateValues(text).all { v ->
-        // A helper is read by what it does with its arguments, so the host is asked of no more of them than that needs.
-        ownHelper(src, opts, v.text.trim(), at, editor, depth)
-            ?: valueKind(src, v.text, at, opts.constants, v.nonNull, opts.modules, editor)
-                .writesItself()
+        // Text joined with `+` is as much the author's own as each of its parts, whichever comes first: `signal("n") + " > 0"`.
+        val parts = splitTop(v.text, "+").map { it.trim() }
+        if (parts.size > 1 && parts.none { it.isEmpty() }) {
+            depth < HELPER_DEPTH && parts.all { ownText(src, opts, it, at, editor, depth + 1) }
+        } else {
+            // A helper is read by what it does with its arguments, so the host is asked of no more of them than that needs.
+            ownHelper(src, opts, v.text.trim(), at, editor, depth)
+                ?: valueKind(src, v.text, at, opts.constants, v.nonNull, opts.modules, editor)
+                    .writesItself()
+        }
     }
 
 /**

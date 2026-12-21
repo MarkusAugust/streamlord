@@ -639,6 +639,37 @@ tasks.named("test") { mustRunAfter(applyCodes) }
 // The test holds the committed pages and panels to the demo, so it reads them after they are written.
 tasks.named("test") { mustRunAfter(applyRunnables) }
 
+/*
+ * The check a build runs, as a program of its own, over the examples the pages show: what the documentation teaches must
+ * pass it. It is started on the class path its POM gives it, and judges the examples against what they compile against.
+ */
+val checkProgram =
+    configurations.create("checkProgram") {
+        isCanBeConsumed = false
+        attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+    }
+
+dependencies { checkProgram(project(":streamlord-check")) }
+
+tasks.named<Test>("test") {
+    val program: FileCollection = checkProgram
+    val libraries: FileCollection = sourceSets.main.get().compileClasspath
+    val samples = generateDocSamples.flatMap { it.target }
+    val own = layout.projectDirectory.dir("src/main/kotlin")
+    inputs.files(program, libraries).withPropertyName("checkClasspath").withNormalizer(ClasspathNormalizer::class)
+    inputs.dir(samples).withPropertyName("samples").withPathSensitivity(PathSensitivity.RELATIVE)
+    jvmArgumentProviders.add(
+        CommandLineArgumentProvider {
+            listOf(
+                "-Dcheck.program=${program.asPath}",
+                "-Dcheck.classpath=${libraries.asPath}",
+                "-Dcheck.samples=${samples.get().asFile.absolutePath}",
+                "-Dcheck.own=${own.asFile.absolutePath}",
+            )
+        },
+    )
+}
+
 
 /*
  * Writes the project's version into every coordinate the documentation prints, so that a version

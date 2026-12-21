@@ -71,6 +71,12 @@ internal fun dslHelpers(
     return unshadowed(src, names)
 }
 
+/** Ktor's routing, whose verbs are extensions of a `Route` that take the handler as a body. */
+private const val KTOR_ROUTING = "io.ktor.server.routing"
+
+/** The verbs of [KTOR_ROUTING] the DSL has helpers of the same names for. */
+private val ROUTE_VERBS = setOf("get", "post", "put", "patch", "delete")
+
 /** The names of [names] that no import from outside the DSL in [src] puts in their place. */
 internal fun unshadowed(
     src: String,
@@ -81,8 +87,9 @@ internal fun unshadowed(
         val (from, name) = m.destructured
         if (name == "*") {
             if (from.startsWith("org.hamcrest")) out -= "not"
-        } else if (from != "kotlin.collections") {
-            // IntelliJ imports kotlin.collections.set for `map[k] = v`: an extension that needs a receiver.
+        } else if (from != "kotlin.collections" && !(from == KTOR_ROUTING && name in ROUTE_VERBS)) {
+            // IntelliJ imports kotlin.collections.set for `map[k] = v`: an extension that needs a receiver. So are Ktor's
+            // `get` and `post` of a route, which need a body too: Kotlin passes over an import that cannot take the call.
             out -= name
         }
     }
