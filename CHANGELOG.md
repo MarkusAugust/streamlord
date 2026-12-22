@@ -287,6 +287,16 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Fixed
 
+- A value after the first letters of a signal's name, `dataBind("row$i")`, stays silent in VS Code as
+  messages.md says, also where the text gives it no type, as a loop's variable: VS Code gave it the
+  `kotlin-interpolation` error. A loop through a range of numbers, `0..2`, `0 until n` or `rows.indices`,
+  gives its variable an Int, and such a value is judged as any value written into the name; a `$name` a
+  part of the name starts with, `"$user.loading"` or `"form.$NAME"`, is the trap as before.
+- A `+` chain handed to a helper with a comment after its last literal is read, in VS Code, IntelliJ and
+  the check: the comment counted as part of the argument, so nothing in the chain was checked.
+- VS Code reads a template named `card.erb`, as Sinatra names its views, which VS Code opens as `ruby`;
+  only `card.html.erb` was read. A name with another extension before `.erb`, `card.js.erb`, is a script
+  and left alone.
 - A signal's text sent in a script is the `unsafe-interpolation` warning messages.md promises, in VS Code, IntelliJ
   and the check alike: `signals.string("q")` and `call.readSignals().string("q")`, also held in a `val`, trimmed or
   given a default with `orEmpty()` or `?:`, as in `executeScript("say('Hi $title')")` inside `call.respondDatastar { }`.
