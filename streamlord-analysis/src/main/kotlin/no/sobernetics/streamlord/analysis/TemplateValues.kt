@@ -122,7 +122,20 @@ private fun mustacheWrites(text: String): Boolean {
     return firstWord(body) !in GO_WORDS
 }
 
-/** `<?= $x ?>` writes, as does a block of PHP that is no condition or loop. */
+/** PHP's comments: `/* */`, and `//` or `#` to the end of the line, but not `#[`, which opens an attribute. */
+private val PHP_COMMENT = regex("""(?s)/\*.*?(?:\*/|$)|(?://|#(?!\[))[^\n]*""")
+
+/** The statements of PHP that write where they stand. */
+private val PHP_ECHO = regex("""(?i)\b(?:echo|print|printf|vprintf|print_r|var_dump|var_export|readfile|fpassthru)\b""")
+
+/** A statement of PHP that assigns a variable and writes nothing: `$open = true`, `$n += 1`, `$rows[] = $row`. */
+private val PHP_ASSIGNMENT =
+    regex("""^\$[\p{L}_][\p{L}\p{Nd}_]*(?:\[[^\]]*]|->[\p{L}_][\p{L}\p{Nd}_]*)*\s*(?:[-+*/.%&|^]|\*\*|\?\?|<<|>>)?=(?![=>])""")
+
+/**
+ * `<?= $x ?>` writes, as does a block of PHP with `echo`, `print` or a call in it, which may write. A block that holds
+ * only comments, conditions, loops and assignments writes nothing: `<?php /* note */ ?>`, `<?php if ($a): ?>`.
+ */
 private fun phpWrites(text: String): Boolean {
     if (text.startsWith("<?=")) return true
     val body =
@@ -130,9 +143,13 @@ private fun phpWrites(text: String): Boolean {
             .removePrefix("<?")
             .removePrefix("php")
             .removeSuffix("?>")
-            .trim()
-    if (body.isEmpty() || body[0] == '{' || body[0] == '}') return false
-    return firstWord(body, calls = false)?.lowercase() !in PHP_WORDS
+            .replace(PHP_COMMENT, " ")
+    if (PHP_ECHO.containsMatchIn(body)) return true
+    return body.split(';').any { statement ->
+        val s = statement.trim()
+        s.isNotEmpty() && s[0] != '{' && s[0] != '}' && PHP_ASSIGNMENT.find(s) == null &&
+            firstWord(s, calls = false)?.lowercase() !in PHP_WORDS
+    }
 }
 
 /** Razor's `@name`, `@Model.Name` and `@(...)` write; `@@`, a code block `@{ }`, a comment and a keyword do not. */

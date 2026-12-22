@@ -104,11 +104,29 @@ Both work in a project with Datastar's official SDK for Kotlin too, without the 
   after each event, and **Live** shows them as they are now. Keep its variables,
   `.streamlord/env.json`, out of version control.
 
-It works in Kotlin, HTML and template files of every common engine, from JTE and Thymeleaf to Twig,
-Razor and PHP, with the engine's tags left unchecked; in Razor, write Datastar's actions as
-`@@post(...)`. HTML written by hand in a Kotlin string gets no help, as
-[Write markup](/markup/) says.
+It works in Kotlin, HTML and the template files below, with the engine's tags left unchecked; in
+Razor, write Datastar's actions as `@@post(...)`. HTML written by hand in a Kotlin string gets no
+marks, completion or go to, and its signals are unknown to the rest of the project, as
+[Write markup](/markup/) says; only hovering an action, such as `@get`, shows its documentation there.
 Each message links to its entry in [Editor messages](/messages/).
+
+| Engine | Files |
+|---|---|
+| HTML, Thymeleaf | `.html`, `.htm`, `.xhtml` |
+| JTE | `.jte`, `.kte` |
+| FreeMarker | `.ftl`, `.ftlh` |
+| Velocity | `.vm` |
+| Pebble | `.peb`, `.pebble` |
+| Twig | `.twig` |
+| Jinja | `.jinja`, `.jinja2`, `.j2` |
+| Nunjucks | `.njk` |
+| Liquid | `.liquid` |
+| Mustache, Handlebars | `.mustache`, `.hbs`, `.handlebars` |
+| Go templates | `.gohtml`, `.gotmpl`, `.tmpl` |
+| Razor | `.cshtml`, `.razor` |
+| PHP, Blade | `.php`, `.blade.php` |
+| ERB, EJS | `.erb`, `.ejs` |
+| Edge, Astro, Svelte, Vue | `.edge`, `.astro`, `.svelte`, `.vue` |
 
 The markup of templates and HTML files is read as the browser builds it, held to Chromium, WebKit
 and parse5. A file without `</html>`, `</head>` or `</body>` is a patch, which Datastar parses
@@ -116,9 +134,10 @@ inside a `<template>` of its own; a `</template>` in it that ends no `<template>
 ends Datastar's, and nothing after it is patched in, so nothing after it declares a signal or is
 checked, and the `</template>` is warned of as
 [`stray-template-end`](/messages/#stray-template-end). Two readings are chosen instead. Markup in
-raw text, such as `<textarea>` or `<script>`, is read as markup. Where the browsers disagree, the
-editors follow the HTML standard: Chromium closes less than the standard and WebKit do at a
-`</form>` inside a `<template>`.
+raw text, such as a `<textarea>` or a `<script>`, is text, as the browser reads it, and nothing in it
+is checked, but the signals it declares count, since a script may write it into the page. Where the
+browsers disagree, the editors follow the HTML standard: Chromium closes less than the standard and
+WebKit do at a `</form>` inside a `<template>`.
 
 ## Check the same in CI
 

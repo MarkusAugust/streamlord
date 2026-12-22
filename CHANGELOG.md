@@ -466,6 +466,14 @@ All notable changes to Streamlord are recorded here. The format follows
   `.blade.php`, `.cshtml`, `.html.erb`, `.hbs` and `.ejs` where no plugin of the engine's is
   installed. The checks and the colours ran there already; hover and go to declaration took only a
   template read as plain text, and completion and parameter info were not offered.
+- A block of PHP that holds only comments, `data-text="$name <?php /* note */ ?>"`, is no
+  `value-as-expression` any longer, nor is one of conditions and assignments alone,
+  `<?php $open = true; ?>`, since neither writes anything. One with `echo`, `print` or a call in it
+  still is, and now also where `echo` follows a condition, `<?php if ($a): echo $x; endif; ?>`. In
+  Razor, text right after a comment, `@* note *@true`, is no tag that writes either.
+- A comment of Twig, Jinja, Pebble or Nunjucks, `{# note #}`, in an attribute Datastar runs, and
+  Velocity's `#* note *#` in a `.vm` file, is no `expression-syntax` error any longer: the expression
+  around it is judged without it, as the engine removes it.
 
 ## [0.26.0] - 2026-12-15
 
