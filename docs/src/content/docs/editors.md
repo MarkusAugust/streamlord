@@ -104,11 +104,29 @@ Both work in a project with Datastar's official SDK for Kotlin too, without the 
   after each event, and **Live** shows them as they are now. Keep its variables,
   `.streamlord/env.json`, out of version control.
 
-It works in Kotlin, HTML and template files of every common engine, from JTE and Thymeleaf to Twig,
-Razor and PHP, with the engine's tags left unchecked; in Razor, write Datastar's actions as
-`@@post(...)`. HTML written by hand in a Kotlin string gets no help, as
-[Write markup](/markup/) says.
+It works in Kotlin, HTML and the template files below, with the engine's tags left unchecked; in
+Razor, write Datastar's actions as `@@post(...)`. HTML written by hand in a Kotlin string gets no
+marks, completion or go to, and its signals are unknown to the rest of the project, as
+[Write markup](/markup/) says; only hovering an action, such as `@get`, shows its documentation there.
 Each message links to its entry in [Editor messages](/messages/).
+
+| Engine | Files |
+|---|---|
+| HTML, Thymeleaf | `.html`, `.htm`, `.xhtml` |
+| JTE | `.jte`, `.kte` |
+| FreeMarker | `.ftl`, `.ftlh`, `.ftlx` |
+| Velocity | `.vm`, `.vtl` |
+| Pebble | `.peb`, `.pebble` |
+| Twig | `.twig` |
+| Jinja | `.jinja`, `.jinja2`, `.j2` |
+| Nunjucks | `.njk` |
+| Liquid | `.liquid` |
+| Mustache, Handlebars | `.mustache`, `.hbs`, `.handlebars` |
+| Go templates | `.gohtml`, `.gotmpl`, `.tmpl` |
+| Razor | `.cshtml`, `.razor` |
+| PHP, Blade | `.php`, `.blade.php` |
+| ERB, EJS | `.erb`, `.ejs` |
+| Edge, Astro, Svelte, Vue | `.edge`, `.astro`, `.svelte`, `.vue` |
 
 The markup of templates and HTML files is read as the browser builds it, held to Chromium, WebKit
 and parse5. A file without `</html>`, `</head>` or `</body>` is a patch, which Datastar parses
@@ -116,9 +134,10 @@ inside a `<template>` of its own; a `</template>` in it that ends no `<template>
 ends Datastar's, and nothing after it is patched in, so nothing after it declares a signal or is
 checked, and the `</template>` is warned of as
 [`stray-template-end`](/messages/#stray-template-end). Two readings are chosen instead. Markup in
-raw text, such as `<textarea>` or `<script>`, is read as markup. Where the browsers disagree, the
-editors follow the HTML standard: Chromium closes less than the standard and WebKit do at a
-`</form>` inside a `<template>`.
+raw text, such as a `<textarea>` or a `<script>`, is text, as the browser reads it, and nothing in it
+is checked, but the signals it declares count, since a script may write it into the page. Where the
+browsers disagree, the editors follow the HTML standard: Chromium closes less than the standard and
+WebKit do at a `</form>` inside a `<template>`.
 
 ## Check the same in CI
 
@@ -133,8 +152,8 @@ plugins {
 ```
 
 `./gradlew check` now checks the Kotlin code, pages and templates of the main source set, every folder in
-`src/main` among them. It fails on errors, such as the `$` trap, and on values written where escaping
-cannot make them safe, with one line for each:
+`src/main` among them. It fails on errors, such as the `$` trap, and on two warnings, `unsafe-interpolation` and
+`value-as-expression`, which are values written where escaping cannot make them safe, with one line for each:
 
 ```text
 2 findings
@@ -142,8 +161,9 @@ src/main/kotlin/Page.kt:9:33: error: Datastar expression: Unexpected end of inpu
 src/main/kotlin/Page.kt:12:40: warning: Put the value in a data-* attribute and read it from there. ...
 ```
 
-Each line starts with the file, the line and the column, and says `error` or `warning` as the editors do. A
-`warning` that is listed here fails the build too. A finding that does not fail the build is only in the report, whose path is below.
+Each line starts with the file, the line and the column, and says `error` or `warning` as the editors do. Only
+what fails the build is listed here. Every other finding, such as a warning with another code, is only in the
+report, whose path is below.
 
 Code generated into the build folder is known and not judged. Among pages and templates, folders named `build`, `dist`, `out` or
 `target` are left out.
@@ -176,7 +196,7 @@ the `div` alone.
 
 In HTML and templates, write IntelliJ's comment, with the inspection's name, or several with commas,
 or `ALL`. VS Code and the check read it as IntelliJ does: it silences the tag right after it, not
-the elements inside that tag, and before the first tag of the file it silences the whole file.
+the elements inside that tag, and before the first tag of the file, a doctype not counted, it silences the whole file.
 
 ```html
 <!--suppress KotlinInterpolationInspection -->
@@ -215,7 +235,7 @@ own, after the code is compiled. `<maxHeapSize>` in the plugin's `<configuration
 `target/streamlord/main.txt`, and as JSON in `target/streamlord/main.jsonl`. `-Dstreamlord.fix` fixes as
 `--fix` does, and `mvn -q streamlord:explain -Dstreamlord.code=<code>` explains a code. The pages and templates of a resource folder
 are checked whole, whatever its `<excludes>` leave out. A Kotlin file among the resources is not compiled,
-so it is not read.
+so it is not read, with Maven or with Gradle.
 
 ### As a test
 

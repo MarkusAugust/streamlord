@@ -255,6 +255,28 @@ Write it with a hyphen instead, `data-bind:hero-name`, and Datastar turns it bac
 `heroName`. Or put the name in the value, `data-bind="heroName"`, where the browser leaves it
 alone. The kotlinx.html DSL picks the right form for you.
 
+## What declares a signal
+
+The editors and the check count a signal as declared, for completion, go to declaration, rename and
+[`unknown-signal`](/messages/#unknown-signal), where the project writes one of these:
+
+- `data-signals` or `data-computed`, keyed, `data-signals:count="0"`, or as an object,
+  `data-signals="{count: 0}"`;
+- `data-bind`, `data-ref` or `data-indicator`, keyed, `data-bind:count`, or with the name as the
+  value, `data-bind="count"`; and `data-match-media`, keyed;
+- the DSL calls that write these, such as `dataSignals("count", "0")` or
+  `dataBind(SearchSignals::query)`, and the helpers that assign one, `set`, `setExpr`, `toggle`, `increment` and `decrement`;
+- a patch from the server, `patchSignals("count" to 0)`, or its JSON text;
+- a property of a `@Serializable` signals class, and of another class where a page or a patch sends it;
+- an assignment in an expression: `$count = 1`, `$count += 1`, `$count++` or `--$count`.
+
+An assignment counts because Datastar creates a signal the first time an expression writes it, as
+[its guide](https://data-star.dev/guide/reactive_signals) says. So `data-on:click="$open = !$open"`
+gives the page `$open` without a `data-signals`, and go to declaration lands there. Datastar
+creates a signal on a read too, holding `''`, but a read declares nothing here, so a misspelled
+`$usrName` is still marked. In Kotlin an assignment counts only where the browser gets the `$`, as
+in `"${'$'}count++"` or `$$"$count++"`.
+
 ## The size limit
 
 Signals larger than 1 MiB are refused with `SignalsTooLargeException`, which you answer with a

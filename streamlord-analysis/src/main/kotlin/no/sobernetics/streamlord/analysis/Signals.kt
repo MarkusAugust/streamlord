@@ -20,12 +20,15 @@ public enum class SourceLanguage { KOTLIN, HTML, SETTINGS }
 
 // A helper names a signal as it is written: set("fooBar", 1) is $fooBar. A name with a hyphen is
 // refused at runtime (signalNameHyphenIssues) and collected as written. The helpers that do not
-// only read it, set, setExpr and toggle, assign the signal, which creates it; dataSignals names one
-// only before its expression, its object form being one argument.
+// only read it, set, setExpr and toggle, assign the signal, which creates it, and so do increment and
+// decrement, which read it and assign it, `$count++`, as the expression written out does; dataSignals
+// names one only before its expression, its object form being one argument.
+private val ASSIGNING_READS = setOf("increment", "decrement")
 private val NAMING_CALLS =
     Catalog.default.signalNameHelpers
         .filterValues { "reads" !in it }
-        .keys + NAMING_HELPERS - KEYED_OR_OBJECT
+        .keys + ASSIGNING_READS + NAMING_HELPERS - KEYED_OR_OBJECT
+
 private val KOTLIN_PATTERNS =
     listOf(
         regex("""\b(?:${NAMING_CALLS.joinToString("|")})\(\s*"([A-Za-z_][A-Za-z0-9_.-]*)""""),

@@ -24,6 +24,8 @@ dependencies {
     checked(libs.jetbrains.annotations)
     // A page that imports Ktor's routing by name, whose get and post take no call the DSL's helpers take.
     checked(libs.ktor.server.core)
+    // A route that reads its signals and answers with Streamlord's Ktor calls, `call.respondDatastar { }`.
+    checked(project(":streamlord-ktor"))
 }
 
 // The jar is a Maven plugin too, whose descriptor names its own version.

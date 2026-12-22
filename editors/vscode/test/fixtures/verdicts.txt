@@ -13333,6 +13333,9 @@ event-refused 325-327 error: respondElements throws: elements must not be blank.
 event-refused 147-151 error: executeScript throws: script must not be blank.
 event-refused 171-191 error: redirect throws: redirect follows a relative URL or an http, https, mailto or tel one, not 'javascript:void(0)'.
 event-refused 218-238 error: ExecuteScript.redirect throws: redirect follows a relative URL or an http, https, mailto or tel one, not 'javascript:void(0)'.
+== corpus/kotlin.json: a signal's text in a script sent inside call.respondDatastar { } is text from outside, looked up there or held in a val
+unsafe-interpolation 368-374 warning: Write $title with JsonWriter.writeString, outside the script's own quotes, as in 'Hi ' + it. The browser runs the script, so text in $title could be code.
+unsafe-interpolation 410-447 warning: Write ${call.readSignals().string("ti…} with JsonWriter.writeString, outside the script's own quotes, as in 'Hi ' + it. The browser runs the script, so text in ${call.readSignals().string("ti…} could be code.
 == corpus/kotlin.json: an interpolated signal
 kotlin-interpolation 13-19 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
   fix "Use increment(\"count\")" 12-22 "increment(\"count\")"
@@ -13394,6 +13397,26 @@ mode-needs-selector 105-118 error: patchElements throws: Patch mode 'append' req
   fix "Add selector = \"\"" 119-119 "selector = \"\", "
 == corpus/kotlin.json: a template inside a JavaScript string of the expression
 unsafe-interpolation 23-26 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in $id could run: only a number or a boolean is safe there.
+== corpus/kotlin.json: $name of a number in the ${} of a template literal is the trap: the code there reads a signal, and Kotlin writes 3 into it
+kotlin-interpolation 90-93 error: Kotlin interpolates $id here; the browser will never see a signal. Write signal("id"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}id.
+  fix "Make it a $$ literal, where $id is a signal" 83-96 "$$\"`n \\${$id}`\""
+  fix "Escape as ${'$'}id" 90-91 "${'$'}"
+  fix "Escape as \\$id" 90-90 "\\"
+== corpus/kotlin.json: $name of a String in the ${} of a template literal is the trap, not a value written into a string
+kotlin-interpolation 102-107 error: Kotlin interpolates $name here; the browser will never see a signal. Write signal("name"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}name.
+  fix "Make it a $$ literal, where $name is a signal" 94-110 "$$\"`/q/\\${$name}`\""
+  fix "Escape as ${'$'}name" 102-103 "${'$'}"
+  fix "Escape as \\$name" 102-102 "\\"
+== corpus/kotlin.json: $name after a string in the ${} of a template literal is the trap: the string ends and the code goes on
+kotlin-interpolation 100-103 error: Kotlin interpolates $id here; the browser will never see a signal. Write signal("id"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}id.
+  fix "Make it a $$ literal, where $id is a signal" 83-106 "$$\"`\\${\\$a ? 'x' : $id}`\""
+  fix "Escape as ${'$'}id" 100-101 "${'$'}"
+  fix "Escape as \\$id" 100-100 "\\"
+== corpus/kotlin.json: a template in the text of a template literal, outside its ${}, is inside the quotes: a number is safe there and a String is a value
+unsafe-interpolation 138-143 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-text as code or as a signal's path, so text in $name could run: only a number or a boolean is safe there.
+== corpus/kotlin.json: a signal written with a dollar Kotlin keeps in the ${} of a template literal is no trap: \\$, ${'$'} and a $$ literal
+== corpus/kotlin.json: the ${} of a template literal ends at its own brace, past the quotes and braces of the strings in it
+== corpus/kotlin.json: a ${ inside a string in single quotes is text, in the code of a template literal too
 == corpus/kotlin.json: the kotlinx attributes form with an interpolated signal
 kotlin-interpolation 31-37 error: Kotlin interpolates $count here; the browser will never see a signal. Make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
   fix "Make it a $$ literal, where $count is a signal" 30-40 "$$\"$count++\""
@@ -13834,6 +13857,27 @@ value-as-expression 122-133 warning: Datastar runs data-signals as code, and the
 == corpus/template-value-as-expression.json: the safe form, a tag in an attribute of its own read with el.dataset, is silent, as is a tag where Datastar takes a name or text
 == corpus/template-value-as-expression.json: a statement, a section and a comment write no value, and are silent
 == corpus/template-value-as-expression.json: the conditions of Go templates, FreeMarker, ERB, PHP and Velocity write no value, and are silent
+== corpus/template-value-as-expression.json: a comment of any engine writes nothing, and is silent, and so is a block of PHP that holds only comments or writes nothing; the expression around a comment the tags do not mark, {# #}, is judged without it
+== corpus/template-value-as-expression.json: a block of PHP that writes is a warning, past a comment and a condition: echo, print, printf and a call, which may write
+value-as-expression 14-32 warning: Datastar runs data-text as code, and the template writes `<?php print $x; ?>` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+value-as-expression 52-79 warning: Datastar runs data-text as code, and the template writes `<?php /* note */ echo $x ?>` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+value-as-expression 99-132 warning: Datastar runs data-text as code, and the template writes `<?php if ($a): echo $x; endif…` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+value-as-expression 152-178 warning: Datastar runs data-text as code, and the template writes `<?php printf('%s', $x); ?>` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+value-as-expression 198-219 warning: Datastar runs data-text as code, and the template writes `<?php the_title(); ?>` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+value-as-expression 239-264 warning: Datastar runs data-text as code, and the template writes `<?php $x = 1; echo $x; ?>` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+== corpus/template-value-as-expression.json: in a Razor file a comment writes nothing
+== corpus/template-value-as-expression.json: in a Go template a comment writes nothing, in either form
+== corpus/template-value-as-expression.json: in an ERB file a comment writes nothing
+== corpus/template-value-as-expression.json: in an EJS file a comment writes nothing
+== corpus/template-value-as-expression.json: in a jte file a comment writes nothing
+== corpus/template-value-as-expression.json: in a FreeMarker file a comment writes nothing
+== corpus/template-value-as-expression.json: in a Velocity file a comment writes nothing, and the expression around it is judged without it
+== corpus/template-value-as-expression.json: a mistake beside a comment is still found
+action-space 18-23 error: Datastar reads an action only as @get( with nothing before the parenthesis. With a space the @ reaches the browser, which cannot parse it.
+  fix "Remove the space" 22-23 ""
+action-space 75-80 error: Datastar reads an action only as @get( with nothing before the parenthesis. With a space the @ reaches the browser, which cannot parse it.
+  fix "Remove the space" 79-80 ""
+== corpus/template-value-as-expression.json: in a Blade file a comment writes nothing, nor does a block of PHP that holds one
 == corpus/template-value-as-expression.json: each engine's tag that writes a value is a warning
 value-as-expression 14-25 warning: Datastar runs data-text as code, and the template writes `{{{ raw }}}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-raw, and read it with el.dataset.raw.
 value-as-expression 45-54 warning: Datastar runs data-text as code, and the template writes `{{ x|e }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-x, and read it with el.dataset.x.

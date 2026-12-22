@@ -34,7 +34,7 @@ Most projects mix them: templates for whole pages, the DSL for the pieces a stre
 
 HTML you write by hand in a Kotlin string still compiles, since `patchElements` takes the string a
 template gives. But Streamlord does not read it: the editors and the check in CI neither check it nor
-find the signals in it. A signal declared there is unknown to the rest of the project, so declare it
+find the signals in it, and only hovering an action, such as `@get`, shows its documentation there. A signal declared there is unknown to the rest of the project, so declare it
 with the DSL or in a template.
 
 ## The kotlinx.html DSL

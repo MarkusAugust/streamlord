@@ -79,7 +79,10 @@ internal class EngineComments(
     /**
      * Razor: `@@` writes an `@`, and C# code, `@{ }`, `@( )`, `@if (...) { } else { }` or `@a.b("x")` where no letter
      * stands before the `@`, holds strings and comments of its own. Where a statement starts in a block, a tag or `@:`
-     * starts markup again, as `@<p>` does anywhere. A `@*` in markup or in code is a comment.
+     * starts markup again, as `@<p>` does anywhere. A `@*` in markup or in code is a comment. An implicit expression,
+     * `@a.b("x")`, holds no space but the one after `await`, and ends before a `<`, which starts a tag: Razor reads
+     * `@Foo<T>("x")` as `@Foo`, a `<T>` tag and text, so a generic call is C# only in `@( )` or a block
+     * (https://learn.microsoft.com/aspnet/core/mvc/views/razor#implicit-razor-expressions).
      */
     private fun razor() {
         val frames = ArrayList<RazorFrame>()
@@ -134,9 +137,16 @@ internal class EngineComments(
         }
         // After a letter or a digit, as in an e-mail address, a name is text.
         if (html.getOrNull(at - 1)?.isLetterOrDigit() == true) return at + 1
-        val k = identifierEnd(at + 1)
+        var k = identifierEnd(at + 1)
         if (k == at + 1) return at + 1
-        return goOn(frames, k, if (html.substring(at + 1, k) in RAZOR_BLOCKS) CHAIN else EXPRESSION)
+        val word = html.substring(at + 1, k)
+        if (word == "await") {
+            // The one space an implicit expression holds: `@await Html.PartialAsync("x")` is one expression.
+            var j = k
+            while (html.getOrNull(j) == ' ' || html.getOrNull(j) == '\t') j++
+            if (j > k) identifierEnd(j).takeIf { it > j }?.let { k = it }
+        }
+        return goOn(frames, k, if (word in RAZOR_BLOCKS) CHAIN else EXPRESSION)
     }
 
     /**

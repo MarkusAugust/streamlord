@@ -287,11 +287,30 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Fixed
 
+- A signal's text sent in a script is the `unsafe-interpolation` warning messages.md promises, in VS Code, IntelliJ
+  and the check alike: `signals.string("q")` and `call.readSignals().string("q")`, also held in a `val`, trimmed or
+  given a default with `orEmpty()` or `?:`, as in `executeScript("say('Hi $title')")` inside `call.respondDatastar { }`.
+  What a call gives was let be in a script, as a call of yours may make its text safe, and a signal's lookup is a call,
+  so nothing was said of it, on any receiver. The same holds for `respondScript` and Spring's `datastarScript`; a
+  signal written with `JsonWriter.writeString`, or read as a number or a boolean, stays silent.
+- messages.md says where `signal-never-declared` stands for a class read, `call.readSignals<Ride>()` or
+  `call.readSignalsOr(Ride())`: on the property no page declares, in the file that declares the class, and not on the
+  read, where a blind test looked for it. A class without `@Serializable` is checked too, and the page says that
+  `KotlinxSignalsCodec` fails at run time on one; its example has the annotation.
 - `dataBind("$query")` is the `kotlin-interpolation` error messages.md names whatever `query` holds,
   `val query = "q"` too: a literal that is a Kotlin name alone is the trap, unless it is a `const val`
   of text. A number or a boolean, `val count = 3` or a `const val` of digits, names no signal, so it
   is the trap too, with the same fix. The name built from a value, `dataBind("row$i")`, stays as it
   was.
+- A `$name` in the `${ }` of a JavaScript template literal is the `kotlin-interpolation` error, in VS Code,
+  IntelliJ and the check alike: ``dataReplaceUrl("`/q/\${$id}`")`` reads a signal there, as Datastar
+  rewrites the signals in that code, and Kotlin writes `${3}`, or `${Gorvek}` of a String. All between
+  the backticks was read as inside the quotes, where Datastar reads no signal. The text of a template
+  literal outside its `${ }` is inside them as before, and so is a string in the code, `'x'` in
+  `` `${$a ? 'x' : "y"}` ``; the code ends at its own `}`, past the braces of such strings. A signal
+  written `\${\$id}`, `\${${'$'}id}` or in a `$$` literal stays silent. In markup, a `${` of a template
+  literal nested in that code is JavaScript's own and no template engine's, and one in a string there is
+  an engine's, as it is in a string anywhere else in the value.
 - A helper's call in a Datastar expression, `"${statements(a, b)}"`, is read the same written over
   several lines with a comma after its last argument, and where Ktor's routing `get` or `post` is
   imported by name: neither made it a String any longer. With types, IntelliJ and the check take the
@@ -430,7 +449,16 @@ All notable changes to Streamlord are recorded here. The format follows
   block, `#*` in Velocity's `#[[ ]]#`, after its `##` or in a `#set("...")` string, and `"{{/*"` in a
   Go action (#517). Each engine's comment also ends where that engine ends it: a Velocity comment
   at the first `*#` that is not the star of a `#*`, so `#*#### x ####*#` runs on to a later `*#`,
-  as Velocity runs it.
+  as Velocity runs it. Razor's `@await Html.PartialAsync("_x", "@*")` is one expression, as Razor
+  reads it past the space after `await`, so its `"@*"` hides nothing either. A generic call written
+  as an implicit expression, `@Html.Foo<T>("@*")`, is read as Razor reads it: `<T>` is a tag and the
+  `@*` after it opens a comment; written as `@(Html.Foo<T>("@*"))` or in a block, it is C#.
+- IntelliJ reads a file with its template engine by its file type wherever another plugin's type
+  names one, whatever the file's name: Blade, Go Template, ERB and EJS, as JetBrains' plugins name
+  them, with Razor, jte, FreeMarker and Velocity as before (#517). The open file's checks, completion
+  and hover ask the file's type, where they asked the type of its HTML tree, which is HTML's. The
+  index (unknown signals, find usages, rename) reads a file again when its type is overridden, where
+  it read it with its earlier engine until the file was edited.
 - VS Code reads a template by its file name whatever language another extension opens it in, as the
   check and IntelliJ read it: `card.html.erb`, which VS Code's own Ruby support opens as `ruby`, had
   no diagnostics, completion or hover, so `data-text="'<%= name %>'"` was no `value-as-expression`.
@@ -443,6 +471,35 @@ All notable changes to Streamlord are recorded here. The format follows
   literal was plain Kotlin, though completion and the checks read it. A literal on the next line after
   a `+` is coloured too, for an option such as `payloadExpr` and an expression passed by name as well;
   what is joined between the literals is Kotlin's, as before.
+- IntelliJ reads `dataBind("$FIELD")` of a `const val FIELD = "query"` in another file as the name it
+  holds, as VS Code and the check do: it was a `kotlin-interpolation` error, since IntelliJ told the
+  analysis none of the project's constants, and what the Kotlin plugin answers of the value does not
+  tell a `const val` from a `val` set to the same text. A `const val` of digits, a number and a
+  boolean stay the trap.
+- IntelliJ no longer warns of `stray-template-end` at a `</template>` in a string of a `<script>`,
+  `<script>let s = "</template>";</script>`, which is text, as VS Code and the check read it. The
+  JavaScript plugin injects HTML into a string that holds a tag, and that piece was judged as a patch of
+  its own. HTML injected into a page or a template is now left to the reading of the file around it.
+- In IntelliJ, hover, completion, parameter info and go to declaration work in a template IntelliJ
+  reads with one of its bundled TextMate grammars, as it reads `.twig`, `.html.twig`, `.php`,
+  `.blade.php`, `.cshtml`, `.html.erb`, `.hbs` and `.ejs` where no plugin of the engine's is
+  installed. The checks and the colours ran there already; hover and go to declaration took only a
+  template read as plain text, and completion and parameter info were not offered.
+- A block of PHP that holds only comments, `data-text="$name <?php /* note */ ?>"`, is no
+  `value-as-expression` any longer, nor is one of conditions and assignments alone,
+  `<?php $open = true; ?>`, since neither writes anything. One with `echo`, `print` or a call in it
+  still is, and now also where `echo` follows a condition, `<?php if ($a): echo $x; endif; ?>`. In
+  Razor, text right after a comment, `@* note *@true`, is no tag that writes either.
+- A comment of Twig, Jinja, Pebble or Nunjucks, `{# note #}`, in an attribute Datastar runs, and
+  Velocity's `#* note *#` in a `.vm` file, is no `expression-syntax` error any longer: the expression
+  around it is judged without it, as the engine removes it.
+- `increment("count")` and `decrement("count")` declare `count`, as `$count++` written out does and as
+  `toggle` already did: Datastar creates a signal the first time an expression assigns it. The quick fix
+  of `kotlin-interpolation` that offers `increment("count")` for `"$count++"` left an `unknown-signal`
+  behind where nothing else declared it.
+- Files ending in `.ftlx`, FreeMarker's XML templates, and `.vtl`, Velocity's, are read as the
+  project's templates, as `.ftl` and `.vm` are. The engine's rules were known for them, but the check and
+  the editors' project reading left them out.
 
 ## [0.26.0] - 2026-12-15
 

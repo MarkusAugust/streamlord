@@ -65,6 +65,8 @@ private fun Analyzer.textOrigin(
         }
     }
     if (QUOTE_OPENING.containsMatchIn(text)) return TextOrigin.OWN
+    // A signal's text is what the browser sent, though it is what a call gives.
+    if (signalText(src, text, start)) return TextOrigin.OUTSIDE
     // The text of anything but a String is not text from outside: a number's, an enum's, what a call gives.
     val call = lastCall(text)
     if (call?.name == "toString" && call.receiver != null && call.args.isBlank() && call.lambda == null) {
@@ -88,6 +90,39 @@ private fun Analyzer.textOrigin(
     return propertyShown(src, opts, text, start, links) ?: elementShown(src, text, start) ?: indexShown(src, text, start)
         ?: standsFor(src, opts, text, start, links)?.takeIf { it == TextOrigin.OUTSIDE }
         ?: TextOrigin.UNKNOWN
+}
+
+/**
+ * Whether [text], read at [at], is a signal's text looked up by its name: `signals.string("q")`, or `string` on
+ * `call.readSignals()`, on a `Signals` or on a `val` set to either. A signal holds what the browser sent.
+ */
+private fun signalText(
+    src: String,
+    text: String,
+    at: Int,
+): Boolean {
+    val call = lastCall(text)?.takeIf { it.name == "string" && it.lambda == null } ?: return false
+    return call.receiver?.let { holdsSignals(src, bare(it), at, 0) } == true
+}
+
+/** [value] without the space around it and a `!!` after it. */
+private fun bare(value: String): String = value.trim().removeSuffix("!!").trimEnd()
+
+/** Whether [receiver], read at [at], holds the signals of a request, as [signalText] reads them; [links] vals followed so far. */
+private fun holdsSignals(
+    src: String,
+    receiver: String,
+    at: Int,
+    links: Int,
+): Boolean {
+    // `readSignals<Form>()` reads a class: lastCall finds no name before its type argument, and the text is no name.
+    lastCall(receiver)?.let { return it.name == "readSignals" && it.lambda == null }
+    if (KOTLIN_NAME.matchEntire(receiver) == null) return false
+    if (receiver == "signals") return true
+    val declared = declarationOf(src, receiver, at) ?: return false
+    if (declared.type?.trim()?.removeSuffix("?") == "Signals") return true
+    val set = setBy(src, receiver, at)?.takeIf { links < VALUE_DEPTH } ?: return false
+    return holdsSignals(src, bare(set.text), set.start, links + 1)
 }
 
 /**
