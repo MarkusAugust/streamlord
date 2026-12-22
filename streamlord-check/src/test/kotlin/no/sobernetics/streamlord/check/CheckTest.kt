@@ -273,6 +273,29 @@ class CheckTest {
     }
 
     @Test
+    fun `a signal's text in a script sent inside respondDatastar fails the check, as one sent on a stream does`() {
+        write(
+            "src/main/kotlin/app/Routes.kt",
+            "package app\nimport io.ktor.server.application.Application\nimport io.ktor.server.routing.post\n" +
+                "import io.ktor.server.routing.routing\nimport no.sobernetics.streamlord.ktor.readSignals\n" +
+                "import no.sobernetics.streamlord.ktor.respondDatastar\n" +
+                "import no.sobernetics.streamlord.core.port.driving.DatastarStream\n\n" +
+                "fun Application.routes() {\n    routing {\n        post(\"/quests\") {\n" +
+                "            val title = call.readSignals().string(\"title\").orEmpty().trim()\n" +
+                "            call.respondDatastar {\n                executeScript(\"say('Hi ${'$'}title')\")\n            }\n" +
+                "        }\n    }\n}\n\n" +
+                "suspend fun DatastarStream.greet(name: String) {\n    executeScript(\"say('Hi ${'$'}name')\")\n}\n",
+        )
+        val ran = check()
+        val found = ran.out.trim().lines()
+        assertEquals(3, found.size, ran.out + ran.err)
+        val routes = """^src/main/kotlin/app/Routes\.kt"""
+        assertContains(found[1], Regex("""$routes:14:\d+: warning: Write \${'$'}title with JsonWriter.*\[unsafe-interpolation]"""))
+        assertContains(found[2], Regex("""$routes:21:\d+: warning: Write \${'$'}name with JsonWriter.*\[unsafe-interpolation]"""))
+        assertEquals(1, ran.exit, ran.err)
+    }
+
+    @Test
     fun `a script the official SDK sends is given its advice where the file imports neither library`() {
         write(
             "src/main/kotlin/dev/datastar/kotlin/sdk/ServerSentEventGenerator.kt",

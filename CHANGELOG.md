@@ -287,6 +287,16 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Fixed
 
+- A signal's text sent in a script is the `unsafe-interpolation` warning messages.md promises, in VS Code, IntelliJ
+  and the check alike: `signals.string("q")` and `call.readSignals().string("q")`, also held in a `val`, trimmed or
+  given a default with `orEmpty()` or `?:`, as in `executeScript("say('Hi $title')")` inside `call.respondDatastar { }`.
+  What a call gives was let be in a script, as a call of yours may make its text safe, and a signal's lookup is a call,
+  so nothing was said of it, on any receiver. The same holds for `respondScript` and Spring's `datastarScript`; a
+  signal written with `JsonWriter.writeString`, or read as a number or a boolean, stays silent.
+- messages.md says where `signal-never-declared` stands for a class read, `call.readSignals<Ride>()` or
+  `call.readSignalsOr(Ride())`: on the property no page declares, in the file that declares the class, and not on the
+  read, where a blind test looked for it. A class without `@Serializable` is checked too, and the page says that
+  `KotlinxSignalsCodec` fails at run time on one; its example has the annotation.
 - `dataBind("$query")` is the `kotlin-interpolation` error messages.md names whatever `query` holds,
   `val query = "q"` too: a literal that is a Kotlin name alone is the trap, unless it is a `const val`
   of text. A number or a boolean, `val count = 3` or a `const val` of digits, names no signal, so it
