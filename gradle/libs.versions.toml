@@ -38,7 +38,7 @@ ktorOldest = "3.0.0"
 nettyOldestKtor = "4.1.142.Final"
 # The same for Ktor 3.0's Tomcat and Jetty engines, which bring Tomcat 10.1.30 and Jetty 11.0.24.
 # 11.0.26 is the last Jetty 11 on Maven Central, and it still has advisories install.md names.
-tomcatOldestKtor = "10.1.61"
+tomcatOldestKtor = "10.1.63"
 jettyOldestKtor = "11.0.26"
 spring = "7.1.0"
 servlet = "6.1.0"
