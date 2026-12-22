@@ -66,9 +66,9 @@ class DocumentedPromisesTest {
     }
 
     // markup.md: "A long expression can be split over several lines with `+`, in a helper ... a mistake in any line is
-    // marked where it stands". A blind test started the helper's argument on the line after its parenthesis.
+    // marked where it stands". A blind test ended the helper's argument with a comment, its marker, which hid the chain.
     @Test
-    fun `a joined expression that starts on the line after the helper's parenthesis is read`() {
+    fun `a joined expression with a comment after it is read`() {
         fun joined(last: String) =
             dsl +
                 """

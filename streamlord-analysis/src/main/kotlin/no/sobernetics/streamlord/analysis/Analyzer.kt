@@ -1022,7 +1022,8 @@ public class Analyzer {
         arg.string?.let { return it }
         // The strings come in the order of the file, so the one the argument starts with is looked up, not searched for.
         val first = lex.strings.getOrNull(lex.strings.binarySearchBy(arg.start) { it.start }) ?: return null
-        return chainFrom(src, first, lex.mask)?.takeIf { it.end == arg.end }
+        // A comment after the chain is no part of it: the argument may end in one, `"@post('/order'" // the order`.
+        return chainFrom(src, first, lex.mask)?.takeIf { skipTrivia(src, it.end, arg.end) == arg.end }
     }
 
     /**
