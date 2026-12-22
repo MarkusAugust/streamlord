@@ -935,15 +935,19 @@ public class Analyzer {
     ): List<Issue> {
         val out = ArrayList<Issue>()
         for (ip in s.interpolations) {
-            // A constant or a number the author wrote is the name, as it is in markup, where it is part of it: `"row$i"`. A
-            // literal that is `$name` alone is the trap whatever the val holds, `val query = "q"`, `dataBind("$query")`, and
+            // A literal that is `$name` alone is the trap whatever the val holds, `val query = "q"`, `dataBind("$query")`, and
             // a number or a boolean alone names no signal at all; only a `const val` of text is a name written so on purpose.
+            // A `$name` a part of the path starts with, `"$user.loading"` or `"form.$NAME"`, is the trap unless its value
+            // writes itself. A value after a part's first letters, `"row$i"`, is part of it on purpose, and judged as any
+            // value written into the path.
             val fact = factOf(s, src, opts, ip).plain()
+            val leading =
+                ip.kind == InterpolationKind.SIMPLE && ip.dollars == 1 && (ip.start == s.contentStart || src[ip.start - 1] == '.')
             val alone =
-                ip.kind == InterpolationKind.SIMPLE && ip.dollars == 1 && ip.start == s.contentStart && ip.end == s.contentEnd &&
-                    s.literals.isEmpty() && (namesNoSignal(src, opts, ip, fact) || !constantAt(src, ip.text, ip.start, opts.constants))
+                leading && ip.end == s.contentEnd && s.literals.isEmpty() &&
+                    (namesNoSignal(src, opts, ip, fact) || !constantAt(src, ip.text, ip.start, opts.constants))
             if (!alone && fact.writesItself()) continue
-            if (ip.kind == InterpolationKind.SIMPLE && ip.dollars == 1) {
+            if (leading) {
                 // The literal without the dollar, as written: what the fix writes and the message shows.
                 val written = src.substring(s.contentStart, ip.start) + src.substring(ip.start + 1, s.contentEnd)
                 out +=
