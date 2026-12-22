@@ -114,8 +114,8 @@ Each message links to its entry in [Editor messages](/messages/).
 |---|---|
 | HTML, Thymeleaf | `.html`, `.htm`, `.xhtml` |
 | JTE | `.jte`, `.kte` |
-| FreeMarker | `.ftl`, `.ftlh` |
-| Velocity | `.vm` |
+| FreeMarker | `.ftl`, `.ftlh`, `.ftlx` |
+| Velocity | `.vm`, `.vtl` |
 | Pebble | `.peb`, `.pebble` |
 | Twig | `.twig` |
 | Jinja | `.jinja`, `.jinja2`, `.j2` |
