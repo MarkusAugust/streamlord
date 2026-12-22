@@ -265,7 +265,7 @@ The editors and the check count a signal as declared, for completion, go to decl
 - `data-bind`, `data-ref` or `data-indicator`, keyed, `data-bind:count`, or with the name as the
   value, `data-bind="count"`; and `data-match-media`, keyed;
 - the DSL calls that write these, such as `dataSignals("count", "0")` or
-  `dataBind(SearchSignals::query)`, and the helpers `set`, `setExpr` and `toggle`;
+  `dataBind(SearchSignals::query)`, and the helpers that assign one, `set`, `setExpr`, `toggle`, `increment` and `decrement`;
 - a patch from the server, `patchSignals("count" to 0)`, or its JSON text;
 - a property of a `@Serializable` signals class, and of another class where a page or a patch sends it;
 - an assignment in an expression: `$count = 1`, `$count += 1`, `$count++` or `--$count`.

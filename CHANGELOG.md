@@ -484,6 +484,10 @@ All notable changes to Streamlord are recorded here. The format follows
 - A comment of Twig, Jinja, Pebble or Nunjucks, `{# note #}`, in an attribute Datastar runs, and
   Velocity's `#* note *#` in a `.vm` file, is no `expression-syntax` error any longer: the expression
   around it is judged without it, as the engine removes it.
+- `increment("count")` and `decrement("count")` declare `count`, as `$count++` written out does and as
+  `toggle` already did: Datastar creates a signal the first time an expression assigns it. The quick fix
+  of `kotlin-interpolation` that offers `increment("count")` for `"$count++"` left an `unknown-signal`
+  behind where nothing else declared it.
 - Files ending in `.ftlx`, FreeMarker's XML templates, and `.vtl`, Velocity's, are read as the
   project's templates, as `.ftl` and `.vm` are. The engine's rules were known for them, but the check and
   the editors' project reading left them out.
