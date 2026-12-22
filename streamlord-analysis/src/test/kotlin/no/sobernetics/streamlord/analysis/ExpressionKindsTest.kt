@@ -143,6 +143,26 @@ class ExpressionKindsTest {
         )
         // JavaScript's own template literal holds no placeholder.
         assertEquals(emptyList(), templatePlaceholders("`a\${b}`"))
+        // Nor does one nested in the code of its `${ }`; a `${` in a string there is no template literal's.
+        assertEquals(emptyList(), templatePlaceholders("`a\${`b\${c}`}`"))
+        assertEquals(listOf(5 until 9), templatePlaceholders("`a\${'\${b}'}`"))
+    }
+
+    // The code of a template literal's `${ }` is code, with strings and braces of its own; its text is quoted.
+    @Test
+    fun `the code of a template literal's dollar braces is outside the quotes`() {
+        val text = "`a\${\$b ? '}' : \"{\"} c\${`d\${e}`}` 'f\${g}'"
+        val quotes = QuoteScan(text)
+        val at = { s: String -> quotes.at(text.indexOf(s)) }
+        assertEquals('`', at("a"))
+        assertEquals(null, at("\$b"))
+        assertEquals('\'', at("}'"))
+        assertEquals('"', at("{\""))
+        assertEquals('`', at(" c"))
+        assertEquals('`', at("d"))
+        assertEquals(null, at("e"))
+        assertEquals(null, at(" '"))
+        assertEquals('\'', at("g"))
     }
 
     // An object's colon is punctuation, as the VS Code grammar scopes it; a ternary's is an operator. A quoted key is a key.
