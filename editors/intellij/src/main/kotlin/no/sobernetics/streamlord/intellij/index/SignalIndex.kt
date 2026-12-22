@@ -242,6 +242,15 @@ class SignalIndex(
         return ask(file) { definitions() } ?: locked { definitions() }
     }
 
+    /**
+     * The `const val` names of the project's Kotlin that another file can see, as the analysis reads them from the text: what
+     * tells `dataBind("$FIELD")` of a `const val FIELD = "query"` in another file, as VS Code and the check are told.
+     */
+    fun constants(): Set<String> {
+        refresh()
+        return locked { this.constants() }
+    }
+
     fun allSelectors(): Selectors {
         refresh()
         return locked { selectors() }

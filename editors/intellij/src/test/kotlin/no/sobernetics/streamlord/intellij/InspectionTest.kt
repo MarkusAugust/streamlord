@@ -115,6 +115,61 @@ class InspectionTest : StreamlordTestCase() {
         }
     }
 
+    // A </template> in an element whose content is text is text, as VS Code and the check read it. In a <script> the JavaScript
+    // plugin injects HTML into a string that holds a tag, and that piece is no patch of its own: the file around it is one.
+    fun `test a template end in a script, a style, a textarea, a title or an xmp is text, in html and in a template`() {
+        val text =
+            "<div data-signals:open=\"false\"></div>\n" +
+                "<script>let s = \"</template>\";</script>\n" +
+                "<style>p::after { content: \"</template>\"; }</style>\n" +
+                "<textarea></template></textarea>\n" +
+                "<title></template></title>\n" +
+                "<xmp></template></xmp>\n" +
+                "<p data-show=\"\$open\"></p>\n"
+        for (name in listOf("patch.html", "patch.peb")) {
+            myFixture.configureByText(name, text)
+            val found = myFixture.doHighlighting().filter { it.description?.contains("/messages/#stray-template-end") == true }
+            assertEquals(name, emptyList<Int>(), found.map { myFixture.editor.document.getLineNumber(it.startOffset) + 1 })
+            // The </template> after them is still the stray one, and the one alone.
+            myFixture.configureByText(name, text + "</template>\n")
+            val stray = myFixture.doHighlighting().filter { it.description?.contains("/messages/#stray-template-end") == true }
+            assertEquals(name, listOf(8), stray.map { myFixture.editor.document.getLineNumber(it.startOffset) + 1 })
+        }
+    }
+
+    // As VS Code and the check read it: a const val of text is a name written so on purpose, in this file or another; a number
+    // or a boolean names no signal, a const val of digits neither, and a val that is no const val is the trap whatever it holds.
+    fun `test a const val of text is the name in dataBind, from this file or another, and a number is the trap`() {
+        myFixture.addFileToProject(
+            "app/Signals.kt",
+            "package app\n\nconst val FIELD = \"query\"\nconst val LIMIT = 3\nval PLAIN = \"plain\"\n",
+        )
+        myFixture.configureByText(
+            "Dollar.kt",
+            """
+            package app
+
+            import kotlinx.html.*
+            import no.sobernetics.streamlord.html.dataBind
+
+            const val OWN = "own"
+            const val DIGITS = 7
+
+            fun FlowContent.f(count: Int, open: Boolean) {
+                input { dataBind("${'$'}FIELD") }
+                input { dataBind("${'$'}OWN") }
+                input { dataBind("${'$'}LIMIT") }
+                input { dataBind("${'$'}DIGITS") }
+                input { dataBind("${'$'}PLAIN") }
+                input { dataBind("${'$'}count") }
+                input { dataBind("${'$'}open") }
+            }
+            """.trimIndent(),
+        )
+        val trapped = myFixture.doHighlighting().filter { it.description?.contains("Kotlin interpolates") == true }.map { it.text }
+        assertEquals(listOf("\$LIMIT", "\$DIGITS", "\$PLAIN", "\$count", "\$open"), trapped)
+    }
+
     fun `test key case warns in html and hints in the dsl`() {
         myFixture.configureByText("keys.html", "<div data-signals:fooBar=\"1\"></div>")
         val html = myFixture.doHighlighting().filter { it.description?.contains("browser lowercases") == true }

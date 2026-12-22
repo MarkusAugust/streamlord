@@ -452,6 +452,20 @@ All notable changes to Streamlord are recorded here. The format follows
   literal was plain Kotlin, though completion and the checks read it. A literal on the next line after
   a `+` is coloured too, for an option such as `payloadExpr` and an expression passed by name as well;
   what is joined between the literals is Kotlin's, as before.
+- IntelliJ reads `dataBind("$FIELD")` of a `const val FIELD = "query"` in another file as the name it
+  holds, as VS Code and the check do: it was a `kotlin-interpolation` error, since IntelliJ told the
+  analysis none of the project's constants, and what the Kotlin plugin answers of the value does not
+  tell a `const val` from a `val` set to the same text. A `const val` of digits, a number and a
+  boolean stay the trap.
+- IntelliJ no longer warns of `stray-template-end` at a `</template>` in a string of a `<script>`,
+  `<script>let s = "</template>";</script>`, which is text, as VS Code and the check read it. The
+  JavaScript plugin injects HTML into a string that holds a tag, and that piece was judged as a patch of
+  its own. HTML injected into a page or a template is now left to the reading of the file around it.
+- In IntelliJ, hover, completion, parameter info and go to declaration work in a template IntelliJ
+  reads with one of its bundled TextMate grammars, as it reads `.twig`, `.html.twig`, `.php`,
+  `.blade.php`, `.cshtml`, `.html.erb`, `.hbs` and `.ejs` where no plugin of the engine's is
+  installed. The checks and the colours ran there already; hover and go to declaration took only a
+  template read as plain text, and completion and parameter info were not offered.
 
 ## [0.26.0] - 2026-12-15
 
