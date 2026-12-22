@@ -13333,6 +13333,9 @@ event-refused 325-327 error: respondElements throws: elements must not be blank.
 event-refused 147-151 error: executeScript throws: script must not be blank.
 event-refused 171-191 error: redirect throws: redirect follows a relative URL or an http, https, mailto or tel one, not 'javascript:void(0)'.
 event-refused 218-238 error: ExecuteScript.redirect throws: redirect follows a relative URL or an http, https, mailto or tel one, not 'javascript:void(0)'.
+== corpus/kotlin.json: a signal's text in a script sent inside call.respondDatastar { } is text from outside, looked up there or held in a val
+unsafe-interpolation 368-374 warning: Write $title with JsonWriter.writeString, outside the script's own quotes, as in 'Hi ' + it. The browser runs the script, so text in $title could be code.
+unsafe-interpolation 410-447 warning: Write ${call.readSignals().string("ti…} with JsonWriter.writeString, outside the script's own quotes, as in 'Hi ' + it. The browser runs the script, so text in ${call.readSignals().string("ti…} could be code.
 == corpus/kotlin.json: an interpolated signal
 kotlin-interpolation 13-19 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
   fix "Use increment(\"count\")" 12-22 "increment(\"count\")"

@@ -51,6 +51,10 @@ make text safe there: a `'` in it ends the string, and the rest runs. A number o
 and so are your own words: a constant, a literal, the `name` of an enum value, or a `val` set to such
 words and numbers.
 
+In a script, what a call of your own gives, `escape(name)`, is let be: the call may make it safe. A
+signal's text is not, wherever the script is sent, in `call.respondDatastar { }` too: `signals.string("q")`
+and `call.readSignals().string("q")`, also held in a `val` or trimmed, hold what the browser sent.
+
 What to write instead:
 
 - In a Datastar expression: put the value in an attribute of its own and read it from there, as in
@@ -853,14 +857,20 @@ More: [The analysis](/editors/#signals-no-page-declares).
 ### `signal-never-declared`
 
 No page declares a signal the server reads through a class
-(`call.readSignals<Ride>()`) or a lookup (`signals.string("query")`), so it holds its
-default or null. A patch of a class, `patchSignals(Form(...))`, declares as a page does.
+(`call.readSignals<Ride>()` or `call.readSignalsOr(Ride())`) or a lookup (`signals.string("query")`),
+so it holds its default or null. The warning stands on the name: on the class's property, `seats` in
+`class Ride(val seats: Int = 0)`, in the file that declares the class, not on the read; and on the
+name a lookup is given. A patch of a class, `patchSignals(Form(...))`, declares as a page does.
+
+A class without `@Serializable` is checked too, since a Jackson mapper reads one.
+`KotlinxSignalsCodec` does not: reading such a class through it fails at run time.
 
 Severity: Warning. A hint, once a file, where a page declares signals by a codec whose names the check
 cannot read, or, for a class without `@Serializable` alone, by a patch of a class it cannot read, or at
 run time.
 
 ```kotlin sample=none
+@Serializable
 class Ride(val seats: Int = 0)
 fun Route.ride() = post("/ride") { val ride = call.readSignals<Ride>() }
 // wrong
