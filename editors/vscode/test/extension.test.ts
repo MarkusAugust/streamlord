@@ -49,11 +49,13 @@ describe("the extension, activated", () => {
   });
 
   // A template another extension claims opens in that extension's language, a Ruby extension's .erb as ruby: its name says what it is.
+  // Sinatra's views are .erb alone, HTML too; a name with another extension before .erb, card.js.erb, is a script.
   it("reads a template by its file name whatever language it opens in, and leaves Ruby and PHP code alone", () => {
     const erb = `<span data-text="'<%= name %>'"></span>`;
     const templates = [
       new MockDocument(erb, "ruby", "/w/app/views/card.html.erb"),
       new MockDocument(erb, "erb", "/w/app/views/row.html.erb"),
+      new MockDocument(erb, "ruby", "/w/views/card.erb"),
       new MockDocument(`<span data-text="'{{ name }}'"></span>`, "twig", "/w/templates/card.html.twig"),
       new MockDocument(`<span data-text="'{{ $name }}'"></span>`, "php", "/w/views/card.blade.php"),
       new MockDocument(`<span data-text="'@Model.Name'"></span>`, "aspnetcorerazor", "/w/Pages/Card.cshtml"),
@@ -65,6 +67,7 @@ describe("the extension, activated", () => {
       new MockDocument(`html = '<span data-text="\\'<%= name %>\\'"></span>'`, "ruby", "/w/app/helpers/card.rb"),
       new MockDocument(`<?php echo '<span data-text="\\'' . $name . '\\'"></span>'; ?>`, "php", "/w/public/index.php"),
       new MockDocument(`$("#card").attr("data-text", "'<%= name %>'");`, "javascript", "/w/app/views/card.js.erb"),
+      new MockDocument(`$("#row").attr("data-text", "'<%= name %>'");`, "ruby", "/w/app/views/row.js.erb"),
     ];
     const extension = activated([...templates, ...code]);
     try {
