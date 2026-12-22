@@ -65,7 +65,8 @@ runs a command after an edit can run the same check, and read the JSON below.
 
 `./gradlew -q streamlordExplain --code kotlin-interpolation` prints what a code means, with a wrong and
 a right form, as its entry in [Editor messages](/messages/) has it. With Maven:
-`mvn -q streamlord:explain -Dstreamlord.code=kotlin-interpolation`.
+`mvn -q streamlord:explain -Dstreamlord.code=kotlin-interpolation`. A name that is no code fails, and
+lists the codes.
 
 `./gradlew streamlordCheck --fix`, or `-Dstreamlord.fix` with Maven, makes each fix that is the one
 right answer, such as taking out the space in `@get ('/rides')`, and prints the rest under their

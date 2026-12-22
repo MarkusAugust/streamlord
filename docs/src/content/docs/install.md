@@ -99,7 +99,7 @@ The examples on these pages leave their imports out. These are the packages they
 | `no.sobernetics.streamlord.spring.*` | Spring's calls: `datastarStream`, `readSignals`, `StreamlordExceptionHandler` |
 | `no.sobernetics.streamlord.html.*` | the kotlinx.html DSL: `dataOnClick`, `signal`, `post`, `patchElements { }`, and the options of an action, `FetchOptions` |
 | `no.sobernetics.streamlord.core.application.*` | `Streamlord`, the instance and its settings, such as `StreamAuthorization` |
-| `no.sobernetics.streamlord.core.domain.*` | the values the calls take, such as `ElementPatchMode` |
+| `no.sobernetics.streamlord.core.domain.*` | the values the calls take, such as `ElementPatchMode`, and the events themselves, `DatastarEvent`, `PatchElements` and `PatchSignals` |
 | `no.sobernetics.streamlord.core.port.driving.*` | `DatastarStream`, the stream a handler writes to, and `patchSignals` of a class |
 | `no.sobernetics.streamlord.core.json.*` | JSON values and how they are written: `JsonValue`, `JsonObject`, `JsonWriter` |
 | `no.sobernetics.streamlord.core.*` | `StreamlordException` and the exceptions a handler answers, such as `SignalsTooLargeException` |

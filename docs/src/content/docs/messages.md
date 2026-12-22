@@ -467,8 +467,10 @@ data-persist](https://data-star.dev/reference/attributes#data-persist).
 
 ### `prefix-mismatch`
 
-The Streamlord setting `streamlord.attributePrefix` says `data-star-`, so Datastar ignores an
-attribute written with plain `data-`, and the other way round.
+The prefix Streamlord is set to is `data-star-`, so Datastar ignores an attribute written with
+plain `data-`, and the other way round. The prefix is `streamlord.attributePrefix` in VS Code, Attribute
+prefix in IntelliJ's Streamlord settings, and `prefix` in the build: `streamlord { prefix = ... }` with
+Gradle, `<prefix>` or `-Dstreamlord.prefix` with Maven.
 
 Severity: Warning.
 
