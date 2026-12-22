@@ -235,7 +235,7 @@ own, after the code is compiled. `<maxHeapSize>` in the plugin's `<configuration
 `target/streamlord/main.txt`, and as JSON in `target/streamlord/main.jsonl`. `-Dstreamlord.fix` fixes as
 `--fix` does, and `mvn -q streamlord:explain -Dstreamlord.code=<code>` explains a code. The pages and templates of a resource folder
 are checked whole, whatever its `<excludes>` leave out. A Kotlin file among the resources is not compiled,
-so it is not read.
+so it is not read, with Maven or with Gradle.
 
 ### As a test
 
