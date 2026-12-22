@@ -854,7 +854,8 @@ Quick fix: change to the nearest declared signal.
 <div data-signals="{userName: ''}"><p data-text="$userName"></p></div>
 ```
 
-More: [The analysis](/editors/#signals-no-page-declares).
+More: [What declares a signal](/signals/#what-declares-a-signal) and [The
+analysis](/editors/#signals-no-page-declares).
 
 ### `signal-never-declared`
 
