@@ -302,6 +302,15 @@ All notable changes to Streamlord are recorded here. The format follows
   of text. A number or a boolean, `val count = 3` or a `const val` of digits, names no signal, so it
   is the trap too, with the same fix. The name built from a value, `dataBind("row$i")`, stays as it
   was.
+- A `$name` in the `${ }` of a JavaScript template literal is the `kotlin-interpolation` error, in VS Code,
+  IntelliJ and the check alike: ``dataReplaceUrl("`/q/\${$id}`")`` reads a signal there, as Datastar
+  rewrites the signals in that code, and Kotlin writes `${3}`, or `${Gorvek}` of a String. All between
+  the backticks was read as inside the quotes, where Datastar reads no signal. The text of a template
+  literal outside its `${ }` is inside them as before, and so is a string in the code, `'x'` in
+  `` `${$a ? 'x' : "y"}` ``; the code ends at its own `}`, past the braces of such strings. A signal
+  written `\${\$id}`, `\${${'$'}id}` or in a `$$` literal stays silent. In markup, a `${` of a template
+  literal nested in that code is JavaScript's own and no template engine's, and one in a string there is
+  an engine's, as it is in a string anywhere else in the value.
 - A helper's call in a Datastar expression, `"${statements(a, b)}"`, is read the same written over
   several lines with a comma after its last argument, and where Ktor's routing `get` or `post` is
   imported by name: neither made it a String any longer. With types, IntelliJ and the check take the

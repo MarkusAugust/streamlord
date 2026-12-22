@@ -13397,6 +13397,26 @@ mode-needs-selector 105-118 error: patchElements throws: Patch mode 'append' req
   fix "Add selector = \"\"" 119-119 "selector = \"\", "
 == corpus/kotlin.json: a template inside a JavaScript string of the expression
 unsafe-interpolation 23-26 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in $id could run: only a number or a boolean is safe there.
+== corpus/kotlin.json: $name of a number in the ${} of a template literal is the trap: the code there reads a signal, and Kotlin writes 3 into it
+kotlin-interpolation 90-93 error: Kotlin interpolates $id here; the browser will never see a signal. Write signal("id"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}id.
+  fix "Make it a $$ literal, where $id is a signal" 83-96 "$$\"`n \\${$id}`\""
+  fix "Escape as ${'$'}id" 90-91 "${'$'}"
+  fix "Escape as \\$id" 90-90 "\\"
+== corpus/kotlin.json: $name of a String in the ${} of a template literal is the trap, not a value written into a string
+kotlin-interpolation 102-107 error: Kotlin interpolates $name here; the browser will never see a signal. Write signal("name"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}name.
+  fix "Make it a $$ literal, where $name is a signal" 94-110 "$$\"`/q/\\${$name}`\""
+  fix "Escape as ${'$'}name" 102-103 "${'$'}"
+  fix "Escape as \\$name" 102-102 "\\"
+== corpus/kotlin.json: $name after a string in the ${} of a template literal is the trap: the string ends and the code goes on
+kotlin-interpolation 100-103 error: Kotlin interpolates $id here; the browser will never see a signal. Write signal("id"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}id.
+  fix "Make it a $$ literal, where $id is a signal" 83-106 "$$\"`\\${\\$a ? 'x' : $id}`\""
+  fix "Escape as ${'$'}id" 100-101 "${'$'}"
+  fix "Escape as \\$id" 100-100 "\\"
+== corpus/kotlin.json: a template in the text of a template literal, outside its ${}, is inside the quotes: a number is safe there and a String is a value
+unsafe-interpolation 138-143 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-text as code or as a signal's path, so text in $name could run: only a number or a boolean is safe there.
+== corpus/kotlin.json: a signal written with a dollar Kotlin keeps in the ${} of a template literal is no trap: \\$, ${'$'} and a $$ literal
+== corpus/kotlin.json: the ${} of a template literal ends at its own brace, past the quotes and braces of the strings in it
+== corpus/kotlin.json: a ${ inside a string in single quotes is text, in the code of a template literal too
 == corpus/kotlin.json: the kotlinx attributes form with an interpolated signal
 kotlin-interpolation 31-37 error: Kotlin interpolates $count here; the browser will never see a signal. Make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
   fix "Make it a $$ literal, where $count is a signal" 30-40 "$$\"$count++\""

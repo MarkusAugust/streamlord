@@ -29,8 +29,10 @@ private val BRACED_INTERPOLATION = regex("""\$\{[^{}]*\{""")
 
 /**
  * Reads which single-, double- or backtick-quoted JavaScript string literal an offset is inside:
- * [at] gives its quote, or null. Offsets asked in order are each read on from where the one before
- * left off.
+ * [at] gives its quote, or null. The code of a template literal's `${ }` is outside the quotes, as
+ * Datastar reads it (engine.ts:545-556 in 1.0.5 rewrites the signals there), with strings, braces and
+ * template literals of its own; the literal's text resumes at the brace that closes it. Offsets
+ * asked in order are each read on from where the one before left off.
  */
 internal class QuoteScan(
     private val text: String,
@@ -39,10 +41,14 @@ internal class QuoteScan(
     private var asked = 0
     private var quote: Char? = null
 
+    // One entry per open `${` of a template literal, counting the braces opened in its code.
+    private val braces = ArrayList<Int>()
+
     fun at(offset: Int): Char? {
         if (offset < asked) {
             i = 0
             quote = null
+            braces.clear()
         }
         asked = offset
         while (i < offset) {
@@ -51,10 +57,25 @@ internal class QuoteScan(
                 i += 2
                 continue
             }
+            if (quote == '`' && c == '$' && text.getOrNull(i + 1) == '{') {
+                braces += 0
+                quote = null
+                i += 2
+                continue
+            }
             if (quote != null) {
                 if (c == quote) quote = null
             } else if (c == '\'' || c == '"' || c == '`') {
                 quote = c
+            } else if (braces.isNotEmpty() && c == '{') {
+                braces[braces.size - 1]++
+            } else if (braces.isNotEmpty() && c == '}') {
+                if (braces.last() == 0) {
+                    braces.removeAt(braces.size - 1)
+                    quote = '`'
+                } else {
+                    braces[braces.size - 1]--
+                }
             }
             i++
         }
