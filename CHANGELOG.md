@@ -443,6 +443,14 @@ All notable changes to Streamlord are recorded here. The format follows
   literal was plain Kotlin, though completion and the checks read it. A literal on the next line after
   a `+` is coloured too, for an option such as `payloadExpr` and an expression passed by name as well;
   what is joined between the literals is Kotlin's, as before.
+- A block of PHP that holds only comments, `data-text="$name <?php /* note */ ?>"`, is no
+  `value-as-expression` any longer, nor is one of conditions and assignments alone,
+  `<?php $open = true; ?>`, since neither writes anything. One with `echo`, `print` or a call in it
+  still is, and now also where `echo` follows a condition, `<?php if ($a): echo $x; endif; ?>`. In
+  Razor, text right after a comment, `@* note *@true`, is no tag that writes either.
+- A comment of Twig, Jinja, Pebble or Nunjucks, `{# note #}`, in an attribute Datastar runs, and
+  Velocity's `#* note *#` in a `.vm` file, is no `expression-syntax` error any longer: the expression
+  around it is judged without it, as the engine removes it.
 
 ## [0.26.0] - 2026-12-15
 
