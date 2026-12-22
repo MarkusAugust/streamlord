@@ -133,8 +133,8 @@ plugins {
 ```
 
 `./gradlew check` now checks the Kotlin code, pages and templates of the main source set, every folder in
-`src/main` among them. It fails on errors, such as the `$` trap, and on values written where escaping
-cannot make them safe, with one line for each:
+`src/main` among them. It fails on errors, such as the `$` trap, and on two warnings, `unsafe-interpolation` and
+`value-as-expression`, which are values written where escaping cannot make them safe, with one line for each:
 
 ```text
 2 findings
@@ -142,8 +142,9 @@ src/main/kotlin/Page.kt:9:33: error: Datastar expression: Unexpected end of inpu
 src/main/kotlin/Page.kt:12:40: warning: Put the value in a data-* attribute and read it from there. ...
 ```
 
-Each line starts with the file, the line and the column, and says `error` or `warning` as the editors do. A
-`warning` that is listed here fails the build too. A finding that does not fail the build is only in the report, whose path is below.
+Each line starts with the file, the line and the column, and says `error` or `warning` as the editors do. Only
+what fails the build is listed here. Every other finding, such as a warning with another code, is only in the
+report, whose path is below.
 
 Code generated into the build folder is known and not judged. Among pages and templates, folders named `build`, `dist`, `out` or
 `target` are left out.
@@ -176,7 +177,7 @@ the `div` alone.
 
 In HTML and templates, write IntelliJ's comment, with the inspection's name, or several with commas,
 or `ALL`. VS Code and the check read it as IntelliJ does: it silences the tag right after it, not
-the elements inside that tag, and before the first tag of the file it silences the whole file.
+the elements inside that tag, and before the first tag of the file, a doctype not counted, it silences the whole file.
 
 ```html
 <!--suppress KotlinInterpolationInspection -->
