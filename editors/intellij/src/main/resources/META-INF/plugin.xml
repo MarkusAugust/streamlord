@@ -30,6 +30,11 @@
             language="TEXT"
             order="first"
             implementationClass="no.sobernetics.streamlord.intellij.completion.StreamlordCompletionContributor" />
+        <!-- A template a bundled TextMate grammar colours, a .twig or a .php where no plugin of the engine's is installed. -->
+        <completion.contributor
+            language="textmate"
+            order="first"
+            implementationClass="no.sobernetics.streamlord.intellij.completion.StreamlordCompletionContributor" />
         <typedHandler order="first" implementation="no.sobernetics.streamlord.intellij.completion.DatastarTypedHandler" />
         <completion.confidence
             language="kotlin"
@@ -41,6 +46,10 @@
             implementationClass="no.sobernetics.streamlord.intellij.completion.DatastarCompletionConfidence" />
         <completion.confidence
             language="TEXT"
+            order="first"
+            implementationClass="no.sobernetics.streamlord.intellij.completion.DatastarCompletionConfidence" />
+        <completion.confidence
+            language="textmate"
             order="first"
             implementationClass="no.sobernetics.streamlord.intellij.completion.DatastarCompletionConfidence" />
 
@@ -55,6 +64,9 @@
             implementationClass="no.sobernetics.streamlord.intellij.completion.DatastarParameterInfoHandler" />
         <codeInsight.parameterInfo
             language="TEXT"
+            implementationClass="no.sobernetics.streamlord.intellij.completion.DatastarParameterInfoHandler" />
+        <codeInsight.parameterInfo
+            language="textmate"
             implementationClass="no.sobernetics.streamlord.intellij.completion.DatastarParameterInfoHandler" />
 
         <platform.backend.documentation.targetProvider

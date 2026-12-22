@@ -15,6 +15,7 @@ import com.intellij.platform.backend.documentation.LookupElementDocumentationTar
 import com.intellij.platform.backend.presentation.TargetPresentation
 import com.intellij.psi.PsiFile
 import no.sobernetics.streamlord.analysis.markdownToHtml
+import no.sobernetics.streamlord.intellij.analysis.StreamlordAnalysis
 import no.sobernetics.streamlord.intellij.completion.LookupDoc
 import org.jetbrains.kotlin.idea.references.mainReference
 import org.jetbrains.kotlin.psi.KtDeclaration
@@ -46,8 +47,10 @@ class StreamlordDocumentationTargetProvider : DocumentationTargetProvider {
         file: PsiFile,
         offset: Int,
     ): List<DocumentationTarget> {
+        // A template read as text is plain text, or a file a bundled TextMate grammar colours (`.twig` or `.php` where no plugin of
+        // the engine's is installed), which is no plain text.
         if (file !is KtFile && !file.language.isKindOf(HTMLLanguage.INSTANCE) &&
-            file.language != PlainTextLanguage.INSTANCE
+            file.language != PlainTextLanguage.INSTANCE && !StreamlordAnalysis.isTemplateText(file)
         ) {
             return emptyList()
         }

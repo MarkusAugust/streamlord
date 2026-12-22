@@ -29,6 +29,7 @@ import no.sobernetics.streamlord.analysis.TemplateEngine
 import no.sobernetics.streamlord.analysis.ValueAnswer
 import no.sobernetics.streamlord.analysis.ValueQuestion
 import no.sobernetics.streamlord.analysis.datastarStrings
+import no.sobernetics.streamlord.intellij.index.SignalIndex
 import no.sobernetics.streamlord.intellij.settings.StreamlordSettings
 import no.sobernetics.streamlord.semantics.Whose
 import org.jetbrains.kotlin.psi.KtFile
@@ -73,13 +74,16 @@ class StreamlordAnalysis(
         return Modules.known(core, html)
     }
 
-    /** A Kotlin file as the analysis reads it, with each call it asks about resolved by the Kotlin plugin. */
+    /**
+     * A Kotlin file as the analysis reads it, with each call it asks about resolved by the Kotlin plugin, and the constants the
+     * project's other files declare, which no answer of a value's tells from a `val` of the same text.
+     */
     private fun source(file: KtFile): Source {
         val text = source(file.text, SourceLanguage.KOTLIN, file)
         // Kotlin's analysis is not to run in a write action, as when a file is moved: there the names decide, as on the UI thread.
         if (ApplicationManager.getApplication().isWriteAccessAllowed) return text
         val calls = resolving(file)
-        return text.copy(foreign = calls.foreign, official = calls.official)
+        return text.copy(foreign = calls.foreign, official = calls.official, constants = SignalIndex.getInstance(project).constants())
     }
 
     /**
@@ -255,13 +259,19 @@ class StreamlordAnalysis(
 
         fun getInstance(project: Project): StreamlordAnalysis = project.service()
 
-        /** The HTML side applies to HTML and XHTML files, and to the HTML view of a template file, but not to HTML injected into Kotlin. */
+        /**
+         * The HTML side applies to HTML and XHTML files, and to the HTML view of a template file, but not to HTML injected into
+         * Kotlin, nor into markup the plugin reads itself.
+         */
         fun isHtmlSide(file: PsiFile): Boolean {
             if (!file.language.isKindOf(HTMLLanguage.INSTANCE)) return false
             val manager = InjectedLanguageManager.getInstance(file.project)
             if (!manager.isInjectedFragment(file)) return true
-            // HTML injected into a Kotlin string is no DSL's, and stays quiet.
-            return manager.getInjectionHost(file)?.containingFile !is KtFile
+            // HTML injected into a Kotlin string is no DSL's, and stays quiet. HTML injected into markup, as the JavaScript plugin
+            // injects it into a string of a <script> that holds a tag, is text of the file around it, which is read whole, as VS
+            // Code and the check read it: judged on its own, its "</template>" would be a patch's stray end.
+            val host = manager.getTopLevelFile(file) ?: return true
+            return host !is KtFile && !isMarkupSide(host)
         }
 
         /**

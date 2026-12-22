@@ -3,10 +3,11 @@ package no.sobernetics.streamlord.intellij.navigation
 import com.intellij.lang.injection.InjectedLanguageManager
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.roots.ProjectRootManager
+import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
-import com.intellij.psi.PsiPlainText
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiModificationTracker
@@ -114,8 +115,9 @@ object SignalSites {
 
     /**
      * The reference of a template read as text at [at]: starting there with [start], or else
-     * holding it, as a caret does. Plain text holds no contributed references, so it is made from
-     * the file's sites on its one text element.
+     * holding it, as a caret does. Such a file holds no contributed references, so it is made from
+     * the file's sites on the element that holds the site: the one PsiPlainText of plain text, or what holds it in a file a
+     * bundled TextMate grammar colours (`.twig` or `.php` without the engine's plugin), which holds no plain text.
      */
     fun textReferenceAt(
         file: PsiFile,
@@ -123,9 +125,11 @@ object SignalSites {
         start: Boolean,
     ): SignalPsiReference? {
         if (!StreamlordAnalysis.isTemplateText(file)) return null
-        // A caret just after a name that ends the file stands past the last element.
-        val text = (file.findElementAt(at) ?: file.findElementAt(at - 1)) as? PsiPlainText ?: return null
         val site = of(file).firstOrNull { if (start) it.start == at else at in it.start..it.end } ?: return null
+        // A caret just after a name that ends the file stands past the last element.
+        val leaf = file.findElementAt(at) ?: file.findElementAt(at - 1) ?: return null
+        val range = TextRange(site.start, site.end)
+        val text = leaf.parentsOfType<PsiElement>(withSelf = true).firstOrNull { it.textRange.contains(range) } ?: return null
         return SignalPsiReference(text, site.start, site.end, site.signal, site.declaration)
     }
 
