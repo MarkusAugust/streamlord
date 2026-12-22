@@ -65,6 +65,15 @@ class DocumentedPromisesTest {
         }
     }
 
+    // values.md: "With braces, "${count}" is plainly Kotlin's and no signal, so it is judged as any value Kotlin writes in".
+    @Test
+    fun `a value in braces is judged as a value, not as the dollar trap`() {
+        fun codes(declared: String) =
+            kotlin(dsl + "fun FlowContent.f($declared) {\n    span { dataText(\"${'$'}{count}\") }\n}\n").map { it.code to it.severity }
+        assertEquals(emptyList(), codes("count: Int"))
+        assertEquals(listOf(IssueCode.UNSAFE_INTERPOLATION to Severity.WARNING), codes("count: String"))
+    }
+
     // markup.md: "A long expression can be split over several lines with `+`, in a helper ... a mistake in any line is
     // marked where it stands". A blind test ended the helper's argument with a comment, its marker, which hid the chain.
     @Test

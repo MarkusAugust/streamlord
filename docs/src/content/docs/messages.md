@@ -28,7 +28,9 @@ Severity: Error. Also in an attribute or a DSL call that takes a signal's name, 
 or `dataBind("$query")`, where the name is written without the dollar. There `"$query"` alone is the
 trap whatever `query` holds, and so is a number or a boolean, which names no signal. Two forms stay
 silent, since they name a signal on purpose: a `const val` of text, `dataBind("$FIELD")` with
-`const val FIELD = "query"`, and a value that is only part of the name, `dataBind("row$i")`.
+`const val FIELD = "query"`, and a value that is only part of the name, `dataBind("row$i")`. The
+`const val` is let through only where a name is taken: in an expression, `dataShow("$LIMIT > 0")`
+is the trap whatever `LIMIT` holds.
 
 Quick fix: write the helper that says it, `signal("count")`, or `increment("count")` for
 `$count++`; make the literal `$$"..."`; or escape the dollar. Where a name is taken, write it without
@@ -571,7 +573,8 @@ Severity: Warning.
 <html data-nonce="YWJjMTIz"></html>
 ```
 
-In the kotlinx.html DSL too, by the element a call stands in: `body { dataNonce(nonce) }`.
+In the kotlinx.html DSL too, by the element a call stands in: `body { dataNonce(nonce) }`. An
+extension function's receiver, `fun BODY.nonce() { dataNonce(it) }`, is not read as the element.
 
 More: [Security](/security/#csp) and [Datastar:
 CSP](https://data-star.dev/reference/security#content-security-policy).
@@ -676,7 +679,9 @@ More: [Datastar: data-show](https://data-star.dev/reference/attributes#data-show
 Datastar does not accept this `data-computed` value. Without a key it must be an object of
 functions, and it must not call actions.
 
-Severity: Error or warning, as the message says.
+Severity: Error where a value in the object is no function, since Datastar then raises
+`ComputedExpectedFunction`. Warning where the whole value is no object, so that Datastar declares
+nothing from it, and where it calls an action, which runs again each time a signal it reads changes.
 
 ```html
 <!-- wrong -->
@@ -767,6 +772,7 @@ Send it from `data-on:submit` on the form.
 
 In the kotlinx.html DSL too, for a `button` inside `form { }` with
 `dataIndicator("riding")` and `dataOnClick(post("/ride") { contentType = FetchOptions.ContentType.FORM })`.
+The warning stands on the `dataOnClick` call, which sends the form.
 
 More: [Datastar: actions](https://data-star.dev/reference/actions).
 
@@ -796,7 +802,9 @@ More: [Live views and loading indicators](/live-views/#show-that-a-request-is-ru
 
 The signal name is one Datastar cannot hold, or that a `$` cannot reach.
 
-Severity: Error or warning, as the message says.
+Severity: Error where the client holds the signal under another name than the one written, or the
+name is blank. Warning where the client holds it as written, but no `$` can reach it, as with
+`data-bind="$user"`.
 
 Quick fix: change to a name Datastar can reach.
 
