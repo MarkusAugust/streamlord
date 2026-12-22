@@ -75,10 +75,11 @@ describe("the extension, activated", () => {
       for (const doc of templates) assert.deepEqual(shown.get(doc.uri.toString())?.map((d) => (d.code as { value: string }).value), ["value-as-expression"], doc.uri.path);
       for (const doc of code) assert.equal(shown.get(doc.uri.toString()), undefined, doc.uri.path);
       // Completion and hover are offered where the diagnostics are, as VS Code matches a document to the selector they are registered for.
-      for (const kind of ["registerCompletionItemProvider", "registerHoverProvider"]) {
-        const [selector] = registered.get(kind) as [DocumentFilter[]];
+      // A glob cannot tell row.js.erb from card.erb: where the selector takes a script, the provider gives it nothing.
+      for (const [kind, method] of [["registerCompletionItemProvider", "provideCompletionItems"], ["registerHoverProvider", "provideHover"]] as const) {
+        const [selector, provider] = registered.get(kind) as [DocumentFilter[], Record<string, (...args: unknown[]) => unknown>];
         for (const doc of templates) assert.ok(selects(selector, doc), `${kind}: ${doc.uri.path}`);
-        for (const doc of code) assert.ok(!selects(selector, doc), `${kind}: ${doc.uri.path}`);
+        for (const doc of code) assert.ok(!selects(selector, doc) || provider[method]!(doc, doc.positionAt(doc.text.indexOf("text"))) == null, `${kind}: ${doc.uri.path}`);
       }
       const ruby = templates[0]!;
       const [, hover] = registered.get("registerHoverProvider") as [unknown, { provideHover(...args: unknown[]): { contents: unknown[] } | null }];
