@@ -81,6 +81,31 @@ class ForeignCallTest : StreamlordTestCase() {
         assertEquals(List(3) { "unsafe-interpolation \$q" }, codes(kotlin))
     }
 
+    fun `test a signal's text in a script sent inside respondDatastar is judged as one sent on a stream`() {
+        // Ktor's call and Streamlord's two calls on it, as a route has them; the module has no Ktor of its own.
+        myFixture.addFileToProject(
+            "ktor/Calls.kt",
+            "package no.sobernetics.streamlord.ktor\nimport no.sobernetics.streamlord.core.application.Signals\n" +
+                "import no.sobernetics.streamlord.core.port.driving.DatastarStream\nclass ApplicationCall\n" +
+                "suspend fun ApplicationCall.readSignals(): Signals = TODO()\n" +
+                "suspend fun ApplicationCall.respondDatastar(block: suspend DatastarStream.() -> Unit) {}\n",
+        )
+        val kotlin =
+            "import no.sobernetics.streamlord.ktor.*\nimport no.sobernetics.streamlord.core.port.driving.DatastarStream\n" +
+                "suspend fun quests(call: ApplicationCall) {\n    val title = call.readSignals().string(\"title\").orEmpty().trim()\n" +
+                "    call.respondDatastar {\n        executeScript(\"say('Hi \$title')\")\n" +
+                "        executeScript(\"say('Hi \${call.readSignals().string(\"title\")}')\")\n    }\n}\n" +
+                "suspend fun DatastarStream.greet(name: String) = executeScript(\"say('Hi \$name')\")\n"
+        assertEquals(
+            listOf(
+                "unsafe-interpolation \$title",
+                "unsafe-interpolation \${call.readSignals().string(\"title\")}",
+                "unsafe-interpolation \$name",
+            ),
+            codes(kotlin),
+        )
+    }
+
     fun `test a script on a class that overrides Streamlord's executeScript is judged as Streamlord's`() {
         val kotlin =
             "import no.sobernetics.streamlord.core.port.driving.DatastarStream\n" +
