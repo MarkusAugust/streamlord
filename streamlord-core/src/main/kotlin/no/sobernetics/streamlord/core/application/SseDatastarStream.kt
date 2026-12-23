@@ -3,6 +3,7 @@ package no.sobernetics.streamlord.core.application
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -10,6 +11,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import no.sobernetics.streamlord.core.InternalStreamlordApi
 import no.sobernetics.streamlord.core.StreamRefusedException
 import no.sobernetics.streamlord.core.domain.DatastarEvent
 import no.sobernetics.streamlord.core.port.driven.SignalsCodec
@@ -140,23 +142,7 @@ internal class SseDatastarStream(
      * Each comment is an ordinary write, as the heartbeat's is: it waits for the lock, passes
      * [authorize] and resets the heartbeat's wait.
      */
-    internal suspend fun trail(after: Duration): Nothing {
-        var burst = false
-        while (true) {
-            if (!burst) eventWritten.receive()
-            burst = false
-            // Silence for `after` since the last event: a burst gets its comments after its end.
-            while (withTimeoutOrNull(after) { eventWritten.receive() } != null) continue
-            comment(TRAILING_COMMENT)
-            for (factor in TRAILING_STEPS) {
-                if (withTimeoutOrNull(after * factor) { eventWritten.receive() } != null) {
-                    burst = true
-                    break
-                }
-                comment(TRAILING_COMMENT)
-            }
-        }
-    }
+    internal suspend fun trail(after: Duration): Nothing = trailingComments(after, eventWritten) { comment(TRAILING_COMMENT) }
 
     /**
      * Ask again if the last answer has expired, and end the stream if the answer is no.
@@ -238,10 +224,39 @@ internal class SseDatastarStream(
 }
 
 /** The text of a trailing comment, `: flush`, as others who found the Safari bug write it. */
-private const val TRAILING_COMMENT = "flush"
+@InternalStreamlordApi
+public const val TRAILING_COMMENT: String = "flush"
 
 /** The waits after the first trailing comment, in multiples of the first: at 4 and 16 times it. */
 private val TRAILING_STEPS = intArrayOf(3, 12)
+
+/**
+ * Call [comment] [after] the last of the elements [events] receives in a burst, and again at four
+ * and sixteen times that, until cancelled; an element in between starts the burst over. The one
+ * schedule of [Streamlord.trailingComment], for the streams Streamlord opens and for a WebFlux flow.
+ */
+@InternalStreamlordApi
+public suspend fun trailingComments(
+    after: Duration,
+    events: ReceiveChannel<Unit>,
+    comment: suspend () -> Unit,
+): Nothing {
+    var burst = false
+    while (true) {
+        if (!burst) events.receive()
+        burst = false
+        // Silence for `after` since the last event: a burst gets its comments after its end.
+        while (withTimeoutOrNull(after) { events.receive() } != null) continue
+        comment()
+        for (factor in TRAILING_STEPS) {
+            if (withTimeoutOrNull(after * factor) { events.receive() } != null) {
+                burst = true
+                break
+            }
+            comment()
+        }
+    }
+}
 
 /** Well under the ten seconds Netty allows a response that has written nothing. */
 internal val FIRST_PULSE: Duration = 5.seconds
