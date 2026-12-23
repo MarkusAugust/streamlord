@@ -29,19 +29,21 @@ import kotlin.time.TimeSource
 /**
  * The trailing comment in real Safari, driven by safaridriver: the only proof that it releases what
  * Safari 26.4 to 27.2 holds back (WebKit bug 322545). Run by hand, on a Mac whose Safari has the bug,
- * with Safari's Allow Remote Automation on:
+ * with Safari's Allow Remote Automation on, and without touching Safari while it runs:
  *
  * ```sh
- * STREAMLORD_SAFARI=1 ./gradlew :streamlord-ktor:test --tests '*SafariHoldTest*' -i
+ * STREAMLORD_SAFARI=1 ./gradlew :streamlord-ktor:test --tests '*SafariHoldTest*' --rerun -i
  * ```
  *
  * Each run opens a fresh stream on a page that Datastar reads it into. The page asks for a run; the
- * server sends a script that keeps the page busy for a while, then, 20 ms later, the patch that is
- * measured, so the patch arrives while the page is not reading, as it does behind a proxy that splits
- * an event or on a busy page. Then the server is silent. The time is the page's own, from asking to
- * seeing the patch in the DOM. Without the trailing comment the patch waits for a next piece that
- * never comes; with it, it lands a moment later. A Safari without the bug holds nothing back either
- * way, and the test then says it cannot judge rather than pass.
+ * server sends a script that keeps the page busy for a while, then two patches 20 ms apart, so both
+ * arrive while the page is busy. When it is free again, the first answers the read Datastar has
+ * waiting, and the second, the one that is measured, arrives before Datastar has asked for the next:
+ * Safari keeps it until a further piece arrives. Then the server is silent. The time is the page's
+ * own, from asking to seeing the patch in the DOM. Without the trailing comment the patch waits for a
+ * piece that never comes; with it, it lands a moment after the page is free. One patch alone, or two
+ * on a page that is not busy, Safari lets through; and a Safari without the bug holds nothing back,
+ * so the test then says it cannot judge rather than pass.
  */
 class SafariHoldTest {
     private val runs = 12
@@ -79,6 +81,8 @@ class SafariHoldTest {
                         val seq = goes.receive()
                         executeScript("const end = performance.now() + $busy; while (performance.now() < end) {}")
                         delay(20)
+                        patchElements("""<div id="first" data-seq="$seq">${"y".repeat(3_000)}</div>""")
+                        delay(20)
                         patchElements("""<div id="probe" data-seq="$seq">${"x".repeat(3_000)}</div>""")
                         awaitCancellation()
                     }
@@ -95,6 +99,7 @@ class SafariHoldTest {
         </head><body>
         <div data-init="@get('/feed?busy=$busy')"></div>
         <div id="ready" data-ready="0"></div>
+        <div id="first" data-seq="0"></div>
         <div id="probe" data-seq="0"></div>
         <script>
           const seq = 1;
