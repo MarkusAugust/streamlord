@@ -34,6 +34,7 @@ public final class no/sobernetics/streamlord/ktor/StreamlordPluginConfig {
 	public final fun getMaxSignalsSize ()I
 	public final fun getRequireJsonContentType ()Z
 	public final fun getStreamlord ()Lno/sobernetics/streamlord/core/application/Streamlord;
+	public final fun getTrailingComment-FghU774 ()Lkotlin/time/Duration;
 	public final fun setAttributePrefixes (Ljava/util/List;)V
 	public final fun setCodec (Lno/sobernetics/streamlord/core/port/driven/SignalsCodec;)V
 	public final fun setCompress (Z)V
@@ -42,6 +43,7 @@ public final class no/sobernetics/streamlord/ktor/StreamlordPluginConfig {
 	public final fun setMaxSignalsSize (I)V
 	public final fun setRequireJsonContentType (Z)V
 	public final fun setStreamlord (Lno/sobernetics/streamlord/core/application/Streamlord;)V
+	public final fun setTrailingComment-BwNAW2A (Lkotlin/time/Duration;)V
 }
 
 public final class no/sobernetics/streamlord/ktor/StreamlordPluginKt {

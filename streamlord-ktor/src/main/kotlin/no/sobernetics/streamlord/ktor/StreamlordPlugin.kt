@@ -46,6 +46,14 @@ public class StreamlordPluginConfig {
     public var heartbeat: Duration? = Streamlord.DEFAULT_HEARTBEAT
 
     /**
+     * Write a short comment this long after the last event of a burst on an open stream, and again
+     * at four and sixteen times it, so Safari 26.4 to 27.2 lets go of a piece of the stream it holds
+     * back; see [Streamlord.trailingComment]. [Streamlord.DEFAULT_TRAILING_COMMENT] unless set; null
+     * turns it off. It applies to every stream alike.
+     */
+    public var trailingComment: Duration? = Streamlord.DEFAULT_TRAILING_COMMENT
+
+    /**
      * Gzip, and only gzip, every stream whose request takes it, flushed event by event so nothing waits. Leave
      * Ktor's own Compression plugin to the other responses; a stream compressed here carries a
      * `Content-Encoding` that keeps the plugin off it. Off by default, and ignored when
@@ -67,6 +75,7 @@ public class StreamlordPluginConfig {
             guardElements = guardElements,
             attributePrefixes = attributePrefixes,
             heartbeat = heartbeat,
+            trailingComment = trailingComment,
             compress = compress,
             requireJsonContentType = requireJsonContentType,
         )
