@@ -151,6 +151,10 @@ public class Streamlord(
      * earlier refusal and carried on without writing is ended at the next heartbeat. A [block]
      * that catches every exception swallows that ending as well, and runs on until it returns.
      *
+     * With a [trailingComment], its comments after each burst run alongside [block] the same way,
+     * as writes like any other, and stop when it returns, so a response that ends at once does not
+     * wait for one.
+     *
      * A check the heartbeat starts as [block] ends is cancelled with it, when
      * [StreamAuthorization.allows] suspends as it should. One that blocks its thread or runs
      * `NonCancellable` can refuse after [block] has returned, and the stream that ran to its end is
@@ -169,7 +173,7 @@ public class Streamlord(
      * [stream] with a [heartbeat] for this stream alone, in place of the instance's: an interval,
      * or `null` for none. Adapters pass what their caller asked for.
      *
-     * The heartbeat runs in [heartbeatContext] added to the caller's. An adapter whose [block] may
+     * The heartbeat, and the [trailingComment] with it, run in [heartbeatContext] added to the caller's. An adapter whose [block] may
      * block its thread, as a servlet's can, passes a dispatcher of its own, so the comment is not
      * held back while the thread is. [StreamAuthorization.allows] and
      * [StreamAuthorization.onRefused] can then run there, without the caller's thread-locals. The

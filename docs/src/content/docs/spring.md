@@ -25,6 +25,9 @@ The same constructor takes the settings:
 
 - `heartbeat`, how long a stream may stay quiet before it gets a keep-alive, 30 seconds unless
   you set it (the first comes after 5 seconds): [Production](/operations/#heartbeats).
+- `trailingComment`, how long after the last event of a burst a stream gets a short comment that
+  Safari 26.4 to 27.2 needs, 150 ms unless you set it, `null` for none:
+  [Production](/operations/#safari-and-held-back-pieces).
 - `compress`, to gzip streams for a browser that accepts it:
   [Production](/operations/#compression).
 - `maxSignalsSize`, the most signals a request may send, 1 MiB unless you set it.
@@ -153,7 +156,8 @@ class FluxSearchController(private val streamlord: Streamlord) {
 ```
 
 A quiet flow gets the bean's [heartbeat](/operations/#heartbeats), a comment a proxy sees as traffic,
-as a stream on WebMVC does; the comments stop when the flow ends.
+and its [trailing comment](/operations/#safari-and-held-back-pieces) after a burst, as a stream on
+WebMVC does; the comments stop when the flow ends.
 
 ## Errors
 
