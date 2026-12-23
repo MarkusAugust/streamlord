@@ -45,7 +45,8 @@ files are read as before. The extension's own id stays, so it updates in place.
   `signal(QuestSignals::address then Address::city)`, is read as one named by a string.
 - An expression joined from literals with `+` is read as the one string Kotlin makes of it, in
   `attributes["data-..."]` and an action's options too: each literal is checked where it stands,
-  and gets completion, colours and go to definition, a literal on the line after the `+` as well.
+  and gets completion, colours and go to definition. A literal on the line after the `+` is
+  coloured too.
 - A template is read by its file name whatever language another extension opens it in:
   `card.html.erb`, which VS Code opens as `ruby`, `card.erb`, `.blade.php`, `.html.twig`, `.cshtml`
   and every other name the check reads as a template. A template no extension gives a language,
@@ -75,7 +76,7 @@ files are read as before. The extension's own id stays, so it updates in place.
   longer leaves an `unknown-signal` behind.
 - Markup is read where the browser puts each element: a tag the browser drops declares no signal,
   a tag cut off at the end of a patch, `<select>` as customizable select reads it, the copies a
-  `<selectedcontent>` holds (#563), and the corners a comparison with parse5 found (#549 to #560).
+  `<selectedcontent>` holds (#563), and the corners a comparison with parse5 found (#549, #550, #554 to #560).
   Closing a formatting element past thousands of others is no longer slow (#520).
 - A call of one of the DSL's short helpers that Kotlin surely resolves to the file's own function
   of that name names no signal (#333); a member of an outer class is not in sight from a nested
@@ -94,7 +95,9 @@ files are read as before. The extension's own id stays, so it updates in place.
   where it gave Node's error codes; a refused connection is named as the URL writes it,
   `localhost:8080`. A quiet stream is no longer ended after five minutes: only the server or Stop
   ends a request once it is connected. A header the HTTP client writes itself is refused with a
-  message, where some were dropped without a word, and a gzip, deflate or br body is decoded. A
+  message, where some were dropped without a word, and a gzip, deflate or br body is decoded.
+  Redirects follow fetch's rules, https to http included, and a loop, a 21st redirect or a
+  Location that is no http or https URL fails with a message instead of showing the last 302. A
   saved request is named `GET /orders/{{id}}` for a variable in the path.
 
 ## 0.21.0

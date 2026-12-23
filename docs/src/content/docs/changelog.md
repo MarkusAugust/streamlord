@@ -29,16 +29,18 @@ call that takes an expression, `dataText(userName)`, or a template tag in an att
 runs, `data-text="'{{ name }}'"`, now fails it. Move the value into a `data-*` attribute read with
 `el.dataset`, as [Values from outside](/values/) shows, or silence a value you know is yours.
 
-**Events, responses and JSON values are plain classes.** `copy` and `val (a, b) = event` are gone:
+**Events, responses, JSON values, `SseMessage`, `SseFrame`, `SignalFilter`, `Issue` and
+`ProjectIssue` are plain classes.** `copy` and `val (a, b) = event` are gone:
 build a new one with the fields you want, or read the field, `number.text`.
 
-**Renamed.** `StreamAuthorisation` is `StreamAuthorization`, and its parameter `authorization`;
+**Renamed.** `StreamAuthorisation` is `StreamAuthorization`, and the parameter that takes it `authorization`;
 `peekExpr` is `peekFunction`; `InvalidSignalNameException` is `InvalidKeyException`;
 `JacksonSignalsCodec.default()` and `Jackson2SignalsCodec.default()` are `JacksonSignalsCodec()` and
 `Jackson2SignalsCodec()`; `ElementsGuard.defaultPrefixes` is `ElementsGuard.DEFAULT_PREFIXES`.
 
 **Options in a block.** Write `CspNonceFilter { reportOnly = true }` where you wrote
-`CspNonceFilter(reportOnly = true)`; `CspNonceConfig` moves to `no.sobernetics.streamlord.core.domain`.
+`CspNonceFilter(reportOnly = true)`, and WebFlux's `installCspNonce` takes its options the same way;
+`CspNonceConfig` moves to `no.sobernetics.streamlord.core.domain`.
 Pro's `intl` takes its locales after the value and its options by name,
 `intl(type, value, "nb", options = mapOf(...))`.
 
@@ -48,7 +50,11 @@ Pro's `intl` takes its locales after the value and its options by name,
 given no signals, as the browser does; pass `signals = null` to send none.
 
 **Signals that are no JSON throw `SignalsDecodeException`**, however they are read. Map it to `400`
-and drop the line for `JsonParseException`, which is now its `cause`.
+and drop the line for `JsonParseException`, which is now its `cause`. An override of
+`StreamlordExceptionHandler.signalsUnreadable` takes a `SignalsDecodeException`.
+
+**A flow on WebFlux gets the heartbeat**, as a stream on Ktor and WebMVC does. Drop a keep-alive
+flow you merged in yourself; under `runTest`, turn it off with `Streamlord(heartbeat = null)`.
 
 **Constants that may change are `val`s.** `DatastarProtocol.VERSION`, the signal limits and
 `JsonWriter.DEFAULT_MAX_DEPTH` no longer stand where only a constant may, in an annotation or a
@@ -58,8 +64,10 @@ and drop the line for `JsonParseException`, which is now its `cause`.
 `analyzeKotlin`, `analyzeHtml`, `analyzeProject` and `checkProject`, `failures()` and the findings;
 the rest needs `@OptIn(InternalStreamlordApi::class)`. So do the ports `SseSink` and
 `IncomingRequest` and the adapters' `asIncomingRequest()`: on Ktor and Spring, read and stream
-through `readSignals()` and `respondDatastar` as before. Java calls
-`ProjectFolders.checkProject(...)`. [CHANGELOG.md](https://github.com/MarkusAugust/streamlord/blob/master/CHANGELOG.md)
+through `readSignals()` and `respondDatastar` as before. Write `analyzeKotlin(text, prefix)` in
+place of `analyzeKotlin(Source(text, SourceLanguage.KOTLIN, prefix))`, read the
+`signal-never-declared` warnings of `analyzeProject` in place of `signalDrift`, and build `Analyzer()`
+without a `Catalog`. Java calls `ProjectFolders.checkProject(...)`, where it called `PlatformJvmKt`. [CHANGELOG.md](https://github.com/MarkusAugust/streamlord/blob/master/CHANGELOG.md)
 lists every declaration.
 
 ## 0.26.0

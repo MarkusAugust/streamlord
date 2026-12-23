@@ -47,8 +47,8 @@ files are read as before. The plugin's own id stays, so it updates in place.
   and gets completion, colours and go to declaration.
 - Quick documentation on a call of the DSL, `dataText`, explains the attribute it writes.
 - Hover, completion, parameter info and go to declaration in a template IntelliJ reads with one of
-  its bundled TextMate grammars, as it reads `.twig`, `.blade.php`, `.cshtml`, `.html.erb`, `.hbs`
-  and `.ejs` where no plugin of the engine is installed.
+  its bundled TextMate grammars, as it reads `.twig`, `.html.twig`, `.php`, `.blade.php`, `.cshtml`,
+  `.html.erb`, `.hbs` and `.ejs` where no plugin of the engine is installed.
 - A file is read with its template engine by its file type wherever another plugin's type names
   one, whatever its name: Blade, Go Template, ERB and EJS, with Razor, jte, FreeMarker and Velocity
   as before. Files ending in `.ftlx` and `.vtl` are templates too.
@@ -56,7 +56,7 @@ files are read as before. The plugin's own id stays, so it updates in place.
 - `fetch-event-type` offers each type Datastar dispatches as a fix where none is near the one
   written.
 - The inspection `KotlinInterpolationInspection` is named "Value written into a Datastar
-  expression". Its id, which `@Suppress` takes, is the same.
+  expression". Its id, which `@Suppress` and `<!--suppress -->` take, is the same.
 
 **Fixes**
 
@@ -73,11 +73,14 @@ files are read as before. The plugin's own id stays, so it updates in place.
   longer leaves an `unknown-signal` behind.
 - Markup is read where the browser puts each element: a tag the browser drops declares no signal,
   a tag cut off at the end of a patch, `<select>` as customizable select reads it, the copies a
-  `<selectedcontent>` holds (#563), and the corners a comparison with parse5 found (#549 to #560).
+  `<selectedcontent>` holds (#563), and the corners a comparison with parse5 found (#549, #550, #554 to #560).
   Closing a formatting element past thousands of others is no longer slow (#520).
-- A call of one of the DSL's short helpers that Kotlin resolves to the file's own function of that
-  name names no signal (#333); a member of an outer class is not in sight from a nested class that
-  is not `inner` (#394); and `executeScript` reads a literal trimmed before it is formatted (#453).
+- `executeScript` reads a literal trimmed before it is formatted (#453), and is read as in the check:
+  a script sent through a class that overrides Streamlord's is judged, a script the official SDK
+  sends gets the SDK's advice whatever the file imports, and a script held whole in a `val`,
+  `val s = "go('$q')"; executeScript(s)`, is read.
+- A helper's call in a Datastar expression, `"${statements(a, b)}"`, is read the same over several
+  lines with a comma after its last argument, and where Ktor's routing `get` or `post` is imported.
 - A keyed DSL call's key is read as its key, `dataAttr("xlink:href", HREF)`, and the expression after
   it is checked.
 - Completion after a dollar offers only names a dollar reaches.
@@ -87,9 +90,16 @@ files are read as before. The plugin's own id stays, so it updates in place.
   `data-bind="address.city"`.
 - The Stream Inspector sends a request as a browser does: every address of the machine itself goes
   direct, past the IDE's proxy; a header value such as `Grüße` goes out in ISO-8859-1; a gzip or
-  deflate body is decoded; redirects follow fetch's rules, up to 20; and the server's reason phrase
-  is shown. A failed request says what happened, in the same words as VS Code, and a stream cut
-  short is no longer shown as a normal end. A saved request is named `GET /` for a URL with no path.
+  deflate body is decoded; redirects follow fetch's rules, up to 20, https to http included; the
+  server's reason phrase is shown; a GET goes out once, with no `Content-Length: 0`; and HTTP/2 is
+  no longer offered on an http:// request. A header the HTTP client writes itself, such as `Host`,
+  is refused with the same message as in VS Code.
+- A failed request says what happened, in the same words as VS Code: "Connection timed out at
+  localhost:8080." where nothing answers, where it said the connection was refused, and a host that
+  does not exist or a connection reset as it opened is no longer called refused. A stream cut short
+  is no longer shown as a normal end.
+- A saved request is named `GET /` for a URL with no path, and `GET /orders/{{id}}` for a variable
+  in the path, where it was `GET /orders/http://x`.
 
 ## 0.19.0
 

@@ -17,8 +17,9 @@ every 1.x release. A fix before 1.0 ships as 1.0.0-rc2.
   for coding agents; `value-as-expression`, for a value from outside in a DSL call or a template
   tag that Datastar runs; signals named by a Kotlin property, `dataBind(SearchSignals::query)`; and
   replay in the Stream Inspector.
-- The analysis reads `+` chains as one string, the DSL's element checks, and the markup where the
-  browser puts it in the corners a comparison with parse5, Chromium and WebKit found.
+- The analysis reads `+` chains as one string and the markup where the browser puts it, in the
+  corners a comparison with parse5, Chromium and WebKit found, and the element checks of markup
+  reach the DSL.
 - Editors: IntelliJ plugin 0.20.0 and VS Code extension 0.22.0, which read only the new packages.
 
 ### Breaking changes
