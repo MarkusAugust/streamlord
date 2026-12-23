@@ -149,7 +149,7 @@ Apply the plugin to a Kotlin/JVM project. It needs Gradle 8.8 or newer, run by J
 
 ```kotlin sample=none
 plugins {
-    id("no.sobernetics.streamlord") version "0.26.0"
+    id("no.sobernetics.streamlord") version "1.0.0-rc1"
 }
 ```
 
@@ -223,7 +223,7 @@ Add the check to the build of a Kotlin project. It needs Maven 3.9 or newer, run
 <plugin>
   <groupId>no.sobernetics.streamlord</groupId>
   <artifactId>streamlord-check</artifactId>
-  <version>0.26.0</version>
+  <version>1.0.0-rc1</version>
   <executions>
     <execution>
       <goals><goal>check</goal></goals>

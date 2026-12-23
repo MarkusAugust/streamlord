@@ -6,6 +6,22 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0-rc1] - 2026-12-23
+
+The first release candidate for 1.0, with everything 1.0 was to hold. Read Breaking changes: the
+Maven group, the Gradle plugin id and the packages are `no.sobernetics.streamlord`, and the API is
+cut to what [What 1.0 promises](https://streamlord.sobernetics.no/stability/) can keep through
+every 1.x release. A fix before 1.0 ships as 1.0.0-rc2.
+
+- New: the check's findings as JSON, `--fix` and `streamlordExplain`, with `rules.txt` and a page
+  for coding agents; `value-as-expression`, for a value from outside in a DSL call or a template
+  tag that Datastar runs; signals named by a Kotlin property, `dataBind(SearchSignals::query)`; and
+  replay in the Stream Inspector.
+- The analysis reads `+` chains as one string and the markup where the browser puts it, in the
+  corners a comparison with parse5, Chromium and WebKit found, and the element checks of markup
+  reach the DSL.
+- Editors: IntelliJ plugin 0.20.0 and VS Code extension 0.22.0, which read only the new packages.
+
 ### Breaking changes
 
 - New coordinates: the Maven group and the Gradle plugin id are `no.sobernetics.streamlord`, and
