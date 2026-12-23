@@ -117,12 +117,12 @@ what Safari holds back, below.
 
 ## Safari and held-back pieces
 
-Safari 26.4 to 27.2 holds back a piece of a stream that arrives while the page is busy, until the
-next piece arrives ([WebKit bug 322545](https://bugs.webkit.org/show_bug.cgi?id=322545), fixed in
-Safari 27.3). Every browser on iOS is Safari underneath. Datastar reads a stream with `fetch`, so a
-patch can wait for the next event or heartbeat, up to 30 seconds. It shows most behind a proxy that
-splits one event in two, as Railway and Fly do, and never in Chromium, Firefox, curl or Playwright's
-WebKit.
+Safari 26.4 to 27.2 holds back a piece of a stream that arrives before the page has asked for it,
+until a further piece arrives ([WebKit bug 322545](https://bugs.webkit.org/show_bug.cgi?id=322545),
+fixed in Safari 27.3). Every browser on iOS is Safari underneath. Datastar reads a stream with
+`fetch`, so when two events land while the page is busy, as a phone can be while it applies a large
+patch, the second waits for the next event or heartbeat, up to 30 seconds. Chromium, Firefox and
+curl do not show it.
 
 So a stream that stays open gets a short comment, `: flush`, 150 ms after the last event of a burst,
 and again at 600 ms and 2.4 s, unless another event goes out first. Datastar ignores it, and Safari

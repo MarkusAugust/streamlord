@@ -85,14 +85,14 @@ public typealias Signals = JsonObject
  *   `asServerSentEvents` or `asDatastarResponse`, until the flow ends. One stream can take its
  *   own, or none, through the `heartbeat` parameter of `respondDatastar` and `datastarStream`.
  * @property trailingComment A short SSE comment, `: flush`, this long after the last event of a
- *   burst on a stream that stays open, and again at four and sixteen times it, unless another
- *   event goes out first. Safari 26.4 to 27.2 holds back a piece of a streamed `fetch` body that
- *   arrives while the page is busy until the next piece arrives, which is how Datastar's client
- *   reads a stream: behind a proxy that splits an event, the end of the event waits for the next
- *   event or heartbeat. The comment is that next piece. A stream that sends more often than this
+ *   burst on a stream that stays open, and again at four and sixteen times it, unless another event
+ *   goes out first. Safari 26.4 to 27.2 holds back a piece of a streamed `fetch` body that arrives
+ *   before the page has asked for it, until a further piece arrives, and Datastar's client reads a
+ *   stream with `fetch`: when two events land while the page is busy, the second waits for the next
+ *   event or heartbeat. The comment is that further piece. A stream that sends more often than this
  *   carries none, and one that ends needs none. [DEFAULT_TRAILING_COMMENT] unless given; `null`
- *   turns it off. Applies where [heartbeat] does, for every stream of the instance alike, and
- *   runs whether or not [heartbeat] is set. Each comment resets the heartbeat's wait.
+ *   turns it off. Applies where [heartbeat] does, for every stream of the instance alike, and runs
+ *   whether or not [heartbeat] is set. Each comment resets the heartbeat's wait.
  * @property compress Gzip the streams Streamlord opens itself, when the request's
  *   `Accept-Encoding` takes gzip: `respondDatastar` on Ktor and `datastarStream` on Spring WebMVC
  *   with the request passed. Each event is flushed through the compressor whole, so nothing waits

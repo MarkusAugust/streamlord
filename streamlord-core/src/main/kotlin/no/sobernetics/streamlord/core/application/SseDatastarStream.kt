@@ -131,13 +131,14 @@ internal class SseDatastarStream(
      * that, until cancelled; an event in between starts the burst over. Comments, a keep-alive or
      * one of the trailing comments themselves, neither start nor end a burst.
      *
-     * Safari 26.4 to 27.2 holds back a piece of a streamed fetch body that arrives while the page
-     * is busy, until the next piece arrives (WebKit bug 322545): behind a proxy that splits an
-     * event, the end of the event; on a page that is busy as the next event lands, all of it. The
-     * comment is that next piece. Written at once after the event, it could travel in the same
-     * piece and release nothing, so it waits for a moment of silence; and a page still busy when
-     * it lands holds it too, so two more follow, further apart. A stream that sends more often
-     * than [after] gets none, and a stream that ends needs none: closing the body releases it.
+     * Safari 26.4 to 27.2 holds back a piece of a streamed fetch body that arrives before the page
+     * has asked for it, until a further piece arrives (WebKit bug 322545). Two pieces that arrive
+     * while the page is busy are enough: the first answers the read the page has waiting, and the
+     * second waits. The comment is that further piece. Written at once after the event, it could
+     * travel in the same piece and release nothing, so it waits for a moment of silence; and a page
+     * still busy when it lands holds it too, so two more follow, further apart. A stream that sends
+     * more often than [after] gets none, and a stream that ends needs none: closing the body
+     * releases it.
      *
      * Each comment is an ordinary write, as the heartbeat's is: it waits for the lock, passes
      * [authorize] and resets the heartbeat's wait.

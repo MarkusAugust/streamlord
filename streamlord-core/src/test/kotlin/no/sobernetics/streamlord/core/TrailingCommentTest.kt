@@ -22,9 +22,9 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Safari 26.4 to 27.2 holds back a piece of a streamed fetch body that arrives while the page is
- * busy, until the next piece arrives (WebKit bug 322545). A short comment a moment after the last
- * event of a burst is that next piece.
+ * Safari 26.4 to 27.2 holds back a piece of a streamed fetch body that arrives before the page has
+ * asked for it, until a further piece arrives (WebKit bug 322545), as when two arrive while the page
+ * is busy. A short comment a moment after the last event of a burst is that further piece.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrailingCommentTest {
