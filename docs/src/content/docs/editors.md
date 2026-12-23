@@ -95,7 +95,8 @@ Both work in a project with Datastar's official SDK for Kotlin too, without the 
   An expression joined from literals with `+` over several lines is read as the one string it makes,
   and a signal named by a property, `dataBind(SearchSignals::query)`, as one named by a string.
 - **Completes** signals, actions, attributes, modifiers and ids. Signals come from the whole
-  project.
+  project. Ids and classes are offered in a selector: `selector = "#"` and `removeElements("#")`
+  in Kotlin, `{selector: '#'}` in an action's options.
 - **Goes to a signal** with Ctrl+click (⌘+click on macOS), finds its uses, and renames it
   everywhere.
 - **Explains** each attribute and action on hover.
@@ -105,7 +106,8 @@ Both work in a project with Datastar's official SDK for Kotlin too, without the 
   `.streamlord/env.json`, out of version control.
 
 It works in Kotlin, HTML and the template files below, with the engine's tags left unchecked; in
-Razor, write Datastar's actions as `@@post(...)`. HTML written by hand in a Kotlin string gets no
+Razor, write Datastar's actions as `@@post(...)`. In Velocity, a `$name` in a Datastar attribute is
+read as a signal, which is what the browser gets where Velocity has no value of that name. HTML written by hand in a Kotlin string gets no
 marks, completion or go to, and its signals are unknown to the rest of the project, as
 [Write markup](/markup/) says; only hovering an action, such as `@get`, shows its documentation there.
 Each message links to its entry in [Editor messages](/messages/).

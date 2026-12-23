@@ -316,9 +316,16 @@ private val MARKUP_NAMES: List<String> =
         "blade.php" +
         ProjectFiles.HTML_EXTENSIONS.map { "$it.erb" }
 
-/** Whether a file named [name] is markup by its name alone, whatever language its document has: it ends in one of [WorkspaceFiles.markupNames]. */
+/**
+ * Whether a file named [name] is markup by its name alone, whatever language its document has: it ends in one of
+ * [WorkspaceFiles.markupNames], or it is `.erb` with no other extension before it, as Sinatra names a view, `card.erb`.
+ * `card.js.erb` is a script.
+ */
 @JsExport
-fun markupByName(name: String): Boolean = name.lowercase().let { lower -> MARKUP_NAMES.any { lower.endsWith(".$it") } }
+fun markupByName(name: String): Boolean =
+    name.lowercase().let { lower ->
+        MARKUP_NAMES.any { lower.endsWith(".$it") } || (lower.endsWith(".erb") && '.' !in lower.removeSuffix(".erb").trimStart('.'))
+    }
 
 /** Whether the file at [path], counted from the workspace folder that holds it, lies in a folder left unread. */
 @JsExport

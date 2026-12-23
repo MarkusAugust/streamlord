@@ -106,7 +106,8 @@ The trap is a `$name` outside the quotes of a string in the expression, where Da
 signal. The `${ }` of a JavaScript template literal is code, and so outside the quotes:
 ``dataReplaceUrl("`/heroes/\${$id}`")`` is the trap, as Datastar would read the signal `id` there
 and Kotlin has written `${3}`. Outside the quotes it is an error whatever the variable holds, a
-number too. Inside quotes, as in `@get('/heroes/$id')` or the text of a template literal outside
+number too. With braces, `"${count}"` is plainly Kotlin's and no signal, so it is judged as any value
+Kotlin writes in: a number or a boolean is safe, and text is not. Inside quotes, as in `@get('/heroes/$id')` or the text of a template literal outside
 its `${ }`, Datastar reads no signal, so Kotlin's value is only text in the string: a number or a
 boolean is safe there, and other text is the danger [above](#where-escaping-is-not-enough).
 

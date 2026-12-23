@@ -46,6 +46,57 @@ class DocumentedPromisesTest {
         )
     }
 
+    // messages.md, kotlin-interpolation: "a value that is only part of the name, dataBind("row$i")" stays silent. A blind
+    // test wrote it in a loop, where the text gives `i` no type.
+    @Test
+    fun `a loop's value that is part of a signal's name is silent by the text alone`() {
+        for (loop in listOf("for (i in 0..2)", "for (i in 0 until n)", "for (i in rows.indices)", "for (i in rows)")) {
+            val src =
+                dsl +
+                    """
+                    fun FlowContent.f(n: Int, rows: List<String>) {
+                        $loop {
+                            input { dataBind("row${'$'}i") }
+                        }
+                    }
+                    """.trimIndent()
+            val marks = kotlin(src).filter { it.code == IssueCode.KOTLIN_INTERPOLATION }
+            assertEquals(emptyList(), marks.map { src.substring(it.start, it.end) }, loop)
+        }
+    }
+
+    // values.md: "With braces, "${count}" is plainly Kotlin's and no signal, so it is judged as any value Kotlin writes in".
+    @Test
+    fun `a value in braces is judged as a value, not as the dollar trap`() {
+        fun codes(declared: String) =
+            kotlin(dsl + "fun FlowContent.f($declared) {\n    span { dataText(\"${'$'}{count}\") }\n}\n").map { it.code to it.severity }
+        assertEquals(emptyList(), codes("count: Int"))
+        assertEquals(listOf(IssueCode.UNSAFE_INTERPOLATION to Severity.WARNING), codes("count: String"))
+    }
+
+    // markup.md: "A long expression can be split over several lines with `+`, in a helper ... a mistake in any line is
+    // marked where it stands". A blind test ended the helper's argument with a comment, its marker, which hid the chain.
+    @Test
+    fun `a joined expression with a comment after it is read`() {
+        fun joined(last: String) =
+            dsl +
+                """
+                fun FlowContent.f(userName: String) {
+                    button {
+                        dataOnClick(
+                            "evt.target.closest('form').reportValidity() && " +
+                                $last // a comment
+                        )
+                    }
+                }
+                """.trimIndent()
+        val broken = joined("\"@post('/order'\"")
+        assertEquals(listOf(IssueCode.EXPRESSION_SYNTAX), kotlin(broken).map { it.code }, broken)
+        val outside = joined("\"@get('/who/\" + userName + \"')\"")
+        val warned = kotlin(outside).filter { it.code == IssueCode.UNSAFE_INTERPOLATION }
+        assertEquals(listOf(Triple(IssueCode.UNSAFE_INTERPOLATION, Severity.WARNING, "userName")), marked(outside, warned))
+    }
+
     // messages.md, unexpected-value: "The attribute takes no value." The attribute that ignores an element is its own.
     @Test
     fun `a value given to data-ignore in the attributes form is told of, though the element is ignored`() {

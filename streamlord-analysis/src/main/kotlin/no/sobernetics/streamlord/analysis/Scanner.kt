@@ -214,7 +214,7 @@ internal const val MARGIN_ARGUMENT = """(?:marginPrefix\s*=\s*)?"([^"\\\n]*)"\s*
 internal val TRIM_CALL = regex("""\.\s*trim(?:Indent|Margin)\s*\(\s*(?:$MARGIN_ARGUMENT)?\)""")
 
 /** The offset of the first character from [from] that is neither whitespace nor part of a comment. */
-private fun skipTrivia(
+internal fun skipTrivia(
     src: String,
     from: Int,
     to: Int,

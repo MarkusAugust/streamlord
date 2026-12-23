@@ -622,6 +622,7 @@ private fun nameAfter(
     at: Int,
 ): String? = CLASS_NAME.matchAt(src, at)?.groupValues?.get(1)
 
+private val INT_RANGE = regex("""\s*(?:[^()'"]*?(?:\.\.<?|\buntil\b|\bdownTo\b)[^()'"]*|$NAME(?:\s*\.\s*$NAME)*\s*\.\s*indices\s*)\)""")
 private val FOR_VARIABLE = regex("""\s*(\([^()]*\)|$NAME)(?:\s*:\s*($TYPE))?\s+in\b""")
 private val NAMES = regex("""($NAME)(?:\s*:\s*($TYPE))?""")
 private val WHOLE_TYPE = regex(TYPE)
@@ -2112,7 +2113,8 @@ private fun declarations(
                         if (first.startsWith("(")) {
                             listed(first.substring(1, first.length - 1)).map { it.first to null }
                         } else {
-                            listOf(first to m.groups[2]?.value)
+                            // A loop through a range of numbers, `0..2`, `0 until n` or `rows.indices`, gives its variable an Int.
+                            listOf(first to (m.groups[2]?.value ?: "Int".takeIf { INT_RANGE.matchAt(src, m.range.last + 1) != null }))
                         }
                     // A loop through a name gives its one variable each element of it, or the second of two through its `withIndex()`.
                     val of = loopThrough(src, m.range.last + 1)

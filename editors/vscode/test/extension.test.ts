@@ -49,11 +49,13 @@ describe("the extension, activated", () => {
   });
 
   // A template another extension claims opens in that extension's language, a Ruby extension's .erb as ruby: its name says what it is.
+  // Sinatra's views are .erb alone, HTML too; a name with another extension before .erb, card.js.erb, is a script.
   it("reads a template by its file name whatever language it opens in, and leaves Ruby and PHP code alone", () => {
     const erb = `<span data-text="'<%= name %>'"></span>`;
     const templates = [
       new MockDocument(erb, "ruby", "/w/app/views/card.html.erb"),
       new MockDocument(erb, "erb", "/w/app/views/row.html.erb"),
+      new MockDocument(erb, "ruby", "/w/views/card.erb"),
       new MockDocument(`<span data-text="'{{ name }}'"></span>`, "twig", "/w/templates/card.html.twig"),
       new MockDocument(`<span data-text="'{{ $name }}'"></span>`, "php", "/w/views/card.blade.php"),
       new MockDocument(`<span data-text="'@Model.Name'"></span>`, "aspnetcorerazor", "/w/Pages/Card.cshtml"),
@@ -65,6 +67,7 @@ describe("the extension, activated", () => {
       new MockDocument(`html = '<span data-text="\\'<%= name %>\\'"></span>'`, "ruby", "/w/app/helpers/card.rb"),
       new MockDocument(`<?php echo '<span data-text="\\'' . $name . '\\'"></span>'; ?>`, "php", "/w/public/index.php"),
       new MockDocument(`$("#card").attr("data-text", "'<%= name %>'");`, "javascript", "/w/app/views/card.js.erb"),
+      new MockDocument(`$("#row").attr("data-text", "'<%= name %>'");`, "ruby", "/w/app/views/row.js.erb"),
     ];
     const extension = activated([...templates, ...code]);
     try {
@@ -72,10 +75,11 @@ describe("the extension, activated", () => {
       for (const doc of templates) assert.deepEqual(shown.get(doc.uri.toString())?.map((d) => (d.code as { value: string }).value), ["value-as-expression"], doc.uri.path);
       for (const doc of code) assert.equal(shown.get(doc.uri.toString()), undefined, doc.uri.path);
       // Completion and hover are offered where the diagnostics are, as VS Code matches a document to the selector they are registered for.
-      for (const kind of ["registerCompletionItemProvider", "registerHoverProvider"]) {
-        const [selector] = registered.get(kind) as [DocumentFilter[]];
+      // A glob cannot tell row.js.erb from card.erb: where the selector takes a script, the provider gives it nothing.
+      for (const [kind, method] of [["registerCompletionItemProvider", "provideCompletionItems"], ["registerHoverProvider", "provideHover"]] as const) {
+        const [selector, provider] = registered.get(kind) as [DocumentFilter[], Record<string, (...args: unknown[]) => unknown>];
         for (const doc of templates) assert.ok(selects(selector, doc), `${kind}: ${doc.uri.path}`);
-        for (const doc of code) assert.ok(!selects(selector, doc), `${kind}: ${doc.uri.path}`);
+        for (const doc of code) assert.ok(!selects(selector, doc) || provider[method]!(doc, doc.positionAt(doc.text.indexOf("text"))) == null, `${kind}: ${doc.uri.path}`);
       }
       const ruby = templates[0]!;
       const [, hover] = registered.get("registerHoverProvider") as [unknown, { provideHover(...args: unknown[]): { contents: unknown[] } | null }];
