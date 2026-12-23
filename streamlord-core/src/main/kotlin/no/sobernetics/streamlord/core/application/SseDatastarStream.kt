@@ -47,11 +47,14 @@ internal class SseDatastarStream(
     /** One element whenever a frame has reached the client since [pulse] last looked. */
     private val written = Channel<Unit>(Channel.CONFLATED)
 
+    /** One element whenever an event, not a comment, has reached the client since [trail] last looked. */
+    private val eventWritten = Channel<Unit>(Channel.CONFLATED)
+
     /** Whether the authorization has answered no. A handler may have swallowed the exception. */
     internal val isRefused: Boolean get() = refused.get()
 
     override suspend fun send(event: DatastarEvent) {
-        write(SseEncoder.encode(guard(event)))
+        write(SseEncoder.encode(guard(event)), event = true)
     }
 
     override suspend fun comment(text: String) {
@@ -71,18 +74,23 @@ internal class SseDatastarStream(
             events.forEachIndexed { index, event ->
                 val before = if (index == 0 && events.size > 1) SseEncoder.NO_EVENT_ID else ""
                 val after = if (index == events.lastIndex) SseEncoder.idMessage(fingerprint) else ""
-                write(before + SseEncoder.encode(guard(event)) + after)
+                write(before + SseEncoder.encode(guard(event)) + after, event = true)
             }
         }
     }
 
-    private suspend fun write(text: String) {
+    private suspend fun write(
+        text: String,
+        event: Boolean = false,
+    ) {
         authorize()
         lock.withLock {
             // Asked again under the lock: a writer that passed the check before another
             // coroutine was refused must not get its frame out after the last words.
             if (refused.get()) throw StreamRefusedException()
             emit(text)
+            // Only once the event is out, so a write that failed asks for no comment after it.
+            if (event) eventWritten.trySend(Unit)
         }
     }
 
@@ -113,6 +121,40 @@ internal class SseDatastarStream(
         while (true) {
             if (withTimeoutOrNull(wait) { written.receive() } == null) comment()
             wait = interval
+        }
+    }
+
+    /**
+     * Write a short comment [after] the last event of a burst, and again at four and sixteen times
+     * that, until cancelled; an event in between starts the burst over. Comments, a keep-alive or
+     * one of the trailing comments themselves, neither start nor end a burst.
+     *
+     * Safari 26.4 to 27.2 holds back a piece of a streamed fetch body that arrives while the page
+     * is busy, until the next piece arrives (WebKit bug 322545): behind a proxy that splits an
+     * event, the end of the event; on a page that is busy as the next event lands, all of it. The
+     * comment is that next piece. Written at once after the event, it could travel in the same
+     * piece and release nothing, so it waits for a moment of silence; and a page still busy when
+     * it lands holds it too, so two more follow, further apart. A stream that sends more often
+     * than [after] gets none, and a stream that ends needs none: closing the body releases it.
+     *
+     * Each comment is an ordinary write, as the heartbeat's is: it waits for the lock, passes
+     * [authorize] and resets the heartbeat's wait.
+     */
+    internal suspend fun trail(after: Duration): Nothing {
+        var burst = false
+        while (true) {
+            if (!burst) eventWritten.receive()
+            burst = false
+            // Silence for `after` since the last event: a burst gets its comments after its end.
+            while (withTimeoutOrNull(after) { eventWritten.receive() } != null) continue
+            comment(TRAILING_COMMENT)
+            for (factor in TRAILING_STEPS) {
+                if (withTimeoutOrNull(after * factor) { eventWritten.receive() } != null) {
+                    burst = true
+                    break
+                }
+                comment(TRAILING_COMMENT)
+            }
         }
     }
 
@@ -194,6 +236,12 @@ internal class SseDatastarStream(
         }
     }
 }
+
+/** The text of a trailing comment, `: flush`, as others who found the Safari bug write it. */
+private const val TRAILING_COMMENT = "flush"
+
+/** The waits after the first trailing comment, in multiples of the first: at 4 and 16 times it. */
+private val TRAILING_STEPS = intArrayOf(3, 12)
 
 /** Well under the ten seconds Netty allows a response that has written nothing. */
 internal val FIRST_PULSE: Duration = 5.seconds

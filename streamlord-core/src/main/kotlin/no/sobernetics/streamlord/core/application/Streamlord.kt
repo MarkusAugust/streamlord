@@ -37,6 +37,7 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.reflect.KType
 import kotlin.reflect.typeOf
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -83,6 +84,15 @@ public typealias Signals = JsonObject
  *   `datastarStream` on Spring WebMVC, and to a `Flow` handed to Spring through
  *   `asServerSentEvents` or `asDatastarResponse`, until the flow ends. One stream can take its
  *   own, or none, through the `heartbeat` parameter of `respondDatastar` and `datastarStream`.
+ * @property trailingComment A short SSE comment, `: flush`, this long after the last event of a
+ *   burst on a stream that stays open, and again at four and sixteen times it, unless another
+ *   event goes out first. Safari 26.4 to 27.2 holds back a piece of a streamed `fetch` body that
+ *   arrives while the page is busy until the next piece arrives, which is how Datastar's client
+ *   reads a stream: behind a proxy that splits an event, the end of the event waits for the next
+ *   event or heartbeat. The comment is that next piece. A stream that sends more often than this
+ *   carries none, and one that ends needs none. [DEFAULT_TRAILING_COMMENT] unless given; `null`
+ *   turns it off. Applies where [heartbeat] does, for every stream of the instance alike, and
+ *   runs whether or not [heartbeat] is set. Each comment resets the heartbeat's wait.
  * @property compress Gzip the streams Streamlord opens itself, when the request's
  *   `Accept-Encoding` takes gzip: `respondDatastar` on Ktor and `datastarStream` on Spring WebMVC
  *   with the request passed. Each event is flushed through the compressor whole, so nothing waits
@@ -102,12 +112,16 @@ public class Streamlord(
     public val guardElements: Boolean = false,
     public val attributePrefixes: List<String> = ElementsGuard.DEFAULT_PREFIXES,
     public val heartbeat: Duration? = DEFAULT_HEARTBEAT,
+    public val trailingComment: Duration? = DEFAULT_TRAILING_COMMENT,
     public val compress: Boolean = false,
     public val requireJsonContentType: Boolean = true,
 ) {
     init {
         require(maxSignalsSize > 0) { "maxSignalsSize must be positive" }
         requireHeartbeat(heartbeat)
+        require(trailingComment == null || (trailingComment.isPositive() && trailingComment.isFinite())) {
+            "trailingComment must be positive and finite, or null for none"
+        }
     }
 
     /**
@@ -180,16 +194,19 @@ public class Streamlord(
         return try {
             stream.authorize()
             val interval = heartbeat
-            if (interval == null) {
+            val trailing = trailingComment
+            if (interval == null && trailing == null) {
                 stream.block()
             } else {
                 coroutineScope {
-                    val pulse = launch(heartbeatContext) { stream.pulse(interval) }
+                    val pulse = interval?.let { launch(heartbeatContext) { stream.pulse(it) } }
+                    val trail = trailing?.let { launch(heartbeatContext) { stream.trail(it) } }
                     try {
                         stream.block()
                     } finally {
                         // Joined, so the response never closes under a comment half written.
-                        pulse.cancelAndJoin()
+                        pulse?.cancelAndJoin()
+                        trail?.cancelAndJoin()
                     }
                 }
             }
@@ -317,6 +334,13 @@ public class Streamlord(
          * one.
          */
         public val DEFAULT_HEARTBEAT: Duration = 30.seconds
+
+        /**
+         * 150 ms: long enough that the comment leaves as a piece of its own and not in the same one
+         * as the event, and short enough that a page Safari holds back is late by little more. A
+         * stream that sends more often than about seven times a second carries none.
+         */
+        public val DEFAULT_TRAILING_COMMENT: Duration = 150.milliseconds
 
         /** A Streamlord with the built-in codec and default limits. */
         public val Default: Streamlord = Streamlord()
