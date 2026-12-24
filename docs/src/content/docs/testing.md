@@ -21,11 +21,9 @@ fun `the feed appends one item and sets the count`() =
         routing {
             get("/feed") {
                 call.respondDatastar {
-                    patchElements(
-                        "<li>A new head</li>",
-                        selector = "#feed",
-                        mode = ElementPatchMode.APPEND,
-                    )
+                    patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
+                        li { +"A new head" }
+                    }
                     patchSignals("heads" to 13)
                 }
             }
@@ -54,11 +52,9 @@ class Feed(
     ): StreamingResponseBody {
         val heads = request.readSignals(streamlord).int("heads") ?: 0
         return response.datastarStream(streamlord, request) {
-            patchElements(
-                "<li>A new head</li>",
-                selector = "#feed",
-                mode = ElementPatchMode.APPEND,
-            )
+            patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
+                li { +"A new head" }
+            }
             patchSignals("heads" to heads + 1)
         }
     }
@@ -86,11 +82,9 @@ class Feed {
     @GetMapping("/feed")
     fun feed(): ResponseEntity<Flow<ServerSentEvent<String>>> =
         flowOf<DatastarEvent>(
-            PatchElements(
-                "<li>A new head</li>",
-                selector = "#feed",
-                mode = ElementPatchMode.APPEND,
-            ),
+            patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
+                li { +"A new head" }
+            },
             PatchSignals("""{"heads":14}"""),
         ).asDatastarResponse()
 }
@@ -157,11 +151,9 @@ When the whole stream matters, check all of it with `assertExactly`:
 val events = datastarEvents(wire)
 
 events.assertExactly(
-    PatchElements(
-        "<li>A new head</li>",
-        selector = "#feed",
-        mode = ElementPatchMode.APPEND,
-    ),
+    patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
+        li { +"A new head" }
+    },
     PatchSignals("""{"heads":13}"""),
 )
 ```
@@ -207,7 +199,11 @@ fun `the search answers with what it found`() =
     testApplication {
         routing {
             get("/search") {
-                call.respondElements("<li>Ashes</li>", selector = "#results", mode = ElementPatchMode.INNER)
+                call.respondElements(
+                    elements { li { +"Ashes" } },
+                    selector = "#results",
+                    mode = ElementPatchMode.INNER,
+                )
             }
         }
 
