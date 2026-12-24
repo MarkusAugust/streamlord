@@ -62,7 +62,7 @@ import kotlin.time.Duration.Companion.seconds
  * ```kotlin
  * get("/feed") {
  *     call.respondDatastar {
- *         patchElements("""<div id="feed">The gates are open</div>""")
+ *         patchElements { div { id = "feed"; +"The gates are open" } } // from streamlord-kotlinx-html
  *         patchSignals("ready" to true)
  *     }
  * }

@@ -87,7 +87,7 @@ class OpenFeedController(private val streamlord: Streamlord) {
             request,
             timeout = kotlin.time.Duration.INFINITE,
         ) {
-            patchElements("""<div id="feed">Open</div>""")
+            patchElements { div { id = "feed"; +"Open" } }
             awaitCancellation()
         }
 }
@@ -134,7 +134,7 @@ class CounterController(private val streamlord: Streamlord) {
     @GetMapping("/counter")
     fun counter(): ResponseEntity<Flow<ServerSentEvent<String>>> =
         ticks
-            .map { n -> PatchElements("""<span id="counter">$n</span>""") }
+            .map { n -> patchElements { span { id = "counter"; +"$n" } } }
             .asDatastarResponse(streamlord)
 }
 ```

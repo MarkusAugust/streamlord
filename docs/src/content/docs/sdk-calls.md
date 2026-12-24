@@ -224,14 +224,15 @@ suspend fun sendAll(events: Flow<DatastarEvent>)
 ```kotlin sample=stream
 sendAll(
     flowOf(
-        PatchElements("""<p id="gate">Merigall bars it</p>"""),
+        PatchElements(elements { p { id = "gate"; +"Merigall bars it" } }),
         PatchSignals("""{"gorvekHealth":80}"""),
     ),
 )
 ```
 
-**Watch out:** it returns when the flow ends; an endless flow keeps the stream open. **More:**
-[Ktor](/ktor/#read-first-then-answer).
+**Watch out:** it returns when the flow ends; an endless flow keeps the stream open. Inside a
+stream `patchElements { }` sends at once, so an event for a flow or a list is
+`PatchElements(elements { })`. **More:** [Ktor](/ktor/#read-first-then-answer).
 
 ### sendLatest
 
@@ -250,7 +251,7 @@ suspend fun <S> sendLatest(
 ```kotlin sample=stream
 val health = MutableStateFlow(80)
 sendLatest(health, minInterval = 50.milliseconds) { hp ->
-    listOf(PatchElements("""<p id="health">Gorvek has $hp</p>"""))
+    listOf(PatchElements(elements { p { id = "health"; +"Gorvek has $hp" } }))
 }
 ```
 
@@ -455,8 +456,11 @@ val ServerWebExchange.isDatastarRequest: Boolean
 
 ```kotlin tab="Ktor" group=isdatastar label="Framework" sample=ktor-routing
 get("/gate") {
-    if (call.isDatastarRequest) call.respondElements("""<p id="gate">Gorvek opens the gate</p>""")
-    else call.respondText("<h1>Gorvek's gate</h1>", ContentType.Text.Html)
+    if (call.isDatastarRequest) {
+        call.respondElements(elements { p { id = "gate"; +"Gorvek opens the gate" } })
+    } else {
+        call.respondText(elements { h1 { +"Gorvek's gate" } }, ContentType.Text.Html)
+    }
 }
 ```
 
@@ -466,9 +470,9 @@ class GateMvcController(private val streamlord: Streamlord) {
     @GetMapping("/gate")
     fun gate(request: HttpServletRequest): ResponseEntity<String> =
         if (request.isDatastarRequest) {
-            datastarElements("""<p id="gate">Gorvek opens the gate</p>""", streamlord = streamlord)
+            datastarElements(elements { p { id = "gate"; +"Gorvek opens the gate" } }, streamlord = streamlord)
         } else {
-            ResponseEntity.ok("<h1>Gorvek's gate</h1>")
+            ResponseEntity.ok(elements { h1 { +"Gorvek's gate" } })
         }
 }
 ```
@@ -479,9 +483,9 @@ class GateFluxController(private val streamlord: Streamlord) {
     @GetMapping("/gate")
     fun gate(exchange: org.springframework.web.server.ServerWebExchange): ResponseEntity<String> =
         if (exchange.isDatastarRequest) {
-            datastarElements("""<p id="gate">Gorvek opens the gate</p>""", streamlord = streamlord)
+            datastarElements(elements { p { id = "gate"; +"Gorvek opens the gate" } }, streamlord = streamlord)
         } else {
-            ResponseEntity.ok("<h1>Gorvek's gate</h1>")
+            ResponseEntity.ok(elements { h1 { +"Gorvek's gate" } })
         }
 }
 ```
@@ -518,7 +522,7 @@ flow.
 ```kotlin tab="Ktor" group=open label="Framework" sample=ktor-routing
 get("/gate") {
     call.respondDatastar {
-        patchElements("""<p id="gate">Gorvek opens the gate</p>""")
+        patchElements { p { id = "gate"; +"Gorvek opens the gate" } }
     }
 }
 ```
@@ -529,7 +533,7 @@ class OpenMvcController(private val streamlord: Streamlord) {
     @GetMapping("/gate")
     fun gate(response: HttpServletResponse) =
         response.datastarStream(streamlord) {
-            patchElements("""<p id="gate">Gorvek opens the gate</p>""")
+            patchElements { p { id = "gate"; +"Gorvek opens the gate" } }
         }
 }
 ```
@@ -539,7 +543,7 @@ class OpenMvcController(private val streamlord: Streamlord) {
 class OpenFluxController(private val streamlord: Streamlord) {
     @GetMapping("/gate")
     fun gate(): ResponseEntity<Flow<ServerSentEvent<String>>> =
-        flowOf(PatchElements("""<p id="gate">Gorvek opens the gate</p>"""))
+        flowOf(patchElements { p { id = "gate"; +"Gorvek opens the gate" } })
             .asDatastarResponse(streamlord)
 }
 ```
@@ -575,7 +579,7 @@ Spring.
 
 ```kotlin tab="Ktor" group=answerelements label="Framework" sample=ktor-routing
 get("/gate") {
-    call.respondElements("""<p id="gate">Merigall bars the gate</p>""")
+    call.respondElements(elements { p { id = "gate"; +"Merigall bars the gate" } })
 }
 ```
 
@@ -584,7 +588,7 @@ get("/gate") {
 class ElementsMvcController(private val streamlord: Streamlord) {
     @GetMapping("/gate")
     fun gate(): ResponseEntity<String> =
-        datastarElements("""<p id="gate">Merigall bars the gate</p>""", streamlord = streamlord)
+        datastarElements(elements { p { id = "gate"; +"Merigall bars the gate" } }, streamlord = streamlord)
 }
 ```
 
@@ -593,7 +597,7 @@ class ElementsMvcController(private val streamlord: Streamlord) {
 class ElementsFluxController(private val streamlord: Streamlord) {
     @GetMapping("/gate")
     fun gate(): ResponseEntity<String> =
-        datastarElements("""<p id="gate">Merigall bars the gate</p>""", streamlord = streamlord)
+        datastarElements(elements { p { id = "gate"; +"Merigall bars the gate" } }, streamlord = streamlord)
 }
 ```
 
@@ -736,7 +740,7 @@ fun DatastarResponse.toResponseEntity(
 class ResponseMvcController(private val streamlord: Streamlord) {
     @GetMapping("/gate")
     fun gate(): ResponseEntity<String> =
-        ElementsResponse("""<p id="gate">Gorvek opens the gate</p>""").toResponseEntity(streamlord)
+        elementsResponse { p { id = "gate"; +"Gorvek opens the gate" } }.toResponseEntity(streamlord)
 }
 ```
 

@@ -117,11 +117,13 @@ public interface DatastarStream {
     }
 
     /**
-     * Patch complete HTML elements into the DOM. See [PatchElements] for the rules.
+     * Patch complete HTML elements into the DOM, such as those a template engine renders. See
+     * [PatchElements] for the rules. For HTML written in Kotlin, streamlord-kotlinx-html has a
+     * `patchElements` that takes a kotlinx.html block.
      *
      * ```kotlin
-     * patchElements("""<div id="feed">Ashes</div>""")
-     * patchElements("<li>New</li>", selector = "#feed", mode = ElementPatchMode.APPEND)
+     * patchElements(pebble.render("feed.peb", values))
+     * patchElements(pebble.render("head.peb", values), selector = "#feed", mode = ElementPatchMode.APPEND)
      * ```
      */
     public suspend fun patchElements(
