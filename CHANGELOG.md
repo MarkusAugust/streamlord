@@ -6,7 +6,7 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ## [Unreleased]
 
-## [1.0.0-rc1] - 2026-12-23
+## [1.0.0-rc1] - 2026-12-24
 
 The first release candidate for 1.0, with everything 1.0 was to hold. Read Breaking changes: the
 Maven group, the Gradle plugin id and the packages are `no.sobernetics.streamlord`, and the API is
