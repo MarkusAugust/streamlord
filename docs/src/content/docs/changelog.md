@@ -56,6 +56,11 @@ and drop the line for `JsonParseException`, which is now its `cause`. An overrid
 **A flow on WebFlux gets the heartbeat**, as a stream on Ktor and WebMVC does. Drop a keep-alive
 flow you merged in yourself; under `runTest`, turn it off with `Streamlord(heartbeat = null)`.
 
+**A stream that stays open gets a short comment after a burst of events**, `: flush`, so Safari
+26.4 to 27.2 does not hold a patch back: [Production](/operations/#safari-and-held-back-pieces). A
+test that counts a stream's comments, or a WebFlux flow's frames under `runTest`, sees it; turn it
+off there with `trailingComment = null`.
+
 **Constants that may change are `val`s.** `DatastarProtocol.VERSION`, the signal limits and
 `JsonWriter.DEFAULT_MAX_DEPTH` no longer stand where only a constant may, in an annotation or a
 `const val` of your own.

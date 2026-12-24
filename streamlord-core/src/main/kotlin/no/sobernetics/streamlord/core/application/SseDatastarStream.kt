@@ -3,6 +3,7 @@ package no.sobernetics.streamlord.core.application
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -10,6 +11,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import no.sobernetics.streamlord.core.InternalStreamlordApi
 import no.sobernetics.streamlord.core.StreamRefusedException
 import no.sobernetics.streamlord.core.domain.DatastarEvent
 import no.sobernetics.streamlord.core.port.driven.SignalsCodec
@@ -47,11 +49,14 @@ internal class SseDatastarStream(
     /** One element whenever a frame has reached the client since [pulse] last looked. */
     private val written = Channel<Unit>(Channel.CONFLATED)
 
+    /** One element whenever an event, not a comment, has reached the client since [trail] last looked. */
+    private val eventWritten = Channel<Unit>(Channel.CONFLATED)
+
     /** Whether the authorization has answered no. A handler may have swallowed the exception. */
     internal val isRefused: Boolean get() = refused.get()
 
     override suspend fun send(event: DatastarEvent) {
-        write(SseEncoder.encode(guard(event)))
+        write(SseEncoder.encode(guard(event)), event = true)
     }
 
     override suspend fun comment(text: String) {
@@ -71,18 +76,23 @@ internal class SseDatastarStream(
             events.forEachIndexed { index, event ->
                 val before = if (index == 0 && events.size > 1) SseEncoder.NO_EVENT_ID else ""
                 val after = if (index == events.lastIndex) SseEncoder.idMessage(fingerprint) else ""
-                write(before + SseEncoder.encode(guard(event)) + after)
+                write(before + SseEncoder.encode(guard(event)) + after, event = true)
             }
         }
     }
 
-    private suspend fun write(text: String) {
+    private suspend fun write(
+        text: String,
+        event: Boolean = false,
+    ) {
         authorize()
         lock.withLock {
             // Asked again under the lock: a writer that passed the check before another
             // coroutine was refused must not get its frame out after the last words.
             if (refused.get()) throw StreamRefusedException()
             emit(text)
+            // Only once the event is out, so a write that failed asks for no comment after it.
+            if (event) eventWritten.trySend(Unit)
         }
     }
 
@@ -115,6 +125,25 @@ internal class SseDatastarStream(
             wait = interval
         }
     }
+
+    /**
+     * Write a short comment [after] the last event of a burst, and again at four and sixteen times
+     * that, until cancelled; an event in between starts the burst over. Comments, a keep-alive or
+     * one of the trailing comments themselves, neither start nor end a burst.
+     *
+     * Safari 26.4 to 27.2 holds back a piece of a streamed fetch body that arrives before the page
+     * has asked for it, until a further piece arrives (WebKit bug 322545). Two pieces that arrive
+     * while the page is busy are enough: the first answers the read the page has waiting, and the
+     * second waits. The comment is that further piece. Written at once after the event, it could
+     * travel in the same piece and release nothing, so it waits for a moment of silence; and a page
+     * still busy when it lands holds it too, so two more follow, further apart. A stream that sends
+     * more often than [after] gets none, and a stream that ends needs none: closing the body
+     * releases it.
+     *
+     * Each comment is an ordinary write, as the heartbeat's is: it waits for the lock, passes
+     * [authorize] and resets the heartbeat's wait.
+     */
+    internal suspend fun trail(after: Duration): Nothing = trailingComments(after, eventWritten) { comment(TRAILING_COMMENT) }
 
     /**
      * Ask again if the last answer has expired, and end the stream if the answer is no.
@@ -191,6 +220,41 @@ internal class SseDatastarStream(
         override suspend fun comment(text: String) {
             val encoded = SseEncoder.comment(text)
             lock.withLock { emit(encoded) }
+        }
+    }
+}
+
+/** The text of a trailing comment, `: flush`, as others who found the Safari bug write it. */
+@InternalStreamlordApi
+public const val TRAILING_COMMENT: String = "flush"
+
+/** The waits after the first trailing comment, in multiples of the first: at 4 and 16 times it. */
+private val TRAILING_STEPS = intArrayOf(3, 12)
+
+/**
+ * Call [comment] [after] the last of the elements [events] receives in a burst, and again at four
+ * and sixteen times that, until cancelled; an element in between starts the burst over. The one
+ * schedule of [Streamlord.trailingComment], for the streams Streamlord opens and for a WebFlux flow.
+ */
+@InternalStreamlordApi
+public suspend fun trailingComments(
+    after: Duration,
+    events: ReceiveChannel<Unit>,
+    comment: suspend () -> Unit,
+): Nothing {
+    var burst = false
+    while (true) {
+        if (!burst) events.receive()
+        burst = false
+        // Silence for `after` since the last event: a burst gets its comments after its end.
+        while (withTimeoutOrNull(after) { events.receive() } != null) continue
+        comment()
+        for (factor in TRAILING_STEPS) {
+            if (withTimeoutOrNull(after * factor) { events.receive() } != null) {
+                burst = true
+                break
+            }
+            comment()
         }
     }
 }

@@ -37,6 +37,7 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.reflect.KType
 import kotlin.reflect.typeOf
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -83,6 +84,15 @@ public typealias Signals = JsonObject
  *   `datastarStream` on Spring WebMVC, and to a `Flow` handed to Spring through
  *   `asServerSentEvents` or `asDatastarResponse`, until the flow ends. One stream can take its
  *   own, or none, through the `heartbeat` parameter of `respondDatastar` and `datastarStream`.
+ * @property trailingComment A short SSE comment, `: flush`, this long after the last event of a
+ *   burst on a stream that stays open, and again at four and sixteen times it, unless another event
+ *   goes out first. Safari 26.4 to 27.2 holds back a piece of a streamed `fetch` body that arrives
+ *   before the page has asked for it, until a further piece arrives, and Datastar's client reads a
+ *   stream with `fetch`: when two events land while the page is busy, the second waits for the next
+ *   event or heartbeat. The comment is that further piece. A stream that sends more often than this
+ *   carries none, and one that ends needs none. [DEFAULT_TRAILING_COMMENT] unless given; `null`
+ *   turns it off. Applies where [heartbeat] does, for every stream of the instance alike, and runs
+ *   whether or not [heartbeat] is set. Each comment resets the heartbeat's wait.
  * @property compress Gzip the streams Streamlord opens itself, when the request's
  *   `Accept-Encoding` takes gzip: `respondDatastar` on Ktor and `datastarStream` on Spring WebMVC
  *   with the request passed. Each event is flushed through the compressor whole, so nothing waits
@@ -102,12 +112,16 @@ public class Streamlord(
     public val guardElements: Boolean = false,
     public val attributePrefixes: List<String> = ElementsGuard.DEFAULT_PREFIXES,
     public val heartbeat: Duration? = DEFAULT_HEARTBEAT,
+    public val trailingComment: Duration? = DEFAULT_TRAILING_COMMENT,
     public val compress: Boolean = false,
     public val requireJsonContentType: Boolean = true,
 ) {
     init {
         require(maxSignalsSize > 0) { "maxSignalsSize must be positive" }
         requireHeartbeat(heartbeat)
+        require(trailingComment == null || (trailingComment.isPositive() && trailingComment.isFinite())) {
+            "trailingComment must be positive and finite, or null for none"
+        }
     }
 
     /**
@@ -137,6 +151,10 @@ public class Streamlord(
      * earlier refusal and carried on without writing is ended at the next heartbeat. A [block]
      * that catches every exception swallows that ending as well, and runs on until it returns.
      *
+     * With a [trailingComment], its comments after each burst run alongside [block] the same way,
+     * as writes like any other, and stop when it returns, so a response that ends at once does not
+     * wait for one.
+     *
      * A check the heartbeat starts as [block] ends is cancelled with it, when
      * [StreamAuthorization.allows] suspends as it should. One that blocks its thread or runs
      * `NonCancellable` can refuse after [block] has returned, and the stream that ran to its end is
@@ -155,7 +173,7 @@ public class Streamlord(
      * [stream] with a [heartbeat] for this stream alone, in place of the instance's: an interval,
      * or `null` for none. Adapters pass what their caller asked for.
      *
-     * The heartbeat runs in [heartbeatContext] added to the caller's. An adapter whose [block] may
+     * The heartbeat, and the [trailingComment] with it, run in [heartbeatContext] added to the caller's. An adapter whose [block] may
      * block its thread, as a servlet's can, passes a dispatcher of its own, so the comment is not
      * held back while the thread is. [StreamAuthorization.allows] and
      * [StreamAuthorization.onRefused] can then run there, without the caller's thread-locals. The
@@ -180,16 +198,19 @@ public class Streamlord(
         return try {
             stream.authorize()
             val interval = heartbeat
-            if (interval == null) {
+            val trailing = trailingComment
+            if (interval == null && trailing == null) {
                 stream.block()
             } else {
                 coroutineScope {
-                    val pulse = launch(heartbeatContext) { stream.pulse(interval) }
+                    val pulse = interval?.let { launch(heartbeatContext) { stream.pulse(it) } }
+                    val trail = trailing?.let { launch(heartbeatContext) { stream.trail(it) } }
                     try {
                         stream.block()
                     } finally {
                         // Joined, so the response never closes under a comment half written.
-                        pulse.cancelAndJoin()
+                        pulse?.cancelAndJoin()
+                        trail?.cancelAndJoin()
                     }
                 }
             }
@@ -317,6 +338,13 @@ public class Streamlord(
          * one.
          */
         public val DEFAULT_HEARTBEAT: Duration = 30.seconds
+
+        /**
+         * 150 ms: long enough that the comment leaves as a piece of its own and not in the same one
+         * as the event, and short enough that a page Safari holds back is late by little more. A
+         * stream that sends more often than about seven times a second carries none.
+         */
+        public val DEFAULT_TRAILING_COMMENT: Duration = 150.milliseconds
 
         /** A Streamlord with the built-in codec and default limits. */
         public val Default: Streamlord = Streamlord()

@@ -16,7 +16,8 @@ every 1.x release. A fix before 1.0 ships as 1.0.0-rc2.
 - New: the check's findings as JSON, `--fix` and `streamlordExplain`, with `rules.txt` and a page
   for coding agents; `value-as-expression`, for a value from outside in a DSL call or a template
   tag that Datastar runs; signals named by a Kotlin property, `dataBind(SearchSignals::query)`; and
-  replay in the Stream Inspector.
+  replay in the Stream Inspector; and `trailingComment`, which keeps Safari 26.4 to 27.2 from
+  holding a patch back until the next event.
 - The analysis reads `+` chains as one string and the markup where the browser puts it, in the
   corners a comparison with parse5, Chromium and WebKit found, and the element checks of markup
   reach the DSL.
@@ -174,6 +175,16 @@ every 1.x release. A fix before 1.0 ships as 1.0.0-rc2.
 
 ### Added
 
+- `trailingComment`, on `Streamlord` and Ktor's `StreamlordPlugin`: a short comment, `: flush`, 150 ms
+  after the last event of a burst on a stream that stays open, and again at 600 ms and 2.4 s, unless
+  another event goes out first. Safari 26.4 to 27.2, and so every browser on iOS 26.4 to 27.2, holds back
+  a piece of a streamed `fetch` body that arrives before the page has asked for it, until a further piece
+  arrives ([WebKit bug 322545](https://bugs.webkit.org/show_bug.cgi?id=322545), fixed in Safari 27.3).
+  Datastar reads a stream with `fetch`, and when two events landed while the page was busy, the second
+  waited for the next event or heartbeat, up to 30 seconds. The comment is that further piece. It is on by default for the streams
+  Streamlord opens and for a WebFlux flow, runs with the heartbeat off too, resets the heartbeat's wait, and
+  is not written on a stream that ends or that sends more often than the wait; `null` turns it off. A test
+  that reads `DatastarEvents.messages` of a stream held open that long sees it.
 - The check in the build writes every finding as JSON too, one object to a line, in
   `build/reports/streamlord/main.jsonl` with Gradle and `target/streamlord/main.jsonl` with Maven: its
   code, severity, whether it fails the build, file, line and column where it starts and ends, message,

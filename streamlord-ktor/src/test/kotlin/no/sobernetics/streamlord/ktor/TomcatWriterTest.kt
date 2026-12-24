@@ -239,7 +239,8 @@ class TomcatWriterTest {
             val failure = failed.within("the block never failed")
             val got = thrown.within("respondDatastar never returned")
             assertTrue(got.isOrRecovers(failure), "respondDatastar threw $got, not $failure")
-            assertEquals(listOf("from the send pipeline"), failure.suppressed.map { it.message }, failure.stackTraceToString())
+            val suppressed = got.recoveredFrom().flatMap { it.suppressed.toList() }
+            assertEquals(listOf("from the send pipeline"), suppressed.map { it.message }, got?.stackTraceToString())
         }
     }
 
@@ -283,8 +284,15 @@ class TomcatWriterTest {
         }
 
     // kotlinx-coroutines may throw a copy of an exception that crossed coroutines, with the original as its cause.
-    private fun Throwable?.isOrRecovers(failure: Throwable) =
-        this === failure || (this != null && this.javaClass == failure.javaClass && cause === failure)
+    // With assertions on, as in tests, kotlinx.coroutines recovers the stack trace of an exception at
+    // each coroutine it crosses by a copy whose cause is the one before, and what the block catches
+    // may already be such a copy. The stream's own scope, which its heartbeat and trailing comment run
+    // in, is one more crossing. Both are the same failure when they recover the same first one.
+    private fun Throwable?.isOrRecovers(failure: Throwable): Boolean = recoveredFrom().lastOrNull() === failure.recoveredFrom().last()
+
+    /** This exception and the copies it recovers, back to the one first thrown. */
+    private fun Throwable?.recoveredFrom(): List<Throwable> =
+        generateSequence(this) { it.cause?.takeIf { cause -> cause.javaClass == it.javaClass } }.toList()
 
     /** [test] against a Ktor Tomcat with [module], its connectors set to [discardFacades], on its port. */
     private fun tomcat(
