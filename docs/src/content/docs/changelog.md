@@ -22,7 +22,8 @@ old group out: the BOM holds the new group alone.
 | `import io.github.markusaugust.streamlord.html.*` | `import no.sobernetics.streamlord.html.*` |
 
 The editors' ids stay. IntelliJ plugin 0.20.0 and VS Code extension 0.22.0 know the new packages
-alone: a project still on 0.26.0 gets no help from them in its Kotlin files.
+alone: a project still on 0.26.0 gets no help from them in its Kotlin files. So they are
+pre-releases, which [Install the plugin](/editors/#install-the-plugin) shows how to choose.
 
 **The check in the build fails on `value-as-expression`.** A value from outside handed to a DSL
 call that takes an expression, `dataText(userName)`, or a template tag in an attribute Datastar

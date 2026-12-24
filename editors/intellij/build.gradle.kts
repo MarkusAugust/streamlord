@@ -126,6 +126,8 @@ intellijPlatform {
 
     publishing {
         token = providers.environmentVariable("JETBRAINS_MARKETPLACE_TOKEN")
+        // CI sets eap while Streamlord itself is a pre-release.
+        channels = providers.environmentVariable("JETBRAINS_CHANNEL").map { listOf(it) }.orElse(listOf("default"))
     }
 }
 

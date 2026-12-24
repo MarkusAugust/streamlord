@@ -21,7 +21,8 @@ every 1.x release. A fix before 1.0 ships as 1.0.0-rc2.
 - The analysis reads `+` chains as one string and the markup where the browser puts it, in the
   corners a comparison with parse5, Chromium and WebKit found, and the element checks of markup
   reach the DSL.
-- Editors: IntelliJ plugin 0.20.0 and VS Code extension 0.22.0, which read only the new packages.
+- Editors: IntelliJ plugin 0.20.0 and VS Code extension 0.22.0, which read only the new packages, as
+  pre-releases: VS Code's pre-release version, and IntelliJ's `eap` channel.
 
 ### Breaking changes
 
