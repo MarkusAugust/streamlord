@@ -23,6 +23,11 @@ Both work in a project with Datastar's official SDK for Kotlin too, without the 
 - **IntelliJ IDEA** 2026.1 or newer, Community or Ultimate: open Settings, Plugins, Marketplace,
   search for `Streamlord`, install it, and restart.
 
+For 1.0.0-rc1 the plugins are pre-releases. In VS Code, choose Switch to Pre-Release Version; in
+IntelliJ IDEA, add
+`https://plugins.jetbrains.com/plugins/list?channel=eap&pluginId=io.github.markusaugust.streamlord`
+under Manage Plugin Repositories.
+
 <!--
   The publishers' own marks, in their own colours, inline rather than a shields.io badge, which
   would be two third-party requests per view, in colours that fight the palette, at a width the
@@ -164,8 +169,7 @@ src/main/kotlin/Page.kt:12:40: warning: Put the value in a data-* attribute and 
 ```
 
 Each line starts with the file, the line and the column, and says `error` or `warning` as the editors do. Only
-what fails the build is listed here. Every other finding, such as a warning with another code, is only in the
-report, whose path is below.
+what fails the build is listed here. Every other finding is in the report, whose path is below.
 
 Code generated into the build folder is known and not judged. Among pages and templates, folders named `build`, `dist`, `out` or
 `target` are left out.

@@ -128,7 +128,9 @@ on the release branch.
    certificate is self-signed and runs for a year, so renew it before October 2027. Not before:
    each tag runs on its own, and pushed together with `v<version>` the plugins could publish while
    Maven Central is still building or failing. Push at most three tags at a time; GitHub starts no
-   workflow for a push of more.
+   workflow for a push of more. While `version` in `gradle.properties` has a `-`, as 1.0.0-rc1
+   does, the editors publish as pre-releases: VS Code's pre-release version and IntelliJ's `eap`
+   channel, so the release versions keep serving the projects on the last release.
 9. Pull request from the release branch into `master`, merged with a merge commit. The tag is
    then reachable from `master`.
 
