@@ -199,7 +199,11 @@ fun `the search answers with what it found`() =
     testApplication {
         routing {
             get("/search") {
-                call.respondElements(elements { li { +"Ashes" } }, selector = "#results", mode = ElementPatchMode.INNER)
+                call.respondElements(
+                    elements { li { +"Ashes" } },
+                    selector = "#results",
+                    mode = ElementPatchMode.INNER,
+                )
             }
         }
 

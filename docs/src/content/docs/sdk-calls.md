@@ -231,8 +231,8 @@ sendAll(
 ```
 
 **Watch out:** it returns when the flow ends; an endless flow keeps the stream open. Inside a
-stream `patchElements { }` sends at once, so an event for a flow or a list is
-`PatchElements(elements { })`. **More:** [Ktor](/ktor/#read-first-then-answer).
+stream `patchElements { }` sends at once, so an event for a flow or a list there is
+`PatchElements(elements { })`, where `elements { }` gives the HTML as a `String`. **More:** [Ktor](/ktor/#read-first-then-answer).
 
 ### sendLatest
 
@@ -470,7 +470,10 @@ class GateMvcController(private val streamlord: Streamlord) {
     @GetMapping("/gate")
     fun gate(request: HttpServletRequest): ResponseEntity<String> =
         if (request.isDatastarRequest) {
-            datastarElements(elements { p { id = "gate"; +"Gorvek opens the gate" } }, streamlord = streamlord)
+            datastarElements(
+                elements { p { id = "gate"; +"Gorvek opens the gate" } },
+                streamlord = streamlord,
+            )
         } else {
             ResponseEntity.ok(elements { h1 { +"Gorvek's gate" } })
         }
@@ -483,7 +486,10 @@ class GateFluxController(private val streamlord: Streamlord) {
     @GetMapping("/gate")
     fun gate(exchange: org.springframework.web.server.ServerWebExchange): ResponseEntity<String> =
         if (exchange.isDatastarRequest) {
-            datastarElements(elements { p { id = "gate"; +"Gorvek opens the gate" } }, streamlord = streamlord)
+            datastarElements(
+                elements { p { id = "gate"; +"Gorvek opens the gate" } },
+                streamlord = streamlord,
+            )
         } else {
             ResponseEntity.ok(elements { h1 { +"Gorvek's gate" } })
         }
@@ -588,7 +594,10 @@ get("/gate") {
 class ElementsMvcController(private val streamlord: Streamlord) {
     @GetMapping("/gate")
     fun gate(): ResponseEntity<String> =
-        datastarElements(elements { p { id = "gate"; +"Merigall bars the gate" } }, streamlord = streamlord)
+        datastarElements(
+            elements { p { id = "gate"; +"Merigall bars the gate" } },
+            streamlord = streamlord,
+        )
 }
 ```
 
@@ -597,7 +606,10 @@ class ElementsMvcController(private val streamlord: Streamlord) {
 class ElementsFluxController(private val streamlord: Streamlord) {
     @GetMapping("/gate")
     fun gate(): ResponseEntity<String> =
-        datastarElements(elements { p { id = "gate"; +"Merigall bars the gate" } }, streamlord = streamlord)
+        datastarElements(
+            elements { p { id = "gate"; +"Merigall bars the gate" } },
+            streamlord = streamlord,
+        )
 }
 ```
 
@@ -694,6 +706,7 @@ A flow carries the events that the stream calls send. Each call has an event:
 | On a stream | As an event |
 | --- | --- |
 | `patchElements(...)` | `PatchElements(...)` |
+| `patchElements { }` | `patchElements { }`, which outside a stream returns the event |
 | `removeElements(selector)` | `PatchElements.remove(selector)` |
 | `patchSignals(...)` | `PatchSignals(json)` |
 | `removeSignals(names)` | `PatchSignals.remove(names)` |
@@ -740,7 +753,8 @@ fun DatastarResponse.toResponseEntity(
 class ResponseMvcController(private val streamlord: Streamlord) {
     @GetMapping("/gate")
     fun gate(): ResponseEntity<String> =
-        elementsResponse { p { id = "gate"; +"Gorvek opens the gate" } }.toResponseEntity(streamlord)
+        elementsResponse { p { id = "gate"; +"Gorvek opens the gate" } }
+            .toResponseEntity(streamlord)
 }
 ```
 
