@@ -201,11 +201,9 @@ You never write this yourself, but it helps to see it once. This is the text the
 <!-- Builds the transcript below; not shown.
 
 ```kotlin wire=first-feed
-PatchElements(
-    elements = "<li>A new head hangs on the wall</li>",
-    selector = "#feed",
-    mode = ElementPatchMode.APPEND,
-)
+patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
+    li { +"A new head hangs on the wall" }
+}
 ```
 -->
 

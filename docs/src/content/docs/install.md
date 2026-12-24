@@ -98,6 +98,7 @@ The examples on these pages leave their imports out. These are the packages they
 | `no.sobernetics.streamlord.ktor.*` | Ktor's calls: `respondDatastar`, `readSignals`, `StreamlordPlugin` |
 | `no.sobernetics.streamlord.spring.*` | Spring's calls: `datastarStream`, `readSignals`, `StreamlordExceptionHandler` |
 | `no.sobernetics.streamlord.html.*` | the kotlinx.html DSL: `dataOnClick`, `signal`, `post`, `patchElements { }`, and the options of an action, `FetchOptions` |
+| `kotlinx.html.*` | the tags themselves and their attributes: `div`, `li`, `id` |
 | `no.sobernetics.streamlord.core.application.*` | `Streamlord`, the instance and its settings, such as `StreamAuthorization` |
 | `no.sobernetics.streamlord.core.domain.*` | the values the calls take, such as `ElementPatchMode`, and the events themselves, `DatastarEvent`, `PatchElements` and `PatchSignals` |
 | `no.sobernetics.streamlord.core.port.driving.*` | `DatastarStream`, the stream a handler writes to, and `patchSignals` of a class |

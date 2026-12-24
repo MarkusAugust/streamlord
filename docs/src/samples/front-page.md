@@ -21,10 +21,9 @@ A patch the client would reject: a mode that needs a selector, without one. It c
 is the point; the SDK throws where the event is built.
 
 ```kotlin sample=stream name=mistake-selector
-patchElements(
-    "<li>A new head</li>",
-    mode = ElementPatchMode.APPEND,
-)
+patchElements(mode = ElementPatchMode.APPEND) {
+    li { +"A new head" }
+}
 ```
 
 An event written by hand and never flushed. Not compiled: it is half a handler.

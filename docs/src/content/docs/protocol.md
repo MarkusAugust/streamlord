@@ -25,7 +25,7 @@ Streamlord will not build an event the client would reject:
 
 ```kotlin sample=statements
 // Refused at construction, not in a browser console.
-PatchElements("<li>x</li>", mode = ElementPatchMode.APPEND)
+patchElements(mode = ElementPatchMode.APPEND) { li { +"x" } }
 ```
 
 Every mode except `outer` and `replace` **requires a selector**, because there is nothing in the
@@ -34,7 +34,7 @@ element itself to say where "before" is.
 Give it a selector and it is fine:
 
 ```kotlin wire=append-mode
-PatchElements("<li>x</li>", selector = "#list", mode = ElementPatchMode.APPEND)
+patchElements(selector = "#list", mode = ElementPatchMode.APPEND) { li { +"x" } }
 ```
 
 Pick a mode and run it; the patch is aimed at the stone in a small wall:
@@ -112,20 +112,23 @@ whole document; an element the selector does not find leaves it on the document.
 without view transitions patches at once. A removal takes both too:
 
 ```kotlin sample=stream
-patchElements(
-    """<ul id="quests"><li>Ashfall</li><li>The Gate</li></ul>""",
-    useViewTransition = true,
-    viewTransitionSelector = "#board",
-)
+patchElements(useViewTransition = true, viewTransitionSelector = "#board") {
+    ul {
+        id = "quests"
+        li { +"Ashfall" }
+        li { +"The Gate" }
+    }
+}
 removeElements("#quest-7", useViewTransition = true)
 ```
 
 ```kotlin wire=view-transition
-PatchElements(
-    """<ul id="quests"><li>Ashfall</li></ul>""",
-    useViewTransition = true,
-    viewTransitionSelector = "#board",
-)
+patchElements(useViewTransition = true, viewTransitionSelector = "#board") {
+    ul {
+        id = "quests"
+        li { +"Ashfall" }
+    }
+}
 ```
 
 ```wire=view-transition
@@ -142,13 +145,22 @@ Streamlord leaves the selector out.
 
 The browser parses `<circle>` as an SVG element only inside an `<svg>`. A patch of shapes on their
 own says so with `namespace`, and the client parses them inside an `<svg>`, or a `<math>` for
-MathML, before it patches them in:
+MathML, before it patches them in.
+
+kotlinx.html has no function for these elements, so write one that makes a tag by its name:
+
+```kotlin sample=declarations
+fun TagConsumer<*>.element(
+    name: String,
+    vararg attributes: Pair<String, String>,
+    block: HTMLTag.() -> Unit = {},
+) = HTMLTag(name, this, mapOf(*attributes), inlineTag = false, emptyTag = false).visit(block)
+```
 
 ```kotlin wire=svg-namespace
-PatchElements(
-    """<circle id="sun" cx="50" cy="50" r="20"></circle>""",
-    namespace = ElementNamespace.SVG,
-)
+patchElements(namespace = ElementNamespace.SVG) {
+    element("circle", "id" to "sun", "cx" to "50", "cy" to "50", "r" to "20")
+}
 ```
 
 ```wire=svg-namespace
@@ -159,11 +171,15 @@ data: elements <circle id="sun" cx="50" cy="50" r="20"></circle>
 
 ```kotlin sample=stream
 patchElements(
-    "<mfrac><mn>1</mn><mn>3</mn></mfrac>",
     selector = "#odds",
     mode = ElementPatchMode.INNER,
     namespace = ElementNamespace.MATHML,
-)
+) {
+    element("mfrac") {
+        element("mn") { +"1" }
+        element("mn") { +"3" }
+    }
+}
 ```
 
 A patch that holds its own `<svg>` or `<math>` needs no namespace. Streamlord refuses the two

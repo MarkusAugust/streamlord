@@ -66,11 +66,12 @@ get("/feed") {
         for (entry in 1L..20L) {
             if (entry <= resumeAfter) continue
             patchElements(
-                "<li>Merigall rides out, entry $entry</li>",
                 selector = "#feed",
                 mode = ElementPatchMode.APPEND,
                 eventId = entry.toString(),
-            )
+            ) {
+                li { +"Merigall rides out, entry $entry" }
+            }
         }
     }
 }
