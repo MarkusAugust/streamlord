@@ -23,7 +23,7 @@ coroutinesNewest = "1.11.0"
 # release the Kotlin floor's compiler reads; checkKotlinFloor says whether it does.
 serialization = "1.11.0"
 kotlinxHtml = "0.12.0"
-ktor = "3.6.2"
+ktor = "3.6.3"
 # The oldest Gradle the plugin promises to run on, which the docs name, and the Kotlin standard library
 # it embeds, the kotlin-stdlib jar in its lib folder: the plugin runs on that library, not on the one
 # its POM names. Change the two together.
@@ -40,11 +40,11 @@ nettyOldestKtor = "4.1.142.Final"
 # 11.0.26 is the last Jetty 11 on Maven Central, and it still has advisories install.md names.
 tomcatOldestKtor = "10.1.63"
 jettyOldestKtor = "11.0.26"
-spring = "7.1.0"
+spring = "7.1.1"
 servlet = "6.1.0"
 # Spring Boot 4.0.8 pins 11.0.24, which has three advisories fixed in 11.0.25; the tests run the current 11.0 line.
 tomcat = "11.0.30"
-reactor = "3.9.0"
+reactor = "3.9.1"
 jackson = "3.3.1"
 jackson2 = "2.23.1"
 # Floors for libraries the build's own tools carry (Dokka, the IntelliJ Platform plugin), raised
@@ -61,7 +61,7 @@ kotlin-analysis-api = { module = "org.jetbrains.kotlin:kotlin-analysis-api", ver
 # Fixed releases of libraries the Analysis API brings in older, with known vulnerabilities.
 # Raise them when Dependabot names a newer fix; drop one once the Analysis API asks for it itself.
 analysis-guava = { module = "com.google.guava:guava", version = "33.8.0-jre" }
-analysis-opentelemetry = { module = "io.opentelemetry:opentelemetry-api", version = "1.69.0" }
+analysis-opentelemetry = { module = "io.opentelemetry:opentelemetry-api", version = "1.69.1" }
 # lz4-java moved to this group, under the same package, and only there gets fixes.
 analysis-lz4 = { module = "at.yawk.lz4:lz4-java", version = "1.16.0" }
 jetbrains-annotations = { module = "org.jetbrains:annotations", version = "26.1.0" }
@@ -98,8 +98,8 @@ spring-webmvc = { module = "org.springframework:spring-webmvc", version.ref = "s
 spring-test = { module = "org.springframework:spring-test", version.ref = "spring" }
 # Compile-only, for :docs-samples: the first-stream page's whole Spring file starts the application
 # with Boot. 4.2 is the Boot line on Framework 7.1, the version the adapter is built against.
-spring-boot = { module = "org.springframework.boot:spring-boot", version = "4.2.0" }
-spring-boot-autoconfigure = { module = "org.springframework.boot:spring-boot-autoconfigure", version = "4.2.0" }
+spring-boot = { module = "org.springframework.boot:spring-boot", version = "4.2.1" }
+spring-boot-autoconfigure = { module = "org.springframework.boot:spring-boot-autoconfigure", version = "4.2.1" }
 # MockMvcTester asserts with AssertJ: compileOnly for the test helpers in :streamlord-spring, and
 # test-only for its tests and :docs-samples. Spring Boot 4.0 manages the 3.27 line.
 assertj-core = { module = "org.assertj:assertj-core", version = "3.27.7" }
