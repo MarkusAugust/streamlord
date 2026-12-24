@@ -1,48 +1,48 @@
-public final class io/github/markusaugust/streamlord/test/DatastarEvents : java/util/List, kotlin/jvm/internal/markers/KMappedMarker {
-	public fun add (ILio/github/markusaugust/streamlord/core/domain/DatastarEvent;)V
+public final class no/sobernetics/streamlord/test/DatastarEvents : java/util/List, kotlin/jvm/internal/markers/KMappedMarker {
 	public synthetic fun add (ILjava/lang/Object;)V
-	public fun add (Lio/github/markusaugust/streamlord/core/domain/DatastarEvent;)Z
+	public fun add (ILno/sobernetics/streamlord/core/domain/DatastarEvent;)V
 	public synthetic fun add (Ljava/lang/Object;)Z
+	public fun add (Lno/sobernetics/streamlord/core/domain/DatastarEvent;)Z
 	public fun addAll (ILjava/util/Collection;)Z
 	public fun addAll (Ljava/util/Collection;)Z
 	public final fun assertEventTypes ([Lkotlin/reflect/KClass;)V
-	public final fun assertExactly ([Lio/github/markusaugust/streamlord/core/domain/DatastarEvent;)V
+	public final fun assertExactly ([Lno/sobernetics/streamlord/core/domain/DatastarEvent;)V
 	public final fun assertNoEvents ()V
-	public final fun assertNoPatchElements-bIxd9AE (Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;Ljava/lang/String;Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementNamespace;Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;)V
-	public static synthetic fun assertNoPatchElements-bIxd9AE$default (Lio/github/markusaugust/streamlord/test/DatastarEvents;Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;Ljava/lang/String;Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementNamespace;Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;ILjava/lang/Object;)V
+	public final fun assertNoPatchElements-bIxd9AE (Ljava/lang/String;Lno/sobernetics/streamlord/core/domain/ElementPatchMode;Ljava/lang/String;Ljava/lang/String;Lno/sobernetics/streamlord/core/domain/ElementNamespace;Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;)V
+	public static synthetic fun assertNoPatchElements-bIxd9AE$default (Lno/sobernetics/streamlord/test/DatastarEvents;Ljava/lang/String;Lno/sobernetics/streamlord/core/domain/ElementPatchMode;Ljava/lang/String;Ljava/lang/String;Lno/sobernetics/streamlord/core/domain/ElementNamespace;Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;ILjava/lang/Object;)V
 	public final fun assertNoSignal (Ljava/lang/String;)V
-	public final fun assertPatchElements-bIxd9AE (Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;Ljava/lang/String;Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementNamespace;Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;)Lio/github/markusaugust/streamlord/core/domain/PatchElements;
-	public static synthetic fun assertPatchElements-bIxd9AE$default (Lio/github/markusaugust/streamlord/test/DatastarEvents;Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;Ljava/lang/String;Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementNamespace;Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;ILjava/lang/Object;)Lio/github/markusaugust/streamlord/core/domain/PatchElements;
-	public final fun assertPatchSignals (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;)Lio/github/markusaugust/streamlord/core/domain/PatchSignals;
-	public static synthetic fun assertPatchSignals$default (Lio/github/markusaugust/streamlord/test/DatastarEvents;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;ILjava/lang/Object;)Lio/github/markusaugust/streamlord/core/domain/PatchSignals;
+	public final fun assertPatchElements-bIxd9AE (Ljava/lang/String;Lno/sobernetics/streamlord/core/domain/ElementPatchMode;Ljava/lang/String;Ljava/lang/String;Lno/sobernetics/streamlord/core/domain/ElementNamespace;Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;)Lno/sobernetics/streamlord/core/domain/PatchElements;
+	public static synthetic fun assertPatchElements-bIxd9AE$default (Lno/sobernetics/streamlord/test/DatastarEvents;Ljava/lang/String;Lno/sobernetics/streamlord/core/domain/ElementPatchMode;Ljava/lang/String;Ljava/lang/String;Lno/sobernetics/streamlord/core/domain/ElementNamespace;Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;ILjava/lang/Object;)Lno/sobernetics/streamlord/core/domain/PatchElements;
+	public final fun assertPatchSignals (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;)Lno/sobernetics/streamlord/core/domain/PatchSignals;
+	public static synthetic fun assertPatchSignals$default (Lno/sobernetics/streamlord/test/DatastarEvents;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;ILjava/lang/Object;)Lno/sobernetics/streamlord/core/domain/PatchSignals;
 	public final fun assertSignal (Ljava/lang/String;Ljava/lang/Object;)V
 	public fun clear ()V
-	public fun contains (Lio/github/markusaugust/streamlord/core/domain/DatastarEvent;)Z
 	public final fun contains (Ljava/lang/Object;)Z
+	public fun contains (Lno/sobernetics/streamlord/core/domain/DatastarEvent;)Z
 	public fun containsAll (Ljava/util/Collection;)Z
 	public fun equals (Ljava/lang/Object;)Z
-	public fun get (I)Lio/github/markusaugust/streamlord/core/domain/DatastarEvent;
 	public synthetic fun get (I)Ljava/lang/Object;
+	public fun get (I)Lno/sobernetics/streamlord/core/domain/DatastarEvent;
 	public final fun getMessages ()Ljava/util/List;
-	public final fun getSignals ()Lio/github/markusaugust/streamlord/core/json/JsonObject;
+	public final fun getSignals ()Lno/sobernetics/streamlord/core/json/JsonObject;
 	public fun getSize ()I
 	public fun hashCode ()I
-	public fun indexOf (Lio/github/markusaugust/streamlord/core/domain/DatastarEvent;)I
 	public final fun indexOf (Ljava/lang/Object;)I
+	public fun indexOf (Lno/sobernetics/streamlord/core/domain/DatastarEvent;)I
 	public fun isEmpty ()Z
 	public fun iterator ()Ljava/util/Iterator;
-	public fun lastIndexOf (Lio/github/markusaugust/streamlord/core/domain/DatastarEvent;)I
 	public final fun lastIndexOf (Ljava/lang/Object;)I
+	public fun lastIndexOf (Lno/sobernetics/streamlord/core/domain/DatastarEvent;)I
 	public fun listIterator ()Ljava/util/ListIterator;
 	public fun listIterator (I)Ljava/util/ListIterator;
-	public fun remove (I)Lio/github/markusaugust/streamlord/core/domain/DatastarEvent;
 	public synthetic fun remove (I)Ljava/lang/Object;
+	public fun remove (I)Lno/sobernetics/streamlord/core/domain/DatastarEvent;
 	public fun remove (Ljava/lang/Object;)Z
 	public fun removeAll (Ljava/util/Collection;)Z
 	public fun replaceAll (Ljava/util/function/UnaryOperator;)V
 	public fun retainAll (Ljava/util/Collection;)Z
-	public fun set (ILio/github/markusaugust/streamlord/core/domain/DatastarEvent;)Lio/github/markusaugust/streamlord/core/domain/DatastarEvent;
 	public synthetic fun set (ILjava/lang/Object;)Ljava/lang/Object;
+	public fun set (ILno/sobernetics/streamlord/core/domain/DatastarEvent;)Lno/sobernetics/streamlord/core/domain/DatastarEvent;
 	public final fun size ()I
 	public fun sort (Ljava/util/Comparator;)V
 	public fun subList (II)Ljava/util/List;
@@ -51,29 +51,29 @@ public final class io/github/markusaugust/streamlord/test/DatastarEvents : java/
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class io/github/markusaugust/streamlord/test/DatastarEventsKt {
-	public static final fun datastarEvents (Ljava/lang/String;)Lio/github/markusaugust/streamlord/test/DatastarEvents;
-	public static final fun datastarEvents (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lio/github/markusaugust/streamlord/test/DatastarEvents;
+public final class no/sobernetics/streamlord/test/DatastarEventsKt {
+	public static final fun datastarEvents (Ljava/lang/String;)Lno/sobernetics/streamlord/test/DatastarEvents;
+	public static final fun datastarEvents (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lno/sobernetics/streamlord/test/DatastarEvents;
 }
 
-public final class io/github/markusaugust/streamlord/test/LiveDatastarStream : java/lang/AutoCloseable {
-	public static final field Companion Lio/github/markusaugust/streamlord/test/LiveDatastarStream$Companion;
-	public final fun awaitPatchElements-qbehDQM (Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;Ljava/lang/String;Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementNamespace;Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun awaitPatchElements-qbehDQM$default (Lio/github/markusaugust/streamlord/test/LiveDatastarStream;Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementPatchMode;Ljava/lang/String;Ljava/lang/String;Lio/github/markusaugust/streamlord/core/domain/ElementNamespace;Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+public final class no/sobernetics/streamlord/test/LiveDatastarStream : java/lang/AutoCloseable {
+	public static final field Companion Lno/sobernetics/streamlord/test/LiveDatastarStream$Companion;
+	public final fun awaitPatchElements-qbehDQM (Ljava/lang/String;Lno/sobernetics/streamlord/core/domain/ElementPatchMode;Ljava/lang/String;Ljava/lang/String;Lno/sobernetics/streamlord/core/domain/ElementNamespace;Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun awaitPatchElements-qbehDQM$default (Lno/sobernetics/streamlord/test/LiveDatastarStream;Ljava/lang/String;Lno/sobernetics/streamlord/core/domain/ElementPatchMode;Ljava/lang/String;Ljava/lang/String;Lno/sobernetics/streamlord/core/domain/ElementNamespace;Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Duration;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun awaitSignal-exY8QGI (Ljava/lang/String;Ljava/lang/Object;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun awaitSignal-exY8QGI$default (Lio/github/markusaugust/streamlord/test/LiveDatastarStream;Ljava/lang/String;Ljava/lang/Object;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun awaitSignal-exY8QGI$default (Lno/sobernetics/streamlord/test/LiveDatastarStream;Ljava/lang/String;Ljava/lang/Object;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public fun close ()V
-	public final fun getReceived ()Lio/github/markusaugust/streamlord/test/DatastarEvents;
+	public final fun getReceived ()Lno/sobernetics/streamlord/test/DatastarEvents;
 	public final fun getResponseHeaders ()Ljava/util/Map;
 	public final fun next-VtjQ1oo (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun next-VtjQ1oo$default (Lio/github/markusaugust/streamlord/test/LiveDatastarStream;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun next-VtjQ1oo$default (Lno/sobernetics/streamlord/test/LiveDatastarStream;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
-public final class io/github/markusaugust/streamlord/test/LiveDatastarStream$Companion {
+public final class no/sobernetics/streamlord/test/LiveDatastarStream$Companion {
 	public final fun getDEFAULT_TIMEOUT-UwyO8pc ()J
-	public final fun of (Ljava/io/Reader;Ljava/lang/AutoCloseable;)Lio/github/markusaugust/streamlord/test/LiveDatastarStream;
-	public static synthetic fun of$default (Lio/github/markusaugust/streamlord/test/LiveDatastarStream$Companion;Ljava/io/Reader;Ljava/lang/AutoCloseable;ILjava/lang/Object;)Lio/github/markusaugust/streamlord/test/LiveDatastarStream;
-	public final fun open-exY8QGI (Ljava/net/URI;Ljava/util/Map;JLjava/lang/String;)Lio/github/markusaugust/streamlord/test/LiveDatastarStream;
-	public static synthetic fun open-exY8QGI$default (Lio/github/markusaugust/streamlord/test/LiveDatastarStream$Companion;Ljava/net/URI;Ljava/util/Map;JLjava/lang/String;ILjava/lang/Object;)Lio/github/markusaugust/streamlord/test/LiveDatastarStream;
+	public final fun of (Ljava/io/Reader;Ljava/lang/AutoCloseable;)Lno/sobernetics/streamlord/test/LiveDatastarStream;
+	public static synthetic fun of$default (Lno/sobernetics/streamlord/test/LiveDatastarStream$Companion;Ljava/io/Reader;Ljava/lang/AutoCloseable;ILjava/lang/Object;)Lno/sobernetics/streamlord/test/LiveDatastarStream;
+	public final fun open-Wn2Vu4Y (Ljava/net/URI;Ljava/lang/String;Ljava/util/Map;J)Lno/sobernetics/streamlord/test/LiveDatastarStream;
+	public static synthetic fun open-Wn2Vu4Y$default (Lno/sobernetics/streamlord/test/LiveDatastarStream$Companion;Ljava/net/URI;Ljava/lang/String;Ljava/util/Map;JILjava/lang/Object;)Lno/sobernetics/streamlord/test/LiveDatastarStream;
 }
 

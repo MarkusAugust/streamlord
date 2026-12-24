@@ -6,7 +6,7 @@ import { SignalNavigationProvider } from "../src/signalNavigation.ts";
 import { placesIn, SignalIndex, type Places } from "../src/signalIndex.ts";
 import { signalsOf } from "../src/analysis.ts";
 
-const dsl = "import io.github.markusaugust.streamlord.html.*\n";
+const dsl = "import no.sobernetics.streamlord.html.*\n";
 
 /** Open documents by path, as the editor holds them, with an index over them. */
 function workspaceOf(files: Record<string, string>) {
@@ -119,6 +119,15 @@ describe("signal navigation", () => {
     const w = workspaceOf({ "/w/page.html": `<input data-bind="user-na|me"><span data-text="$user-name"></span>` });
     const [doc, pos] = w.at("/w/page.html");
     assert.throws(() => w.provider.prepareRename(doc, pos), /hyphen/);
+  });
+
+  it("refuses a rename from a template of a signal a page names by a property, saying to rename the property", async () => {
+    const w = workspaceOf({
+      "/w/Page.kt": `${dsl}data class SearchSignals(val query: String = "")\nfun FlowContent.f() { input { dataBind(SearchSignals::query) } }`,
+      "/w/page.html": `<span data-text="$que|ry"></span>`,
+    });
+    const [doc, pos] = w.at("/w/page.html");
+    await assert.rejects(() => w.provider.provideRenameEdits(doc, pos, "term"), /property .*Kotlin's rename/);
   });
 
   it("lists no signal under the one asked for among its references", async () => {

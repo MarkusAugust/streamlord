@@ -1,0 +1,8 @@
+{"what":"file","language":"kotlin"}
+{"what":"diagnostic","code":"kotlin-interpolation","link":"https://streamlord.sobernetics.no/messages/#kotlin-interpolation","message":"Kotlin interpolates $n here, and data-ref takes a signal name, not an expression. Write n.","range":"2:31-2:33","severity":"Error","source":"streamlord"}
+{"what":"action","at":"1:1-4:1","n":0,"after":"fun f(n: Int) {\n    attributes[\"data-ref\"] = \"n\"\n}\n","edits":[{"file":"drawn/kotlin/kotlin-interpolation-4.kt","range":"2:31-2:33","text":"n"}],"kind":"quickfix","preferred":true,"title":"Write n"}
+{"what":"action","at":"2:31-2:33","n":0,"after":"fun f(n: Int) {\n    attributes[\"data-ref\"] = \"n\"\n}\n","edits":[{"file":"drawn/kotlin/kotlin-interpolation-4.kt","range":"2:31-2:33","text":"n"}],"kind":"quickfix","preferred":true,"title":"Write n"}
+{"what":"hover","at":"2:17-2:25","answers":[{"contents":[{"value":"f66c210678c9"}],"range":"2:17-2:25"}]}
+{"what":"hover","at":"2:31-2:33","answers":[{"contents":["**$n**\n\nDatastar reads it as `$['n']`, the signal path n in its store."],"range":"2:31-2:33"}]}
+{"what":"rename","at":"1:1-4:1","error":"No signal here to rename."}
+{"what":"scopes","line":2,"tokens":[["    ",""],["attributes[",""],["\"","punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"],["data-","entity.other.attribute-name.datastar.prefix"],["ref","entity.other.attribute-name.datastar.plugin"],["\"","punctuation.definition.string.end.kotlin string.quoted.double.kotlin"],["]",""],[" = ",""],["\"","string.quoted.double.kotlin"],["$n","string.quoted.double.kotlin"],["\"","string.quoted.double.kotlin"]]}

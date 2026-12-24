@@ -1,4 +1,4 @@
-package io.github.markusaugust.streamlord.wire
+package no.sobernetics.streamlord.wire
 
 import java.net.Inet4Address
 import java.net.InetAddress

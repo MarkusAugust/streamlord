@@ -34,7 +34,7 @@ class FakeIndex {
 }
 
 /** The DSL's import, without which a DSL-named call is somebody else's. */
-const DSL = "import io.github.markusaugust.streamlord.html.*\n";
+const DSL = "import no.sobernetics.streamlord.html.*\n";
 
 const kotlinSrc = `${DSL}div {
     dataSignals("count" to 0, "open" to false)
@@ -161,9 +161,9 @@ describe("completion provider", () => {
     const value = "<a href=/x id= data-";
     assert.deepEqual(complete(pdoc(value), 0, value.length, index), [], value);
     // CodeQL's input, which never finished before. It ends on a name the caret completes, so the
-    // whole reading is timed.
-    const hostile = (n: number) => "<A " + "!= ".repeat(n) + "data-on:click__";
-    assertGrowsLinearly("completing after a run of !=", 200, hostile, (src) => {
+    // whole reading is timed. The != come in pairs: after an odd number the name is read as a value.
+    const hostile = (n: number) => "<A " + "!= ".repeat(2 * n) + "data-on:click__";
+    assertGrowsLinearly("completing after a run of !=", 100, hostile, (src) => {
       assert.ok(complete(pdoc(src), 0, src.length, index).some((i) => i.label === "debounce"), "modifiers at the end of the hostile input");
     });
   });
@@ -450,6 +450,6 @@ describe("playground html template", () => {
   it("matches the expectations written in the file", () => {
     const html = readFileSync(new URL("./fixtures/template.html", import.meta.url), "utf8");
     const codes = diagnose(html, false, "data-", [], null, null).map((i) => i.code);
-    assert.deepEqual(codes, ["unknown-modifier", "modifier-args", "missing-key", "unknown-attribute", "expression-syntax", "pro-attribute", "pro-attribute", "prefix-mismatch"]);
+    assert.deepEqual(codes, ["unknown-modifier", "modifier-args", "missing-key", "unknown-attribute", "expression-syntax", "value-as-expression", "pro-attribute", "pro-attribute", "prefix-mismatch"]);
   });
 });

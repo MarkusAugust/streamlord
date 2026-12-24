@@ -1,6 +1,6 @@
 package forge.routes
 
-import io.github.markusaugust.streamlord.ktor.*
+import no.sobernetics.streamlord.ktor.*
 import io.ktor.server.application.*
 import io.ktor.server.routing.*
 

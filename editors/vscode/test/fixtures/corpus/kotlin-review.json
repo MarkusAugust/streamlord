@@ -2,6 +2,6 @@
   "$comment": "Cases from the review of the interpolation judgement, judged by both editors alike: markup only when a placeholder's whole result is markup, + chains inside templates, the scope of names, Streamlord's own helpers and kotlinx.html output, quick fixes that would change the page, and how placeholders are named. A case may give `constants`, the workspace's const val names.",
   "kind": "kotlin",
   "cases": [
-    {"name":"a Streamlord helper in a DSL call is the author's code","source":"import io.github.markusaugust.streamlord.html.dataText\nimport io.github.markusaugust.streamlord.html.signal\n\nfun FlowContent.f() = p { dataText(\"${signal(\"running\")} ? 'Stop' : 'Go'\") }","issues":[]}
+    {"name":"a Streamlord helper in a DSL call is the author's code","source":"import no.sobernetics.streamlord.html.dataText\nimport no.sobernetics.streamlord.html.signal\n\nfun FlowContent.f() = p { dataText(\"${signal(\"running\")} ? 'Stop' : 'Go'\") }","issues":[]}
   ]
 }

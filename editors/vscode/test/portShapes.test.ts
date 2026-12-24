@@ -39,7 +39,7 @@ function problems(type: string, value: unknown, at: string): string[] {
   return out;
 }
 
-const kotlin = 'import io.github.markusaugust.streamlord.html.*\nfun f(count: Int) = div { dataOnClick("@get(\'/x\'); $count++"); dataText("\\$count") }\nval p = "<p data-text=\\"$count\\">${count}</p>"\n@Serializable data class Form(val email: String = "")\nfun Route.r() { get("/a/{id}") { call.readSignals<Form>() } }\nconst val LABEL = "x"\n';
+const kotlin = 'import no.sobernetics.streamlord.html.*\nfun f(count: Int) = div { dataOnClick("@get(\'/x\'); $count++"); dataText("\\$count") }\nval p = "<p data-text=\\"$count\\">${count}</p>"\n@Serializable data class Form(val email: String = "")\nfun Route.r() { get("/a/{id}") { call.readSignals<Form>() } }\nconst val LABEL = "x"\n';
 const html = '<div data-signals:count="0" data-on:click="@post(\'/x\', {headers: {}})" data-text="$count + $nope" id="a" class="b"></div>';
 
 describe("what the port hands over has the shape its types declare", () => {
@@ -90,7 +90,14 @@ describe("what the port hands over has the shape its types declare", () => {
     const reader = new port.StreamReader();
     check("StreamEvent", reader.feed(": hello\n\nevent: datastar-patch-signals\nid: 1\ndata: signals {\"a\":1}\n\nevent: datastar-patch-elements\ndata: elements <p>x</p>\n"), "feed");
     check("StreamEvent", reader.finish(), "finish");
-    for (const patch of ['{"a": 1}', '{"a": {"__proto__": 1}}']) check("PatchedStore", port.applySignalPatch("{}", patch, null), "applySignalPatch");
+    const replay = new port.SignalReplay();
+    check("ReplayView", replay.view(), "view");
+    for (const patch of ['{"a": 1}', '{"a": {"__proto__": 1}}']) {
+      replay.add({ event: "datastar-patch-signals", id: null, retry: null, args: { signals: patch }, raw: "", receivedAt: 0 });
+      check("ReplayView", replay.view(), "view");
+    }
+    replay.back();
+    check("ReplayView", replay.view(), "view");
     assert.deepEqual(found, []);
   });
 });

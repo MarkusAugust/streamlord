@@ -1,4 +1,4 @@
-import io.github.markusaugust.streamlord.html.*
+import no.sobernetics.streamlord.html.*
 
 fun f() {
     x.dataSignals("my-x" to 1)

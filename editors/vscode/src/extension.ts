@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { defaultPrefix, type Issue, type Route } from "./analysis.ts";
+import { defaultPrefix, languageOfFile, markupByName, workspaceFiles, type Issue, type Route } from "./analysis.ts";
 import { IssueStore, StreamlordCodeActionProvider } from "./codeActions.ts";
 import { applyRecommendedColors, followThemeChange, removeRecommendedColors } from "./colors.ts";
 import { StreamlordCompletionProvider } from "./completion.ts";
@@ -24,7 +24,36 @@ export function activate(context: vscode.ExtensionContext): void {
   // A blank prefix is the default one, as in IntelliJ: no Datastar bundle reads an attribute without one.
   const prefix = () => config().get<string>("attributePrefix", defaultPrefix()).trim() || defaultPrefix();
   const markup = new Set(markupLanguages());
-  const selector: vscode.DocumentSelector = [{ language: "kotlin" }, ...[...markup].map((language) => ({ language }))];
+  // A template is read by its file name, as the workspace index reads it, whatever language another extension gives it:
+  // a Ruby extension opens .html.erb as ruby. One no extension gives a language, .peb, .jte or .twig, opens as plain text,
+  // and is read by its extension; other plain text, and Ruby's and PHP's own files, are left alone.
+  const files = workspaceFiles();
+  const plainTemplates = `**/*.{${files.markupExtensions.join(",")}}`;
+  const namedTemplates = `**/*.{${files.markupNames.join(",")}}`;
+  const fileName = (document: vscode.TextDocument) => document.uri.path.slice(document.uri.path.lastIndexOf("/") + 1);
+  const plainMarkup = (document: vscode.TextDocument) => document.languageId === "plaintext" && languageOfFile(fileName(document)) === "html";
+  const isMarkup = (document: vscode.TextDocument) => markup.has(document.languageId) || plainMarkup(document) || markupByName(fileName(document));
+  // A glob cannot tell card.erb, a view, from card.js.erb, a script, so every .erb is selected and a provider answers
+  // only in a document that is read.
+  const selector: vscode.DocumentSelector = [
+    { language: "kotlin" },
+    ...[...markup].map((language) => ({ language })),
+    { language: "plaintext", pattern: plainTemplates },
+    { pattern: namedTemplates },
+    { pattern: "**/*.erb" },
+  ];
+  const isRead = (document: vscode.TextDocument) => document.languageId === "kotlin" || isMarkup(document);
+  const reading = <T extends object>(provider: T): T =>
+    new Proxy(provider, {
+      get(target, key) {
+        const value: unknown = Reflect.get(target, key, target);
+        if (typeof value !== "function") return value;
+        const takesDocument = typeof key === "string" && (key.startsWith("provide") || key === "prepareRename");
+        return takesDocument
+          ? (document: vscode.TextDocument, ...rest: unknown[]) => (isRead(document) ? value.apply(target, [document, ...rest]) : undefined)
+          : value.bind(target);
+      },
+    });
   const issues = new IssueStore();
 
   const diagnostics = vscode.languages.createDiagnosticCollection("streamlord");
@@ -50,7 +79,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const lint = (document: vscode.TextDocument) => {
     const kotlin = document.languageId === "kotlin";
-    const read = config().get<boolean>("diagnostics.enabled", true) && (kotlin || (markup.has(document.languageId) && config().get<boolean>("diagnostics.html", true)));
+    const read = config().get<boolean>("diagnostics.enabled", true) && (kotlin || (isMarkup(document) && config().get<boolean>("diagnostics.html", true)));
     // A document no longer read has no problems to show, and none to offer a fix for.
     if (!read) {
       diagnostics.delete(document.uri);
@@ -86,7 +115,7 @@ export function activate(context: vscode.ExtensionContext): void {
   };
 
   const schedule = (document: vscode.TextDocument) => {
-    if (document.languageId !== "kotlin" && !markup.has(document.languageId)) return;
+    if (document.languageId !== "kotlin" && !isMarkup(document)) return;
     later.request(document.uri.toString(), () => lint(document));
   };
 
@@ -115,13 +144,13 @@ export function activate(context: vscode.ExtensionContext): void {
         vscode.workspace.textDocuments.forEach(lint);
       }
     }),
-    vscode.languages.registerCompletionItemProvider(selector, new StreamlordCompletionProvider(signals, prefix), "$", "@", "#", "_", ".", "-", ":"),
-    vscode.languages.registerHoverProvider(selector, new StreamlordHoverProvider(prefix)),
-    vscode.languages.registerSignatureHelpProvider(selector, new StreamlordSignatureHelpProvider(prefix), "(", ","),
-    vscode.languages.registerDefinitionProvider(selector, navigation),
-    vscode.languages.registerReferenceProvider(selector, navigation),
-    vscode.languages.registerRenameProvider(selector, navigation),
-    vscode.languages.registerCodeActionsProvider(selector, new StreamlordCodeActionProvider(issues), { providedCodeActionKinds: StreamlordCodeActionProvider.kinds }),
+    vscode.languages.registerCompletionItemProvider(selector, reading(new StreamlordCompletionProvider(signals, prefix)), "$", "@", "#", "_", ".", "-", ":"),
+    vscode.languages.registerHoverProvider(selector, reading(new StreamlordHoverProvider(prefix))),
+    vscode.languages.registerSignatureHelpProvider(selector, reading(new StreamlordSignatureHelpProvider(prefix)), "(", ","),
+    vscode.languages.registerDefinitionProvider(selector, reading(navigation)),
+    vscode.languages.registerReferenceProvider(selector, reading(navigation)),
+    vscode.languages.registerRenameProvider(selector, reading(navigation)),
+    vscode.languages.registerCodeActionsProvider(selector, reading(new StreamlordCodeActionProvider(issues)), { providedCodeActionKinds: StreamlordCodeActionProvider.kinds }),
     vscode.commands.registerCommand("streamlord.inspector.open", () => inspector.open()),
     vscode.commands.registerCommand("streamlord.colors.apply", () => applyRecommendedColors()),
     vscode.commands.registerCommand("streamlord.colors.remove", () => removeRecommendedColors()),

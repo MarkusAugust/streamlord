@@ -18,7 +18,7 @@
     "dsl-file": {
       "comment": "From the DSL's import, or its own package, to the end of the file: a file calls the DSL's top-level functions only through one, so only there are its calls Streamlord's. The region adds a scope and Kotlin's grammar inside it, nothing else; streamlord.kotlin.dsl.injection colours the calls in it, at any depth, and this grammar stays out of it so it does not open again.",
       "name": "meta.dsl-file.streamlord",
-      "begin": "^(?=[ \\t]*(?:import[ \\t]+io\\.github\\.markusaugust\\.streamlord\\.html\\.|package[ \\t]+io\\.github\\.markusaugust\\.streamlord\\.html(?![\\p{L}\\p{Nd}_])))",
+      "begin": "^(?=[ \\t]*(?:import[ \\t]+no\\.sobernetics\\.streamlord\\.html\\.|package[ \\t]+no\\.sobernetics\\.streamlord\\.html(?![\\p{L}\\p{Nd}_])))",
       "end": "(?!)",
       "patterns": [
         {
@@ -103,6 +103,93 @@
             }
           ],
           "name": "meta.kotlin-string.streamlord"
+        },
+        {
+          "comment": "A + chain that starts with a literal, over as many lines as it takes: the diagnostics read it as the one string it makes, so each of its literals is the expression's, and the code between them is Kotlin's. It ends at the end of the first line that does not end with + or =, or before a ; or }.",
+          "begin": "\\b(attributes)(\\s*\\[\\s*)(\")(data-(?:star-)?(?:custom-validity|on-signal-patch|view-transition|on-intersect|on-interval|replace-url|on-resize|computed|animate|signals|effect|on-raf|class|style|attr|init|show|text|on)(?=[:\"]|__)[A-Za-z0-9_:.-]*)(\")(\\s*\\])(\\s*)(=)(?=\\s*(?:\\$*\"(?!\"\")|$))",
+          "beginCaptures": {
+            "3": {
+              "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
+            },
+            "4": {
+              "patterns": [
+                {
+                  "include": "streamlord.html.injection#attribute-name"
+                }
+              ]
+            },
+            "5": {
+              "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
+            },
+            "8": {
+              "name": "keyword.operator.assignment.kotlin"
+            }
+          },
+          "end": "(?<=[^+=\\s])(?=[ \\t]*$)|(?=[ \\t]*[;}])",
+          "patterns": [
+            {
+              "begin": "(\\$*\")(?!\"\")",
+              "beginCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
+                }
+              },
+              "end": "(\")",
+              "endCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
+                }
+              },
+              "patterns": [
+                {
+                  "begin": "\\G(?<=\\$\\$\\$\")",
+                  "end": "(?=\")",
+                  "name": "meta.kotlin-template.three.streamlord",
+                  "contentName": "meta.embedded.inline.datastar",
+                  "patterns": [
+                    {
+                      "include": "source.datastar"
+                    },
+                    {
+                      "include": "#kotlin-escapes"
+                    }
+                  ]
+                },
+                {
+                  "begin": "\\G(?<=\\$\\$\")",
+                  "end": "(?=\")",
+                  "name": "meta.kotlin-template.two.streamlord",
+                  "contentName": "meta.embedded.inline.datastar",
+                  "patterns": [
+                    {
+                      "include": "source.datastar"
+                    },
+                    {
+                      "include": "#kotlin-escapes"
+                    }
+                  ]
+                },
+                {
+                  "begin": "\\G",
+                  "end": "(?=\")",
+                  "name": "meta.kotlin-template.one.streamlord",
+                  "contentName": "meta.embedded.inline.datastar",
+                  "patterns": [
+                    {
+                      "include": "source.datastar"
+                    },
+                    {
+                      "include": "#kotlin-escapes"
+                    }
+                  ]
+                }
+              ],
+              "name": "meta.kotlin-string.streamlord"
+            },
+            {
+              "include": "source.kotlin"
+            }
+          ]
         },
         {
           "match": "\\b(attributes)(\\s*\\[\\s*)(\")(data-(?:star-)?(?:on-signal-patch-filter|scroll-into-view|custom-validity|on-signal-patch|view-transition|preserve-attr|ignore-morph|json-signals|on-intersect|query-string|match-media|on-interval|replace-url|indicator|on-resize|computed|animate|persist|signals|effect|ignore|on-raf|class|nonce|style|attr|bind|init|show|text|ref|on)(?=[:\"]|__)[A-Za-z0-9_:.-]*)(\")(\\s*\\])",
@@ -220,19 +307,13 @@
         }
       ]
     },
-    "expression-call-first-arg": {
-      "comment": "dataOnClick(\"...\"), dataText(\"...\") and friends: the first argument is the expression, in any kind of string, or passed by name. After a receiver too, where a grammar may colour the call from its dot.",
+    "expression-chain": {
+      "comment": "What follows an expression's first literal up to its end: a literal after a +, or first on a line, which only a + at the end of the line before reaches, is the expression's too. A bracket or a brace holds Kotlin, and so does the rest.",
       "patterns": [
         {
-          "begin": "(?:(\\??\\.)\\s*)?\\b((?:dataCustomValidity|dataViewTransition|dataOnSignalPatch|dataOnIntersect|dataOnInterval|dataReplaceUrl|clipboardExpr|dataOnKeydown|dataOnChange|dataOnResize|dataOnSubmit|dataOnClick|dataOnFetch|dataOnInput|dataEffect|deleteExpr|setAllExpr|dataOnRaf|patchExpr|queryExpr|dataInit|dataShow|dataText|peekExpr|postExpr|getExpr|putExpr|peek|fit))(\\s*\\(\\s*(?:expression\\s*(=)\\s*)?)(\\$*\"\"\")",
+          "begin": "(?:(?<=\\+)|^)[ \\t]*(\\$*\"\"\")",
           "beginCaptures": {
-            "2": {
-              "name": "entity.name.function.kotlin"
-            },
-            "4": {
-              "name": "keyword.operator.assignment.kotlin"
-            },
-            "5": {
+            "1": {
               "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
             }
           },
@@ -246,19 +327,12 @@
             {
               "include": "#expression-string-body"
             }
-          ],
-          "name": "meta.kotlin-string.streamlord"
+          ]
         },
         {
-          "begin": "(?:(\\??\\.)\\s*)?\\b((?:dataCustomValidity|dataViewTransition|dataOnSignalPatch|dataOnIntersect|dataOnInterval|dataReplaceUrl|clipboardExpr|dataOnKeydown|dataOnChange|dataOnResize|dataOnSubmit|dataOnClick|dataOnFetch|dataOnInput|dataEffect|deleteExpr|setAllExpr|dataOnRaf|patchExpr|queryExpr|dataInit|dataShow|dataText|peekExpr|postExpr|getExpr|putExpr|peek|fit))(\\s*\\(\\s*(?:expression\\s*(=)\\s*)?)(\\$*\"(?!\"\"))",
+          "begin": "(?:(?<=\\+)|^)[ \\t]*(\\$*\"(?!\"\"))",
           "beginCaptures": {
-            "2": {
-              "name": "entity.name.function.kotlin"
-            },
-            "4": {
-              "name": "keyword.operator.assignment.kotlin"
-            },
-            "5": {
+            "1": {
               "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
             }
           },
@@ -271,6 +345,106 @@
           "patterns": [
             {
               "include": "#expression-string-body"
+            }
+          ]
+        },
+        {
+          "include": "#kotlin-brackets"
+        },
+        {
+          "include": "#kotlin-braces"
+        },
+        {
+          "include": "source.kotlin"
+        }
+      ]
+    },
+    "kotlin-braces": {
+      "comment": "A lambda joined into an expression, run { \"b\" }, whose literals are Kotlin's.",
+      "begin": "\\{",
+      "end": "\\}",
+      "patterns": [
+        {
+          "include": "#kotlin-braces"
+        },
+        {
+          "include": "source.kotlin"
+        }
+      ]
+    },
+    "expression-call-first-arg": {
+      "comment": "dataOnClick(\"...\"), dataText(\"...\") and friends: the first argument is the expression, in any kind of string, or passed by name. After a receiver too, where a grammar may colour the call from its dot.",
+      "patterns": [
+        {
+          "begin": "(?:(\\??\\.)\\s*)?\\b((?:dataCustomValidity|dataViewTransition|dataOnSignalPatch|dataOnIntersect|dataOnInterval|dataReplaceUrl|clipboardExpr|dataOnKeydown|dataOnChange|dataOnResize|dataOnSubmit|peekFunction|dataOnClick|dataOnFetch|dataOnInput|dataEffect|deleteExpr|setAllExpr|dataOnRaf|patchExpr|queryExpr|dataInit|dataShow|dataText|postExpr|getExpr|putExpr|peek|fit))(\\s*\\(\\s*(?:expression\\s*(=)\\s*)?)(?=\\$*\"\"\")",
+          "beginCaptures": {
+            "2": {
+              "name": "entity.name.function.kotlin"
+            },
+            "4": {
+              "name": "keyword.operator.assignment.kotlin"
+            }
+          },
+          "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
+          "patterns": [
+            {
+              "begin": "\\G(\\$*\"\"\")",
+              "beginCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
+                }
+              },
+              "end": "(\"\"\")",
+              "endCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
+                }
+              },
+              "patterns": [
+                {
+                  "include": "#expression-string-body"
+                }
+              ]
+            },
+            {
+              "include": "#expression-chain"
+            }
+          ],
+          "name": "meta.kotlin-string.streamlord"
+        },
+        {
+          "begin": "(?:(\\??\\.)\\s*)?\\b((?:dataCustomValidity|dataViewTransition|dataOnSignalPatch|dataOnIntersect|dataOnInterval|dataReplaceUrl|clipboardExpr|dataOnKeydown|dataOnChange|dataOnResize|dataOnSubmit|peekFunction|dataOnClick|dataOnFetch|dataOnInput|dataEffect|deleteExpr|setAllExpr|dataOnRaf|patchExpr|queryExpr|dataInit|dataShow|dataText|postExpr|getExpr|putExpr|peek|fit))(\\s*\\(\\s*(?:expression\\s*(=)\\s*)?)(?=\\$*\"(?!\"\"))",
+          "beginCaptures": {
+            "2": {
+              "name": "entity.name.function.kotlin"
+            },
+            "4": {
+              "name": "keyword.operator.assignment.kotlin"
+            }
+          },
+          "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
+          "patterns": [
+            {
+              "begin": "\\G(\\$*\"(?!\"\"))",
+              "beginCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
+                }
+              },
+              "end": "(\")",
+              "endCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
+                }
+              },
+              "patterns": [
+                {
+                  "include": "#expression-string-body"
+                }
+              ]
+            },
+            {
+              "include": "#expression-chain"
             }
           ],
           "name": "meta.kotlin-string.streamlord"
@@ -281,7 +455,7 @@
       "comment": "dataOn(\"click\", \"...\"), dataComputed(\"name\", \"...\"): the second argument is the expression, the first a plain string. No capture of a rule that may run many times on a line has patterns of its own: the engine copies the line up to each such capture, which a long line pays for on every call.",
       "patterns": [
         {
-          "begin": "(?:(\\??\\.)\\s*)?\\b((?:dataComputed|dataAnimate|dataSignals|dataClass|dataStyle|dataAttr|setExpr|dataOn|intl))(\\s*\\(\\s*(?:(?!expression\\b)[A-Za-z_][A-Za-z0-9_]*\\s*(=)\\s*)?)(\\$*\"[^\"\\n]*\")(\\s*,\\s*(?:expression\\s*(=)\\s*)?)(\\$*\"\"\")",
+          "begin": "(?:(\\??\\.)\\s*)?\\b((?:dataComputed|dataAnimate|dataSignals|dataClass|dataStyle|dataAttr|setExpr|dataOn|intl))(\\s*\\(\\s*(?:(?!expression\\b)[A-Za-z_][A-Za-z0-9_]*\\s*(=)\\s*)?)(\\$*\"[^\"\\n]*\")(\\s*,\\s*(?:expression\\s*(=)\\s*)?)(?=\\$*\"\"\")",
           "beginCaptures": {
             "2": {
               "name": "entity.name.function.kotlin"
@@ -294,26 +468,37 @@
             },
             "7": {
               "name": "keyword.operator.assignment.kotlin"
-            },
-            "8": {
-              "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
             }
           },
-          "end": "(\"\"\")",
-          "endCaptures": {
-            "1": {
-              "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
-            }
-          },
+          "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
           "patterns": [
             {
-              "include": "#expression-string-body"
+              "begin": "\\G(\\$*\"\"\")",
+              "beginCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
+                }
+              },
+              "end": "(\"\"\")",
+              "endCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
+                }
+              },
+              "patterns": [
+                {
+                  "include": "#expression-string-body"
+                }
+              ]
+            },
+            {
+              "include": "#expression-chain"
             }
           ],
           "name": "meta.kotlin-string.streamlord"
         },
         {
-          "begin": "(?:(\\??\\.)\\s*)?\\b((?:dataComputed|dataAnimate|dataSignals|dataClass|dataStyle|dataAttr|setExpr|dataOn|intl))(\\s*\\(\\s*(?:(?!expression\\b)[A-Za-z_][A-Za-z0-9_]*\\s*(=)\\s*)?)(\\$*\"[^\"\\n]*\")(\\s*,\\s*(?:expression\\s*(=)\\s*)?)(\\$*\"(?!\"\"))",
+          "begin": "(?:(\\??\\.)\\s*)?\\b((?:dataComputed|dataAnimate|dataSignals|dataClass|dataStyle|dataAttr|setExpr|dataOn|intl))(\\s*\\(\\s*(?:(?!expression\\b)[A-Za-z_][A-Za-z0-9_]*\\s*(=)\\s*)?)(\\$*\"[^\"\\n]*\")(\\s*,\\s*(?:expression\\s*(=)\\s*)?)(?=\\$*\"(?!\"\"))",
           "beginCaptures": {
             "2": {
               "name": "entity.name.function.kotlin"
@@ -326,20 +511,31 @@
             },
             "7": {
               "name": "keyword.operator.assignment.kotlin"
-            },
-            "8": {
-              "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
             }
           },
-          "end": "(\")",
-          "endCaptures": {
-            "1": {
-              "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
-            }
-          },
+          "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
           "patterns": [
             {
-              "include": "#expression-string-body"
+              "begin": "\\G(\\$*\"(?!\"\"))",
+              "beginCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
+                }
+              },
+              "end": "(\")",
+              "endCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
+                }
+              },
+              "patterns": [
+                {
+                  "include": "#expression-string-body"
+                }
+              ]
+            },
+            {
+              "include": "#expression-chain"
             }
           ],
           "name": "meta.kotlin-string.streamlord"
@@ -350,7 +546,7 @@
       "comment": "dataSignals(\"name\", \"...\"), dataComputed(\"name\", \"...\"): the first argument names a signal, the second is the expression.",
       "patterns": [
         {
-          "begin": "(?:(\\??\\.)\\s*)?\\b(dataComputed|dataSignals)(\\s*\\(\\s*(?:name\\s*(=)\\s*)?)(\\$*\")([A-Za-z_][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+)*)((?:\\.[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*)*)(\")(\\s*,\\s*(?:expression\\s*(=)\\s*)?)(\\$*\"\"\")",
+          "begin": "(?:(\\??\\.)\\s*)?\\b(dataComputed|dataSignals)(\\s*\\(\\s*(?:name\\s*(=)\\s*)?)(\\$*\")([A-Za-z_][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+)*)((?:\\.[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*)*)(\")(\\s*,\\s*(?:expression\\s*(=)\\s*)?)(?=\\$*\"\"\")",
           "beginCaptures": {
             "2": {
               "name": "entity.name.function.kotlin"
@@ -372,26 +568,37 @@
             },
             "10": {
               "name": "keyword.operator.assignment.kotlin"
-            },
-            "11": {
-              "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
             }
           },
-          "end": "(\"\"\")",
-          "endCaptures": {
-            "1": {
-              "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
-            }
-          },
+          "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
           "patterns": [
             {
-              "include": "#expression-string-body"
+              "begin": "\\G(\\$*\"\"\")",
+              "beginCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
+                }
+              },
+              "end": "(\"\"\")",
+              "endCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
+                }
+              },
+              "patterns": [
+                {
+                  "include": "#expression-string-body"
+                }
+              ]
+            },
+            {
+              "include": "#expression-chain"
             }
           ],
           "name": "meta.kotlin-string.streamlord"
         },
         {
-          "begin": "(?:(\\??\\.)\\s*)?\\b(dataComputed|dataSignals)(\\s*\\(\\s*(?:name\\s*(=)\\s*)?)(\\$*\")([A-Za-z_][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+)*)((?:\\.[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*)*)(\")(\\s*,\\s*(?:expression\\s*(=)\\s*)?)(\\$*\"(?!\"\"))",
+          "begin": "(?:(\\??\\.)\\s*)?\\b(dataComputed|dataSignals)(\\s*\\(\\s*(?:name\\s*(=)\\s*)?)(\\$*\")([A-Za-z_][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+)*)((?:\\.[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*)*)(\")(\\s*,\\s*(?:expression\\s*(=)\\s*)?)(?=\\$*\"(?!\"\"))",
           "beginCaptures": {
             "2": {
               "name": "entity.name.function.kotlin"
@@ -413,20 +620,31 @@
             },
             "10": {
               "name": "keyword.operator.assignment.kotlin"
-            },
-            "11": {
-              "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
             }
           },
-          "end": "(\")",
-          "endCaptures": {
-            "1": {
-              "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
-            }
-          },
+          "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
           "patterns": [
             {
-              "include": "#expression-string-body"
+              "begin": "\\G(\\$*\"(?!\"\"))",
+              "beginCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
+                }
+              },
+              "end": "(\")",
+              "endCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
+                }
+              },
+              "patterns": [
+                {
+                  "include": "#expression-string-body"
+                }
+              ]
+            },
+            {
+              "include": "#expression-chain"
             }
           ],
           "name": "meta.kotlin-string.streamlord"
@@ -437,53 +655,75 @@
       "comment": "dataClass(\"{hidden: $a}\"), dataSignals(\"{...}\"): a lone object is the expression of a call whose expression is its last argument.",
       "patterns": [
         {
-          "begin": "(?:(\\??\\.)\\s*)?\\b((?:dataComputed|dataAnimate|dataSignals|dataClass|dataStyle|dataAttr))(\\s*\\(\\s*(?:expression\\s*(=)\\s*)?)(\\$*\"\"\")(?=\\s*\\{)",
+          "begin": "(?:(\\??\\.)\\s*)?\\b((?:dataComputed|dataAnimate|dataSignals|dataClass|dataStyle|dataAttr))(\\s*\\(\\s*(?:expression\\s*(=)\\s*)?)(?=\\$*\"\"\"(?=\\s*\\{))",
           "beginCaptures": {
             "2": {
               "name": "entity.name.function.kotlin"
             },
             "4": {
               "name": "keyword.operator.assignment.kotlin"
-            },
-            "5": {
-              "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
             }
           },
-          "end": "(\"\"\")",
-          "endCaptures": {
-            "1": {
-              "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
-            }
-          },
+          "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
           "patterns": [
             {
-              "include": "#expression-string-body"
+              "begin": "\\G(\\$*\"\"\")",
+              "beginCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
+                }
+              },
+              "end": "(\"\"\")",
+              "endCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
+                }
+              },
+              "patterns": [
+                {
+                  "include": "#expression-string-body"
+                }
+              ]
+            },
+            {
+              "include": "#expression-chain"
             }
           ],
           "name": "meta.kotlin-string.streamlord"
         },
         {
-          "begin": "(?:(\\??\\.)\\s*)?\\b((?:dataComputed|dataAnimate|dataSignals|dataClass|dataStyle|dataAttr))(\\s*\\(\\s*(?:expression\\s*(=)\\s*)?)(\\$*\"(?!\"\"))(?=\\s*\\{)",
+          "begin": "(?:(\\??\\.)\\s*)?\\b((?:dataComputed|dataAnimate|dataSignals|dataClass|dataStyle|dataAttr))(\\s*\\(\\s*(?:expression\\s*(=)\\s*)?)(?=\\$*\"(?!\"\")(?=\\s*\\{))",
           "beginCaptures": {
             "2": {
               "name": "entity.name.function.kotlin"
             },
             "4": {
               "name": "keyword.operator.assignment.kotlin"
-            },
-            "5": {
-              "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
             }
           },
-          "end": "(\")",
-          "endCaptures": {
-            "1": {
-              "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
-            }
-          },
+          "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
           "patterns": [
             {
-              "include": "#expression-string-body"
+              "begin": "\\G(\\$*\"(?!\"\"))",
+              "beginCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
+                }
+              },
+              "end": "(\")",
+              "endCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
+                }
+              },
+              "patterns": [
+                {
+                  "include": "#expression-string-body"
+                }
+              ]
+            },
+            {
+              "include": "#expression-chain"
             }
           ],
           "name": "meta.kotlin-string.streamlord"
@@ -504,53 +744,75 @@
           "include": "#kotlin-brackets"
         },
         {
-          "begin": "\\bexpression\\s*(=)\\s*(?:expression\\s*(=)\\s*)?(\\$*\"\"\")",
+          "begin": "\\bexpression\\s*(=)\\s*(?:expression\\s*(=)\\s*)?(?=\\$*\"\"\")",
           "beginCaptures": {
             "1": {
               "name": "keyword.operator.assignment.kotlin"
             },
             "2": {
               "name": "keyword.operator.assignment.kotlin"
-            },
-            "3": {
-              "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
             }
           },
-          "end": "(\"\"\")",
-          "endCaptures": {
-            "1": {
-              "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
-            }
-          },
+          "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
           "patterns": [
             {
-              "include": "#expression-string-body"
+              "begin": "\\G(\\$*\"\"\")",
+              "beginCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
+                }
+              },
+              "end": "(\"\"\")",
+              "endCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
+                }
+              },
+              "patterns": [
+                {
+                  "include": "#expression-string-body"
+                }
+              ]
+            },
+            {
+              "include": "#expression-chain"
             }
           ],
           "name": "meta.kotlin-string.streamlord"
         },
         {
-          "begin": "\\bexpression\\s*(=)\\s*(?:expression\\s*(=)\\s*)?(\\$*\"(?!\"\"))",
+          "begin": "\\bexpression\\s*(=)\\s*(?:expression\\s*(=)\\s*)?(?=\\$*\"(?!\"\"))",
           "beginCaptures": {
             "1": {
               "name": "keyword.operator.assignment.kotlin"
             },
             "2": {
               "name": "keyword.operator.assignment.kotlin"
-            },
-            "3": {
-              "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
             }
           },
-          "end": "(\")",
-          "endCaptures": {
-            "1": {
-              "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
-            }
-          },
+          "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
           "patterns": [
             {
-              "include": "#expression-string-body"
+              "begin": "\\G(\\$*\"(?!\"\"))",
+              "beginCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
+                }
+              },
+              "end": "(\")",
+              "endCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
+                }
+              },
+              "patterns": [
+                {
+                  "include": "#expression-string-body"
+                }
+              ]
+            },
+            {
+              "include": "#expression-chain"
             }
           ],
           "name": "meta.kotlin-string.streamlord"
@@ -574,53 +836,75 @@
           "include": "#kotlin-brackets"
         },
         {
-          "begin": "(?:[A-Za-z_][A-Za-z0-9_]*\\s*(=)\\s*)?(?:expression\\s*(=)\\s*)?(\\$*\"\"\")",
+          "begin": "(?:[A-Za-z_][A-Za-z0-9_]*\\s*(=)\\s*)?(?:expression\\s*(=)\\s*)?(?=\\$*\"\"\")",
           "beginCaptures": {
             "1": {
               "name": "keyword.operator.assignment.kotlin"
             },
             "2": {
               "name": "keyword.operator.assignment.kotlin"
-            },
-            "3": {
-              "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
             }
           },
-          "end": "(\"\"\")",
-          "endCaptures": {
-            "1": {
-              "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
-            }
-          },
+          "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
           "patterns": [
             {
-              "include": "#expression-string-body"
+              "begin": "\\G(\\$*\"\"\")",
+              "beginCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
+                }
+              },
+              "end": "(\"\"\")",
+              "endCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
+                }
+              },
+              "patterns": [
+                {
+                  "include": "#expression-string-body"
+                }
+              ]
+            },
+            {
+              "include": "#expression-chain"
             }
           ],
           "name": "meta.kotlin-string.streamlord"
         },
         {
-          "begin": "(?:[A-Za-z_][A-Za-z0-9_]*\\s*(=)\\s*)?(?:expression\\s*(=)\\s*)?(\\$*\"(?!\"\"))",
+          "begin": "(?:[A-Za-z_][A-Za-z0-9_]*\\s*(=)\\s*)?(?:expression\\s*(=)\\s*)?(?=\\$*\"(?!\"\"))",
           "beginCaptures": {
             "1": {
               "name": "keyword.operator.assignment.kotlin"
             },
             "2": {
               "name": "keyword.operator.assignment.kotlin"
-            },
-            "3": {
-              "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
             }
           },
-          "end": "(\")",
-          "endCaptures": {
-            "1": {
-              "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
-            }
-          },
+          "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
           "patterns": [
             {
-              "include": "#expression-string-body"
+              "begin": "\\G(\\$*\"(?!\"\"))",
+              "beginCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
+                }
+              },
+              "end": "(\")",
+              "endCaptures": {
+                "1": {
+                  "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
+                }
+              },
+              "patterns": [
+                {
+                  "include": "#expression-string-body"
+                }
+              ]
+            },
+            {
+              "include": "#expression-chain"
             }
           ],
           "name": "meta.kotlin-string.streamlord"
@@ -637,47 +921,69 @@
           "comment": "An option set to an expression, on no receiver.",
           "patterns": [
             {
-              "begin": "(?<!\\.)\\b(requestCancellationExpr|openWhenHiddenExpr|retryIntervalExpr|retryMaxCountExpr|retryMaxWaitExpr|contentTypeExpr|retryScalerExpr|selectorExpr|payloadExpr|retryExpr)(\\s*)(=)(\\s*)(\\$*\"\"\")",
+              "begin": "(?<!\\.)\\b(requestCancellationExpr|openWhenHiddenExpr|retryIntervalExpr|retryMaxCountExpr|retryMaxWaitExpr|contentTypeExpr|retryScalerExpr|selectorExpr|payloadExpr|retryExpr)(\\s*)(=)(\\s*)(?=\\$*\"\"\")",
               "beginCaptures": {
                 "3": {
                   "name": "keyword.operator.assignment.kotlin"
-                },
-                "5": {
-                  "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
                 }
               },
-              "end": "(\"\"\")",
-              "endCaptures": {
-                "1": {
-                  "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
-                }
-              },
+              "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
               "patterns": [
                 {
-                  "include": "#expression-string-body"
+                  "begin": "\\G(\\$*\"\"\")",
+                  "beginCaptures": {
+                    "1": {
+                      "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
+                    }
+                  },
+                  "end": "(\"\"\")",
+                  "endCaptures": {
+                    "1": {
+                      "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
+                    }
+                  },
+                  "patterns": [
+                    {
+                      "include": "#expression-string-body"
+                    }
+                  ]
+                },
+                {
+                  "include": "#expression-chain"
                 }
               ],
               "name": "meta.kotlin-string.streamlord"
             },
             {
-              "begin": "(?<!\\.)\\b(requestCancellationExpr|openWhenHiddenExpr|retryIntervalExpr|retryMaxCountExpr|retryMaxWaitExpr|contentTypeExpr|retryScalerExpr|selectorExpr|payloadExpr|retryExpr)(\\s*)(=)(\\s*)(\\$*\"(?!\"\"))",
+              "begin": "(?<!\\.)\\b(requestCancellationExpr|openWhenHiddenExpr|retryIntervalExpr|retryMaxCountExpr|retryMaxWaitExpr|contentTypeExpr|retryScalerExpr|selectorExpr|payloadExpr|retryExpr)(\\s*)(=)(\\s*)(?=\\$*\"(?!\"\"))",
               "beginCaptures": {
                 "3": {
                   "name": "keyword.operator.assignment.kotlin"
-                },
-                "5": {
-                  "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
                 }
               },
-              "end": "(\")",
-              "endCaptures": {
-                "1": {
-                  "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
-                }
-              },
+              "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
               "patterns": [
                 {
-                  "include": "#expression-string-body"
+                  "begin": "\\G(\\$*\"(?!\"\"))",
+                  "beginCaptures": {
+                    "1": {
+                      "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
+                    }
+                  },
+                  "end": "(\")",
+                  "endCaptures": {
+                    "1": {
+                      "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
+                    }
+                  },
+                  "patterns": [
+                    {
+                      "include": "#expression-string-body"
+                    }
+                  ]
+                },
+                {
+                  "include": "#expression-chain"
                 }
               ],
               "name": "meta.kotlin-string.streamlord"
@@ -703,53 +1009,75 @@
               "comment": "A value after its name and to.",
               "patterns": [
                 {
-                  "begin": "(\\$*\"[^\"\\n]*\")(\\s*)(to)(\\s*)(\\$*\"\"\")",
+                  "begin": "(\\$*\"[^\"\\n]*\")(\\s*)(to)(\\s*)(?=\\$*\"\"\")",
                   "beginCaptures": {
                     "1": {
                       "name": "string.quoted.double.kotlin"
                     },
                     "3": {
                       "name": "entity.name.function.kotlin"
-                    },
-                    "5": {
-                      "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
                     }
                   },
-                  "end": "(\"\"\")",
-                  "endCaptures": {
-                    "1": {
-                      "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
-                    }
-                  },
+                  "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
                   "patterns": [
                     {
-                      "include": "#expression-string-body"
+                      "begin": "\\G(\\$*\"\"\")",
+                      "beginCaptures": {
+                        "1": {
+                          "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
+                        }
+                      },
+                      "end": "(\"\"\")",
+                      "endCaptures": {
+                        "1": {
+                          "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
+                        }
+                      },
+                      "patterns": [
+                        {
+                          "include": "#expression-string-body"
+                        }
+                      ]
+                    },
+                    {
+                      "include": "#expression-chain"
                     }
                   ],
                   "name": "meta.kotlin-string.streamlord"
                 },
                 {
-                  "begin": "(\\$*\"[^\"\\n]*\")(\\s*)(to)(\\s*)(\\$*\"(?!\"\"))",
+                  "begin": "(\\$*\"[^\"\\n]*\")(\\s*)(to)(\\s*)(?=\\$*\"(?!\"\"))",
                   "beginCaptures": {
                     "1": {
                       "name": "string.quoted.double.kotlin"
                     },
                     "3": {
                       "name": "entity.name.function.kotlin"
-                    },
-                    "5": {
-                      "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
                     }
                   },
-                  "end": "(\")",
-                  "endCaptures": {
-                    "1": {
-                      "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
-                    }
-                  },
+                  "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
                   "patterns": [
                     {
-                      "include": "#expression-string-body"
+                      "begin": "\\G(\\$*\"(?!\"\"))",
+                      "beginCaptures": {
+                        "1": {
+                          "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
+                        }
+                      },
+                      "end": "(\")",
+                      "endCaptures": {
+                        "1": {
+                          "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
+                        }
+                      },
+                      "patterns": [
+                        {
+                          "include": "#expression-string-body"
+                        }
+                      ]
+                    },
+                    {
+                      "include": "#expression-chain"
                     }
                   ],
                   "name": "meta.kotlin-string.streamlord"
@@ -801,7 +1129,7 @@
       "comment": "A call whose arguments start on the next line: the expression is the first string at the start of a line for dataText and friends, the string after the first and its comma for dataOn and friends. The region ends after it, or at the closing parenthesis.",
       "patterns": [
         {
-          "begin": "(?:(\\??\\.)\\s*)?\\b((?:dataCustomValidity|dataViewTransition|dataOnSignalPatch|dataOnIntersect|dataOnInterval|dataReplaceUrl|clipboardExpr|dataOnKeydown|dataOnChange|dataOnResize|dataOnSubmit|dataOnClick|dataOnFetch|dataOnInput|dataEffect|deleteExpr|setAllExpr|dataOnRaf|patchExpr|queryExpr|dataInit|dataShow|dataText|peekExpr|postExpr|getExpr|putExpr|peek|fit))(\\s*\\()[ \\t]*$",
+          "begin": "(?:(\\??\\.)\\s*)?\\b((?:dataCustomValidity|dataViewTransition|dataOnSignalPatch|dataOnIntersect|dataOnInterval|dataReplaceUrl|clipboardExpr|dataOnKeydown|dataOnChange|dataOnResize|dataOnSubmit|peekFunction|dataOnClick|dataOnFetch|dataOnInput|dataEffect|deleteExpr|setAllExpr|dataOnRaf|patchExpr|queryExpr|dataInit|dataShow|dataText|postExpr|getExpr|putExpr|peek|fit))(\\s*\\()[ \\t]*$",
           "beginCaptures": {
             "2": {
               "name": "entity.name.function.kotlin"
@@ -810,47 +1138,69 @@
           "end": "(?<=\")|(?=\\))",
           "patterns": [
             {
-              "begin": "^\\s*(?:expression\\s*(=)\\s*)?(\\$*\"\"\")",
+              "begin": "^\\s*(?:expression\\s*(=)\\s*)?(?=\\$*\"\"\")",
               "beginCaptures": {
                 "1": {
                   "name": "keyword.operator.assignment.kotlin"
-                },
-                "2": {
-                  "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
                 }
               },
-              "end": "(\"\"\")",
-              "endCaptures": {
-                "1": {
-                  "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
-                }
-              },
+              "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
               "patterns": [
                 {
-                  "include": "#expression-string-body"
+                  "begin": "\\G(\\$*\"\"\")",
+                  "beginCaptures": {
+                    "1": {
+                      "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
+                    }
+                  },
+                  "end": "(\"\"\")",
+                  "endCaptures": {
+                    "1": {
+                      "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
+                    }
+                  },
+                  "patterns": [
+                    {
+                      "include": "#expression-string-body"
+                    }
+                  ]
+                },
+                {
+                  "include": "#expression-chain"
                 }
               ],
               "name": "meta.kotlin-string.streamlord"
             },
             {
-              "begin": "^\\s*(?:expression\\s*(=)\\s*)?(\\$*\"(?!\"\"))",
+              "begin": "^\\s*(?:expression\\s*(=)\\s*)?(?=\\$*\"(?!\"\"))",
               "beginCaptures": {
                 "1": {
                   "name": "keyword.operator.assignment.kotlin"
-                },
-                "2": {
-                  "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
                 }
               },
-              "end": "(\")",
-              "endCaptures": {
-                "1": {
-                  "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
-                }
-              },
+              "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
               "patterns": [
                 {
-                  "include": "#expression-string-body"
+                  "begin": "\\G(\\$*\"(?!\"\"))",
+                  "beginCaptures": {
+                    "1": {
+                      "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
+                    }
+                  },
+                  "end": "(\")",
+                  "endCaptures": {
+                    "1": {
+                      "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
+                    }
+                  },
+                  "patterns": [
+                    {
+                      "include": "#expression-string-body"
+                    }
+                  ]
+                },
+                {
+                  "include": "#expression-chain"
                 }
               ],
               "name": "meta.kotlin-string.streamlord"
@@ -873,47 +1223,69 @@
           "end": "(?<=\")|(?=\\))",
           "patterns": [
             {
-              "begin": "^\\s*(?:expression\\s*(=)\\s*)?(\\$*\"\"\")",
+              "begin": "^\\s*(?:expression\\s*(=)\\s*)?(?=\\$*\"\"\")",
               "beginCaptures": {
                 "1": {
                   "name": "keyword.operator.assignment.kotlin"
-                },
-                "2": {
-                  "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
                 }
               },
-              "end": "(\"\"\")",
-              "endCaptures": {
-                "1": {
-                  "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
-                }
-              },
+              "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
               "patterns": [
                 {
-                  "include": "#expression-string-body"
+                  "begin": "\\G(\\$*\"\"\")",
+                  "beginCaptures": {
+                    "1": {
+                      "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
+                    }
+                  },
+                  "end": "(\"\"\")",
+                  "endCaptures": {
+                    "1": {
+                      "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
+                    }
+                  },
+                  "patterns": [
+                    {
+                      "include": "#expression-string-body"
+                    }
+                  ]
+                },
+                {
+                  "include": "#expression-chain"
                 }
               ],
               "name": "meta.kotlin-string.streamlord"
             },
             {
-              "begin": "^\\s*(?:expression\\s*(=)\\s*)?(\\$*\"(?!\"\"))",
+              "begin": "^\\s*(?:expression\\s*(=)\\s*)?(?=\\$*\"(?!\"\"))",
               "beginCaptures": {
                 "1": {
                   "name": "keyword.operator.assignment.kotlin"
-                },
-                "2": {
-                  "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
                 }
               },
-              "end": "(\")",
-              "endCaptures": {
-                "1": {
-                  "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
-                }
-              },
+              "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
               "patterns": [
                 {
-                  "include": "#expression-string-body"
+                  "begin": "\\G(\\$*\"(?!\"\"))",
+                  "beginCaptures": {
+                    "1": {
+                      "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
+                    }
+                  },
+                  "end": "(\")",
+                  "endCaptures": {
+                    "1": {
+                      "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
+                    }
+                  },
+                  "patterns": [
+                    {
+                      "include": "#expression-string-body"
+                    }
+                  ]
+                },
+                {
+                  "include": "#expression-chain"
                 }
               ],
               "name": "meta.kotlin-string.streamlord"
@@ -942,93 +1314,137 @@
               "end": "(?<=\")|(?=\\))",
               "patterns": [
                 {
-                  "begin": "\\G\\s*(?:expression\\s*(=)\\s*)?(\\$*\"\"\")",
+                  "begin": "\\G\\s*(?:expression\\s*(=)\\s*)?(?=\\$*\"\"\")",
                   "beginCaptures": {
                     "1": {
                       "name": "keyword.operator.assignment.kotlin"
-                    },
-                    "2": {
-                      "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
                     }
                   },
-                  "end": "(\"\"\")",
-                  "endCaptures": {
-                    "1": {
-                      "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
-                    }
-                  },
+                  "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
                   "patterns": [
                     {
-                      "include": "#expression-string-body"
+                      "begin": "\\G(\\$*\"\"\")",
+                      "beginCaptures": {
+                        "1": {
+                          "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
+                        }
+                      },
+                      "end": "(\"\"\")",
+                      "endCaptures": {
+                        "1": {
+                          "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
+                        }
+                      },
+                      "patterns": [
+                        {
+                          "include": "#expression-string-body"
+                        }
+                      ]
+                    },
+                    {
+                      "include": "#expression-chain"
                     }
                   ],
                   "name": "meta.kotlin-string.streamlord"
                 },
                 {
-                  "begin": "\\G\\s*(?:expression\\s*(=)\\s*)?(\\$*\"(?!\"\"))",
+                  "begin": "\\G\\s*(?:expression\\s*(=)\\s*)?(?=\\$*\"(?!\"\"))",
                   "beginCaptures": {
                     "1": {
                       "name": "keyword.operator.assignment.kotlin"
-                    },
-                    "2": {
-                      "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
                     }
                   },
-                  "end": "(\")",
-                  "endCaptures": {
-                    "1": {
-                      "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
-                    }
-                  },
+                  "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
                   "patterns": [
                     {
-                      "include": "#expression-string-body"
+                      "begin": "\\G(\\$*\"(?!\"\"))",
+                      "beginCaptures": {
+                        "1": {
+                          "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
+                        }
+                      },
+                      "end": "(\")",
+                      "endCaptures": {
+                        "1": {
+                          "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
+                        }
+                      },
+                      "patterns": [
+                        {
+                          "include": "#expression-string-body"
+                        }
+                      ]
+                    },
+                    {
+                      "include": "#expression-chain"
                     }
                   ],
                   "name": "meta.kotlin-string.streamlord"
                 },
                 {
-                  "begin": "^\\s*(?:expression\\s*(=)\\s*)?(\\$*\"\"\")",
+                  "begin": "^\\s*(?:expression\\s*(=)\\s*)?(?=\\$*\"\"\")",
                   "beginCaptures": {
                     "1": {
                       "name": "keyword.operator.assignment.kotlin"
-                    },
-                    "2": {
-                      "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
                     }
                   },
-                  "end": "(\"\"\")",
-                  "endCaptures": {
-                    "1": {
-                      "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
-                    }
-                  },
+                  "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
                   "patterns": [
                     {
-                      "include": "#expression-string-body"
+                      "begin": "\\G(\\$*\"\"\")",
+                      "beginCaptures": {
+                        "1": {
+                          "name": "punctuation.definition.string.begin.kotlin string.quoted.triple.kotlin"
+                        }
+                      },
+                      "end": "(\"\"\")",
+                      "endCaptures": {
+                        "1": {
+                          "name": "punctuation.definition.string.end.kotlin string.quoted.triple.kotlin"
+                        }
+                      },
+                      "patterns": [
+                        {
+                          "include": "#expression-string-body"
+                        }
+                      ]
+                    },
+                    {
+                      "include": "#expression-chain"
                     }
                   ],
                   "name": "meta.kotlin-string.streamlord"
                 },
                 {
-                  "begin": "^\\s*(?:expression\\s*(=)\\s*)?(\\$*\"(?!\"\"))",
+                  "begin": "^\\s*(?:expression\\s*(=)\\s*)?(?=\\$*\"(?!\"\"))",
                   "beginCaptures": {
                     "1": {
                       "name": "keyword.operator.assignment.kotlin"
-                    },
-                    "2": {
-                      "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
                     }
                   },
-                  "end": "(\")",
-                  "endCaptures": {
-                    "1": {
-                      "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
-                    }
-                  },
+                  "end": "(?=[ \\t]*[,;)}])|(?<=[^+\\s])(?=[ \\t]*$)",
                   "patterns": [
                     {
-                      "include": "#expression-string-body"
+                      "begin": "\\G(\\$*\"(?!\"\"))",
+                      "beginCaptures": {
+                        "1": {
+                          "name": "punctuation.definition.string.begin.kotlin string.quoted.double.kotlin"
+                        }
+                      },
+                      "end": "(\")",
+                      "endCaptures": {
+                        "1": {
+                          "name": "punctuation.definition.string.end.kotlin string.quoted.double.kotlin"
+                        }
+                      },
+                      "patterns": [
+                        {
+                          "include": "#expression-string-body"
+                        }
+                      ]
+                    },
+                    {
+                      "include": "#expression-chain"
                     }
                   ],
                   "name": "meta.kotlin-string.streamlord"

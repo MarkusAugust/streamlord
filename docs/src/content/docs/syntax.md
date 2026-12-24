@@ -71,7 +71,7 @@ renders. Templates have no trap. **More:** [The `$` trap](/values/#the-dollar-tr
 
 **Form:** `signal(name)`, `set(name, value)`, `toggle(name)`, plus `setExpr`, `increment`,
 `decrement`, `not` and `statements(...)`. They are plain `String` functions and need
-`streamlord-html`.
+`streamlord-kotlinx-html`.
 
 **Use it when** an expression changes or reads a signal and you want no dollar in your source.
 `set("keeper", "Gorvek")` writes `$keeper = 'Gorvek'`.
@@ -84,8 +84,30 @@ button {
 ```
 
 **If you get it wrong:** a name with a hyphen, `signal("first-name")`, throws
-`InvalidSignalNameException`; write `signal("['first-name']")`. **More:** [Read and write
+`InvalidKeyException`; write `signal("['first-name']")`. **More:** [Read and write
 signals](/signals/#names).
+
+### Signals from properties
+
+**Form:** `dataBind(SearchSignals::query)`, `signal(SearchSignals::page)`, and a nested signal by
+a path, `signal(QuestSignals::address then Address::city)`. The helpers above and `dataBind`,
+`dataSignals`, `dataComputed` and `dataIndicator` take one.
+
+**Use it when** the server reads the signal into a class: the page and the handler then share one
+name, and the compiler checks it.
+
+```kotlin sample=html
+input { dataBind(SearchSignals::query) }
+button {
+    dataOnClick(statements(set(QuestSignals::title, "Ride out"), toggle(QuestSignals::open)))
+    +"Ride out"
+}
+```
+
+**If you get it wrong:** a misspelled property, or a value of another type,
+`set(QuestSignals::reward, "ten")`, does not compile. A property the class renames with
+`@SerialName` or `@JsonProperty` is an error in the editors and the check, since the DSL writes
+the Kotlin name. **More:** [Signals from properties](/signals/#signals-from-properties).
 
 ### Modifiers
 
@@ -131,4 +153,6 @@ you typed, so type it there.
 
 Every helper, what it writes and an example: [Write markup](/markup/#the-kotlinxhtml-dsl). An
 attribute with no helper is `DatastarAttributes.write(this, "my-plugin",
-DatastarAttributes.expression("..."))`, checked as a helper's is.
+DatastarAttributes.expression("..."))`. As the page renders, `expression` refuses what a helper
+refuses, such as a `${}` left empty. The editors and the check in the build read the helpers'
+calls, not this one, so they say nothing about the expression it holds.

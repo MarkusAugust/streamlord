@@ -47,6 +47,9 @@
   {"file": "templates/page.ftl", "at": "@¦post("},
   {"file": "templates/page.vm", "at": "data-text=\"$¦members + 1\""},
   {"file": "templates/page.vm", "at": "<button data-on:¦click"},
+  {"file": "templates/card.html.erb", "at": "data-show=\"$¦erbOpen\""},
+  {"file": "templates/card.html.erb", "at": "<button data-on:¦click"},
+  {"file": "templates/card_helper.rb", "at": "data-text=\"'#{¦name}'\""},
   {"file": "kotlin/Views.kt", "at": "dataText(\"\\$¦heroName\")"},
   {"file": "kotlin/Views.kt", "at": "dataShow(\"\\$quest¦Open\")"},
   {"file": "kotlin/Views.kt", "at": "dataOnClick(\"@¦post('/quests'"},
@@ -135,5 +138,11 @@
   {"file": "kotlin/RewriteAudit.kt", "at": "\"<button data-on:click=\\\"@post('${SA¦VE}')", "actions": true},
   {"file": "kotlin/RewriteAudit.kt", "at": "\"<ul>\" + u.tags.map { \"<li>$i¦t</li>\" }", "actions": true},
   {"file": "templates/comment.cshtml", "at": "@* <div data-text=\"$co¦unt\""},
-  {"file": "templates/comment.cshtml", "at": "data-on:load=\"@get(¦'/x'"}
+  {"file": "templates/comment.cshtml", "at": "data-on:load=\"@get(¦'/x'"},
+  {"file": "kotlin/JoinedExpressions.kt", "at": "\"@¦get('/more')\""},
+  {"file": "kotlin/JoinedExpressions.kt", "at": "\"@po¦ts('/quests')\""},
+  {"file": "kotlin/JoinedExpressions.kt", "at": "\"!el.query¦Selector"},
+  {"file": "kotlin/JoinedExpressions.kt", "at": "\"${'$'}questRew¦ard > 0 && \""},
+  {"file": "kotlin/PropertySignals.kt", "at": "dataBind(QuestSignals::questPa¦ge)"},
+  {"file": "html/property-signals.html", "at": "$questTit¦le + "}
 ]

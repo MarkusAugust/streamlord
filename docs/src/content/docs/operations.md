@@ -99,7 +99,8 @@ fun streamlord(mapper: tools.jackson.databind.ObjectMapper): Streamlord =
     Streamlord(codec = JacksonSignalsCodec(mapper), heartbeat = 15.seconds)
 ```
 
-On WebFlux, add the keep-alive yourself, as [Spring](/spring/#webflux) shows.
+On WebFlux the same bean keeps a flow returned with `asDatastarResponse` from going quiet, and the
+comments stop when the flow ends.
 
 ## Check the proxy
 
@@ -111,7 +112,37 @@ curl -N https://your.site/feed
 
 Events should print one at a time; if they all arrive at the end, a proxy holds them back.
 Streamlord sends `X-Accel-Buffering: no` for nginx; in your nginx configuration that is
-`proxy_buffering off;`. Set the proxy's read timeout above your heartbeat.
+`proxy_buffering off;`. Set the proxy's read timeout above your heartbeat. curl shows nothing of
+what Safari holds back, below.
+
+## Safari and held-back pieces
+
+Safari 26.4 to 27.2 holds back a piece of a stream that arrives before the page has asked for it,
+until a further piece arrives ([WebKit bug 322545](https://bugs.webkit.org/show_bug.cgi?id=322545),
+fixed in Safari 27.3). Every browser on iOS is Safari underneath. Datastar reads a stream with
+`fetch`, so when two events land while the page is busy, as a phone can be while it applies a large
+patch, the second waits for the next event or heartbeat, up to 30 seconds. Chromium, Firefox and
+curl do not show it.
+
+So a stream that stays open gets a short comment, `: flush`, 150 ms after the last event of a burst,
+and again at 600 ms and 2.4 s, unless another event goes out first. Datastar ignores it, and Safari
+takes it as the next piece and lets go of what it held. A stream that sends more often than about
+seven times a second carries none, and one that ends needs none. Each comment counts as traffic for
+the heartbeat. To wait longer, or turn it off with `null`:
+
+```kotlin tab="Ktor" group=trailing label="Framework" sample=ktor-application
+install(StreamlordPlugin) { trailingComment = 300.milliseconds }
+```
+
+```kotlin tab="Spring WebMVC" group=trailing sample=spring
+@Bean
+fun streamlord(mapper: tools.jackson.databind.ObjectMapper): Streamlord =
+    Streamlord(codec = JacksonSignalsCodec(mapper), trailingComment = 300.milliseconds)
+```
+
+On WebFlux the same bean adds it to a flow returned with `asDatastarResponse`. A test that reads a
+stream's comments through `DatastarEvents.messages` sees them on a stream held open that long;
+`DatastarEvents.events` leaves comments out.
 
 ## Compression
 
@@ -206,24 +237,24 @@ counts open streams with every other request, unless the `filter` above leaves t
 
 ## Check access while a stream runs
 
-A stream is allowed once and may then run for hours. Pass a `StreamAuthorisation`, and Streamlord
+A stream is allowed once and may then run for hours. Pass a `StreamAuthorization`, and Streamlord
 asks your check again before it writes, once `every` has passed:
 
-```kotlin tab="Ktor" group=authorise label="Framework" sample=ktor-routing
+```kotlin tab="Ktor" group=authorize label="Framework" sample=ktor-routing
 get("/feed") {
     val token = call.request.headers["Authorization"]
 
     call.respondDatastar(
-        authorisation = StreamAuthorisation(every = 10.seconds) { sessions.isValid(token) },
+        authorization = StreamAuthorization(every = 10.seconds) { sessions.isValid(token) },
     ) {
         ticks.collect { tick -> patchSignals("tick" to tick) }
     }
 }
 ```
 
-```kotlin tab="Spring WebMVC" group=authorise sample=spring-controller
+```kotlin tab="Spring WebMVC" group=authorize sample=spring-controller
 @RestController
-class AuthorisedFeedController(private val streamlord: Streamlord) {
+class AuthorizedFeedController(private val streamlord: Streamlord) {
     @GetMapping("/feed")
     fun feed(
         request: HttpServletRequest,
@@ -233,7 +264,7 @@ class AuthorisedFeedController(private val streamlord: Streamlord) {
         return response.datastarStream(
             streamlord,
             request,
-            authorisation = StreamAuthorisation(every = 10.seconds) { sessions.isValid(token) },
+            authorization = StreamAuthorization(every = 10.seconds) { sessions.isValid(token) },
         ) {
             ticks.collect { tick -> patchSignals("tick" to tick) }
         }

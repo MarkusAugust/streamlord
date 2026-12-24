@@ -1,0 +1,19 @@
+{"what":"file","language":"plaintext"}
+{"what":"diagnostic","code":"expression-syntax","link":"https://streamlord.sobernetics.no/messages/#expression-syntax","message":"Datastar expression: Unexpected end of input","range":"3:39-3:40","severity":"Error","source":"streamlord"}
+{"what":"hover","at":"2:6-2:18","answers":[{"contents":[{"value":"72a588cb09f2"}],"range":"2:6-2:18"}]}
+{"what":"hover","at":"3:11-3:24","answers":[{"contents":[{"value":"06eca753cc8c"}],"range":"3:11-3:24"}]}
+{"what":"hover","at":"3:26-3:30","answers":[{"contents":[{"value":"282fa87ad529"}],"range":"3:26-3:30"}]}
+{"what":"hover","at":"4:9-4:18","answers":[{"contents":["**data-text**\n\nSets the element's text content from an expression.\n\n`data-text=\"expr\"`\n\n**Kotlin:** `dataText()`"],"range":"4:9-4:18"}]}
+{"what":"hover","at":"4:20-4:31","answers":[{"contents":["**$pebbleOpen**\n\nDatastar reads it as `$['pebbleOpen']`, the signal path pebbleOpen in its store."],"range":"4:20-4:31"}]}
+{"what":"signature","at":"3:31-3:39","active":0,"parameter":0,"signatures":[{"documentation":"GET with signals in the query string.","label":"@get(uri, options?)","parameters":[{"documentation":"A string. The address of the request; a relative one is read against the page.","label":[5,8]},{"documentation":"An object of options. contentType, filterSignals, headers and the others the reference lists; one left out takes its default.","label":[10,18]}]}]}
+{"what":"definition","at":"2:21-2:31","answers":[{"file":"templates/card.peb","range":"2:21-2:31"}]}
+{"what":"definition","at":"4:21-4:31","answers":[{"file":"templates/card.peb","range":"2:21-2:31"}]}
+{"what":"references","at":"2:21-2:31","answers":[{"file":"templates/card.peb","range":"2:21-2:31"},{"file":"templates/card.peb","range":"4:21-4:31"}]}
+{"what":"references","at":"4:21-4:31","answers":[{"file":"templates/card.peb","range":"2:21-2:31"},{"file":"templates/card.peb","range":"4:21-4:31"}]}
+{"what":"rename","at":"1:1-2:20","error":"No signal here to rename."}
+{"what":"rename","at":"2:21-2:31","placeholder":"pebbleOpen","range":"2:21-2:31"}
+{"what":"rename","at":"2:32-4:20","error":"No signal here to rename."}
+{"what":"rename","at":"4:21-4:31","placeholder":"pebbleOpen","range":"4:21-4:31"}
+{"what":"rename","at":"4:32-6:1","error":"No signal here to rename."}
+{"what":"renamed","at":"2:21-2:31","edits":[{"file":"templates/card.peb","range":"2:21-2:31","text":"renamedSignal"},{"file":"templates/card.peb","range":"4:21-4:31","text":"renamedSignal"}],"to":"renamedSignal"}
+{"what":"renamed","at":"4:21-4:31","edits":[{"file":"templates/card.peb","range":"2:21-2:31","text":"renamedSignal"},{"file":"templates/card.peb","range":"4:21-4:31","text":"renamedSignal"}],"to":"renamedSignal"}

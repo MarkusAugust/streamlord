@@ -1,7 +1,7 @@
 plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.graalvm.native)
-    id("io.github.markusaugust.streamlord")
+    id("no.sobernetics.streamlord")
     application
 }
 
@@ -12,7 +12,7 @@ description =
 dependencies {
     implementation(project(":streamlord-core"))
     implementation(project(":streamlord-ktor"))
-    implementation(project(":streamlord-html"))
+    implementation(project(":streamlord-kotlinx-html"))
     implementation(project(":streamlord-json-kotlinx"))
     // The judge: the editors' analysis behind a route. Its catalog is compiled into it as a string,
     // so the native image needs no resource entry for it.
@@ -44,7 +44,7 @@ dependencies { streamlordCheckProgram(project(":streamlord-check")) }
 streamlord { program.setFrom(streamlordCheckProgram) }
 
 application {
-    mainClass.set("io.github.markusaugust.streamlord.demo.MainKt")
+    mainClass.set("no.sobernetics.streamlord.demo.MainKt")
 }
 
 /*
@@ -62,7 +62,7 @@ graalvmNative {
     binaries {
         named("main") {
             imageName.set("streamlord-live")
-            mainClass.set("io.github.markusaugust.streamlord.demo.MainKt")
+            mainClass.set("no.sobernetics.streamlord.demo.MainKt")
 
             // A build that cannot be native should fail, not quietly produce a JVM image
             // with none of the startup or the memory this exists for.

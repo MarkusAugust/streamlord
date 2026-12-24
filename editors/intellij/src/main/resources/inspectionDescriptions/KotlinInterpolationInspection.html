@@ -16,8 +16,26 @@ cannot tell is a hint. Nothing is reported for constants, literals, numbers, boo
 <code>val</code> set to the author's own words and numbers, <code>"row-${row.id}"</code>.
 </p>
 <p>
+A whole expression handed to the DSL that is no literal, <code>dataText(userName)</code>, writes what the value holds into
+code Datastar runs, and is a warning. Nothing is reported where the types show it is the author's own: a constant, a
+<code>val</code> of the author's words, or a helper of Streamlord's given the author's own names, <code>signal("count")</code>,
+or writing its argument as a string, <code>post(url)</code>. Where the attribute shows or sets the value as text, a quick fix
+moves it into a <code>data-*</code> attribute and reads it with <code>el.dataset</code>; not for <code>dataAttr</code> into a
+link, a script or a style, <code>href</code>, <code>src</code> or <code>onclick</code>, where it would be as unsafe.
+</p>
+<p>
+In an HTML file or a template, a tag that writes a value into an attribute Datastar runs, <code>data-text="'{{ name }}'"</code>,
+is the same warning, wherever it stands in the expression, and so is Thymeleaf's <code>th:data-text="${name}"</code>. The
+browser undoes the engine's escaping before Datastar reads the attribute, so no escaping filter makes it safe. Nothing is
+reported for a tag that writes nothing, such as <code>{% if %}</code> or a comment, nor for a tag in an attribute Datastar
+takes as a name or as text: <code>data-value="{{ name }}"</code>, read with <code>el.dataset.value</code>, is the safe form.
+Where the tag stands in a JavaScript string of <code>data-text</code>, a quick fix moves it into such an attribute.
+For a value you know is safe, such as a number, <code>&lt;!--suppress KotlinInterpolationInspection --&gt;</code> before
+the tag silences it here, in VS Code and in the check in the build alike.
+</p>
+<p>
 Quick fixes for a signal that was meant: the DSL helper (<code>increment("count")</code>, <code>signal("count")</code>,
-<code>toggle("open")</code>) with its import, where the module has streamlord-html and no import from elsewhere takes the
+<code>toggle("open")</code>) with its import, where the module has streamlord-kotlinx-html and no import from elsewhere takes the
 helper's name; a <code>$$"..."</code> literal (Kotlin 2.2+) where a single dollar is text; and the <code>${'$'}count</code>
 escape. For a value from outside, put it in an attribute of its own, <code>data-label</code>, and read it with
 <code>el.dataset.label</code>.

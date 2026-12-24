@@ -1,6 +1,6 @@
 package forge.fragments
 
-import io.github.markusaugust.streamlord.core.domain.interpolate
+import no.sobernetics.streamlord.core.domain.interpolate
 import org.intellij.lang.annotations.Language
 
 fun unescaped(title: String) = "<h2 id=\"t\">$title</h2>"

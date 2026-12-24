@@ -1,0 +1,5 @@
+{# A Twig template no extension gives a language: VS Code opens it as plain text, and Streamlord reads it by its name. #}
+<div data-signals="{twigOpen: false}">
+  {% if ready %}<button data-on:click="@post('/order'">Order</button>{% endif %}
+  <span data-text="$twigOpen"></span>
+</div>

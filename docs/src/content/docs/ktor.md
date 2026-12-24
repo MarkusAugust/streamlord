@@ -27,6 +27,9 @@ Its settings:
   signals](/signals/#with-a-codec).
 - `heartbeat`, how long a stream may stay quiet before it gets a keep-alive, 30 seconds unless you
   set it (the first comes after 5 seconds): [Production](/operations/#heartbeats).
+- `trailingComment`, how long after the last event of a burst a stream gets a short comment that
+  Safari 26.4 to 27.2 needs, 150 ms unless you set it, `null` for none:
+  [Production](/operations/#safari-and-held-back-pieces).
 - `compress`, to gzip streams for a browser that accepts it: [Production](/operations/#compression).
 - `maxSignalsSize`, the most signals a request may send, 1 MiB unless you set it.
 - `requireJsonContentType`, on unless you turn it off, which refuses signals in a body not declared
@@ -66,7 +69,7 @@ Where the failure happens decides what the reader gets:
   | Exception | Status |
   |---|---|
   | `SignalsTooLargeException` | `413` |
-  | `JsonParseException`, `SignalsDecodeException` | `400` |
+  | `SignalsDecodeException` | `400` |
   | `SignalsMediaTypeException` | `415` |
 
   [Security checklist](/security/#bounded-input) has the `StatusPages` block.

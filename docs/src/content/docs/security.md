@@ -24,9 +24,6 @@ install(StatusPages) {
     exception<SignalsTooLargeException> { call, _ ->
         call.respond(io.ktor.http.HttpStatusCode.PayloadTooLarge)
     }
-    exception<JsonParseException> { call, _ ->
-        call.respond(io.ktor.http.HttpStatusCode.BadRequest)
-    }
     exception<SignalsDecodeException> { call, _ ->
         call.respond(io.ktor.http.HttpStatusCode.BadRequest)
     }
@@ -213,7 +210,10 @@ Datastar sets both with `setAttribute`; and markup or a script that any other sc
 writes. If your page needs any of these, leave both directives out. A browser without
 Trusted Types ignores them.
 
-A nonce is made per response, so a site served as static files cannot use this.
+A nonce is made per response, so a site served as static files cannot use this. The plugin and the
+filter write the header on every response they see, so a bare `CspNonceFilter()` bean puts the
+default policy on every page, a page without `data-nonce` and an error page included. Give it a
+policy of your own, or register it for the paths that need it.
 
 When a proxy or a header writer of your own writes the policy, set `policy = null`. Spring
 Security's CSP writer cannot be that writer: it takes one fixed string, so it cannot carry a nonce.

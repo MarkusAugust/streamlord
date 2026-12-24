@@ -7,7 +7,7 @@ plugins {
     id("org.jetbrains.intellij.platform") version "2.20.1"
 }
 
-group = "io.github.markusaugust.streamlord"
+group = "no.sobernetics.streamlord"
 version = providers.gradleProperty("pluginVersion").get()
 
 repositories {
@@ -28,23 +28,27 @@ dependencies {
         bundledPlugin("tanvd.grazi")
         // For the tests alone: a template file it gives an HTML tree beside its own.
         testBundledPlugin("com.intellij.velocity")
+        // For the tests alone: the TextMate bundles IntelliJ reads a .twig, .php, .cshtml, .hbs, .erb or .ejs file with
+        // where no plugin of the engine's is installed, and the JavaScript plugin, which injects HTML into a script's string.
+        testBundledPlugin("org.jetbrains.plugins.textmate")
+        testBundledPlugin("JavaScript")
         testFramework(TestFrameworkType.Platform)
     }
 
     // The analysis and its catalog, from the SDK build alongside. The IDE supplies the Kotlin
     // standard library and coroutines, so they are kept out of the plugin's lib folder.
-    implementation("io.github.markusaugust.streamlord:streamlord-analysis") {
+    implementation("no.sobernetics.streamlord:streamlord-analysis") {
         exclude(group = "org.jetbrains.kotlin")
         exclude(group = "org.jetbrains.kotlinx")
         exclude(group = "org.jetbrains", module = "annotations")
     }
 
     // The test projects resolve against the real DSL helpers and kotlinx.html, from the jars of these.
-    testImplementation("io.github.markusaugust.streamlord:streamlord-html")
+    testImplementation("no.sobernetics.streamlord:streamlord-kotlinx-html")
     // For the classes the plugin knows the adapters by, and the projects of the live template tests.
     // Ktor and Spring are compileOnly in them, so neither comes along.
-    testImplementation("io.github.markusaugust.streamlord:streamlord-ktor")
-    testImplementation("io.github.markusaugust.streamlord:streamlord-spring")
+    testImplementation("no.sobernetics.streamlord:streamlord-ktor")
+    testImplementation("no.sobernetics.streamlord:streamlord-spring")
     testImplementation("junit:junit:4.13.2")
     testImplementation(kotlin("test"))
 }
@@ -60,7 +64,7 @@ kotlin {
         // No bridge methods for the platform's interface defaults: the Plugin Verifier reads them as overrides of deprecated API.
         freeCompilerArgs.addAll("-Xjsr305=strict", "-jvm-default=no-compatibility")
         // The analysis and core share API among Streamlord's own modules, and the plugin is one of them.
-        optIn.add("io.github.markusaugust.streamlord.core.InternalStreamlordApi")
+        optIn.add("no.sobernetics.streamlord.core.InternalStreamlordApi")
     }
 }
 
@@ -122,6 +126,8 @@ intellijPlatform {
 
     publishing {
         token = providers.environmentVariable("JETBRAINS_MARKETPLACE_TOKEN")
+        // CI sets eap while Streamlord itself is a pre-release.
+        channels = providers.environmentVariable("JETBRAINS_CHANNEL").map { listOf(it) }.orElse(listOf("default"))
     }
 }
 

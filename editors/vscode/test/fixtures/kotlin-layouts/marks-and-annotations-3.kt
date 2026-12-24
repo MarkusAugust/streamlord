@@ -1,6 +1,6 @@
 import org.intellij.lang.annotations.Language
-import io.github.markusaugust.streamlord.core.domain.*
-import io.github.markusaugust.streamlord.html.*
+import no.sobernetics.streamlord.core.domain.*
+import no.sobernetics.streamlord.html.*
 import org.springframework.web.bind.annotation.*
 import io.ktor.server.application.*
 import io.ktor.server.response.*

@@ -44,6 +44,7 @@ export const NAVIGATION: Section[] = [
       { slug: "live-views", title: "Live views and loading indicators" },
       { slug: "testing", title: "Test an endpoint" },
       { slug: "editors", title: "Editors and CI" },
+      { slug: "coding-agents", title: "Coding agents" },
     ],
   },
   {
@@ -67,6 +68,7 @@ export const NAVIGATION: Section[] = [
     pages: [
       { slug: "roadmap", title: "Roadmap" },
       { slug: "changelog", title: "Changelog" },
+      { slug: "stability", title: "What 1.0 promises" },
       { slug: "licence", title: "Licence and cost" },
     ],
   },

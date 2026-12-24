@@ -56,7 +56,7 @@ editor marks it in red. The same check can also run as a test, so your CI catche
 have to compare raw text.
 
 **Few dependencies.** The core and the adapters need only the Kotlin standard library and
-coroutines. `streamlord-html` adds kotlinx.html.
+coroutines. `streamlord-kotlinx-html` adds kotlinx.html.
 
 ## Does it fit?
 

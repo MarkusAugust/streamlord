@@ -77,7 +77,10 @@ documentation, so they complete and hover in `.html` files like any other attrib
 **Template languages**: the HTML side (diagnostics, completion, hover) also runs in JTE and
 kte, FreeMarker, Velocity, Mustache, Pebble, Twig, Jinja, Django, Razor, PHP, Blade, ERB,
 Handlebars, EJS, Liquid, Nunjucks, Edge, Astro, Svelte, Vue and Go templates; Thymeleaf files
-are `.html` and need no entry. The list is the setting `streamlord.languages`. The engine's own
+are `.html` and need no entry. The list is the setting `streamlord.languages`. A template is also
+read by its file name, whatever language another extension opens it in: `card.html.erb` that a
+Ruby extension opens as `ruby`, `.html.twig`, `.blade.php`, `.cshtml`, `.peb` and the rest. A
+plain `.rb` or `.php` file, or a `.js.erb`, is read only when the list names its language. The engine's own
 syntax (`${...}`, `!{...}`, `{{...}}`, `@if`, `#if`, `<#if>`, `<@macro>`, `[#if]`) is left
 alone: an attribute value that contains it cannot be judged before rendering, and directives
 are not elements.
@@ -132,6 +135,14 @@ It asks as Datastar's client does, with the same `Accept`, and reads what the cl
 other response is shown with its `datastar-*` headers and up to 1 MiB of its body; a
 `text/event-stream` response with any status but 200 is not read, as the client reads none.
 
+- **Replay**: **Back**, by the signal store, shows the store as it was after the newest event,
+  and each press after that the event before, back to the oldest of the 500 the list keeps;
+  **Forward** goes the other way, and on to the store now, as **Live** does at once. The event
+  shown is framed in the list, and the line beside the buttons says where you are, such as
+  `At event #3, 2 newer`. An event that arrives meanwhile is added to the list and counted there,
+  and the store shown stays where it is. **Reset signals** and **Clear** go back to live; after
+  **Clear** the events are numbered from 1 again. The store after an event is folded as the
+  client folds it, a `null` removing a key, so what is shown is what the page held.
 - **Saved requests** live in `.streamlord/inspector.json` in the workspace, the same file the
   IntelliJ plugin
   uses (commit it to share with the team, or ignore it). Save one with **Save**, and pick it
@@ -294,6 +305,11 @@ extensions bring. It leaves Kotlin out: the extension declares `kotlin` itself, 
 has no Kotlin of its own, and the run shows that a `.kt` file works with Streamlord alone. VS Code hands no extension the TextMate scopes it colours by, so the scopes in the snapshot
 are read with the same engine (`vscode-textmate`), VS Code's own HTML grammar and the extension's
 grammars; Kotlin, which VS Code ships no grammar for, is read with `test/fixtures/host-kotlin.json`.
+
+A user's Kotlin grammar comes from a Kotlin extension. `npm run real:kotlin` installs the three with
+the most installs (mathiasfrohlich, fwcd and JetBrains), each in a VS Code of its own, opens every
+`.kt` file of the workspace, and checks that VS Code colours each character with the scopes the
+snapshot holds. It needs the network once and is left out of `./check`.
 
 ### Publishing
 

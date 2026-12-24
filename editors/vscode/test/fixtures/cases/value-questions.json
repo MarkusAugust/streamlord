@@ -3,7 +3,7 @@
   "cases": [
     {
       "name": "a string in a template is a warning, a number silent",
-      "kotlin": "import io.github.markusaugust.streamlord.html.*\nimport kotlinx.html.*\n\nfun FlowContent.page(name: String, count: Int) = div { dataOnClick(\"@get('/x/$name/$count')\") }",
+      "kotlin": "import no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\n\nfun FlowContent.page(name: String, count: Int) = div { dataOnClick(\"@get('/x/$name/$count')\") }",
       "questions": [
         {
           "text": "$name",
@@ -25,7 +25,7 @@
     },
     {
       "name": "a value in a multi-dollar literal is asked about with all its dollars",
-      "kotlin": "import io.github.markusaugust.streamlord.html.*\nimport kotlinx.html.*\n\nfun FlowContent.page(name: String, count: Int) = div { dataOnClick($$\"@get('/x/$$name/$${count}')\") }",
+      "kotlin": "import no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\n\nfun FlowContent.page(name: String, count: Int) = div { dataOnClick($$\"@get('/x/$$name/$${count}')\") }",
       "questions": [
         {
           "text": "$$name",
@@ -47,8 +47,14 @@
     },
     {
       "name": "a value in the expression of the attributes form, and in an option's, is judged by its type",
-      "kotlin": "import io.github.markusaugust.streamlord.html.*\nimport kotlinx.html.*\n\nfun FlowContent.f(name: String, count: Int) {\n    attributes[\"data-text\"] = \"1 + ${name}\"\n    attributes[\"data-show\"] = \"1 + ${count}\"\n    dataOnClick(post(\"/x\") { payloadExpr = \"1 + ${name}\" })\n}",
+      "kotlin": "import no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\n\nfun FlowContent.f(name: String, count: Int) {\n    attributes[\"data-text\"] = \"1 + ${name}\"\n    attributes[\"data-show\"] = \"1 + ${count}\"\n    dataOnClick(post(\"/x\") { payloadExpr = \"1 + ${name}\" })\n}",
       "questions": [
+        {
+          "text": "post(\"/x\") { payloadExpr = \"1 + ${name}\" }",
+          "type": "kotlin.String",
+          "fact": "string",
+          "declaration": "package no.sobernetics.streamlord.html\n"
+        },
         {
           "text": "${name}",
           "type": "kotlin.String",
@@ -76,7 +82,7 @@
     },
     {
       "name": "a bare this in a template is the receiver",
-      "kotlin": "import io.github.markusaugust.streamlord.html.*\nimport kotlinx.html.*\n\nfun String.page(t: HTMLTag) = t.dataOnClick(\"go('${this}')\")",
+      "kotlin": "import no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\n\nfun String.page(t: HTMLTag) = t.dataOnClick(\"go('${this}')\")",
       "questions": [
         {
           "text": "${this}",
@@ -93,19 +99,19 @@
     },
     {
       "name": "a helper is the author's own only with the author's own arguments",
-      "kotlin": "package page\nimport io.github.markusaugust.streamlord.html.FetchOptions.ContentType\nimport io.github.markusaugust.streamlord.html.increment\nimport io.github.markusaugust.streamlord.html.post\nimport io.github.markusaugust.streamlord.html.set\nimport io.github.markusaugust.streamlord.html.signal\nimport io.github.markusaugust.streamlord.html.statements\nimport io.github.markusaugust.streamlord.html.toggle\nimport kotlinx.html.*\n\nconst val KEY = \"count\"\nenum class Tab { HOME }\nenum class Shown { ONE; override fun toString() = \"<b>one</b>\" }\n\nfun FlowContent.page(q: String, url: String, maybe: String?, n: Int) {\n    button { dataText(\"${signal(\"count\")}\"); dataShow(\"${signal(KEY)}\"); dataClass(\"x\", \"${signal(q)}\") }\n    button { dataText(\"${signal(\"a\" + q)}\"); dataOnClick(\"${statements(increment(\"a\"), toggle(\"b\"))}\") }\n    button { dataOnClick(\"${statements(increment(\"a\"), signal(q))}\") }\n    button { dataOnClick(\"${post(\"/save\") { contentType = ContentType.FORM }}\") }\n    button { dataOnClick(\"${post(\"/save\") { selector = q }}\"); dataOn(\"keydown\", \"${post(url)}\") }\n    button { dataText(\"${signal(Tab.HOME.name)}\"); dataShow(\"${Tab.HOME}\"); dataClass(\"x\", \"${Tab.HOME.name}\") }\n    button { dataText(\"${Shown.ONE}\") }\n    p { dataText(\"${maybe} + '$q'\") }\n    button { dataOnClick(\"${set(\"n\", n)}\") }\n}\n",
+      "kotlin": "package page\nimport no.sobernetics.streamlord.html.FetchOptions.ContentType\nimport no.sobernetics.streamlord.html.increment\nimport no.sobernetics.streamlord.html.post\nimport no.sobernetics.streamlord.html.set\nimport no.sobernetics.streamlord.html.signal\nimport no.sobernetics.streamlord.html.statements\nimport no.sobernetics.streamlord.html.toggle\nimport kotlinx.html.*\n\nconst val KEY = \"count\"\nenum class Tab { HOME }\nenum class Shown { ONE; override fun toString() = \"<b>one</b>\" }\n\nfun FlowContent.page(q: String, url: String, maybe: String?, n: Int) {\n    button { dataText(\"${signal(\"count\")}\"); dataShow(\"${signal(KEY)}\"); dataClass(\"x\", \"${signal(q)}\") }\n    button { dataText(\"${signal(\"a\" + q)}\"); dataOnClick(\"${statements(increment(\"a\"), toggle(\"b\"))}\") }\n    button { dataOnClick(\"${statements(increment(\"a\"), signal(q))}\") }\n    button { dataOnClick(\"${post(\"/save\") { contentType = ContentType.FORM }}\") }\n    button { dataOnClick(\"${post(\"/save\") { selector = q }}\"); dataOn(\"keydown\", \"${post(url)}\") }\n    button { dataText(\"${signal(Tab.HOME.name)}\"); dataShow(\"${Tab.HOME}\"); dataClass(\"x\", \"${Tab.HOME.name}\") }\n    button { dataText(\"${Shown.ONE}\") }\n    p { dataText(\"${maybe} + '$q'\") }\n    button { dataOnClick(\"${set(\"n\", n)}\") }\n}\n",
       "questions": [
         {
           "text": "${signal(\"count\")}",
           "type": "kotlin.String",
           "fact": "string",
-          "declaration": "package io.github.markusaugust.streamlord.html\n"
+          "declaration": "package no.sobernetics.streamlord.html\n"
         },
         {
           "text": "${signal(KEY)}",
           "type": "kotlin.String",
           "fact": "string",
-          "declaration": "package io.github.markusaugust.streamlord.html\n"
+          "declaration": "package no.sobernetics.streamlord.html\n"
         },
         {
           "text": "KEY",
@@ -117,7 +123,7 @@
           "text": "${signal(q)}",
           "type": "kotlin.String",
           "fact": "string",
-          "declaration": "package io.github.markusaugust.streamlord.html\n"
+          "declaration": "package no.sobernetics.streamlord.html\n"
         },
         {
           "text": "q",
@@ -128,7 +134,7 @@
           "text": "${signal(\"a\" + q)}",
           "type": "kotlin.String",
           "fact": "string",
-          "declaration": "package io.github.markusaugust.streamlord.html\n"
+          "declaration": "package no.sobernetics.streamlord.html\n"
         },
         {
           "text": "\"a\" + q",
@@ -139,37 +145,37 @@
           "text": "${statements(increment(\"a\"), toggle(\"b\"))}",
           "type": "kotlin.String",
           "fact": "string",
-          "declaration": "package io.github.markusaugust.streamlord.html\n"
+          "declaration": "package no.sobernetics.streamlord.html\n"
         },
         {
           "text": "increment(\"a\")",
           "type": "kotlin.String",
           "fact": "string",
-          "declaration": "package io.github.markusaugust.streamlord.html\n"
+          "declaration": "package no.sobernetics.streamlord.html\n"
         },
         {
           "text": "toggle(\"b\")",
           "type": "kotlin.String",
           "fact": "string",
-          "declaration": "package io.github.markusaugust.streamlord.html\n"
+          "declaration": "package no.sobernetics.streamlord.html\n"
         },
         {
           "text": "${statements(increment(\"a\"), signal(q))}",
           "type": "kotlin.String",
           "fact": "string",
-          "declaration": "package io.github.markusaugust.streamlord.html\n"
+          "declaration": "package no.sobernetics.streamlord.html\n"
         },
         {
           "text": "increment(\"a\")",
           "type": "kotlin.String",
           "fact": "string",
-          "declaration": "package io.github.markusaugust.streamlord.html\n"
+          "declaration": "package no.sobernetics.streamlord.html\n"
         },
         {
           "text": "signal(q)",
           "type": "kotlin.String",
           "fact": "string",
-          "declaration": "package io.github.markusaugust.streamlord.html\n"
+          "declaration": "package no.sobernetics.streamlord.html\n"
         },
         {
           "text": "q",
@@ -180,11 +186,11 @@
           "text": "${post(\"/save\") { contentType = ContentType.FORM }}",
           "type": "kotlin.String",
           "fact": "string",
-          "declaration": "package io.github.markusaugust.streamlord.html\n"
+          "declaration": "package no.sobernetics.streamlord.html\n"
         },
         {
           "text": "ContentType.FORM",
-          "type": "io.github.markusaugust.streamlord.html.FetchOptions.ContentType",
+          "type": "no.sobernetics.streamlord.html.FetchOptions.ContentType",
           "constant": true,
           "fact": "constant"
         },
@@ -192,7 +198,7 @@
           "text": "${post(\"/save\") { selector = q }}",
           "type": "kotlin.String",
           "fact": "string",
-          "declaration": "package io.github.markusaugust.streamlord.html\n"
+          "declaration": "package no.sobernetics.streamlord.html\n"
         },
         {
           "text": "q",
@@ -203,7 +209,7 @@
           "text": "${post(url)}",
           "type": "kotlin.String",
           "fact": "string",
-          "declaration": "package io.github.markusaugust.streamlord.html\n"
+          "declaration": "package no.sobernetics.streamlord.html\n"
         },
         {
           "text": "url",
@@ -214,7 +220,7 @@
           "text": "${signal(Tab.HOME.name)}",
           "type": "kotlin.String",
           "fact": "string",
-          "declaration": "package io.github.markusaugust.streamlord.html\n"
+          "declaration": "package no.sobernetics.streamlord.html\n"
         },
         {
           "text": "Tab.HOME.name",
@@ -252,7 +258,7 @@
           "text": "${set(\"n\", n)}",
           "type": "kotlin.String",
           "fact": "string",
-          "declaration": "package io.github.markusaugust.streamlord.html\n"
+          "declaration": "package no.sobernetics.streamlord.html\n"
         },
         {
           "text": "n",
@@ -282,7 +288,7 @@
     },
     {
       "name": "a quote in a comment in a template's code is no quote, so a value after it is asked about",
-      "kotlin": "import io.github.markusaugust.streamlord.html.*\nimport kotlinx.html.*\n\nfun FlowContent.f(a: Int, q: String) {\n    div { dataOnClick(\"go(${a /* \" */}, '${q.trim() /* x */}')\") }\n}\n",
+      "kotlin": "import no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\n\nfun FlowContent.f(a: Int, q: String) {\n    div { dataOnClick(\"go(${a /* \" */}, '${q.trim() /* x */}')\") }\n}\n",
       "questions": [
         {
           "text": "${a /* \" */}",
@@ -321,7 +327,7 @@
     },
     {
       "name": "a member two supertypes both declare is declared by neither, whichever is written first",
-      "kotlin": "import io.github.markusaugust.streamlord.html.*\nimport kotlinx.html.*\nimport org.intellij.lang.annotations.Language\ninterface I1 { @Language(\"HTML\") val x: String }\ninterface I2 { val x: String }\nabstract class Both : I1, I2\nabstract class BothRev : I2, I1\nfun FlowContent.page(b: Both, r: BothRev) = div { dataOnClick(\"go('${b.x}', '${r.x}')\") }\n",
+      "kotlin": "import no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\nimport org.intellij.lang.annotations.Language\ninterface I1 { @Language(\"HTML\") val x: String }\ninterface I2 { val x: String }\nabstract class Both : I1, I2\nabstract class BothRev : I2, I1\nfun FlowContent.page(b: Both, r: BothRev) = div { dataOnClick(\"go('${b.x}', '${r.x}')\") }\n",
       "questions": [
         {
           "text": "${b.x}",
@@ -345,7 +351,7 @@
     },
     {
       "name": "a member of a library a class of the file inherits, by delegation or from a generic class, is the library's",
-      "kotlin": "import io.github.markusaugust.streamlord.html.*\nimport kotlinx.html.*\n\nclass Entry(val to: Map.Entry<String, String>) : Map.Entry<String, String> by to\nabstract class Names : AbstractList<String>()\nfun FlowContent.f(e: Entry, n: Names) = p { dataOnClick(\"go('${e.value}', '${n.get(0)}')\") }\n",
+      "kotlin": "import no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\n\nclass Entry(val to: Map.Entry<String, String>) : Map.Entry<String, String> by to\nabstract class Names : AbstractList<String>()\nfun FlowContent.f(e: Entry, n: Names) = p { dataOnClick(\"go('${e.value}', '${n.get(0)}')\") }\n",
       "questions": [
         {
           "text": "${e.value}",
@@ -371,7 +377,7 @@
     },
     {
       "name": "a member inherited twice is declared where the one overrides the other, and a generic class's where it is written",
-      "kotlin": "import io.github.markusaugust.streamlord.html.*\nimport kotlinx.html.*\n\ninterface Feed { val x: String }\ninterface A : Feed\ninterface B : Feed {\n    override val x: String get() = \"b\"\n}\ninterface C : A, B\nopen class Box<T>(val held: T)\nclass Texts : Box<String>(\"x\")\nfun FlowContent.f(c: C, t: Texts) = p { dataOnClick(\"go('${c.x}', '${t.held}')\") }\n",
+      "kotlin": "import no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\n\ninterface Feed { val x: String }\ninterface A : Feed\ninterface B : Feed {\n    override val x: String get() = \"b\"\n}\ninterface C : A, B\nopen class Box<T>(val held: T)\nclass Texts : Box<String>(\"x\")\nfun FlowContent.f(c: C, t: Texts) = p { dataOnClick(\"go('${c.x}', '${t.held}')\") }\n",
       "questions": [
         {
           "text": "${c.x}",
@@ -397,7 +403,7 @@
     },
     {
       "name": "an element of a list, a set or a map of the author's words is the author's own, and one of a list with text from outside is not",
-      "kotlin": "package page\nimport io.github.markusaugust.streamlord.html.*\nimport kotlinx.html.*\nobject Lists { val pages = listOf(\"a\", \"b\") }\nfun FlowContent.rows(q: String) {\n    listOf(\"a\", \"b\").forEach { p { dataOnClick(\"go('$it')\") } }\n    for ((k, v) in mapOf(\"a\" to \"b\")) p { dataOnClick(\"go('$k', '$v')\") }\n    Lists.pages.forEach { p -> span { dataOnClick(\"go('$p', '${Lists.pages[0]}')\") } }\n    listOf(q, \"b\").forEach { p { dataOnClick(\"go('$it')\") } }\n    p { dataOnClick(\"go('${listOf(q to \"b\")[0]}', '${mapOf(q to \"b\")[\"a\"]}')\") }\n}",
+      "kotlin": "package page\nimport no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\nobject Lists { val pages = listOf(\"a\", \"b\") }\nfun FlowContent.rows(q: String) {\n    listOf(\"a\", \"b\").forEach { p { dataOnClick(\"go('$it')\") } }\n    for ((k, v) in mapOf(\"a\" to \"b\")) p { dataOnClick(\"go('$k', '$v')\") }\n    Lists.pages.forEach { p -> span { dataOnClick(\"go('$p', '${Lists.pages[0]}')\") } }\n    listOf(q, \"b\").forEach { p { dataOnClick(\"go('$it')\") } }\n    p { dataOnClick(\"go('${listOf(q to \"b\")[0]}', '${mapOf(q to \"b\")[\"a\"]}')\") }\n}",
       "questions": [
         {
           "text": "$it",
@@ -462,7 +468,7 @@
     },
     {
       "name": "a var given only the author's words, what by lazy gives, an enum's val and a part of a list of words are the author's own",
-      "kotlin": "package page\nimport io.github.markusaugust.streamlord.html.*\nimport kotlinx.html.*\nenum class Tab { HOME; val word = \"home\" }\ninterface Named { val label: String }\nenum class Kind : Named { ONE { override val label = Store.q }, TWO; override val label = \"two\" }\nobject Store { var q = \"\" }\nobject Lists { val pages = listOf(\"a\", \"b\") }\nfun FlowContent.rows(q: String, late: Boolean, tab: Tab) {\n    var w = \"a\"\n    if (late && w == \"a\") w = \"b\"\n    val z by lazy { \"a\" }\n    p { dataOnClick(\"go('$w', '$z', '${tab.word}')\") }\n    Lists.pages.filter { it != q }.sorted().forEach { p { dataOnClick(\"go('$it')\") } }\n    var u = \"a\"\n    if (late) u = q\n    val y by lazy { q }\n    p { dataOnClick(\"go('$u', '$y')\") }\n    listOf(q).filter { it != \"\" }.forEach { p { dataOnClick(\"go('$it')\") } }\n    p { dataOnClick(\"go('${Kind.TWO.label}', '${mapOf(q to \"b\").toList()[0]}')\") }\n}",
+      "kotlin": "package page\nimport no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\nenum class Tab { HOME; val word = \"home\" }\ninterface Named { val label: String }\nenum class Kind : Named { ONE { override val label = Store.q }, TWO; override val label = \"two\" }\nobject Store { var q = \"\" }\nobject Lists { val pages = listOf(\"a\", \"b\") }\nfun FlowContent.rows(q: String, late: Boolean, tab: Tab) {\n    var w = \"a\"\n    if (late && w == \"a\") w = \"b\"\n    val z by lazy { \"a\" }\n    p { dataOnClick(\"go('$w', '$z', '${tab.word}')\") }\n    Lists.pages.filter { it != q }.sorted().forEach { p { dataOnClick(\"go('$it')\") } }\n    var u = \"a\"\n    if (late) u = q\n    val y by lazy { q }\n    p { dataOnClick(\"go('$u', '$y')\") }\n    listOf(q).filter { it != \"\" }.forEach { p { dataOnClick(\"go('$it')\") } }\n    p { dataOnClick(\"go('${Kind.TWO.label}', '${mapOf(q to \"b\").toList()[0]}')\") }\n}",
       "questions": [
         {
           "text": "$w",
@@ -533,6 +539,55 @@
         "$it hint",
         "${Kind.TWO.label} hint",
         "${mapOf(q to \"b\").toList()[0]} warning"
+      ]
+    },
+    {
+      "name": "an expression handed whole to a DSL call is silent where the types show it is the author's own",
+      "kotlin": "package page\nimport no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\n\nobject Labels { val greeting = \"'Hello'\" }\nconst val SHOWN = \"1 + 1\"\n\nfun FlowContent.page(userName: String, url: String) {\n    span { dataText(userName) }\n    span { dataText(Labels.greeting) }\n    span { dataText(SHOWN) }\n    span { dataText(signal(userName)) }\n    button { dataOnClick(post(url)) }\n}\n",
+      "questions": [
+        {
+          "text": "userName",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "Labels.greeting",
+          "type": "kotlin.String",
+          "constant": true,
+          "fact": "constant"
+        },
+        {
+          "text": "SHOWN",
+          "type": "kotlin.String",
+          "constant": true,
+          "fact": "constant"
+        },
+        {
+          "text": "signal(userName)",
+          "type": "kotlin.String",
+          "fact": "string",
+          "declaration": "package no.sobernetics.streamlord.html\n"
+        },
+        {
+          "text": "userName",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
+          "text": "post(url)",
+          "type": "kotlin.String",
+          "fact": "string",
+          "declaration": "package no.sobernetics.streamlord.html\n"
+        }
+      ],
+      "issues": [
+        "userName warning",
+        "signal(userName) warning"
+      ],
+      "unanswered": [
+        "userName warning",
+        "Labels.greeting warning",
+        "signal(userName) warning"
       ]
     }
   ]

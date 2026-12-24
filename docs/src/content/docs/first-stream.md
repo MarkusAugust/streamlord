@@ -111,12 +111,12 @@ to `Streamlord.Default` and your settings are not used.
 <summary>The whole file, for Ktor</summary>
 
 Your build needs `ktor-server-core` and `ktor-server-cio` beside `streamlord-ktor` and
-`streamlord-html`.
+`streamlord-kotlinx-html`.
 
 ```kotlin sample=file
-import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
-import io.github.markusaugust.streamlord.html.patchElements
-import io.github.markusaugust.streamlord.ktor.respondDatastar
+import no.sobernetics.streamlord.core.domain.ElementPatchMode
+import no.sobernetics.streamlord.html.patchElements
+import no.sobernetics.streamlord.ktor.respondDatastar
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.http.content.staticResources
@@ -146,15 +146,15 @@ fun main() {
 <summary>The whole file, for Spring WebMVC</summary>
 
 Your build needs `spring-boot-starter-webmvc` from Spring Boot 4 beside `streamlord-spring` and
-`streamlord-html`. Run `main` and open the port Boot prints in its log.
+`streamlord-kotlinx-html`. Run `main` and open the port Boot prints in its log.
 
 ```kotlin sample=file
 package gallowmark
 
-import io.github.markusaugust.streamlord.core.application.Streamlord
-import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
-import io.github.markusaugust.streamlord.html.patchElements
-import io.github.markusaugust.streamlord.spring.datastarStream
+import no.sobernetics.streamlord.core.application.Streamlord
+import no.sobernetics.streamlord.core.domain.ElementPatchMode
+import no.sobernetics.streamlord.html.patchElements
+import no.sobernetics.streamlord.spring.datastarStream
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import kotlinx.html.li
@@ -290,8 +290,8 @@ On the page, `data-init` sends the request as soon as the page loads, with no cl
 The route turns each number into a small piece of HTML:
 
 ```kotlin tab="Ktor" group=live label="Framework" sample=file
-import io.github.markusaugust.streamlord.html.patchElements
-import io.github.markusaugust.streamlord.ktor.respondDatastar
+import no.sobernetics.streamlord.html.patchElements
+import no.sobernetics.streamlord.ktor.respondDatastar
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import kotlinx.coroutines.flow.map
@@ -308,9 +308,9 @@ fun Route.heads() {
 ```
 
 ```kotlin tab="Spring WebMVC" group=live sample=file
-import io.github.markusaugust.streamlord.core.application.Streamlord
-import io.github.markusaugust.streamlord.html.patchElements
-import io.github.markusaugust.streamlord.spring.datastarStream
+import no.sobernetics.streamlord.core.application.Streamlord
+import no.sobernetics.streamlord.html.patchElements
+import no.sobernetics.streamlord.spring.datastarStream
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import kotlinx.coroutines.flow.map
@@ -338,9 +338,9 @@ class HeadsController(private val streamlord: Streamlord) {
 ```
 
 ```kotlin tab="Spring WebFlux" group=live sample=file
-import io.github.markusaugust.streamlord.core.application.Streamlord
-import io.github.markusaugust.streamlord.html.patchElements
-import io.github.markusaugust.streamlord.spring.asDatastarResponse
+import no.sobernetics.streamlord.core.application.Streamlord
+import no.sobernetics.streamlord.html.patchElements
+import no.sobernetics.streamlord.spring.asDatastarResponse
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.html.id

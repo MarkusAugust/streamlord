@@ -1,0 +1,242 @@
+[
+  {
+    "code": "kotlin-interpolation",
+    "inspection": "KotlinInterpolationInspection"
+  },
+  {
+    "code": "unsafe-interpolation",
+    "inspection": "KotlinInterpolationInspection"
+  },
+  {
+    "code": "value-as-expression",
+    "inspection": "KotlinInterpolationInspection"
+  },
+  {
+    "code": "expression-syntax",
+    "inspection": "DatastarExpressionInspection"
+  },
+  {
+    "code": "empty-expression",
+    "inspection": "DatastarExpressionInspection"
+  },
+  {
+    "code": "one-value",
+    "inspection": "DatastarExpressionInspection"
+  },
+  {
+    "code": "unknown-action",
+    "inspection": "DatastarExpressionInspection"
+  },
+  {
+    "code": "action-space",
+    "inspection": "DatastarExpressionInspection"
+  },
+  {
+    "code": "pro-action",
+    "inspection": "DatastarExpressionInspection"
+  },
+  {
+    "code": "signal-kebab",
+    "inspection": "DatastarExpressionInspection"
+  },
+  {
+    "code": "literal-rewritten",
+    "inspection": "DatastarExpressionInspection"
+  },
+  {
+    "code": "signal-not-read",
+    "inspection": "DatastarExpressionInspection"
+  },
+  {
+    "code": "statement-split",
+    "inspection": "DatastarExpressionInspection"
+  },
+  {
+    "code": "scope-name",
+    "inspection": "DatastarExpressionInspection"
+  },
+  {
+    "code": "unknown-option",
+    "inspection": "DatastarExpressionInspection"
+  },
+  {
+    "code": "option-value",
+    "inspection": "DatastarExpressionInspection"
+  },
+  {
+    "code": "action-arity",
+    "inspection": "DatastarExpressionInspection"
+  },
+  {
+    "code": "action-argument",
+    "inspection": "DatastarExpressionInspection"
+  },
+  {
+    "code": "fetch-event-type",
+    "inspection": "DatastarExpressionInspection"
+  },
+  {
+    "code": "unknown-attribute",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "unknown-modifier",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "modifier-args",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "missing-key",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "unexpected-key",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "wrong-element",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "signal-name-expected",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "unexpected-value",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "missing-value",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "key-and-value",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "missing-key-or-value",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "pro-attribute",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "prefix-mismatch",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "indicator-without-action",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "indicator-order",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "indicator-shared",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "indicator-invalid-form",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "show-with-hidden",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "repeated-attribute",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "signal-name",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "computed-value",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "filter-pattern",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "signal-null",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "missing-nonce",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "invalid-nonce",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "unneeded-unsafe-eval",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "unknown-signal",
+    "inspection": "UnknownSignalInspection"
+  },
+  {
+    "code": "signal-never-declared",
+    "inspection": "UnknownSignalInspection"
+  },
+  {
+    "code": "signal-property-renamed",
+    "inspection": "UnknownSignalInspection"
+  },
+  {
+    "code": "key-case",
+    "inspection": "DatastarKeyCaseInspection"
+  },
+  {
+    "code": "key-case-wire",
+    "inspection": "DatastarKeyCaseInspection"
+  },
+  {
+    "code": "signal-name-hyphen",
+    "inspection": "DatastarKeyCaseInspection"
+  },
+  {
+    "code": "attribute-name-case",
+    "inspection": "DatastarKeyCaseInspection"
+  },
+  {
+    "code": "key-refused",
+    "inspection": "DatastarKeyCaseInspection"
+  },
+  {
+    "code": "mode-needs-selector",
+    "inspection": "StreamlordMarkupInspection"
+  },
+  {
+    "code": "selector-without-transition",
+    "inspection": "StreamlordMarkupInspection"
+  },
+  {
+    "code": "blank-selector",
+    "inspection": "StreamlordMarkupInspection"
+  },
+  {
+    "code": "selector-newline",
+    "inspection": "StreamlordMarkupInspection"
+  },
+  {
+    "code": "script-close",
+    "inspection": "StreamlordMarkupInspection"
+  },
+  {
+    "code": "event-refused",
+    "inspection": "StreamlordMarkupInspection"
+  },
+  {
+    "code": "stray-template-end",
+    "inspection": "StreamlordMarkupInspection"
+  }
+]

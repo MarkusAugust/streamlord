@@ -23,6 +23,11 @@ Both work in a project with Datastar's official SDK for Kotlin too, without the 
 - **IntelliJ IDEA** 2026.1 or newer, Community or Ultimate: open Settings, Plugins, Marketplace,
   search for `Streamlord`, install it, and restart.
 
+For 1.0.0-rc1 the plugins are pre-releases. In VS Code, choose Switch to Pre-Release Version; in
+IntelliJ IDEA, add
+`https://plugins.jetbrains.com/plugins/list?channel=eap&pluginId=io.github.markusaugust.streamlord`
+under Manage Plugin Repositories.
+
 <!--
   The publishers' own marks, in their own colours, inline rather than a shields.io badge, which
   would be two third-party requests per view, in colours that fight the palette, at a width the
@@ -89,21 +94,57 @@ Both work in a project with Datastar's official SDK for Kotlin too, without the 
 ## What the plugin does
 
 - **Marks mistakes**, most with a fix a click away: the `$` trap, an expression that does not parse,
-  a misspelled attribute or modifier, a value from outside written into a Datastar expression, a signal
-  no page defines.
+  a misspelled attribute or modifier, a value from outside written into a Datastar expression or
+  handed to one whole, `dataText(userName)`, a template tag in one, `data-text="'{{ name }}'"`,
+  a signal no page defines.
+  An expression joined from literals with `+` over several lines is read as the one string it makes,
+  and a signal named by a property, `dataBind(SearchSignals::query)`, as one named by a string.
 - **Completes** signals, actions, attributes, modifiers and ids. Signals come from the whole
-  project.
+  project. Ids and classes are offered in a selector: `selector = "#"` and `removeElements("#")`
+  in Kotlin, `{selector: '#'}` in an action's options.
 - **Goes to a signal** with Ctrl+click (⌘+click on macOS), finds its uses, and renames it
   everywhere.
 - **Explains** each attribute and action on hover.
 - **Shows a live stream** decoded, in the Stream Inspector, opened from the code lens or gutter icon
-  beside each route. Keep its variables, `.streamlord/env.json`, out of version control.
+  beside each route. **Back** and **Forward** by the signal store show the signals as they were
+  after each event, and **Live** shows them as they are now. Keep its variables,
+  `.streamlord/env.json`, out of version control.
 
-It works in Kotlin, HTML and template files of every common engine, from JTE and Thymeleaf to Twig,
-Razor and PHP, with the engine's tags left unchecked; in Razor, write Datastar's actions as
-`@@post(...)`. HTML written by hand in a Kotlin string gets no help, as
-[Write markup](/markup/) says.
+It works in Kotlin, HTML and the template files below, with the engine's tags left unchecked; in
+Razor, write Datastar's actions as `@@post(...)`. In Velocity, a `$name` in a Datastar attribute is
+read as a signal, which is what the browser gets where Velocity has no value of that name. HTML written by hand in a Kotlin string gets no
+marks, completion or go to, and its signals are unknown to the rest of the project, as
+[Write markup](/markup/) says; only hovering an action, such as `@get`, shows its documentation there.
 Each message links to its entry in [Editor messages](/messages/).
+
+| Engine | Files |
+|---|---|
+| HTML, Thymeleaf | `.html`, `.htm`, `.xhtml` |
+| JTE | `.jte`, `.kte` |
+| FreeMarker | `.ftl`, `.ftlh`, `.ftlx` |
+| Velocity | `.vm`, `.vtl` |
+| Pebble | `.peb`, `.pebble` |
+| Twig | `.twig` |
+| Jinja | `.jinja`, `.jinja2`, `.j2` |
+| Nunjucks | `.njk` |
+| Liquid | `.liquid` |
+| Mustache, Handlebars | `.mustache`, `.hbs`, `.handlebars` |
+| Go templates | `.gohtml`, `.gotmpl`, `.tmpl` |
+| Razor | `.cshtml`, `.razor` |
+| PHP, Blade | `.php`, `.blade.php` |
+| ERB, EJS | `.erb`, `.ejs` |
+| Edge, Astro, Svelte, Vue | `.edge`, `.astro`, `.svelte`, `.vue` |
+
+The markup of templates and HTML files is read as the browser builds it, held to Chromium, WebKit
+and parse5. A file without `</html>`, `</head>` or `</body>` is a patch, which Datastar parses
+inside a `<template>` of its own; a `</template>` in it that ends no `<template>` the file opened
+ends Datastar's, and nothing after it is patched in, so nothing after it declares a signal or is
+checked, and the `</template>` is warned of as
+[`stray-template-end`](/messages/#stray-template-end). Two readings are chosen instead. Markup in
+raw text, such as a `<textarea>` or a `<script>`, is text, as the browser reads it, and nothing in it
+is checked, but the signals it declares count, since a script may write it into the page. Where the
+browsers disagree, the editors follow the HTML standard: Chromium closes less than the standard and
+WebKit do at a `</form>` inside a `<template>`.
 
 ## Check the same in CI
 
@@ -113,13 +154,13 @@ Apply the plugin to a Kotlin/JVM project. It needs Gradle 8.8 or newer, run by J
 
 ```kotlin sample=none
 plugins {
-    id("io.github.markusaugust.streamlord") version "0.26.0"
+    id("no.sobernetics.streamlord") version "1.0.0-rc1"
 }
 ```
 
 `./gradlew check` now checks the Kotlin code, pages and templates of the main source set, every folder in
-`src/main` among them. It fails on errors, such as the `$` trap, and on values written where escaping
-cannot make them safe, with one line for each:
+`src/main` among them. It fails on errors, such as the `$` trap, and on two warnings, `unsafe-interpolation` and
+`value-as-expression`, which are values written where escaping cannot make them safe, with one line for each:
 
 ```text
 2 findings
@@ -127,8 +168,8 @@ src/main/kotlin/Page.kt:9:33: error: Datastar expression: Unexpected end of inpu
 src/main/kotlin/Page.kt:12:40: warning: Put the value in a data-* attribute and read it from there. ...
 ```
 
-Each line starts with the file, the line and the column, and says `error` or `warning` as the editors do. A
-`warning` that is listed here fails the build too. A finding that does not fail the build is only in the report, whose path is below.
+Each line starts with the file, the line and the column, and says `error` or `warning` as the editors do. Only
+what fails the build is listed here. Every other finding is in the report, whose path is below.
 
 Code generated into the build folder is known and not judged. Among pages and templates, folders named `build`, `dist`, `out` or
 `target` are left out.
@@ -146,23 +187,37 @@ fun FlowContent.openCase(slug: String) = a { dataOnClick("@get('/cases/$slug')")
 ```
 
 The build places every `@Suppress` where Kotlin's parser hangs it. VS Code and the check as a test
-read the text alone, so they honour one only where the text shows what it stands on:
+read the text alone, and place it the same way, which a test holds to Kotlin's parser:
 
 - `@file:Suppress` before the package, for the whole file,
 - an annotation that starts a declaration, a parameter or an enum entry,
 - one on its own line above a statement,
-- one before a single postfix expression on the same line, such as
-  `@Suppress("KotlinInterpolationInspection") send(html)`.
+- one before a single postfix expression, such as
+  `@Suppress("KotlinInterpolationInspection") send(html)`, also after `=`, in a `when` branch, and as
+  the body of a loop or a one-line `if`: `val page = @Suppress(...) render(q)` and
+  `for (q in qs) @Suppress(...) send(q)` silence `render(q)` and `send(q)`.
 
-They silence nothing for one after `=`, `val page = @Suppress(...) render(q)`, in a `when` branch, or
-before the body of a loop or a one-line `if`, `for (q in qs) @Suppress(...) send(q)`. Put it on the
-declaration or on a line of its own above the statement instead. `<!--suppress ... -->` in HTML works
-in IntelliJ alone.
+The expression ends where Kotlin ends it, so `@Suppress(...) div { ... } == span { ... }` silences
+the `div` alone.
 
-Every finding, those that fail nothing among them, is in `build/reports/streamlord/main.txt`. If the check
+In HTML and templates, write IntelliJ's comment, with the inspection's name, or several with commas,
+or `ALL`. VS Code and the check read it as IntelliJ does: it silences the tag right after it, not
+the elements inside that tag, and before the first tag of the file, a doctype not counted, it silences the whole file.
+
+```html
+<!--suppress KotlinInterpolationInspection -->
+<button data-on:click="@delete('/rows/{{ row.id }}')">Remove</button>
+```
+
+Every finding, those that fail nothing among them, is in `build/reports/streamlord/main.txt`, and as
+JSON in `build/reports/streamlord/main.jsonl`. If the check
 runs out of memory in a large project, raise `maxHeapSize` in `streamlord { }`, which is `512m`. The program
 comes from your project's repositories, so one that lets only some groups through must let through
-`io.github.markusaugust.streamlord` and what it needs from Maven Central.
+`no.sobernetics.streamlord` and what it needs from Maven Central.
+
+`./gradlew streamlordCheck --fix` makes each fix that is the one right answer and prints the others, and
+`./gradlew -q streamlordExplain --code <code>` prints what a code means, with a wrong and a right form.
+[Coding agents](/coding-agents/) has both, the JSON, and a hook that runs the check as an agent writes.
 
 ### With Maven
 
@@ -170,9 +225,9 @@ Add the check to the build of a Kotlin project. It needs Maven 3.9 or newer, run
 
 ```xml
 <plugin>
-  <groupId>io.github.markusaugust.streamlord</groupId>
+  <groupId>no.sobernetics.streamlord</groupId>
   <artifactId>streamlord-check</artifactId>
-  <version>0.26.0</version>
+  <version>1.0.0-rc1</version>
   <executions>
     <execution>
       <goals><goal>check</goal></goals>
@@ -182,10 +237,11 @@ Add the check to the build of a Kotlin project. It needs Maven 3.9 or newer, run
 ```
 
 `mvn verify` now runs the same check as [the Gradle plugin](#with-gradle), by type and in a process of its
-own, after the code is compiled. `<maxHeapSize>` in the plugin's `<configuration>` sets the memory, and `-Dstreamlord.skip` leaves it out of one run. Every finding is in
-`target/streamlord/main.txt`. The pages and templates of a resource folder
+own, after the code is compiled. `<maxHeapSize>` in the plugin's `<configuration>` sets the memory. `-Dstreamlord.skip` leaves it out of one run, and `<skip>true</skip>` there leaves it out of every run. Every finding is in
+`target/streamlord/main.txt`, and as JSON in `target/streamlord/main.jsonl`. `-Dstreamlord.fix` fixes as
+`--fix` does, and `mvn -q streamlord:explain -Dstreamlord.code=<code>` explains a code. The pages and templates of a resource folder
 are checked whole, whatever its `<excludes>` leave out. A Kotlin file among the resources is not compiled,
-so it is not read.
+so it is not read, with Maven or with Gradle.
 
 ### As a test
 
@@ -195,7 +251,7 @@ types from other files. Add the analysis to your test dependencies, at the relea
 
 ```kotlin sample=none
 dependencies {
-    testImplementation("io.github.markusaugust.streamlord:streamlord-analysis")
+    testImplementation("no.sobernetics.streamlord:streamlord-analysis")
 }
 ```
 

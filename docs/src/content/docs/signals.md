@@ -76,7 +76,7 @@ What happens:
 - Any other title is added to the list, and the message is cleared.
 
 There are readers for the other types too: `int`, `long`, `double`, `decimal` (a `BigDecimal`,
-imported from `io.github.markusaugust.streamlord.core.json`) and `boolean`. `obj` and `array` read
+imported from `no.sobernetics.streamlord.core.json`) and `boolean`. `obj` and `array` read
 an object or a list. For a value inside an object, use `obj("address")?.string("city")`, or
 `path("address", "city")` for the raw JSON value. `has("title")` tells you whether the page sent
 the signal at all, also when its value is `null`.
@@ -154,6 +154,97 @@ class ClassSignalsController(private val streamlord: Streamlord) {
 Give every field a default. The browser only sends the signals it has, so a missing one takes the
 default. `readSignalsOr` returns the whole default when the request carried no signals.
 
+## Signals from properties
+
+The page names a signal, and the handler reads it into a class. The two have to agree, and with a
+name in a string nothing checks that they do: `dataBind("qurey")` compiles, and the server reads
+the default. In the kotlinx.html DSL you can name the signal by the property you read it into
+instead:
+
+```kotlin sample=html
+input { dataBind(SearchSignals::query) }
+span { dataText(signal(SearchSignals::page)) }
+```
+
+That writes `data-bind="query"` and `data-text="$page"`, the same as `dataBind("query")` and
+`signal("page")`. A misspelled property does not compile, and a rename of the property in IntelliJ
+renames the reference with it.
+
+Every helper that takes a signal's name also takes a property: `signal`, `set`, `setExpr`,
+`increment`, `decrement`, `toggle` and `not` among the expression helpers, and `dataBind`,
+`dataSignals`, `dataComputed` and `dataIndicator` among the attributes.
+
+### A nested signal
+
+Join properties with `then` to reach a signal inside another:
+
+```kotlin sample=declarations
+@Serializable
+data class Address(val city: String = "")
+
+@Serializable
+data class QuestSignals(
+    val title: String = "",
+    val reward: Int = 0,
+    val open: Boolean = false,
+    val address: Address = Address(),
+)
+```
+
+```kotlin sample=html
+input { dataBind(QuestSignals::address then Address::city) }
+span { dataText(signal(QuestSignals::address then Address::city)) }
+```
+
+That is `data-bind="address.city"` and `$address.city`. Each step has to be a property of the class
+the step before holds, so `QuestSignals::address then QuestSignals::title` does not compile. A
+nullable property may lead on, as `address: Address?` would.
+
+### Values of the property's type
+
+Where a value goes with the name, it has to be of the property's type:
+
+```kotlin sample=html
+button {
+    dataOnClick(statements(set(QuestSignals::title, "Ride out"), increment(QuestSignals::reward), toggle(QuestSignals::open)))
+    +"Ride out"
+}
+```
+
+`set(QuestSignals::reward, "ten")` does not compile, `increment` takes only a number and `toggle`
+and `not` only a boolean, and so does `dataIndicator`. `set` takes a string, a boolean, an `Int`,
+a `Long`, a `Double` or an enum, which it writes by its name, as a codec does. For a property of
+another type, such as a list, use `setExpr` with the property and write the value as an
+expression: `setExpr(QuestSignals::address, "{city: ''}")`.
+
+### When the codec writes another name
+
+The DSL writes the property's name as Kotlin has it. A codec that writes the property under
+another name sends the handler a signal the page never declared:
+
+```kotlin sample=none
+@Serializable
+data class Search(@SerialName("page_no") val page: Int = 0)
+
+input { dataBind(Search::page) }   // binds "page", and the server reads "page_no"
+```
+
+The [check](/editors/#check-the-same-in-ci) and both editors refuse that, as
+[`signal-property-renamed`](/messages/#signal-property-renamed), for `@SerialName` and
+`@JsonProperty`. Write the name as a string there, `dataBind("page_no")`. A naming strategy set on
+a Jackson mapper renames every property the same way, and the check cannot see it, so do not
+name signals by property in a project that sets one.
+
+The editors and the check read a property as they read the name: a page that binds
+`SearchSignals::query` declares `query`, so a template that reads `$query` reads a signal the
+project declares. To rename such a signal, rename the property with Kotlin's rename, which also
+changes every `SearchSignals::query`. A template that reads `$query` keeps the old name, and the
+editors then mark it as a signal the project does not declare, so you can change it there. The
+editors' own rename of the signal says to rename the property instead.
+
+`dataRef` and the filters of `SignalFilter` still take a string: a reference holds an element and
+a filter a pattern, and neither is a property of a class the server reads.
+
 ## Names
 
 Write signal names in camelCase, such as `heroName`.
@@ -163,6 +254,28 @@ turns attribute names into lowercase, so that becomes the signal `heroname`.
 Write it with a hyphen instead, `data-bind:hero-name`, and Datastar turns it back into
 `heroName`. Or put the name in the value, `data-bind="heroName"`, where the browser leaves it
 alone. The kotlinx.html DSL picks the right form for you.
+
+## What declares a signal
+
+The editors and the check count a signal as declared, for completion, go to declaration, rename and
+[`unknown-signal`](/messages/#unknown-signal), where the project writes one of these:
+
+- `data-signals` or `data-computed`, keyed, `data-signals:count="0"`, or as an object,
+  `data-signals="{count: 0}"`;
+- `data-bind`, `data-ref` or `data-indicator`, keyed, `data-bind:count`, or with the name as the
+  value, `data-bind="count"`; and `data-match-media`, keyed;
+- the DSL calls that write these, such as `dataSignals("count", "0")` or
+  `dataBind(SearchSignals::query)`, and the helpers that assign one, `set`, `setExpr`, `toggle`, `increment` and `decrement`;
+- a patch from the server, `patchSignals("count" to 0)`, or its JSON text;
+- a property of a `@Serializable` signals class, and of another class where a page or a patch sends it;
+- an assignment in an expression: `$count = 1`, `$count += 1`, `$count++` or `--$count`.
+
+An assignment counts because Datastar creates a signal the first time an expression writes it, as
+[its guide](https://data-star.dev/guide/reactive_signals) says. So `data-on:click="$open = !$open"`
+gives the page `$open` without a `data-signals`, and go to declaration lands there. Datastar
+creates a signal on a read too, holding `''`, but a read declares nothing here, so a misspelled
+`$usrName` is still marked. In Kotlin an assignment counts only where the browser gets the `$`, as
+in `"${'$'}count++"` or `$$"$count++"`.
 
 ## The size limit
 

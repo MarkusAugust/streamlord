@@ -2,7 +2,7 @@
   "name": "streamlord",
   "displayName": "Streamlord",
   "description": "Datastar as a language in your editor: expression and markup diagnostics with quick fixes, completion, hover docs and a live SSE stream inspector, in the kotlinx.html DSL, HTML and template files. Half of the Streamlord toolchain, and it needs no part of the other.",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "publisher": "MarkusAugust",
   "license": "MIT",
   "private": true,
@@ -342,14 +342,15 @@
     "vscode:prepublish": "npm run build",
     "test:live": "npm run analysis && node --experimental-transform-types --import ./test/hooks.mjs --test test/live/*.live.ts",
     "generate": "node scripts/generate.mjs",
-    "real": "node test/real/real.mjs"
+    "real": "node test/real/real.mjs",
+    "real:kotlin": "node test/real/kotlin-hosts.mjs"
   },
   "devDependencies": {
-    "@types/node": "22.20.7",
+    "@types/node": "22.20.8",
     "@types/vscode": "1.105.0",
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
-    "parse5": "8.0.1",
+    "parse5": "8.1.1",
     "typescript": "5.9.3",
     "vscode-oniguruma": "^2.0.1",
     "vscode-textmate": "^9.4.1"

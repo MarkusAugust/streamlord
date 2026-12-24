@@ -1,8 +1,8 @@
 package forge.audit
 
-import io.github.markusaugust.streamlord.core.domain.Html
-import io.github.markusaugust.streamlord.core.domain.Trusted
-import io.github.markusaugust.streamlord.core.domain.interpolate
+import no.sobernetics.streamlord.core.domain.Html
+import no.sobernetics.streamlord.core.domain.Trusted
+import no.sobernetics.streamlord.core.domain.interpolate
 import org.intellij.lang.annotations.Language
 
 // The shapes of the interpolation audit, each as its fix leaves it.

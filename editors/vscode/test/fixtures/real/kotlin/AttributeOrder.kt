@@ -1,4 +1,4 @@
-import io.github.markusaugust.streamlord.html.*
+import no.sobernetics.streamlord.html.*
 import kotlinx.html.*
 
 // dataIndicator after a dataInit that sends at once comes too late; an empty expression throws as the page renders.

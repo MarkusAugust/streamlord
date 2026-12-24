@@ -1,12 +1,12 @@
 package forge.sse
 
-import io.github.markusaugust.streamlord.core.domain.ElementNamespace
-import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
-import io.github.markusaugust.streamlord.core.domain.ExecuteScript
-import io.github.markusaugust.streamlord.core.domain.PatchElements
-import io.github.markusaugust.streamlord.core.domain.PatchSignals
-import io.github.markusaugust.streamlord.core.domain.ScriptResponse
-import io.github.markusaugust.streamlord.core.port.driving.DatastarStream
+import no.sobernetics.streamlord.core.domain.ElementNamespace
+import no.sobernetics.streamlord.core.domain.ElementPatchMode
+import no.sobernetics.streamlord.core.domain.ExecuteScript
+import no.sobernetics.streamlord.core.domain.PatchElements
+import no.sobernetics.streamlord.core.domain.PatchSignals
+import no.sobernetics.streamlord.core.domain.ScriptResponse
+import no.sobernetics.streamlord.core.port.driving.DatastarStream
 
 suspend fun DatastarStream.refused() {
     executeScript("x()", attributes = mapOf("bad name" to "v"))

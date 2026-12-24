@@ -1,8 +1,8 @@
 package forge.streams
 
-import io.github.markusaugust.streamlord.core.domain.ElementPatchMode
-import io.github.markusaugust.streamlord.core.port.driving.DatastarStream
-import io.github.markusaugust.streamlord.html.*
+import no.sobernetics.streamlord.core.domain.ElementPatchMode
+import no.sobernetics.streamlord.core.port.driving.DatastarStream
+import no.sobernetics.streamlord.html.*
 import kotlinx.html.*
 
 suspend fun DatastarStream.good(hits: List<String>) {

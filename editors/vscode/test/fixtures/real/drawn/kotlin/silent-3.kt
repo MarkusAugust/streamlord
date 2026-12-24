@@ -1,4 +1,4 @@
-import io.github.markusaugust.streamlord.html.*
+import no.sobernetics.streamlord.html.*
 
 fun DIV.quiet() {
     dataOnClick("@post('/x')") { // debounceLeading = true

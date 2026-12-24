@@ -45,7 +45,8 @@ In some places the browser does not show a value, it runs it, and it undoes the 
 does. Escaping cannot help there:
 
 - a Datastar expression, as in `dataOnClick("@get('/greet/$name')")`, where a `'` in the name
-  ends the string and the rest runs;
+  ends the string and the rest runs, or `dataText(name)`, where all of the name runs, and in a
+  template `data-text="'{{ name }}'"`, where the browser undoes the engine's escaping first;
 - an event handler such as `onClick`, a `<script>` and `style`;
 - a link that starts with `javascript:`.
 
@@ -101,15 +102,26 @@ button { dataOnClick($$"$count++") }         // Kotlin 2.2+: in $$"..." a single
 button { dataOnClick("${'$'}count++") }      // any Kotlin version
 ```
 
+The trap is a `$name` outside the quotes of a string in the expression, where Datastar reads a
+signal. The `${ }` of a JavaScript template literal is code, and so outside the quotes:
+``dataReplaceUrl("`/heroes/\${$id}`")`` is the trap, as Datastar would read the signal `id` there
+and Kotlin has written `${3}`. Outside the quotes it is an error whatever the variable holds, a
+number too. With braces, `"${count}"` is plainly Kotlin's and no signal, so it is judged as any value
+Kotlin writes in: a number or a boolean is safe, and text is not. Inside quotes, as in `@get('/heroes/$id')` or the text of a template literal outside
+its `${ }`, Datastar reads no signal, so Kotlin's value is only text in the string: a number or a
+boolean is safe there, and other text is the danger [above](#where-escaping-is-not-enough).
+
 ## How you find out
 
 Streamlord tells you:
 
 - **In the editor.** The VS Code and IntelliJ plugins mark the `$` trap and a value from outside in
-  a Datastar expression as you type. The `$` trap has a fix a click away. See
-  [Editors and CI](/editors/).
-- **In CI.** The same check runs as a test, so the `$` trap, or a `String` written into a Datastar
-  expression, fails the build in a file nobody opened. See
+  a Datastar expression as you type, in the literal or handed over whole, as in `dataText(name)`,
+  and a template tag in one, as in `data-text="'{{ name }}'"`. The `$` trap has a fix a click
+  away, and a value handed over whole or a tag in a string a fix that moves it into a `data-*`
+  attribute. See [Editors and CI](/editors/).
+- **In CI.** The same check runs as a test, so the `$` trap, a `String` written into a Datastar
+  expression, or a template tag in one, fails the build in a file nobody opened. See
   [Editors and CI](/editors/#check-the-same-in-ci).
 - **When the page is built.** The DSL throws for an expression the `$` trap has emptied.
 

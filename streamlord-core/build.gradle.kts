@@ -42,6 +42,15 @@ val testNewestCoroutines =
                 .output.classesDirs
         classpath = sourceSets.test.get().output + sourceSets.main.get().output + newestCoroutinesTestRuntimeClasspath
         useJUnitPlatform()
+        // The timing tests use no coroutines and `test` runs them. Here they would only be timed again,
+        // beside the other test tasks of the build.
+        filter {
+            excludeTestsMatching("*TimingTest")
+            excludeTestsMatching("*.GrowthTest")
+            excludeTestsMatching("*.JsonLimitsTest.a number of a million digits is refused before anything reads it")
+            excludeTestsMatching("*.JsonRobustnessTest.one mebibyte parses in linear time")
+            excludeTestsMatching("*.ScriptAndSignalsContextTest.checking the keys takes time in proportion to the text")
+        }
     }
 
 tasks.check { dependsOn(testNewestCoroutines) }
@@ -114,9 +123,9 @@ abstract class GenerateCatalogNames : DefaultTask() {
         val text =
             """
             |// Generated from catalog/${file.name} by :streamlord-core:generateCatalogNames. Do not edit.
-            |package io.github.markusaugust.streamlord.core.catalog
+            |package no.sobernetics.streamlord.core.catalog
             |
-            |import io.github.markusaugust.streamlord.core.InternalStreamlordApi
+            |import no.sobernetics.streamlord.core.InternalStreamlordApi
             |
             |/**
             | * The names in catalog/${file.name} that core reads, in the catalog's order. Only the two
@@ -148,7 +157,7 @@ abstract class GenerateCatalogNames : DefaultTask() {
             |}
             |
             """.trimMargin()
-        val out = output.get().asFile.resolve("io/github/markusaugust/streamlord/core/catalog/CatalogNames.kt")
+        val out = output.get().asFile.resolve("no/sobernetics/streamlord/core/catalog/CatalogNames.kt")
         out.parentFile.mkdirs()
         out.writeText(text)
 
@@ -176,7 +185,7 @@ abstract class GenerateCatalogNames : DefaultTask() {
         val syntaxText =
             """
             |// Generated from catalog/${syntaxFile.name} by :streamlord-core:generateCatalogNames. Do not edit.
-            |package io.github.markusaugust.streamlord.core.catalog
+            |package no.sobernetics.streamlord.core.catalog
             |
             |/** The template engines' constructs in catalog/${syntaxFile.name}, in its order. */
             |internal object CatalogTemplateSyntax {

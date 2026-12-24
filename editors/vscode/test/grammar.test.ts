@@ -109,7 +109,7 @@ async function baseTokens(line: string): Promise<{ text: string; scopes: string[
 }
 
 /** The DSL's import, after which a file's DSL calls are Streamlord's. */
-const DSL_IMPORT = "import io.github.markusaugust.streamlord.html.*";
+const DSL_IMPORT = "import no.sobernetics.streamlord.html.*";
 
 /** A reader of one line of `scope`, loaded first so a timing measures the reading alone; a Kotlin line follows the DSL's import. */
 async function lineReader(scope: string): Promise<(line: string) => void> {
@@ -151,13 +151,13 @@ describe("kotlin injection grammar", () => {
     const embedded = (t: { text: string; scopes: string[] }[]) => t.some((x) => x.scopes.includes("meta.embedded.inline.datastar"));
     assert.ok(embedded(await tokens("source.kotlin", call)), "with the import");
     assert.ok(!embedded(await tokens("source.kotlin", call, false)), "without it");
-    const inPackage = await tokenLines("source.kotlin", ["package io.github.markusaugust.streamlord.html", call]);
+    const inPackage = await tokenLines("source.kotlin", ["package no.sobernetics.streamlord.html", call]);
     assert.ok(embedded(inPackage[1]!), "in the DSL's own package");
     // An import inside a comment or a raw string opens nothing, and a name that only starts as the package is another.
     for (const [why, lines] of [
       ["in a block comment", ["/*", DSL_IMPORT, "*/", call]],
       ["in a raw string", ['val sample = """', DSL_IMPORT, '"""', call]],
-      ["another package", ["package io.github.markusaugust.streamlord.htmlx", call]],
+      ["another package", ["package no.sobernetics.streamlord.htmlx", call]],
     ] as const) {
       const t = await tokenLines("source.kotlin", [...lines]);
       const last = t[t.length - 1]!;
@@ -178,11 +178,10 @@ describe("kotlin injection grammar", () => {
       assert.match(scopeOf(t, "count"), /meta\.embedded\.inline\.datastar/, `signal, import ${withDsl}`);
     }
     const embedded = (t: { text: string; scopes: string[] }[]) => t.some((x) => x.scopes.includes("meta.embedded.inline.datastar"));
-    // Only a value the diagnostics judge: an expression attribute's, the whole statement, in one double-quoted literal.
+    // Only a value the diagnostics judge: an expression attribute's, the whole statement, in double-quoted literals.
     for (const [why, source] of [
       ["a signal name", `input { attributes["data-bind"] = "username" }`],
       ["a nonce", `script { attributes["data-nonce"] = "r4nd0m-ABC" }`],
-      ["joined to more", `span { attributes["data-text"] = "\\$a + " + b }`],
       ["a raw string", `button { attributes["data-on:click"] = """@post('/x')""" }`],
     ] as const) {
       const t = await tokens("source.kotlin", source, false);
@@ -199,6 +198,21 @@ describe("kotlin injection grammar", () => {
       assert.ok(embedded(t[1]!), source);
       assert.ok(t[2]!.every((x) => !x.scopes.some((s) => s.startsWith("string"))), `${source}: the next line is code`);
     }
+    // A + chain is read as the one string it makes: each literal is the expression's, on its own line too, and the code between is Kotlin's.
+    const joined = await tokens("source.kotlin", `span { attributes["data-text"] = "\\$a + " + b }`, false);
+    assert.match(scopeOf(joined, "a"), /meta\.embedded\.inline\.datastar/, "the literal of a value joined to more");
+    assert.ok(!scopeOf(joined, " b").includes("datastar") && !scopeOf(joined, "b").includes("datastar"), "the Kotlin value joined to it");
+    const lines = await tokenLines("source.kotlin", [
+      "fun FORM.f() {",
+      `    attributes["data-on:click"] =`,
+      `        "evt.preventDefault() && " +`,
+      `        "@post('/order')"`,
+      `    val after = "plain"`,
+      "}",
+    ]);
+    assert.match(scopeOf(lines[2]!, "evt"), /datastar/, "a literal on the line after the assignment");
+    assert.match(scopeOf(lines[3]!, "post"), /entity\.name\.function\.action\.backend\.datastar/, "the last literal of the chain");
+    assert.ok(lines[4]!.every((x) => !x.scopes.some((sc) => sc.includes("datastar"))), "the statement after the chain is Kotlin's");
     const named = await tokens("source.kotlin", `div { attributes["data-text"] = handler }`, false);
     assert.match(scopeOf(named, "text"), /entity\.other\.attribute-name\.datastar/, "a key whose value is no literal");
     // A data-* attribute of the page's own, or a typo, is no Datastar attribute.
@@ -211,12 +225,13 @@ describe("kotlin injection grammar", () => {
   it("knows exactly the catalog's attributes, and its expression attributes, in the attributes form", () => {
     const catalog = JSON.parse(readFileSync(new URL("../../catalog/datastar-1.0.5.json", root), "utf8")) as { attributes: { name: string; valueKind: string }[] };
     const grammar = JSON.parse(readFileSync(new URL("syntaxes/kotlin-injection.tmLanguage.json", root), "utf8"));
-    const [value, name] = grammar.repository["attributes-index"].patterns as [{ begin: string }, { match: string }];
+    const [value, chain, name] = grammar.repository["attributes-index"].patterns as [{ begin: string }, { begin: string }, { match: string }];
     // The alternation of names: the group after data-(?:star-)?.
     const names = (pattern: string) => /\(\?:((?:[a-z-]+\|)+[a-z-]+)\)/.exec(pattern)?.[1]?.split("|").sort() ?? [];
     const of = (kinds: (k: string) => boolean) => [...new Set(catalog.attributes.filter((a) => kinds(a.valueKind)).map((a) => a.name))].sort();
     assert.deepEqual(names(name.match), of(() => true));
     assert.deepEqual(names(value.begin), of((k) => k === "expression"));
+    assert.deepEqual(names(chain.begin), of((k) => k === "expression"));
     assert.ok(names(value.begin).length > 10 && names(name.match).length > names(value.begin).length);
   });
 
@@ -228,7 +243,7 @@ describe("kotlin injection grammar", () => {
   });
 
   it("opens the file's DSL region once, and adds nothing to Kotlin's own scopes", async () => {
-    const lines = await tokenLines("source.kotlin", [DSL_IMPORT, "import io.github.markusaugust.streamlord.html.signal", "val x = 1"]);
+    const lines = await tokenLines("source.kotlin", [DSL_IMPORT, "import no.sobernetics.streamlord.html.signal", "val x = 1"]);
     for (const line of lines) for (const t of line) assert.equal(t.scopes.filter((s) => s === "meta.dsl-file.streamlord").length, 1, t.text);
     const bare = await tokens("source.kotlin", "val x = 1", false);
     assert.deepEqual(lines[2]!.map((t) => t.scopes.filter((s) => s !== "meta.dsl-file.streamlord")), bare.map((t) => t.scopes));
@@ -622,7 +637,7 @@ describe("datastar colours in Kotlin strings", () => {
   });
 
   it("colours the expression of each DSL expression helper, and of each option of FetchOptions that takes one", async () => {
-    const pro = "import io.github.markusaugust.streamlord.html.pro.*";
+    const pro = "import no.sobernetics.streamlord.html.pro.*";
     for (const call of [
       ...["getExpr", "postExpr", "putExpr", "patchExpr", "deleteExpr", "queryExpr", "setAllExpr"].map((fn) => `dataOnClick(${fn}("\\$b"))`),
       `dataText(fitExpr("\\$b", "0", "1", "0", "1"))`,
@@ -647,6 +662,50 @@ describe("datastar colours in Kotlin strings", () => {
       const t = await kinds("source.kotlin", `div { ${call} }`);
       assert.ok(t.some(([text, s]) => text === name && s === S.signal), `${call}: ${JSON.stringify(t)}`);
     }
+  });
+
+  // The analysis reads a + chain that starts with a literal as the one expression it makes, as it does in kotlinx.html's attributes form.
+  it("colours every literal of an expression a DSL call joins with +, and leaves what is joined between them to Kotlin", async () => {
+    const action = "entity.name.function.action.backend.datastar";
+    const literals = (t: { text: string; scopes: string[] }[]) => t.filter((x) => x.scopes.includes("meta.embedded.inline.datastar")).map((x) => x.text).join("");
+    for (const [call, coloured] of [
+      [`dataOnClick($$"$lanternCount > 0 && " + "@post('/lanterns')")`, "$lanternCount > 0 && @post('/lanterns')"],
+      [`dataOnClick("\\$a && "+"@post('/x')")`, "\\$a && @post('/x')"],
+      [`dataText("\\$a + " + b + " + \\$c")`, "\\$a +  + \\$c"],
+      [`dataOn("click", "\\$a && " + "@get('/x')")`, "\\$a && @get('/x')"],
+      [`dataComputed("total", "\\$a + " + "\\$b")`, "\\$a + \\$b"],
+      [`dataOnClick(expression = "\\$a && " + "@get('/x')")`, "\\$a && @get('/x')"],
+      [`dataOn(event = "click", expression = "\\$a && " + "@get('/x')")`, "\\$a && @get('/x')"],
+      [`dataOnClick(post("/x") { payloadExpr = "{a: " + "\\$a}" })`, "{a: \\$a}"],
+      // A literal that a value joined in holds is the value's, and so is one after another operator.
+      [`dataText("\\$a + " + f("b") + g("c"))`, "\\$a + "],
+      [`dataText("\\$a" == "b")`, "\\$a"],
+    ] as const) {
+      const t = await tokens("source.kotlin", `div { ${call}; val s = "x" + "y" }`);
+      // What is coloured is the literals' text alone: the + between them, and the statement after, are Kotlin's.
+      assert.equal(literals(t), coloured, call);
+    }
+    const post = await tokens("source.kotlin", `div { dataOnClick($$"$lanternCount > 0 && " + "@post('/lanterns')") }`);
+    assert.match(scopeOf(post, "post"), new RegExp(action.replaceAll(".", "\\.")), "the action in the second literal");
+    // Over lines: a literal on the line after a +, and the statement after the chain is Kotlin's.
+    for (const lines of [
+      ["div { dataOnClick(", `    "\\$a && " +`, `    "@post('/x')"`, ") }", `val after = "plain" + "x"`],
+      ["div { dataOnClick(", `    "\\$a && " +`, "", `    "@post('/x')")`, "}", `val after = "plain" + "x"`],
+      [`div { dataOnClick("\\$a && " +`, `    "@post('/x')") }`, `val after = "plain" + "x"`],
+      [`div { dataOn("click", "\\$a && " +`, `    "@post('/x')") }`, `val after = "plain" + "x"`],
+      ["div {", `    dataOnClick(get("/x") { payloadExpr = "{a: \\$a, " +`, `        "b: \\$b}" })`, "}", `val after = "plain" + "x"`],
+    ]) {
+      const t = await tokenLines("source.kotlin", [DSL_IMPORT, ...lines]);
+      const first = t.findIndex((l) => l.some((x) => x.text === "a" && x.scopes.includes(S.signal)));
+      assert.ok(first > 0, `${lines.join(" / ")}: the first literal`);
+      assert.ok(t.slice(first + 1).some((l) => l.some((x) => x.scopes.includes(action) || x.scopes.includes(S.signal))), `${lines.join(" / ")}: the literal on a later line`);
+      assert.ok(t[t.length - 1]!.every((x) => !x.scopes.some((s) => s.includes("datastar") || s.includes("streamlord") && !s.startsWith("meta.dsl-file"))), `${lines.join(" / ")}: the next statement`);
+    }
+    // A chain that ends at its line leaves the literal of the next line alone.
+    const ended = await tokenLines("source.kotlin", [DSL_IMPORT, `div { dataText("\\$a")`, `    "\\$b".let(::println) }`]);
+    assert.ok(!ended[2]!.some((x) => x.scopes.includes("meta.embedded.inline.datastar")), "a literal after the call ended");
+    const options = await tokenLines("source.kotlin", [DSL_IMPORT, `div { dataOnClick(get("/x") {`, `    payloadExpr = "{a: \\$a}"`, `    headerExprs = mapOf("X-Id" to "\\$b")`, "}) }"]);
+    assert.ok(options[3]!.some((x) => x.text === "b" && x.scopes.includes(S.signal)), "the option on the line after an option");
   });
 
   it("reads a long line without backtracking", async () => {

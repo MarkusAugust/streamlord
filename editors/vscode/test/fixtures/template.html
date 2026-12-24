@@ -7,7 +7,7 @@
   <div data-on="x()"></div>                                     <!-- RØD: data-on trenger nøkkel -->
   <div data-signal:foo="1"></div>                               <!-- GUL: did you mean data-signals -->
   <div data-text="$count +"></div>                              <!-- RØD: syntaksfeil -->
-  <div data-text="{{ name }}"></div>                            <!-- ingen markering (Pebble tolereres) -->
+  <div data-text="{{ name }}"></div>                            <!-- GUL: malen skriver en verdi inn i et uttrykk -->
   <div data-persist data-scroll-into-view__smooth></div>        <!-- HINT: Pro -->
   <div data-star-on:click="x()"></div>                          <!-- GUL: aliasert prefix, men innstilling er data- -->
 </form>

@@ -20,8 +20,12 @@ val checked =
     }
 
 dependencies {
-    checked(project(":streamlord-html"))
+    checked(project(":streamlord-kotlinx-html"))
     checked(libs.jetbrains.annotations)
+    // A page that imports Ktor's routing by name, whose get and post take no call the DSL's helpers take.
+    checked(libs.ktor.server.core)
+    // A route that reads its signals and answers with Streamlord's Ktor calls, `call.respondDatastar { }`.
+    checked(project(":streamlord-ktor"))
 }
 
 // The jar is a Maven plugin too, whose descriptor names its own version.
@@ -29,6 +33,8 @@ tasks.processResources {
     val own = version.toString()
     inputs.property("version", own)
     filesMatching("META-INF/maven/plugin.xml") { filter { it.replace("@version@", own) } }
+    // What `explain` prints is the page of editor messages itself, so the two cannot say different things.
+    from(rootProject.layout.projectDirectory.file("docs/src/content/docs/messages.md")) { into("no/sobernetics/streamlord/check") }
 }
 
 // The program is started on the class path its POM gives it, not on the tests' own.

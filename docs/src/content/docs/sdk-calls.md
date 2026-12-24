@@ -19,8 +19,8 @@ suspend fun patchElements(
     mode: ElementPatchMode = ElementPatchMode.DEFAULT,
     /* more: namespace, useViewTransition, viewTransitionSelector, eventId, retry */
 )
-// The kotlinx.html form is in streamlord-html:
-// import io.github.markusaugust.streamlord.html.patchElements
+// The kotlinx.html form is in streamlord-kotlinx-html:
+// import no.sobernetics.streamlord.html.patchElements
 suspend inline fun DatastarStream.patchElements(
     selector: String? = null,
     mode: ElementPatchMode = ElementPatchMode.DEFAULT,
@@ -263,7 +263,7 @@ suspend fun comment(text: String = "keep-alive")
 ```
 
 **Use it when** you want to write a comment line yourself. A quiet stream gets a keep-alive comment
-by itself: [Heartbeats](/operations/#heartbeats). WebFlux sends none.
+by itself: [Heartbeats](/operations/#heartbeats).
 
 ```kotlin sample=stream
 comment("Merigall still watches")
@@ -496,14 +496,14 @@ class GateFluxController(private val streamlord: Streamlord) {
 ```kotlin sample=none
 // Ktor
 suspend fun ApplicationCall.respondDatastar(
-    authorisation: StreamAuthorisation? = null,
+    authorization: StreamAuthorization? = null,
     heartbeat: Duration? = streamlord.heartbeat,
     block: suspend DatastarStream.() -> Unit,
 )
 // Spring WebMVC, returns StreamingResponseBody
 fun HttpServletResponse.datastarStream(
     streamlord: Streamlord = Streamlord.Default,
-    /* more: request, authorisation, timeout, executor, heartbeat */
+    /* more: request, authorization, timeout, executor, heartbeat */
     block: suspend DatastarStream.() -> Unit,
 )
 // Spring WebFlux

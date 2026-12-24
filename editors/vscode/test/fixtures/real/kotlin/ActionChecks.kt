@@ -1,5 +1,5 @@
-import io.github.markusaugust.streamlord.core.domain.interpolate
-import io.github.markusaugust.streamlord.html.*
+import no.sobernetics.streamlord.core.domain.interpolate
+import no.sobernetics.streamlord.html.*
 import kotlinx.html.*
 
 // A Kotlin template or a %s leaves the rest of the call checked; a comma at the top of postExpr's expression.

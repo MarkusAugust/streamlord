@@ -34,12 +34,12 @@ Most projects mix them: templates for whole pages, the DSL for the pieces a stre
 
 HTML you write by hand in a Kotlin string still compiles, since `patchElements` takes the string a
 template gives. But Streamlord does not read it: the editors and the check in CI neither check it nor
-find the signals in it. A signal declared there is unknown to the rest of the project, so declare it
+find the signals in it, and only hovering an action, such as `@get`, shows its documentation there. A signal declared there is unknown to the rest of the project, so declare it
 with the DSL or in a template.
 
 ## The kotlinx.html DSL
 
-Add `streamlord-html`, as [Install](/install/) shows, for a Kotlin function per Datastar attribute:
+Add `streamlord-kotlinx-html`, as [Install](/install/) shows, for a Kotlin function per Datastar attribute:
 
 ```kotlin sample=html
 div {
@@ -65,11 +65,33 @@ input {
 
 That writes `data-on:input__debounce.300ms`.
 
+A long expression can be split over several lines with `+`, in a helper or in kotlinx.html's own
+`attributes["data-..."]`:
+
+```kotlin sample=html
+form {
+    attributes["data-on:datastar-fetch"] =
+        "evt.detail.el === el && evt.detail.type === 'error' && " +
+        "(document.getElementById('order-errors').hidden = false)"
+    button {
+        dataOnClick("evt.target.closest('form').reportValidity() && " + post("/order"))
+        +"Order"
+    }
+}
+```
+
+The editors and the [check](/editors/#check-the-same-in-ci) read the joined string as the browser
+gets it: a mistake in any line is marked where it stands, and completion and colouring work in every
+literal. A value joined between the literals, such as a variable, is judged as a value in
+`${...}` is, so request data there is flagged as it would be inside the literal. See
+[Values from outside](/values/).
+
 <details>
 <summary>Every helper</summary>
 
-Each helper extends a kotlinx.html tag and writes one attribute once. A signal name is a plain
-string, an expression comes from the helpers above, and an action's options, `post("/save") { ...
+Each helper extends a kotlinx.html tag and writes one attribute once. A signal name is a string or
+the property the server reads it into, `dataBind(SearchSignals::query)` (see
+[Signals from properties](/signals/#signals-from-properties)), an expression comes from the helpers above, and an action's options, `post("/save") { ...
 }`, are written only when set.
 
 | Helper | Writes | Example |
@@ -94,7 +116,7 @@ string, an expression comes from the helpers above, and an action's options, `po
 
 Also in the same shape: `dataOnSubmit`, `dataOnChange`, `dataOnInput`, `dataOnKeydown`,
 `dataOnInterval`, `dataOnSignalPatch`, `dataJsonSignals`, and the Pro helpers of
-`streamlord-html-pro` (`dataAnimate`, `dataPersist`, `dataQueryString`, `dataScrollIntoView`,
+`streamlord-kotlinx-html-datastar-pro` (`dataAnimate`, `dataPersist`, `dataQueryString`, `dataScrollIntoView`,
 `dataViewTransition` and others; see [Datastar Pro](/install/#later-if-you-need-it)).
 `dataSignals("{count: 0}")` takes an object expression.
 
@@ -149,6 +171,10 @@ of its own and read it from there:
 ```html
 <span data-value="{{ name }}" data-text="el.dataset.value"></span>
 ```
+
+Both editors and the check in CI warn of a tag that writes a value into an attribute Datastar runs,
+[`value-as-expression`](/messages/#value-as-expression), in every engine they read, and the
+check fails the build on it. No escaping filter silences it.
 
 This is safe only while the engine escapes the value inside a quoted attribute. Unescaped output
 breaks it, such as Pebble's `|raw`, or Thymeleaf's `th:utext` and `[(...)]`. And the value stays

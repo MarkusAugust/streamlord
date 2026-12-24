@@ -7,7 +7,7 @@ plugins {
     alias(libs.plugins.gradle.plugin.publish)
 }
 
-group = "io.github.markusaugust.streamlord"
+group = "no.sobernetics.streamlord"
 version =
     providers
         .fileContents(layout.projectDirectory.file("../gradle.properties"))
@@ -35,7 +35,7 @@ kotlin {
         languageVersion.set(floor)
         apiVersion.set(floor)
         allWarningsAsErrors.set(true)
-        freeCompilerArgs.add("-Xjdk-release=17")
+        freeCompilerArgs.addAll("-Xjdk-release=17", "-Xjsr305=strict")
     }
 }
 
@@ -48,8 +48,8 @@ gradlePlugin {
     vcsUrl.set("https://github.com/MarkusAugust/streamlord")
     plugins {
         create("streamlord") {
-            id = "io.github.markusaugust.streamlord"
-            implementationClass = "io.github.markusaugust.streamlord.gradle.StreamlordPlugin"
+            id = "no.sobernetics.streamlord"
+            implementationClass = "no.sobernetics.streamlord.gradle.StreamlordPlugin"
             displayName = "Streamlord"
             description = "Checks the Datastar attributes of the kotlinx.html DSL, HTML and templates as part of the build, with the type of every value."
             tags.set(listOf("kotlin", "datastar", "html", "security", "static-analysis"))
@@ -61,7 +61,7 @@ gradlePlugin {
 val writeVersion =
     tasks.register<WriteProperties>("writeVersion") {
         property("version", project.version.toString())
-        destinationFile.set(layout.buildDirectory.file("version/io/github/markusaugust/streamlord/gradle/version.properties"))
+        destinationFile.set(layout.buildDirectory.file("version/no/sobernetics/streamlord/gradle/version.properties"))
     }
 
 sourceSets.main {

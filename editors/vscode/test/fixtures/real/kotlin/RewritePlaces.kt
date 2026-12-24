@@ -1,7 +1,7 @@
 package forge.rewrite
 
-import io.github.markusaugust.streamlord.core.domain.Trusted
-import io.github.markusaugust.streamlord.core.domain.interpolate
+import no.sobernetics.streamlord.core.domain.Trusted
+import no.sobernetics.streamlord.core.domain.interpolate
 
 // Each place a value can land.
 fun inText(v: String) = "<p>$v</p>"

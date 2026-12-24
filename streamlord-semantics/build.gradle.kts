@@ -10,7 +10,7 @@ dependencies {
     testImplementation(libs.kotlin.analysis.api) { exclude(group = "org.lz4") }
     testRuntimeOnly(libs.bundles.analysis.fixes)
     // What the cases' code is compiled against: the session reads these jars off the test class path.
-    testRuntimeOnly(project(":streamlord-html"))
+    testRuntimeOnly(project(":streamlord-kotlinx-html"))
     testImplementation(kotlin("test"))
 }
 

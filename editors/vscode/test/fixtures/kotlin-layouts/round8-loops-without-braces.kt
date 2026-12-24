@@ -1,4 +1,4 @@
-import io.github.markusaugust.streamlord.core.domain.*
+import no.sobernetics.streamlord.core.domain.*
 import io.ktor.server.application.*
 import io.ktor.server.routing.*
 import io.ktor.server.response.*

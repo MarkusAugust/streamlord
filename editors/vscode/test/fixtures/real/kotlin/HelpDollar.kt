@@ -1,4 +1,4 @@
-import io.github.markusaugust.streamlord.html.*
+import no.sobernetics.streamlord.html.*
 import kotlinx.html.*
 
 // A signal written after Kotlin's dollar, and an expression helper.

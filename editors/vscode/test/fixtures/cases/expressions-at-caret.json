@@ -241,6 +241,81 @@
       "after": "\"></i></textarea>\"\"\"",
       "labels": [],
       "alone": false
+    },
+    {
+      "name": "the name a helper that takes a signal's name is handed: the signals, without a dollar",
+      "kotlin": true,
+      "before": "fun f() { dataText(signal(\"",
+      "after": "\")) }",
+      "labels": [
+        "count"
+      ],
+      "alone": true
+    },
+    {
+      "name": "the name dataBind is handed",
+      "kotlin": true,
+      "before": "fun f() { input { dataBind(\"",
+      "after": "\") } }",
+      "labels": [
+        "count"
+      ],
+      "alone": true
+    },
+    {
+      "name": "the key of the keyed form of dataSignals",
+      "kotlin": true,
+      "before": "fun f() { div { dataSignals(\"co",
+      "after": "\", \"0\") } }",
+      "labels": [
+        "count"
+      ],
+      "alone": true
+    },
+    {
+      "name": "a selector of a call that takes one first, while its literal is still being typed",
+      "kotlin": true,
+      "before": "fun f(s: DatastarStream) { p { id = \"feed\" }\n    s.removeElements(\"#",
+      "after": "\n}\n",
+      "labels": [
+        "#feed"
+      ],
+      "alone": true
+    },
+    {
+      "name": "the selector option of an action in markup, the form a request sends",
+      "before": "<form id=\"order\"></form><button data-on:click=\"@post('/x', {contentType: 'form', selector: '#",
+      "after": "'})\"></button>",
+      "labels": [
+        "#order"
+      ],
+      "alone": true
+    },
+    {
+      "name": "a selector typed before code already on the line, whose quote closes the literal",
+      "kotlin": true,
+      "before": "fun f(s: DatastarStream) { p { id = \"feed\" }\n    s.removeElements(\"#",
+      "after": "    s.executeScript(\"el.focus()\")\n}\n",
+      "labels": [
+        "#feed"
+      ],
+      "alone": true
+    },
+    {
+      "name": "the key of dataClass, before a value as its expression, is no expression",
+      "kotlin": true,
+      "before": "fun f() { div { dataClass(\"hid",
+      "after": "\", OPEN) } }",
+      "labels": [],
+      "alone": false
+    },
+    {
+      "name": "the key of dataAttr, before a value as its expression, is no expression",
+      "kotlin": true,
+      "before": "fun f() { div { dataAttr(\"ti",
+      "after": "\", title) } }",
+      "labels": [],
+      "alone": false
     }
   ]
 }
