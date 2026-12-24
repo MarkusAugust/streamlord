@@ -55,7 +55,7 @@ import kotlin.time.Duration
  * ```kotlin
  * @GetMapping("/feed")
  * fun feed(response: HttpServletResponse): StreamingResponseBody = response.datastarStream {
- *     patchElements("""<div id="feed">The gates are open</div>""")
+ *     patchElements { div { id = "feed"; +"The gates are open" } } // from streamlord-kotlinx-html
  * }
  * ```
  *
