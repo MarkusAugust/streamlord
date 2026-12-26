@@ -1,6 +1,7 @@
 ---
 title: "Editors and CI"
 description: "The VS Code extension and the IntelliJ plugin catch Datastar mistakes as you type, and the same check runs as a test in CI."
+lengthException: "the note that the Gradle plugin waits for approval; both go when the Plugin Portal has it"
 ---
 
 Datastar code lives in HTML attributes and Kotlin strings, which the compiler does not read, so a
@@ -149,6 +150,9 @@ WebKit do at a `</form>` inside a `<template>`.
 ## Check the same in CI
 
 ### With Gradle
+
+The plugin is waiting for approval on the Gradle Plugin Portal, and a build that applies it fails until
+it is there. Until then, run the check [as a test](#as-a-test).
 
 Apply the plugin to a Kotlin/JVM project. It needs Gradle 8.8 or newer, run by Java 17 or newer:
 
