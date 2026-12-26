@@ -45,6 +45,9 @@ In Claude Code, put this in `.claude/settings.json` in your project:
 }
 ```
 
+With Gradle, this hook and the commands below need [the plugin](/editors/#with-gradle), which is waiting
+for approval on the Gradle Plugin Portal. They fail until it is there; with Maven they work now.
+
 Where the check passes, the hook says nothing. Where it fails, the agent is given what the build
 printed, each finding on its line and the build's failure, and goes on from there:
 

@@ -57,6 +57,8 @@ The SDK throws where the mistake is made, as the page renders or the event is bu
 
 ## The check that fails a build
 
+The Gradle plugin is waiting for approval on the Gradle Plugin Portal, and a build that applies it fails until it is there. Until then, write the test below on Gradle.
+
 With Gradle, \`plugins { id("no.sobernetics.streamlord") }\` at the release the BOM names, and \`./gradlew check\`. With Maven, the plugin \`no.sobernetics.streamlord:streamlord-check\` with the goal \`check\`, and \`mvn verify\`. It knows the type of every value, and fails on each error and on each \`unsafe-interpolation\` or \`value-as-expression\` warning, one line each:
 
 \`\`\`text

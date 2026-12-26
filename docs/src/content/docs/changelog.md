@@ -21,6 +21,9 @@ old group out: the BOM holds the new group alone.
 | `id("io.github.markusaugust.streamlord")` | `id("no.sobernetics.streamlord")` |
 | `import io.github.markusaugust.streamlord.html.*` | `import no.sobernetics.streamlord.html.*` |
 
+The Gradle plugin under its new id is waiting for approval on the Gradle Plugin Portal. Until it is
+there, take the plugin's line out of your build and run the check [as a test](/editors/#as-a-test).
+
 The editors' ids stay. IntelliJ plugin 0.20.0 and VS Code extension 0.22.0 know the new packages
 alone: a project still on 0.26.0 gets no help from them in its Kotlin files. So they are
 pre-releases, which [Install the plugin](/editors/#install-the-plugin) shows how to choose.
