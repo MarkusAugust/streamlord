@@ -126,9 +126,7 @@ These are optional, and you can add them at any time.
 **In your editor.** Install the Streamlord plugin for VS Code or IntelliJ IDEA. It marks a broken
 Datastar expression or an unescaped value as you type. See [Install the plugin](/editors/#install-the-plugin).
 
-**In your build.** Add the check, so CI fails on the same mistakes. The Gradle plugin is waiting for
-approval on the Gradle Plugin Portal, and a build that applies it fails until it is there. Until then,
-run the check on Gradle [as a test](/editors/#as-a-test). The Maven plugin is available now.
+**In your build.** Add the check, so CI fails on the same mistakes:
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 plugins {
