@@ -64,7 +64,14 @@ class FixesTest {
                 "dataShow(\"!\$open\")" to "not(\"open\")",
             )
         for ((source, helper) in advised) {
-            val name = if ("open" in source) "open" else if ("user" in source) "user" else "count"
+            val name =
+                if ("open" in source) {
+                    "open"
+                } else if ("user" in source) {
+                    "user"
+                } else {
+                    "count"
+                }
             val (message, fixes) = trap(source)
             assertEquals(
                 "Kotlin fills in \$$name here, so the browser never gets the signal. Write $helper instead of the string.",
@@ -90,5 +97,29 @@ class FixesTest {
         val (message, fixes) = trap("dataOnClick(\"\"\"\$count + 1\"\"\")")
         assertTrue(message.endsWith("or escape the dollar as \${'\$'}count."), message)
         assertEquals(listOf("Escape as \${'\$'}count"), fixes.filter { it.startsWith("Escape") })
+    }
+
+    /** What each fix of the first issue in [source] leaves, but the helper's. */
+    private fun rewritten(source: String): List<String> =
+        analyzer
+            .analyzeKotlin(source)
+            .first()
+            .fixes
+            .filterNot { it.title.startsWith("Use ") }
+            .map { it.apply(source) }
+
+    @Test
+    fun `a literal made for signals makes every swallowed name in it a signal and leaves a value of the server's`() {
+        assertEquals("dataOnClick(\$\$\"\$a + \$b\")", rewritten("dataOnClick(\"\$a + \$b\")").first())
+        assertEquals("dataOnClick(\$\$\"\$open = !\$open\")", rewritten("dataOnClick(\"\$open = !\$open\")").first())
+        assertEquals(
+            "dataOnClick(\$\$\"\$a && @get('/x/\$\$id')\")",
+            rewritten("dataOnClick(\"\$a && @get('/x/\$id')\")").first(),
+        )
+    }
+
+    @Test
+    fun `the escape reaches every reading of the same signal`() {
+        assertEquals("dataOnClick(\"\\\$open = !\\\$open\")", rewritten("dataOnClick(\"\$open = !\$open\")").last())
     }
 }

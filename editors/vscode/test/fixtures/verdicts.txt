@@ -10977,12 +10977,12 @@ action-argument 94-95 warning: @get takes a string as uri, and 1 is a number, so
 == judged-values.json: dataOnClick(postExpr("'/a', $x"))
 kotlin-interpolation 95-97 error: Kotlin fills in $x here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$x.
   fix "Make it a $$ literal, where $x is a signal" 88-98 "$$\"'/a', $x\""
-  fix "Escape as \\$x" 95-96 "\\$"
+  fix "Escape as \\$x" 95-97 "\\$x"
 one-value 93-94 warning: postExpr writes the expression in parentheses, as one value, so JavaScript reads this comma as its comma operator and keeps only what follows it. The options go in the lambda after the call.
 == judged-values.json: dataOnClick(postExpr("$a-b, 1"))
 kotlin-interpolation 89-91 error: Kotlin fills in $a here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$a.
   fix "Make it a $$ literal, where $a is a signal" 88-97 "$$\"$a-b, 1\""
-  fix "Escape as \\$a" 89-90 "\\$"
+  fix "Escape as \\$a" 89-91 "\\$a"
 one-value 93-94 warning: postExpr writes the expression in parentheses, as one value, so JavaScript reads this comma as its comma operator and keeps only what follows it. The options go in the lambda after the call.
 == judged-values.json: dataOnClick(postExpr("'/' + ${1}, 2"))
 one-value 99-100 warning: postExpr writes the expression in parentheses, as one value, so JavaScript reads this comma as its comma operator and keeps only what follows it. The options go in the lambda after the call.
@@ -12831,18 +12831,18 @@ filter-pattern 57-69 warning: Datastar cuts one / from each end of a string incl
 indicator-order 27-46 warning: data-indicator comes after data-init, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Put data-indicator first.
   fix "Move data-indicator before data-init" 5-46 "data-indicator:busy data-init=\"@get('/x')\""
 == corpus/kotlin-actions.json: a Kotlin template in an option's value or key is an expression, not judged
-unsafe-interpolation 155-162 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${mode} could run: only a number or a boolean is safe there.
-unsafe-interpolation 226-231 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${ct} could run: only a number or a boolean is safe there.
-unsafe-interpolation 234-238 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${k} could run: only a number or a boolean is safe there.
+unsafe-interpolation 155-162 warning: Write ${js(mode)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${mode} could run.
+unsafe-interpolation 226-231 warning: Write ${js(ct)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${ct} could run.
+unsafe-interpolation 234-238 warning: Write ${js(k)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${k} could run.
 == corpus/kotlin-actions.json: a Kotlin template in an option's value in a raw string is an expression, not judged
-unsafe-interpolation 111-115 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${r} could run: only a number or a boolean is safe there.
+unsafe-interpolation 111-115 warning: Write ${js(r)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${r} could run.
 == corpus/kotlin-actions.json: a Kotlin template in an action's name or argument is not judged
-unsafe-interpolation 90-94 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${a} could run: only a number or a boolean is safe there.
-unsafe-interpolation 106-110 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${a} could run: only a number or a boolean is safe there.
-unsafe-interpolation 125-129 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${a} could run: only a number or a boolean is safe there.
-unsafe-interpolation 139-143 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${a} could run: only a number or a boolean is safe there.
-unsafe-interpolation 159-163 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${a} could run: only a number or a boolean is safe there.
-unsafe-interpolation 180-184 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${a} could run: only a number or a boolean is safe there.
+unsafe-interpolation 90-94 warning: Write ${js(a)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${a} could run.
+unsafe-interpolation 106-110 warning: Write ${js(a)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${a} could run.
+unsafe-interpolation 125-129 warning: Write ${js(a)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${a} could run.
+unsafe-interpolation 139-143 warning: Write ${js(a)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${a} could run.
+unsafe-interpolation 159-163 warning: Write ${js(a)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${a} could run.
+unsafe-interpolation 180-184 warning: Write ${js(a)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${a} could run.
 == corpus/kotlin-attribute-names.json: a name one edit from a Datastar attribute in the attributes of the DSL, hinted where the author meant Datastar
 unknown-attribute 78-90 hint: data-persits is not a Datastar attribute. Did you mean data-persist?
   fix "Change to data-persist" 78-90 "data-persist"
@@ -12880,14 +12880,14 @@ expression-syntax 241-242 error: Datastar expression: Unexpected end of input
 == corpus/kotlin-constants.json: a workspace const val reached through its object
 == corpus/kotlin-constants.json: a const val of the file in camel case, reached through its object
 == corpus/kotlin-constants.json: a val of an object that is not const is not the author's own
-unsafe-interpolation 123-137 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${Routes.save} could run: only a number or a boolean is safe there.
+unsafe-interpolation 123-137 hint: Write post("${Routes.save}") instead of the string, which escapes the text. Datastar reads data-on as code or as a signal's path, so text in ${Routes.save} could run.
 == corpus/kotlin-constants.json: an enum entry is the author's own
 kotlin-interpolation 101-105 error: Kotlin fills in $tab here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$tab.
   fix "Make it a $$ literal, where $tab is a signal" 100-124 "$$\"$tab === '$${Tab.HOME}'\""
-  fix "Escape as \\$tab" 101-102 "\\$"
+  fix "Escape as \\$tab" 101-105 "\\$tab"
 == corpus/kotlin-constants.json: an enum entry of Streamlord's is the author's own, as in HtmlDslTest
 == corpus/kotlin-constants.json: a property of a parameter in capitals is not a constant
-unsafe-interpolation 93-104 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${req.SAVE} could run: only a number or a boolean is safe there.
+unsafe-interpolation 93-104 hint: Write post("${req.SAVE}") instead of the string, which escapes the text. Datastar reads data-on as code or as a signal's path, so text in ${req.SAVE} could run.
 == corpus/kotlin-expression-helpers.json: the address getExpr is handed is an expression
 expression-syntax 99-100 error: Datastar expression: Unexpected end of input
 == corpus/kotlin-expression-helpers.json: the address postExpr is handed is an expression
@@ -12937,6 +12937,73 @@ unsafe-interpolation 89-122 warning: Put the value in an attribute of its own, s
 == corpus/kotlin-helper-values.json: js with a literal is the author's own
 == corpus/kotlin-helper-values.json: a spread argument is not the author's own
 unsafe-interpolation 97-115 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${statements(*xs)} could run: only a number or a boolean is safe there.
+== corpus/kotlin-meant.json: a constant in capitals in an expression is Kotlin's
+== corpus/kotlin-meant.json: a value after a signal's name chooses the signal
+unsafe-interpolation 170-176 warning: $field becomes part of the signal's name in data-text. Use only names your own code chooses: text from outside could run as code.
+unsafe-interpolation 199-205 warning: $field becomes part of the signal's name in data-text. Use only names your own code chooses: text from outside could run as code.
+== corpus/kotlin-meant.json: a number beside an escaped signal is Kotlin's own
+== corpus/kotlin-meant.json: a number written to beside an escaped signal is the signal
+kotlin-interpolation 140-146 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
+  fix "Make it a $$ literal, where $count is a signal" 124-149 "$$\"\\$open = true; $count++\""
+  fix "Escape as \\$count" 140-146 "\\$count"
+== corpus/kotlin-meant.json: a value in a signal's declaration is Kotlin's
+unsafe-interpolation 186-191 warning: Write ${js(name)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-signals as code or as a signal's path, so text in $name could run.
+== corpus/kotlin-meant.json: a number read in a longer expression may be either
+kotlin-interpolation 122-128 hint: Kotlin fills in its own count here, so the browser gets the server's value and not a signal. For the signal, make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
+  fix "Make it a $$ literal, where $count is a signal" 121-133 "$$\"$count * 2\"" (not preferred)
+  fix "Escape as \\$count" 122-128 "\\$count" (not preferred)
+kotlin-interpolation 161-167 hint: Kotlin fills in its own count here, so the browser gets the server's value and not a signal. For the signal, make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
+  fix "Make it a $$ literal, where $count is a signal" 155-169 "$$\"open($count)\"" (not preferred)
+  fix "Escape as \\$count" 161-167 "\\$count" (not preferred)
+== corpus/kotlin-meant.json: a number that is the whole expression is the signal
+kotlin-interpolation 137-143 error: Kotlin fills in $count here, so the browser never gets the signal. Write signal("count") instead of the string, or count.toString() if you mean Kotlin's value.
+  fix "Use signal(\"count\")" 136-144 "signal(\"count\")"
+  fix "Make it a $$ literal, where $count is a signal" 136-144 "$$\"$count\""
+  fix "Escape as \\$count" 137-143 "\\$count"
+kotlin-interpolation 165-170 error: Kotlin fills in $open here, so the browser never gets the signal. Write not("open") instead of the string.
+  fix "Use not(\"open\")" 163-171 "not(\"open\")"
+  fix "Make it a $$ literal, where $open is a signal" 163-171 "$$\"!$open\""
+  fix "Escape as \\$open" 165-170 "\\$open"
+== corpus/kotlin-meant.json: a value js writes is escaped, unless it stands in quotes
+unsafe-interpolation 179-190 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${js(name)} could run: only a number or a boolean is safe there.
+== corpus/kotlin-meant.json: a value with no escape of its own is still judged
+unsafe-interpolation 127-148 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${setExpr("q", name)} could run: only a number or a boolean is safe there.
+unsafe-interpolation 172-187 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${signal(name)} could run: only a number or a boolean is safe there.
+== corpus/kotlin-meant.json: a dollar name in the code of a JavaScript template literal is the trap
+kotlin-interpolation 123-128 error: Kotlin fills in $name here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$name.
+  fix "Make it a $$ literal, where $name is a signal" 111-131 "$$\"`Hi ${$name}`\""
+  fix "Escape as \\$name" 123-128 "\\$name"
+== corpus/kotlin-meant.json: a whole request names the helper
+unsafe-interpolation 139-144 warning: Write get("/page/$page") instead of the string, which escapes the text. Datastar reads data-on as code or as a signal's path, so text in $page could run.
+== corpus/kotlin-meant.json: a name in backticks is written without them
+kotlin-interpolation 112-120 error: Kotlin fills in $`count` here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
+  fix "Make it a $$ literal, where $`count` is a signal" 111-125 "$$\"$count + 1\""
+  fix "Escape as \\$count" 112-120 "\\$count"
+== corpus/kotlin-meant.json: a signal's name with a value of Kotlin's in it
+kotlin-interpolation 221-227 hint: Kotlin fills in its own field here, so dataBind takes the signal whose name it holds. For the signal called field, write the name without the dollar.
+  fix "Write field" 221-227 "field" (not preferred)
+unsafe-interpolation 280-286 warning: $field becomes part of the signal's name in data-bind. Use only names your own code chooses: text from outside could name any signal on the page.
+== corpus/kotlin-meant.json: a number is no signal's name
+kotlin-interpolation 165-171 hint: Kotlin fills in its own count here, so dataBind takes the signal whose name it holds. For the signal called count, write the name without the dollar.
+  fix "Write count" 165-171 "count" (not preferred)
+== corpus/kotlin-meant.json: a dollar in a signal's name
+key-refused 119-127 error: dataBind takes the signal's name without the dollar. Write "name".
+  fix "Change to name" 120-126 "name"
+key-refused 156-171 error: Streamlord refuses "items[0].name" at runtime: it is not a name a $ reference reaches: Datastar reads ASCII letters, digits and _, in parts joined by dots. Write "items.0.name".
+  fix "Change to items.0.name" 157-170 "items.0.name"
+== corpus/kotlin-meant.json: a class the DSL refuses goes in the object form
+key-refused 112-125 error: Streamlord refuses "card__title" at runtime: it contains __, where Datastar starts reading modifiers. Write dataClass("{'card__title': ...}"), whose keys are used as written.
+key-refused 153-160 error: Streamlord refuses "w-1/2" at runtime: it contains whitespace, NUL, quotes or a character that ends an attribute or its name. Write dataClass("{'w-1/2': ...}"), whose keys are used as written.
+key-refused 188-200 error: Streamlord refuses "isOpen-now" at runtime: the browser lowercases attribute names, and Datastar would read the key back as isOpenNow. Write dataClass("{'isOpen-now': ...}"), whose keys are used as written.
+key-refused 228-234 error: Streamlord refuses "a"b" at runtime: it contains whitespace, NUL, quotes or a character that ends an attribute or its name.
+== corpus/kotlin-meant.json: a custom property with a capital
+key-refused 112-123 error: Streamlord refuses "--myColor" at runtime: it is a custom property with a capital, which Datastar writes in kebab-case. Name it --my-color, here and in the CSS.
+key-refused 150-161 error: Streamlord refuses "--MyColor" at runtime: it is a custom property with a capital, which Datastar writes in kebab-case. Name it --my-color, here and in the CSS.
+== corpus/kotlin-meant.json: the end of a script in its code, and in a string
+script-close 122-130 warning: `</script` in the code of a script. Streamlord writes it as `<\\/script`, so it cannot end the element, and in code that is a syntax error. Take it out.
+== corpus/kotlin-meant.json: signals that are no JSON, and a raw selector on two lines
+selector-newline 149-171 error: removeElements throws: selector must not contain line breaks or NUL characters. Put it on one line, or add .trim().
+event-refused 116-128 error: patchSignals throws: signals must be one JSON object: Datastar's client runs signals that are not JSON as JavaScript. Write strict JSON, such as {"count": 1}, or pairs, patchSignals("count" to 1).
 == corpus/kotlin-modifiers.json: modifiers the DSL refuses as it renders
 modifier-args 143-157 error: Streamlord throws at render: leading needs duration, which is not set.
 modifier-args 199-214 error: Streamlord throws at render: threshold must be between 0 and 100.
@@ -12972,74 +13039,74 @@ unknown-signal 266-271 warning: No markup or code in the project defines the sig
 == corpus/kotlin-sdk.json: kotlinx attributes form when nothing says streamlord-kotlinx-html is there: no helper and no signal(...)
 kotlin-interpolation 31-37 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
   fix "Make it a $$ literal, where $count is a signal" 30-40 "$$\"$count++\""
-  fix "Escape as \\$count" 31-32 "\\$"
+  fix "Escape as \\$count" 31-37 "\\$count"
 == corpus/kotlin-sdk.json: kotlinx attributes form when the host knows streamlord-kotlinx-html is there: the helper with its import
 kotlin-interpolation 31-37 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 30-40 "increment(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.increment\n\n"
   fix "Make it a $$ literal, where $count is a signal" 30-40 "$$\"$count++\""
-  fix "Escape as \\$count" 31-32 "\\$"
+  fix "Escape as \\$count" 31-37 "\\$count"
 == corpus/kotlin-sdk.json: kotlinx attributes form when the host says streamlord-kotlinx-html is there but core is not: without core there is no DSL
 kotlin-interpolation 31-37 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
   fix "Make it a $$ literal, where $count is a signal" 30-40 "$$\"$count++\""
-  fix "Escape as \\$count" 31-32 "\\$"
+  fix "Escape as \\$count" 31-37 "\\$count"
 == corpus/kotlin-sdk.json: kotlinx attributes form when the host knows streamlord-kotlinx-html is missing, whatever the file imports
 kotlin-interpolation 68-74 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
   fix "Make it a $$ literal, where $count is a signal" 67-75 "$$\"$count\""
-  fix "Escape as \\$count" 68-69 "\\$"
+  fix "Escape as \\$count" 68-74 "\\$count"
 == corpus/kotlin-sdk.json: the same file when nothing says streamlord-kotlinx-html is missing: the import decides, and the helper needs no import
 kotlin-interpolation 68-74 error: Kotlin fills in $count here, so the browser never gets the signal. Write signal("count") instead of the string.
   fix "Use signal(\"count\")" 67-75 "signal(\"count\")"
   fix "Make it a $$ literal, where $count is a signal" 67-75 "$$\"$count\""
-  fix "Escape as \\$count" 68-69 "\\$"
+  fix "Escape as \\$count" 68-74 "\\$count"
 == corpus/kotlin-sdk.json: kotlinx attributes form in a file that imports from the DSL: the helper, imported after the last import
 kotlin-interpolation 105-111 error: Kotlin fills in $count here, so the browser never gets the signal. Write signal("count") instead of the string.
   fix "Use signal(\"count\")" 104-112 "signal(\"count\")"
     edit 62-62 "\nimport no.sobernetics.streamlord.html.signal"
   fix "Make it a $$ literal, where $count is a signal" 104-112 "$$\"$count\""
-  fix "Escape as \\$count" 105-106 "\\$"
+  fix "Escape as \\$count" 105-111 "\\$count"
 == corpus/kotlin-sdk.json: Hamcrest's not takes the place of the DSL's, so it is not offered
 kotlin-interpolation 62-67 error: Kotlin fills in $open here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$open.
   fix "Make it a $$ literal, where $open is a signal" 60-68 "$$\"!$open\""
-  fix "Escape as \\$open" 62-63 "\\$"
+  fix "Escape as \\$open" 62-67 "\\$open"
 == corpus/kotlin-sdk.json: Hamcrest's not takes the place of the DSL's at a DSL call too
 kotlin-interpolation 55-60 error: Kotlin fills in $open here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$open.
   fix "Make it a $$ literal, where $open is a signal" 53-61 "$$\"!$open\""
-  fix "Escape as \\$open" 55-56 "\\$"
+  fix "Escape as \\$open" 55-60 "\\$open"
 == corpus/kotlin-sdk.json: no import edit when the file imports the helper
 kotlin-interpolation 80-86 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 79-89 "increment(\"count\")"
   fix "Make it a $$ literal, where $count is a signal" 79-89 "$$\"$count++\""
-  fix "Escape as \\$count" 80-81 "\\$"
+  fix "Escape as \\$count" 80-86 "\\$count"
 == corpus/kotlin-sdk.json: no import edit when the file imports the whole DSL
 kotlin-interpolation 72-78 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 71-81 "increment(\"count\")"
   fix "Make it a $$ literal, where $count is a signal" 71-81 "$$\"$count++\""
-  fix "Escape as \\$count" 72-73 "\\$"
+  fix "Escape as \\$count" 72-78 "\\$count"
 == corpus/kotlin-sdk.json: an import after a NEL is not an import line, in either editor
 kotlin-interpolation 82-88 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
   fix "Make it a $$ literal, where $count is a signal" 81-91 "$$\"$count++\""
-  fix "Escape as \\$count" 82-83 "\\$"
+  fix "Escape as \\$count" 82-88 "\\$count"
 == corpus/kotlin-sdk.json: an import indented with a no-break space is not an import line, in either editor
 kotlin-interpolation 73-79 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
   fix "Make it a $$ literal, where $count is a signal" 72-82 "$$\"$count++\""
-  fix "Escape as \\$count" 73-74 "\\$"
+  fix "Escape as \\$count" 73-79 "\\$count"
 == corpus/kotlin-sdk.json: an aliased import does not import the plain name
 kotlin-interpolation 87-93 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 86-96 "increment(\"count\")"
     edit 54-54 "\nimport no.sobernetics.streamlord.html.increment"
   fix "Make it a $$ literal, where $count is a signal" 86-96 "$$\"$count++\""
-  fix "Escape as \\$count" 87-88 "\\$"
+  fix "Escape as \\$count" 87-93 "\\$count"
 == corpus/kotlin-sdk.json: no import edit in the DSL's own package
 kotlin-interpolation 63-69 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 62-72 "increment(\"count\")"
   fix "Make it a $$ literal, where $count is a signal" 62-72 "$$\"$count++\""
-  fix "Escape as \\$count" 63-64 "\\$"
+  fix "Escape as \\$count" 63-69 "\\$count"
 == corpus/kotlin-sdk.json: an import with a comment after it is the import, so none is added
 kotlin-interpolation 79-85 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 78-88 "increment(\"count\")"
   fix "Make it a $$ literal, where $count is a signal" 78-88 "$$\"$count++\""
-  fix "Escape as \\$count" 79-80 "\\$"
+  fix "Escape as \\$count" 79-85 "\\$count"
 == corpus/kotlin-sdk.json: data-bind takes a signal name: the dollar is Kotlin's, and the fix leaves the name
 kotlin-interpolation 27-33 error: Kotlin fills in $count here, and data-bind takes a signal name, not an expression. Write count.
   fix "Write count" 27-33 "count"
@@ -13051,7 +13118,9 @@ kotlin-interpolation 28-34 error: Kotlin fills in $panel here, and data-ref take
   fix "Write panel" 28-34 "panel"
 == corpus/kotlin-sdk.json: a constant in a valued-by-name attribute is the name the author chose
 == corpus/kotlin-sdk.json: a braced constant there is the author's too
-== corpus/kotlin-sdk.json: a number there is no signal name to fix
+== corpus/kotlin-sdk.json: a number there is a name the author may not mean
+kotlin-interpolation 46-48 hint: Kotlin fills in its own n here, so data-ref takes the signal whose name it holds. For the signal called n, write the name without the dollar.
+  fix "Write n" 46-48 "n" (not preferred)
 == corpus/kotlin-sdk.json: the name fix writes letters beyond ASCII as they are
 kotlin-interpolation 27-32 error: Kotlin fills in $usér here, and data-bind takes a signal name, not an expression. Write usér.näme.
   fix "Write usér.näme" 27-37 "usér.näme"
@@ -13067,100 +13136,102 @@ kotlin-interpolation 36-42 error: Kotlin fills in $count here, so the browser ne
   fix "Use increment(\"count\")" 35-45 "increment(\"count\")"
     edit 21-21 "\n\nimport no.sobernetics.streamlord.html.increment"
   fix "Make it a $$ literal, where $count is a signal" 35-45 "$$\"$count++\""
-  fix "Escape as \\$count" 36-37 "\\$"
+  fix "Escape as \\$count" 36-42 "\\$count"
 == corpus/kotlin-sdk.json: the import goes after the package line, below a file annotation
 kotlin-interpolation 59-65 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 58-68 "increment(\"count\")"
     edit 34-34 "\n\nimport no.sobernetics.streamlord.html.increment"
   fix "Make it a $$ literal, where $count is a signal" 58-68 "$$\"$count++\""
-  fix "Escape as \\$count" 59-60 "\\$"
+  fix "Escape as \\$count" 59-65 "\\$count"
 == corpus/kotlin-sdk.json: a package after a block comment on its line is the package line
 kotlin-interpolation 44-50 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 43-53 "increment(\"count\")"
     edit 19-19 "\n\nimport no.sobernetics.streamlord.html.increment"
   fix "Make it a $$ literal, where $count is a signal" 43-53 "$$\"$count++\""
-  fix "Escape as \\$count" 44-45 "\\$"
+  fix "Escape as \\$count" 44-50 "\\$count"
 == corpus/kotlin-sdk.json: a package after a file annotation on its line is the package line
 kotlin-interpolation 55-61 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 54-64 "increment(\"count\")"
     edit 30-30 "\n\nimport no.sobernetics.streamlord.html.increment"
   fix "Make it a $$ literal, where $count is a signal" 54-64 "$$\"$count++\""
-  fix "Escape as \\$count" 55-56 "\\$"
+  fix "Escape as \\$count" 55-61 "\\$count"
 == corpus/kotlin-sdk.json: the import goes after file annotations over several lines when there is no package
 kotlin-interpolation 77-83 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 76-86 "increment(\"count\")"
     edit 53-53 "\n\nimport no.sobernetics.streamlord.html.increment\n"
   fix "Make it a $$ literal, where $count is a signal" 76-86 "$$\"$count++\""
-  fix "Escape as \\$count" 77-78 "\\$"
+  fix "Escape as \\$count" 77-83 "\\$count"
 == corpus/kotlin-sdk.json: the import goes after a licence comment
 kotlin-interpolation 89-95 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 88-98 "increment(\"count\")"
     edit 64-64 "\n\nimport no.sobernetics.streamlord.html.increment"
   fix "Make it a $$ literal, where $count is a signal" 88-98 "$$\"$count++\""
-  fix "Escape as \\$count" 89-90 "\\$"
+  fix "Escape as \\$count" 89-95 "\\$count"
 == corpus/kotlin-sdk.json: a licence in line comments is one comment, and the import goes after all of it
 kotlin-interpolation 83-89 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 82-92 "increment(\"count\")"
     edit 58-58 "\n\nimport no.sobernetics.streamlord.html.increment"
   fix "Make it a $$ literal, where $count is a signal" 82-92 "$$\"$count++\""
-  fix "Escape as \\$count" 83-84 "\\$"
+  fix "Escape as \\$count" 83-89 "\\$count"
 == corpus/kotlin-sdk.json: line comments right above code document it, so the import goes above them
 kotlin-interpolation 57-63 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 56-66 "increment(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.increment\n\n"
   fix "Make it a $$ literal, where $count is a signal" 56-66 "$$\"$count++\""
-  fix "Escape as \\$count" 57-58 "\\$"
+  fix "Escape as \\$count" 57-63 "\\$count"
 == corpus/kotlin-sdk.json: a KDoc right above code belongs to it, so the import goes above it
 kotlin-interpolation 40-46 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 39-49 "increment(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.increment\n\n"
   fix "Make it a $$ literal, where $count is a signal" 39-49 "$$\"$count++\""
-  fix "Escape as \\$count" 40-41 "\\$"
+  fix "Escape as \\$count" 40-46 "\\$count"
 == corpus/kotlin-sdk.json: an import line inside a raw string is not an import
 kotlin-interpolation 63-69 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 62-72 "increment(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.increment\n\n"
   fix "Make it a $$ literal, where $count is a signal" 62-72 "$$\"$count++\""
-  fix "Escape as \\$count" 63-64 "\\$"
+  fix "Escape as \\$count" 63-69 "\\$count"
 == corpus/kotlin-sdk.json: with CRLF line ends the import is written with CRLF too, after the last import
 kotlin-interpolation 57-63 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 56-66 "increment(\"count\")"
     edit 30-30 "\r\nimport no.sobernetics.streamlord.html.increment"
   fix "Make it a $$ literal, where $count is a signal" 56-66 "$$\"$count++\""
-  fix "Escape as \\$count" 57-58 "\\$"
+  fix "Escape as \\$count" 57-63 "\\$count"
 == corpus/kotlin-sdk.json: with CRLF line ends the import after a licence is written with CRLF too
 kotlin-interpolation 41-47 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 40-50 "increment(\"count\")"
     edit 14-14 "\r\n\r\nimport no.sobernetics.streamlord.html.increment"
   fix "Make it a $$ literal, where $count is a signal" 40-50 "$$\"$count++\""
-  fix "Escape as \\$count" 41-42 "\\$"
+  fix "Escape as \\$count" 41-47 "\\$count"
 == corpus/kotlin-sdk.json: a line starts only after a line feed, so an import after a lone carriage return is not one
 kotlin-interpolation 48-54 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 47-57 "increment(\"count\")"
     edit 23-23 "\n\nimport no.sobernetics.streamlord.html.increment"
   fix "Make it a $$ literal, where $count is a signal" 47-57 "$$\"$count++\""
-  fix "Escape as \\$count" 48-49 "\\$"
+  fix "Escape as \\$count" 48-54 "\\$count"
 == corpus/kotlin-sdk.json: a helper is the whole literal: with a line break after it, Kotlin's own fixes only
 kotlin-interpolation 12-18 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as ${'$'}count.
   fix "Make it a $$ literal, where $count is a signal" 9-22 "$$\"\"\"$count\n\"\"\""
-  fix "Escape as ${'$'}count" 12-13 "${'$'}"
+  fix "Escape as ${'$'}count" 12-18 "${'$'}count"
 == corpus/kotlin-sdk.json: a carriage return after it is not the whole literal either
 kotlin-interpolation 12-18 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as ${'$'}count.
   fix "Make it a $$ literal, where $count is a signal" 9-22 "$$\"\"\"$count\r\"\"\""
-  fix "Escape as ${'$'}count" 12-13 "${'$'}"
+  fix "Escape as ${'$'}count" 12-18 "${'$'}count"
 == corpus/kotlin-sdk.json: a toggle with a line break after it is not the whole literal either
 kotlin-interpolation 15-20 error: Kotlin fills in $open here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as ${'$'}open.
-  fix "Make it a $$ literal, where $open is a signal" 12-33 "$$\"\"\"$open = !$$open\n\"\"\""
-  fix "Escape as ${'$'}open" 15-16 "${'$'}"
+  fix "Make it a $$ literal, where $open is a signal" 12-33 "$$\"\"\"$open = !$open\n\"\"\""
+  fix "Escape as ${'$'}open" 15-20 "${'$'}open"
+    edit 24-29 "${'$'}open"
 kotlin-interpolation 24-29 error: Kotlin fills in $open here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as ${'$'}open.
-  fix "Make it a $$ literal, where $open is a signal" 12-33 "$$\"\"\"$$open = !$open\n\"\"\""
-  fix "Escape as ${'$'}open" 24-25 "${'$'}"
+  fix "Make it a $$ literal, where $open is a signal" 12-33 "$$\"\"\"$open = !$open\n\"\"\""
+  fix "Escape as ${'$'}open" 24-29 "${'$'}open"
+    edit 15-20 "${'$'}open"
 == corpus/kotlin-sdk.json: dataOnClick is somebody else's when the host knows streamlord-kotlinx-html is missing
 == corpus/kotlin-sdk.json: dataOnClick is the DSL's when the file imports it
 kotlin-interpolation 64-70 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 63-73 "increment(\"count\")"
   fix "Make it a $$ literal, where $count is a signal" 63-73 "$$\"$count++\""
-  fix "Escape as \\$count" 64-65 "\\$"
+  fix "Escape as \\$count" 64-70 "\\$count"
 == corpus/kotlin-sdk.json: a signal name with a hyphen in a helper that is somebody else's
 == corpus/kotlin-sdk.json: a signal name with a hyphen in the DSL's helper
 signal-name-hyphen 56-65 error: A signal name holds no hyphen: Datastar's client reads one as a capital in an attribute key and as a hyphen in an expression or a patch, so Streamlord refuses "is-open" at runtime. Write isOpen, or ['is-open'] for a key with a hyphen in it.
@@ -13185,21 +13256,21 @@ kotlin-interpolation 26-31 error: Kotlin fills in $name here, so the browser nev
   fix "Use signal(\"name\")" 25-32 "signal(\"name\")"
     edit 0-0 "import no.sobernetics.streamlord.html.signal\n\n"
   fix "Make it a $$ literal, where $name is a signal" 25-32 "$$\"$name\""
-  fix "Escape as \\$name" 26-27 "\\$"
+  fix "Escape as \\$name" 26-31 "\\$name"
 == corpus/kotlin-sdk.json: peek in a file that imports it from the DSL offers the DSL's helper, with its import
 kotlin-interpolation 60-66 error: Kotlin fills in $count here, so the browser never gets the signal. Write signal("count") instead of the string.
   fix "Use signal(\"count\")" 59-67 "signal(\"count\")"
     edit 42-42 "\nimport no.sobernetics.streamlord.html.signal"
   fix "Make it a $$ literal, where $count is a signal" 59-67 "$$\"$count\""
-  fix "Escape as \\$count" 60-61 "\\$"
+  fix "Escape as \\$count" 60-66 "\\$count"
 == corpus/kotlin-values.json: a value joined with + into a DSL expression is judged
-unsafe-interpolation 103-105 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in the value `id` could run: only a number or a boolean is safe there.
+unsafe-interpolation 103-105 warning: Write js(id), without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in the value `id` could run.
 == corpus/kotlin-values.json: a template in a DSL literal joined with + is judged
-unsafe-interpolation 99-102 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in $id could run: only a number or a boolean is safe there.
+unsafe-interpolation 99-102 warning: Write ${js(id)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in $id could run.
 == corpus/kotlin.json: an SSE call's selector, view transition selector, event id and retry, held to what core refuses as it runs
 blank-selector 151-154 error: patchElements throws: selector must not be blank.
 event-refused 166-168 error: patchElements throws: eventId must not be empty.
-selector-newline 211-219 error: patchElements throws: selector must not contain line breaks or NUL characters.
+selector-newline 211-219 error: patchElements throws: selector must not contain line breaks or NUL characters. Put it on one line.
 blank-selector 272-274 error: patchElements throws: viewTransitionSelector must not be blank.
 event-refused 372-384 error: executeScript throws: retry must be a whole number of milliseconds from 1 to 2147483647, not -1s.
 event-refused 422-425 error: removeElements throws: eventId must be printable ASCII, not U+00E9: it goes back as the last-event-id header.
@@ -13209,15 +13280,14 @@ event-refused 315-319 error: patchSignals throws: eventId must not start or end 
 event-refused 329-338 error: patchSignals throws: retry must be a whole number of milliseconds from 1 to 2147483647, not 0s.
 == corpus/kotlin.json: signals, a script, a redirect and elements an SSE call refuses as it runs
 event-refused 186-190 error: executeScript throws: script must not be blank.
-event-refused 242-244 error: patchElements throws: Patch mode 'outer' requires elements.
-event-refused 262-270 error: patchElements throws: Patch mode 'outer' requires elements.
-mode-needs-selector 317-330 error: patchElements throws: Patch mode 'inner' requires a selector.
-  fix "Add selector = \"\"" 345-345 "selector = \"\", "
+event-refused 242-244 error: patchElements throws: Patch mode 'outer' requires elements. To remove an element, call removeElements("#id"). To empty one, use mode = ElementPatchMode.INNER.
+event-refused 262-270 error: patchElements throws: Patch mode 'outer' requires elements. To remove an element, call removeElements("#id"). To empty one, use mode = ElementPatchMode.INNER.
+mode-needs-selector 317-330 error: patchElements throws: Patch mode 'inner' requires a selector. Name the element on the page to patch, as in selector = "#feed".
 event-refused 114-122 error: patchSignals throws: signals must be one JSON object, not an array: the client patches its items as signals named 0, 1 and on.
 event-refused 139-168 error: patchSignals throws: signals hold the key '__proto__': the client never stores __proto__: with some objects under it its merge throws and the page's bindings stop redrawing, and a second __proto__ under it writes into String.prototype.
 event-refused 203-224 error: redirect throws: redirect follows a relative URL or an http, https, mailto or tel one, not 'javascript:alert(1)'.
 == corpus/kotlin.json: a blank string of elements, which core refuses as it runs, and only that is read of the string
-event-refused 124-129 error: patchElements throws: Patch mode 'outer' requires elements.
+event-refused 124-129 error: patchElements throws: Patch mode 'outer' requires elements. To remove an element, call removeElements("#id"). To empty one, use mode = ElementPatchMode.INNER.
 event-refused 325-327 error: respondElements throws: elements must not be blank.
 == corpus/kotlin.json: a file that imports nothing of Streamlord's is not judged by core's rules
 == corpus/kotlin.json: a stream, an answer and a companion of Streamlord's on a receiver are judged
@@ -13229,29 +13299,27 @@ kotlin-interpolation 13-19 error: Kotlin fills in $count here, so the browser ne
   fix "Use increment(\"count\")" 12-22 "increment(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.increment\n\n"
   fix "Make it a $$ literal, where $count is a signal" 12-22 "$$\"$count++\""
-  fix "Escape as \\$count" 13-14 "\\$"
+  fix "Escape as \\$count" 13-19 "\\$count"
 == corpus/kotlin.json: a literal followed by trimIndent
 kotlin-interpolation 15-21 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 12-39 "increment(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.increment\n\n"
   fix "Make it a $$ literal, where $count is a signal" 12-26 "$$\"\"\"$count++\"\"\""
-  fix "Escape as ${'$'}count" 15-16 "${'$'}"
+  fix "Escape as ${'$'}count" 15-21 "${'$'}count"
 == corpus/kotlin.json: markup followed by trimIndent
-mode-needs-selector 66-79 error: patchElements throws: Patch mode 'append' requires a selector.
-  fix "Add selector = \"\"" 111-111 "selector = \"\", "
+mode-needs-selector 66-79 error: patchElements throws: Patch mode 'append' requires a selector. Name the element on the page to patch, as in selector = "#feed".
 == corpus/kotlin.json: a comment before the literal
 kotlin-interpolation 23-25 error: Kotlin fills in $a here, so the browser never gets the signal. Escape the dollar as \\$a.
-  fix "Escape as \\$a" 23-24 "\\$"
+  fix "Escape as \\$a" 23-25 "\\$a"
 signal-kebab 60-64 warning: Datastar reads $a-b as one signal named a-b, and nothing here declares it: a key a-b is the signal $aB. For a subtraction write $a - b, with spaces.
   fix "Change to $aB" 60-64 "$aB"
   fix "Write $a - b" 60-64 "$a - b"
 == corpus/kotlin.json: a mode by position without a selector
-mode-needs-selector 66-79 error: patchElements throws: Patch mode 'append' requires a selector.
+mode-needs-selector 66-79 error: patchElements throws: Patch mode 'append' requires a selector. Name the element on the page to patch, as in selector = "#feed".
 == corpus/kotlin.json: a blank selector by name
 blank-selector 125-127 error: removeElements throws: selector must not be blank.
 == corpus/kotlin.json: an imported mode constant
-mode-needs-selector 66-79 error: patchElements throws: Patch mode 'append' requires a selector.
-  fix "Add selector = \"\"" 94-94 "selector = \"\", "
+mode-needs-selector 66-79 error: patchElements throws: Patch mode 'append' requires a selector. Name the element on the page to patch, as in selector = "#feed".
 == corpus/kotlin.json: a hyphenated signal after a backslash escape
 signal-kebab 10-15 warning: Datastar reads $a-b as one signal named a-b, and nothing here declares it: a key a-b is the signal $aB. For a subtraction write $a - b, with spaces.
   fix "Change to $aB" 10-15 "\\$aB"
@@ -13262,11 +13330,11 @@ signal-kebab 10-19 warning: Datastar reads $a-b as one signal named a-b, and not
   fix "Write $a - b" 10-19 "${'$'}a - b"
 == corpus/kotlin.json: a literal dollar before a template
 kotlin-interpolation 13-15 error: Kotlin fills in $a here, so the browser never gets the signal. Make the string a $$$"..." literal (Kotlin 2.2+), or escape the dollar as \\$a.
-  fix "Make it a $$$ literal, where $a is a signal" 12-22 "$$$\"$a + $$$$b\""
-  fix "Escape as \\$a" 13-14 "\\$"
+  fix "Make it a $$$ literal, where $a is a signal" 12-22 "$$$\"$a + $$b\""
+  fix "Escape as \\$a" 13-15 "\\$a"
 kotlin-interpolation 19-21 error: Kotlin fills in $b here, so the browser never gets the signal. Make the string a $$$"..." literal (Kotlin 2.2+), or escape the dollar as \\$b.
-  fix "Make it a $$$ literal, where $b is a signal" 12-22 "$$$\"$$$a + $$b\""
-  fix "Escape as \\$b" 19-20 "\\$"
+  fix "Make it a $$$ literal, where $b is a signal" 12-22 "$$$\"$a + $$b\""
+  fix "Escape as \\$b" 19-21 "\\$b"
 == corpus/kotlin.json: a syntax error at the end of a raw string
 expression-syntax 27-28 error: Datastar expression: Unexpected end of input
 == corpus/kotlin.json: a brace in a character literal inside a template
@@ -13274,23 +13342,22 @@ expression-syntax 40-41 error: Datastar expression: Unexpected end of input
 == corpus/kotlin.json: a template with a non-ascii name
 kotlin-interpolation 13-16 error: Kotlin fills in $år here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$år.
   fix "Make it a $$ literal, where $år is a signal" 12-21 "$$\"$år + 1\""
-  fix "Escape as \\$år" 13-14 "\\$"
+  fix "Escape as \\$år" 13-16 "\\$år"
 == corpus/kotlin.json: markup in a trailing lambda, where the first string is the selector
-mode-needs-selector 105-118 error: patchElements throws: Patch mode 'append' requires a selector.
-  fix "Add selector = \"\"" 119-119 "selector = \"\", "
+mode-needs-selector 105-118 error: patchElements throws: Patch mode 'append' requires a selector. Name the element on the page to patch, as in selector = "#feed".
 == corpus/kotlin.json: a template inside a JavaScript string of the expression
-unsafe-interpolation 23-26 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in $id could run: only a number or a boolean is safe there.
+unsafe-interpolation 23-26 hint: Write post("/x/$id") instead of the string, which escapes the text. Datastar reads data-on as code or as a signal's path, so text in $id could run.
 == corpus/kotlin.json: the kotlinx attributes form with an interpolated signal
 kotlin-interpolation 31-37 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
   fix "Make it a $$ literal, where $count is a signal" 30-40 "$$\"$count++\""
-  fix "Escape as \\$count" 31-32 "\\$"
+  fix "Escape as \\$count" 31-37 "\\$count"
 == corpus/kotlin.json: the kotlinx attributes form with a near-miss name
 unknown-attribute 12-26 warning: Unknown Datastar attribute data-onn. Did you mean data-on?
   fix "Change to data-on" 12-20 "data-on"
 == corpus/kotlin.json: the kotlinx attributes form with a template and a broken expression
 kotlin-interpolation 27-29 error: Kotlin fills in $a here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$a.
   fix "Make it a $$ literal, where $a is a signal" 26-32 "$$\"$a +\""
-  fix "Escape as \\$a" 27-28 "\\$"
+  fix "Escape as \\$a" 27-29 "\\$a"
 == corpus/kotlin.json: the kotlinx attributes form with a broken expression
 expression-syntax 36-37 error: Datastar expression: Unexpected end of input
 == corpus/kotlin.json: the kotlinx attributes form keeps the dollar escape in a fix
@@ -13393,68 +13460,69 @@ key-refused 82-87 error: Streamlord refuses "a=b" at runtime: it contains whites
 key-refused 108-113 error: Streamlord refuses "a b" at runtime: it contains whitespace, NUL, quotes or a character that ends an attribute or its name.
 key-refused 130-132 error: Streamlord refuses "" at runtime: it is blank.
 == corpus/kotlin.json: a templated name is known only at runtime, but its hyphen is
-signal-name-hyphen 35-47 error: A signal name holds no hyphen: Datastar's client reads one as a capital in an attribute key and as a hyphen in an expression or a patch, so Streamlord refuses "item-${id}" at runtime. Write it in camelCase.
+signal-name-hyphen 35-47 error: A signal name holds no hyphen: Datastar's client reads one as a capital in an attribute key and as a hyphen in an expression or a patch, so Streamlord refuses "item-${id}" at runtime. Leave the hyphen out.
 == corpus/kotlin.json: a blank name or key, as Kotlin reads it, is refused as blank
 key-refused 36-38 error: Streamlord refuses "" at runtime: it is blank.
 == corpus/kotlin.json: a key of U+001C is blank, as Kotlin reads it
 key-refused 34-37 error: Streamlord refuses "\u001c" at runtime: it is blank.
 == corpus/kotlin.json: an interpolated signal beside runs of dollars already in the text
 kotlin-interpolation 16-22 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$$$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
-  fix "Make it a $$$$ literal, where $count is a signal" 12-34 "$$$$\"a $$count++ and $$$$$$x\""
-  fix "Escape as \\$count" 16-17 "\\$"
+  fix "Make it a $$$$ literal, where $count is a signal" 12-34 "$$$$\"a $$count++ and $$$x\""
+  fix "Escape as \\$count" 16-22 "\\$count"
 kotlin-interpolation 31-33 error: Kotlin fills in $x here, so the browser never gets the signal. Make the string a $$$$"..." literal (Kotlin 2.2+), or escape the dollar as \\$x.
-  fix "Make it a $$$$ literal, where $x is a signal" 12-34 "$$$$\"a $$$$$count++ and $$$x\""
-  fix "Escape as \\$x" 31-32 "\\$"
+  fix "Make it a $$$$ literal, where $x is a signal" 12-34 "$$$$\"a $$count++ and $$$x\""
+  fix "Escape as \\$x" 31-33 "\\$x"
 == corpus/kotlin.json: two interpolated signals
 kotlin-interpolation 13-15 error: Kotlin fills in $a here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$a.
-  fix "Make it a $$ literal, where $a is a signal" 12-21 "$$\"$a + $$b\""
-  fix "Escape as \\$a" 13-14 "\\$"
+  fix "Make it a $$ literal, where $a is a signal" 12-21 "$$\"$a + $b\""
+  fix "Escape as \\$a" 13-15 "\\$a"
 kotlin-interpolation 18-20 error: Kotlin fills in $b here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$b.
-  fix "Make it a $$ literal, where $b is a signal" 12-21 "$$\"$$a + $b\""
-  fix "Escape as \\$b" 18-19 "\\$"
+  fix "Make it a $$ literal, where $b is a signal" 12-21 "$$\"$a + $b\""
+  fix "Escape as \\$b" 18-20 "\\$b"
 == corpus/kotlin.json: an interpolated signal path
 kotlin-interpolation 10-15 error: Kotlin fills in $user here, so the browser never gets the signal. Write signal("user.name") instead of the string.
   fix "Use signal(\"user.name\")" 9-21 "signal(\"user.name\")"
     edit 0-0 "import no.sobernetics.streamlord.html.signal\n\n"
   fix "Make it a $$ literal, where $user is a signal" 9-21 "$$\"$user.name\""
-  fix "Escape as \\$user" 10-11 "\\$"
+  fix "Escape as \\$user" 10-15 "\\$user"
 == corpus/kotlin.json: an interpolated negated signal
 kotlin-interpolation 11-16 error: Kotlin fills in $open here, so the browser never gets the signal. Write not("open") instead of the string.
   fix "Use not(\"open\")" 9-17 "not(\"open\")"
     edit 0-0 "import no.sobernetics.streamlord.html.not\n\n"
   fix "Make it a $$ literal, where $open is a signal" 9-17 "$$\"!$open\""
-  fix "Escape as \\$open" 11-12 "\\$"
+  fix "Escape as \\$open" 11-16 "\\$open"
 == corpus/kotlin.json: an interpolated decrement
 kotlin-interpolation 13-15 error: Kotlin fills in $n here, so the browser never gets the signal. Write decrement("n") instead of the string.
   fix "Use decrement(\"n\")" 12-18 "decrement(\"n\")"
     edit 0-0 "import no.sobernetics.streamlord.html.decrement\n\n"
   fix "Make it a $$ literal, where $n is a signal" 12-18 "$$\"$n--\""
-  fix "Escape as \\$n" 13-14 "\\$"
+  fix "Escape as \\$n" 13-15 "\\$n"
 == corpus/kotlin.json: an interpolated toggle
 kotlin-interpolation 13-18 error: Kotlin fills in $open here, so the browser never gets the signal. Write toggle("open") instead of the string.
   fix "Use toggle(\"open\")" 12-28 "toggle(\"open\")"
     edit 0-0 "import no.sobernetics.streamlord.html.toggle\n\n"
-  fix "Make it a $$ literal, where $open is a signal" 12-28 "$$\"$open = !$$open\""
-  fix "Escape as \\$open" 13-14 "\\$"
+  fix "Make it a $$ literal, where $open is a signal" 12-28 "$$\"$open = !$open\""
+  fix "Escape as \\$open" 13-18 "\\$open"
+    edit 22-27 "\\$open"
 kotlin-interpolation 22-27 error: Kotlin fills in $open here, so the browser never gets the signal. Write toggle("open") instead of the string.
   fix "Use toggle(\"open\")" 12-28 "toggle(\"open\")"
     edit 0-0 "import no.sobernetics.streamlord.html.toggle\n\n"
-  fix "Make it a $$ literal, where $open is a signal" 12-28 "$$\"$$open = !$open\""
-  fix "Escape as \\$open" 22-23 "\\$"
+  fix "Make it a $$ literal, where $open is a signal" 12-28 "$$\"$open = !$open\""
+  fix "Escape as \\$open" 22-27 "\\$open"
+    edit 13-18 "\\$open"
 == corpus/kotlin.json: an interpolated signal in a raw string
 kotlin-interpolation 12-18 error: Kotlin fills in $count here, so the browser never gets the signal. Write signal("count") instead of the string.
   fix "Use signal(\"count\")" 9-21 "signal(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.signal\n\n"
   fix "Make it a $$ literal, where $count is a signal" 9-21 "$$\"\"\"$count\"\"\""
-  fix "Escape as ${'$'}count" 12-13 "${'$'}"
+  fix "Escape as ${'$'}count" 12-18 "${'$'}count"
 == corpus/kotlin.json: a mode without a selector on a receiver
-mode-needs-selector 68-81 error: patchElements throws: Patch mode 'append' requires a selector.
-  fix "Add selector = \"\"" 96-96 "selector = \"\", "
+mode-needs-selector 68-81 error: patchElements throws: Patch mode 'append' requires a selector. Name the element on the page to patch, as in selector = "#feed".
 == corpus/kotlin.json: an action in the wrong case in a kotlin string
 unknown-action 13-18 warning: Unknown action @Post. Did you mean @post?
   fix "Change to @post" 13-18 "@post"
 == corpus/kotlin.json: a dsl key mixing capitals and a hyphen
-key-case-wire 56-68 hint: No key gives fooBar-baz back: the browser lowercases attribute names, and with __case.camel or __case.pascal Datastar turns every hyphen before a lower-case letter into a capital and reads fooBarBaz. Write it in one case.
+key-refused 56-68 error: Streamlord refuses "fooBar-baz" at runtime: the browser lowercases attribute names, and Datastar would read the key back as fooBarBaz. Write it in one case.
 signal-name-hyphen 24-36 error: A signal name holds no hyphen: Datastar's client reads one as a capital in an attribute key and as a hyphen in an expression or a patch, so Streamlord refuses "fooBar-baz" at runtime. Write fooBarBaz.
   fix "Change to fooBarBaz" 25-35 "fooBarBaz"
 == corpus/kotlin.json: camelCase keys in the dsl
@@ -13478,11 +13546,10 @@ kotlin-interpolation 21-27 error: Kotlin fills in $count here, so the browser ne
   fix "Use increment(\"count\")" 20-30 "increment(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.increment\n\n"
   fix "Make it a $$ literal, where $count is a signal" 20-30 "$$\"$count++\""
-  fix "Escape as \\$count" 21-22 "\\$"
+  fix "Escape as \\$count" 21-27 "\\$count"
 expression-syntax 57-58 error: Datastar expression: Unexpected end of input
 == corpus/kotlin.json: raw strings, nested comments and char literals
-mode-needs-selector 117-130 error: patchElements throws: Patch mode 'append' requires a selector.
-  fix "Add selector = \"\"" 145-145 "selector = \"\", "
+mode-needs-selector 117-130 error: patchElements throws: Patch mode 'append' requires a selector. Name the element on the page to patch, as in selector = "#feed".
 blank-selector 339-342 error: removeElements throws: selector must not be blank.
 == corpus/kotlin.json: declarations, comments and dsl-built html
 == corpus/kotlin.json: a dotted signal in a raw string
@@ -13491,7 +13558,7 @@ kotlin-interpolation 432-438 error: Kotlin fills in $count here, so the browser 
   fix "Use signal(\"count\")" 431-439 "signal(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.signal\n\n"
   fix "Make it a $$ literal, where $count is a signal" 431-439 "$$\"$count\""
-  fix "Escape as \\$count" 432-433 "\\$"
+  fix "Escape as \\$count" 432-438 "\\$count"
 == corpus/kotlin.json: multi-dollar expressions
 == corpus/kotlin.json: a syntax error in a multi-dollar expression
 expression-syntax 23-24 error: Datastar expression: Unexpected end of input
@@ -13506,8 +13573,7 @@ missing-nonce 38-40 error: The CSP nonce is empty. Datastar raises NonceRequired
 == corpus/kotlin.json: a removal of signals in a file that imports nothing of Streamlord is somebody else's
 == corpus/kotlin.json: a removal of signals on a class of the file's own is not core's
 == corpus/kotlin.json: a stream under a name of any kind is judged
-mode-needs-selector 105-118 error: patchElements throws: Patch mode 'append' requires a selector.
-  fix "Add selector = \"\"" 133-133 "selector = \"\", "
+mode-needs-selector 105-118 error: patchElements throws: Patch mode 'append' requires a selector. Name the element on the page to patch, as in selector = "#feed".
 blank-selector 184-187 error: removeElements throws: selector must not be blank.
 == corpus/kotlin.json: a signal name core refuses to remove, in core's words, and a hyphen with its fix
 event-refused 115-121 error: removeSignals throws: signal a..b has an empty part, which no $ reference reaches.
@@ -13518,21 +13584,17 @@ signal-name-hyphen 219-231 error: A signal name holds no hyphen: Datastar's clie
 == corpus/kotlin.json: a class of the file's own shadows a call on its receiver alone, not the stream's
 blank-selector 174-176 error: removeElements throws: selector must not be blank.
 == corpus/kotlin.json: a stream a class of the file's own holds is judged inside members of the same names
-mode-needs-selector 232-245 error: patchElements throws: Patch mode 'append' requires a selector.
-  fix "Add selector = \"\"" 260-260 "selector = \"\", "
+mode-needs-selector 232-245 error: patchElements throws: Patch mode 'append' requires a selector. Name the element on the page to patch, as in selector = "#feed".
 blank-selector 368-370 error: removeElements throws: selector must not be blank.
 event-refused 520-525 error: patchSignals throws: signals must be one JSON object, not an array: the client patches its items as signals named 0, 1 and on.
 signal-name-hyphen 444-456 error: A signal name holds no hyphen: Datastar's client reads one as a capital in an attribute key and as a hyphen in an expression or a patch, so Streamlord refuses "first-name" at runtime. Write firstName.
   fix "Change to firstName" 445-455 "firstName"
 == corpus/kotlin.json: a stream is judged beside a fake stream of the file's own
 blank-selector 398-400 error: removeElements throws: selector must not be blank.
-mode-needs-selector 413-426 error: patchElements throws: Patch mode 'append' requires a selector.
-  fix "Add selector = \"\"" 441-441 "selector = \"\", "
+mode-needs-selector 413-426 error: patchElements throws: Patch mode 'append' requires a selector. Name the element on the page to patch, as in selector = "#feed".
 == corpus/kotlin.json: this in a stream's lambda is the stream, beside a class of the file's own
-mode-needs-selector 238-251 error: patchElements throws: Patch mode 'append' requires a selector.
-  fix "Add selector = \"\"" 266-266 "selector = \"\", "
-mode-needs-selector 315-328 error: patchElements throws: Patch mode 'append' requires a selector.
-  fix "Add selector = \"\"" 343-343 "selector = \"\", "
+mode-needs-selector 238-251 error: patchElements throws: Patch mode 'append' requires a selector. Name the element on the page to patch, as in selector = "#feed".
+mode-needs-selector 315-328 error: patchElements throws: Patch mode 'append' requires a selector. Name the element on the page to patch, as in selector = "#feed".
 == corpus/kotlin.json: names removed together are judged as core takes them, one under another removed left out
 event-refused 298-304 error: removeSignals throws: signal y..z has an empty part, which no $ reference reaches.
 == corpus/kotlin.json: a view transition selector without useViewTransition = true does nothing
@@ -13541,10 +13603,8 @@ selector-without-transition 161-168 warning: Datastar reads viewTransitionSelect
 selector-without-transition 245-252 warning: Datastar reads viewTransitionSelector only in a view transition, so it does nothing without useViewTransition = true.
   fix "Change to true" 213-218 "true"
 == corpus/kotlin.json: html patches without ids, selectors or a script end
-mode-needs-selector 203-216 error: patchElements throws: Patch mode 'append' requires a selector.
-  fix "Add selector = \"\"" 231-231 "selector = \"\", "
+mode-needs-selector 203-216 error: patchElements throws: Patch mode 'append' requires a selector. Name the element on the page to patch, as in selector = "#feed".
 blank-selector 284-287 error: removeElements throws: selector must not be blank.
-script-close 319-327 warning: `</script` inside a script body. Streamlord escapes it to `<\\/script`, which only works inside a JavaScript string or regex.
 == corpus/kotlin.json: the attributes of a script and the removals of core's companions, which core refuses as it runs
 event-refused 141-151 error: executeScript throws: 'bad name' is not a valid HTML attribute name.
 event-refused 203-216 error: executeScript throws: autoRemove's el.remove() would be dropped in favour of your effect attribute; pass autoRemove = false.
@@ -13632,56 +13692,58 @@ kotlin-interpolation 13-19 error: Kotlin fills in $count here, so the browser ne
   fix "Use increment(\"count\")" 12-22 "increment(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.increment\n\n"
   fix "Make it a $$ literal, where $count is a signal" 12-22 "$$\"$count++\""
-  fix "Escape as \\$count" 13-14 "\\$"
+  fix "Escape as \\$count" 13-19 "\\$count"
 == fixes.json: an interpolated signal beside runs of dollars already in the text
 kotlin-interpolation 16-22 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$$$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
-  fix "Make it a $$$$ literal, where $count is a signal" 12-34 "$$$$\"a $$count++ and $$$$$$x\""
-  fix "Escape as \\$count" 16-17 "\\$"
+  fix "Make it a $$$$ literal, where $count is a signal" 12-34 "$$$$\"a $$count++ and $$$x\""
+  fix "Escape as \\$count" 16-22 "\\$count"
 kotlin-interpolation 31-33 error: Kotlin fills in $x here, so the browser never gets the signal. Make the string a $$$$"..." literal (Kotlin 2.2+), or escape the dollar as \\$x.
-  fix "Make it a $$$$ literal, where $x is a signal" 12-34 "$$$$\"a $$$$$count++ and $$$x\""
-  fix "Escape as \\$x" 31-32 "\\$"
+  fix "Make it a $$$$ literal, where $x is a signal" 12-34 "$$$$\"a $$count++ and $$$x\""
+  fix "Escape as \\$x" 31-33 "\\$x"
 == fixes.json: an interpolated signal path
 kotlin-interpolation 10-15 error: Kotlin fills in $user here, so the browser never gets the signal. Write signal("user.name") instead of the string.
   fix "Use signal(\"user.name\")" 9-21 "signal(\"user.name\")"
     edit 0-0 "import no.sobernetics.streamlord.html.signal\n\n"
   fix "Make it a $$ literal, where $user is a signal" 9-21 "$$\"$user.name\""
-  fix "Escape as \\$user" 10-11 "\\$"
+  fix "Escape as \\$user" 10-15 "\\$user"
 == fixes.json: an interpolated negated signal
 kotlin-interpolation 11-16 error: Kotlin fills in $open here, so the browser never gets the signal. Write not("open") instead of the string.
   fix "Use not(\"open\")" 9-17 "not(\"open\")"
     edit 0-0 "import no.sobernetics.streamlord.html.not\n\n"
   fix "Make it a $$ literal, where $open is a signal" 9-17 "$$\"!$open\""
-  fix "Escape as \\$open" 11-12 "\\$"
+  fix "Escape as \\$open" 11-16 "\\$open"
 == fixes.json: an interpolated decrement
 kotlin-interpolation 13-15 error: Kotlin fills in $n here, so the browser never gets the signal. Write decrement("n") instead of the string.
   fix "Use decrement(\"n\")" 12-18 "decrement(\"n\")"
     edit 0-0 "import no.sobernetics.streamlord.html.decrement\n\n"
   fix "Make it a $$ literal, where $n is a signal" 12-18 "$$\"$n--\""
-  fix "Escape as \\$n" 13-14 "\\$"
+  fix "Escape as \\$n" 13-15 "\\$n"
 == fixes.json: an interpolated toggle
 kotlin-interpolation 13-18 error: Kotlin fills in $open here, so the browser never gets the signal. Write toggle("open") instead of the string.
   fix "Use toggle(\"open\")" 12-28 "toggle(\"open\")"
     edit 0-0 "import no.sobernetics.streamlord.html.toggle\n\n"
-  fix "Make it a $$ literal, where $open is a signal" 12-28 "$$\"$open = !$$open\""
-  fix "Escape as \\$open" 13-14 "\\$"
+  fix "Make it a $$ literal, where $open is a signal" 12-28 "$$\"$open = !$open\""
+  fix "Escape as \\$open" 13-18 "\\$open"
+    edit 22-27 "\\$open"
 kotlin-interpolation 22-27 error: Kotlin fills in $open here, so the browser never gets the signal. Write toggle("open") instead of the string.
   fix "Use toggle(\"open\")" 12-28 "toggle(\"open\")"
     edit 0-0 "import no.sobernetics.streamlord.html.toggle\n\n"
-  fix "Make it a $$ literal, where $open is a signal" 12-28 "$$\"$$open = !$open\""
-  fix "Escape as \\$open" 22-23 "\\$"
+  fix "Make it a $$ literal, where $open is a signal" 12-28 "$$\"$open = !$open\""
+  fix "Escape as \\$open" 22-27 "\\$open"
+    edit 13-18 "\\$open"
 == fixes.json: two interpolated signals
 kotlin-interpolation 13-15 error: Kotlin fills in $a here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$a.
-  fix "Make it a $$ literal, where $a is a signal" 12-21 "$$\"$a + $$b\""
-  fix "Escape as \\$a" 13-14 "\\$"
+  fix "Make it a $$ literal, where $a is a signal" 12-21 "$$\"$a + $b\""
+  fix "Escape as \\$a" 13-15 "\\$a"
 kotlin-interpolation 18-20 error: Kotlin fills in $b here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$b.
-  fix "Make it a $$ literal, where $b is a signal" 12-21 "$$\"$$a + $b\""
-  fix "Escape as \\$b" 18-19 "\\$"
+  fix "Make it a $$ literal, where $b is a signal" 12-21 "$$\"$a + $b\""
+  fix "Escape as \\$b" 18-20 "\\$b"
 == fixes.json: an interpolated signal in a raw string
 kotlin-interpolation 12-18 error: Kotlin fills in $count here, so the browser never gets the signal. Write signal("count") instead of the string.
   fix "Use signal(\"count\")" 9-21 "signal(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.signal\n\n"
   fix "Make it a $$ literal, where $count is a signal" 9-21 "$$\"\"\"$count\"\"\""
-  fix "Escape as ${'$'}count" 12-13 "${'$'}"
+  fix "Escape as ${'$'}count" 12-18 "${'$'}count"
 == fixes.json: hyphens after signals
 signal-kebab 0-8 warning: Datastar reads $foo-bar as one signal named foo-bar, and nothing here declares it: a key foo-bar is the signal $fooBar. For a subtraction write $foo - bar, with spaces.
   fix "Change to $fooBar" 0-8 "$fooBar"
@@ -13699,7 +13761,7 @@ kotlin-interpolation 20-26 error: Kotlin fills in $count here, so the browser ne
   fix "Use signal(\"count\")" 19-27 "signal(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.signal\n\n"
   fix "Make it a $$ literal, where $count is a signal" 19-27 "$$\"$count\""
-  fix "Escape as \\$count" 20-21 "\\$"
+  fix "Escape as \\$count" 20-26 "\\$count"
 == completions.json: the types of @intl as its first argument, quoted
 completions, alone
   "'datetime'" value 0..0
@@ -15225,14 +15287,11 @@ unknown-modifier 17-22 warning: Unknown modifier __event on data-on, which Datas
 == real/drawn/html/wrong-element-1.html
 wrong-element 32-42 warning: data-nonce only works on <html>.
 == real/drawn/kotlin/blank-selector-1.kt
-mode-needs-selector 117-130 error: patchElements throws: Patch mode 'append' requires a selector.
-  fix "Add selector = \"\"" 145-145 "selector = \"\", "
+mode-needs-selector 117-130 error: patchElements throws: Patch mode 'append' requires a selector. Name the element on the page to patch, as in selector = "#feed".
 blank-selector 339-342 error: removeElements throws: selector must not be blank.
 == real/drawn/kotlin/blank-selector-2.kt
-mode-needs-selector 203-216 error: patchElements throws: Patch mode 'append' requires a selector.
-  fix "Add selector = \"\"" 231-231 "selector = \"\", "
+mode-needs-selector 203-216 error: patchElements throws: Patch mode 'append' requires a selector. Name the element on the page to patch, as in selector = "#feed".
 blank-selector 284-287 error: removeElements throws: selector must not be blank.
-script-close 319-327 warning: `</script` inside a script body. Streamlord escapes it to `<\\/script`, which only works inside a JavaScript string or regex.
 == real/drawn/kotlin/blank-selector-3.kt
 blank-selector 125-127 error: removeElements throws: selector must not be blank.
 == real/drawn/kotlin/expression-syntax-1.kt
@@ -15246,15 +15305,14 @@ kotlin-interpolation 60-66 error: Kotlin fills in $count here, so the browser ne
   fix "Use signal(\"count\")" 59-67 "signal(\"count\")"
     edit 42-42 "\nimport no.sobernetics.streamlord.html.signal"
   fix "Make it a $$ literal, where $count is a signal" 59-67 "$$\"$count\""
-  fix "Escape as \\$count" 60-61 "\\$"
+  fix "Escape as \\$count" 60-66 "\\$count"
 == real/drawn/kotlin/kotlin-interpolation-2.kt
 == real/drawn/kotlin/kotlin-interpolation-3.kt
 == real/drawn/kotlin/missing-nonce-1.kt
 == real/drawn/kotlin/mode-needs-selector-1.kt
-mode-needs-selector 66-79 error: patchElements throws: Patch mode 'append' requires a selector.
-  fix "Add selector = \"\"" 94-94 "selector = \"\", "
+mode-needs-selector 66-79 error: patchElements throws: Patch mode 'append' requires a selector. Name the element on the page to patch, as in selector = "#feed".
 == real/drawn/kotlin/mode-needs-selector-3.kt
-mode-needs-selector 66-79 error: patchElements throws: Patch mode 'append' requires a selector.
+mode-needs-selector 66-79 error: patchElements throws: Patch mode 'append' requires a selector. Name the element on the page to patch, as in selector = "#feed".
 == real/drawn/kotlin/signal-kebab-1.kt
 signal-kebab 27-37 warning: Datastar reads $my-value as one signal named my-value, and nothing here declares it: a key my-value is the signal $myValue. For a subtraction write $my - value, with spaces.
   fix "Change to $myValue" 27-37 "\\$myValue"
@@ -15276,6 +15334,8 @@ signal-name-hyphen 59-68 error: A signal name holds no hyphen: Datastar's client
 == real/drawn/kotlin/silent-3.kt
 == real/drawn/kotlin/silent-4.kt
 == real/drawn/kotlin/silent-6.kt
+kotlin-interpolation 46-48 hint: Kotlin fills in its own n here, so data-ref takes the signal whose name it holds. For the signal called n, write the name without the dollar.
+  fix "Write n" 46-48 "n" (not preferred)
 == real/drawn/kotlin/silent-7.kt
 == real/drawn/kotlin/silent-8.kt
 == real/drawn/kotlin/silent-9.kt
@@ -15297,9 +15357,9 @@ unknown-attribute 211-224 warning: Unknown Datastar attribute data-no. Did you m
 unknown-attribute 12-26 warning: Unknown Datastar attribute data-onn. Did you mean data-on?
   fix "Change to data-on" 12-20 "data-on"
 == real/drawn/kotlin/unsafe-interpolation-1.kt
-unsafe-interpolation 111-115 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${r} could run: only a number or a boolean is safe there.
+unsafe-interpolation 111-115 warning: Write ${js(r)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${r} could run.
 == real/drawn/kotlin/unsafe-interpolation-2.kt
-unsafe-interpolation 123-137 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${Routes.save} could run: only a number or a boolean is safe there.
+unsafe-interpolation 123-137 hint: Write post("${Routes.save}") instead of the string, which escapes the text. Datastar reads data-on as code or as a signal's path, so text in ${Routes.save} could run.
 == real/drawn/kotlin/unsafe-interpolation-3.kt
 unsafe-interpolation 89-107 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${setExpr("x", q)} could run: only a number or a boolean is safe there.
 == real/html/actions.html
@@ -15512,13 +15572,11 @@ event-refused 1068-1075 error: patchSignals throws: signals must be one JSON obj
 signal-name-hyphen 771-783 error: A signal name holds no hyphen: Datastar's client reads one as a capital in an attribute key and as a hyphen in an expression or a patch, so Streamlord refuses "first-name" at runtime. Write firstName.
   fix "Change to firstName" 772-782 "firstName"
 == real/kotlin/Streams.kt
-mode-needs-selector 1118-1131 error: patchElements throws: Patch mode 'append' requires a selector.
-  fix "Add selector = \"\"" 1146-1146 "selector = \"\", "
+mode-needs-selector 1118-1131 error: patchElements throws: Patch mode 'append' requires a selector. Name the element on the page to patch, as in selector = "#feed".
 blank-selector 1475-1478 error: removeElements throws: selector must not be blank.
 blank-selector 1510-1512 error: removeElements throws: selector must not be blank.
-selector-newline 1533-1541 error: removeElements throws: selector must not contain line breaks or NUL characters.
-selector-newline 1593-1599 error: patchElements throws: selector must not contain line breaks or NUL characters.
-script-close 1636-1644 warning: `</script` inside a script body. Streamlord escapes it to `<\\/script`, which only works inside a JavaScript string or regex.
+selector-newline 1533-1541 error: removeElements throws: selector must not contain line breaks or NUL characters. Put it on one line.
+selector-newline 1593-1599 error: patchElements throws: selector must not contain line breaks or NUL characters. Put it on one line.
 unsafe-interpolation 1685-1690 warning: Write $name with JsonWriter.writeString, outside the script's own quotes, as in 'Hi ' + it. The browser runs the script, so text in $name could be code.
 == real/kotlin/Values.kt
 action-argument 631-632 warning: @get takes a string as uri, and 1 is a number, so Datastar throws FetchNoUrlProvided and sends nothing.
@@ -15528,17 +15586,17 @@ computed-value 744-747 warning: Without a key, data-computed takes an object of 
 computed-value 793-794 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 expression-syntax 860-861 error: Datastar expression: Unexpected end of input
 == real/kotlin/ViewMistakes.kt
-kotlin-interpolation 163-169 error: Kotlin fills in $count here, so the browser never gets the signal. Write signal("count") instead of the string.
+kotlin-interpolation 163-169 error: Kotlin fills in $count here, so the browser never gets the signal. Write signal("count") instead of the string, or count.toString() if you mean Kotlin's value.
   fix "Use signal(\"count\")" 162-170 "signal(\"count\")"
   fix "Make it a $$ literal, where $count is a signal" 162-170 "$$\"$count\""
-  fix "Escape as \\$count" 163-164 "\\$"
+  fix "Escape as \\$count" 163-169 "\\$count"
 kotlin-interpolation 193-199 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 192-202 "increment(\"count\")"
   fix "Make it a $$ literal, where $count is a signal" 192-202 "$$\"$count++\""
-  fix "Escape as \\$count" 193-194 "\\$"
+  fix "Escape as \\$count" 193-199 "\\$count"
 kotlin-interpolation 222-227 error: Kotlin fills in $name here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$name.
   fix "Make it a $$ literal, where $name is a signal" 221-239 "$$\"$name.length > 0\""
-  fix "Escape as \\$name" 222-223 "\\$"
+  fix "Escape as \\$name" 222-227 "\\$name"
 unknown-action 262-266 warning: Unknown action @GET. Did you mean @get?
   fix "Change to @get" 262-266 "@get"
 action-space 296-301 error: Datastar reads an action only as @get( with nothing before the parenthesis. With a space the @ reaches the browser, which cannot parse it.

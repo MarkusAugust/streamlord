@@ -346,16 +346,18 @@ private fun unknownSignalIssue(
     val nearest = nearestSignal(misspelt, defined)
     // The fix rewrites the name and leaves the dollar as written, which in Kotlin may be `${'$'}`.
     // A helper writes its name as it stands, and only a plain name goes back into one.
-    val near = nearest?.takeIf { ref.site?.name !in HELPER_READ_CALLS || DOTTED_NAME.matchEntire(it) != null }
+    val helper = ref.site?.name in HELPER_READ_CALLS
+    val near = nearest?.takeIf { !helper || DOTTED_NAME.matchEntire(it) != null }
     val nameStart = ref.end - ref.name.length
     return Issue(
         start = ref.start,
         end = ref.end,
         message =
             "No markup or code in the project defines the signal '${ref.name}'." +
-                (near?.let { " Did you mean \$$it?" } ?: "") + outsideProject(switch),
+                (near?.let { " Did you mean ${if (helper) "" else "$"}$it?" } ?: "") + outsideProject(switch),
         severity = Severity.WARNING,
         code = IssueCode.UNKNOWN_SIGNAL,
-        fixes = near?.let { listOf(Fix("Change to \$$it", nameStart, nameStart + misspelt.length, it)) } ?: emptyList(),
+        fixes =
+            near?.let { listOf(Fix("Change to ${if (helper) "" else "$"}$it", nameStart, nameStart + misspelt.length, it)) } ?: emptyList(),
     )
 }

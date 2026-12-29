@@ -223,6 +223,19 @@ All notable changes to Streamlord are recorded here. The format follows
   fails with a message instead of showing the last 302. IntelliJ shows the server's own reason
   phrase, sends a GET the server does not answer once instead of twice, and no longer offers
   HTTP/2 on every http:// request or sends `Content-Length: 0` with a GET.
+- `kotlin-interpolation` is no longer an error on values that are right as they are: a constant,
+  a number beside an escaped signal (`\$count < $max`), a value that chooses the signal
+  (`\$row$id`), and the value of `dataSignals`. Where a number or a boolean may be either, as in
+  `$count * 2`, it is a hint. In a helper that takes a signal's name, such as `dataBind("$field")`,
+  a value Kotlin has is a hint too.
+- Its quick fixes write every signal of the string as a signal, not only the one you clicked.
+- `unsafe-interpolation` accepts what `js`, `set` and `get("/x/$name")` write, since they escape the
+  text, and advises them where the DSL is in use.
+- `mode-needs-selector` no longer offers `selector = ""`, which is refused as well.
+- `script-close` leaves a `</script` inside a JavaScript string alone.
+- Names the DSL refuses are errors in the editor too: `dataClass("isOpen-now")`,
+  `dataStyle("--myColor")`. The message says what to write instead, and `dataBind("\$name")` and
+  `dataBind("items[0].name")` have a quick fix.
 
 ## [0.26.0] - 2026-12-15
 

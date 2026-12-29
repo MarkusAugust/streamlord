@@ -37,63 +37,159 @@ internal fun codeSpan(
  * What to write instead of a value in a Datastar attribute: one in Pro's media query
  * is the query, which belongs in the markup or in the DSL's call; any other is read from an attribute of its own.
  */
-private fun Analyzer.datastarAdvice(attribute: String?): String =
+private fun Analyzer.datastarAdvice(
+    attribute: String?,
+    ip: Interpolation,
+    escaped: String?,
+): String =
     if (catalog.parseAttributeName(attribute.orEmpty().asciiLowercase(), CatalogNames.PREFIX)?.spec?.name == "match-media" ||
         attribute?.substringBefore(':')?.endsWith("match-media") == true
     ) {
         "Write the query into the markup, or set it with the DSL's dataMatchMedia."
+    } else if (escaped != null && !ip.unread) {
+        escaped
     } else {
         "Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label."
     }
 
 /**
- * The whole literal rewritten as a `$$` literal (Kotlin 2.2+): the flagged template becomes a
- * signal by staying as it is, every other template gains a dollar so it stays Kotlin, and the
- * `${'$'}` idiom becomes the plain dollar it always meant. [dollars] is how many the literal
- * needs; the text is made only when it is read.
+ * The whole literal rewritten as a `$$` literal (Kotlin 2.2+): every template of [signals], the ones the
+ * trap catches, becomes a signal by staying as it is, every other template gains a dollar so it stays
+ * Kotlin, and the `${'$'}` idiom becomes the plain dollar it always meant. [dollars] is how many the
+ * literal needs; the text is made only when it is read.
  */
 private fun Analyzer.multiDollarFix(
     s: KotlinString,
     src: String,
     signal: Interpolation,
+    signals: Set<Int>,
     dollars: Int,
 ): Fix {
     val prefix = "$".repeat(dollars)
     return Fix.later("Make it a $prefix literal, where \$${signal.text} is a signal", s.start, s.end) {
-        // A kept template gains the dollars it now needs; the dollars before it stay text, as they were.
-        // The flagged one keeps its run, which is now text.
-        val keep = s.interpolations.filter { it !== signal }.mapTo(HashSet()) { it.start }
+        val templates = s.interpolations.associateBy { it.start }
         val out = StringBuilder(prefix).append(src.substring(s.start, s.contentStart).trimStart('$'))
         var i = s.contentStart
         while (i < s.contentEnd) {
-            if (i in keep) out.append("$".repeat(dollars - 1))
-            if (src.startsWith("\${'$'}", i)) {
+            val template = templates[i]
+            if (template != null) {
+                // One that stays Kotlin's gains the dollars it now needs, and its code is copied as it is.
+                if (i in
+                    signals
+                ) {
+                    out.append('$').append(template.text.trim('`'))
+                } else {
+                    out.append("$".repeat(dollars - 1)).append(src, i, template.end)
+                }
+                i = template.end
+            } else if (src.startsWith("\${'$'}", i)) {
                 out.append('$')
                 i += 6
-                continue
+            } else {
+                out.append(src[i])
+                i++
             }
-            out.append(src[i])
-            i++
         }
         out.append(src, s.contentEnd, s.end).toString()
+    }
+}
+
+/** The most readings of one signal in a literal that one fix escapes together. */
+private const val MOST_ESCAPED = 20
+
+/** Whether [ip] is a `$name` Kotlin reads: in a multi-dollar literal a single $ is text, and every template there is deliberate. */
+internal fun swallows(ip: Interpolation): Boolean = ip.kind == InterpolationKind.SIMPLE && ip.dollars == 1
+
+private val SCREAMING_NAME = regex("""[A-Z][A-Z0-9_]+""")
+private val WRITTEN_AFTER = regex("""^(?:\.[A-Za-z_][A-Za-z0-9_]*)*\s*(?:\+\+|--|(?:\*\*|<<|>>>?|&&|\|\||\?\?|[-+*/%&|^])?=(?![=>]))""")
+private val WRITTEN_BEFORE = regex("""(?:\+\+|--)\s*$""")
+private val LITERAL_SIGNAL = regex("""\$[A-Za-z_]""")
+
+/** How far around a template its expression is read for what is done with it. */
+private const val AROUND = 200
+
+/** What a `$name` in an expression is taken for. */
+internal enum class Swallowed {
+    /** The signal the author meant and Kotlin took. */
+    SIGNAL,
+
+    /** A number or a boolean of Kotlin's, read in a longer expression: right as it stands, or the signal of the same name. */
+    EITHER,
+
+    /** A value of Kotlin's, judged as `${'$'}{name}` is. */
+    VALUE,
+}
+
+/**
+ * Whether the value of [ip] continues the name of a signal whose dollar the author escaped: `\$row$id`, `\$form.${field}`.
+ * A bare dollar right before it, `$$count` of a literal without a `$$` prefix, escapes nothing.
+ */
+internal fun namesSignal(
+    s: KotlinString,
+    src: String,
+    ip: Interpolation,
+): Boolean {
+    var before = ip.decodedStart
+    while (before > 0 && ip.decodedStart - before < AROUND && (s.text[before - 1].isIdentPart() || s.text[before - 1] == '.')) before--
+    if (before == 0 || s.text[before - 1] != '$') return false
+    return before < ip.decodedStart || src.getOrNull(ip.start - 1) != '$' || src.getOrNull(ip.start - 2) == '\\'
+}
+
+/**
+ * What the `$name` [ip] is, where [regions] says what each character of the text is and [fact] what is known of the value.
+ * It is Kotlin's own where it [names] the signal, `\$row$id`; where it is a constant, `$MAX`;
+ * in the value of a signal's declaration, [declares]; and where it is a number or a boolean that is only read beside
+ * an escaped signal, `\$count < $max`, whose author knows the escape.
+ */
+internal fun swallowed(
+    s: KotlinString,
+    ip: Interpolation,
+    regions: ByteArray,
+    fact: ValueFact?,
+    declares: Boolean,
+    // Whether it continues the name of a signal ([namesSignal]).
+    names: Boolean,
+): Swallowed {
+    val region = regions.getOrElse(ip.decodedStart) { Region.CODE }
+    if (!swallows(ip) || region == Region.STRING || region == Region.TEMPLATE || declares || names) return Swallowed.VALUE
+    if (!fact.writesItself()) return Swallowed.SIGNAL
+    if (fact.isConstant() && SCREAMING_NAME.matchEntire(ip.text) != null) return Swallowed.VALUE
+    val end = ip.decodedStart + PLACEHOLDER.length
+    val after = s.text.substring(minOf(end, s.text.length), minOf(end + AROUND, s.text.length))
+    val ahead = s.text.substring(maxOf(0, ip.decodedStart - AROUND), ip.decodedStart)
+    return when {
+        WRITTEN_AFTER.containsMatchIn(after) || WRITTEN_BEFORE.containsMatchIn(ahead) -> Swallowed.SIGNAL
+        LITERAL_SIGNAL.containsMatchIn(s.text) -> Swallowed.VALUE
+        s.text.trim().removePrefix("!") == PLACEHOLDER -> Swallowed.SIGNAL
+        else -> Swallowed.EITHER
     }
 }
 
 /**
  * The trap of each `$name` in a literal, `kotlin-interpolation`, made when a placeholder asks for it:
  * what every placeholder of the literal shares is read once, when the first asks. [available] names the DSL helpers
- * a fix may write, each with its import; null where the literal is handed to a DSL call.
+ * a fix may write, each with its import; null where the literal is handed to a DSL call. [taken] says what each
+ * template is taken for, so a fix writes all the signals as signals and not only the one it is offered on, and [known]
+ * whether Kotlin has a value of that name in sight.
  */
 internal fun Analyzer.traps(
     s: KotlinString,
     src: String,
     available: Set<String>? = null,
+    known: (Interpolation) -> Boolean,
+    taken: (Interpolation) -> Swallowed,
 ): (Interpolation) -> Issue? {
+    val signals by lazy(LazyThreadSafetyMode.NONE) { s.interpolations.filter { taken(it) != Swallowed.VALUE } }
+    val starts by lazy(LazyThreadSafetyMode.NONE) { signals.mapTo(HashSet()) { it.start } }
+    val named by lazy(LazyThreadSafetyMode.NONE) { signals.groupBy { it.text } }
     // Literals joined with `+` are one string to the judgement, but a prefix makes only the first a `$$` literal.
     val whole = s.literals.isEmpty()
     val content by lazy(LazyThreadSafetyMode.NONE) { src.substring(s.contentStart, s.contentEnd) }
-    // Enough dollars that no run already in the text opens a template: one more than the longest run.
-    val dollars by lazy(LazyThreadSafetyMode.NONE) { maxOf(2, (DOLLAR_RUNS.findAll(content).maxOfOrNull { it.value.length } ?: 0) + 1) }
+    // Enough dollars that no run in the text opens a template once `${'$'}` is a plain dollar: one more than the longest run.
+    val dollars by lazy(LazyThreadSafetyMode.NONE) {
+        val runs = DOLLAR_RUNS.findAll(content.replace("\${'$'}", "$"))
+        maxOf(2, (runs.maxOfOrNull { it.value.length } ?: 0) + 1)
+    }
     // The literal as the author meant it, with every template read as a signal: the call that says it, and its fix.
     val helpers by lazy(LazyThreadSafetyMode.NONE) {
         val found = ArrayList<Pair<String, Fix>>()
@@ -111,28 +207,62 @@ internal fun Analyzer.traps(
         found
     }
     return trap@{ ip ->
-        // In a multi-dollar literal a single $ is text, so there is no trap: every template there is deliberate.
-        if (ip.kind != InterpolationKind.SIMPLE || ip.dollars > 1) return@trap null
+        val meant = taken(ip)
+        if (meant == Swallowed.VALUE) return@trap null
         val fixes = helpers.mapTo(ArrayList()) { it.second }
-        if (whole) fixes += multiDollarFix(s, src, ip, dollars)
+        if (whole) fixes += multiDollarFix(s, src, ip, starts, dollars)
         // A backslash escapes nothing in a raw string.
         val dollar = if (s.rawAt(ip)) "\${'$'}" else "\\$"
-        val escaped = dollar + ip.text
-        fixes += Fix("Escape as $escaped", ip.start, ip.start + 1, dollar)
+        val name = ip.text.trim('`')
+        val escaped = dollar + name
+        // `$a + $a` is one signal read twice, so both are escaped. Of many, only the one: a fix of each would hold them all.
+        val again =
+            named[ip.text]
+                .orEmpty()
+                .takeIf { it.size <= MOST_ESCAPED }
+                .orEmpty()
+                .filter { it !== ip }
+        fixes +=
+            Fix(
+                "Escape as $escaped",
+                ip.start,
+                ip.end,
+                escaped,
+                again.map { Edit(it.start, it.end, (if (s.rawAt(it)) "\${'$'}" else "\\$") + name) },
+            )
+        val literal = "the string a ${"$".repeat(dollars)}\"...\" literal (Kotlin 2.2+), or escape the dollar as $escaped."
         // The message advises what the first fix writes, so the two never disagree.
         val advice =
             when {
-                helpers.isNotEmpty() -> "Write ${helpers.first().first} instead of the string."
-                whole -> "Make the string a ${"$".repeat(dollars)}\"...\" literal (Kotlin 2.2+), or escape the dollar as $escaped."
-                else -> "Escape the dollar as $escaped."
+                meant == Swallowed.EITHER -> {
+                    if (whole) "For the signal, make $literal" else "For the signal, escape the dollar as $escaped."
+                }
+
+                helpers.isEmpty() -> {
+                    if (whole) "Make $literal" else "Escape the dollar as $escaped."
+                }
+
+                s.text == PLACEHOLDER && known(ip) -> {
+                    "Write ${helpers.first().first} instead of the string, or ${ip.text}.toString() if you mean Kotlin's value."
+                }
+
+                else -> {
+                    "Write ${helpers.first().first} instead of the string."
+                }
+            }
+        val fact =
+            if (meant == Swallowed.EITHER) {
+                "Kotlin fills in its own $name here, so the browser gets the server's value and not a signal."
+            } else {
+                "Kotlin fills in \$${ip.text} here, so the browser never gets the signal."
             }
         Issue(
             start = ip.start,
             end = ip.end,
-            message = "Kotlin fills in \$${ip.text} here, so the browser never gets the signal. $advice",
-            severity = Severity.ERROR,
+            message = "$fact $advice",
+            severity = if (meant == Swallowed.EITHER) Severity.HINT else Severity.ERROR,
             code = IssueCode.KOTLIN_INTERPOLATION,
-            fixes = fixes,
+            fixes = if (meant == Swallowed.EITHER) fixes.map { it.copy(preferred = false) } else fixes,
         )
     }
 }
@@ -178,18 +308,43 @@ internal fun Analyzer.factOf(
     return told ?: shown
 }
 
+/** An expression that is one request and nothing more, `@get('/x/$id')`: the action and its address. */
+private val ONE_REQUEST = regex("""@([a-z]+)\(\s*'([^'"\\]*)'\s*\)""")
+
+/**
+ * The DSL's way to write the value [ip] of the literal [s] as text and not code: the helper of the request the whole
+ * literal is, or `js`. Null for a call of the DSL's own, whose value is code: what it is given is the text.
+ */
+internal fun Analyzer.escapedWith(
+    s: KotlinString,
+    src: String,
+    ip: Interpolation,
+): String? {
+    val content = src.substring(s.contentStart, s.contentEnd)
+    val request = if (s.literals.isEmpty() && s.interpolations.all { it.dollars == 1 }) ONE_REQUEST.matchEntire(content) else null
+    val helper = request?.let { m -> catalog.actions.firstOrNull { it.kind == "backend" && it.name == m.groupValues[1] }?.kotlin }
+    if (helper != null) return "Write $helper(\"${request.groupValues[2]}\") instead of the string, which escapes the text."
+    if (CALLS_HELPER.containsMatchIn(ip.text)) return null
+    val call = "js(${shortened(ip.text)})"
+    val shown = if (ip.kind == InterpolationKind.OPERAND) call else "$".repeat(ip.dollars) + "{$call}"
+    return "Write $shown, without JavaScript's quotes around it: js writes the text as a quoted string."
+}
+
 /** A Kotlin value written into [attribute], which Datastar runs: an attribute of the markup, or the one a DSL call writes. */
 internal fun Analyzer.datastarIssue(
     ip: Interpolation,
     attribute: String,
     // A hint for one the text cannot type, written as a plain name or property chain ([hintOrWarning]).
     severity: Severity,
+    // What the DSL writes the value with, where the file can call it ([escapedWith]).
+    escaped: String? = null,
 ): Issue =
     Issue(
         ip.start,
         ip.end,
-        "${datastarAdvice(attribute)} Datastar reads $attribute as code or as a signal's path, so text in ${valueShown(ip)} could run: " +
-            "only a number or a boolean is safe there.",
+        "${datastarAdvice(attribute, ip, escaped)} Datastar reads $attribute as code or as a signal's path, " +
+            "so text in ${valueShown(ip)} could run" +
+            if (escaped == null) ": only a number or a boolean is safe there." else ".",
         severity,
         IssueCode.UNSAFE_INTERPOLATION,
     )

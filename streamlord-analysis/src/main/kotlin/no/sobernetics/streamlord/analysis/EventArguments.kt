@@ -4,6 +4,7 @@ import no.sobernetics.streamlord.core.InternalStreamlordApi
 import no.sobernetics.streamlord.core.client.regex
 import no.sobernetics.streamlord.core.domain.ElementPatchMode
 import no.sobernetics.streamlord.core.domain.EventRules
+import no.sobernetics.streamlord.core.json.JsonParser
 import kotlin.time.Duration
 import kotlin.time.DurationUnit
 import kotlin.time.toDuration
@@ -79,8 +80,9 @@ internal fun eventArgumentIssues(
         end: Int,
         problem: String?,
         code: IssueCode = IssueCode.EVENT_REFUSED,
+        advice: String = "",
     ) {
-        if (problem != null) out += Issue(start, end, "$name throws: $problem.", Severity.ERROR, code)
+        if (problem != null) out += Issue(start, end, "$name throws: $problem.$advice", Severity.ERROR, code)
     }
 
     fun selectorIssue(
@@ -90,7 +92,14 @@ internal fun eventArgumentIssues(
         s ?: return
         val line = EventRules.selector(s.text, field)
         if (line != null) {
-            refused(s.start, s.end, line, if (s.text.isBlank()) IssueCode.BLANK_SELECTOR else IssueCode.SELECTOR_NEWLINE)
+            val blank = s.text.isBlank()
+            val advice =
+                when {
+                    blank -> ""
+                    s.raw && '\n' !in s.text.trim() -> " Put it on one line, or add .trim()."
+                    else -> " Put it on one line."
+                }
+            refused(s.start, s.end, line, if (blank) IssueCode.BLANK_SELECTOR else IssueCode.SELECTOR_NEWLINE, advice)
         } else if (call.response) {
             refused(s.start, s.end, EventRules.headerSelector(s.text))
         }
@@ -106,7 +115,12 @@ internal fun eventArgumentIssues(
         }
 
         "signals" -> {
-            literal(first)?.let { refused(it.start, it.end, EventRules.signals(it.text)) }
+            literal(first)?.let {
+                // Text that is no JSON at all, `{a: 1}`: what else is refused, the reason names.
+                val json = runCatching { JsonParser.parse(it.text) }.isSuccess
+                val advice = if (json) "" else " Write strict JSON, such as {\"count\": 1}, or pairs, patchSignals(\"count\" to 1)."
+                refused(it.start, it.end, EventRules.signals(it.text), advice = advice)
+            }
         }
 
         "url" -> {
@@ -196,7 +210,13 @@ internal fun blankElementsIssue(
     // A selector the code computes is taken to be one, which judges the fewest elements as none.
     val given = selector?.text?.takeIf { it != "null" }?.let { literal(selector)?.text ?: "#" }
     val problem = EventRules.elements(elements.text, mode, given, null, EVENT_CALLS.getValue(name).response) ?: return null
-    return Issue(elements.start, elements.end, "$name throws: $problem.", Severity.ERROR, IssueCode.EVENT_REFUSED)
+    val advice =
+        if (EVENT_CALLS.getValue(name).stream && mode != ElementPatchMode.INNER) {
+            " To remove an element, call removeElements(\"#id\"). To empty one, use mode = ElementPatchMode.INNER."
+        } else {
+            ""
+        }
+    return Issue(elements.start, elements.end, "$name throws: $problem.$advice", Severity.ERROR, IssueCode.EVENT_REFUSED)
 }
 
 /** The message of a patch in [mode] that [site] makes without a selector, in core's words. */

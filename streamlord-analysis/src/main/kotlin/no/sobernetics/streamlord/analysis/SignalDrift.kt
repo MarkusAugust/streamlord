@@ -2,6 +2,7 @@ package no.sobernetics.streamlord.analysis
 
 import no.sobernetics.streamlord.core.InternalStreamlordApi
 import no.sobernetics.streamlord.core.client.regex
+import no.sobernetics.streamlord.core.domain.SignalNames
 
 /*
  * Signals a handler reads, against signals the pages declare.
@@ -533,7 +534,12 @@ internal fun signalDrift(
                     end = naming.end,
                     message =
                         "The codec writes ${naming.owner}.${naming.property} as the signal '${p.name}', and the DSL names " +
-                            "the signal '${naming.property}'. Write the name as a string, \"${p.name}\", or drop the rename.",
+                            "the signal '${naming.property}'. " +
+                            if (SignalNames.nameProblem(p.name) == null && '.' !in p.name) {
+                                "Name the signal by a string instead, with ${p.name} for ${naming.property}, or drop the rename."
+                            } else {
+                                "Drop the rename, or rename it to letters, digits and _: no string names '${p.name}' in the DSL either."
+                            },
                     severity = Severity.ERROR,
                     code = IssueCode.SIGNAL_PROPERTY_RENAMED,
                 )

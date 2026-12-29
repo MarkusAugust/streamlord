@@ -22,18 +22,20 @@ class DocumentedPromisesTest {
 
     // messages.md, kotlin-interpolation: "Also in an attribute that takes a signal's name, such as data-bind".
     @Test
-    fun `the dollar trap in a helper that takes a signal's name is an error, with the name as its fix`() {
-        for (call in listOf(
-            "input { dataBind(\"\$name\") }",
-            "button { dataIndicator(\"\$name\") }",
-            "div { dataRef(\"\$name\") }",
-            "div { dataSignals(\"\$name\", \"0\") }",
-        )) {
-            val src = "${dsl}fun FlowContent.f(name: String) { $call }\n"
-            val issues = kotlin(src).filter { it.code == IssueCode.KOTLIN_INTERPOLATION }
-            assertEquals(listOf(Triple(IssueCode.KOTLIN_INTERPOLATION, Severity.ERROR, "\$name")), marked(src, issues), call)
-            val fixed = issues.single().fixes.map { it.apply(src) }
-            assertTrue(fixed.any { "(\"name\"" in it }, "$call: $fixed")
+    fun `the dollar trap in a helper that takes a signal's name has the name as its fix, and is an error where Kotlin has no such value`() {
+        for ((params, severity) in listOf("" to Severity.ERROR, "name: String" to Severity.HINT)) {
+            for (call in listOf(
+                "input { dataBind(\"\$name\") }",
+                "button { dataIndicator(\"\$name\") }",
+                "div { dataRef(\"\$name\") }",
+                "div { dataSignals(\"\$name\", \"0\") }",
+            )) {
+                val src = "${dsl}fun FlowContent.f($params) { $call }\n"
+                val issues = kotlin(src).filter { it.code == IssueCode.KOTLIN_INTERPOLATION }
+                assertEquals(listOf(Triple(IssueCode.KOTLIN_INTERPOLATION, severity, "\$name")), marked(src, issues), call)
+                val fixed = issues.single().fixes.map { it.apply(src) }
+                assertTrue(fixed.any { "(\"name\"" in it }, "$call: $fixed")
+            }
         }
         // A number the author wrote is part of the name, as in markup.
         val numbered = "${dsl}fun FlowContent.f(id: Int) { input { dataBind(\"row\${id}\") } }\n"

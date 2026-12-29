@@ -190,7 +190,7 @@ private fun hyphenIssue(
                 } ?: ""
             )
         } else {
-            "Write it in camelCase"
+            if (s.interpolations.isEmpty()) "Write it in camelCase" else "Leave the hyphen out"
         }
     return Issue(
         start = s.start,

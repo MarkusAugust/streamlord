@@ -21,11 +21,13 @@ Met most often: [`kotlin-interpolation`](#kotlin-interpolation) and
 
 Kotlin fills in `$count` itself, so the browser never gets a signal named `count`.
 
-If you mean the server's value, only a number or a boolean is safe in an expression. Put text in an
-attribute of its own, `data-label`, and read it with `el.dataset.label`.
+If you mean the server's value, a number or a boolean can stand in an expression as it is. Write text
+with `js(name)`.
 
 Severity: Error. Also in an attribute or a DSL call that takes a signal's name, such as `data-bind`
-or `dataBind("$query")`, where the name is written without the dollar.
+or `dataBind("$query")`, where the name is written without the dollar. Hint where Kotlin has a value
+of that name that may well be the one you mean: a number or a boolean read in a longer expression, as
+in `$count * 2`, or a value that holds a signal's name.
 
 Quick fix: write the helper that says it, `signal("count")`, or `increment("count")` for
 `$count++`. The message names the one that fits. Where none does, as for `$count + 1`, make the
@@ -51,7 +53,9 @@ words and numbers.
 
 What to write instead:
 
-- In a Datastar expression: put the value in an attribute of its own and read it from there, as in
+- In a DSL call: `get("/heroes/$name")` for a whole request, and `${js(name)}` inside a longer
+  expression, without quotes around it. Both write the text as a JavaScript string.
+- In an attribute written by hand: put the value in an attribute of its own and read it from there, as in
   `el.dataset.label`.
 - In a script you send with `executeScript` and its like: `JsonWriter.writeString`, outside the script's own
   quotes, as in `executeScript("say('Hi ' + ${JsonWriter.writeString(name)})")`. With Datastar's own Kotlin
@@ -64,10 +68,7 @@ a value written as a plain name or a chain of properties.
 // wrong
 button { dataOnClick("@get('/heroes/$name')") }
 // right
-button {
-    attributes["data-name"] = name
-    dataOnClick($$"$hero = el.dataset.name")
-}
+button { dataOnClick(get("/heroes/$name")) }
 ```
 
 More: [Values from outside](/values/#where-escaping-is-not-enough).
@@ -854,7 +855,7 @@ More: [Datastar: casing](https://data-star.dev/reference/attributes#attribute-ca
 A helper writes a key that does not come back as you wrote it.
 
 Severity: Warning where the event you name, such as `keyDown`, is one no browser fires. Hint for
-how the key is written and read back, and whether any spelling gives it back.
+how the key is written and read back.
 
 Quick fix: change to the event the browser fires.
 
@@ -909,10 +910,13 @@ data-attr](https://data-star.dev/reference/attributes#data-attr).
 ### `key-refused`
 
 The helper throws as the page renders: the key ends in `_`, which runs into the `__` that starts
-the modifiers, holds a space, a quote or another character that ends an attribute name, or is a
-signal name `$` cannot reach.
+the modifiers, holds a space, a quote or another character that ends an attribute name, mixes
+capitals and hyphens so that no key gives it back, or is a signal name `$` cannot reach.
 
 Severity: Error.
+
+Quick fix: where the name shows what you mean, as in `dataBind("\$name")`, change to it. For a class
+no key can hold, such as `card__title`, write `dataClass("{'card__title': $open}")`.
 
 ```kotlin sample=none
 // wrong
@@ -989,8 +993,6 @@ The patch mode adds to another element, so it needs a selector, and the call thr
 
 Severity: Error.
 
-Quick fix: add `selector = ""` for you to fill in.
-
 ```kotlin sample=none
 // wrong
 patchElements(mode = ElementPatchMode.APPEND) { li { id = "brann"; +"Brann" } }
@@ -1066,18 +1068,18 @@ More: [Patch modes and the wire](/protocol/).
 
 ### `script-close`
 
-A `</script` inside a script is escaped to `<\/script`, which works only inside a JavaScript
-string or regular expression. There is no clean way to write it outside one.
+A `</script` inside a script is escaped to `<\/script`, which is the same text inside a JavaScript
+string or regular expression and a syntax error outside one.
 
 Severity: Warning.
 
-Write the `<\/` yourself inside a string.
+Put it in a string, or take it out.
 
 ```kotlin sample=none
 // wrong
-executeScript("el.innerHTML = </script>")
+executeScript("el.textContent = </script>")
 // right
-executeScript("el.innerHTML = '<\\/script>'")
+executeScript("el.textContent = '</script>'")
 ```
 
 More: [Security](/security/#check-where-you-redirect).

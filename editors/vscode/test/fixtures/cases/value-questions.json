@@ -265,7 +265,6 @@
         "${signal(\"a\" + q)} warning",
         "${statements(increment(\"a\"), signal(q))} warning",
         "${post(\"/save\") { selector = q }} warning",
-        "${post(url)} warning",
         "${Shown.ONE} warning",
         "${maybe} warning",
         "$q warning"
@@ -275,7 +274,6 @@
         "${signal(\"a\" + q)} warning",
         "${statements(increment(\"a\"), signal(q))} warning",
         "${post(\"/save\") { selector = q }} warning",
-        "${post(url)} warning",
         "${maybe} warning",
         "$q warning"
       ]

@@ -126,13 +126,13 @@ private fun unknown(
     defined: Set<String>,
 ) = projectSignalIssues(SourceLanguage.HTML, refs, Defined(defined))
 
-/** What the analysis says of [case] of a corpus of [kind], in the order it says it. */
+/** What the analysis says of [case] of a corpus of [kind], or of [source] in its place, in the order it says it. */
 internal fun corpusIssues(
     analyzer: Analyzer,
     kind: String,
     case: JsonObject,
+    source: String = case.string("source")!!,
 ): List<Issue> {
-    val source = case.string("source")!!
     // A case may give the attribute prefix of an aliased bundle; the default bundle's otherwise.
     val prefix = case.string("prefix") ?: "data-"
     // A case may give the workspace's `const val` names, which modules the project has, and the calls that are not Streamlord's.

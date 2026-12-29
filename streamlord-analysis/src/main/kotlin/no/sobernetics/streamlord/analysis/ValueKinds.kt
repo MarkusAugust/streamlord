@@ -292,6 +292,54 @@ private fun helperArguments(
     return (if (args.isBlank()) emptyList() else splitTop(args, ",")) + set
 }
 
+/** A call of one of the DSL's helpers at the start of a value. */
+internal val CALLS_HELPER = regex("""^\s*(?:${VALUE_HELPERS.joinToString("|")})\s*\(""")
+
+/** The DSL's helpers whose address is written as a JavaScript string: `get("/x")`, `post(...)`. */
+private val BACKEND_HELPERS: Set<String> =
+    Catalog.default.actions
+        .filter { it.kind == "backend" }
+        .mapTo(HashSet()) { it.kotlin }
+
+/**
+ * Whether the value of [ip], read at [at], is text the DSL has escaped wherever it is not the author's own: `js(name)`, the
+ * value of `set("q", name)` and the address of `get("/x/$name")`, each written as a JavaScript string in quotes of its own.
+ */
+internal fun escapesText(
+    src: String,
+    opts: Reading,
+    ip: Interpolation,
+    at: Int,
+): Boolean {
+    if (ip.unread) return false
+    val editor = opts.parts(ip.start, ip.end)
+    return templateValues(uncommented(ip.text).trim()).all { v ->
+        valueKind(src, v.text, at, opts.constants, v.nonNull, opts.modules, editor).writesItself() ||
+            escapedCall(src, v.text, at, opts, editor)
+    }
+}
+
+private fun escapedCall(
+    src: String,
+    t: String,
+    at: Int,
+    opts: Reading,
+    editor: Editor?,
+): Boolean {
+    val args = helperArguments(src, t, at, opts.modules, editor) ?: return false
+    val name = CALL_START.find(t)?.groupValues?.get(1)
+
+    fun own(some: List<String>) = some.all { ownArgument(src, it, at, opts.constants, opts.modules, editor) }
+    // An argument given by name may stand in another's place.
+    val named = args.any { ARGUMENT_NAME.find(it) != null && it !== args.last() }
+    return when (name) {
+        "js" -> args.size == 1
+        "set" -> args.size == 2 && !named && own(args.take(1))
+        in BACKEND_HELPERS -> args.isNotEmpty() && !named && args.first() != "*" && own(args.drop(1))
+        else -> false
+    }
+}
+
 /** A name given to an argument, `value = `, which says nothing of the value. */
 private val ARGUMENT_NAME = regex("""^\s*[\p{L}_][\p{L}\p{Nd}_]*\s*=(?!=)""")
 

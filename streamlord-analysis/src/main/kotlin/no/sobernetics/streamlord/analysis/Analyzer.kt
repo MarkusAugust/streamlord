@@ -10,6 +10,7 @@ import no.sobernetics.streamlord.core.domain.AttributeKeys
 import no.sobernetics.streamlord.core.domain.CspNonce
 import no.sobernetics.streamlord.core.domain.ElementPatchMode
 import no.sobernetics.streamlord.core.domain.ModifierRules
+import no.sobernetics.streamlord.core.domain.SignalNames
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 
@@ -171,6 +172,9 @@ internal enum class ValueFact {
     companion object
 }
 
+/** An element of an array in the path of a signal, `items[0]`, whose name is `items.0`. */
+private val INDEX_IN_BRACKETS = regex("""\[(\d+)]""")
+
 private val CASE_ARG = regex("""^\s*Case\.[A-Z]+\s*$""")
 private val CASE_VALUE = regex("""Case\.([A-Z]+)""")
 private val CASE_IN_LAMBDA = regex("""\bcase\s*=\s*Case\.([A-Z]+)""")
@@ -243,22 +247,6 @@ private val CONSTANT_NAME = regex("""(?:^|\.)([A-Z]+)\s*$""")
 
 /** The constant [arg] names, `APPEND` of `ElementPatchMode.APPEND` or of an imported `APPEND`; null for a value the code computes. */
 private fun constantName(arg: Arg): String? = CONSTANT_NAME.find(arg.text)?.groupValues?.get(1)
-
-/** What `\s` matches in java.util.regex. */
-private const val JAVA_SPACE = " \t\n\u000B\u000C\r"
-
-/** The length of the `=` and the white space around it that end [src] before [end], or 0: read back from [end], not from the start. */
-private fun assignBefore(
-    src: String,
-    end: Int,
-): Int {
-    var k = end
-    while (k > 0 && src[k - 1] in JAVA_SPACE) k--
-    if (k == 0 || src[k - 1] != '=') return 0
-    k--
-    while (k > 0 && src[k - 1] in JAVA_SPACE) k--
-    return end - k
-}
 
 /**
  * The analysis of Kotlin source and HTML documents against one catalog. Stateless apart from a
@@ -546,8 +534,8 @@ public class Analyzer {
     private fun ownIssue(issue: Issue): Boolean = issue.code in KOTLIN_OWN || STREAMLORD_REFUSES.containsMatchIn(issue.message)
 
     /**
-     * The arguments of a call that takes markup, by [spec]: a mode that needs a selector given none, with the fix that adds
-     * one by name, and the event's own arguments. The markup is not read as HTML: a string handed to the call is the
+     * The arguments of a call that takes markup, by [spec]: a mode that needs a selector given none, and the event's own
+     * arguments. The markup is not read as HTML: a string handed to the call is the
      * caller's to get right, and markup a DSL block writes is checked as it renders.
      */
     private fun checkPatchSite(
@@ -585,16 +573,14 @@ public class Analyzer {
         val unselected = modeArg != null && selector == null && eventCalls.named(site)
         val needsSelector = modeKnown?.takeIf { unselected }?.let { modeWithoutSelector(site, eventCalls, it) }
         if (modeArg != null && needsSelector != null) {
-            val assign = assignBefore(src, modeArg.start)
-            val at = modeArg.start - (modeArg.named?.length ?: 0) - assign
             issues +=
                 Issue(
                     start = site.nameStart,
                     end = site.openParen,
-                    message = needsSelector,
+                    // No fix: only the author knows the element, and an empty selector is refused too.
+                    message = "$needsSelector Name the element on the page to patch, as in selector = \"#feed\".",
                     severity = Severity.ERROR,
                     code = IssueCode.MODE_NEEDS_SELECTOR,
-                    fixes = if (modeArg.named != null) listOf(Fix("Add selector = \"\"", at, at, "selector = \"\", ")) else emptyList(),
                 )
         }
         issues += eventArgumentIssues(site, selectorArg, eventCalls, opts.prefix)
@@ -862,7 +848,7 @@ public class Analyzer {
             // kotlinx.html's own form: a helper is offered only where the file can call it.
             issues += expressionTemplates(value, src, opts, name, helpers)
         }
-        if (value != null && kind == ValueKind.SIGNAL) issues += signalNameTemplates(value, src, opts, name)
+        if (value != null && kind == ValueKind.SIGNAL) issues += signalNameTemplates(value, src, opts, name, dsl = false)
 
         // A range in the value maps through the literal as a whole, so an error at its end keeps a width.
         fun range(
@@ -908,15 +894,37 @@ public class Analyzer {
         src: String,
         opts: Reading,
         attribute: String,
+        dsl: Boolean,
     ): List<Issue> {
         val out = ArrayList<Issue>()
         for (ip in s.interpolations) {
             // A constant or a number the author wrote is the name, as it is in markup.
             val fact = factOf(s, src, opts, ip).plain()
-            if (fact.writesItself()) continue
-            if (ip.kind == InterpolationKind.SIMPLE && ip.dollars == 1) {
+            val whole = ip.start == s.contentStart && ip.end == s.contentEnd
+            // A number alone can name a signal, but the signal called `count` is likelier meant by `$count`.
+            if (fact.writesItself() && !(whole && !fact.isConstant() && swallows(ip))) continue
+            if (swallows(ip)) {
                 // The literal without the dollar, as written: what the fix writes and the message shows.
                 val written = src.substring(s.contentStart, ip.start) + src.substring(ip.start + 1, s.contentEnd)
+                if (fact != null || declarationOf(src, ip.text, ip.start) != null) {
+                    // Kotlin has a value of that name, which may well hold the signal's: `dataBind("form.$field")`.
+                    if (whole) {
+                        out +=
+                            Issue(
+                                start = ip.start,
+                                end = ip.end,
+                                message =
+                                    "Kotlin fills in its own ${ip.text} here, so $attribute takes the signal whose name it holds. " +
+                                        "For the signal called ${ip.text}, write the name without the dollar.",
+                                severity = Severity.HINT,
+                                code = IssueCode.KOTLIN_INTERPOLATION,
+                                fixes = listOf(Fix("Write $written", s.contentStart, s.contentEnd, written, preferred = false)),
+                            )
+                    } else if (!dsl) {
+                        out += signalPathIssue(ip, attribute, hintOrWarning(src, opts, ip, fact))
+                    }
+                    continue
+                }
                 out +=
                     Issue(
                         start = ip.start,
@@ -929,10 +937,25 @@ public class Analyzer {
                     )
                 continue
             }
-            out += datastarIssue(ip, attribute, hintOrWarning(src, opts, ip, fact))
+            // The DSL refuses a name that is none as the page renders.
+            if (!dsl) out += signalPathIssue(ip, attribute, hintOrWarning(src, opts, ip, fact))
         }
         return out
     }
+
+    /** A Kotlin value in the name of a signal [attribute] takes: it picks the signal, with [risk] where the text is not the code's own. */
+    private fun signalPathIssue(
+        ip: Interpolation,
+        attribute: String,
+        severity: Severity,
+        risk: String = "text from outside could name any signal on the page.",
+    ) = Issue(
+        ip.start,
+        ip.end,
+        "${valueShown(ip)} becomes part of the signal's name in $attribute. Use only names your own code chooses: $risk",
+        severity,
+        IssueCode.UNSAFE_INTERPOLATION,
+    )
 
     /** The one of [outermost] calls that holds [s] between its parentheses. */
     private fun around(
@@ -1280,19 +1303,35 @@ public class Analyzer {
         attribute: String,
         helpers: Set<String>? = null,
     ): List<Issue> {
-        val trapOf = traps(s, src, helpers)
+        val regions = jsRegions(s.text)
+        val declares = attribute.substringAfter(opts.prefix).substringBefore(':') == "signals"
+        val facts = HashMap<Int, ValueFact?>()
+
+        fun fact(ip: Interpolation) = facts.getOrPut(ip.start) { factOf(s, src, opts, ip).plain() }
+        val known = { ip: Interpolation -> opts.fact(ip.start, ip.end) != null || declarationOf(src, ip.text, ip.start) != null }
+        val trapOf =
+            traps(s, src, helpers, known) {
+                swallowed(s, it, regions, fact(it), declares, namesSignal(s, src, it))
+            }
+        val dsl = helpers != null && "signal" in helpers
         val out = ArrayList<Issue>()
-        val quotes = QuoteScan(s.text)
         for (ip in s.interpolations) {
             val trap = trapOf(ip)
-            if (trap != null && quotes.at(ip.decodedStart) == null) {
+            if (trap != null) {
                 out += trap
                 continue
             }
-            val fact = factOf(s, src, opts, ip).plain()
             // Kotlin writes the digits of an unsigned number, and `null` of a number or a boolean that may be null (#497).
-            if (fact.writesItself() || fact == ValueFact.NULLABLE) continue
-            out += datastarIssue(ip, attribute, hintOrWarning(src, opts, ip, fact))
+            if (fact(ip).writesItself() || fact(ip) == ValueFact.NULLABLE) continue
+            // js, set and the backend helpers write a string of their own, which only another's quotes would open.
+            if (regions.getOrElse(ip.decodedStart) { Region.CODE } == Region.CODE && escapesText(src, opts, ip, s.start)) continue
+            val severity = hintOrWarning(src, opts, ip, fact(ip))
+            out +=
+                if (namesSignal(s, src, ip)) {
+                    signalPathIssue(ip, attribute, severity, "text from outside could run as code.")
+                } else {
+                    datastarIssue(ip, attribute, severity, if (dsl) escapedWith(s, src, ip) else null)
+                }
         }
         return out
     }
@@ -1330,7 +1369,7 @@ public class Analyzer {
             return if (spec.keyCase ==
                 KeyCase.CAMEL
             ) {
-                signalNameTemplates(key, src, opts, site.name)
+                signalNameTemplates(key, src, opts, site.name, dsl = true)
             } else {
                 emptyList()
             }
@@ -1348,7 +1387,22 @@ public class Analyzer {
             } else {
                 AttributeKeys.nameProblem(name)
             }
-        )?.let { return listOf(refusedKey(spec, key, name, it)) }
+        )?.let {
+            return listOf(
+                if (signalKey) {
+                    refusedSignal(spec, site, key, src, it)
+                } else {
+                    val issue = refusedKey(spec, key, name, it)
+                    if (site.name == "dataClass" &&
+                        name.isNotBlank()
+                    ) {
+                        issue.copy(message = issue.message + objectFormAdvice(name))
+                    } else {
+                        issue
+                    }
+                },
+            )
+        }
         // A hyphen it refuses before the modifiers are joined on, which signalNameHyphenIssues says.
         if (signalKey && '-' in name) return emptyList()
         // `case = Case.X`, a positional `Case.X` (dataClass("name", "x", Case.CAMEL)) or `case = Case.X` in the trailing lambda.
@@ -1397,14 +1451,20 @@ public class Analyzer {
                     start = key.start,
                     end = key.end,
                     message =
-                        "No key gives $name back: the browser lowercases attribute names, and with __case.camel or __case.pascal " +
-                            "Datastar turns every hyphen before a lower-case letter into a capital and reads ${ClientCasing.readsAs(
-                                name,
-                            )}. " +
-                            "Write it in one case.",
-                    severity = Severity.HINT,
-                    code = IssueCode.KEY_CASE_WIRE,
+                        "Streamlord refuses \"$name\" at runtime: the browser lowercases attribute names, and Datastar " +
+                            "would read the key back as ${ClientCasing.readsAs(name)}." +
+                            if (site.name == "dataClass") objectFormAdvice(name) else " Write it in one case.",
+                    severity = Severity.ERROR,
+                    code = IssueCode.KEY_REFUSED,
                 ),
+            )
+        }
+        if (spec.name == "style" && name.startsWith("--")) {
+            val kebab = "--" + ClientCasing.kebab(name.substring(2)).trimStart('-')
+            return listOf(
+                refusedKey(spec, key, name, "is a custom property with a capital, which Datastar writes in kebab-case").let {
+                    it.copy(message = it.message + " Name it $kebab, here and in the CSS.")
+                },
             )
         }
         val what = if (explicitCase != null) "a $explicitCase-cased name" else keyReading(spec, ClientCasing.readKey(wire), wire)
@@ -1520,8 +1580,36 @@ public class Analyzer {
     ): List<Issue> {
         val name = (site.named("signal") ?: site.named("name") ?: site.positional.firstOrNull())?.string ?: return emptyList()
         // `dataBind("$name")` binds the Kotlin value, not a signal: the trap, as in attributes["data-bind"].
-        if (name.interpolations.isNotEmpty()) return signalNameTemplates(name, src, opts, site.name)
-        return listOfNotNull(signalNameRefusal(name.text)?.let { refusedKey(spec, name, name.text, it) })
+        if (name.interpolations.isNotEmpty()) return signalNameTemplates(name, src, opts, site.name, dsl = true)
+        return listOfNotNull(signalNameRefusal(name.text)?.let { refusedSignal(spec, site, name, src, it) })
+    }
+
+    /** The object form of `dataClass` for the class [name], or nothing for one that needs an escape there. */
+    private fun objectFormAdvice(name: String): String {
+        if (name.any { it in "\"'\\$" }) return ""
+        return " Write dataClass(\"{'$name': ...}\"), whose keys are used as written."
+    }
+
+    /** [refusedKey] of the name of a signal, with the name to write where the one written shows it. */
+    private fun refusedSignal(
+        spec: AttributeSpec,
+        site: CallSite,
+        key: KotlinString,
+        src: String,
+        reason: String,
+    ): Issue {
+        val name = key.text
+        val dollar = name.startsWith("$")
+        val meant = if (dollar) name.trimStart('$') else name.replace(INDEX_IN_BRACKETS, ".$1")
+        val issue = refusedKey(spec, key, name, reason)
+        if (meant == name || SignalNames.nameProblem(meant) != null) return issue
+        val message =
+            (if (dollar) "${site.name} takes the signal's name without the dollar." else issue.message) + " Write \"$meant\"."
+        val plain = key.literals.isEmpty() && key.interpolations.isEmpty() && src.substring(key.start, key.end).none { it == '\n' }
+        return issue.copy(
+            message = message,
+            fixes = if (plain) listOf(Fix("Change to $meant", key.contentStart, key.contentEnd, meant)) else emptyList(),
+        )
     }
 
     /** A key the DSL refuses at runtime, as `Casing` refuses it, where a hint would say what it writes. */
@@ -1712,13 +1800,15 @@ public class Analyzer {
         val s = site.selectString(spec) ?: return emptyList()
         if (s.unterminated) return emptyList()
         val idx = s.text.indexOfAsciiIgnoreCase("</script", 0)
-        if (idx < 0) return emptyList()
+        // In a string, a template literal or a regular expression `<\\/script` is the same text.
+        if (idx < 0 || jsRegions(s.text)[idx] != Region.CODE) return emptyList()
         val r = s.toSource(idx, idx + 8)
         return listOf(
             Issue(
                 r.first,
                 r.last + 1,
-                "`</script` inside a script body. Streamlord escapes it to `<\\/script`, which only works inside a JavaScript string or regex.",
+                "`</script` in the code of a script. Streamlord writes it as `<\\/script`, so it cannot end the element, and in " +
+                    "code that is a syntax error. Take it out.",
                 Severity.WARNING,
                 IssueCode.SCRIPT_CLOSE,
             ),
