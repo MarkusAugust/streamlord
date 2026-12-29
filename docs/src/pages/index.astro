@@ -111,19 +111,12 @@ const TRIES = [
 const js = (text: string) =>
   `'${text.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`
 
-// The editors' diagnostic on the prefill, word for word as the analysis writes it, and the
-// fixes it offers in the order it offers them. The judge on this page says the same; the
-// frame below shows where it is said in an editor.
-// Kotlin's idiom for a literal dollar, in two halves so the linter does not read it as a placeholder.
-const IDIOM = "$" + "{'$'}"
-const DIAGNOSTIC = `Kotlin interpolates $heads here; the browser will never see a signal. Write signal("heads"), make the literal $$"..." (Kotlin 2.2+), or escape as ${IDIOM}heads.`
+// The editors' diagnostic on the prefill, word for word as the analysis writes it, which
+// FrontPageJvmTest checks. The judge on this page says the same; the frame below shows where it
+// is said in an editor.
+const DIAGNOSTIC =
+  'Kotlin fills in $heads here, so the browser never gets the signal. Write increment("heads") instead of the string.'
 const DIAGNOSTIC_CODE = "kotlin-interpolation"
-const QUICK_FIXES = [
-  `Use increment("heads")`,
-  "Make it a $$ literal, where $heads is a signal",
-  `Escape as ${IDIOM}heads`,
-  "Escape as \\$heads",
-]
 
 // The broken page, split around its strings so the editor frame can colour them, and around
 // the trap so the frame can underline it, as the analysis does, and hang the hover under it.
@@ -530,13 +523,13 @@ const TOOLS = [
               {/* The lines are blocks, so no newline stands between them: in a pre it would be a line of its own. */}
               <pre class="ed__code"><code>{BROKEN_LINES.map((line, index) => (
                 <span class="ed__line" style={`--indent: ${BROKEN[index].search(/\S|$/)}`}><span class="ed__n" aria-hidden="true">{index + 1}</span>{line.trap ? (
-                  <Fragment>{line.before}<span class="ed__str">"<span class="ed__trap" tabindex="0" aria-describedby="ed-tip">{TRAP}</span><span class="ed__tip" role="tooltip" id="ed-tip"><span class="ed__msg">{DIAGNOSTIC} <span class="ed__source">streamlord(<span class="ed__link">{DIAGNOSTIC_CODE}</span>)</span></span><span class="ed__fixes-title">Quick fixes</span><ul class="ed__fixes">{QUICK_FIXES.map((fix) => <li>{fix}</li>)}</ul></span>{line.rest}"</span>{line.after}</Fragment>
+                  <Fragment>{line.before}<span class="ed__str">"<span class="ed__trap" tabindex="0" aria-describedby="ed-tip">{TRAP}</span><span class="ed__tip" role="tooltip" id="ed-tip"><span class="ed__msg">{DIAGNOSTIC} <span class="ed__source">streamlord(<span class="ed__link">{DIAGNOSTIC_CODE}</span>)</span></span><span class="ed__actions" aria-hidden="true"><span>View Problem (⌥F8)</span><span>Quick Fix... (⌘.)</span></span></span>{line.rest}"</span>{line.after}</Fragment>
                 ) : line.parts.map((part, at) => (at % 2 === 1 ? <span class="ed__str">{part}</span> : part))}</span>
               ))}</code></pre>
             </div>
 
             <p class="ed__where">
-              Both editors say this.
+              Both editors say this, and the quick fix writes <code>increment("heads")</code> for you.
               <a class="lt-link" href={VSCODE}>VS Code Marketplace</a>
               <span class="map__dot" aria-hidden="true"> · </span>
               <a class="lt-link" href={INTELLIJ}>JetBrains Marketplace</a>
@@ -1262,19 +1255,14 @@ const TOOLS = [
         color: #3794ff;
         text-decoration: underline;
       }
-      .ed__fixes-title {
-        display: block;
+      /* The row VS Code puts under a diagnostic: the fixes open from it. */
+      .ed__actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--lt-spacing-1) var(--lt-spacing-4);
         padding-block-start: var(--lt-spacing-2);
         border-block-start: 1px solid #454545;
         font-size: var(--lt-font-size-xs);
-        color: #9d9d9d;
-      }
-      .ed__fixes {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-        display: grid;
-        gap: var(--lt-spacing-1);
         color: #3794ff;
       }
       .ed__where {

@@ -29,7 +29,7 @@ abstract class WithoutDslTestCase : BasePlatformTestCase() {
     fun `test a dsl named call is somebody else's and gets no trap`() {
         myFixture.configureByText("Click.kt", "fun f() { dataOnClick(\"\$count++\") }")
         val shown = myFixture.doHighlighting().mapNotNull { it.description }
-        assertTrue(shown.toString(), shown.none { it.contains("Kotlin interpolates") })
+        assertTrue(shown.toString(), shown.none { it.contains("Kotlin fills in") })
         assertTrue(myFixture.getAllQuickFixes().none { it.text.startsWith("Use increment") })
     }
 
@@ -38,7 +38,7 @@ abstract class WithoutDslTestCase : BasePlatformTestCase() {
             "Page.kt",
             "import kotlinx.html.*\nfun FlowContent.f() { button { attributes[\"data-on:click\"] = \"\$count++\" } }",
         )
-        val trap = myFixture.doHighlighting().filter { it.description?.contains("Kotlin interpolates") == true }
+        val trap = myFixture.doHighlighting().filter { it.description?.contains("Kotlin fills in") == true }
         assertEquals(listOf("\$count"), trap.map { it.text })
         assertFalse(trap.single().description, trap.single().description.contains("signal("))
         val fixes = myFixture.getAllQuickFixes().map { it.text }

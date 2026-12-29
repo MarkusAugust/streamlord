@@ -55,7 +55,7 @@ class JudgeTest {
             val body = judge("""dataOnClick("${'$'}count++")""").bodyAsText()
 
             assertTrue(body.contains("data: selector #verdict"), body)
-            assertTrue(body.contains("Kotlin interpolates \$count here"), body)
+            assertTrue(body.contains("Kotlin fills in \$count here"), body)
             assertTrue(body.contains("[kotlin-interpolation]"), body)
             assertTrue(body.contains("Read as Kotlin"), body)
 

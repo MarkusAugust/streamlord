@@ -922,7 +922,7 @@ public class Analyzer {
                         start = ip.start,
                         end = ip.end,
                         message =
-                            "Kotlin interpolates \$${ip.text} here, and $attribute takes a signal name, not an expression. Write $written.",
+                            "Kotlin fills in \$${ip.text} here, and $attribute takes a signal name, not an expression. Write $written.",
                         severity = Severity.ERROR,
                         code = IssueCode.KOTLIN_INTERPOLATION,
                         fixes = listOf(Fix("Write $written", s.contentStart, s.contentEnd, written)),

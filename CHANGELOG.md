@@ -146,6 +146,11 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ### Fixed
 
+- `kotlin-interpolation` advises what its first quick fix writes. `dataOnClick("$count++")` was told to
+  write `signal("count")`, which counts nothing, while the fix wrote `increment("count")`; `!$open`,
+  `$count--`, `$open = !$open` and `$user.name` got wrong advice the same way. The message is one
+  sentence of what is wrong and one of what to write, and the fixes offer one way to escape the
+  dollar, the one that works in that string, where they offered two.
 - Completion after a dollar offers only names a dollar reaches. A name a refused call wrote, such as
   `$$user` from `dataBind($$"$user")` or `$@name`, and one with a letter beyond ASCII, `$år`, which
   Datastar's client does not read as a signal, are no longer offered.

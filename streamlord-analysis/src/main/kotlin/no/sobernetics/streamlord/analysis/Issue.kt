@@ -212,7 +212,7 @@ public class Issue internal constructor(
 
     /**
      * The issue as one line in the form compilers write and IDEs and CI make clickable:
-     * `src/main/kotlin/Page.kt:12:5: error: Kotlin interpolates $count ... [kotlin-interpolation]`.
+     * `src/main/kotlin/Page.kt:12:5: error: Kotlin fills in $count ... [kotlin-interpolation]`.
      * [file] is written as given; [source] is the text the issue was found in.
      */
     public fun format(

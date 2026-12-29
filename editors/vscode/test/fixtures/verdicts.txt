@@ -10975,16 +10975,14 @@ action-argument 94-95 warning: @get takes a string as uri, and 1 is a number, so
 == judged-values.json: dataOnClick(postExpr("/a,b/"))
 == judged-values.json: dataOnClick(postExpr("a /* , */ + b"))
 == judged-values.json: dataOnClick(postExpr("'/a', $x"))
-kotlin-interpolation 95-97 error: Kotlin interpolates $x here; the browser will never see a signal. Write signal("x"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}x.
+kotlin-interpolation 95-97 error: Kotlin fills in $x here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$x.
   fix "Make it a $$ literal, where $x is a signal" 88-98 "$$\"'/a', $x\""
-  fix "Escape as ${'$'}x" 95-96 "${'$'}"
-  fix "Escape as \\$x" 95-95 "\\"
+  fix "Escape as \\$x" 95-96 "\\$"
 one-value 93-94 warning: postExpr writes the expression in parentheses, as one value, so JavaScript reads this comma as its comma operator and keeps only what follows it. The options go in the lambda after the call.
 == judged-values.json: dataOnClick(postExpr("$a-b, 1"))
-kotlin-interpolation 89-91 error: Kotlin interpolates $a here; the browser will never see a signal. Write signal("a"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}a.
+kotlin-interpolation 89-91 error: Kotlin fills in $a here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$a.
   fix "Make it a $$ literal, where $a is a signal" 88-97 "$$\"$a-b, 1\""
-  fix "Escape as ${'$'}a" 89-90 "${'$'}"
-  fix "Escape as \\$a" 89-89 "\\"
+  fix "Escape as \\$a" 89-90 "\\$"
 one-value 93-94 warning: postExpr writes the expression in parentheses, as one value, so JavaScript reads this comma as its comma operator and keeps only what follows it. The options go in the lambda after the call.
 == judged-values.json: dataOnClick(postExpr("'/' + ${1}, 2"))
 one-value 99-100 warning: postExpr writes the expression in parentheses, as one value, so JavaScript reads this comma as its comma operator and keeps only what follows it. The options go in the lambda after the call.
@@ -12884,10 +12882,9 @@ expression-syntax 241-242 error: Datastar expression: Unexpected end of input
 == corpus/kotlin-constants.json: a val of an object that is not const is not the author's own
 unsafe-interpolation 123-137 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${Routes.save} could run: only a number or a boolean is safe there.
 == corpus/kotlin-constants.json: an enum entry is the author's own
-kotlin-interpolation 101-105 error: Kotlin interpolates $tab here; the browser will never see a signal. Write signal("tab"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}tab.
+kotlin-interpolation 101-105 error: Kotlin fills in $tab here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$tab.
   fix "Make it a $$ literal, where $tab is a signal" 100-124 "$$\"$tab === '$${Tab.HOME}'\""
-  fix "Escape as ${'$'}tab" 101-102 "${'$'}"
-  fix "Escape as \\$tab" 101-101 "\\"
+  fix "Escape as \\$tab" 101-102 "\\$"
 == corpus/kotlin-constants.json: an enum entry of Streamlord's is the author's own, as in HtmlDslTest
 == corpus/kotlin-constants.json: a property of a parameter in capitals is not a constant
 unsafe-interpolation 93-104 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${req.SAVE} could run: only a number or a boolean is safe there.
@@ -12973,226 +12970,197 @@ unknown-signal 122-131 warning: No markup or code in the project defines the sig
 unknown-signal 266-271 warning: No markup or code in the project defines the signal 'inA'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == corpus/kotlin-review.json: a Streamlord helper in a DSL call is the author's code
 == corpus/kotlin-sdk.json: kotlinx attributes form when nothing says streamlord-kotlinx-html is there: no helper and no signal(...)
-kotlin-interpolation 31-37 error: Kotlin interpolates $count here; the browser will never see a signal. Make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 31-37 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
   fix "Make it a $$ literal, where $count is a signal" 30-40 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 31-32 "${'$'}"
-  fix "Escape as \\$count" 31-31 "\\"
+  fix "Escape as \\$count" 31-32 "\\$"
 == corpus/kotlin-sdk.json: kotlinx attributes form when the host knows streamlord-kotlinx-html is there: the helper with its import
-kotlin-interpolation 31-37 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 31-37 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 30-40 "increment(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.increment\n\n"
   fix "Make it a $$ literal, where $count is a signal" 30-40 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 31-32 "${'$'}"
-  fix "Escape as \\$count" 31-31 "\\"
+  fix "Escape as \\$count" 31-32 "\\$"
 == corpus/kotlin-sdk.json: kotlinx attributes form when the host says streamlord-kotlinx-html is there but core is not: without core there is no DSL
-kotlin-interpolation 31-37 error: Kotlin interpolates $count here; the browser will never see a signal. Make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 31-37 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
   fix "Make it a $$ literal, where $count is a signal" 30-40 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 31-32 "${'$'}"
-  fix "Escape as \\$count" 31-31 "\\"
+  fix "Escape as \\$count" 31-32 "\\$"
 == corpus/kotlin-sdk.json: kotlinx attributes form when the host knows streamlord-kotlinx-html is missing, whatever the file imports
-kotlin-interpolation 68-74 error: Kotlin interpolates $count here; the browser will never see a signal. Make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 68-74 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
   fix "Make it a $$ literal, where $count is a signal" 67-75 "$$\"$count\""
-  fix "Escape as ${'$'}count" 68-69 "${'$'}"
-  fix "Escape as \\$count" 68-68 "\\"
+  fix "Escape as \\$count" 68-69 "\\$"
 == corpus/kotlin-sdk.json: the same file when nothing says streamlord-kotlinx-html is missing: the import decides, and the helper needs no import
-kotlin-interpolation 68-74 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 68-74 error: Kotlin fills in $count here, so the browser never gets the signal. Write signal("count") instead of the string.
   fix "Use signal(\"count\")" 67-75 "signal(\"count\")"
   fix "Make it a $$ literal, where $count is a signal" 67-75 "$$\"$count\""
-  fix "Escape as ${'$'}count" 68-69 "${'$'}"
-  fix "Escape as \\$count" 68-68 "\\"
+  fix "Escape as \\$count" 68-69 "\\$"
 == corpus/kotlin-sdk.json: kotlinx attributes form in a file that imports from the DSL: the helper, imported after the last import
-kotlin-interpolation 105-111 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 105-111 error: Kotlin fills in $count here, so the browser never gets the signal. Write signal("count") instead of the string.
   fix "Use signal(\"count\")" 104-112 "signal(\"count\")"
     edit 62-62 "\nimport no.sobernetics.streamlord.html.signal"
   fix "Make it a $$ literal, where $count is a signal" 104-112 "$$\"$count\""
-  fix "Escape as ${'$'}count" 105-106 "${'$'}"
-  fix "Escape as \\$count" 105-105 "\\"
+  fix "Escape as \\$count" 105-106 "\\$"
 == corpus/kotlin-sdk.json: Hamcrest's not takes the place of the DSL's, so it is not offered
-kotlin-interpolation 62-67 error: Kotlin interpolates $open here; the browser will never see a signal. Write signal("open"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}open.
+kotlin-interpolation 62-67 error: Kotlin fills in $open here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$open.
   fix "Make it a $$ literal, where $open is a signal" 60-68 "$$\"!$open\""
-  fix "Escape as ${'$'}open" 62-63 "${'$'}"
-  fix "Escape as \\$open" 62-62 "\\"
+  fix "Escape as \\$open" 62-63 "\\$"
 == corpus/kotlin-sdk.json: Hamcrest's not takes the place of the DSL's at a DSL call too
-kotlin-interpolation 55-60 error: Kotlin interpolates $open here; the browser will never see a signal. Write signal("open"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}open.
+kotlin-interpolation 55-60 error: Kotlin fills in $open here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$open.
   fix "Make it a $$ literal, where $open is a signal" 53-61 "$$\"!$open\""
-  fix "Escape as ${'$'}open" 55-56 "${'$'}"
-  fix "Escape as \\$open" 55-55 "\\"
+  fix "Escape as \\$open" 55-56 "\\$"
 == corpus/kotlin-sdk.json: no import edit when the file imports the helper
-kotlin-interpolation 80-86 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 80-86 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 79-89 "increment(\"count\")"
   fix "Make it a $$ literal, where $count is a signal" 79-89 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 80-81 "${'$'}"
-  fix "Escape as \\$count" 80-80 "\\"
+  fix "Escape as \\$count" 80-81 "\\$"
 == corpus/kotlin-sdk.json: no import edit when the file imports the whole DSL
-kotlin-interpolation 72-78 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 72-78 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 71-81 "increment(\"count\")"
   fix "Make it a $$ literal, where $count is a signal" 71-81 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 72-73 "${'$'}"
-  fix "Escape as \\$count" 72-72 "\\"
+  fix "Escape as \\$count" 72-73 "\\$"
 == corpus/kotlin-sdk.json: an import after a NEL is not an import line, in either editor
-kotlin-interpolation 82-88 error: Kotlin interpolates $count here; the browser will never see a signal. Make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 82-88 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
   fix "Make it a $$ literal, where $count is a signal" 81-91 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 82-83 "${'$'}"
-  fix "Escape as \\$count" 82-82 "\\"
+  fix "Escape as \\$count" 82-83 "\\$"
 == corpus/kotlin-sdk.json: an import indented with a no-break space is not an import line, in either editor
-kotlin-interpolation 73-79 error: Kotlin interpolates $count here; the browser will never see a signal. Make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 73-79 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
   fix "Make it a $$ literal, where $count is a signal" 72-82 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 73-74 "${'$'}"
-  fix "Escape as \\$count" 73-73 "\\"
+  fix "Escape as \\$count" 73-74 "\\$"
 == corpus/kotlin-sdk.json: an aliased import does not import the plain name
-kotlin-interpolation 87-93 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 87-93 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 86-96 "increment(\"count\")"
     edit 54-54 "\nimport no.sobernetics.streamlord.html.increment"
   fix "Make it a $$ literal, where $count is a signal" 86-96 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 87-88 "${'$'}"
-  fix "Escape as \\$count" 87-87 "\\"
+  fix "Escape as \\$count" 87-88 "\\$"
 == corpus/kotlin-sdk.json: no import edit in the DSL's own package
-kotlin-interpolation 63-69 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 63-69 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 62-72 "increment(\"count\")"
   fix "Make it a $$ literal, where $count is a signal" 62-72 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 63-64 "${'$'}"
-  fix "Escape as \\$count" 63-63 "\\"
+  fix "Escape as \\$count" 63-64 "\\$"
 == corpus/kotlin-sdk.json: an import with a comment after it is the import, so none is added
-kotlin-interpolation 79-85 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 79-85 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 78-88 "increment(\"count\")"
   fix "Make it a $$ literal, where $count is a signal" 78-88 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 79-80 "${'$'}"
-  fix "Escape as \\$count" 79-79 "\\"
+  fix "Escape as \\$count" 79-80 "\\$"
 == corpus/kotlin-sdk.json: data-bind takes a signal name: the dollar is Kotlin's, and the fix leaves the name
-kotlin-interpolation 27-33 error: Kotlin interpolates $count here, and data-bind takes a signal name, not an expression. Write count.
+kotlin-interpolation 27-33 error: Kotlin fills in $count here, and data-bind takes a signal name, not an expression. Write count.
   fix "Write count" 27-33 "count"
 == corpus/kotlin-sdk.json: data-indicator keeps the dotted path the name is
-kotlin-interpolation 32-37 error: Kotlin interpolates $user here, and data-indicator takes a signal name, not an expression. Write user.loading.
+kotlin-interpolation 32-37 error: Kotlin fills in $user here, and data-indicator takes a signal name, not an expression. Write user.loading.
   fix "Write user.loading" 32-45 "user.loading"
 == corpus/kotlin-sdk.json: data-ref in a raw string
-kotlin-interpolation 28-34 error: Kotlin interpolates $panel here, and data-ref takes a signal name, not an expression. Write panel.
+kotlin-interpolation 28-34 error: Kotlin fills in $panel here, and data-ref takes a signal name, not an expression. Write panel.
   fix "Write panel" 28-34 "panel"
 == corpus/kotlin-sdk.json: a constant in a valued-by-name attribute is the name the author chose
 == corpus/kotlin-sdk.json: a braced constant there is the author's too
 == corpus/kotlin-sdk.json: a number there is no signal name to fix
 == corpus/kotlin-sdk.json: the name fix writes letters beyond ASCII as they are
-kotlin-interpolation 27-32 error: Kotlin interpolates $usér here, and data-bind takes a signal name, not an expression. Write usér.näme.
+kotlin-interpolation 27-32 error: Kotlin fills in $usér here, and data-bind takes a signal name, not an expression. Write usér.näme.
   fix "Write usér.näme" 27-37 "usér.näme"
 == corpus/kotlin-sdk.json: the name fix keeps the text before the placeholder
-kotlin-interpolation 32-37 error: Kotlin interpolates $NAME here, and data-bind takes a signal name, not an expression. Write form.NAME.
+kotlin-interpolation 32-37 error: Kotlin fills in $NAME here, and data-bind takes a signal name, not an expression. Write form.NAME.
   fix "Write form.NAME" 27-37 "form.NAME"
 == corpus/kotlin-sdk.json: the name fix keeps a hyphen after the placeholder as written
-kotlin-interpolation 27-29 error: Kotlin interpolates $s here, and data-bind takes a signal name, not an expression. Write s.x-y.
+kotlin-interpolation 27-29 error: Kotlin fills in $s here, and data-bind takes a signal name, not an expression. Write s.x-y.
   fix "Write s.x-y" 27-33 "s.x-y"
 == corpus/kotlin-sdk.json: the same signal name without the dollar: Kotlin writes no template, so the fix has nothing to do
 == corpus/kotlin-sdk.json: the import goes after a shebang line
-kotlin-interpolation 36-42 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 36-42 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 35-45 "increment(\"count\")"
     edit 21-21 "\n\nimport no.sobernetics.streamlord.html.increment"
   fix "Make it a $$ literal, where $count is a signal" 35-45 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 36-37 "${'$'}"
-  fix "Escape as \\$count" 36-36 "\\"
+  fix "Escape as \\$count" 36-37 "\\$"
 == corpus/kotlin-sdk.json: the import goes after the package line, below a file annotation
-kotlin-interpolation 59-65 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 59-65 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 58-68 "increment(\"count\")"
     edit 34-34 "\n\nimport no.sobernetics.streamlord.html.increment"
   fix "Make it a $$ literal, where $count is a signal" 58-68 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 59-60 "${'$'}"
-  fix "Escape as \\$count" 59-59 "\\"
+  fix "Escape as \\$count" 59-60 "\\$"
 == corpus/kotlin-sdk.json: a package after a block comment on its line is the package line
-kotlin-interpolation 44-50 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 44-50 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 43-53 "increment(\"count\")"
     edit 19-19 "\n\nimport no.sobernetics.streamlord.html.increment"
   fix "Make it a $$ literal, where $count is a signal" 43-53 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 44-45 "${'$'}"
-  fix "Escape as \\$count" 44-44 "\\"
+  fix "Escape as \\$count" 44-45 "\\$"
 == corpus/kotlin-sdk.json: a package after a file annotation on its line is the package line
-kotlin-interpolation 55-61 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 55-61 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 54-64 "increment(\"count\")"
     edit 30-30 "\n\nimport no.sobernetics.streamlord.html.increment"
   fix "Make it a $$ literal, where $count is a signal" 54-64 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 55-56 "${'$'}"
-  fix "Escape as \\$count" 55-55 "\\"
+  fix "Escape as \\$count" 55-56 "\\$"
 == corpus/kotlin-sdk.json: the import goes after file annotations over several lines when there is no package
-kotlin-interpolation 77-83 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 77-83 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 76-86 "increment(\"count\")"
     edit 53-53 "\n\nimport no.sobernetics.streamlord.html.increment\n"
   fix "Make it a $$ literal, where $count is a signal" 76-86 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 77-78 "${'$'}"
-  fix "Escape as \\$count" 77-77 "\\"
+  fix "Escape as \\$count" 77-78 "\\$"
 == corpus/kotlin-sdk.json: the import goes after a licence comment
-kotlin-interpolation 89-95 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 89-95 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 88-98 "increment(\"count\")"
     edit 64-64 "\n\nimport no.sobernetics.streamlord.html.increment"
   fix "Make it a $$ literal, where $count is a signal" 88-98 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 89-90 "${'$'}"
-  fix "Escape as \\$count" 89-89 "\\"
+  fix "Escape as \\$count" 89-90 "\\$"
 == corpus/kotlin-sdk.json: a licence in line comments is one comment, and the import goes after all of it
-kotlin-interpolation 83-89 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 83-89 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 82-92 "increment(\"count\")"
     edit 58-58 "\n\nimport no.sobernetics.streamlord.html.increment"
   fix "Make it a $$ literal, where $count is a signal" 82-92 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 83-84 "${'$'}"
-  fix "Escape as \\$count" 83-83 "\\"
+  fix "Escape as \\$count" 83-84 "\\$"
 == corpus/kotlin-sdk.json: line comments right above code document it, so the import goes above them
-kotlin-interpolation 57-63 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 57-63 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 56-66 "increment(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.increment\n\n"
   fix "Make it a $$ literal, where $count is a signal" 56-66 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 57-58 "${'$'}"
-  fix "Escape as \\$count" 57-57 "\\"
+  fix "Escape as \\$count" 57-58 "\\$"
 == corpus/kotlin-sdk.json: a KDoc right above code belongs to it, so the import goes above it
-kotlin-interpolation 40-46 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 40-46 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 39-49 "increment(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.increment\n\n"
   fix "Make it a $$ literal, where $count is a signal" 39-49 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 40-41 "${'$'}"
-  fix "Escape as \\$count" 40-40 "\\"
+  fix "Escape as \\$count" 40-41 "\\$"
 == corpus/kotlin-sdk.json: an import line inside a raw string is not an import
-kotlin-interpolation 63-69 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 63-69 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 62-72 "increment(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.increment\n\n"
   fix "Make it a $$ literal, where $count is a signal" 62-72 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 63-64 "${'$'}"
-  fix "Escape as \\$count" 63-63 "\\"
+  fix "Escape as \\$count" 63-64 "\\$"
 == corpus/kotlin-sdk.json: with CRLF line ends the import is written with CRLF too, after the last import
-kotlin-interpolation 57-63 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 57-63 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 56-66 "increment(\"count\")"
     edit 30-30 "\r\nimport no.sobernetics.streamlord.html.increment"
   fix "Make it a $$ literal, where $count is a signal" 56-66 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 57-58 "${'$'}"
-  fix "Escape as \\$count" 57-57 "\\"
+  fix "Escape as \\$count" 57-58 "\\$"
 == corpus/kotlin-sdk.json: with CRLF line ends the import after a licence is written with CRLF too
-kotlin-interpolation 41-47 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 41-47 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 40-50 "increment(\"count\")"
     edit 14-14 "\r\n\r\nimport no.sobernetics.streamlord.html.increment"
   fix "Make it a $$ literal, where $count is a signal" 40-50 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 41-42 "${'$'}"
-  fix "Escape as \\$count" 41-41 "\\"
+  fix "Escape as \\$count" 41-42 "\\$"
 == corpus/kotlin-sdk.json: a line starts only after a line feed, so an import after a lone carriage return is not one
-kotlin-interpolation 48-54 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 48-54 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 47-57 "increment(\"count\")"
     edit 23-23 "\n\nimport no.sobernetics.streamlord.html.increment"
   fix "Make it a $$ literal, where $count is a signal" 47-57 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 48-49 "${'$'}"
-  fix "Escape as \\$count" 48-48 "\\"
+  fix "Escape as \\$count" 48-49 "\\$"
 == corpus/kotlin-sdk.json: a helper is the whole literal: with a line break after it, Kotlin's own fixes only
-kotlin-interpolation 12-18 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 12-18 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as ${'$'}count.
   fix "Make it a $$ literal, where $count is a signal" 9-22 "$$\"\"\"$count\n\"\"\""
   fix "Escape as ${'$'}count" 12-13 "${'$'}"
 == corpus/kotlin-sdk.json: a carriage return after it is not the whole literal either
-kotlin-interpolation 12-18 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 12-18 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as ${'$'}count.
   fix "Make it a $$ literal, where $count is a signal" 9-22 "$$\"\"\"$count\r\"\"\""
   fix "Escape as ${'$'}count" 12-13 "${'$'}"
 == corpus/kotlin-sdk.json: a toggle with a line break after it is not the whole literal either
-kotlin-interpolation 15-20 error: Kotlin interpolates $open here; the browser will never see a signal. Write signal("open"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}open.
+kotlin-interpolation 15-20 error: Kotlin fills in $open here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as ${'$'}open.
   fix "Make it a $$ literal, where $open is a signal" 12-33 "$$\"\"\"$open = !$$open\n\"\"\""
   fix "Escape as ${'$'}open" 15-16 "${'$'}"
-kotlin-interpolation 24-29 error: Kotlin interpolates $open here; the browser will never see a signal. Write signal("open"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}open.
+kotlin-interpolation 24-29 error: Kotlin fills in $open here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as ${'$'}open.
   fix "Make it a $$ literal, where $open is a signal" 12-33 "$$\"\"\"$$open = !$open\n\"\"\""
   fix "Escape as ${'$'}open" 24-25 "${'$'}"
 == corpus/kotlin-sdk.json: dataOnClick is somebody else's when the host knows streamlord-kotlinx-html is missing
 == corpus/kotlin-sdk.json: dataOnClick is the DSL's when the file imports it
-kotlin-interpolation 64-70 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 64-70 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 63-73 "increment(\"count\")"
   fix "Make it a $$ literal, where $count is a signal" 63-73 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 64-65 "${'$'}"
-  fix "Escape as \\$count" 64-64 "\\"
+  fix "Escape as \\$count" 64-65 "\\$"
 == corpus/kotlin-sdk.json: a signal name with a hyphen in a helper that is somebody else's
 == corpus/kotlin-sdk.json: a signal name with a hyphen in the DSL's helper
 signal-name-hyphen 56-65 error: A signal name holds no hyphen: Datastar's client reads one as a capital in an attribute key and as a hyphen in an expression or a patch, so Streamlord refuses "is-open" at runtime. Write isOpen, or ['is-open'] for a key with a hyphen in it.
@@ -13213,19 +13181,17 @@ missing-nonce 16-18 error: The CSP nonce is empty. Datastar raises NonceRequired
 == corpus/kotlin-sdk.json: a dataNonce the host knows is somebody else's is not checked
 == corpus/kotlin-sdk.json: peek is the DSL's, so a receiver's peek is somebody else's without it
 == corpus/kotlin-sdk.json: with the DSL there, nothing tells the receiver's peek apart
-kotlin-interpolation 26-31 error: Kotlin interpolates $name here; the browser will never see a signal. Write signal("name"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}name.
+kotlin-interpolation 26-31 error: Kotlin fills in $name here, so the browser never gets the signal. Write signal("name") instead of the string.
   fix "Use signal(\"name\")" 25-32 "signal(\"name\")"
     edit 0-0 "import no.sobernetics.streamlord.html.signal\n\n"
   fix "Make it a $$ literal, where $name is a signal" 25-32 "$$\"$name\""
-  fix "Escape as ${'$'}name" 26-27 "${'$'}"
-  fix "Escape as \\$name" 26-26 "\\"
+  fix "Escape as \\$name" 26-27 "\\$"
 == corpus/kotlin-sdk.json: peek in a file that imports it from the DSL offers the DSL's helper, with its import
-kotlin-interpolation 60-66 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 60-66 error: Kotlin fills in $count here, so the browser never gets the signal. Write signal("count") instead of the string.
   fix "Use signal(\"count\")" 59-67 "signal(\"count\")"
     edit 42-42 "\nimport no.sobernetics.streamlord.html.signal"
   fix "Make it a $$ literal, where $count is a signal" 59-67 "$$\"$count\""
-  fix "Escape as ${'$'}count" 60-61 "${'$'}"
-  fix "Escape as \\$count" 60-60 "\\"
+  fix "Escape as \\$count" 60-61 "\\$"
 == corpus/kotlin-values.json: a value joined with + into a DSL expression is judged
 unsafe-interpolation 103-105 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in the value `id` could run: only a number or a boolean is safe there.
 == corpus/kotlin-values.json: a template in a DSL literal joined with + is judged
@@ -13259,14 +13225,13 @@ event-refused 147-151 error: executeScript throws: script must not be blank.
 event-refused 171-191 error: redirect throws: redirect follows a relative URL or an http, https, mailto or tel one, not 'javascript:void(0)'.
 event-refused 218-238 error: ExecuteScript.redirect throws: redirect follows a relative URL or an http, https, mailto or tel one, not 'javascript:void(0)'.
 == corpus/kotlin.json: an interpolated signal
-kotlin-interpolation 13-19 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 13-19 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 12-22 "increment(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.increment\n\n"
   fix "Make it a $$ literal, where $count is a signal" 12-22 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 13-14 "${'$'}"
-  fix "Escape as \\$count" 13-13 "\\"
+  fix "Escape as \\$count" 13-14 "\\$"
 == corpus/kotlin.json: a literal followed by trimIndent
-kotlin-interpolation 15-21 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 15-21 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 12-39 "increment(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.increment\n\n"
   fix "Make it a $$ literal, where $count is a signal" 12-26 "$$\"\"\"$count++\"\"\""
@@ -13275,9 +13240,8 @@ kotlin-interpolation 15-21 error: Kotlin interpolates $count here; the browser w
 mode-needs-selector 66-79 error: patchElements throws: Patch mode 'append' requires a selector.
   fix "Add selector = \"\"" 111-111 "selector = \"\", "
 == corpus/kotlin.json: a comment before the literal
-kotlin-interpolation 23-25 error: Kotlin interpolates $a here; the browser will never see a signal. Write signal("a"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}a.
-  fix "Escape as ${'$'}a" 23-24 "${'$'}"
-  fix "Escape as \\$a" 23-23 "\\"
+kotlin-interpolation 23-25 error: Kotlin fills in $a here, so the browser never gets the signal. Escape the dollar as \\$a.
+  fix "Escape as \\$a" 23-24 "\\$"
 signal-kebab 60-64 warning: Datastar reads $a-b as one signal named a-b, and nothing here declares it: a key a-b is the signal $aB. For a subtraction write $a - b, with spaces.
   fix "Change to $aB" 60-64 "$aB"
   fix "Write $a - b" 60-64 "$a - b"
@@ -13297,41 +13261,36 @@ signal-kebab 10-19 warning: Datastar reads $a-b as one signal named a-b, and not
   fix "Change to $aB" 10-19 "${'$'}aB"
   fix "Write $a - b" 10-19 "${'$'}a - b"
 == corpus/kotlin.json: a literal dollar before a template
-kotlin-interpolation 13-15 error: Kotlin interpolates $a here; the browser will never see a signal. Write signal("a"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}a.
+kotlin-interpolation 13-15 error: Kotlin fills in $a here, so the browser never gets the signal. Make the string a $$$"..." literal (Kotlin 2.2+), or escape the dollar as \\$a.
   fix "Make it a $$$ literal, where $a is a signal" 12-22 "$$$\"$a + $$$$b\""
-  fix "Escape as ${'$'}a" 13-14 "${'$'}"
-  fix "Escape as \\$a" 13-13 "\\"
-kotlin-interpolation 19-21 error: Kotlin interpolates $b here; the browser will never see a signal. Write signal("b"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}b.
+  fix "Escape as \\$a" 13-14 "\\$"
+kotlin-interpolation 19-21 error: Kotlin fills in $b here, so the browser never gets the signal. Make the string a $$$"..." literal (Kotlin 2.2+), or escape the dollar as \\$b.
   fix "Make it a $$$ literal, where $b is a signal" 12-22 "$$$\"$$$a + $$b\""
-  fix "Escape as ${'$'}b" 19-20 "${'$'}"
-  fix "Escape as \\$b" 19-19 "\\"
+  fix "Escape as \\$b" 19-20 "\\$"
 == corpus/kotlin.json: a syntax error at the end of a raw string
 expression-syntax 27-28 error: Datastar expression: Unexpected end of input
 == corpus/kotlin.json: a brace in a character literal inside a template
 expression-syntax 40-41 error: Datastar expression: Unexpected end of input
 == corpus/kotlin.json: a template with a non-ascii name
-kotlin-interpolation 13-16 error: Kotlin interpolates $år here; the browser will never see a signal. Write signal("år"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}år.
+kotlin-interpolation 13-16 error: Kotlin fills in $år here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$år.
   fix "Make it a $$ literal, where $år is a signal" 12-21 "$$\"$år + 1\""
-  fix "Escape as ${'$'}år" 13-14 "${'$'}"
-  fix "Escape as \\$år" 13-13 "\\"
+  fix "Escape as \\$år" 13-14 "\\$"
 == corpus/kotlin.json: markup in a trailing lambda, where the first string is the selector
 mode-needs-selector 105-118 error: patchElements throws: Patch mode 'append' requires a selector.
   fix "Add selector = \"\"" 119-119 "selector = \"\", "
 == corpus/kotlin.json: a template inside a JavaScript string of the expression
 unsafe-interpolation 23-26 hint: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in $id could run: only a number or a boolean is safe there.
 == corpus/kotlin.json: the kotlinx attributes form with an interpolated signal
-kotlin-interpolation 31-37 error: Kotlin interpolates $count here; the browser will never see a signal. Make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 31-37 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
   fix "Make it a $$ literal, where $count is a signal" 30-40 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 31-32 "${'$'}"
-  fix "Escape as \\$count" 31-31 "\\"
+  fix "Escape as \\$count" 31-32 "\\$"
 == corpus/kotlin.json: the kotlinx attributes form with a near-miss name
 unknown-attribute 12-26 warning: Unknown Datastar attribute data-onn. Did you mean data-on?
   fix "Change to data-on" 12-20 "data-on"
 == corpus/kotlin.json: the kotlinx attributes form with a template and a broken expression
-kotlin-interpolation 27-29 error: Kotlin interpolates $a here; the browser will never see a signal. Make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}a.
+kotlin-interpolation 27-29 error: Kotlin fills in $a here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$a.
   fix "Make it a $$ literal, where $a is a signal" 26-32 "$$\"$a +\""
-  fix "Escape as ${'$'}a" 27-28 "${'$'}"
-  fix "Escape as \\$a" 27-27 "\\"
+  fix "Escape as \\$a" 27-28 "\\$"
 == corpus/kotlin.json: the kotlinx attributes form with a broken expression
 expression-syntax 36-37 error: Datastar expression: Unexpected end of input
 == corpus/kotlin.json: the kotlinx attributes form keeps the dollar escape in a fix
@@ -13440,59 +13399,50 @@ key-refused 36-38 error: Streamlord refuses "" at runtime: it is blank.
 == corpus/kotlin.json: a key of U+001C is blank, as Kotlin reads it
 key-refused 34-37 error: Streamlord refuses "\u001c" at runtime: it is blank.
 == corpus/kotlin.json: an interpolated signal beside runs of dollars already in the text
-kotlin-interpolation 16-22 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 16-22 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$$$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
   fix "Make it a $$$$ literal, where $count is a signal" 12-34 "$$$$\"a $$count++ and $$$$$$x\""
-  fix "Escape as ${'$'}count" 16-17 "${'$'}"
-  fix "Escape as \\$count" 16-16 "\\"
-kotlin-interpolation 31-33 error: Kotlin interpolates $x here; the browser will never see a signal. Write signal("x"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}x.
+  fix "Escape as \\$count" 16-17 "\\$"
+kotlin-interpolation 31-33 error: Kotlin fills in $x here, so the browser never gets the signal. Make the string a $$$$"..." literal (Kotlin 2.2+), or escape the dollar as \\$x.
   fix "Make it a $$$$ literal, where $x is a signal" 12-34 "$$$$\"a $$$$$count++ and $$$x\""
-  fix "Escape as ${'$'}x" 31-32 "${'$'}"
-  fix "Escape as \\$x" 31-31 "\\"
+  fix "Escape as \\$x" 31-32 "\\$"
 == corpus/kotlin.json: two interpolated signals
-kotlin-interpolation 13-15 error: Kotlin interpolates $a here; the browser will never see a signal. Write signal("a"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}a.
+kotlin-interpolation 13-15 error: Kotlin fills in $a here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$a.
   fix "Make it a $$ literal, where $a is a signal" 12-21 "$$\"$a + $$b\""
-  fix "Escape as ${'$'}a" 13-14 "${'$'}"
-  fix "Escape as \\$a" 13-13 "\\"
-kotlin-interpolation 18-20 error: Kotlin interpolates $b here; the browser will never see a signal. Write signal("b"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}b.
+  fix "Escape as \\$a" 13-14 "\\$"
+kotlin-interpolation 18-20 error: Kotlin fills in $b here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$b.
   fix "Make it a $$ literal, where $b is a signal" 12-21 "$$\"$$a + $b\""
-  fix "Escape as ${'$'}b" 18-19 "${'$'}"
-  fix "Escape as \\$b" 18-18 "\\"
+  fix "Escape as \\$b" 18-19 "\\$"
 == corpus/kotlin.json: an interpolated signal path
-kotlin-interpolation 10-15 error: Kotlin interpolates $user here; the browser will never see a signal. Write signal("user"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}user.
+kotlin-interpolation 10-15 error: Kotlin fills in $user here, so the browser never gets the signal. Write signal("user.name") instead of the string.
   fix "Use signal(\"user.name\")" 9-21 "signal(\"user.name\")"
     edit 0-0 "import no.sobernetics.streamlord.html.signal\n\n"
   fix "Make it a $$ literal, where $user is a signal" 9-21 "$$\"$user.name\""
-  fix "Escape as ${'$'}user" 10-11 "${'$'}"
-  fix "Escape as \\$user" 10-10 "\\"
+  fix "Escape as \\$user" 10-11 "\\$"
 == corpus/kotlin.json: an interpolated negated signal
-kotlin-interpolation 11-16 error: Kotlin interpolates $open here; the browser will never see a signal. Write signal("open"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}open.
+kotlin-interpolation 11-16 error: Kotlin fills in $open here, so the browser never gets the signal. Write not("open") instead of the string.
   fix "Use not(\"open\")" 9-17 "not(\"open\")"
     edit 0-0 "import no.sobernetics.streamlord.html.not\n\n"
   fix "Make it a $$ literal, where $open is a signal" 9-17 "$$\"!$open\""
-  fix "Escape as ${'$'}open" 11-12 "${'$'}"
-  fix "Escape as \\$open" 11-11 "\\"
+  fix "Escape as \\$open" 11-12 "\\$"
 == corpus/kotlin.json: an interpolated decrement
-kotlin-interpolation 13-15 error: Kotlin interpolates $n here; the browser will never see a signal. Write signal("n"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}n.
+kotlin-interpolation 13-15 error: Kotlin fills in $n here, so the browser never gets the signal. Write decrement("n") instead of the string.
   fix "Use decrement(\"n\")" 12-18 "decrement(\"n\")"
     edit 0-0 "import no.sobernetics.streamlord.html.decrement\n\n"
   fix "Make it a $$ literal, where $n is a signal" 12-18 "$$\"$n--\""
-  fix "Escape as ${'$'}n" 13-14 "${'$'}"
-  fix "Escape as \\$n" 13-13 "\\"
+  fix "Escape as \\$n" 13-14 "\\$"
 == corpus/kotlin.json: an interpolated toggle
-kotlin-interpolation 13-18 error: Kotlin interpolates $open here; the browser will never see a signal. Write signal("open"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}open.
+kotlin-interpolation 13-18 error: Kotlin fills in $open here, so the browser never gets the signal. Write toggle("open") instead of the string.
   fix "Use toggle(\"open\")" 12-28 "toggle(\"open\")"
     edit 0-0 "import no.sobernetics.streamlord.html.toggle\n\n"
   fix "Make it a $$ literal, where $open is a signal" 12-28 "$$\"$open = !$$open\""
-  fix "Escape as ${'$'}open" 13-14 "${'$'}"
-  fix "Escape as \\$open" 13-13 "\\"
-kotlin-interpolation 22-27 error: Kotlin interpolates $open here; the browser will never see a signal. Write signal("open"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}open.
+  fix "Escape as \\$open" 13-14 "\\$"
+kotlin-interpolation 22-27 error: Kotlin fills in $open here, so the browser never gets the signal. Write toggle("open") instead of the string.
   fix "Use toggle(\"open\")" 12-28 "toggle(\"open\")"
     edit 0-0 "import no.sobernetics.streamlord.html.toggle\n\n"
   fix "Make it a $$ literal, where $open is a signal" 12-28 "$$\"$$open = !$open\""
-  fix "Escape as ${'$'}open" 22-23 "${'$'}"
-  fix "Escape as \\$open" 22-22 "\\"
+  fix "Escape as \\$open" 22-23 "\\$"
 == corpus/kotlin.json: an interpolated signal in a raw string
-kotlin-interpolation 12-18 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 12-18 error: Kotlin fills in $count here, so the browser never gets the signal. Write signal("count") instead of the string.
   fix "Use signal(\"count\")" 9-21 "signal(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.signal\n\n"
   fix "Make it a $$ literal, where $count is a signal" 9-21 "$$\"\"\"$count\"\"\""
@@ -13524,12 +13474,11 @@ signal-kebab 10-23 warning: Datastar reads $foo-bar as one signal named foo-bar,
   fix "Change to $fooBar" 10-23 "${'$'}fooBar"
   fix "Write $foo - bar" 10-23 "${'$'}foo - bar"
 == corpus/kotlin.json: an interpolated signal and a syntax error in dsl calls
-kotlin-interpolation 21-27 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 21-27 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 20-30 "increment(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.increment\n\n"
   fix "Make it a $$ literal, where $count is a signal" 20-30 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 21-22 "${'$'}"
-  fix "Escape as \\$count" 21-21 "\\"
+  fix "Escape as \\$count" 21-22 "\\$"
 expression-syntax 57-58 error: Datastar expression: Unexpected end of input
 == corpus/kotlin.json: raw strings, nested comments and char literals
 mode-needs-selector 117-130 error: patchElements throws: Patch mode 'append' requires a selector.
@@ -13538,12 +13487,11 @@ blank-selector 339-342 error: removeElements throws: selector must not be blank.
 == corpus/kotlin.json: declarations, comments and dsl-built html
 == corpus/kotlin.json: a dotted signal in a raw string
 == corpus/kotlin.json: free html strings
-kotlin-interpolation 432-438 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 432-438 error: Kotlin fills in $count here, so the browser never gets the signal. Write signal("count") instead of the string.
   fix "Use signal(\"count\")" 431-439 "signal(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.signal\n\n"
   fix "Make it a $$ literal, where $count is a signal" 431-439 "$$\"$count\""
-  fix "Escape as ${'$'}count" 432-433 "${'$'}"
-  fix "Escape as \\$count" 432-432 "\\"
+  fix "Escape as \\$count" 432-433 "\\$"
 == corpus/kotlin.json: multi-dollar expressions
 == corpus/kotlin.json: a syntax error in a multi-dollar expression
 expression-syntax 23-24 error: Datastar expression: Unexpected end of input
@@ -13680,66 +13628,56 @@ unknown-signal 348-352 warning: No markup or code in the project defines the sig
 == corpus/references.json: data-star-ignore ends with its element under the alias
 unknown-signal 124-128 warning: No markup or code in the project defines the signal 'inA'. Declared by pages outside this project, or patched from JSON text built elsewhere?
 == fixes.json: an interpolated signal
-kotlin-interpolation 13-19 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 13-19 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 12-22 "increment(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.increment\n\n"
   fix "Make it a $$ literal, where $count is a signal" 12-22 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 13-14 "${'$'}"
-  fix "Escape as \\$count" 13-13 "\\"
+  fix "Escape as \\$count" 13-14 "\\$"
 == fixes.json: an interpolated signal beside runs of dollars already in the text
-kotlin-interpolation 16-22 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 16-22 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$$$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
   fix "Make it a $$$$ literal, where $count is a signal" 12-34 "$$$$\"a $$count++ and $$$$$$x\""
-  fix "Escape as ${'$'}count" 16-17 "${'$'}"
-  fix "Escape as \\$count" 16-16 "\\"
-kotlin-interpolation 31-33 error: Kotlin interpolates $x here; the browser will never see a signal. Write signal("x"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}x.
+  fix "Escape as \\$count" 16-17 "\\$"
+kotlin-interpolation 31-33 error: Kotlin fills in $x here, so the browser never gets the signal. Make the string a $$$$"..." literal (Kotlin 2.2+), or escape the dollar as \\$x.
   fix "Make it a $$$$ literal, where $x is a signal" 12-34 "$$$$\"a $$$$$count++ and $$$x\""
-  fix "Escape as ${'$'}x" 31-32 "${'$'}"
-  fix "Escape as \\$x" 31-31 "\\"
+  fix "Escape as \\$x" 31-32 "\\$"
 == fixes.json: an interpolated signal path
-kotlin-interpolation 10-15 error: Kotlin interpolates $user here; the browser will never see a signal. Write signal("user"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}user.
+kotlin-interpolation 10-15 error: Kotlin fills in $user here, so the browser never gets the signal. Write signal("user.name") instead of the string.
   fix "Use signal(\"user.name\")" 9-21 "signal(\"user.name\")"
     edit 0-0 "import no.sobernetics.streamlord.html.signal\n\n"
   fix "Make it a $$ literal, where $user is a signal" 9-21 "$$\"$user.name\""
-  fix "Escape as ${'$'}user" 10-11 "${'$'}"
-  fix "Escape as \\$user" 10-10 "\\"
+  fix "Escape as \\$user" 10-11 "\\$"
 == fixes.json: an interpolated negated signal
-kotlin-interpolation 11-16 error: Kotlin interpolates $open here; the browser will never see a signal. Write signal("open"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}open.
+kotlin-interpolation 11-16 error: Kotlin fills in $open here, so the browser never gets the signal. Write not("open") instead of the string.
   fix "Use not(\"open\")" 9-17 "not(\"open\")"
     edit 0-0 "import no.sobernetics.streamlord.html.not\n\n"
   fix "Make it a $$ literal, where $open is a signal" 9-17 "$$\"!$open\""
-  fix "Escape as ${'$'}open" 11-12 "${'$'}"
-  fix "Escape as \\$open" 11-11 "\\"
+  fix "Escape as \\$open" 11-12 "\\$"
 == fixes.json: an interpolated decrement
-kotlin-interpolation 13-15 error: Kotlin interpolates $n here; the browser will never see a signal. Write signal("n"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}n.
+kotlin-interpolation 13-15 error: Kotlin fills in $n here, so the browser never gets the signal. Write decrement("n") instead of the string.
   fix "Use decrement(\"n\")" 12-18 "decrement(\"n\")"
     edit 0-0 "import no.sobernetics.streamlord.html.decrement\n\n"
   fix "Make it a $$ literal, where $n is a signal" 12-18 "$$\"$n--\""
-  fix "Escape as ${'$'}n" 13-14 "${'$'}"
-  fix "Escape as \\$n" 13-13 "\\"
+  fix "Escape as \\$n" 13-14 "\\$"
 == fixes.json: an interpolated toggle
-kotlin-interpolation 13-18 error: Kotlin interpolates $open here; the browser will never see a signal. Write signal("open"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}open.
+kotlin-interpolation 13-18 error: Kotlin fills in $open here, so the browser never gets the signal. Write toggle("open") instead of the string.
   fix "Use toggle(\"open\")" 12-28 "toggle(\"open\")"
     edit 0-0 "import no.sobernetics.streamlord.html.toggle\n\n"
   fix "Make it a $$ literal, where $open is a signal" 12-28 "$$\"$open = !$$open\""
-  fix "Escape as ${'$'}open" 13-14 "${'$'}"
-  fix "Escape as \\$open" 13-13 "\\"
-kotlin-interpolation 22-27 error: Kotlin interpolates $open here; the browser will never see a signal. Write signal("open"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}open.
+  fix "Escape as \\$open" 13-14 "\\$"
+kotlin-interpolation 22-27 error: Kotlin fills in $open here, so the browser never gets the signal. Write toggle("open") instead of the string.
   fix "Use toggle(\"open\")" 12-28 "toggle(\"open\")"
     edit 0-0 "import no.sobernetics.streamlord.html.toggle\n\n"
   fix "Make it a $$ literal, where $open is a signal" 12-28 "$$\"$$open = !$open\""
-  fix "Escape as ${'$'}open" 22-23 "${'$'}"
-  fix "Escape as \\$open" 22-22 "\\"
+  fix "Escape as \\$open" 22-23 "\\$"
 == fixes.json: two interpolated signals
-kotlin-interpolation 13-15 error: Kotlin interpolates $a here; the browser will never see a signal. Write signal("a"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}a.
+kotlin-interpolation 13-15 error: Kotlin fills in $a here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$a.
   fix "Make it a $$ literal, where $a is a signal" 12-21 "$$\"$a + $$b\""
-  fix "Escape as ${'$'}a" 13-14 "${'$'}"
-  fix "Escape as \\$a" 13-13 "\\"
-kotlin-interpolation 18-20 error: Kotlin interpolates $b here; the browser will never see a signal. Write signal("b"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}b.
+  fix "Escape as \\$a" 13-14 "\\$"
+kotlin-interpolation 18-20 error: Kotlin fills in $b here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$b.
   fix "Make it a $$ literal, where $b is a signal" 12-21 "$$\"$$a + $b\""
-  fix "Escape as ${'$'}b" 18-19 "${'$'}"
-  fix "Escape as \\$b" 18-18 "\\"
+  fix "Escape as \\$b" 18-19 "\\$"
 == fixes.json: an interpolated signal in a raw string
-kotlin-interpolation 12-18 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 12-18 error: Kotlin fills in $count here, so the browser never gets the signal. Write signal("count") instead of the string.
   fix "Use signal(\"count\")" 9-21 "signal(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.signal\n\n"
   fix "Make it a $$ literal, where $count is a signal" 9-21 "$$\"\"\"$count\"\"\""
@@ -13757,12 +13695,11 @@ signal-kebab 42-50 warning: Datastar reads $count-1 as one signal named count-1,
 unknown-action 13-18 warning: Unknown action @Post. Did you mean @post?
   fix "Change to @post" 13-18 "@post"
 == fixes.json: a Datastar expression linked to its entry in the editor messages
-kotlin-interpolation 20-26 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 20-26 error: Kotlin fills in $count here, so the browser never gets the signal. Write signal("count") instead of the string.
   fix "Use signal(\"count\")" 19-27 "signal(\"count\")"
     edit 0-0 "import no.sobernetics.streamlord.html.signal\n\n"
   fix "Make it a $$ literal, where $count is a signal" 19-27 "$$\"$count\""
-  fix "Escape as ${'$'}count" 20-21 "${'$'}"
-  fix "Escape as \\$count" 20-20 "\\"
+  fix "Escape as \\$count" 20-21 "\\$"
 == completions.json: the types of @intl as its first argument, quoted
 completions, alone
   "'datetime'" value 0..0
@@ -15305,12 +15242,11 @@ expression-syntax 142-143 error: Datastar expression: Unexpected end of input
 == real/drawn/kotlin/expression-syntax-3.kt
 expression-syntax 36-37 error: Datastar expression: Unexpected end of input
 == real/drawn/kotlin/kotlin-interpolation-1.kt
-kotlin-interpolation 60-66 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 60-66 error: Kotlin fills in $count here, so the browser never gets the signal. Write signal("count") instead of the string.
   fix "Use signal(\"count\")" 59-67 "signal(\"count\")"
     edit 42-42 "\nimport no.sobernetics.streamlord.html.signal"
   fix "Make it a $$ literal, where $count is a signal" 59-67 "$$\"$count\""
-  fix "Escape as ${'$'}count" 60-61 "${'$'}"
-  fix "Escape as \\$count" 60-60 "\\"
+  fix "Escape as \\$count" 60-61 "\\$"
 == real/drawn/kotlin/kotlin-interpolation-2.kt
 == real/drawn/kotlin/kotlin-interpolation-3.kt
 == real/drawn/kotlin/missing-nonce-1.kt
@@ -15592,20 +15528,17 @@ computed-value 744-747 warning: Without a key, data-computed takes an object of 
 computed-value 793-794 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 expression-syntax 860-861 error: Datastar expression: Unexpected end of input
 == real/kotlin/ViewMistakes.kt
-kotlin-interpolation 163-169 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+kotlin-interpolation 163-169 error: Kotlin fills in $count here, so the browser never gets the signal. Write signal("count") instead of the string.
   fix "Use signal(\"count\")" 162-170 "signal(\"count\")"
   fix "Make it a $$ literal, where $count is a signal" 162-170 "$$\"$count\""
-  fix "Escape as ${'$'}count" 163-164 "${'$'}"
-  fix "Escape as \\$count" 163-163 "\\"
-kotlin-interpolation 193-199 error: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}count.
+  fix "Escape as \\$count" 163-164 "\\$"
+kotlin-interpolation 193-199 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 192-202 "increment(\"count\")"
   fix "Make it a $$ literal, where $count is a signal" 192-202 "$$\"$count++\""
-  fix "Escape as ${'$'}count" 193-194 "${'$'}"
-  fix "Escape as \\$count" 193-193 "\\"
-kotlin-interpolation 222-227 error: Kotlin interpolates $name here; the browser will never see a signal. Write signal("name"), make the literal $$"..." (Kotlin 2.2+), or escape as ${'$'}name.
+  fix "Escape as \\$count" 193-194 "\\$"
+kotlin-interpolation 222-227 error: Kotlin fills in $name here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$name.
   fix "Make it a $$ literal, where $name is a signal" 221-239 "$$\"$name.length > 0\""
-  fix "Escape as ${'$'}name" 222-223 "${'$'}"
-  fix "Escape as \\$name" 222-222 "\\"
+  fix "Escape as \\$name" 222-223 "\\$"
 unknown-action 262-266 warning: Unknown action @GET. Did you mean @get?
   fix "Change to @get" 262-266 "@get"
 action-space 296-301 error: Datastar reads an action only as @get( with nothing before the parenthesis. With a space the @ reaches the browser, which cannot parse it.

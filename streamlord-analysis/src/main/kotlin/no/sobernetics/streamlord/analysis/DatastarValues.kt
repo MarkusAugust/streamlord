@@ -94,9 +94,9 @@ internal fun Analyzer.traps(
     val content by lazy(LazyThreadSafetyMode.NONE) { src.substring(s.contentStart, s.contentEnd) }
     // Enough dollars that no run already in the text opens a template: one more than the longest run.
     val dollars by lazy(LazyThreadSafetyMode.NONE) { maxOf(2, (DOLLAR_RUNS.findAll(content).maxOfOrNull { it.value.length } ?: 0) + 1) }
-    // The literal as the author meant it, with every template read as a signal.
+    // The literal as the author meant it, with every template read as a signal: the call that says it, and its fix.
     val helpers by lazy(LazyThreadSafetyMode.NONE) {
-        val found = ArrayList<Fix>()
+        val found = ArrayList<Pair<String, Fix>>()
         if (whole && !BRACED_TEMPLATE.containsMatchIn(content)) {
             // A helper is not a string: it replaces the literal together with the trim call after it.
             val end = s.end + (trimAfter(src, s)?.text?.length ?: 0)
@@ -105,27 +105,31 @@ internal fun Analyzer.traps(
                 // The whole content: `$` alone would also match before a final line break.
                 val m = re.matchEntire(content) ?: continue
                 val call = "$helper(\"${m.groupValues[1]}\")"
-                found.add(0, Fix("Use $call", s.start, end, call, importEdits(src, HTML_PACKAGE, helper)))
+                found.add(0, call to Fix("Use $call", s.start, end, call, importEdits(src, HTML_PACKAGE, helper)))
             }
         }
         found
     }
-    // Where the DSL may be missing, signal(...) is advised only where it can be called.
-    val advisesSignal = available == null || "signal" in available
     return trap@{ ip ->
         // In a multi-dollar literal a single $ is text, so there is no trap: every template there is deliberate.
         if (ip.kind != InterpolationKind.SIMPLE || ip.dollars > 1) return@trap null
-        val fixes = ArrayList<Fix>(helpers)
+        val fixes = helpers.mapTo(ArrayList()) { it.second }
         if (whole) fixes += multiDollarFix(s, src, ip, dollars)
-        fixes += Fix("Escape as \${'$'}${ip.text}", ip.start, ip.start + 1, "\${'$'}")
-        if (!s.rawAt(ip)) fixes += Fix("Escape as \\$${ip.text}", ip.start, ip.start, "\\")
+        // A backslash escapes nothing in a raw string.
+        val dollar = if (s.rawAt(ip)) "\${'$'}" else "\\$"
+        val escaped = dollar + ip.text
+        fixes += Fix("Escape as $escaped", ip.start, ip.start + 1, dollar)
+        // The message advises what the first fix writes, so the two never disagree.
+        val advice =
+            when {
+                helpers.isNotEmpty() -> "Write ${helpers.first().first} instead of the string."
+                whole -> "Make the string a ${"$".repeat(dollars)}\"...\" literal (Kotlin 2.2+), or escape the dollar as $escaped."
+                else -> "Escape the dollar as $escaped."
+            }
         Issue(
             start = ip.start,
             end = ip.end,
-            message =
-                "Kotlin interpolates \$${ip.text} here; the browser will never see a signal. " +
-                    (if (advisesSignal) "Write signal(\"${ip.text}\"), make" else "Make") +
-                    " the literal \$\$\"...\" (Kotlin 2.2+), or escape as \${'$'}${ip.text}.",
+            message = "Kotlin fills in \$${ip.text} here, so the browser never gets the signal. $advice",
             severity = Severity.ERROR,
             code = IssueCode.KOTLIN_INTERPOLATION,
             fixes = fixes,

@@ -28,8 +28,9 @@ Severity: Error. Also in an attribute or a DSL call that takes a signal's name, 
 or `dataBind("$query")`, where the name is written without the dollar.
 
 Quick fix: write the helper that says it, `signal("count")`, or `increment("count")` for
-`$count++`; make the literal `$$"..."`; or escape the dollar. Where a name is taken, write it without
-the dollar.
+`$count++`. The message names the one that fits. Where none does, as for `$count + 1`, make the
+literal `$$"..."` or escape the dollar: `\$count`, or `${'$'}count` in a raw string. Where a name is
+taken, write it without the dollar.
 
 ```kotlin sample=none
 // wrong

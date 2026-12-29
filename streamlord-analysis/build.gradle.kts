@@ -168,6 +168,8 @@ tasks.withType<Test>().configureEach {
     inputs.dir(root.dir("conformance/dsl")).withPropertyName("dslFixtures").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(root.dir("conformance/dom")).withPropertyName("domFixtures").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.file(root.file("docs/src/content/docs/messages.md")).withPropertyName("messagesPage")
+    inputs.file(root.file("docs/src/pages/index.astro")).withPropertyName("frontPage")
+    inputs.file(root.file("docs/src/samples/front-page.md")).withPropertyName("frontPageSamples")
     // `-PrecordVerdicts=true` has VerdictDigestTest write test/fixtures/verdicts.txt anew instead of comparing with it.
     providers.gradleProperty("recordVerdicts").orNull?.let { systemProperty("streamlord.record", it) }
     // The growth tests double their input on a quick machine, to files of millions of characters, whose lexing takes some
