@@ -50,7 +50,7 @@ printed, each finding on its line and the build's failure, and goes on from ther
 
 ```text
 1 finding
-src/main/kotlin/Page.kt:8:27: error: Kotlin interpolates $count here; the browser will never see a signal. ... [kotlin-interpolation]
+src/main/kotlin/Page.kt:8:27: error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string. ... [kotlin-interpolation]
 
 FAILURE: Build failed with an exception.
 ...
@@ -75,10 +75,9 @@ findings:
 ```text
 src/main/kotlin/Page.kt:7:27: fixed: Remove the space [action-space]
 1 finding
-src/main/kotlin/Page.kt:8:27: error: Kotlin interpolates $count here; the browser will never see a signal. ... [kotlin-interpolation]
+src/main/kotlin/Page.kt:8:27: error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string. ... [kotlin-interpolation]
   fix, yours to choose: Use increment("count")
   fix, yours to choose: Make it a $$ literal, where $count is a signal
-  fix, yours to choose: Escape as ${'$'}count
   fix, yours to choose: Escape as \$count
 ```
 

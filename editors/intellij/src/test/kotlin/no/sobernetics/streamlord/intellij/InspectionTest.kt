@@ -166,7 +166,7 @@ class InspectionTest : StreamlordTestCase() {
             }
             """.trimIndent(),
         )
-        val trapped = myFixture.doHighlighting().filter { it.description?.contains("Kotlin interpolates") == true }.map { it.text }
+        val trapped = myFixture.doHighlighting().filter { it.inspectionToolId == "KotlinInterpolationInspection" }.map { it.text }
         assertEquals(listOf("\$LIMIT", "\$DIGITS", "\$PLAIN", "\$count", "\$open"), trapped)
     }
 
