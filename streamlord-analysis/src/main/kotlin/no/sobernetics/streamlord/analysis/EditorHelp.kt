@@ -915,6 +915,7 @@ private class Asked(
         // Kotlin's own dollar, `${'$'}count`, is the `$` the client reads: the word is read from the name after it.
         val dollar = if (kotlin) wordAt(KOTLIN_DOLLAR_SIGNAL) else null
         val range = dollar ?: wordAt(CLIENT_SIGNAL) ?: wordAt(JS_NAME) ?: return null
+        if (dollar == null && kotlin && inKotlinTemplate(range.first)) return null
         val word = if (dollar != null) "$" + text.substring(range.first + KOTLIN_DOLLAR.length, range.last + 1) else text.substring(range)
         val read = if (dollar != null) expression(range.first + KOTLIN_DOLLAR.length)?.before?.dropLast(1) ?: return null else e.before
         val inBefore = if (dollar != null) read.length else e.before.length - (offset - range.first)
@@ -960,6 +961,16 @@ private class Asked(
             } ?: return null
         return Hover(range, "**$word**\n\n$doc")
     }
+
+    /** Whether what stands at [at] is Kotlin's, `$count` or `${count}` in a Kotlin string: Datastar never reads the name. */
+    private fun inKotlinTemplate(at: Int): Boolean =
+        analyzer
+            .lex(text)
+            .stringAt(at + 1)
+            ?.interpolations
+            .orEmpty()
+            // A string in the code, `${setExpr("a", "\$b")}`, may be an expression of its own.
+            .any { at >= it.start && at < it.end && '"' !in it.text }
 
     private fun inAttributesKey(): Boolean =
         analyzer.attributesIndexes(text, prefix).any {

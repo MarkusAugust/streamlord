@@ -16245,6 +16245,18 @@ no hover
 no hover
 == hovers.json: a signal in a DSL string
 hover 57-63 aec8d760
+== hovers.json: a name Kotlin fills in is no signal
+no hover
+== hovers.json: a name in Kotlin's braces is none of the client's
+no hover
+== hovers.json: a name Kotlin fills in, beside a signal
+no hover
+== hovers.json: a signal beside a name Kotlin fills in
+hover 66-68 0c3b9a61
+== hovers.json: a signal in a string in Kotlin's braces
+hover 76-78 0c3b9a61
+== hovers.json: a signal in a literal of two dollars
+hover 58-60 0c3b9a61
 == hovers.json: a dollar the client reads no name after is no signal
 no hover
 == hovers.json: a modifier the reference does not list shows the attribute

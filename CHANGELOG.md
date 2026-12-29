@@ -28,6 +28,8 @@ All notable changes to Streamlord are recorded here. The format follows
 - A `val` that holds an expression is read as one: `val query = signal("query")` in `"$query !== ''"`
   was an error, and its quick fixes broke the page. So are loop variables and indexes beside a signal,
   `"\$slide === $index"`.
+- Hovering `$count` in a plain Kotlin string no longer says that Datastar reads it as the signal, right
+  below the error that says it does not.
 - A component that takes a signal's name, `fun FlowContent.toggle(name: String)` with
   `dataShow(signal(name))` in it, gives no warning: the DSL now refuses a name that could run as code.
 - `unsafe-interpolation` shows the whole string to write, `'Hello ' + ${js(name)}`, with a quick fix,
