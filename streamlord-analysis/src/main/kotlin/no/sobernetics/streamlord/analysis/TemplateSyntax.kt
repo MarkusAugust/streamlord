@@ -159,47 +159,60 @@ internal fun balanced(
 /** A Razor construct: an `@` that is not half of `@@`, before a name, a bracket or a comment's star. */
 private val RAZOR_CODE = regex("""(?<!@)@(?!@)(?=[\p{L}_({*])""")
 
-/** Razor's constructs in [value]: each `@` of [RAZOR_CODE] to the end of its name and what it calls, or its brackets. */
-internal fun razorConstructs(value: String): List<IntRange> =
-    RAZOR_CODE
-        .findAll(value)
-        .map { m ->
-            val s = m.range.first
-            val end =
-                when (value.getOrNull(s + 1)) {
-                    '(' -> {
-                        balanced(value, s + 1, '(', ')')
-                    }
-
-                    '{' -> {
-                        balanced(value, s + 1, '{', '}')
-                    }
-
-                    '*' -> {
-                        value.indexOf("*@", s + 2).let { if (it < 0) value.length else it + 2 }
-                    }
-
-                    else -> {
-                        var j = s + 1
-                        while (j < value.length &&
-                            (
-                                value[j].isLetterOrDigit() || value[j] == '_' ||
-                                    (value[j] == '.' && value.getOrNull(j + 1)?.isLetter() == true)
-                            )
-                        ) {
-                            j++
-                        }
-                        if (value.getOrNull(j) == '(') balanced(value, j, '(', ')') else j
-                    }
+/**
+ * Razor's constructs in [value]: each `@` of [RAZOR_CODE] to the end of its name and what it calls, or its brackets, and
+ * the next one after it: the `@` that ends a comment, `@* note *@true`, opens none.
+ */
+internal fun razorConstructs(value: String): List<IntRange> {
+    val out = ArrayList<IntRange>()
+    var m = RAZOR_CODE.find(value)
+    while (m != null) {
+        val s = m.range.first
+        val end =
+            when (value.getOrNull(s + 1)) {
+                '(' -> {
+                    balanced(value, s + 1, '(', ')')
                 }
-            s until end
-        }.toList()
+
+                '{' -> {
+                    balanced(value, s + 1, '{', '}')
+                }
+
+                '*' -> {
+                    value.indexOf("*@", s + 2).let { if (it < 0) value.length else it + 2 }
+                }
+
+                else -> {
+                    var j = s + 1
+                    while (j < value.length &&
+                        (
+                            value[j].isLetterOrDigit() || value[j] == '_' ||
+                                (value[j] == '.' && value.getOrNull(j + 1)?.isLetter() == true)
+                        )
+                    ) {
+                        j++
+                    }
+                    if (value.getOrNull(j) == '(') balanced(value, j, '(', ')') else j
+                }
+            }
+        out += s until end
+        m = RAZOR_CODE.find(value, maxOf(end, s + 1))
+    }
+    return out
+}
+
+/** The comment of Twig, Jinja, Pebble and Nunjucks, `{# #}`, which the walk passes over in every file's text too. */
+private val BRACE_HASH_COMMENT = regex("""(?s)\{#.*?#}""")
+
+/** Velocity's block comment, `#* *#`. */
+private val VELOCITY_COMMENT = regex("""(?s)#\*.*?\*#""")
 
 /**
  * The value as the checks judge it in a file of [engine], or null where an engine's syntax leaves it
  * to be judged after rendering. The engine's own constructs that stand where JavaScript allows
  * any text are masked, keeping every offset: Razor's `@@` is the `@` the browser reads, and a
  * `${...}` inside a JavaScript template in jte, FreeMarker or Velocity is text of the template.
+ * A comment the engine removes, `{# #}` and Velocity's `#* *#`, is white space.
  * With [aroundPlaceholders], an expression is judged around the [PLACEHOLDER] of a Kotlin template.
  */
 internal fun judgedValue(
@@ -207,7 +220,8 @@ internal fun judgedValue(
     engine: TemplateEngine?,
     aroundPlaceholders: Boolean = false,
 ): String? {
-    var text = value
+    var text = value.replace(BRACE_HASH_COMMENT) { " ".repeat(it.value.length) }
+    if (engine == TemplateEngine.VELOCITY) text = text.replace(VELOCITY_COMMENT) { " ".repeat(it.value.length) }
     if (engine == TemplateEngine.RAZOR) {
         if (razorConstructs(value).isNotEmpty()) return null
         text = text.replace("@@", " @")

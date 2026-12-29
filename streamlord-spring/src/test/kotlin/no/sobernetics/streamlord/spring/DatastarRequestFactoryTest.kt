@@ -406,7 +406,7 @@ class DatastarRequestFactoryTest {
 
     @Test
     fun `a stream that does not end fails the test instead of hanging`() {
-        val quick = RestTestClient.bindToServer(mvc.datastarRequestFactory(asyncTimeout = 200.milliseconds)).build()
+        val quick = RestTestClient.bindToServer(mvc.datastarRequestFactory(timeout = 200.milliseconds)).build()
 
         val failure =
             try {

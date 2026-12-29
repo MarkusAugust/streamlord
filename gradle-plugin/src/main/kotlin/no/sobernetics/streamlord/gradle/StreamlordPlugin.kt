@@ -93,8 +93,19 @@ public class StreamlordPlugin : Plugin<Project> {
                 )
                 task.workingDirectory.set(rootDir)
                 task.report.convention(layout.buildDirectory.file("reports/streamlord/main.txt"))
+                task.jsonReport.convention(layout.buildDirectory.file("reports/streamlord/main.jsonl"))
+                task.fix.convention(false)
+                // A run that fixes changes the sources it read, so what it left is never the answer to the same inputs again.
+                val fixes = task.fix
+                task.outputs.upToDateWhen { !fixes.get() }
+                task.outputs.cacheIf { !fixes.get() }
             }
         tasks.named("check") { it.dependsOn(check) }
+        tasks.register("streamlordExplain", StreamlordExplain::class.java) { task ->
+            task.group = "help"
+            task.description = "Prints what a code of the Streamlord check means, with a wrong and a right form: --code <code>."
+            task.program.from(extension.program)
+        }
     }
 
     private companion object {

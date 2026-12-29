@@ -100,6 +100,7 @@ kotlin {
                 "**/core/SseEncoderTest.kt",
                 "**/core/StreamAuthorizationTest.kt",
                 "**/core/ToJsonValueTest.kt",
+                "**/core/TrailingCommentTest.kt",
                 "**/core/UrlHelpersTest.kt",
                 "**/core/WireLimitsTest.kt",
             )

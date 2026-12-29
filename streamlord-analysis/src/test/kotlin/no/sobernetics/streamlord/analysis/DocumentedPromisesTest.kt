@@ -22,20 +22,18 @@ class DocumentedPromisesTest {
 
     // messages.md, kotlin-interpolation: "Also in an attribute that takes a signal's name, such as data-bind".
     @Test
-    fun `the dollar trap in a helper that takes a signal's name has the name as its fix, and is an error where Kotlin has no such value`() {
-        for ((params, severity) in listOf("" to Severity.ERROR, "name: String" to Severity.HINT)) {
-            for (call in listOf(
-                "input { dataBind(\"\$name\") }",
-                "button { dataIndicator(\"\$name\") }",
-                "div { dataRef(\"\$name\") }",
-                "div { dataSignals(\"\$name\", \"0\") }",
-            )) {
-                val src = "${dsl}fun FlowContent.f($params) { $call }\n"
-                val issues = kotlin(src).filter { it.code == IssueCode.KOTLIN_INTERPOLATION }
-                assertEquals(listOf(Triple(IssueCode.KOTLIN_INTERPOLATION, severity, "\$name")), marked(src, issues), call)
-                val fixed = issues.single().fixes.map { it.apply(src) }
-                assertTrue(fixed.any { "(\"name\"" in it }, "$call: $fixed")
-            }
+    fun `the dollar trap in a helper that takes a signal's name is an error, with the name as its fix`() {
+        for (call in listOf(
+            "input { dataBind(\"\$name\") }",
+            "button { dataIndicator(\"\$name\") }",
+            "div { dataRef(\"\$name\") }",
+            "div { dataSignals(\"\$name\", \"0\") }",
+        )) {
+            val src = "${dsl}fun FlowContent.f(name: String) { $call }\n"
+            val issues = kotlin(src).filter { it.code == IssueCode.KOTLIN_INTERPOLATION }
+            assertEquals(listOf(Triple(IssueCode.KOTLIN_INTERPOLATION, Severity.ERROR, "\$name")), marked(src, issues), call)
+            val fixed = issues.single().fixes.map { it.apply(src) }
+            assertTrue(fixed.any { "(\"name\"" in it }, "$call: $fixed")
         }
         // A number the author wrote is part of the name, as in markup.
         val numbered = "${dsl}fun FlowContent.f(id: Int) { input { dataBind(\"row\${id}\") } }\n"
@@ -46,6 +44,57 @@ class DocumentedPromisesTest {
                     it.code == IssueCode.UNSAFE_INTERPOLATION
             },
         )
+    }
+
+    // messages.md, kotlin-interpolation: "a value that is only part of the name, dataBind("row$i")" stays silent. A blind
+    // test wrote it in a loop, where the text gives `i` no type.
+    @Test
+    fun `a loop's value that is part of a signal's name is silent by the text alone`() {
+        for (loop in listOf("for (i in 0..2)", "for (i in 0 until n)", "for (i in rows.indices)", "for (i in rows)")) {
+            val src =
+                dsl +
+                    """
+                    fun FlowContent.f(n: Int, rows: List<String>) {
+                        $loop {
+                            input { dataBind("row${'$'}i") }
+                        }
+                    }
+                    """.trimIndent()
+            val marks = kotlin(src).filter { it.code == IssueCode.KOTLIN_INTERPOLATION }
+            assertEquals(emptyList(), marks.map { src.substring(it.start, it.end) }, loop)
+        }
+    }
+
+    // values.md: "With braces, "${count}" is plainly Kotlin's and no signal, so it is judged as any value Kotlin writes in".
+    @Test
+    fun `a value in braces is judged as a value, not as the dollar trap`() {
+        fun codes(declared: String) =
+            kotlin(dsl + "fun FlowContent.f($declared) {\n    span { dataText(\"${'$'}{count}\") }\n}\n").map { it.code to it.severity }
+        assertEquals(emptyList(), codes("count: Int"))
+        assertEquals(listOf(IssueCode.UNSAFE_INTERPOLATION to Severity.WARNING), codes("count: String"))
+    }
+
+    // markup.md: "A long expression can be split over several lines with `+`, in a helper ... a mistake in any line is
+    // marked where it stands". A blind test ended the helper's argument with a comment, its marker, which hid the chain.
+    @Test
+    fun `a joined expression with a comment after it is read`() {
+        fun joined(last: String) =
+            dsl +
+                """
+                fun FlowContent.f(userName: String) {
+                    button {
+                        dataOnClick(
+                            "evt.target.closest('form').reportValidity() && " +
+                                $last // a comment
+                        )
+                    }
+                }
+                """.trimIndent()
+        val broken = joined("\"@post('/order'\"")
+        assertEquals(listOf(IssueCode.EXPRESSION_SYNTAX), kotlin(broken).map { it.code }, broken)
+        val outside = joined("\"@get('/who/\" + userName + \"')\"")
+        val warned = kotlin(outside).filter { it.code == IssueCode.UNSAFE_INTERPOLATION }
+        assertEquals(listOf(Triple(IssueCode.UNSAFE_INTERPOLATION, Severity.WARNING, "userName")), marked(outside, warned))
     }
 
     // messages.md, unexpected-value: "The attribute takes no value." The attribute that ignores an element is its own.
@@ -171,5 +220,119 @@ class DocumentedPromisesTest {
                     src.substring(it.start, it.end)
             },
         )
+    }
+
+    // messages.md, signal-never-declared: "No page declares a signal the server reads through a class
+    // (`call.readSignals<Ride>()`)". A blind test looked for it on the read and found nothing there.
+    @Test
+    fun `a class read no page declares is warned of on the property, in the file that declares the class`() {
+        val signals =
+            "package app\nimport kotlinx.serialization.Serializable\n\n@Serializable\ndata class Ride(val seats: Int = 0)\n\n" +
+                "@Serializable\ndata class Ride2(val wheels: Int = 0)\n"
+        val routes =
+            "package app\nimport io.ktor.server.routing.post\nimport io.ktor.server.routing.routing\n" +
+                "import no.sobernetics.streamlord.ktor.readSignals\nimport no.sobernetics.streamlord.ktor.readSignalsOr\n" +
+                "import no.sobernetics.streamlord.ktor.respondDatastar\n\n" +
+                "fun Application.routes() {\n    routing {\n" +
+                "        post(\"/ride\") {\n            val ride = call.readSignals<Ride>()!!\n" +
+                "            call.respondDatastar { patchSignals(\"seatsLeft\" to ride.seats) }\n        }\n" +
+                "        post(\"/ride2\") {\n            val wheels = call.readSignalsOr(Ride2())\n" +
+                "            call.respondDatastar { patchSignals(\"wheelsLeft\" to wheels.wheels) }\n        }\n" +
+                "        post(\"/ride3\") {\n            val r3 = call.readSignals<Ride3>()!!\n" +
+                "            call.respondDatastar { patchSignals(\"pedalsLeft\" to r3.pedals) }\n        }\n" +
+                "    }\n}\n\nclass Ride3(val pedals: Int = 0)\n"
+        val files = mapOf("kotlin/app/Signals.kt" to signals, "kotlin/app/Routes.kt" to routes)
+        val found =
+            analyzer
+                .analyzeProject(MemoryTree(files))
+                .filter { it.issue.code == IssueCode.SIGNAL_NEVER_DECLARED }
+                .map { Triple(it.path, it.issue.severity, files.getValue(it.path).substring(it.issue.start, it.issue.end)) }
+        assertEquals(
+            listOf(
+                Triple("kotlin/app/Routes.kt", Severity.WARNING, "pedals"),
+                Triple("kotlin/app/Signals.kt", Severity.WARNING, "seats"),
+                Triple("kotlin/app/Signals.kt", Severity.WARNING, "wheels"),
+            ),
+            found,
+        )
+    }
+
+    // messages.md, unsafe-interpolation: the warning covers "a script you send with `executeScript`". A blind
+    // test sent a signal's text in one inside `call.respondDatastar { }` and was told nothing, in either editor.
+    private val route =
+        "import io.ktor.server.routing.post\nimport io.ktor.server.routing.routing\n" +
+            "import no.sobernetics.streamlord.ktor.readSignals\nimport no.sobernetics.streamlord.ktor.respondDatastar\n" +
+            "import no.sobernetics.streamlord.core.json.JsonWriter\n\n"
+
+    private fun inRoute(
+        read: String,
+        script: String,
+    ) = "${route}fun Application.routes() {\n    routing {\n        post(\"/quests\") {\n" +
+        "            val title = $read\n            call.respondDatastar {\n                executeScript($script)\n" +
+        "            }\n        }\n    }\n}\n"
+
+    /** The file as a host with types has it: every value asked of a String, declared where the text has it. */
+    private fun typed(src: String): List<Issue> {
+        val answer = { start: Int, end: Int ->
+            val value = src.substring(start, end).trim('$', '{', '}')
+            ValueAnswer("kotlin.String", declaredAt = src.indexOf("val $value =").takeIf { it >= 0 }?.let { it + 4 })
+        }
+        return analyzer.analyzeKotlin(Source(src, SourceLanguage.KOTLIN, modules = Modules.known(true, true), valueAnswer = answer))
+    }
+
+    private fun scriptValues(
+        src: String,
+        read: (String) -> List<Issue>,
+    ) = marked(src, read(src).filter { it.code == IssueCode.UNSAFE_INTERPOLATION })
+
+    @Test
+    fun `a signal's text in a script sent inside respondDatastar is told of, read by its text and with types`() {
+        val reads =
+            listOf(
+                "call.readSignals().string(\"title\").orEmpty().trim()",
+                "call.readSignals().string(\"title\")",
+                "call.readSignals().string(\"title\")!!",
+                "call.readSignals()?.string(\"title\") ?: \"\"",
+            )
+        for (read in listOf(::kotlin, ::typed)) {
+            for (r in reads) {
+                val src = inRoute(r, "\"say('Hi \$title')\"")
+                assertEquals(listOf(Triple(IssueCode.UNSAFE_INTERPOLATION, Severity.WARNING, "\$title")), scriptValues(src, read), r)
+            }
+            // Looked up in the script itself, and on a name that holds the signals.
+            val direct = inRoute("call.readSignals()", "\"say('Hi \${title.string(\"title\")}')\"")
+            assertEquals(1, scriptValues(direct, read).size, direct)
+            val signals =
+                "${route}suspend fun DatastarStream.greet(signals: Signals) {\n" +
+                    "    executeScript(\"say('Hi \${signals.string(\"title\")}')\")\n}\n"
+            assertEquals(listOf("\${signals.string(\"title\")}"), scriptValues(signals, read).map { it.third }, signals)
+        }
+    }
+
+    @Test
+    fun `a signal's text written safely in a script, or a signal that is no text, is let be`() {
+        val quiet =
+            listOf(
+                "call.readSignals().string(\"title\").orEmpty()" to "\"say(\${JsonWriter.writeString(title)})\"",
+                "call.readSignals().string(\"title\").orEmpty()" to "\"say('Hi ' + \" + JsonWriter.writeString(title) + \")\"",
+                "call.readSignals().int(\"title\") ?: 0" to "\"say(\$title)\"",
+                "call.readSignals().has(\"title\")" to "\"say(\$title)\"",
+            )
+        for ((r, script) in quiet) {
+            assertEquals(emptyList(), scriptValues(inRoute(r, script), ::kotlin), "$r $script")
+        }
+    }
+
+    @Test
+    fun `a signal's text in a script Spring's or Ktor's answer sends is told of`() {
+        val spring =
+            "import no.sobernetics.streamlord.spring.datastarScript\nimport no.sobernetics.streamlord.spring.readSignals\n" +
+                "import jakarta.servlet.http.HttpServletRequest\n\n" +
+                "fun hi(request: HttpServletRequest) = datastarScript(\"say('\${request.readSignals().string(\"name\")}')\")\n"
+        assertEquals(listOf("\${request.readSignals().string(\"name\")}"), scriptValues(spring, ::kotlin).map { it.third })
+        val ktor =
+            "${route}fun Route.hi() = post(\"/hi\") {\n    val name = call.readSignals().string(\"name\").orEmpty()\n" +
+                "    call.respondScript(\"say('\$name')\")\n}\n"
+        assertEquals(listOf("\$name"), scriptValues(ktor, ::kotlin).map { it.third })
     }
 }

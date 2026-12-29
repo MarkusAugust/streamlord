@@ -2,6 +2,104 @@
 
 All notable changes to the Streamlord extension are recorded here.
 
+## 0.22.0
+
+**For Streamlord 1.0.0-rc1, under its new packages**
+
+The extension knows Streamlord by `no.sobernetics.streamlord.*` alone, the packages of 1.0.0-rc1.
+A project still on `io.github.markusaugust.streamlord` 0.26.0 or older gets no Streamlord help in
+its Kotlin files from this release, for the SDK's calls and the DSL alike; its templates and HTML
+files are read as before. The extension's own id stays, so it updates in place.
+
+**New messages**
+
+- `value-as-expression`: a value that is no literal handed to a DSL call that takes an expression,
+  `dataText(userName)`, and a template tag in an attribute Datastar runs,
+  `data-text="'{{ name }}'"`, in every engine Streamlord reads. A constant, a `val` of your own
+  words and Streamlord's helpers given your own names are silent. A fix moves the value into a
+  `data-*` attribute read with `el.dataset`; it is your choice, so it is never preferred.
+- `stray-template-end`: a `</template>` in a patch that ends no `<template>` the file opened, after
+  which Datastar patches in nothing. Silence it with `<!--suppress StreamlordMarkupInspection -->`
+  in a partial that ends a template another file opens.
+- `signal-property-renamed`: a property the DSL names, `dataBind(SearchSignals::query)`, whose
+  class renames it for the codec with `@SerialName` or `@JsonProperty`.
+- The element checks of markup reach the DSL: `indicator-without-action`, `indicator-shared`,
+  `indicator-invalid-form`, `show-with-hidden` and `wrong-element`, for the calls in one element's
+  block.
+- A signal's text sent in a script, `executeScript("say('Hi $title')")` with `title` read from
+  `readSignals()`, is the `unsafe-interpolation` warning. A value written as a plain name in a
+  script, whose type the text cannot tell, is a hint.
+- A `$name` in the `${ }` of a JavaScript template literal is the `kotlin-interpolation` error, and
+  so are `dataBind("$query")` whatever `query` holds, unless it is a `const val` of text, and a Kotlin
+  template in `dataIndicator`, `dataRef` and the key of `dataSignals`.
+- `attributes["data-ignore"] = "true"` is `unexpected-value`.
+
+**New**
+
+- Replay in the Stream Inspector: **Back** and **Forward** show the signal store as it was after
+  each event, **Live** the store now.
+- Completion of the project's signals in a helper that takes a signal's name, `signal("|")`,
+  `dataBind("|")`, `set("|", 1)` and the key of `dataSignals`; of ids and classes in a selector while
+  its literal is still being typed; and in an action's `selector` option in markup.
+- A signal named by a property, `dataBind(SearchSignals::query)` or
+  `signal(QuestSignals::address then Address::city)`, is read as one named by a string.
+- An expression joined from literals with `+` is read as the one string Kotlin makes of it, in
+  `attributes["data-..."]` and an action's options too: each literal is checked where it stands,
+  and gets completion, colours and go to definition. A literal on the line after the `+` is
+  coloured too.
+- A template is read by its file name whatever language another extension opens it in:
+  `card.html.erb`, which VS Code opens as `ruby`, `card.erb`, `.blade.php`, `.html.twig`, `.cshtml`
+  and every other name the check reads as a template. A template no extension gives a language,
+  such as `.peb`, `.jte` or `.twig`, opens as plain text and gets diagnostics, completion and hover
+  all the same. A plain `.rb` or `.php` file, and `card.js.erb`, are left to their language. Files
+  ending in `.ftlx` and `.vtl` are templates too.
+- `<!--suppress KotlinInterpolationInspection -->` in HTML and templates silences a finding, as in
+  IntelliJ: the names of the inspections, or `ALL`, for the tag right after it, or before the first
+  tag for the whole file.
+- `fetch-event-type` offers each type Datastar dispatches as a fix where none is near the one
+  written.
+
+**Fixes**
+
+- `dataBind("row$i")` in a loop is silent, as messages.md says: a loop through `0..2`, `0 until n`
+  or `rows.indices` gives its variable an Int. It was a `kotlin-interpolation` error.
+- A `+` chain handed to a helper with a comment after its last literal is checked; nothing in it
+  was.
+- The signals of a file no workspace folder holds are found wherever it lies, under a hidden or a
+  `build` folder too, such as a checkout in `~/.worktrees/`: go to definition, find references and
+  rename of them found nothing.
+- A template engine's comment opener that is something else to that engine, such as `"@*"` in
+  Razor's C# or `#*` in Velocity's `#[[ ]]#`, no longer hides the markup after it (#517). A comment
+  of Twig, Jinja, Pebble, Nunjucks or Velocity in an attribute Datastar runs is no
+  `expression-syntax` error, and a block of PHP that writes nothing is no `value-as-expression`.
+- `increment("count")` and `decrement("count")` declare `count`, so the quick fix that writes them no
+  longer leaves an `unknown-signal` behind.
+- Markup is read where the browser puts each element: a tag the browser drops declares no signal,
+  a tag cut off at the end of a patch, `<select>` as customizable select reads it, the copies a
+  `<selectedcontent>` holds (#563), and the corners a comparison with parse5 found (#549, #550, #554 to #560).
+  Closing a formatting element past thousands of others is no longer slow (#520).
+- A call of one of the DSL's short helpers that Kotlin surely resolves to the file's own function
+  of that name names no signal (#333); a member of an outer class is not in sight from a nested
+  class that is not `inner` (#394); and `executeScript` reads a literal trimmed before it is
+  formatted (#453).
+- A helper's call in a Datastar expression, `"${statements(a, b)}"`, is read the same over several
+  lines with a comma after its last argument, and where Ktor's routing `get` or `post` is imported.
+- A keyed DSL call's key is read as its key, `dataAttr("xlink:href", HREF)`, and the expression after
+  it is checked.
+- Completion after a dollar offers only names a dollar reaches.
+- A misspelt attribute with a key, `data-signal:count`, no longer hides `indicator-shared` on the
+  rest of the page.
+- No `signal-never-declared` for a signal that holds a nested one a page declares,
+  `data-bind="address.city"`.
+- The Stream Inspector says what happened when a request fails, in the same words as IntelliJ,
+  where it gave Node's error codes; a refused connection is named as the URL writes it,
+  `localhost:8080`. A quiet stream is no longer ended after five minutes: only the server or Stop
+  ends a request once it is connected. A header the HTTP client writes itself is refused with a
+  message, where some were dropped without a word, and a gzip, deflate or br body is decoded.
+  Redirects follow fetch's rules, https to http included, and a loop, a 21st redirect or a
+  Location that is no http or https URL fails with a message instead of showing the last 302. A
+  saved request is named `GET /orders/{{id}}` for a variable in the path.
+
 ## 0.21.0
 
 **HTML in Kotlin strings is no longer read**

@@ -128,7 +128,7 @@ class ElementsGuardTest {
             )
         }
         assertEquals("""<div data-ds-text=""></div>""", ElementsGuard.check("""<div data-ds-text=""></div>"""))
-        val aliased = listOf("data-ds-") + ElementsGuard.defaultPrefixes
+        val aliased = listOf("data-ds-") + ElementsGuard.DEFAULT_PREFIXES
         assertFailsWith<InterpolatedExpressionException> { ElementsGuard.check("""<div data-ds-text=""></div>""", aliased) }
         val guarded = Streamlord(guardElements = true, attributePrefixes = aliased)
         assertFailsWith<InterpolatedExpressionException> { guarded.guard(PatchElements("""<div id="a" data-ds-text=""></div>""")) }

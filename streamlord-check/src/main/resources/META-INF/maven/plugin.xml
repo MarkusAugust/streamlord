@@ -64,6 +64,13 @@
           <editable>true</editable>
           <description>Whether to leave the check out.</description>
         </parameter>
+        <parameter>
+          <name>fix</name>
+          <type>boolean</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Whether to make each fix that is the one right answer; the others are printed and never made.</description>
+        </parameter>
       </parameters>
       <configuration>
         <project implementation="org.apache.maven.project.MavenProject" default-value="${project}"/>
@@ -72,6 +79,30 @@
         <prefix implementation="java.lang.String" default-value="data-">${streamlord.prefix}</prefix>
         <maxHeapSize implementation="java.lang.String" default-value="512m">${streamlord.maxHeapSize}</maxHeapSize>
         <skip implementation="boolean" default-value="false">${streamlord.skip}</skip>
+        <fix implementation="boolean" default-value="false">${streamlord.fix}</fix>
+      </configuration>
+    </mojo>
+    <mojo>
+      <goal>explain</goal>
+      <description>Prints what a code of the check means, with a wrong and a right form.</description>
+      <requiresProject>false</requiresProject>
+      <implementation>no.sobernetics.streamlord.check.ExplainMojo</implementation>
+      <language>java</language>
+      <instantiationStrategy>per-lookup</instantiationStrategy>
+      <executionStrategy>once-per-session</executionStrategy>
+      <threadSafe>true</threadSafe>
+      <aggregator>true</aggregator>
+      <parameters>
+        <parameter>
+          <name>code</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>The code to explain, such as kotlin-interpolation.</description>
+        </parameter>
+      </parameters>
+      <configuration>
+        <code implementation="java.lang.String">${streamlord.code}</code>
       </configuration>
     </mojo>
   </mojos>

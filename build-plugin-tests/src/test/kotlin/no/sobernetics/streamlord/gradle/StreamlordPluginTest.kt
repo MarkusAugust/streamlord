@@ -87,6 +87,40 @@ class StreamlordPluginTest {
     }
 
     @Test
+    fun `every finding is in the JSON report, and --fix makes the one right fix and is never taken from the cache`() {
+        build()
+        val space = "fun kotlinx.html.HTMLTag.go() { attributes[\"data-on:click\"] = \"@get ('/rides')\" }\n"
+        write("src/main/kotlin/Page.kt", page + space)
+        val failed = runner("check").buildAndFail()
+        assertContains(failed.output, "[action-space]")
+        assertContains(failed.output, "as JSON in ")
+        val json = project.resolve("build/reports/streamlord/main.jsonl").readLines()
+        assertEquals(2, json.size, json.joinToString("\n"))
+        assertContains(json[0], "\"code\":\"signal-kebab\"")
+        assertContains(json[1], "\"code\":\"action-space\"")
+        assertContains(json[1], "\"certain\":true")
+
+        val fixed = runner("streamlordCheck", "--fix").build()
+        assertEquals(TaskOutcome.SUCCESS, fixed.outcome(), fixed.output)
+        assertContains(fixed.output, Regex("""(?m)^src/main/kotlin/Page\.kt:2:\d+: fixed: Remove the space \[action-space]$"""))
+        assertEquals(page + space.replace("@get (", "@get("), project.resolve("src/main/kotlin/Page.kt").readText())
+        // The same inputs with --fix again run, since a run that fixes is never the answer to them.
+        write("src/main/kotlin/Page.kt", page + space)
+        assertEquals(TaskOutcome.SUCCESS, runner("streamlordCheck", "--fix").build().outcome())
+        assertEquals(page + space.replace("@get (", "@get("), project.resolve("src/main/kotlin/Page.kt").readText())
+    }
+
+    @Test
+    fun `streamlordExplain prints a code's entry, and needs a code that is one`() {
+        build()
+        val ran = runner("-q", "streamlordExplain", "--code", "action-space").build()
+        assertContains(ran.output, "https://streamlord.sobernetics.no/messages/#action-space")
+        assertContains(ran.output, "<!-- wrong -->")
+        val none = runner("streamlordExplain", "--code", "no-such-code").buildAndFail()
+        assertContains(none.output, "no-such-code is no code of the check")
+    }
+
+    @Test
     fun `nothing of the plugin is on the project's class paths`() {
         val print =
             "val paths = mapOf(\"compile\" to configurations.compileClasspath, \"runtime\" to configurations.runtimeClasspath, " +

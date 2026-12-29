@@ -114,7 +114,9 @@ public class JsonParseException
  * answered no. It ends the response rather than letting the stream go quiet, so the client sees a
  * finished stream instead of an idle server.
  *
- * The adapters catch it where they opened the stream. You will only see it if you call
- * [no.sobernetics.streamlord.core.application.Streamlord.stream] yourself.
+ * It is thrown in your stream's block, from the write that met the refusal and from every write
+ * after it, so nothing more reaches the reader. The adapters catch it where they opened the stream:
+ * a block that catches exceptions of its own lets this one through, with
+ * `catch (e: StreamRefusedException) { throw e }` before a broader `catch`.
  */
 public class StreamRefusedException : StreamlordException("The stream was refused by its authorization check")

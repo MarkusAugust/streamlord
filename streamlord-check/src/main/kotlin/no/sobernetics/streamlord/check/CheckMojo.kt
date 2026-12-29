@@ -28,6 +28,9 @@ public class CheckMojo : AbstractMojo() {
     private lateinit var maxHeapSize: String
     private var skip = false
 
+    /** Whether to make the fixes that are the one right answer: `-Dstreamlord.fix`. */
+    private var fix = false
+
     override fun execute() {
         if (skip) return
         val code = (project.compileSourceRoots + kotlinFolders()).map { project.basedir.resolve(it).canonicalFile }
@@ -45,6 +48,7 @@ public class CheckMojo : AbstractMojo() {
         compiled(kotlin.any { file -> code.any(file::startsWith) || resources.none(file::startsWith) })
         val target = File(project.build.directory, "streamlord").apply { mkdirs() }
         val report = target.resolve("main.txt").apply { delete() }
+        val json = target.resolve("main.jsonl").apply { delete() }
         val arguments = target.resolve("arguments.txt")
         arguments.writeText(
             buildList {
@@ -53,13 +57,16 @@ public class CheckMojo : AbstractMojo() {
                 for (file in excluded) addAll(listOf("--exclude", file.path))
                 // The module's own classes are among them, so what the build generates is known, whatever made it.
                 for (entry in project.compileClasspathElements) addAll(listOf("--classpath", entry))
-                addAll(listOf("--prefix", prefix, "--report", report.path))
+                addAll(listOf("--prefix", prefix, "--report", report.path, "--json", json.path))
+                if (fix) add("--fix")
             }.joinToString("\n"),
         )
         val exit = run(arguments)
         // Java itself ends with 1 where it does not start, and then there is no report.
         if (exit == FOUND && report.isFile) {
-            throw MojoFailureException("Streamlord found mistakes in the markup. They are listed above, and all findings are in $report.")
+            throw MojoFailureException(
+                "Streamlord found mistakes in the markup. They are listed above, and all findings are in $report, and as JSON in $json.",
+            )
         }
         if (exit != 0) {
             throw MojoExecutionException(

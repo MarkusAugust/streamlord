@@ -5,13 +5,13 @@ import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
-import com.intellij.psi.PsiPlainText
 import com.intellij.psi.PsiReference
 import com.intellij.psi.search.LocalSearchScope
 import com.intellij.psi.search.SearchScope
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.parentsOfType
 import com.intellij.util.Processor
+import no.sobernetics.streamlord.intellij.analysis.StreamlordAnalysis
 import no.sobernetics.streamlord.intellij.index.SignalIndex
 import no.sobernetics.streamlord.analysis.SignalSite as AnalysedSite
 
@@ -73,8 +73,8 @@ internal fun signalReferenceAt(
     at: Int,
 ): SignalPsiReference? {
     val leaf = file.findElementAt(at) ?: return null
-    // Plain text holds no contributed references, so a template read as text gets them made from its sites.
-    if (leaf is PsiPlainText) return SignalSites.textReferenceAt(file, at, start = true)
+    // A template read as text holds no contributed references, plain text or a TextMate file, so it gets them made from its sites.
+    if (StreamlordAnalysis.isTemplateText(file)) return SignalSites.textReferenceAt(file, at, start = true)
     for (host in leaf.parentsOfType<PsiElement>(withSelf = true)) {
         val base = host.textRange.startOffset
         host.references

@@ -12071,7 +12071,9 @@ expression-syntax 49-54 error: An action is called with parentheses: @name(...).
 signal-name-expected 18-24 warning: data-bind takes a signal name, not an expression.
 signal-name-expected 44-51 warning: data-bind takes a signal name, not an expression.
 signal-name-expected 71-76 warning: data-bind takes a signal name, not an expression.
-== corpus/html.json: a template engine expression
+== corpus/html.json: a template engine expression is left to rendering, and the value it writes into one is value-as-expression
+value-as-expression 16-23 warning: Datastar runs data-text as code, and the template writes `${name}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+value-as-expression 38-45 warning: Datastar runs data-show as code, and the template writes `{{ x }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-x, and read it with el.dataset.x.
 == corpus/html.json: an erb block inside a tag
 unknown-attribute 30-40 warning: Unknown Datastar attribute data-onn. Did you mean data-on?
   fix "Change to data-on" 30-38 "data-on"
@@ -12279,6 +12281,7 @@ signal-kebab 110-114 warning: Datastar reads $a-b as one signal named a-b, and n
 signal-kebab 31-35 warning: Datastar reads $a-b as one signal named a-b, and nothing here declares it. A key a-b is the signal $aB: write $aB. To subtract, write $a - $b.
   fix "Change to $aB" 31-35 "$aB"
   fix "Write $a - $b" 31-35 "$a - $b"
+value-as-expression 79-83 warning: Datastar runs data-signals as code, and the template writes `${x}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-x, and read it with el.dataset.x.
 signal-kebab 96-100 warning: Datastar reads $c-d as one signal named c-d, and nothing here declares it. A key c-d is the signal $cD: write $cD. To subtract, write $c - $d.
   fix "Change to $cD" 96-100 "$cD"
   fix "Write $c - $d" 96-100 "$c - $d"
@@ -12658,7 +12661,8 @@ key-case 16-28 warning: The browser lowercases attribute names, so this reaches 
 == corpus/html.json: a tag the client reads by its number, alone
 modifier-args 22-33 warning: Datastar reads __debounce.5x as 5 ms. Write __debounce.5ms.
   fix "Change to __debounce.5ms" 30-33 ".5ms"
-== corpus/html.json: a template literal in an expression
+== corpus/html.json: a template literal in an expression is left to rendering, and the value it writes is value-as-expression
+value-as-expression 16-23 warning: Datastar runs data-text as code, and the template writes `${name}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
 == corpus/html.json: an empty modifier
 unknown-modifier 21-23 warning: Unknown modifier __ on data-on, which Datastar ignores, so it listens for the event click.
 == corpus/html.json: an object literal in data-signals
@@ -12692,6 +12696,7 @@ expression-syntax 41-42 error: Datastar expression: Unexpected end of input
 expression-syntax 62-63 error: Datastar expression: Unexpected end of input
 == corpus/html.json: template keywords at the start of a value and after whitespace
 == corpus/html.json: an indicator beside a template construct in a value
+value-as-expression 23-35 warning: Datastar runs data-on as code, and the template writes `{{ action }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-action, and read it with el.dataset.action.
 == corpus/html.json: capitals in a key of an aliased prefix
 key-case 23-29 warning: The browser lowercases attribute names, so this reaches Datastar as the signal $foobar, not fooBar. Write data-star-signals:foo-bar: keys are kebab-case, and Datastar reads a kebab-case signal key as camelCase.
   fix "Change to foo-bar" 23-29 "foo-bar"
@@ -12717,6 +12722,7 @@ invalid-nonce 18-21 warning: 'a.b' is not a valid CSP nonce; it must be a base64
 invalid-nonce 18-25 warning: 'a.b' is not a valid CSP nonce; it must be a base64 value, as CSP Level 3 section 2.3.1 defines one. A browser ignores such a nonce in the policy and blocks what it would allow.
 == corpus/html.json: a base64 nonce with its padding is fine
 == corpus/html.json: a templated nonce is judged once rendered
+value-as-expression 63-71 warning: Datastar runs data-signals as code, and the template writes `${nonce}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-nonce-value, and read it with el.dataset.nonceValue.
 == corpus/html.json: a templated nonce in Thymeleaf's own attribute is no data-nonce
 == corpus/html.json: a nonce a Velocity or Kotlin template fills in is judged once rendered
 wrong-element 32-42 warning: data-nonce only works on <html>.
@@ -13035,6 +13041,10 @@ unsafe-interpolation 89-122 warning: Put the value in an attribute of its own, s
 == corpus/kotlin-helper-values.json: js with a literal is the author's own
 == corpus/kotlin-helper-values.json: a spread argument is not the author's own
 unsafe-interpolation 97-115 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${statements(*xs)} could run: only a number or a boolean is safe there.
+== corpus/kotlin-keyed-calls.json: the key of a keyed call is its key, never its expression, where the expression is a value
+== corpus/kotlin-keyed-calls.json: the expression after a key is judged where a case or a key follows or comes before it, a + chain too
+unsafe-interpolation 131-133 warning: Write js(id), without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-class as code or as a signal's path, so text in the value `id` could run.
+unsafe-interpolation 182-184 warning: Write js(id), without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-attr as code or as a signal's path, so text in the value `id` could run.
 == corpus/kotlin-meant.json: a constant in capitals in an expression is Kotlin's
 == corpus/kotlin-meant.json: a value after a signal's name chooses the signal
 unsafe-interpolation 170-176 warning: $field becomes part of the signal's name in data-text. Use only names your own code chooses: text from outside could run as code.
@@ -13067,6 +13077,7 @@ unsafe-interpolation 179-190 warning: Put the value in an attribute of its own, 
 == corpus/kotlin-meant.json: a value with no escape of its own is still judged
 unsafe-interpolation 127-148 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${setExpr("q", name)} could run: only a number or a boolean is safe there.
 unsafe-interpolation 172-187 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${signal(name)} could run: only a number or a boolean is safe there.
+unsafe-interpolation 215-251 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${post("/x") { payloadExpr = na…} could run: only a number or a boolean is safe there.
 == corpus/kotlin-meant.json: a dollar name in the code of a JavaScript template literal is the trap
 kotlin-interpolation 123-128 error: Kotlin fills in $name here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$name.
   fix "Make it a $$ literal, where $name is a signal" 111-131 "$$\"`Hi ${$name}`\""
@@ -13078,12 +13089,12 @@ kotlin-interpolation 112-120 error: Kotlin fills in $`count` here, so the browse
   fix "Make it a $$ literal, where $`count` is a signal" 111-125 "$$\"$count + 1\""
   fix "Escape as \\$count" 112-120 "\\$count"
 == corpus/kotlin-meant.json: a signal's name with a value of Kotlin's in it
-kotlin-interpolation 221-227 hint: Kotlin fills in its own field here, so dataBind takes the signal whose name it holds. For the signal called field, write the name without the dollar.
-  fix "Write field" 221-227 "field" (not preferred)
+kotlin-interpolation 221-227 error: Kotlin fills in $field here, and dataBind takes a signal name, not an expression. Write field.
+  fix "Write field" 221-227 "field"
 unsafe-interpolation 280-286 warning: $field becomes part of the signal's name in data-bind. Use only names your own code chooses: text from outside could name any signal on the page.
-== corpus/kotlin-meant.json: a number is no signal's name
-kotlin-interpolation 165-171 hint: Kotlin fills in its own count here, so dataBind takes the signal whose name it holds. For the signal called count, write the name without the dollar.
-  fix "Write count" 165-171 "count" (not preferred)
+== corpus/kotlin-meant.json: a number written as text is safe, and is no signal's name
+kotlin-interpolation 165-171 error: Kotlin fills in $count here, and dataBind takes a signal name, not an expression. Write count.
+  fix "Write count" 165-171 "count"
 == corpus/kotlin-meant.json: a dollar in a signal's name
 key-refused 119-127 error: dataBind takes the signal's name without the dollar. Write "name".
   fix "Change to name" 120-126 "name"
@@ -13216,9 +13227,9 @@ kotlin-interpolation 28-34 error: Kotlin fills in $panel here, and data-ref take
   fix "Write panel" 28-34 "panel"
 == corpus/kotlin-sdk.json: a constant in a valued-by-name attribute is the name the author chose
 == corpus/kotlin-sdk.json: a braced constant there is the author's too
-== corpus/kotlin-sdk.json: a number there is a name the author may not mean
-kotlin-interpolation 46-48 hint: Kotlin fills in its own n here, so data-ref takes the signal whose name it holds. For the signal called n, write the name without the dollar.
-  fix "Write n" 46-48 "n" (not preferred)
+== corpus/kotlin-sdk.json: a number alone there is no signal name, so it is the trap, and the fix writes the name
+kotlin-interpolation 46-48 error: Kotlin fills in $n here, and data-ref takes a signal name, not an expression. Write n.
+  fix "Write n" 46-48 "n"
 == corpus/kotlin-sdk.json: the name fix writes letters beyond ASCII as they are
 kotlin-interpolation 27-32 error: Kotlin fills in $usér here, and data-bind takes a signal name, not an expression. Write usér.näme.
   fix "Write usér.näme" 27-37 "usér.näme"
@@ -13361,10 +13372,73 @@ kotlin-interpolation 60-66 error: Kotlin fills in $count here, so the browser ne
     edit 42-42 "\nimport no.sobernetics.streamlord.html.signal"
   fix "Make it a $$ literal, where $count is a signal" 59-67 "$$\"$count\""
   fix "Escape as \\$count" 60-66 "\\$count"
+== corpus/kotlin-value-as-expression.json: a String handed whole to dataText is a warning, with a fix that moves it into a data-* attribute
+value-as-expression 120-128 warning: Datastar runs data-text as code, and nothing shows that `userName` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-user-name, and read it with el.dataset.userName.
+  fix "Move the value into data-user-name" 120-128 "\"el.dataset.userName\"" (not preferred)
+    edit 111-111 "attributes[\"data-user-name\"] = userName\n    "
+== corpus/kotlin-value-as-expression.json: on one line with other code, the fix writes the attribute before the call, after a semicolon
+value-as-expression 116-124 warning: Datastar runs data-text as code, and nothing shows that `userName` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-user-name, and read it with el.dataset.userName.
+  fix "Move the value into data-user-name" 116-124 "\"el.dataset.userName\"" (not preferred)
+    edit 107-107 "attributes[\"data-user-name\"] = userName; "
+== corpus/kotlin-value-as-expression.json: a value written into the literal is unsafe-interpolation, and the literal is no value handed over whole
+unsafe-interpolation 118-127 warning: Write ${js(userName)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-text as code or as a signal's path, so text in $userName could run.
+== corpus/kotlin-value-as-expression.json: a const val is the author's own
+== corpus/kotlin-value-as-expression.json: a val set to the author's own words is the author's own
+== corpus/kotlin-value-as-expression.json: a name helper given the author's own name is the author's own, and given a String is a warning without a fix
+value-as-expression 169-178 warning: Datastar runs data-text as code, and nothing shows that `signal(q)` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+== corpus/kotlin-value-as-expression.json: a helper that writes its argument as a JavaScript string is the author's own whatever it is given
+== corpus/kotlin-value-as-expression.json: statements is as much the author's own as each expression it is given
+value-as-expression 175-201 warning: Datastar runs data-on as code, and nothing shows that `statements(toggle("a"), q)` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+== corpus/kotlin-value-as-expression.json: the expression of an expression helper is judged where it is written, without a fix
+value-as-expression 129-132 warning: Datastar runs the expression of postExpr as code, and nothing shows that `url` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-url, and read it with el.dataset.url.
+== corpus/kotlin-value-as-expression.json: after a key the value is the expression, and the fix is offered where the attribute sets it as text
+value-as-expression 146-154 warning: Datastar runs data-class as code, and nothing shows that `isHidden` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-is-hidden, and read it with el.dataset.isHidden.
+value-as-expression 178-183 warning: Datastar runs data-attr as code, and nothing shows that `title` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-title, and read it with el.dataset.title.
+  fix "Move the value into data-title" 178-183 "\"el.dataset.title\"" (not preferred)
+    edit 160-160 "attributes[\"data-title\"] = title\n    "
+== corpus/kotlin-value-as-expression.json: a value named as a Datastar attribute is moved into one with -value after its name
+value-as-expression 116-120 warning: Datastar runs data-text as code, and nothing shows that `text` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-text-value, and read it with el.dataset.textValue.
+  fix "Move the value into data-text-value" 116-120 "\"el.dataset.textValue\"" (not preferred)
+    edit 107-107 "attributes[\"data-text-value\"] = text\n    "
+== corpus/kotlin-value-as-expression.json: the last property of a chain names the attribute
+value-as-expression 150-166 warning: Datastar runs data-text as code, and nothing shows that `hero.displayName` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-display-name, and read it with el.dataset.displayName.
+  fix "Move the value into data-display-name" 150-166 "\"el.dataset.displayName\"" (not preferred)
+    edit 141-141 "attributes[\"data-display-name\"] = hero.displayName\n    "
+== corpus/kotlin-value-as-expression.json: a call under an if, or one with a receiver, has no fix: a statement before it would stand elsewhere
+value-as-expression 155-156 warning: Datastar runs data-text as code, and nothing shows that `q` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-q, and read it with el.dataset.q.
+value-as-expression 175-176 warning: Datastar runs data-text as code, and nothing shows that `q` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-q, and read it with el.dataset.q.
+== corpus/kotlin-value-as-expression.json: dataSignals after a name takes the expression; alone, the text cannot tell its overloads apart
+value-as-expression 124-125 warning: Datastar runs data-signals as code, and nothing shows that `q` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-q, and read it with el.dataset.q.
+== corpus/kotlin-value-as-expression.json: a value set into a link, a script or a style, or into an attribute whose name the call does not write as a literal, has no fix: read from el.dataset it is as unsafe there
+value-as-expression 162-165 warning: Datastar runs data-attr as code, and nothing shows that `url` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-url, and read it with el.dataset.url.
+value-as-expression 187-190 warning: Datastar runs data-attr as code, and nothing shows that `url` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-url, and read it with el.dataset.url.
+value-as-expression 215-218 warning: Datastar runs data-attr as code, and nothing shows that `url` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-url, and read it with el.dataset.url.
+value-as-expression 242-246 warning: Datastar runs data-attr as code, and nothing shows that `code` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-code, and read it with el.dataset.code.
+value-as-expression 271-274 warning: Datastar runs data-attr as code, and nothing shows that `url` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-url, and read it with el.dataset.url.
+value-as-expression 303-306 warning: Datastar runs data-attr as code, and nothing shows that `url` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-url, and read it with el.dataset.url.
+value-as-expression 332-336 warning: Datastar runs data-attr as code, and nothing shows that `code` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-code, and read it with el.dataset.code.
+value-as-expression 386-390 warning: Datastar runs data-attr as code, and nothing shows that `code` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-code, and read it with el.dataset.code.
+value-as-expression 410-415 warning: Datastar runs data-attr as code, and nothing shows that `title` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-title, and read it with el.dataset.title.
+== corpus/kotlin-value-as-expression.json: a + chain of the author's own parts is the author's own, whatever part comes first, and one with a String in it is not
+value-as-expression 264-283 warning: Datastar runs data-show as code, and nothing shows that `signal("heads") + q` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+== corpus/kotlin-value-as-expression.json: a helper written over several lines, with a comma after its last argument, reads as on one line
+== corpus/kotlin-value-as-expression.json: Ktor's routing get and post, imported by name, take no call without a route and a body, so the DSL's helpers are called
 == corpus/kotlin-values.json: a value joined with + into a DSL expression is judged
 unsafe-interpolation 103-105 warning: Write js(id), without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in the value `id` could run.
 == corpus/kotlin-values.json: a template in a DSL literal joined with + is judged
 unsafe-interpolation 99-102 warning: Write ${js(id)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in $id could run.
+== corpus/kotlin-values.json: $name in dataBind is the trap whatever the val holds, and a const val written braced or by its name is the name it holds
+kotlin-interpolation 152-158 error: Kotlin fills in $query here, and dataBind takes a signal name, not an expression. Write query.
+  fix "Write query" 152-158 "query"
+== corpus/kotlin-values.json: $name of a number or a boolean in dataBind is the trap, a const val number too, since a number names no signal; a const val String names one
+kotlin-interpolation 192-198 error: Kotlin fills in $count here, and dataBind takes a signal name, not an expression. Write count.
+  fix "Write count" 192-198 "count"
+kotlin-interpolation 225-231 error: Kotlin fills in $LIMIT here, and dataBind takes a signal name, not an expression. Write LIMIT.
+  fix "Write LIMIT" 225-231 "LIMIT"
+kotlin-interpolation 258-263 error: Kotlin fills in $open here, and dataBind takes a signal name, not an expression. Write open.
+  fix "Write open" 258-263 "open"
+kotlin-interpolation 290-292 error: Kotlin fills in $n here, and dataBind takes a signal name, not an expression. Write n.
+  fix "Write n" 290-292 "n"
 == corpus/kotlin.json: an SSE call's selector, view transition selector, event id and retry, held to what core refuses as it runs
 blank-selector 151-154 error: patchElements throws: selector must not be blank.
 event-refused 166-168 error: patchElements throws: eventId must not be empty.
@@ -13392,6 +13466,9 @@ event-refused 325-327 error: respondElements throws: elements must not be blank.
 event-refused 147-151 error: executeScript throws: script must not be blank.
 event-refused 171-191 error: redirect throws: redirect follows a relative URL or an http, https, mailto or tel one, not 'javascript:void(0)'.
 event-refused 218-238 error: ExecuteScript.redirect throws: redirect follows a relative URL or an http, https, mailto or tel one, not 'javascript:void(0)'.
+== corpus/kotlin.json: a signal's text in a script sent inside call.respondDatastar { } is text from outside, looked up there or held in a val
+unsafe-interpolation 368-374 warning: Write $title with JsonWriter.writeString, outside the script's own quotes, as in 'Hi ' + it. The browser runs the script, so text in $title could be code.
+unsafe-interpolation 410-447 warning: Write ${call.readSignals().string("ti…} with JsonWriter.writeString, outside the script's own quotes, as in 'Hi ' + it. The browser runs the script, so text in ${call.readSignals().string("ti…} could be code.
 == corpus/kotlin.json: an interpolated signal
 kotlin-interpolation 13-19 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 12-22 "increment(\"count\")"
@@ -13445,6 +13522,23 @@ kotlin-interpolation 13-16 error: Kotlin fills in $år here, so the browser neve
 mode-needs-selector 105-118 error: patchElements throws: Patch mode 'append' requires a selector. Name the element on the page to patch, as in selector = "#feed".
 == corpus/kotlin.json: a template inside a JavaScript string of the expression
 unsafe-interpolation 23-26 hint: Write post("/x/$id") instead of the string, which escapes the text. Datastar reads data-on as code or as a signal's path, so text in $id could run.
+== corpus/kotlin.json: $name of a number in the ${} of a template literal is the trap: the code there reads a signal, and Kotlin writes 3 into it
+kotlin-interpolation 90-93 error: Kotlin fills in $id here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$id.
+  fix "Make it a $$ literal, where $id is a signal" 83-96 "$$\"`n \\${$id}`\""
+  fix "Escape as \\$id" 90-93 "\\$id"
+== corpus/kotlin.json: $name of a String in the ${} of a template literal is the trap, not a value written into a string
+kotlin-interpolation 102-107 error: Kotlin fills in $name here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$name.
+  fix "Make it a $$ literal, where $name is a signal" 94-110 "$$\"`/q/\\${$name}`\""
+  fix "Escape as \\$name" 102-107 "\\$name"
+== corpus/kotlin.json: $name after a string in the ${} of a template literal is the trap: the string ends and the code goes on
+kotlin-interpolation 103-106 error: Kotlin fills in $id here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$id.
+  fix "Make it a $$ literal, where $id is a signal" 86-109 "$$\"`\\${\\$a ? 'x' : $id}`\""
+  fix "Escape as \\$id" 103-106 "\\$id"
+== corpus/kotlin.json: a template in the text of a template literal, outside its ${}, is inside the quotes: a number is safe there and a String is a value
+unsafe-interpolation 138-143 warning: Write ${js(name)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-text as code or as a signal's path, so text in $name could run.
+== corpus/kotlin.json: a signal written with a dollar Kotlin keeps in the ${} of a template literal is no trap: \\$, ${'$'} and a $$ literal
+== corpus/kotlin.json: the ${} of a template literal ends at its own brace, past the quotes and braces of the strings in it
+== corpus/kotlin.json: a ${ inside a string in single quotes is text, in the code of a template literal too
 == corpus/kotlin.json: the kotlinx attributes form with an interpolated signal
 kotlin-interpolation 31-37 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
   fix "Make it a $$ literal, where $count is a signal" 30-40 "$$\"$count++\""
@@ -13712,6 +13806,45 @@ event-refused 926-932 error: ScriptResponse throws: script attribute must not co
 blank-selector 423-425 error: PatchElements.remove throws: selector must not be blank.
 signal-name-hyphen 455-467 error: A signal name holds no hyphen: Datastar's client reads one as a capital in an attribute key and as a hyphen in an expression or a patch, so Streamlord refuses "first-name" at runtime. Write firstName.
   fix "Change to firstName" 456-466 "firstName"
+== corpus/kotlin.json: a helper the file neither imports nor declares is Streamlord's, as an example without its imports means it
+== corpus/kotlin.json: a function of the file by a helper's name is the file's
+value-as-expression 70-85 warning: Datastar runs data-text as code, and nothing shows that `signal("count")` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+  fix "Move the value into data-value" 70-85 "\"el.dataset.value\"" (not preferred)
+    edit 61-61 "attributes[\"data-value\"] = signal(\"count\"); "
+== corpus/markup-suppression.json: a suppress comment silences the inspection it names on the tag after it, and not on the next one
+value-as-expression 110-117 warning: Datastar runs data-text as code, and the template writes `{{ b }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-b, and read it with el.dataset.b.
+  fix "Move the value into data-b" 109-118 "el.dataset.b" (not preferred)
+    edit 98-98 "data-b=\"{{ b }}\" "
+== corpus/markup-suppression.json: before the first tag of the file it silences the whole file
+== corpus/markup-suppression.json: after a doctype it is still before the first tag, and ALL names every inspection
+== corpus/markup-suppression.json: it silences the tag after it, not the elements inside that tag
+value-as-expression 101-108 warning: Datastar runs data-text as code, and the template writes `{{ b }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-b, and read it with el.dataset.b.
+  fix "Move the value into data-b" 100-109 "el.dataset.b" (not preferred)
+    edit 89-89 "data-b=\"{{ b }}\" "
+== corpus/markup-suppression.json: it takes a list of inspections and silences those alone
+unknown-attribute 128-142 warning: Unknown Datastar attribute data-onn. Did you mean data-on?
+  fix "Change to data-on" 128-136 "data-on"
+== corpus/markup-suppression.json: it names inspections, as @Suppress does, not codes
+value-as-expression 61-68 warning: Datastar runs data-text as code, and the template writes `{{ a }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-a, and read it with el.dataset.a.
+  fix "Move the value into data-a" 60-69 "el.dataset.a" (not preferred)
+    edit 49-49 "data-a=\"{{ a }}\" "
+== corpus/markup-suppression.json: a tag between the comment and the element ends what it silences
+value-as-expression 76-83 warning: Datastar runs data-text as code, and the template writes `{{ a }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-a, and read it with el.dataset.a.
+  fix "Move the value into data-a" 75-84 "el.dataset.a" (not preferred)
+    edit 64-64 "data-a=\"{{ a }}\" "
+== corpus/markup-suppression.json: text and template tags between the comment and the element do not
+== corpus/markup-suppression.json: the comment is read as IntelliJ reads it: suppress right after the opener, and the name as it is spelt
+value-as-expression 72-79 warning: Datastar runs data-text as code, and the template writes `{{ a }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-a, and read it with el.dataset.a.
+  fix "Move the value into data-a" 71-80 "el.dataset.a" (not preferred)
+    edit 60-60 "data-a=\"{{ a }}\" "
+value-as-expression 149-156 warning: Datastar runs data-text as code, and the template writes `{{ b }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-b, and read it with el.dataset.b.
+  fix "Move the value into data-b" 148-157 "el.dataset.b" (not preferred)
+    edit 137-137 "data-b=\"{{ b }}\" "
+== corpus/markup-suppression.json: a suppress comment right before a </template> that ends Datastar's template silences it
+== corpus/markup-suppression.json: before the first tag it silences such a </template> too
+== corpus/markup-suppression.json: right before such a </template> inside an element left open it silences it
+== corpus/markup-suppression.json: a comment that names another inspection leaves such a </template>
+stray-template-end 57-68 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
 == corpus/markup.json: text inside a body is inside an element
 == corpus/markup.json: a complete element with an id
 == corpus/markup.json: top-level text in a patch with a selector, which the client patches too
@@ -13740,9 +13873,11 @@ modifier-args 236-241 warning: __delay without a duration waits 0 ms. Write a du
 == corpus/markup.json: a syntax error in an attribute value
 expression-syntax 27-28 error: Datastar expression: Unexpected end of input
 == corpus/markup.json: template syntax in attribute values
+value-as-expression 23-33 warning: Datastar runs data-text as code, and the template writes `{{ name }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
 == corpus/markup.json: an attribute with another prefix than the configured one
 prefix-mismatch 5-23 warning: This is an aliased Datastar attribute, but the prefix is set to data-. Check the Streamlord attribute prefix setting.
 == corpus/markup.json: freemarker tags and comments
+value-as-expression 30-34 warning: Datastar runs data-text as code, and the template writes `${y}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-y, and read it with el.dataset.y.
 == corpus/markup.json: jte control flow around an element
 == corpus/markup.json: attributes of an aliased prefix and of the default one
 prefix-mismatch 30-43 warning: The prefix is set to data-star-, so Datastar ignores data-on:click. Check the Streamlord attribute prefix setting.
@@ -13797,6 +13932,138 @@ unknown-signal 114-119 warning: No markup or code in the project defines the sig
 == corpus/references.json: an object only known by what it holds
 unknown-signal 44-53 warning: No markup or code in the project defines the signal 'usr.name'. Did you mean $user? A page outside this project may declare it, or JSON built elsewhere may patch it.
   fix "Change to $user" 45-48 "user"
+== corpus/stray-template-end.json: a </template> that ends no <template> of the file is a warning on the end tag, and what follows it is not judged
+stray-template-end 38-49 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
+== corpus/stray-template-end.json: it ends Datastar's template from inside an element left open
+expression-syntax 20-21 error: Datastar expression: Unexpected end of input
+stray-template-end 31-42 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
+== corpus/stray-template-end.json: and from a cell of a table
+stray-template-end 16-27 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
+== corpus/stray-template-end.json: and from an svg
+stray-template-end 8-19 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
+== corpus/stray-template-end.json: one that ends a template the file opened is none, and the next one is
+stray-template-end 28-39 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
+== corpus/stray-template-end.json: the first alone: a second ends nothing, as no template is open
+stray-template-end 0-11 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
+== corpus/stray-template-end.json: a template the file opens and closes is silent
+== corpus/stray-template-end.json: in raw text it is text, and silent
+== corpus/stray-template-end.json: a page has no template of Datastar's to end, so it is silent
+== corpus/stray-template-end.json: in a template file read as a patch it is a warning too
+stray-template-end 43-54 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
+== corpus/stray-template-end.json: a Thymeleaf fragment's own tags change nothing of it
+stray-template-end 36-47 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
+== corpus/stray-template-end.json: a template file read as a page is silent
+== corpus/template-value-as-expression.json: a tag in a JavaScript string of data-text is a warning, with a fix that moves it into a data-* attribute
+value-as-expression 18-28 warning: Datastar runs data-text as code, and the template writes `{{ name }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+  fix "Move the value into data-name" 17-29 "el.dataset.name" (not preferred)
+    edit 6-6 "data-name=\"{{ name }}\" "
+== corpus/template-value-as-expression.json: the text around the tag stays in the string, joined to what the attribute holds, and the last property names the attribute
+value-as-expression 22-44 warning: Datastar runs data-text as code, and the template writes `{{ user.displayName }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-display-name, and read it with el.dataset.displayName.
+  fix "Move the value into data-display-name" 14-46 "'Hello, ' + el.dataset.displayName + '!'" (not preferred)
+    edit 3-3 "data-display-name=\"{{ user.displayName }}\" "
+== corpus/template-value-as-expression.json: a tag written bare in an expression is a warning without a fix: the value was meant as code, and an attribute would make it text
+value-as-expression 16-27 warning: Datastar runs data-show as code, and the template writes `{{ count }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-count, and read it with el.dataset.count.
+value-as-expression 50-60 warning: Datastar runs data-class as code, and the template writes `{{ done }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-done, and read it with el.dataset.done.
+== corpus/template-value-as-expression.json: in an action's URL and in data-signals the tag is a warning without a fix, as the attribute shows no text
+value-as-expression 39-47 warning: Datastar runs data-on as code, and the template writes `{{ id }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-id, and read it with el.dataset.id.
+value-as-expression 87-97 warning: Datastar runs data-signals as code, and the template writes `{{ name }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+value-as-expression 122-133 warning: Datastar runs data-signals as code, and the template writes `{{ title }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-title, and read it with el.dataset.title.
+== corpus/template-value-as-expression.json: the safe form, a tag in an attribute of its own read with el.dataset, is silent, as is a tag where Datastar takes a name or text
+== corpus/template-value-as-expression.json: a statement, a section and a comment write no value, and are silent
+== corpus/template-value-as-expression.json: the conditions of Go templates, FreeMarker, ERB, PHP and Velocity write no value, and are silent
+== corpus/template-value-as-expression.json: a comment of any engine writes nothing, and is silent, and so is a block of PHP that holds only comments or writes nothing; the expression around a comment the tags do not mark, {# #}, is judged without it
+== corpus/template-value-as-expression.json: a block of PHP that writes is a warning, past a comment and a condition: echo, print, printf and a call, which may write
+value-as-expression 14-32 warning: Datastar runs data-text as code, and the template writes `<?php print $x; ?>` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+value-as-expression 52-79 warning: Datastar runs data-text as code, and the template writes `<?php /* note */ echo $x ?>` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+value-as-expression 99-132 warning: Datastar runs data-text as code, and the template writes `<?php if ($a): echo $x; endif…` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+value-as-expression 152-178 warning: Datastar runs data-text as code, and the template writes `<?php printf('%s', $x); ?>` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+value-as-expression 198-219 warning: Datastar runs data-text as code, and the template writes `<?php the_title(); ?>` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+value-as-expression 239-264 warning: Datastar runs data-text as code, and the template writes `<?php $x = 1; echo $x; ?>` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+== corpus/template-value-as-expression.json: in a Razor file a comment writes nothing
+== corpus/template-value-as-expression.json: in a Go template a comment writes nothing, in either form
+== corpus/template-value-as-expression.json: in an ERB file a comment writes nothing
+== corpus/template-value-as-expression.json: in an EJS file a comment writes nothing
+== corpus/template-value-as-expression.json: in a jte file a comment writes nothing
+== corpus/template-value-as-expression.json: in a FreeMarker file a comment writes nothing
+== corpus/template-value-as-expression.json: in a Velocity file a comment writes nothing, and the expression around it is judged without it
+== corpus/template-value-as-expression.json: a mistake beside a comment is still found
+action-space 18-23 error: Datastar reads an action only as @get( with nothing before the parenthesis. With a space the @ reaches the browser, which cannot parse it.
+  fix "Remove the space" 22-23 ""
+action-space 75-80 error: Datastar reads an action only as @get( with nothing before the parenthesis. With a space the @ reaches the browser, which cannot parse it.
+  fix "Remove the space" 79-80 ""
+== corpus/template-value-as-expression.json: in a Blade file a comment writes nothing, nor does a block of PHP that holds one
+== corpus/template-value-as-expression.json: each engine's tag that writes a value is a warning
+value-as-expression 14-25 warning: Datastar runs data-text as code, and the template writes `{{{ raw }}}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-raw, and read it with el.dataset.raw.
+value-as-expression 45-54 warning: Datastar runs data-text as code, and the template writes `{{ x|e }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-x, and read it with el.dataset.x.
+value-as-expression 74-82 warning: Datastar runs data-text as code, and the template writes `{{& x }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-x, and read it with el.dataset.x.
+value-as-expression 102-115 warning: Datastar runs data-text as code, and the template writes `{{- .Name -}}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+value-as-expression 135-143 warning: Datastar runs data-text as code, and the template writes `<%= x %>` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-x, and read it with el.dataset.x.
+value-as-expression 163-171 warning: Datastar runs data-text as code, and the template writes `<%- x %>` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-x, and read it with el.dataset.x.
+value-as-expression 191-200 warning: Datastar runs data-text as code, and the template writes `<?= $x ?>` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-x, and read it with el.dataset.x.
+value-as-expression 220-237 warning: Datastar runs data-text as code, and the template writes `<?php echo $x; ?>` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+value-as-expression 257-261 warning: Datastar runs data-text as code, and the template writes `${x}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-x, and read it with el.dataset.x.
+== corpus/template-value-as-expression.json: so is a tag that writes a value from elsewhere: another file, a URL, the first of several values, a macro
+value-as-expression 14-19 warning: Datastar runs data-text as code, and the template writes `$!{x}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-x, and read it with el.dataset.x.
+value-as-expression 39-43 warning: Datastar runs data-text as code, and the template writes `#{x}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-x, and read it with el.dataset.x.
+value-as-expression 63-67 warning: Datastar runs data-text as code, and the template writes `*{x}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-x, and read it with el.dataset.x.
+value-as-expression 87-91 warning: Datastar runs data-text as code, and the template writes `[=x]` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-x, and read it with el.dataset.x.
+value-as-expression 111-136 warning: Datastar runs data-text as code, and the template writes `{% include 'part.html' %}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+value-as-expression 156-173 warning: Datastar runs data-text as code, and the template writes `{% firstof a b %}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+value-as-expression 193-207 warning: Datastar runs data-text as code, and the template writes `{{> partial }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+value-as-expression 227-235 warning: Datastar runs data-text as code, and the template writes `<@show/>` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+value-as-expression 255-269 warning: Datastar runs data-text as code, and the template writes `#parse('x.vm')` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+== corpus/template-value-as-expression.json: an escaping filter is no safe form: the file shows neither which engine reads it nor whether the value is escaped for the attribute too
+value-as-expression 18-36 warning: Datastar runs data-text as code, and the template writes `{{ name|e('js') }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+value-as-expression 63-85 warning: Datastar runs data-text as code, and the template writes `{{ name|json_encode }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+value-as-expression 111-128 warning: Datastar runs data-text as code, and the template writes `{{ name|tojson }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+value-as-expression 155-172 warning: Datastar runs data-text as code, and the template writes `${name?js_string}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+== corpus/template-value-as-expression.json: in a Razor file @ writes a value, and @@ writes the @ Datastar reads
+value-as-expression 52-63 warning: Datastar runs data-text as code, and the template writes `@Model.Name` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+  fix "Move the value into data-name" 51-64 "el.dataset.name" (not preferred)
+    edit 40-40 "data-name=\"@Model.Name\" "
+value-as-expression 77-95 warning: Datastar runs data-show as code, and the template writes `@(Model.Count + 1)` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+== corpus/template-value-as-expression.json: in jte a dollar brace in a JavaScript template is the engine's, and a warning
+value-as-expression 18-25 warning: Datastar runs data-text as code, and the template writes `${name}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+  fix "Move the value into data-name" 14-26 "`Hi ` + el.dataset.name" (not preferred)
+    edit 3-3 "data-name=\"${name}\" "
+== corpus/template-value-as-expression.json: in a plain HTML file a dollar brace in a JavaScript template is JavaScript's own, and silent
+== corpus/template-value-as-expression.json: in a Go template the field names the attribute
+value-as-expression 15-26 warning: Datastar runs data-text as code, and the template writes `{{ .Name }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+  fix "Move the value into data-name" 14-27 "el.dataset.name" (not preferred)
+    edit 3-3 "data-name=\"{{ .Name }}\" "
+== corpus/template-value-as-expression.json: in a Blade file a comment writes nothing, and the variable names the attribute
+value-as-expression 15-26 warning: Datastar runs data-text as code, and the template writes `{{ $name }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+  fix "Move the value into data-name" 14-27 "el.dataset.name" (not preferred)
+    edit 3-3 "data-name=\"{{ $name }}\" "
+== corpus/template-value-as-expression.json: Thymeleaf's th:data-* and th:attr write the value of an expression into the attribute Datastar runs
+value-as-expression 20-27 warning: Datastar runs data-text as code, and th:data-text writes `${name}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as th:data-name, and read it with el.dataset.name.
+value-as-expression 57-62 warning: Datastar runs data-on as code, and th:data-on:click writes `${id}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as th:data-id, and read it with el.dataset.id.
+value-as-expression 97-104 warning: Datastar runs data-show as code, and th:attr writes `*{open}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as th:data-open, and read it with el.dataset.open.
+== corpus/template-value-as-expression.json: a th:data-* of the author's own words, and one Datastar does not run, are silent
+== corpus/template-value-as-expression.json: a filter, which Datastar runs where it is not JSON, is a warning too
+value-as-expression 36-48 warning: Datastar runs data-json-signals as code, and the template writes `{{ prefix }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-prefix, and read it with el.dataset.prefix.
+== corpus/template-value-as-expression.json: a value named as a Datastar attribute is moved into one with -value after its name, and a name the element has already leaves no fix
+value-as-expression 18-28 warning: Datastar runs data-text as code, and the template writes `{{ text }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-text-value, and read it with el.dataset.textValue.
+  fix "Move the value into data-text-value" 17-29 "el.dataset.textValue" (not preferred)
+    edit 6-6 "data-text-value=\"{{ text }}\" "
+value-as-expression 80-90 warning: Datastar runs data-text as code, and the template writes `{{ name }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+== corpus/template-value-as-expression.json: unescaped output has no fix; a single-quoted attribute and a JavaScript template have one
+value-as-expression 18-30 warning: Datastar runs data-text as code, and the template writes `{{{ name }}}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+value-as-expression 58-68 warning: Datastar runs data-text as code, and the template writes `{{ name }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+  fix "Move the value into data-name" 57-69 "el.dataset.name" (not preferred)
+    edit 46-46 "data-name='{{ name }}' "
+value-as-expression 99-109 warning: Datastar runs data-text as code, and the template writes `{{ name }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+  fix "Move the value into data-name" 95-110 "`Hi ` + el.dataset.name" (not preferred)
+    edit 84-84 "data-name=\"{{ name }}\" "
+== corpus/template-value-as-expression.json: data-attr into a link has no fix, and into another attribute has one
+value-as-expression 23-31 warning: Datastar runs data-attr as code, and the template writes `{{ id }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-id, and read it with el.dataset.id.
+value-as-expression 52-63 warning: Datastar runs data-attr as code, and the template writes `{{ title }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-title, and read it with el.dataset.title.
+  fix "Move the value into data-title" 51-64 "el.dataset.title" (not preferred)
+    edit 34-34 "data-title=\"{{ title }}\" "
+== corpus/template-value-as-expression.json: under an aliased prefix the attribute is named as the bundle reads it
+value-as-expression 23-33 warning: Datastar runs data-star-text as code, and the template writes `{{ name }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+  fix "Move the value into data-name" 22-34 "el.dataset.name" (not preferred)
+    edit 6-6 "data-name=\"{{ name }}\" "
 == fixes.json: an interpolated signal
 kotlin-interpolation 13-19 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 12-22 "increment(\"count\")"
@@ -15530,6 +15797,9 @@ kotlin-interpolation 60-66 error: Kotlin fills in $count here, so the browser ne
   fix "Escape as \\$count" 60-66 "\\$count"
 == real/drawn/kotlin/kotlin-interpolation-2.kt
 == real/drawn/kotlin/kotlin-interpolation-3.kt
+== real/drawn/kotlin/kotlin-interpolation-4.kt
+kotlin-interpolation 46-48 error: Kotlin fills in $n here, and data-ref takes a signal name, not an expression. Write n.
+  fix "Write n" 46-48 "n"
 == real/drawn/kotlin/missing-nonce-1.kt
 == real/drawn/kotlin/mode-needs-selector-1.kt
 mode-needs-selector 66-79 error: patchElements throws: Patch mode 'append' requires a selector. Name the element on the page to patch, as in selector = "#feed".
@@ -15555,9 +15825,6 @@ signal-name-hyphen 59-68 error: A signal name holds no hyphen: Datastar's client
 == real/drawn/kotlin/silent-2.kt
 == real/drawn/kotlin/silent-3.kt
 == real/drawn/kotlin/silent-4.kt
-== real/drawn/kotlin/silent-6.kt
-kotlin-interpolation 46-48 hint: Kotlin fills in its own n here, so data-ref takes the signal whose name it holds. For the signal called n, write the name without the dollar.
-  fix "Write n" 46-48 "n" (not preferred)
 == real/drawn/kotlin/silent-7.kt
 == real/drawn/kotlin/silent-8.kt
 == real/drawn/kotlin/silent-9.kt
@@ -15630,7 +15897,10 @@ expression-syntax 460-461 error: Datastar expression: Unexpected end of input
 expression-syntax 46-52 error: Datastar expression: Unterminated string constant
 expression-syntax 158-161 error: Datastar expression: Unterminated template
 expression-syntax 203-205 error: Datastar expression: Unterminated comment
+value-as-expression 358-373 warning: Datastar runs data-text as code, and the template writes `{{ user.name }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+value-as-expression 458-468 warning: Datastar runs data-signals as code, and th:attr writes `${signals}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as th:data-signals-value, and read it with el.dataset.signalsValue.
 signal-name 666-668 warning: Datastar's client reads this key as the signal år, which no $name reaches: Datastar reads only ASCII letters, digits and _ after a $, so the browser looks for a JavaScript variable instead; only the bracket form $['år'] reads it.
+value-as-expression 740-749 warning: Datastar runs data-text as code, and the template writes `<?= $b ?>` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-b, and read it with el.dataset.b.
 == real/html/ignore-placement.html
 == real/html/jackson.html
 == real/html/mistakes.html
@@ -15683,6 +15953,11 @@ unknown-option 2066-2076 warning: @post has no option contentTyp, so Datastar ig
 option-value 2093-2104 warning: retry takes 'auto' | 'error' | 'always' | 'never', and with 'sometimes' Datastar retries as with 'auto'.
 expression-syntax 2163-2164 error: Datastar expression: Unexpected end of input
 == real/html/mixed-template.html
+value-as-expression 88-95 warning: Datastar runs data-text as code, and the template writes `{{ x }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-x, and read it with el.dataset.x.
+value-as-expression 188-195 warning: Datastar runs data-text as code, and the template writes `{{ p }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-p, and read it with el.dataset.p.
+value-as-expression 206-213 warning: Datastar runs data-text as code, and the template writes `{{ i }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-i, and read it with el.dataset.i.
+value-as-expression 221-228 warning: Datastar runs data-text as code, and the template writes `{{ k }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-k, and read it with el.dataset.k.
+value-as-expression 251-258 warning: Datastar runs data-text as code, and the template writes `{{ x }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-x, and read it with el.dataset.x.
 == real/html/names.html
 unknown-attribute 138-150 hint: data-persits is not a Datastar attribute. Did you mean data-persist?
   fix "Change to data-persist" 138-150 "data-persist"
@@ -15712,6 +15987,8 @@ pro-attribute 3524-3544 hint: data-custom-validity is a Datastar Pro attribute; 
 pro-action 3623-3633 hint: @clipboard is a Datastar Pro action; it needs the Pro bundle.
 pro-action 3678-3683 hint: @intl is a Datastar Pro action; it needs the Pro bundle.
 pro-action 3775-3779 hint: @fit is a Datastar Pro action; it needs the Pro bundle.
+== real/html/stray-template.html
+stray-template-end 354-365 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
 == real/html/values.html
 action-argument 295-307 warning: @get takes a string as uri, and function(){} is a function.
 action-argument 377-378 warning: @get takes a string as uri, and 1 is a number, so Datastar throws FetchNoUrlProvided and sends nothing.
@@ -15869,25 +16146,51 @@ signal-name 1544-1551 warning: data-bind declares the signal $count, as written,
 pro-attribute 1573-1585 hint: data-persist is a Datastar Pro attribute; it needs the Pro bundle.
 == real/kotlin/Views.kt
 == real/templates/card.mustache
+value-as-expression 152-163 warning: Datastar runs data-text as code, and the template writes `{{summary}}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-summary, and read it with el.dataset.summary.
+  fix "Move the value into data-summary" 151-164 "el.dataset.summary" (not preferred)
+    edit 140-140 "data-summary=\"{{summary}}\" "
+value-as-expression 224-230 warning: Datastar runs data-on as code, and the template writes `{{id}}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-id, and read it with el.dataset.id.
 unknown-attribute 284-298 warning: Unknown Datastar attribute data-onn. Did you mean data-on?
   fix "Change to data-on" 284-292 "data-on"
 == real/templates/comment.cshtml
 == real/templates/highlight.ftl
+value-as-expression 45-61 warning: Datastar runs data-text as code, and the template writes `${name!'ukjent'}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+  fix "Move the value into data-name" 40-62 "`Hei ` + el.dataset.name" (not preferred)
+    edit 29-29 "data-name=\"${name!'ukjent'}\" "
+value-as-expression 117-122 warning: Datastar runs data-on as code, and the template writes `${id}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-id, and read it with el.dataset.id.
 == real/templates/list.jte
 wrong-element 110-120 warning: data-nonce only works on <html>.
+value-as-expression 193-204 warning: Datastar runs data-on as code, and the template writes `${sword.id}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-id, and read it with el.dataset.id.
+value-as-expression 241-252 warning: Datastar runs data-class as code, and the template writes `${sword.id}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-id, and read it with el.dataset.id.
 unknown-modifier 305-318 warning: Unknown modifier __debunce on data-on, which Datastar ignores, so it listens for the event click. Did you mean __debounce?
   fix "Change to __debounce" 305-312 "debounce"
+value-as-expression 334-348 warning: Datastar runs data-on as code, and the template writes `${swords.size}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-size, and read it with el.dataset.size.
 == real/templates/mixed.jte
 key-case 34-41 warning: The browser lowercases attribute names, so this reaches Datastar as the signal $mxcount, not mxCount. Write data-signals:mx-count: keys are kebab-case, and Datastar reads a kebab-case signal key as camelCase.
   fix "Change to mx-count" 34-41 "mx-count"
+value-as-expression 74-78 warning: Datastar runs data-text as code, and the template writes `${x}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-x, and read it with el.dataset.x.
+value-as-expression 101-105 warning: Datastar runs data-text as code, and the template writes `${x}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-x, and read it with el.dataset.x.
+value-as-expression 137-141 warning: Datastar runs data-text as code, and the template writes `${x}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-x, and read it with el.dataset.x.
+  fix "Move the value into data-x" 136-142 "el.dataset.x" (not preferred)
+    edit 125-125 "data-x=\"${x}\" "
 == real/templates/page.ftl
+value-as-expression 86-96 warning: Datastar runs data-signals as code, and the template writes `${hero.hp}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-hp, and read it with el.dataset.hp.
+value-as-expression 147-160 warning: Datastar runs data-text as code, and the template writes `${hero.maxHp}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-max-hp, and read it with el.dataset.maxHp.
+  fix "Move the value into data-max-hp" 142-161 "' of ' + el.dataset.maxHp" (not preferred)
+    edit 125-125 "data-max-hp=\"${hero.maxHp}\" "
+value-as-expression 197-219 warning: Datastar runs data-text as code, and the template writes `${hero.name?js_string}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+value-as-expression 295-305 warning: Datastar runs data-on as code, and the template writes `${hero.id}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-id, and read it with el.dataset.id.
 modifier-args 351-361 warning: __once takes no arguments; Datastar ignores .twice.
 == real/templates/page.vm
 action-space 242-247 error: Datastar reads an action only as @put( with nothing before the parenthesis. With a space the @ reaches the browser, which cannot parse it.
   fix "Remove the space" 246-247 ""
 == real/templates/razor.cshtml
+value-as-expression 51-62 warning: Datastar runs data-text as code, and the template writes `@Model.Name` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+value-as-expression 75-93 warning: Datastar runs data-show as code, and the template writes `@(Model.Count + 1)` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
 expression-syntax 143-144 error: Datastar expression: Unexpected end of input
 == real/templates/row.kte
+value-as-expression 125-133 warning: Datastar runs data-text as code, and the template writes `${price}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-price, and read it with el.dataset.price.
+value-as-expression 229-236 warning: Datastar runs data-on as code, and the template writes `${name}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
 unknown-action 287-292 warning: Unknown action @POST. Did you mean @post?
   fix "Change to @post" 287-292 "@post"
 modifier-args 321-329 warning: __debounce without a duration waits 0 ms. Write a duration such as __debounce.500ms or __debounce.1s.

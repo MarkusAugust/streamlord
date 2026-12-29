@@ -35,7 +35,7 @@ public class StreamlordPluginConfig {
     public var guardElements: Boolean = false
 
     /** The `data-*` prefixes the guard recognises; `data-` and `data-star-` unless you alias the bundle. */
-    public var attributePrefixes: List<String> = ElementsGuard.defaultPrefixes
+    public var attributePrefixes: List<String> = ElementsGuard.DEFAULT_PREFIXES
 
     /**
      * Write an SSE comment whenever a stream has been silent this long, so an idle proxy keeps the
@@ -44,6 +44,14 @@ public class StreamlordPluginConfig {
      * `respondDatastar`.
      */
     public var heartbeat: Duration? = Streamlord.DEFAULT_HEARTBEAT
+
+    /**
+     * Write a short comment this long after the last event of a burst on an open stream, and again
+     * at four and sixteen times it, so Safari 26.4 to 27.2 lets go of a piece of the stream it holds
+     * back; see [Streamlord.trailingComment]. [Streamlord.DEFAULT_TRAILING_COMMENT] unless set; null
+     * turns it off. It applies to every stream alike.
+     */
+    public var trailingComment: Duration? = Streamlord.DEFAULT_TRAILING_COMMENT
 
     /**
      * Gzip, and only gzip, every stream whose request takes it, flushed event by event so nothing waits. Leave
@@ -67,6 +75,7 @@ public class StreamlordPluginConfig {
             guardElements = guardElements,
             attributePrefixes = attributePrefixes,
             heartbeat = heartbeat,
+            trailingComment = trailingComment,
             compress = compress,
             requireJsonContentType = requireJsonContentType,
         )

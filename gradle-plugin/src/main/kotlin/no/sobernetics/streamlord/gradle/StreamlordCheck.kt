@@ -19,6 +19,7 @@ import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
+import org.gradle.api.tasks.options.Option
 import org.gradle.jvm.toolchain.JavaLauncher
 import org.gradle.process.ExecOperations
 import java.io.File
@@ -101,14 +102,26 @@ public abstract class StreamlordCheck
         @get:OutputFile
         public abstract val report: RegularFileProperty
 
+        /** Every finding as JSON, one object to a line, with its fixes as edits. */
+        @get:OutputFile
+        public abstract val jsonReport: RegularFileProperty
+
+        /** Whether to make each fix that is the one right answer, `--fix` after the task's name. The others are printed and never made. */
+        @get:Input
+        @get:Option(option = "fix", description = "Makes each fix that is the one right answer, and prints the others.")
+        public abstract val fix: Property<Boolean>
+
         @TaskAction
         internal fun check() {
             val found = report.get().asFile
             found.delete()
+            val json = jsonReport.get().asFile
+            json.delete()
             val code = code()
             val (generated, written) = roots(code).partition { it.startsWith(buildDirectory.get().asFile) }
             if (written.isEmpty()) {
                 found.writeText("")
+                json.writeText("")
                 return
             }
             val arguments = File(temporaryDir, "arguments.txt")
@@ -118,7 +131,8 @@ public abstract class StreamlordCheck
                     for (folder in generated) addAll(listOf("--resolve", folder.path))
                     for (file in leftOut(written + generated)) addAll(listOf("--exclude", file.path))
                     for (entry in classPath.files) addAll(listOf("--classpath", entry.path))
-                    addAll(listOf("--prefix", prefix.get(), "--report", found.path))
+                    addAll(listOf("--prefix", prefix.get(), "--report", found.path, "--json", json.path))
+                    if (fix.get()) add("--fix")
                 }.joinToString("\n"),
             )
             val java = launcher.get()
@@ -136,7 +150,9 @@ public abstract class StreamlordCheck
                     }.exitValue
             // Java itself ends with 1 where it does not start, and then there is no report.
             if (exit == FOUND && found.isFile) {
-                throw GradleException("Streamlord found mistakes in the markup. They are listed above, and all findings are in $found.")
+                throw GradleException(
+                    "Streamlord found mistakes in the markup. They are listed above, and all findings are in $found, and as JSON in $json.",
+                )
             }
             if (exit != 0) {
                 throw GradleException(

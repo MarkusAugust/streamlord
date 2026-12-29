@@ -94,6 +94,15 @@ class DatastarEventsTest {
         datastarEvents(wire).assertSignal("address.city", "Thurn")
     }
 
+    // A stream and an answer that is no stream are read by the same name, as a call may write it.
+    @Test
+    fun `the text read is named body in both forms`() {
+        val wire = SseEncoder.encode(PatchSignals("""{"a":1}"""))
+
+        datastarEvents(body = wire).assertSignal("a", 1)
+        datastarEvents(body = wire, header = { null }).assertSignal("a", 1)
+    }
+
     @Test
     fun `assertExactly pins the whole stream`() {
         val one = SseEncoder.encode(PatchSignals("""{"a":1}"""))

@@ -70,15 +70,16 @@ function exists(path: string): boolean {
   }
 }
 
-// llms.txt and llms-full.txt carry full addresses, since they are read away from the
+// llms.txt, llms-full.txt and rules.txt carry full addresses, since they are read away from the
 // site; the ones on this site must reach a page and a heading like any other link.
 const SITE = /site:\s*"([^"]+)"/.exec(
   readFileSync("astro.config.ts", "utf8"),
 )?.[1]
 if (!SITE) throw new Error("astro.config.ts has no site")
-for (const name of ["llms.txt", "llms-full.txt"]) {
+for (const name of ["llms.txt", "llms-full.txt", "rules.txt"]) {
   const text = readFileSync(join(DIST, name), "utf8")
-  for (const match of text.matchAll(/https?:\/\/[^\s)>]+/g)) {
+  // A quote ends an address too, as in the JSON a page shows.
+  for (const match of text.matchAll(/https?:\/\/[^\s)>"]+/g)) {
     if (!match[0].startsWith(SITE)) continue
     const url = new URL(match[0])
     const path = url.pathname

@@ -13,15 +13,22 @@ import kotlin.math.pow
  * and are left out, but text still closes and reopens elements as the standard says.
  *
  * Markup is read as Datastar reads a patch ([page]): as a page where it holds `</html>`, `</head>` or `</body>`
- * outside an svg, and otherwise inside `<body><template>`. [walkMarkup] tells it each tag and each run of text, and
+ * outside an svg, and otherwise inside `<body><template>`, of which Datastar patches in the template's content. A
+ * `</template>` that ends no template the patch opened ends that one: what follows it goes into the body, and
+ * Datastar patches in none of it. [walkMarkup] tells it each tag and each run of text, and
  * asks it what the tokenizer reads next: text after a start tag, or a CDATA section. [finish] reports each element
- * the tree holds by the tag it was made for, and the element of a tag it stands in: the tag's own element, and each
- * copy the tree builder makes of a formatting element left open. A tag the tree builder drops is reported where it
- * would have stood.
+ * the tree holds by the tag it was made for, and the element of a tag it stands in: the tag's own element, each
+ * copy the tree builder makes of a formatting element left open, and each copy a `<selectedcontent>` holds of what the
+ * selected `<option>` holds. A tag the tree builder drops is reported where it
+ * would have stood, and to [dropped] too where no element of the tree takes its attributes, as a `<td>` outside a
+ * table: all but a page's second `<html>` or `<body>`, whose attributes go to the page's own. In a patch only the
+ * template's content counts as the tree: a tag after the end of the template is reported at the top, and dropped.
  */
 internal class TreeBuilder(
     private val report: (start: Int, copy: Int, parent: Int, parentCopy: Int) -> Unit,
     private val page: Boolean,
+    private val dropped: (start: Int) -> Unit = {},
+    private val patchEnded: (start: Int) -> Unit = {},
 ) {
     // A place in a list kept in order by a number that grows along it, so that two places are compared without a walk.
     private abstract class Ordered {
@@ -54,6 +61,9 @@ internal class TreeBuilder(
 
         // Its entry in the list of active formatting elements.
         var entry: Entry? = null
+
+        // An option's selectedness.
+        var selected = false
     }
 
     // An entry of the list of active formatting elements, linked to the entries before and after it and ordered from
@@ -105,14 +115,20 @@ internal class TreeBuilder(
     private var fostering = false
     private var templates = 0
 
-    // The template a patch is read in, which no end tag in the patch closes.
+    // The template a patch is read in, whose content is what Datastar patches in, and where the end tag starts that
+    // ends it, or -1.
     private var patchTemplate: Node? = null
+    private var patchEnd = -1
     private var started = false
     private var bookmark: Entry? = null
 
     private val starts = ArrayList<Int>()
     private val fallback = HashMap<Int, Node?>()
     private val first = HashMap<Int, Node>()
+
+    // The tags that make no element and are not dropped: those that give their attributes to the page's own html or
+    // body element, and a template engine's own.
+    private val merged = HashSet<Int>()
 
     // The tag being processed, whether the walk reads what follows it as markup whatever this decides, and whether the
     // tokenizer reads what follows it as text.
@@ -123,6 +139,13 @@ internal class TreeBuilder(
 
     // Whether the tokenizer reads the markup's end as text, in a `<plaintext>` or a CDATA section left open.
     private var endsInText = false
+
+    // Whether a `<selectedcontent>` was made, which a select fills with copies of what its selected option holds; each
+    // option's select, each select's selected option, and the selectedcontents each select fills.
+    private var selectedcontents = false
+    private val selectOfOption = HashMap<Node, Node>()
+    private val chosen = HashMap<Node, Node>()
+    private val shownIn = HashMap<Node, ArrayList<Node>>()
 
     /** Whether the start tag just read drops a line feed right after it, as a `<pre>` or a `<listing>` does. */
     var dropsNewline = false
@@ -203,11 +226,17 @@ internal class TreeBuilder(
         endsInText = true
     }
 
-    fun endTag(name: String) {
+    /** An end tag, [start] where its `<` stands: the one that ends the template a patch is read in is reported as such. */
+    fun endTag(
+        name: String,
+        start: Int,
+    ) {
         if (!started) begin()
         tagStart = -1
         tagAttrs = emptyList()
+        val open = patchTemplate?.onStack == true
         if (inForeignNode()) endTagInForeign(name) else endTagOutsideForeign(name)
+        if (open && patchTemplate?.onStack == false) patchEnd = start
     }
 
     /**
@@ -219,6 +248,52 @@ internal class TreeBuilder(
     }
 
     /**
+     * A start tag of a template engine's own, `<th:block>` or `<c:forEach>`, which the engine takes out before the
+     * browser sees the page. It makes no element and changes nothing of the tree, so a `<tr>` it wraps is read where
+     * the wrapper stands; it is reported where it stands, and not as dropped, as its attributes are the engine's.
+     */
+    fun engineTag(start: Int) {
+        dropsNewline = false
+        starts += start
+        fallback[start] = insertionParent()
+        merged += start
+    }
+
+    /**
+     * A start tag the markup ends inside, its name read from [from] in [html]. On a page the tokenizer meets the end of
+     * the file in it and drops it. In a patch it reads on into the `</template></body>` Datastar closes the patch with:
+     * a tag cut in its name takes the `<` into it, `<td` is a `td<`; one cut in a quoted value never ends and is
+     * dropped; any other ends with `</template` as an attribute.
+     */
+    fun startTagAtEnd(
+        name: String,
+        start: Int,
+        attrs: List<Pair<String, String>>,
+        html: String,
+        from: Int,
+    ) {
+        val cut = cutIn(html, from)
+        if (page || cut == CUT_QUOTED) {
+            if (!started) begin()
+            starts += start
+            fallback[start] = insertionParent()
+            return
+        }
+        startTag(if (cut == CUT_NAME) "$name<" else name, start, false, attrs, markup = true)
+    }
+
+    /** An end tag the markup ends inside, as [startTagAtEnd] reads it: in a patch, one cut after its name is an end tag. */
+    fun endTagAtEnd(
+        name: String,
+        start: Int,
+        html: String,
+        from: Int,
+    ) {
+        // One cut in its name is a `</td<>`, which closes nothing.
+        if (!page && cutIn(html, from) == CUT_OTHER) endTag(name, start)
+    }
+
+    /**
      * Reports each element the tree holds that a tag made: its tag, which of the tag's elements it is (0 for the
      * tag's own, 1 and on for its copies), and the same of the nearest such element it stands in, or -1 for none.
      * Where the tree no longer holds a tag's own element, as when a frameset took the body out, its first copy is 0.
@@ -226,11 +301,18 @@ internal class TreeBuilder(
     fun finish() {
         // In a patch, the `</template></body>` Datastar closes it with is text there.
         if (!page && endsInText) text(visible = true, spaces = false)
-        // The nodes the tree holds, each before those it holds, and the nearest element a tag made at or above each,
-        // which is also where a tag the tree builder drops is reported.
+        // The parser pops what is still open once the markup ends.
+        var open = current
+        while (open != null) {
+            if (open.isHtml("option")) optionParsed(open)
+            open = open.below
+        }
+        if (!page && selectedcontents) importPatch()
+        // The nodes the tree holds, in a patch those of the template's content, each before those it holds, and the
+        // nearest element a tag made at or above each, which is also where a tag the tree builder drops is reported.
         val held = ArrayList<Node>()
         val inside = HashMap<Node, Node?>()
-        val nodes = ArrayList(document.children)
+        val nodes = ArrayList((patchTemplate ?: document).children)
         while (nodes.isNotEmpty()) {
             val node = nodes.removeAt(nodes.size - 1)
             held += node
@@ -255,6 +337,172 @@ internal class TreeBuilder(
             if (start in next) continue
             val at = fallback[start]?.let { inside[it] }
             report(start, 0, at?.tag ?: -1, at?.let { number.getValue(it) } ?: 0)
+            if (start !in merged) dropped(start)
+        }
+        if (patchEnd >= 0) patchEnded(patchEnd)
+    }
+
+    /*
+     * Customizable select (2025): a `<selectedcontent>` in a select holds a copy of what the select's selected option
+     * holds, in place of what it held ("update a select's descendant selectedcontent elements", the select element).
+     * A copy carries the attributes of the element it copies, so it is reported as one of its tag's copies. The parser
+     * updates it as Chromium does: when an option is inserted that is selected or becomes so, when a selectedcontent is
+     * inserted, both only in the document and not in a template's content, and when a selected option is popped. What
+     * a selectedcontent holds of its own after that stays. Where the standard and Chromium 161 differ, this follows
+     * Chromium: a select with `multiple` copies nothing (the standard copies each option), and a `size` of 0 shows one
+     * row (the standard shows none, and selects no option for it).
+     */
+
+    // An option inserted: it joins its select's options, and the selectedcontents show it if it is selected.
+    private fun optionInserted(option: Node) {
+        val select = nearestSelect(option) ?: return
+        selectOfOption[option] = select
+        if (select.has("multiple")) return
+        val before = chosen[select]
+        // An option inserted selected deselects the one before it; else the first that is not disabled is selected,
+        // where the select shows one row ("the selectedness setting algorithm").
+        if (option.selected) {
+            if (before != null && before !== option) before.selected = false
+            chosen[select] = option
+        } else if (before == null && displaySize(select) <= 1 && !disabledOption(option)) {
+            option.selected = true
+            chosen[select] = option
+        } else {
+            return
+        }
+        if (templates == 0) show(select)
+    }
+
+    // An option whose content is parsed: a selected one is copied into its select's selectedcontents.
+    private fun optionParsed(option: Node) {
+        val select = selectOfOption[option] ?: return
+        if (option.selected && !select.has("multiple")) show(select)
+    }
+
+    private fun selectedcontentInserted(selectedcontent: Node) {
+        val select = selectOf(selectedcontent) ?: return
+        shownIn.getOrPut(select) { ArrayList() } += selectedcontent
+        if (templates == 0 && !select.has("multiple")) show(select)
+    }
+
+    // Copies what the selected option of [select] holds into each of its selectedcontents, or empties them for none.
+    private fun show(
+        select: Node,
+        option: Node? = chosen[select],
+    ) {
+        for (target in shownIn[select].orEmpty()) {
+            if (selectOf(target) !== select) continue
+            for (child in ArrayList(target.children)) detach(child)
+            if (option != null) copyChildren(option, target)
+        }
+    }
+
+    // A patch, which Datastar puts into the page once it is parsed: each select in it, not in a template it holds,
+    // shows its selected option as the tree has them then. What follows the end of the template is not put in.
+    private fun importPatch() {
+        val todo = ArrayList<Node>(patchTemplate?.children.orEmpty())
+        while (todo.isNotEmpty()) {
+            val node = todo.removeAt(todo.size - 1)
+            if (node.isHtml("select") && !node.has("multiple") && shownIn[node] != null) {
+                val options = optionsOf(node)
+                val option =
+                    options.lastOrNull { it.selected } ?: options.firstOrNull { !disabledOption(it) }.takeIf { displaySize(node) <= 1 }
+                show(node, option)
+            }
+            if (node.isHtml("template")) continue
+            todo += node.children
+        }
+    }
+
+    // The select an option is one of ("get the nearest ancestor select"): not in a datalist, an hr, an option, a
+    // selectedcontent, or an optgroup in an optgroup.
+    private fun nearestSelect(option: Node): Node? {
+        var optgroup = false
+        var node = option.parent
+        while (node != null && node !== document && !node.isHtml("template")) {
+            if (node.ns == NS_HTML) {
+                when (node.name) {
+                    "datalist", "hr", "option", "selectedcontent" -> return null
+                    "optgroup" -> if (optgroup) return null else optgroup = true
+                    "select" -> return node
+                }
+            }
+            node = node.parent
+        }
+        return null
+    }
+
+    private fun Node.isHtml(name: String): Boolean = ns == NS_HTML && this.name == name
+
+    private fun Node.has(attribute: String): Boolean = attrs.any { it.first == attribute }
+
+    // The select a `<selectedcontent>` shows, or null for one that is disabled: in an option or a selectedcontent, or
+    // in two selects ("recalculate a selectedcontent element's disabledness").
+    private fun selectOf(selectedcontent: Node): Node? {
+        var nearest: Node? = null
+        var node = selectedcontent.parent
+        while (node != null && node !== document && !node.isHtml("template")) {
+            if (node.isHtml("select")) {
+                if (nearest != null) return null
+                nearest = node
+            } else if (node.isHtml("option") || node.isHtml("selectedcontent")) {
+                return null
+            }
+            node = node.parent
+        }
+        return nearest
+    }
+
+    // The select's list of options: those under it, but not in an option, a select, an hr, a datalist, a
+    // selectedcontent, or an optgroup in an optgroup ("get the list of options").
+    private fun optionsOf(select: Node): List<Node> {
+        val out = ArrayList<Node>()
+        val todo = ArrayList<Pair<Node, Boolean>>()
+        for (i in select.children.indices.reversed()) todo += select.children[i] to false
+        while (todo.isNotEmpty()) {
+            val (node, inOptgroup) = todo.removeAt(todo.size - 1)
+            if (node.isHtml("option")) out += node
+            val skip =
+                node.ns == NS_HTML &&
+                    (node.name in OPTIONS_SKIP || node.name == "template" || (node.name == "optgroup" && inOptgroup))
+            if (skip) continue
+            val inside = inOptgroup || node.isHtml("optgroup")
+            for (i in node.children.indices.reversed()) todo += node.children[i] to inside
+        }
+        return out
+    }
+
+    private fun disabledOption(option: Node): Boolean =
+        option.has("disabled") || option.parent.let { it != null && it.isHtml("optgroup") && it.has("disabled") }
+
+    // The rows a select shows: its `size` read as a non-negative integer, or 4 with `multiple` and 1 without.
+    private fun displaySize(select: Node): Int {
+        val size = select.attrs.firstOrNull { it.first == "size" }?.second
+        val digits = size?.trimStart(' ', '\t', '\n', '\u000c', '\r')?.removePrefix("+")?.takeWhile { it in '0'..'9' }
+        if (!digits.isNullOrEmpty()) {
+            return digits
+                .take(10)
+                .toLongOrNull()
+                ?.coerceAtMost(Int.MAX_VALUE.toLong())
+                ?.toInt() ?: Int.MAX_VALUE
+        }
+        return if (select.has("multiple")) 4 else 1
+    }
+
+    // Puts a copy of what [source] holds into [target], but no script, frame, iframe, embed or object, nor what one
+    // holds ("clone an option's children").
+    private fun copyChildren(
+        source: Node,
+        target: Node,
+    ) {
+        val todo = ArrayList<Pair<Node, Node>>()
+        for (i in source.children.indices.reversed()) todo += source.children[i] to target
+        while (todo.isNotEmpty()) {
+            val (node, into) = todo.removeAt(todo.size - 1)
+            if ((node.ns == NS_HTML && node.name in NOT_COPIED) || (node.ns == NS_SVG && node.name == "script")) continue
+            val copy = Node(node.name, node.ns, node.tag, node.attrs)
+            append(into, copy)
+            for (i in node.children.indices.reversed()) todo += node.children[i] to copy
         }
     }
 
@@ -305,6 +553,8 @@ internal class TreeBuilder(
     ): Node {
         val node = Node(name, ns, tagStart, tagAttrs)
         if (tagStart >= 0) first.getOrPut(tagStart) { node }
+        if (ns == NS_HTML && name == "selectedcontent") selectedcontents = true
+        if (ns == NS_HTML && name == "option") node.selected = node.has("selected")
         return node
     }
 
@@ -312,6 +562,11 @@ internal class TreeBuilder(
 
     private fun attach(node: Node) {
         append(insertionParent() ?: document, node)
+        if (node.isHtml("option")) {
+            optionInserted(node)
+        } else if (node.isHtml("selectedcontent")) {
+            selectedcontentInserted(node)
+        }
     }
 
     private fun insertElement(
@@ -483,6 +738,7 @@ internal class TreeBuilder(
         node.links = emptyList()
         if (node.name == "template" && node.ns == NS_HTML) templates--
         if (next != null && decides(node)) resettle(next)
+        if (node.isHtml("option")) optionParsed(node)
     }
 
     // Takes the formatting [element] off the stack and puts its [copy] in right after [furthest], as the adoption agency
@@ -1298,7 +1554,11 @@ internal class TreeBuilder(
                 if (selfClosing) appendElement(name, ns) else insertElement(name, ns)
             }
 
-            "html" -> {}
+            // On a page its attributes go to the page's html element; a template on the stack drops it, as Datastar's
+            // does in a patch.
+            "html" -> {
+                if (page && templates == 0) merged += tagStart
+            }
 
             // Its attributes go to the page's html element, which holds everything anyway.
             "base", "link", "meta", "style", "title", "script", "bgsound", "basefont", "template" -> {
@@ -1306,7 +1566,10 @@ internal class TreeBuilder(
             }
 
             "body" -> {
-                if (second?.name == "body" && templates == 0) framesetOk = false
+                if (second?.name == "body" && templates == 0) {
+                    framesetOk = false
+                    if (page) merged += tagStart
+                }
             }
 
             "form" -> {
@@ -1466,10 +1729,12 @@ internal class TreeBuilder(
                 startTagInColumnGroup(name, selfClosing)
             }
 
+            // In a template's content the form pointer counts for nothing, as in body; parse5 8.1.1 drops the form there.
             "form" -> {
-                if (form == null && templates == 0) {
+                val inTemplate = templates > 0
+                if (form == null || inTemplate) {
                     insertElement(name)
-                    form = current
+                    if (!inTemplate) form = current
                     pop()
                 }
             }
@@ -1853,9 +2118,10 @@ internal class TreeBuilder(
     }
 
     private fun templateEndTag() {
-        // The template a patch is read in is no element of the patch's: an end tag of it is read as a page reads one
-        // with no template open.
-        if (templates > (if (patchTemplate != null) 1 else 0)) {
+        // In a patch, one that ends no template the patch opened ends the one Datastar reads it in, as it would any
+        // other: what follows goes into the body, outside what Datastar patches in, and Datastar's own `</template>`
+        // after it is an end tag the body ignores.
+        if (templates > 0) {
             generateImpliedEndTagsThoroughly()
             popUntilNamePopped("template")
             clearFormattingToMarker()
@@ -2050,7 +2316,8 @@ internal class TreeBuilder(
             }
 
             "tbody", "tfoot", "thead" -> {
-                if (hasInTableScope(name) || hasInTableScope("tr")) {
+                // Both, as the standard says; parse5 8.1.1 takes either.
+                if (hasInTableScope(name) && hasInTableScope("tr")) {
                     clearBackTo(TABLE_ROW_CONTEXT)
                     pop()
                     mode = IN_TABLE_BODY
@@ -2093,7 +2360,71 @@ internal class TreeBuilder(
     }
 
     companion object {
+        // What stops the search for a select's options below it.
+        private val OPTIONS_SKIP = setOf("select", "hr", "option", "datalist", "selectedcontent")
+
+        // What a copy of an option's content leaves out ("is excluded from a selectedcontent").
+        private val NOT_COPIED = setOf("script", "frame", "iframe", "embed", "object")
+
         private val DOCUMENT_END = regex("""</html>|</head>|</body>""")
+
+        // Where the markup ends inside a tag, as the tokenizer's tag states read it: in its name, in a quoted value, or
+        // anywhere else.
+        private const val CUT_NAME = 0
+        private const val CUT_QUOTED = 1
+        private const val CUT_OTHER = 2
+
+        /** Where in a tag whose name starts at [from] the tokenizer stands at the end of [html], which the tag runs to. */
+        private fun cutIn(
+            html: String,
+            from: Int,
+        ): Int {
+            val name = 0
+            val beforeName = 1 // Also after a quoted value and after a `/`, which read on as before a name does.
+            val attribute = 2
+            val afterName = 3
+            val beforeValue = 4
+            val unquoted = 5
+            var state = name
+            var quote = ' '
+            for (i in from until html.length) {
+                val c = html[i]
+                if (quote != ' ') {
+                    if (c == quote) {
+                        quote = ' '
+                        state = beforeName
+                    }
+                    continue
+                }
+                val space = c == ' ' || c == '\t' || c == '\n' || c == '\u000c' || c == '\r'
+                state =
+                    when {
+                        state == name -> if (space || c == '/') beforeName else name
+
+                        state == beforeName -> if (space || c == '/') beforeName else attribute
+
+                        state == beforeValue && (c == '"' || c == '\'') -> beforeValue.also { quote = c }
+
+                        state == beforeValue -> if (space) beforeValue else unquoted
+
+                        state == unquoted -> if (space) beforeName else unquoted
+
+                        // In a name, or after one.
+                        space -> afterName
+
+                        c == '/' -> beforeName
+
+                        c == '=' -> beforeValue
+
+                        else -> attribute
+                    }
+            }
+            return when {
+                quote != ' ' -> CUT_QUOTED
+                state == name -> CUT_NAME
+                else -> CUT_OTHER
+            }
+        }
 
         /**
          * Whether Datastar reads [html] as a page and not inside a template: whether it holds `</html>`, `</head>` or

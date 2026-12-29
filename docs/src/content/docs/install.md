@@ -9,7 +9,7 @@ description: "Add the adapter for your framework to your build and the Datastar 
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 dependencies {
-    implementation(platform("no.sobernetics.streamlord:streamlord-bom:0.26.0"))
+    implementation(platform("no.sobernetics.streamlord:streamlord-bom:1.0.0-rc1"))
     implementation("no.sobernetics.streamlord:streamlord-ktor")
     implementation("no.sobernetics.streamlord:streamlord-kotlinx-html")
 }
@@ -21,7 +21,7 @@ dependencies {
     <dependency>
       <groupId>no.sobernetics.streamlord</groupId>
       <artifactId>streamlord-bom</artifactId>
-      <version>0.26.0</version>
+      <version>1.0.0-rc1</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
@@ -46,7 +46,7 @@ Ktor itself is not included: your build has `ktor-server-core` and an engine, su
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 dependencies {
-    implementation(platform("no.sobernetics.streamlord:streamlord-bom:0.26.0"))
+    implementation(platform("no.sobernetics.streamlord:streamlord-bom:1.0.0-rc1"))
     implementation("no.sobernetics.streamlord:streamlord-spring")
     implementation("no.sobernetics.streamlord:streamlord-kotlinx-html")
 }
@@ -58,7 +58,7 @@ dependencies {
     <dependency>
       <groupId>no.sobernetics.streamlord</groupId>
       <artifactId>streamlord-bom</artifactId>
-      <version>0.26.0</version>
+      <version>1.0.0-rc1</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
@@ -97,14 +97,17 @@ The examples on these pages leave their imports out. These are the packages they
 |---|---|
 | `no.sobernetics.streamlord.ktor.*` | Ktor's calls: `respondDatastar`, `readSignals`, `StreamlordPlugin` |
 | `no.sobernetics.streamlord.spring.*` | Spring's calls: `datastarStream`, `readSignals`, `StreamlordExceptionHandler` |
-| `no.sobernetics.streamlord.html.*` | the kotlinx.html DSL: `dataOnClick`, `signal`, `post`, `patchElements { }` |
-| `no.sobernetics.streamlord.core.application.*` | `Streamlord`, the instance and its settings |
-| `no.sobernetics.streamlord.core.domain.*` | the values the calls take, such as `ElementPatchMode` |
+| `no.sobernetics.streamlord.html.*` | the kotlinx.html DSL: `dataOnClick`, `signal`, `post`, `patchElements { }`, and the options of an action, `FetchOptions` |
+| `kotlinx.html.*` | the tags themselves and their attributes: `div`, `li`, `id` |
+| `no.sobernetics.streamlord.core.application.*` | `Streamlord`, the instance and its settings, such as `StreamAuthorization` |
+| `no.sobernetics.streamlord.core.domain.*` | the values the calls take, such as `ElementPatchMode`, and the events themselves, `DatastarEvent`, `PatchElements` and `PatchSignals` |
 | `no.sobernetics.streamlord.core.port.driving.*` | `DatastarStream`, the stream a handler writes to, and `patchSignals` of a class |
+| `no.sobernetics.streamlord.core.json.*` | JSON values and how they are written: `JsonValue`, `JsonObject`, `JsonWriter` |
 | `no.sobernetics.streamlord.core.*` | `StreamlordException` and the exceptions a handler answers, such as `SignalsTooLargeException` |
 | `no.sobernetics.streamlord.json.kotlinx.*`, `no.sobernetics.streamlord.json.jackson.*` | the codecs, `KotlinxSignalsCodec` and `JacksonSignalsCodec` |
 | `no.sobernetics.streamlord.test.*` | the assertions of `streamlord-test` |
 | `no.sobernetics.streamlord.spring.test.*` | `mvc.datastar` and the other test helpers for Spring |
+| `no.sobernetics.streamlord.analysis.*` | the check as a test: `Analyzer`, `checkProject`, `IssueCode`, `Severity` |
 
 ## 2. Add Datastar to your page
 
@@ -127,7 +130,7 @@ Datastar expression or an unescaped value as you type. See [Install the plugin](
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 plugins {
-    id("no.sobernetics.streamlord") version "0.26.0"
+    id("no.sobernetics.streamlord") version "1.0.0-rc1"
 }
 ```
 
@@ -135,7 +138,7 @@ plugins {
 <plugin>
   <groupId>no.sobernetics.streamlord</groupId>
   <artifactId>streamlord-check</artifactId>
-  <version>0.26.0</version>
+  <version>1.0.0-rc1</version>
   <executions>
     <execution>
       <goals><goal>check</goal></goals>

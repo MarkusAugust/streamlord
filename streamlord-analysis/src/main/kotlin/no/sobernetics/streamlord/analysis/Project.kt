@@ -24,6 +24,9 @@ public interface ProjectTree {
     public fun read(file: String): String?
 }
 
+/** The codes of a value from outside written into code the browser runs, whose warning fails a build. */
+private val RUNS_AS_CODE = setOf(IssueCode.UNSAFE_INTERPOLATION, IssueCode.VALUE_AS_EXPRESSION)
+
 /**
  * An [Issue] of a project's sources, as [Analyzer.analyzeProject] finds them: the [path] of its file, with the
  * folder that was read before it, and the [line] and [column] where it starts.
@@ -50,15 +53,18 @@ public class ProjectIssue internal constructor(
 
     override fun toString(): String = "ProjectIssue(path=$path, line=$line, column=$column, issue=$issue)"
 
-    /** Whether the issue should fail a build: an error, or an `unsafe-interpolation` warning, which escaping cannot save. */
+    /**
+     * Whether the issue should fail a build: an error, or a warning of a value from outside in code the browser runs,
+     * `unsafe-interpolation` or `value-as-expression`, which escaping cannot save.
+     */
     public val fails: Boolean
-        get() = issue.severity == Severity.ERROR || (issue.code == IssueCode.UNSAFE_INTERPOLATION && issue.severity == Severity.WARNING)
+        get() = issue.severity == Severity.ERROR || (issue.code in RUNS_AS_CODE && issue.severity == Severity.WARNING)
 
     /** The issue as one line in the form compilers write, as [Issue.format] has it: `src/main/kotlin/Page.kt:12:5: error: ... [code]`. */
     public fun format(): String = issue.format(path, SourcePosition(line, column))
 }
 
-/** The issues that should fail a build: each error, and each `unsafe-interpolation` warning. A hint never does. */
+/** The issues that should fail a build: each error, and each `unsafe-interpolation` or `value-as-expression` warning. A hint never does. */
 public fun List<ProjectIssue>.failures(): List<ProjectIssue> = filter { it.fails }
 
 /**

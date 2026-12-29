@@ -47,8 +47,9 @@ import kotlin.reflect.jvm.kotlinFunction
  * A [SignalsCodec] backed by Jackson 2 (`com.fasterxml.jackson`).
  *
  * Hand it the `ObjectMapper` your application already owns so signals obey the same rules as
- * every other JSON in the realm. [default] builds a mapper with every module on the classpath
- * registered, including `jackson-module-kotlin` when present.
+ * every other JSON in the realm. Without one, `Jackson2SignalsCodec()`, as `KotlinxSignalsCodec()`,
+ * builds a mapper with every module on the classpath registered, including
+ * `jackson-module-kotlin` when present.
  *
  * Five rules hold whatever the mapper says, because the type is what a request may send. A
  * `null` for a primitive, such as `val id: Long`, is refused rather than read as `0`, which is
@@ -84,7 +85,7 @@ import kotlin.reflect.jvm.kotlinFunction
  * ```
  */
 public class Jackson2SignalsCodec(
-    mapper: ObjectMapper,
+    mapper: ObjectMapper = ObjectMapper().findAndRegisterModules(),
 ) : SignalsCodec {
     /*
      * A copy, so the caller's mapper keeps its own rules and its own cache of deserializers: one
@@ -138,7 +139,7 @@ public class Jackson2SignalsCodec(
             throw SignalsDecodeException("Could not decode signals into $type", e)
         }
 
-    public companion object {
+    private companion object {
         private const val KOTLIN_MODULE = "com.fasterxml.jackson.module.kotlin.KotlinModule"
 
         /*
@@ -196,9 +197,6 @@ public class Jackson2SignalsCodec(
             "Could not decode signals into $type: ${klass.qualifiedName} is a Kotlin class and the mapper has no " +
                 "jackson-module-kotlin, without which Jackson reads it past its constructor",
         )
-
-        /** A codec over a fresh mapper with every module on the classpath registered. */
-        public fun default(): Jackson2SignalsCodec = Jackson2SignalsCodec(ObjectMapper().findAndRegisterModules())
     }
 }
 

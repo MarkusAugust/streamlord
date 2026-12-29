@@ -21,11 +21,9 @@ fun `the feed appends one item and sets the count`() =
         routing {
             get("/feed") {
                 call.respondDatastar {
-                    patchElements(
-                        "<li>A new head</li>",
-                        selector = "#feed",
-                        mode = ElementPatchMode.APPEND,
-                    )
+                    patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
+                        li { +"A new head" }
+                    }
                     patchSignals("heads" to 13)
                 }
             }
@@ -54,11 +52,9 @@ class Feed(
     ): StreamingResponseBody {
         val heads = request.readSignals(streamlord).int("heads") ?: 0
         return response.datastarStream(streamlord, request) {
-            patchElements(
-                "<li>A new head</li>",
-                selector = "#feed",
-                mode = ElementPatchMode.APPEND,
-            )
+            patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
+                li { +"A new head" }
+            }
             patchSignals("heads" to heads + 1)
         }
     }
@@ -86,11 +82,9 @@ class Feed {
     @GetMapping("/feed")
     fun feed(): ResponseEntity<Flow<ServerSentEvent<String>>> =
         flowOf<DatastarEvent>(
-            PatchElements(
-                "<li>A new head</li>",
-                selector = "#feed",
-                mode = ElementPatchMode.APPEND,
-            ),
+            patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
+                li { +"A new head" }
+            },
             PatchSignals("""{"heads":14}"""),
         ).asDatastarResponse()
 }
@@ -123,7 +117,7 @@ What each framework needs in your test dependencies:
 - **Ktor:** `ktor-server-test-host`.
 - **Spring WebMVC:** `spring-boot-starter-webmvc-test` on Spring Boot 4. `mvc.datastar(...)`
   comes from `streamlord-spring`. It sends the request as Datastar's client would, with the signals
-  you give it, and waits until the stream has ended.
+  you give it, `{}` if you give none, and waits until the stream has ended.
 - **Spring WebFlux:** `spring-test`, for `WebTestClient`.
 
 With `@WebMvcTest`, Spring loads your controller but not your `@Configuration`. Add `@Import` of
@@ -157,11 +151,9 @@ When the whole stream matters, check all of it with `assertExactly`:
 val events = datastarEvents(wire)
 
 events.assertExactly(
-    PatchElements(
-        "<li>A new head</li>",
-        selector = "#feed",
-        mode = ElementPatchMode.APPEND,
-    ),
+    patchElements(selector = "#feed", mode = ElementPatchMode.APPEND) {
+        li { +"A new head" }
+    },
     PatchSignals("""{"heads":13}"""),
 )
 ```
@@ -207,7 +199,11 @@ fun `the search answers with what it found`() =
     testApplication {
         routing {
             get("/search") {
-                call.respondElements("<li>Ashes</li>", selector = "#results", mode = ElementPatchMode.INNER)
+                call.respondElements(
+                    elements { li { +"Ashes" } },
+                    selector = "#results",
+                    mode = ElementPatchMode.INNER,
+                )
             }
         }
 
@@ -272,8 +268,9 @@ fun `a click reaches the page that is already open`() =
 ```
 
 `LiveDatastarStream.open` connects to a URL, so it needs a real server on a real port. On Spring
-Boot, use `@SpringBootTest(webEnvironment = RANDOM_PORT)` and `@LocalServerPort`. Each `await` waits
-up to five seconds for what it asks for.
+Boot, use `@SpringBootTest(webEnvironment = RANDOM_PORT)` and `@LocalServerPort`. It takes the
+signals second, as `mvc.datastar` does, `{}` if you give none. Each `await` waits up to five
+seconds for what it asks for.
 
 ## One trap on Ktor
 

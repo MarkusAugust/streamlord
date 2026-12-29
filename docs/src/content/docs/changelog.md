@@ -7,6 +7,75 @@ description: "What each release changed, and what it asks of your code."
 repository is authoritative and complete. This page carries what changes how you write code, and
 what to do.
 
+## 1.0.0-rc1
+
+**New coordinates and packages.** Change the lines in your build, and the one prefix in your
+sources, `io.github.markusaugust.streamlord` to `no.sobernetics.streamlord`. Take every line of the
+old group out: the BOM holds the new group alone.
+
+| Was | Is |
+| --- | --- |
+| `io.github.markusaugust.streamlord:streamlord-<module>` | `no.sobernetics.streamlord:streamlord-<module>` |
+| `io.github.markusaugust.streamlord:streamlord-html` | `no.sobernetics.streamlord:streamlord-kotlinx-html` |
+| `io.github.markusaugust.streamlord:streamlord-html-pro` | `no.sobernetics.streamlord:streamlord-kotlinx-html-datastar-pro` |
+| `id("io.github.markusaugust.streamlord")` | `id("no.sobernetics.streamlord")` |
+| `import io.github.markusaugust.streamlord.html.*` | `import no.sobernetics.streamlord.html.*` |
+
+The editors' ids stay. IntelliJ plugin 0.20.0 and VS Code extension 0.22.0 know the new packages
+alone: a project still on 0.26.0 gets no help from them in its Kotlin files. So they are
+pre-releases, which [Install the plugin](/editors/#install-the-plugin) shows how to choose.
+
+**The check in the build fails on `value-as-expression`.** A value from outside handed to a DSL
+call that takes an expression, `dataText(userName)`, or a template tag in an attribute Datastar
+runs, `data-text="'{{ name }}'"`, now fails it. Move the value into a `data-*` attribute read with
+`el.dataset`, as [Values from outside](/values/) shows, or silence a value you know is yours.
+
+**Events, responses, JSON values, `SseMessage`, `SseFrame`, `SignalFilter`, `Issue` and
+`ProjectIssue` are plain classes.** `copy` and `val (a, b) = event` are gone:
+build a new one with the fields you want, or read the field, `number.text`.
+
+**Renamed.** `StreamAuthorisation` is `StreamAuthorization`, and the parameter that takes it `authorization`;
+`peekExpr` is `peekFunction`; `InvalidSignalNameException` is `InvalidKeyException`;
+`JacksonSignalsCodec.default()` and `Jackson2SignalsCodec.default()` are `JacksonSignalsCodec()` and
+`Jackson2SignalsCodec()`; `ElementsGuard.defaultPrefixes` is `ElementsGuard.DEFAULT_PREFIXES`.
+
+**Options in a block.** Write `CspNonceFilter { reportOnly = true }` where you wrote
+`CspNonceFilter(reportOnly = true)`, and WebFlux's `installCspNonce` takes its options the same way;
+`CspNonceConfig` moves to `no.sobernetics.streamlord.core.domain`.
+Pro's `intl` takes its locales after the value and its options by name,
+`intl(type, value, "nb", options = mapOf(...))`.
+
+**Parameters named alike.** `LiveDatastarStream.open(uri, signals, headers, timeout)`;
+`mvc.datastar(..., timeout = t)` and `mvc.datastarRequestFactory(timeout = t)`;
+`analyzeKotlin(source = text)`; `datastarEvents(body = body)`. `mvc.datastar` sends `{}` when it is
+given no signals, as the browser does; pass `signals = null` to send none.
+
+**Signals that are no JSON throw `SignalsDecodeException`**, however they are read. Map it to `400`
+and drop the line for `JsonParseException`, which is now its `cause`. An override of
+`StreamlordExceptionHandler.signalsUnreadable` takes a `SignalsDecodeException`.
+
+**A flow on WebFlux gets the heartbeat**, as a stream on Ktor and WebMVC does. Drop a keep-alive
+flow you merged in yourself; under `runTest`, turn it off with `Streamlord(heartbeat = null)`.
+
+**A stream that stays open gets a short comment after a burst of events**, `: flush`, so Safari
+26.4 to 27.2 does not hold a patch back: [Production](/operations/#safari-and-held-back-pieces). A
+test that counts a stream's comments, or a WebFlux flow's frames under `runTest`, sees it; turn it
+off there with `trailingComment = null`.
+
+**Constants that may change are `val`s.** `DatastarProtocol.VERSION`, the signal limits and
+`JsonWriter.DEFAULT_MAX_DEPTH` no longer stand where only a constant may, in an annotation or a
+`const val` of your own.
+
+**Less is promised, so 1.x can keep it.** `streamlord-analysis` promises `Analyzer()`, its
+`analyzeKotlin`, `analyzeHtml`, `analyzeProject` and `checkProject`, `failures()` and the findings;
+the rest needs `@OptIn(InternalStreamlordApi::class)`. So do the ports `SseSink` and
+`IncomingRequest` and the adapters' `asIncomingRequest()`: on Ktor and Spring, read and stream
+through `readSignals()` and `respondDatastar` as before. Write `analyzeKotlin(text, prefix)` in
+place of `analyzeKotlin(Source(text, SourceLanguage.KOTLIN, prefix))`, read the
+`signal-never-declared` warnings of `analyzeProject` in place of `signalDrift`, and build `Analyzer()`
+without a `Catalog`. Java calls `ProjectFolders.checkProject(...)`, where it called `PlatformJvmKt`. [CHANGELOG.md](https://github.com/MarkusAugust/streamlord/blob/master/CHANGELOG.md)
+lists every declaration.
+
 ## 0.26.0
 
 **HTML in a Kotlin string is no longer read, and `interpolate` is gone.** `interpolate`, `Html` and

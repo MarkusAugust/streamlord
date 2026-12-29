@@ -278,11 +278,14 @@ export class SignalIndex implements vscode.Disposable {
   }
 }
 
-/** Whether a folder on the way to the file, below the workspace folder that holds it, is one the analysis leaves unread. */
+/**
+ * Whether a folder on the way to the file, below the workspace folder that holds it, is one the analysis leaves unread. A file
+ * no workspace folder holds has no folder below one: it was opened by itself, and is read wherever it lies.
+ */
 export function inSkippedFolder(uri: vscode.Uri): boolean {
   const roots = (vscode.workspace.workspaceFolders ?? []).map((f) => (f.uri.path.endsWith("/") ? f.uri.path : `${f.uri.path}/`));
-  const root = roots.filter((r) => uri.path.startsWith(r)).sort((a, b) => b.length - a.length)[0] ?? "/";
-  return skipped(uri.path.slice(root.length));
+  const root = roots.filter((r) => uri.path.startsWith(r)).sort((a, b) => b.length - a.length)[0];
+  return root !== undefined && skipped(uri.path.slice(root.length));
 }
 
 function languageByExtension(uri: vscode.Uri): Language | null {

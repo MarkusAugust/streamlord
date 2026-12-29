@@ -41,7 +41,7 @@ class CatalogNamesTest {
         assertEquals((names("expression") + names("filter")).toSet(), ElementsGuard.evaluatedAttributes)
         assertEquals(names(null).toSet(), ElementsGuard.attributes)
         // Longest first: the guard takes the first prefix a name starts with.
-        assertEquals(listOf("data-star-", "data-"), ElementsGuard.defaultPrefixes)
+        assertEquals(listOf("data-star-", "data-"), ElementsGuard.DEFAULT_PREFIXES)
         assertEquals("data-", DatastarAttributes.prefix)
     }
 

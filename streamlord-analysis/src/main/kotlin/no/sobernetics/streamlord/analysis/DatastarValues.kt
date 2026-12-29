@@ -159,8 +159,14 @@ internal fun swallowed(
     val ahead = s.text.substring(maxOf(0, ip.decodedStart - AROUND), ip.decodedStart)
     return when {
         WRITTEN_AFTER.containsMatchIn(after) || WRITTEN_BEFORE.containsMatchIn(ahead) -> Swallowed.SIGNAL
+
         LITERAL_SIGNAL.containsMatchIn(s.text) -> Swallowed.VALUE
+
         s.text.trim().removePrefix("!") == PLACEHOLDER -> Swallowed.SIGNAL
+
+        // `\${$id}` in a template literal: Kotlin's value would need no `${}` around it.
+        ahead.endsWith("\${") && after.startsWith("}") -> Swallowed.SIGNAL
+
         else -> Swallowed.EITHER
     }
 }

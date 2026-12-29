@@ -1,0 +1,18 @@
+{
+  "$comment": "A </template> in a patch, markup Datastar parses inside <body><template> as it holds no </html>, </head> or </body>, that ends no <template> the file opened: it ends Datastar's template, and the browser patches in nothing after it. stray-template-end, a warning on the end tag, the first such alone; none on a page, in raw text, or for one that ends a template the file opened. In the format of html.json, with path as in template-value-as-expression.json.",
+  "kind": "html",
+  "cases": [
+    {"name":"a </template> that ends no <template> of the file is a warning on the end tag, and what follows it is not judged","source":"<div data-signals:open=\"false\"></div>\n</template>\n<p data-show=\"$open\"></p>\n","issues":[{"code":"stray-template-end","start":38,"end":49,"severity":"warning","message":"This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->."}]},
+    {"name":"it ends Datastar's template from inside an element left open","source":"<div data-text=\"$a +\"></div><p></template><span data-text=\"$b +\"></span>","issues":[{"code":"expression-syntax"},{"code":"stray-template-end","start":31,"end":42}]},
+    {"name":"and from a cell of a table","source":"<table><tr><td>x</template><div></div></td></tr></table>","issues":[{"code":"stray-template-end","start":16,"end":27}]},
+    {"name":"and from an svg","source":"<svg><g></template><circle></circle></g></svg>","issues":[{"code":"stray-template-end","start":8,"end":19}]},
+    {"name":"one that ends a template the file opened is none, and the next one is","source":"<template><p></p></template></template><div></div>","issues":[{"code":"stray-template-end","start":28,"end":39}]},
+    {"name":"the first alone: a second ends nothing, as no template is open","source":"</template><div></div></template>","issues":[{"code":"stray-template-end","start":0,"end":11}]},
+    {"name":"a template the file opens and closes is silent","source":"<template><div data-signals:a=\"1\"></div></template>\n<p data-text=\"$a\"></p>\n","issues":[]},
+    {"name":"in raw text it is text, and silent","source":"<textarea></template></textarea><script>\"</template>\"</script><title></template></title>","issues":[]},
+    {"name":"a page has no template of Datastar's to end, so it is silent","source":"<!DOCTYPE html>\n<html><body><div></div></template></body></html>\n","issues":[]},
+    {"name":"in a template file read as a patch it is a warning too","source":"{% if open %}<p>Open</p>{% endif %}\n</div>\n</template>\n","path":"templates/footer.peb","issues":[{"code":"stray-template-end","start":43,"end":54}]},
+    {"name":"a Thymeleaf fragment's own tags change nothing of it","source":"<th:block th:fragment=\"end\">\n</div>\n</template>\n</th:block>\n","path":"templates/fragments.html","issues":[{"code":"stray-template-end","start":36,"end":47}]},
+    {"name":"a template file read as a page is silent","source":"<body>\n</template>\n</body>\n","path":"templates/layout.peb","issues":[]}
+  ]
+}

@@ -365,10 +365,13 @@ public class LiveDatastarStream private constructor(
          *
          * The headers the server answered with are in [responseHeaders].
          *
-         * @param headers Added to the request, for a session cookie or an authorization header.
+         * The parameters stand in the order `MockMvcTester.datastar` in streamlord-spring takes them:
+         * where to, the signals, and how long to wait last.
+         *
          * @param signals The signals the page sends, one JSON object as text. `{}` unless given, which
          *   is what a page with no signals sends: the client always sends the parameter, so a handler
          *   that reads signals sees an object, never none.
+         * @param headers Added to the request, for a session cookie or an authorization header.
          * @throws AssertionError when the connection fails, no answer starts within [timeout], or
          *   the answer is not a 200 `text/event-stream`. That last one prints the answer's headers,
          *   a cookie's value held back, and the first KiB of its body, or as much as came within a
@@ -376,9 +379,9 @@ public class LiveDatastarStream private constructor(
          */
         public fun open(
             uri: URI,
+            signals: String = "{}",
             headers: Map<String, String> = emptyMap(),
             timeout: Duration = DEFAULT_TIMEOUT,
-            signals: String = "{}",
         ): LiveDatastarStream {
             val request =
                 HttpRequest

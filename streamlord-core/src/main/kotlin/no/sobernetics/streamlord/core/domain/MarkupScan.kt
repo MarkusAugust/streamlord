@@ -87,12 +87,13 @@ public interface MarkupVisitor {
      * An element the browser's tree holds, by the tag it was made for, and the element of a tag it stands in, or -1
      * for none, past those the tree builder makes up, as the `<tbody>` of a `<tr>` in a `<table>`. [copy] says which
      * of a tag's elements it is: 0 for the tag's own, 1 and on for the copies the tree builder makes of a formatting
-     * element left open, `<b>` opened again after a `</p>`; [parentCopy] says the same of the parent. It follows the
+     * element left open, `<b>` opened again after a `</p>`, and those a `<selectedcontent>` holds of what the selected
+     * `<option>` holds; [parentCopy] says the same of the parent. It follows the
      * HTML standard's tree construction, where the walk's own stack of open elements does not: a `<div>` in a table
      * stands before the table, a `<form>` in one holds nothing. A tag the tree builder drops is reported where it
-     * would have stood. The markup is read as Datastar reads a patch: as a page where it holds `</html>`, `</head>`
-     * or `</body>` outside an svg, and otherwise inside `<body><template>`. Reported, once the markup is walked, only
-     * when [walkMarkup] is asked for it.
+     * would have stood, and to [dropped]. The markup is read as Datastar reads a patch: as a page where it holds
+     * `</html>`, `</head>` or `</body>` outside an svg, and otherwise inside `<body><template>`. Reported, once the
+     * markup is walked, only when [walkMarkup] is asked for it.
      */
     public fun parent(
         start: Int,
@@ -100,6 +101,24 @@ public interface MarkupVisitor {
         parent: Int,
         parentCopy: Int,
     ): Unit = Unit
+
+    /**
+     * A start tag of which the browser's tree holds no element, and whose attributes no element takes: a `<td>` or a
+     * `<caption>` outside a table, a second `<form>` on a page, a `<frame>` outside a frameset, what a `<frameset>`
+     * takes out with the body, and what a `<selectedcontent>` held where a copy of the selected option takes its
+     * place. In a patch, every tag after a `</template>` that ends the template Datastar parses the patch in, since
+     * Datastar patches in nothing that follows it. A page's second `<html>` or `<body>` is none: its attributes go to
+     * the page's own. Reported with [parent], only when [walkMarkup] is asked for it.
+     */
+    public fun dropped(start: Int): Unit = Unit
+
+    /**
+     * In a patch, the end tag that ends the template Datastar parses the patch in, by where it starts: the first
+     * `</template>` that ends no `<template>` the patch opened, outside raw text. A second ends nothing, as the body has
+     * no template open, and a page has none of Datastar's to end. Reported with [parent], only when [walkMarkup] is
+     * asked for it.
+     */
+    public fun patchEnded(start: Int): Unit = Unit
 
     /**
      * Template code between a tag's attributes, which [walkMarkup] passes over with templates and which
@@ -373,7 +392,16 @@ private fun scanMarkupTracked(
     comments: Set<String> = emptySet(),
     parents: Boolean = false,
 ): Boolean {
-    val tree = if (parents && context == NS_HTML) TreeBuilder(visitor::parent, TreeBuilder.readsAsPage(html)) else null
+    val tree =
+        if (parents && context == NS_HTML) {
+            TreeBuilder(visitor::parent, TreeBuilder.readsAsPage(html), visitor::dropped, visitor::patchEnded)
+        } else {
+            null
+        }
+
+    // Whether a tag is a template engine's own, `<th:block>` or `<c:forEach>`: a name with a colon, which no HTML or
+    // custom element has, and which the engine takes out before the browser sees the page.
+    fun engineTag(name: String): Boolean = templates && ':' in name
     val stackNs = ArrayList<Int>()
     val ends = if (templates) TemplateEnds(html, comments) else null
     val stackName = ArrayList<String>()
@@ -641,8 +669,8 @@ private fun scanMarkupTracked(
                 visitor.tag(lt, if (end < 0) n else end)
                 val name = tagName(html, lt + 2)
                 visitor.endTag(name, lt, if (end < 0) n else end)
-                if (end < 0) return false
-                tree?.endTag(name)
+                if (end < 0) return false.also { if (!engineTag(name)) tree?.endTagAtEnd(name, lt, html, lt + 2) }
+                if (!engineTag(name)) tree?.endTag(name, lt)
                 // A `</p>` or `</br>` in foreign content closes the foreign elements, as an exiting tag does.
                 if (foreignNow && (name == "p" || name == "br")) exitForeign(lt)
                 val at = if (name == "br") -1 else endTagTarget(name)
@@ -672,7 +700,7 @@ private fun scanMarkupTracked(
             if (end < 0) {
                 visitor.startTag(name, lt, n, selfClosing = false, rawText = false)
                 // No text follows a tag the markup ends in: a patch's own end follows it, as attributes or as its name.
-                tree?.startTag(name, lt, false, snoop.attributes, markup = true)
+                if (engineTag(name)) tree?.engineTag(lt) else tree?.startTagAtEnd(name, lt, snoop.attributes, html, lt + 1)
                 return false
             }
             // A `/` that ends an unquoted value is part of the value, not a self-closing mark.
@@ -692,7 +720,9 @@ private fun scanMarkupTracked(
             // A raw-text opener in a template's comment or construct that does not close in there opens nothing.
             val markup = within >= 0 && name in RAW_TEXT && ends?.closesBefore("</$name", i, within, ignoreCase = true) == false
             // Where the tree builder runs, it decides whether the body is text, as the browser's decides it for its tokenizer.
-            val text = tree?.startTag(name, lt, selfClosing, snoop.attributes, markup)
+            val engine = engineTag(name)
+            if (engine) tree?.engineTag(lt)
+            val text = if (engine) tree?.let { false } else tree?.startTag(name, lt, selfClosing, snoop.attributes, markup)
             if (tree?.dropsNewline == true) newlineAt = end
             val raw = name.takeIf { text ?: (html5 && name in RAW_TEXT && !markup) }
             visitor.startTag(name, lt, end, selfClosing, raw != null)
@@ -1239,9 +1269,6 @@ private fun isTemplateComment(
     at: Int,
 ): Boolean = html.startsWith("<#--", at) || html.startsWith("<%--", at) || TEMPLATE_COMMENTS.any { html.startsWith(it.first, at) }
 
-/** Where Go's comment ends: at its closing braces, or at ` -}}` where it trims the space after it. */
-private val GO_COMMENT_CLOSERS = listOf("*/}}", "*/ -}}")
-
 /**
  * The comments a tag's walk reads itself: not those the catalog's `{{` and `<%` end, nor `{#`, which
  * [TemplateEnds.end] ends at its closer wherever that stands. Each ends only where no tag starts before its closer.
@@ -1269,14 +1296,8 @@ internal class TemplateEnds(
     private val html: String,
     comments: Set<String> = emptySet(),
 ) {
-    /**
-     * The comments of [TEMPLATE_COMMENTS] the file's engine removes, each with the closers that end it, which end
-     * in text wherever they close: Go's trims the space beside it too, `{{- /* */ -}}`.
-     */
-    private val own: List<Pair<String, List<String>>> =
-        TEMPLATE_COMMENTS.filter { it.first in comments }.flatMap { (open, close) ->
-            if (open == "{{/*") listOf(open to GO_COMMENT_CLOSERS, "{{- /*" to GO_COMMENT_CLOSERS) else listOf(open to listOf(close))
-        }
+    /** The comments the file's engine removes, as that engine reads them, which end in text wherever they close. */
+    private val own: EngineComments? by lazy(LazyThreadSafetyMode.NONE) { comments.firstOrNull()?.let { EngineComments(html, it) } }
 
     /** Where the `)` that closes each `(` stands, counting brackets from it, or -1 where none does. */
     private val closingBracket: IntArray by lazy(LazyThreadSafetyMode.NONE) { closing('(', ')') }
@@ -1339,14 +1360,8 @@ internal class TemplateEnds(
         return if (end < 0) -1 else end + close.length
     }
 
-    /** Where a comment the file's engine removes that starts at [at] ends, at the first of its closers; or -1. Razor's `@@*` writes `@*`. */
-    private fun ownCommentEnd(at: Int): Int {
-        val (open, closers) = own.firstOrNull { html.startsWith(it.first, at) } ?: return -1
-        if (open == "@*" && html.getOrNull(at - 1) == '@') return -1
-        return closers
-            .minOf { close -> indexOf(close, at + open.length).let { if (it < 0) Int.MAX_VALUE else it + close.length } }
-            .takeIf { it != Int.MAX_VALUE } ?: -1
-    }
+    /** Where a comment the file's engine removes that starts at [at] ends, or -1. */
+    private fun ownCommentEnd(at: Int): Int = own?.endAt(at) ?: -1
 
     /** Where the line that holds [at] ends. */
     private fun lineEnd(at: Int): Int = indexOf("\n", at).let { if (it < 0) html.length else it }

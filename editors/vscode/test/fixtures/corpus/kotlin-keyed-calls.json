@@ -1,0 +1,8 @@
+{
+  "$comment": "Keyed DSL calls, judged by both editors alike: the key is the key and only the argument after it the expression, `dataClass(\"hidden\", expression)` and `dataAttr(\"xlink:href\", expression)`, whatever comes after the expression and whether or not the expression is a literal.",
+  "kind": "kotlin",
+  "cases": [
+    {"name":"the key of a keyed call is its key, never its expression, where the expression is a value","source":"import no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\nconst val HREF = \"'/a'\"\nconst val OPEN = \"true\"\nfun FlowContent.f() = a {\n    dataAttr(\"xlink:href\", HREF)\n    dataClass(\"hidden\", OPEN, Case.CAMEL)\n    dataStyle(\"--gap\", HREF)\n    dataComputed(\"total\", OPEN)\n}","issues":[]},
+    {"name":"the expression after a key is judged where a case or a key follows or comes before it, a + chain too","source":"import no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\nfun FlowContent.f(id: String) = a {\n    dataClass(\"hidden\", \"go('\" + id + \"')\", Case.CAMEL)\n    dataAttr(\"title\", \"'\" + id + \"'\")\n}","issues":[{"code":"unsafe-interpolation","start":131,"end":133,"severity":"warning"},{"code":"unsafe-interpolation","start":182,"end":184,"severity":"warning"}]}
+  ]
+}

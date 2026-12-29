@@ -44,6 +44,7 @@ export const NAVIGATION: Section[] = [
       { slug: "live-views", title: "Live views and loading indicators" },
       { slug: "testing", title: "Test an endpoint" },
       { slug: "editors", title: "Editors and CI" },
+      { slug: "coding-agents", title: "Coding agents" },
     ],
   },
   {

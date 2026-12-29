@@ -91,18 +91,24 @@ public enum class IntlType(
 /**
  * `@intl(type, value, options, locale)` (Pro): locale-aware formatting.
  *
+ * ```kotlin
+ * intl(IntlType.NUMBER, signal("price"), "nb-NO", options = mapOf("style" to "currency", "currency" to "NOK"))
+ * ```
+ *
+ * The locales come after the value, so they can be passed as they are, and the options by name.
+ *
  * @param value A raw JavaScript expression, e.g. `signal("price")` or `new Date()`, written in
  * parentheses, so it stays one argument whatever it holds.
+ * @param locales One or more BCP 47 locales; omitted means the browser's.
  * @param options Passed to the `Intl` constructor as an object literal. For [IntlType.RELATIVE_TIME]
  * and [IntlType.DISPLAY_NAMES] it is always written, empty or not: the client reads a field of it
  * (`unit`, `type`) and throws without one.
- * @param locales One or more BCP 47 locales; omitted means the browser's.
  */
 public fun intl(
     type: IntlType,
     value: String,
-    options: Map<String, Any?> = emptyMap(),
     vararg locales: String,
+    options: Map<String, Any?> = emptyMap(),
 ): String =
     buildString {
         require(value.isNotBlank()) { "the value of intl must not be blank" }

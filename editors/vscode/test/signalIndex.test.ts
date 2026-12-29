@@ -423,6 +423,26 @@ describe("signal index", () => {
     }
   });
 
+  it("reads a document no folder holds under a hidden or a build folder, which is no folder of the workspace's", async () => {
+    const opened = capture<vscode.TextDocument>("onDidOpenTextDocument");
+    workspace.workspaceFolders = [{ uri: Uri.file("/home/app") }];
+    try {
+      const index = new SignalIndex(new Set());
+      // A checkout in a hidden folder, `~/.wt/x`, or a page kept under `build/`: the folders lie above any the workspace has.
+      const hidden = doc("/home/.wt/elsewhere/alone.html", "html", `<div data-signals:alone="1"></div>`);
+      const built = doc("/tmp/build/page.html", "html", `<div data-signals:built="1"></div>`);
+      workspace.textDocuments = [hidden as never, built as never];
+      opened.fire(hidden);
+      opened.fire(built);
+      assert.deepEqual([...index.allDefinitions()].sort(), ["alone", "built"]);
+      assert.deepEqual([...(await index.allPlaces()).keys()].sort(), ["file:///home/.wt/elsewhere/alone.html", "file:///tmp/build/page.html"]);
+    } finally {
+      opened.restore();
+      workspace.textDocuments = [];
+      workspace.workspaceFolders = undefined;
+    }
+  });
+
   it("leaves a git diff or an untitled buffer out", () => {
     const index = new SignalIndex(new Set());
     index.update(doc("/g/page.html", "html", `<div data-signals:oldName="1"></div>`, 1, "git"));

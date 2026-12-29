@@ -47,7 +47,8 @@ export async function llmsTxt(site: URL): Promise<string> {
     return `## ${section.title}\n\n${lines.join("\n")}`
   })
   const full = new URL("/llms-full.txt", site).href
-  return `# Streamlord\n\n> ${SUMMARY}\n\n${ABOUT} Every page in one file: ${full}\n\n${sections.join("\n\n")}\n`
+  const rules = new URL("/rules.txt", site).href
+  return `# Streamlord\n\n> ${SUMMARY}\n\n${ABOUT} Every page in one file: ${full}\n\nThe rules alone, for a coding agent, with every code the check gives: ${rules}\n\n${sections.join("\n\n")}\n`
 }
 
 /** Every page of what has shipped in reading order, as the Markdown it is written in. */

@@ -7,7 +7,13 @@ import { RunningServers } from "../src/serverLog.ts";
 import { files, Position, settings, unreadable, Uri, window, workspace } from "./vscode-mock.ts";
 
 /** An inspector with a stand-in panel that records what it posts to the page. */
-function inspector(): { apply: (signals: string, onlyIfMissing?: string) => void; ready: () => Promise<void>; posted: { type: string; [k: string]: unknown }[] } {
+function inspector(): {
+  apply: (signals: string, onlyIfMissing?: string) => void;
+  elements: () => void;
+  ready: () => Promise<void>;
+  handle: (msg: unknown) => Promise<void>;
+  posted: { type: string; [k: string]: unknown }[];
+} {
   const posted: { type: string }[] = [];
   const context = { subscriptions: [] as unknown[] };
   const store = {
@@ -18,15 +24,16 @@ function inspector(): { apply: (signals: string, onlyIfMissing?: string) => void
     recent: () => [],
     lastUsed: () => undefined,
   };
-  // The panel, applyFrame and handle are private to the class.
+  // The panel, receive and handle are private to the class.
   const i = new Inspector(context as never, store as never, null as never) as any;
   i.panel = { webview: { postMessage: (m: { type: string }) => posted.push(m) } };
   const apply = (signals: string, onlyIfMissing?: string) => {
     const args: Record<string, string> = { signals, ...(onlyIfMissing !== undefined ? { onlyIfMissing } : {}) };
     const frame: DatastarFrame = { event: "datastar-patch-signals", id: null, retry: null, args, raw: "", receivedAt: 0 };
-    i.applyFrame(frame);
+    i.receive(frame);
   };
-  return { apply, ready: () => i.handle({ type: "ready" }), posted: posted as { type: string; [k: string]: unknown }[] };
+  const elements = () => i.receive({ event: "datastar-patch-elements", id: null, retry: null, args: { elements: "<p>x</p>" }, raw: "", receivedAt: 0 });
+  return { apply, elements, ready: () => i.handle({ type: "ready" }), handle: (msg: unknown) => i.handle(msg), posted: posted as { type: string; [k: string]: unknown }[] };
 }
 
 describe("inspector signal store", () => {
@@ -55,7 +62,7 @@ describe("inspector signal store", () => {
         "though the signals still change, element patches still land and new bindings show the current value.",
     ]);
     apply('{"d":3}');
-    assert.equal(JSON.stringify(posted.at(-1)?.signals), '{"a":[7,2],"b":1,"d":3}');
+    assert.equal(JSON.stringify(posted.filter((m) => m.type === "signals").at(-1)?.signals), '{"a":[7,2],"b":1,"d":3}');
   });
 
   // A patch Streamlord refuses on purpose says so, and nothing about the page standing still.
@@ -82,7 +89,67 @@ describe("inspector signal store", () => {
     apply('{"a":1}');
     apply('{"a":2,"b":2}', "\ufefftrue\u2028");
     apply('{"b":3,"c":3}', "\u001ctrue");
-    assert.equal(JSON.stringify(posted.at(-1)?.signals), '{"a":1,"b":3,"c":3}');
+    assert.equal(JSON.stringify(posted.filter((m) => m.type === "signals").at(-1)?.signals), '{"a":1,"b":3,"c":3}');
+  });
+});
+
+describe("inspector replay", () => {
+  type Replay = { at: number | null; newest: number; label: string; back: boolean; forward: boolean; live: boolean };
+  const last = (posted: { type: string; [k: string]: unknown }[]) => posted.filter((m) => m.type === "signals").at(-1) as unknown as { signals: unknown; replay: Replay };
+
+  it("numbers each event as it posts it, and says the store is live", () => {
+    const { apply, elements, posted } = inspector();
+    apply('{"n":1}');
+    elements();
+    assert.deepEqual(posted.filter((m) => m.type === "frame").map((m) => m.n), [1, 2]);
+    assert.deepEqual(last(posted).replay, { at: null, newest: 2, label: "Live", back: true, forward: false, live: true });
+  });
+
+  it("steps back through the store after each event, and forward to live", async () => {
+    const { apply, elements, handle, posted } = inspector();
+    apply('{"n":1,"gone":true}');
+    elements();
+    apply('{"n":2,"gone":null}');
+    await handle({ type: "replay", step: "back" });
+    assert.deepEqual(last(posted), { type: "signals", signals: { n: 2 }, replay: { at: 3, newest: 3, label: "At event #3, the newest", back: true, forward: true, live: false } });
+    await handle({ type: "replay", step: "back" });
+    await handle({ type: "replay", step: "back" });
+    assert.deepEqual(last(posted).signals, { n: 1, gone: true });
+    assert.deepEqual(last(posted).replay, { at: 1, newest: 3, label: "At event #1, 2 newer", back: false, forward: true, live: false });
+    await handle({ type: "replay", step: "forward" });
+    assert.equal(last(posted).replay.at, 2);
+    await handle({ type: "replay", step: "live" });
+    assert.deepEqual(last(posted).signals, { n: 2 });
+    assert.equal(last(posted).replay.live, true);
+  });
+
+  it("stays at the event shown when a new one arrives, and says there are newer", async () => {
+    const { apply, handle, posted } = inspector();
+    apply('{"n":1}');
+    await handle({ type: "replay", step: "back" });
+    apply('{"n":2}');
+    apply('{"n":3}');
+    assert.deepEqual(last(posted).signals, { n: 1 });
+    assert.equal(last(posted).replay.label, "At event #1, 2 newer");
+    await handle({ type: "replay", step: "live" });
+    assert.deepEqual(last(posted).signals, { n: 3 });
+  });
+
+  it("goes live on Reset signals, and numbers from one again after Clear and on a page that starts anew", async () => {
+    const { apply, handle, ready, posted } = inspector();
+    apply('{"n":1}');
+    await handle({ type: "replay", step: "back" });
+    await handle({ type: "reset" });
+    assert.deepEqual(last(posted), { type: "signals", signals: {}, replay: { at: null, newest: 1, label: "Live", back: true, forward: false, live: true } });
+    apply('{"n":2}');
+    await handle({ type: "replay", step: "back" });
+    await handle({ type: "clear" });
+    assert.deepEqual(last(posted), { type: "signals", signals: { n: 2 }, replay: { at: null, newest: 0, label: "Live", back: false, forward: false, live: true } });
+    apply('{"n":3}');
+    assert.equal(posted.filter((m) => m.type === "frame").at(-1)?.n, 1);
+    await ready();
+    assert.deepEqual(last(posted).replay, { at: null, newest: 0, label: "Live", back: false, forward: false, live: true });
+    assert.deepEqual(last(posted).signals, { n: 3 });
   });
 });
 

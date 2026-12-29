@@ -28,6 +28,10 @@ dependencies {
         bundledPlugin("tanvd.grazi")
         // For the tests alone: a template file it gives an HTML tree beside its own.
         testBundledPlugin("com.intellij.velocity")
+        // For the tests alone: the TextMate bundles IntelliJ reads a .twig, .php, .cshtml, .hbs, .erb or .ejs file with
+        // where no plugin of the engine's is installed, and the JavaScript plugin, which injects HTML into a script's string.
+        testBundledPlugin("org.jetbrains.plugins.textmate")
+        testBundledPlugin("JavaScript")
         testFramework(TestFrameworkType.Platform)
     }
 
@@ -122,6 +126,8 @@ intellijPlatform {
 
     publishing {
         token = providers.environmentVariable("JETBRAINS_MARKETPLACE_TOKEN")
+        // CI sets eap while Streamlord itself is a pre-release.
+        channels = providers.environmentVariable("JETBRAINS_CHANNEL").map { listOf(it) }.orElse(listOf("default"))
     }
 }
 

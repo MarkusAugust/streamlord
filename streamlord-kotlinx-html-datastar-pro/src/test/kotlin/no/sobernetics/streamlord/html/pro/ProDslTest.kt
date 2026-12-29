@@ -163,26 +163,26 @@ class ProDslTest {
             intl(
                 IntlType.NUMBER,
                 "1000000",
-                mapOf("style" to "currency", "currency" to "USD"),
+                options = mapOf("style" to "currency", "currency" to "USD"),
             ),
         )
-        assertEquals("""@intl('datetime', (new Date()), {}, 'de-AT')""", intl(IntlType.DATETIME, "new Date()", locales = arrayOf("de-AT")))
+        assertEquals("""@intl('datetime', (new Date()), {}, 'de-AT')""", intl(IntlType.DATETIME, "new Date()", "de-AT"))
         assertEquals("""@intl('number', (${'$'}n))""", intl(IntlType.NUMBER, signal("n")))
         // The client reads options.unit and options.type without a guard, so these always get an object.
         assertEquals("""@intl('relativeTime', (-3), {})""", intl(IntlType.RELATIVE_TIME, "-3"))
-        assertEquals("""@intl('displayNames', ('nb'), {}, 'en')""", intl(IntlType.DISPLAY_NAMES, "'nb'", locales = arrayOf("en")))
+        assertEquals("""@intl('displayNames', ('nb'), {}, 'en')""", intl(IntlType.DISPLAY_NAMES, "'nb'", "en"))
         assertEquals(
             """@intl('displayNames', ('nb'), {type: 'language'})""",
-            intl(IntlType.DISPLAY_NAMES, "'nb'", mapOf("type" to "language")),
+            intl(IntlType.DISPLAY_NAMES, "'nb'", options = mapOf("type" to "language")),
         )
         assertEquals(
             """@intl('list', (${'$'}items), {type: 'conjunction'}, ['nb', 'en'])""",
             intl(
                 IntlType.LIST,
                 signal("items"),
-                mapOf("type" to "conjunction"),
                 "nb",
                 "en",
+                options = mapOf("type" to "conjunction"),
             ),
         )
     }

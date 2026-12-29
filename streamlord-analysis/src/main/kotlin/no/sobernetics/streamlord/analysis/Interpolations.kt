@@ -516,7 +516,24 @@ internal fun wholeCall(
 internal class Formatted(
     val literal: KotlinString,
     val args: List<Pair<String, Int>>,
+    /** What `trimMargin` strips from the start of each line before the literal is formatted, null where it is not called. */
+    val margin: String? = null,
 ) {
+    /** The literal's text as the code that runs reads it: each margin a `trimMargin` strips is blank, so that nothing moves. */
+    val code: String
+        get() {
+            if (margin.isNullOrEmpty()) return literal.text
+            return literal.text.split('\n').joinToString("\n") { line ->
+                val indent = line.length - line.trimStart(' ', '\t').length
+                if (line.startsWith(margin, indent)) {
+                    line.substring(0, indent) + " ".repeat(margin.length) +
+                        line.substring(indent + margin.length)
+                } else {
+                    line
+                }
+            }
+        }
+
     /** The argument each `%s` writes as text, with where the specifier stands in [literal]'s text; `%<s` writes the one before. */
     fun texts(): List<Pair<Int, Pair<String, Int>>> {
         var next = 0
@@ -545,10 +562,17 @@ internal fun formatted(text: String): Formatted? {
             value
         }
     val static = call.receiver!!.trim() == "String"
-    val literal = stringLiteral(if (static) args.firstOrNull()?.first.orEmpty() else call.receiver.trim()) ?: return null
+    // A literal trimmed before it is formatted, `"""…""".trimIndent().format(q)`, says what it said: only its margin goes.
+    val trim = if (static) null else TRIMMED.find(call.receiver.trim())
+    val receiver = call.receiver.trim().let { if (trim != null) it.substring(0, trim.range.first).trimEnd() else it }
+    val literal = stringLiteral(if (static) args.firstOrNull()?.first.orEmpty() else receiver) ?: return null
     if (literal.interpolations.isNotEmpty()) return null
-    return Formatted(literal, if (static) args.drop(1) else args)
+    val margin = trim?.takeIf { it.groupValues[1] == "Margin" }?.let { it.groups[2]?.value ?: "|" }
+    return Formatted(literal, if (static) args.drop(1) else args, margin)
 }
+
+/** A trim call that ends a literal's text, its margin as a literal where `trimMargin` names one. */
+private val TRIMMED = regex("""\.\s*trim(Indent|Margin)\s*\(\s*(?:$MARGIN_ARGUMENT)?\)$""")
 
 /** A specifier of Java's Formatter: its position where it names one, its flags, and its conversion. */
 private val JAVA_FORMAT_SPECIFIER = regex("""%(?:(\d+)\$)?([-#+ 0,(<]*)\d*(?:\.\d+)?([a-zA-Z%])""")

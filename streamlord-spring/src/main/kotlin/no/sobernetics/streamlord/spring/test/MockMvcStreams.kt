@@ -46,7 +46,7 @@ import kotlin.time.TimeSource
  *
  * It sends what the test writes and nothing more. A request that leaves an exception unresolved,
  * a failure after a stream's first event among them, answers 500 with it as the body, as Spring's
- * own MockMvc binding does. An answer that has not ended after [asyncTimeout], all its cycles
+ * own MockMvc binding does. An answer that has not ended after [timeout], all its cycles
  * together, is stopped and throws: a stream that stays open needs a real server, and
  * `LiveDatastarStream` from streamlord-test. A thread interrupted before the call, or while it
  * waits for a cycle, stops the stream too, and gets an [InterruptedException] with the thread still
@@ -56,9 +56,9 @@ import kotlin.time.TimeSource
  *
  * Both helpers are for Kotlin: the `Duration` parameter gives them JVM names Java cannot call.
  */
-public fun MockMvc.datastarRequestFactory(asyncTimeout: Duration = 10.seconds): ClientHttpRequestFactory {
-    checkTimeout(asyncTimeout)
-    return ClientHttpRequestFactory { uri, method -> DispatchingRequest(this, asyncTimeout, method, uri) }
+public fun MockMvc.datastarRequestFactory(timeout: Duration = 10.seconds): ClientHttpRequestFactory {
+    checkTimeout(timeout)
+    return ClientHttpRequestFactory { uri, method -> DispatchingRequest(this, timeout, method, uri) }
 }
 
 /**
@@ -72,8 +72,12 @@ public fun MockMvc.datastarRequestFactory(asyncTimeout: Duration = 10.seconds): 
  * val events = datastarEvents(mvc.datastar(HttpMethod.GET, "/feed", """{"heads":13}""").response.contentAsString)
  * ```
  *
- * An answer that has not ended after [asyncTimeout] is stopped and throws, as with
- * [datastarRequestFactory], and so does an interrupt.
+ * [signals] are `{}` unless given, which is what a page with no signals sends: the client always
+ * sends them, so a handler that reads signals sees an object. Pass `null` to send none, as no
+ * Datastar client does. An answer that has not ended after [timeout] is stopped and throws, as
+ * with [datastarRequestFactory], and so does an interrupt. The parameters stand in the order
+ * `LiveDatastarStream.open` in streamlord-test takes them: where to, the signals, and how long to
+ * wait last.
  *
  * A bad request's status comes from `StreamlordExceptionHandler`: give a Boot test
  * `@Import(StreamlordExceptionHandler::class)` unless the application imports it, or the result
@@ -84,10 +88,10 @@ public fun MockMvc.datastarRequestFactory(asyncTimeout: Duration = 10.seconds): 
 public fun MockMvcTester.datastar(
     method: HttpMethod,
     uri: String,
-    signals: String? = null,
-    asyncTimeout: Duration = 10.seconds,
+    signals: String? = "{}",
+    timeout: Duration = 10.seconds,
 ): MvcTestResult {
-    val deadline = Deadline(asyncTimeout)
+    val deadline = Deadline(timeout)
     throwIfInterrupted()
     val name = method.name()
     val inQuery = signals != null && ClientRequest.bodyless(name)
@@ -135,7 +139,7 @@ private fun dispatchOf(started: MvcResult) =
         }
     }
 
-private fun checkTimeout(timeout: Duration) = require(timeout.isPositive()) { "asyncTimeout must be positive, was $timeout" }
+private fun checkTimeout(timeout: Duration) = require(timeout.isPositive()) { "timeout must be positive, was $timeout" }
 
 /** The time an answer has, all its cycles together, from when it was sent. */
 private class Deadline(
@@ -202,12 +206,12 @@ private class StreamDidNotEnd(
 
 private class DispatchingRequest(
     private val mvc: MockMvc,
-    private val asyncTimeout: Duration,
+    private val timeout: Duration,
     method: HttpMethod,
     uri: URI,
 ) : MockClientHttpRequest(method, uri) {
     override fun executeInternal(): ClientHttpResponse {
-        val deadline = Deadline(asyncTimeout)
+        val deadline = Deadline(timeout)
         throwIfInterrupted()
         val result =
             try {

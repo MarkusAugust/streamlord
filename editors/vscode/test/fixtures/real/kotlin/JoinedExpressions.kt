@@ -11,4 +11,11 @@ fun FORM.order() {
         "${'$'}questReward > 0 && " +
         "@pots('/quests')"
     button { dataOnClick("${'$'}questReward = 1; " + "@get('/more')") }
+    button { dataOnClick($$"$questReward > 0 && " + "@post('/quests')") }
+    button {
+        dataOnClick(
+            $$"$questReward > 0 && " +
+                "@post('/quests')",
+        )
+    }
 }

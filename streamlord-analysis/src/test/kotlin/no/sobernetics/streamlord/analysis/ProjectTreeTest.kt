@@ -98,12 +98,13 @@ class ProjectTreeTest {
         )
     }
 
-    // FreeMarker writes ${...} before the browser reads the value, so inside a JavaScript template it is the engine's too.
+    // FreeMarker writes ${...} before the browser reads the value, so inside a JavaScript template it is the engine's too: a value
+    // written into the expression. In plain HTML it is JavaScript's, where `user.name!'x'` does not parse.
     @Test
     fun `judges a template file by the rules of the engine its name gives it`() {
         val page = "<p data-text=\"`Hi \${user.name!'x'}`\"></p>\n"
         assertEquals(
-            listOf("templates/hello.html" to IssueCode.EXPRESSION_SYNTAX),
+            listOf("templates/hello.ftl" to IssueCode.VALUE_AS_EXPRESSION, "templates/hello.html" to IssueCode.EXPRESSION_SYNTAX),
             found("templates/hello.ftl" to page, "templates/hello.html" to page).map { it.first to it.second },
         )
     }

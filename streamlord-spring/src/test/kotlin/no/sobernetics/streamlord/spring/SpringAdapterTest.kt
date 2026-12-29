@@ -33,7 +33,7 @@ class SpringAdapterTest {
         val page: Int = 1,
     )
 
-    private val streamlord = Streamlord(codec = JacksonSignalsCodec.default())
+    private val streamlord = Streamlord(codec = JacksonSignalsCodec())
 
     @Test
     fun `streaming response body writes sse with headers`() {

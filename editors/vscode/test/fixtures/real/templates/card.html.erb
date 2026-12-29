@@ -1,0 +1,6 @@
+<%# An ERB template VS Code opens as Ruby, its own Ruby support claiming .erb: Streamlord reads it by its name. %>
+<div data-signals="{erbOpen: false}">
+  <span data-text="'<%= name %>'"></span>
+  <button data-on:click="$erbOpen = !$erbOpen">Toggle</button>
+  <p data-show="$erbOpen"><%= details %></p>
+</div>

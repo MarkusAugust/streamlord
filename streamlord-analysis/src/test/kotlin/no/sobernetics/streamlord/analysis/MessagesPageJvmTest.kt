@@ -42,8 +42,9 @@ class MessagesPageJvmTest {
     }
 
     @Test
-    fun `the HTML examples of the policy and indicator entries give their code as wrong, and nothing as right`() {
-        for (code in listOf("indicator-shared", "indicator-invalid-form", "invalid-nonce", "unneeded-unsafe-eval")) {
+    fun `the HTML examples of the policy, indicator, template and patch entries give their code as wrong, and nothing as right`() {
+        val codes = listOf("indicator-shared", "indicator-invalid-form", "invalid-nonce", "unneeded-unsafe-eval", "value-as-expression")
+        for (code in codes + "stray-template-end") {
             val block =
                 page
                     .drop(page.indexOf("### `$code`"))

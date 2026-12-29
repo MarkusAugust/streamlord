@@ -25,9 +25,14 @@ If you mean the server's value, a number or a boolean can stand in an expression
 with `js(name)`.
 
 Severity: Error. Also in an attribute or a DSL call that takes a signal's name, such as `data-bind`
-or `dataBind("$query")`, where the name is written without the dollar. Hint where Kotlin has a value
-of that name that may well be the one you mean: a number or a boolean read in a longer expression, as
-in `$count * 2`, or a value that holds a signal's name.
+or `dataBind("$query")`, where the name is written without the dollar. There `"$query"` alone is the
+trap whatever `query` holds, and so is a number or a boolean. Two forms stay silent, since they name a
+signal on purpose: a `const val` of text, `dataBind("$FIELD")` with `const val FIELD = "query"`, and a
+value that is only part of the name, `dataBind("row$i")` or `dataBind("form.$field")`.
+
+In an expression, a constant in capitals, `dataShow("$LIMIT > 0")`, is yours, and so is a number
+beside an escaped signal, `\$count < $max`. Where Kotlin has a number or a boolean of that name and it is
+read in a longer expression, as in `$count * 2`, either may be meant, so it is a hint.
 
 Quick fix: write the helper that says it, `signal("count")`, or `increment("count")` for
 `$count++`. The message names the one that fits. Where none does, as for `$count + 1`, make the
@@ -51,6 +56,10 @@ make text safe there: a `'` in it ends the string, and the rest runs. A number o
 and so are your own words: a constant, a literal, the `name` of an enum value, or a `val` set to such
 words and numbers.
 
+In a script, what a call of your own gives, `escape(name)`, is let be: the call may make it safe. A
+signal's text is not, wherever the script is sent, in `call.respondDatastar { }` too: `signals.string("q")`
+and `call.readSignals().string("q")`, also held in a `val` or trimmed, hold what the browser sent.
+
 What to write instead:
 
 - In a DSL call: `get("/heroes/$name")` for a whole request, and `${js(name)}` inside a longer
@@ -69,6 +78,65 @@ a value written as a plain name or a chain of properties.
 button { dataOnClick("@get('/heroes/$name')") }
 // right
 button { dataOnClick(get("/heroes/$name")) }
+```
+
+More: [Values from outside](/values/#where-escaping-is-not-enough).
+
+### `value-as-expression`
+
+A DSL call that takes an expression was handed a value, not a literal: `dataText(userName)` writes
+whatever `userName` holds into code the browser runs. If it holds text from outside, that text runs.
+
+It stays silent where the expression is shown to be yours: a constant, a `val` set to your own
+words, or one of Streamlord's helpers given your own names, such as `signal("count")`. The helpers
+that write their argument as a JavaScript string, `post(url)`, `set("name", value)` and `js(text)`,
+are silent whatever they are given, and so is text joined from such parts with `+`, in any order:
+`signal("heads") + " > 0"`. IntelliJ and the check in the build know the types, so they are
+also silent for a value the compiler shows is yours, such as a `val` of words in another file.
+
+In a template, a tag that writes a value into an attribute Datastar runs is the same mistake,
+wherever it stands in the expression: `data-text="'{{ name }}'"` or
+`data-on:click="@get('/cards/{{ id }}')"`. The engine escapes the value for HTML, the browser undoes
+that before Datastar reads the attribute, and a `'` in the value ends the string. Thymeleaf's
+`th:data-text="${name}"` and `th:attr` are warned of too. A tag that writes nothing, such as
+`{% if %}`, `{{#each}}` or a comment, is silent, and so is any tag in an attribute Datastar takes as
+a name or as text, such as `data-value="{{ name }}"`: that is the safe form.
+
+No escaping filter counts as safe in the expression. `|e('js')` escapes for JavaScript in Twig and
+Pebble but only for HTML in Nunjucks. The `"` that a JSON encoder such as `|tojson` writes, or
+that FreeMarker's `?js_string` leaves as `\"`, ends the attribute unless the engine also escapes
+it for HTML. The file shows neither, so the tag is warned of.
+
+Severity: Warning, which `checkProject` fails on too. A function of yours that passes its
+parameter on, `fun HTMLTag.label(e: String) = dataText(e)`, is warned of where it passes it:
+`@Suppress("KotlinInterpolationInspection")` on it says the expression is yours. In a template,
+where you know the value is safe, such as a number in `@delete('/rows/{{ row.id }}')`,
+`<!--suppress KotlinInterpolationInspection -->` right before the tag says so, in every editor and
+in the check.
+
+Quick fix, where the attribute shows or sets the value as text (`dataText`, and `dataAttr`,
+`dataStyle` and `dataComputed` with a key): move the value into a `data-*` attribute and read it
+with `el.dataset`. It is your choice, so it is not applied for you. There is none for `dataAttr`
+into `href`, `src`, `srcdoc`, `style`, `action`, `formaction` or an `on*` attribute, where a value
+from outside is as unsafe read from `el.dataset`, as [Write markup](/markup/#a-template) says. In a
+template the fix is offered for a tag inside a JavaScript string of `data-text`, or of `data-attr`,
+`data-style` and `data-computed` with a key, with the same exceptions.
+
+```kotlin sample=none
+// wrong
+span { dataText(userName) }
+// right
+span {
+    attributes["data-user-name"] = userName
+    dataText("el.dataset.userName")
+}
+```
+
+```html
+<!-- wrong -->
+<span data-text="'{{ name }}'"></span>
+<!-- right -->
+<span data-value="{{ name }}" data-text="el.dataset.value"></span>
 ```
 
 More: [Values from outside](/values/#where-escaping-is-not-enough).
@@ -411,8 +479,10 @@ data-persist](https://data-star.dev/reference/attributes#data-persist).
 
 ### `prefix-mismatch`
 
-The Streamlord setting `streamlord.attributePrefix` says `data-star-`, so Datastar ignores an
-attribute written with plain `data-`, and the other way round.
+The prefix Streamlord is set to is `data-star-`, so Datastar ignores an attribute written with
+plain `data-`, and the other way round. The prefix is `streamlord.attributePrefix` in VS Code, Attribute
+prefix in IntelliJ's Streamlord settings, and `prefix` in the build: `streamlord { prefix = ... }` with
+Gradle, `<prefix>` or `-Dstreamlord.prefix` with Maven.
 
 Severity: Warning.
 
@@ -509,7 +579,8 @@ Severity: Warning.
 <html data-nonce="YWJjMTIz"></html>
 ```
 
-In the kotlinx.html DSL too, by the element a call stands in: `body { dataNonce(nonce) }`.
+In the kotlinx.html DSL too, by the element a call stands in: `body { dataNonce(nonce) }`. An
+extension function's receiver, `fun BODY.nonce() { dataNonce(it) }`, is not read as the element.
 
 More: [Security](/security/#csp) and [Datastar:
 CSP](https://data-star.dev/reference/security#content-security-policy).
@@ -614,7 +685,9 @@ More: [Datastar: data-show](https://data-star.dev/reference/attributes#data-show
 Datastar does not accept this `data-computed` value. Without a key it must be an object of
 functions, and it must not change signals or call actions.
 
-Severity: Error or warning, as the message says.
+Severity: Error where a value in the object is no function, since Datastar then raises
+`ComputedExpectedFunction`. Warning where the whole value is no object, so that Datastar declares
+nothing from it, and where it calls an action, which runs again each time a signal it reads changes.
 
 ```html
 <!-- wrong -->
@@ -705,6 +778,7 @@ Send it from `data-on:submit` on the form.
 
 In the kotlinx.html DSL too, for a `button` inside `form { }` with
 `dataIndicator("riding")` and `dataOnClick(post("/ride") { contentType = FetchOptions.ContentType.FORM })`.
+The warning stands on the `dataOnClick` call, which sends the form.
 
 More: [Datastar: actions](https://data-star.dev/reference/actions).
 
@@ -734,7 +808,9 @@ More: [Live views and loading indicators](/live-views/#show-that-a-request-is-ru
 
 The signal name is one Datastar cannot hold, or that a `$` cannot reach.
 
-Severity: Error or warning, as the message says.
+Severity: Error where the client holds the signal under another name than the one written, or the
+name is blank. Warning where the client holds it as written, but no `$` can reach it, as with
+`data-bind="$user"`.
 
 Quick fix: change to a name Datastar can reach.
 
@@ -792,21 +868,28 @@ Quick fix: change to the nearest declared signal, where the name looks like a sl
 <div data-signals="{userName: ''}"><p data-text="$userName"></p></div>
 ```
 
-More: [The analysis](/editors/#signals-no-page-declares).
+More: [What declares a signal](/signals/#what-declares-a-signal) and [The
+analysis](/editors/#signals-no-page-declares).
 
 ### `signal-never-declared`
 
 No page declares a signal the server reads through a class
-(`call.readSignals<Ride>()`) or a lookup (`signals.string("query")`), so it holds its
-default or null, and `has` is false. Where the property has no default, reading the class fails. A
-patch of a class, `patchSignals(Form(...))`, declares as a page does, and so do the keys of an
-action's `payload`.
+(`call.readSignals<Ride>()` or `call.readSignalsOr(Ride())`) or a lookup (`signals.string("query")`),
+so it holds its default or null, and `has` is false. Where the property has no default, reading the
+class fails. The warning stands on the name: on the class's property, `seats` in
+`class Ride(val seats: Int = 0)`, in the file that declares the class, not on the read; and on the
+name a lookup is given. A patch of a class, `patchSignals(Form(...))`, declares as a page does, and so
+do the keys of an action's `payload`.
+
+A class without `@Serializable` is checked too, since a Jackson mapper reads one.
+`KotlinxSignalsCodec` does not: reading such a class through it fails at run time.
 
 Severity: Warning. A hint, once a file, where a page declares signals by a codec whose names the check
 cannot read, or, for a class without `@Serializable` alone, by a patch of a class it cannot read, or at
 run time, or where the code computes a `payload`.
 
 ```kotlin sample=none
+@Serializable
 class Ride(val seats: Int = 0)
 fun Route.ride() = post("/ride") { val ride = call.readSignals<Ride>() }
 // wrong
@@ -1089,3 +1172,29 @@ executeScript("el.textContent = '</script>'")
 ```
 
 More: [Security](/security/#check-where-you-redirect).
+
+### `stray-template-end`
+
+A file without `</html>`, `</head>` or `</body>` is a patch, which Datastar parses inside a
+`<template>` of its own and patches in what that holds. A `</template>` that ends no `<template>`
+the file opened ends Datastar's, and nothing after it is patched in: what follows declares no
+signal and runs nothing, and a signal declared there is `unknown-signal` where it is read. The
+first such `</template>` is warned of; a page has no template of Datastar's to end, and one in a
+`<textarea>` or a `<script>` is text.
+
+Severity: Warning, which the check in the build does not fail on. A partial of a template engine
+may end a `<template>` that the file it is included in opens. Then write
+`<!--suppress StreamlordMarkupInspection -->` right before the `</template>`, or before the first
+tag to cover the whole file, in every editor and in the check.
+
+```html
+<!-- wrong -->
+<div data-signals:open="false"></div>
+</template>
+<p data-show="$open"></p>
+<!-- right -->
+<div data-signals:open="false"></div>
+<p data-show="$open"></p>
+```
+
+More: [Editors and CI](/editors/#what-the-plugin-does).

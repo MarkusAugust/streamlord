@@ -247,9 +247,9 @@
   "corpus": "kotlin.json",
   "case": "the kotlinx attributes form with a broken expression"
  },
- "drawn/kotlin/silent-6.kt": {
+ "drawn/kotlin/kotlin-interpolation-4.kt": {
   "corpus": "kotlin-sdk.json",
-  "case": "a number there is no signal name to fix"
+  "case": "a number alone there is no signal name, so it is the trap, and the fix writes the name"
  },
  "drawn/kotlin/silent-7.kt": {
   "corpus": "kotlin-constants.json",

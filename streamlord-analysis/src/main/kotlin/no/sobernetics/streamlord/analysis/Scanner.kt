@@ -50,17 +50,20 @@ public data class CallSite(
     public fun selectString(
         arg: Int?,
         named: String?,
-    ): KotlinString? = selectArg(arg, named) { it.string != null }?.string
+    ): KotlinString? = selectArg(arg, named)?.string
 
-    /** The argument a call-site spec points at: by its name, at its place, or the last of those [last] takes. */
+    /**
+     * The argument a call-site spec points at: by its name, or at its place. Without a place it is a keyed call's,
+     * `dataClass("hidden", expression, case)`: the argument after the key, or the only one where there is no key,
+     * `dataClass(expression)`. The key is never the expression, nor is what comes after the expression.
+     */
     internal fun selectArg(
         arg: Int?,
         named: String?,
-        last: (Arg) -> Boolean = { true },
     ): Arg? {
         if (named != null) this.named(named)?.let { return it }
         val positional = positional
-        return if (arg == null) positional.lastOrNull(last) else positional.getOrNull(arg)
+        return if (arg == null) positional.getOrNull(1) ?: positional.singleOrNull() else positional.getOrNull(arg)
     }
 }
 
@@ -211,7 +214,7 @@ internal const val MARGIN_ARGUMENT = """(?:marginPrefix\s*=\s*)?"([^"\\\n]*)"\s*
 internal val TRIM_CALL = regex("""\.\s*trim(?:Indent|Margin)\s*\(\s*(?:$MARGIN_ARGUMENT)?\)""")
 
 /** The offset of the first character from [from] that is neither whitespace nor part of a comment. */
-private fun skipTrivia(
+internal fun skipTrivia(
     src: String,
     from: Int,
     to: Int,

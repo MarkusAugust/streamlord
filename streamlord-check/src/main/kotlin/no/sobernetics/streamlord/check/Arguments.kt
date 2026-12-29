@@ -12,7 +12,11 @@ internal const val USAGE: String = """
 --exclude <file>      a file in these folders that the build leaves out; may be given more than once
 --prefix <prefix>     the prefix of Datastar's attributes, where it is not data-
 --report <file>       where to write every finding, those that fail nothing among them
-@<file>               the arguments, one to a line"""
+--json <file>         where to write every finding as JSON, one object to a line
+--fix                 make each fix that is the one right answer, and print the others
+@<file>               the arguments, one to a line
+
+explain <code>        print what a code means, with a wrong and a right form"""
 
 /** What the program was asked in a way it cannot follow. */
 internal class UsageException(
@@ -32,9 +36,16 @@ internal class Arguments(
     val classPath: List<File>,
     val prefix: String,
     val report: File?,
+    /** Where every finding goes as JSON, one object to a line. */
+    val json: File?,
+    /** Whether to make the fixes that are the one right answer. */
+    val fix: Boolean,
 ) {
     companion object {
-        private val VALUED = setOf("--classpath", "--resolve", "--exclude", "--prefix", "--report")
+        private val VALUED = setOf("--classpath", "--resolve", "--exclude", "--prefix", "--report", "--json")
+
+        /** The options that take no value. */
+        private val FLAGS = setOf("--fix")
 
         /** The options that name a folder to check, each with what it says the folder is. */
         private val CHECKED = mapOf("--source" to null, "--code" to Told.CODE, "--resources" to Told.RESOURCES)
@@ -43,9 +54,14 @@ internal class Arguments(
             val arguments = given.flatMap { if (it.startsWith("@")) File(it.drop(1)).readLines() else listOf(it) }
             val values = HashMap<String, MutableList<String>>()
             val checked = ArrayList<Pair<String, Told?>>()
+            val flags = HashSet<String>()
             val rest = arguments.iterator()
             while (rest.hasNext()) {
                 val option = rest.next()
+                if (option in FLAGS) {
+                    flags += option
+                    continue
+                }
                 if (option !in VALUED && option !in CHECKED) throw UsageException("$option is no option", options = true)
                 val value = if (rest.hasNext()) rest.next() else ""
                 if (value.isEmpty() || value.startsWith("--")) throw UsageException("$option is given nothing", options = true)
@@ -65,6 +81,8 @@ internal class Arguments(
                 classPath(values["--classpath"].orEmpty()),
                 prefix,
                 values["--report"]?.last()?.let(::File),
+                values["--json"]?.last()?.let(::File),
+                "--fix" in flags,
             )
         }
 

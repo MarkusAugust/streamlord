@@ -40,7 +40,8 @@ class WebMvcFlowResponseTest {
 
     @RestController
     class Streams {
-        private val streamlord = Streamlord(heartbeat = 500.milliseconds, compress = true)
+        // No trailing comment: its comments after each event would fill the quiet second before the heartbeat.
+        private val streamlord = Streamlord(heartbeat = 500.milliseconds, trailingComment = null, compress = true)
 
         // Fifteen events, one every 100 ms, with a quiet second in the middle that a heartbeat would fill.
         @GetMapping("/flow")

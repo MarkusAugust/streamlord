@@ -270,10 +270,6 @@ public final class no/sobernetics/streamlord/html/InvalidKeyException : no/sober
 	public final fun getName ()Ljava/lang/String;
 }
 
-public final class no/sobernetics/streamlord/html/JsLiteral {
-	public static final field INSTANCE Lno/sobernetics/streamlord/html/JsLiteral;
-}
-
 public final class no/sobernetics/streamlord/html/OnModifiers : no/sobernetics/streamlord/html/TimingModifiers {
 	public fun <init> ()V
 	public final fun getCapture ()Z
@@ -367,7 +363,6 @@ public final class no/sobernetics/streamlord/html/SignalPath {
 }
 
 public class no/sobernetics/streamlord/html/TimingModifiers {
-	public fun <init> ()V
 	public final fun getDebounce-FghU774 ()Lkotlin/time/Duration;
 	public final fun getDebounceLeading ()Z
 	public final fun getDebounceNoTrailing ()Z

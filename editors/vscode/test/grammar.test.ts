@@ -664,6 +664,50 @@ describe("datastar colours in Kotlin strings", () => {
     }
   });
 
+  // The analysis reads a + chain that starts with a literal as the one expression it makes, as it does in kotlinx.html's attributes form.
+  it("colours every literal of an expression a DSL call joins with +, and leaves what is joined between them to Kotlin", async () => {
+    const action = "entity.name.function.action.backend.datastar";
+    const literals = (t: { text: string; scopes: string[] }[]) => t.filter((x) => x.scopes.includes("meta.embedded.inline.datastar")).map((x) => x.text).join("");
+    for (const [call, coloured] of [
+      [`dataOnClick($$"$lanternCount > 0 && " + "@post('/lanterns')")`, "$lanternCount > 0 && @post('/lanterns')"],
+      [`dataOnClick("\\$a && "+"@post('/x')")`, "\\$a && @post('/x')"],
+      [`dataText("\\$a + " + b + " + \\$c")`, "\\$a +  + \\$c"],
+      [`dataOn("click", "\\$a && " + "@get('/x')")`, "\\$a && @get('/x')"],
+      [`dataComputed("total", "\\$a + " + "\\$b")`, "\\$a + \\$b"],
+      [`dataOnClick(expression = "\\$a && " + "@get('/x')")`, "\\$a && @get('/x')"],
+      [`dataOn(event = "click", expression = "\\$a && " + "@get('/x')")`, "\\$a && @get('/x')"],
+      [`dataOnClick(post("/x") { payloadExpr = "{a: " + "\\$a}" })`, "{a: \\$a}"],
+      // A literal that a value joined in holds is the value's, and so is one after another operator.
+      [`dataText("\\$a + " + f("b") + g("c"))`, "\\$a + "],
+      [`dataText("\\$a" == "b")`, "\\$a"],
+    ] as const) {
+      const t = await tokens("source.kotlin", `div { ${call}; val s = "x" + "y" }`);
+      // What is coloured is the literals' text alone: the + between them, and the statement after, are Kotlin's.
+      assert.equal(literals(t), coloured, call);
+    }
+    const post = await tokens("source.kotlin", `div { dataOnClick($$"$lanternCount > 0 && " + "@post('/lanterns')") }`);
+    assert.match(scopeOf(post, "post"), new RegExp(action.replaceAll(".", "\\.")), "the action in the second literal");
+    // Over lines: a literal on the line after a +, and the statement after the chain is Kotlin's.
+    for (const lines of [
+      ["div { dataOnClick(", `    "\\$a && " +`, `    "@post('/x')"`, ") }", `val after = "plain" + "x"`],
+      ["div { dataOnClick(", `    "\\$a && " +`, "", `    "@post('/x')")`, "}", `val after = "plain" + "x"`],
+      [`div { dataOnClick("\\$a && " +`, `    "@post('/x')") }`, `val after = "plain" + "x"`],
+      [`div { dataOn("click", "\\$a && " +`, `    "@post('/x')") }`, `val after = "plain" + "x"`],
+      ["div {", `    dataOnClick(get("/x") { payloadExpr = "{a: \\$a, " +`, `        "b: \\$b}" })`, "}", `val after = "plain" + "x"`],
+    ]) {
+      const t = await tokenLines("source.kotlin", [DSL_IMPORT, ...lines]);
+      const first = t.findIndex((l) => l.some((x) => x.text === "a" && x.scopes.includes(S.signal)));
+      assert.ok(first > 0, `${lines.join(" / ")}: the first literal`);
+      assert.ok(t.slice(first + 1).some((l) => l.some((x) => x.scopes.includes(action) || x.scopes.includes(S.signal))), `${lines.join(" / ")}: the literal on a later line`);
+      assert.ok(t[t.length - 1]!.every((x) => !x.scopes.some((s) => s.includes("datastar") || s.includes("streamlord") && !s.startsWith("meta.dsl-file"))), `${lines.join(" / ")}: the next statement`);
+    }
+    // A chain that ends at its line leaves the literal of the next line alone.
+    const ended = await tokenLines("source.kotlin", [DSL_IMPORT, `div { dataText("\\$a")`, `    "\\$b".let(::println) }`]);
+    assert.ok(!ended[2]!.some((x) => x.scopes.includes("meta.embedded.inline.datastar")), "a literal after the call ended");
+    const options = await tokenLines("source.kotlin", [DSL_IMPORT, `div { dataOnClick(get("/x") {`, `    payloadExpr = "{a: \\$a}"`, `    headerExprs = mapOf("X-Id" to "\\$b")`, "}) }"]);
+    assert.ok(options[3]!.some((x) => x.text === "b" && x.scopes.includes(S.signal)), "the option on the line after an option");
+  });
+
   it("reads a long line without backtracking", async () => {
     const value = (n: number) => Array.from({ length: n }, () => "$a / 2 / $b + {k: {n: [($c)]}}").join(" + ");
     const html = await lineReader("text.html.basic");

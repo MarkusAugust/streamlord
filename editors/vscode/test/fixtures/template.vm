@@ -2,7 +2,7 @@
 #set($open = true)
 <div data-signals="{count: $count}">                                 ## ingen markering ($count er både Velocity og signal)
   #if($open)
-  <span data-text="${navn}"></span>                                  ## ingen markering (Velocity-uttrykk tolereres)
+  <span data-text="${navn}"></span>                                  ## GUL: malen skriver en verdi inn i et uttrykk
   #end
   #foreach($order in $orders)
   <li data-on:click="@post('/orders/$order.id')">$order.navn</li>           ## ingen markering

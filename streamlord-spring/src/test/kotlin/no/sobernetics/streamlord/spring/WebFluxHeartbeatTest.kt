@@ -13,6 +13,9 @@ import kotlin.test.assertEquals
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
+// The trailing comment after each event is off here, so that the comments counted are the heartbeat's;
+// WebFluxTrailingCommentTest has both.
+
 /** A flow on WebFlux keeps a proxy from closing it as the other adapters do: a comment whenever it has been quiet. */
 class WebFluxHeartbeatTest {
     private fun quiet(gap: Duration) =
@@ -37,7 +40,7 @@ class WebFluxHeartbeatTest {
         runTest {
             assertEquals(
                 listOf("datastar-patch-signals", ": keep-alive", ": keep-alive", "datastar-patch-signals"),
-                sent(gap = 75.seconds, streamlord = Streamlord(heartbeat = 30.seconds)),
+                sent(gap = 75.seconds, streamlord = Streamlord(heartbeat = 30.seconds, trailingComment = null)),
             )
         }
 
@@ -50,7 +53,7 @@ class WebFluxHeartbeatTest {
                     delay(8.seconds)
                     emit(PatchSignals("""{"n":1}"""))
                 }
-            val sent = late.asDatastarResponse(Streamlord(heartbeat = 30.seconds)).body!!.toList()
+            val sent = late.asDatastarResponse(Streamlord(heartbeat = 30.seconds, trailingComment = null)).body!!.toList()
             assertEquals(listOf(": keep-alive", "datastar-patch-signals"), sent.map { it.event() ?: ": ${it.comment()}" })
         }
 
@@ -59,7 +62,7 @@ class WebFluxHeartbeatTest {
         runTest {
             assertEquals(
                 listOf("datastar-patch-signals", "datastar-patch-signals"),
-                sent(gap = 25.seconds, streamlord = Streamlord(heartbeat = 30.seconds)),
+                sent(gap = 25.seconds, streamlord = Streamlord(heartbeat = 30.seconds, trailingComment = null)),
             )
         }
 
@@ -68,7 +71,7 @@ class WebFluxHeartbeatTest {
         runTest {
             assertEquals(
                 listOf("datastar-patch-signals", "datastar-patch-signals"),
-                sent(gap = 95.seconds, streamlord = Streamlord(heartbeat = null)),
+                sent(gap = 95.seconds, streamlord = Streamlord(heartbeat = null, trailingComment = null)),
             )
         }
 
@@ -82,7 +85,7 @@ class WebFluxHeartbeatTest {
                     emit(PatchSignals("""{"n":2}"""))
                     delay(25.seconds)
                 }
-            val sent = busy.asDatastarResponse(Streamlord(heartbeat = 30.seconds)).body!!.toList()
+            val sent = busy.asDatastarResponse(Streamlord(heartbeat = 30.seconds, trailingComment = null)).body!!.toList()
             assertEquals(listOf("datastar-patch-signals", "datastar-patch-signals"), sent.map { it.event() ?: ": ${it.comment()}" })
         }
 
@@ -98,7 +101,7 @@ class WebFluxHeartbeatTest {
                 }
             val sent =
                 endless
-                    .asDatastarResponse(Streamlord(heartbeat = 30.seconds))
+                    .asDatastarResponse(Streamlord(heartbeat = 30.seconds, trailingComment = null))
                     .body!!
                     .take(3)
                     .toList()

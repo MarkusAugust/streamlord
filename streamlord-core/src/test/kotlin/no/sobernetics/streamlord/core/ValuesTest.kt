@@ -7,6 +7,9 @@ import no.sobernetics.streamlord.core.domain.PatchElements
 import no.sobernetics.streamlord.core.domain.PatchSignals
 import no.sobernetics.streamlord.core.domain.ScriptResponse
 import no.sobernetics.streamlord.core.domain.SignalsResponse
+import no.sobernetics.streamlord.core.json.JsonBoolean
+import no.sobernetics.streamlord.core.json.JsonNumber
+import no.sobernetics.streamlord.core.json.JsonString
 import no.sobernetics.streamlord.core.protocol.SseFrame
 import no.sobernetics.streamlord.core.protocol.SseMessage
 import kotlin.test.Test
@@ -70,6 +73,10 @@ class ValuesTest {
                 ScriptResponse("go()", mapOf("type" to "module")) to ScriptResponse("go()"),
                 SseFrame("e", "1", 5.milliseconds, listOf("a")) to SseFrame("e", "1", 5.milliseconds, listOf("b")),
                 SseMessage("e", "1", "5", listOf("a"), listOf("c")) to SseMessage("e", "1", "5", listOf("a"), listOf("d")),
+                JsonString("a") to JsonString("b"),
+                // The text is the value, as it came: 1.0 is another number than 1.
+                JsonNumber("1") to JsonNumber("1.0"),
+                JsonBoolean(true) to JsonBoolean(false),
             )
         for ((value, other) in pairs) {
             val twin = rebuilt(value)
@@ -88,6 +95,9 @@ class ValuesTest {
             PatchSignals("{\"a\":1}", onlyIfMissing = true, eventId = "7", retry = 5.milliseconds).toString(),
         )
         assertEquals("SseFrame(event=e, id=null, retry=null, dataLines=[a, b])", SseFrame("e", dataLines = listOf("a", "b")).toString())
+        assertEquals("JsonString(value=a)", JsonString("a").toString())
+        assertEquals("JsonNumber(text=1e3)", JsonNumber("1e3").toString())
+        assertEquals("JsonBoolean(value=true)", JsonBoolean.TRUE.toString())
     }
 
     /** The same value made a second time from its fields, so nothing is shared but what is equal. */
@@ -139,6 +149,18 @@ class ValuesTest {
 
             is SseMessage -> {
                 SseMessage(value.event, value.id, value.retry, value.data.toList(), value.comments.toList())
+            }
+
+            is JsonString -> {
+                JsonString(value.value)
+            }
+
+            is JsonNumber -> {
+                JsonNumber(value.text)
+            }
+
+            is JsonBoolean -> {
+                JsonBoolean(value.value)
             }
 
             else -> {

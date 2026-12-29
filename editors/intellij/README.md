@@ -146,6 +146,14 @@ It asks as Datastar's client does, with the same `Accept`, and reads what the cl
 other response is shown with its `datastar-*` headers and its body, of which 1 MiB is read; a
 `text/event-stream` response with any status but 200 is not read, as the client reads none.
 
+- **Replay**: **Back**, by the signal store, shows the store as it was after the newest event,
+  and each press after that the event before, back to the oldest of the 500 the list keeps;
+  **Forward** goes the other way, and on to the store now, as **Live** does at once. The event
+  shown is framed in the list, and the line beside the buttons says where you are, such as
+  `At event #3, 2 newer`. An event that arrives meanwhile is added to the list and counted there,
+  and the store shown stays where it is. **Reset signals** and **Clear** go back to live; after
+  **Clear** the events are numbered from 1 again. The store after an event is folded as the
+  client folds it, a `null` removing a key, so what is shown is what the page held.
 - **Saved requests** live in `.streamlord/inspector.json` in the project, the same file the VS
   Code extension
   uses (commit it to share with the team, or ignore it). Save one with **Save**, and pick it

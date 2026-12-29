@@ -73,6 +73,9 @@ const WRITTEN = [
   `<form data-ignore><!-- </form> --><div data-signals:a="1"></div>`,
   `<form data-ignore/><div data-signals:a="1"></div>`,
   `<p><b data-signals:a="1"></p>y`,
+  // A `</template>` that ends Datastar's: what follows is in the body, a cell there is dropped, and neither is patched.
+  `</template><td data-signals:a="1"></td>`,
+  `<template></template></template><tr data-signals:a="1"></tr>`,
 ];
 
 const TAGS = [

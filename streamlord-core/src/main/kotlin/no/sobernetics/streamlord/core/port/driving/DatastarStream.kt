@@ -29,8 +29,11 @@ import kotlin.time.Duration
  * matter how many coroutines share the stream. The stream stays open for as long as the
  * enclosing response does; return from the response block, and it closes.
  *
- * Only [send] and [comment] are abstract. Everything else is sugar with the defaults the
+ * Only [codec], [send] and [comment] are abstract. Everything else is sugar with the defaults the
  * Datastar SDK specification prescribes.
+ *
+ * Implement it for a stream of your own, such as one that keeps what a test sends: a member added
+ * in 1.x always comes with a body, so such a class compiles and runs with every 1.x as it is.
  */
 public interface DatastarStream {
     /** The codec used by the typed [patchSignals] extension. */
@@ -114,11 +117,13 @@ public interface DatastarStream {
     }
 
     /**
-     * Patch complete HTML elements into the DOM. See [PatchElements] for the rules.
+     * Patch complete HTML elements into the DOM, such as those a template engine renders. See
+     * [PatchElements] for the rules. For HTML written in Kotlin, streamlord-kotlinx-html has a
+     * `patchElements` that takes a kotlinx.html block.
      *
      * ```kotlin
-     * patchElements("""<div id="feed">Ashes</div>""")
-     * patchElements("<li>New</li>", selector = "#feed", mode = ElementPatchMode.APPEND)
+     * patchElements(pebble.render("feed.peb", values))
+     * patchElements(pebble.render("head.peb", values), selector = "#feed", mode = ElementPatchMode.APPEND)
      * ```
      */
     public suspend fun patchElements(

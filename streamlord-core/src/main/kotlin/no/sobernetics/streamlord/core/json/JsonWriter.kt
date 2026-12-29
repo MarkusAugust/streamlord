@@ -20,7 +20,11 @@ import no.sobernetics.streamlord.core.client.hex
  * `data-signals` as an expression, not as JSON: write it with the DSL's `dataSignals`.
  */
 public object JsonWriter {
-    public const val DEFAULT_MAX_DEPTH: Int = 64
+    /**
+     * How deep [write] nests objects and arrays unless told otherwise: 64. A limit, and no `const`, so a
+     * release that changes it reaches the code built against it.
+     */
+    public val DEFAULT_MAX_DEPTH: Int = 64
 
     /**
      * How a value is spelled, for a writer that walks values as this one does, with its guards,

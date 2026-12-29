@@ -82,11 +82,29 @@ describe("inspector page", () => {
     set hidden(v: boolean) {
       this.written.push(`hidden=${v}`);
     }
+    readonly attributes = new Map<string, string>();
     setAttribute(name: string, value: string) {
       this.written.push(`@${name}=${value}`);
+      this.attributes.set(name, value);
     }
     removeAttribute(name: string) {
       this.written.push(`@${name} removed`);
+      this.attributes.delete(name);
+    }
+    disabled = false;
+    readonly classList = {
+      add: (c: string) => void (this.className = [...new Set([...this.className.split(" ").filter(Boolean), c])].join(" ")),
+      remove: (c: string) => void (this.className = this.className.split(" ").filter((k) => k && k !== c).join(" ")),
+      toggle: (c: string, on: boolean) => (on ? this.classList.add(c) : this.classList.remove(c)),
+      contains: (c: string) => this.className.split(" ").includes(c),
+    };
+    scrolledTo = 0;
+    scrollIntoView() {
+      this.scrolledTo++;
+    }
+    /** Click it, as a pointer or Enter on a focused button does. */
+    click() {
+      for (const [type, listener] of this.listeners) if (type === "click") listener({});
     }
     toggleAttribute(name: string) {
       this.written.push(`@${name} toggled`);
@@ -100,8 +118,10 @@ describe("inspector page", () => {
       this.value = value;
       for (const [type, listener] of this.listeners) if (type === "input") listener({});
     }
-    querySelector() {
-      return null;
+    /** The child of an attribute selector, `[data-n="3"]`; none for any other. */
+    querySelector(selector: string) {
+      const [, name, value] = /^\[([\w-]+)="([^"]*)"\]$/.exec(selector) ?? [];
+      return (name && this.children.find((c) => c.attributes.get(name) === value)) || null;
     }
   }
 
@@ -111,12 +131,13 @@ describe("inspector page", () => {
     const document = { getElementById: (id: string) => byId.get(id) ?? null, createElement: () => new Element(), body: new Element() };
     let listener: (ev: { data: unknown }) => void = () => {};
     const window = { addEventListener: (_type: string, l: typeof listener) => (listener = l), scrollX: 0, scrollY: 0 };
-    new Function("acquireVsCodeApi", "document", "window", script)(() => ({ postMessage() {} }), document, window);
+    const sent: { type: string; [k: string]: unknown }[] = [];
+    new Function("acquireVsCodeApi", "document", "window", script)(() => ({ postMessage: (m: { type: string }) => sent.push(m) }), document, window);
     const requests = (more: Record<string, unknown>) =>
       listener({ data: { type: "requests", saved: [], recent: [], variables: {}, newLabel: "New request…", variablesText: "", variableErrors: [], requestProblems: [], ...more } });
     const send = (requestProblems: string[], variableErrors: string[] = []) => requests({ requestProblems, variableErrors });
     const post = (message: unknown) => listener({ data: message });
-    return { send, requests, post, element: (id: string) => byId.get(id)!, problems: byId.get("requestProblems"), variableErrors: byId.get("varErrors")! };
+    return { send, requests, post, sent, element: (id: string) => byId.get(id)!, problems: byId.get("requestProblems"), variableErrors: byId.get("varErrors")! };
   }
 
   // A feed left open overnight would fill the page without end; the IntelliJ panel keeps as many.
@@ -130,6 +151,60 @@ describe("inspector page", () => {
     assert.equal(lines.length, 500);
     assert.equal(lines[0]?.textContent.endsWith("  : keep-alive 300"), true);
     assert.match(lines[1]?.markup.at(-1) ?? "", /<span>#300<\/span>/);
+  });
+
+  describe("the replay of the signal store", () => {
+    const frame = (n: number) => ({ type: "frame", n, frame: { event: "datastar-patch-signals", id: null, retry: null, args: { signals: `{"n":${n}}` }, receivedAt: n } });
+    const signals = (signals: unknown, replay: Record<string, unknown>) => ({ type: "signals", signals, replay });
+
+    // Buttons, so Tab reaches each and Enter or Space presses it; the place in the replay is read out as it changes.
+    it("has Back, Forward and Live as buttons by the store, and a place that is read out", () => {
+      const aside = page.slice(page.indexOf("<aside>"), page.indexOf('<pre id="store"'));
+      for (const [id, text] of [["back", "Back"], ["forward", "Forward"], ["live", "Live"]]) {
+        assert.match(aside, new RegExp(`<button type="button" class="secondary" id="${id}" title="[^"]+" disabled>${text}</button>`));
+      }
+      assert.match(aside, /<span id="replayAt" aria-live="polite">Live<\/span>/);
+    });
+
+    it("asks the extension for each step, and shows where it is, which steps it can take and the event it is at", () => {
+      const p = running();
+      for (const n of [1, 2, 3]) p.post(frame(n));
+      const cards = p.element("frames").children;
+      assert.deepEqual(cards.map((c) => c.attributes.get("data-n")), ["3", "2", "1"]);
+      assert.match(cards[0]?.markup.at(-1) ?? "", /<span>#3<\/span>/);
+      for (const id of ["back", "forward", "live"]) p.element(id).click();
+      assert.deepEqual(p.sent.filter((m) => m.type === "replay").map((m) => m.step), ["back", "forward", "live"]);
+
+      p.post(signals({ n: 2 }, { at: 2, newest: 3, label: "At event #2, 1 newer", back: true, forward: true, live: false }));
+      assert.equal(p.element("store").textContent, JSON.stringify({ n: 2 }, null, 2));
+      assert.equal(p.element("replayAt").textContent, "At event #2, 1 newer");
+      assert.deepEqual(["back", "forward", "live"].map((id) => p.element(id).disabled), [false, false, false]);
+      assert.deepEqual(cards.map((c) => c.classList.contains("replayed")), [false, true, false]);
+      assert.equal(cards[1]?.attributes.get("aria-current"), "true");
+      assert.equal(cards[1]?.scrolledTo, 1);
+      // A new event while it is there says so, and leaves the list where the reader scrolled it.
+      p.post(signals({ n: 2 }, { at: 2, newest: 4, label: "At event #2, 2 newer", back: true, forward: true, live: false }));
+      assert.equal(cards[1]?.scrolledTo, 1);
+      assert.equal(p.element("replayAt").textContent, "At event #2, 2 newer");
+
+      p.post(signals({ n: 1 }, { at: 1, newest: 3, label: "At event #1, 2 newer", back: false, forward: true, live: false }));
+      assert.deepEqual(cards.map((c) => c.classList.contains("replayed")), [false, false, true]);
+      assert.equal(cards[1]?.attributes.has("aria-current"), false);
+      assert.equal(p.element("back").disabled, true);
+
+      p.post(signals({ n: 3 }, { at: null, newest: 3, label: "Live", back: true, forward: false, live: true }));
+      assert.deepEqual(cards.map((c) => c.classList.contains("replayed")), [false, false, false]);
+      assert.deepEqual(["back", "forward", "live"].map((id) => p.element(id).disabled), [false, true, true]);
+      assert.equal(p.element("replayAt").textContent, "Live");
+    });
+
+    // The numbers of the events are the extension's, which starts them again when the list is cleared.
+    it("tells the extension the list is cleared", () => {
+      const p = running();
+      p.post(frame(1));
+      p.element("clear").click();
+      assert.deepEqual(p.sent.filter((m) => m.type === "clear"), [{ type: "clear" }]);
+    });
   });
 
   it("has a place for what is wrong with the requests file, right after the row of the request list", () => {
@@ -257,7 +332,7 @@ describe("inspector page", () => {
       assert.deepEqual(element("dirty").written.filter((w) => !w.startsWith("style.visibility=")), []);
     });
   });
-  /** The page over the extension: what the extension posts is what the page is sent. `i` is the inspector, whose handle and applyFrame are private. */
+  /** The page over the extension: what the extension posts is what the page is sent. `i` is the inspector, whose handle and receive are private. */
   function overExtension() {
     files.clear();
     unreadable.clear();
@@ -364,8 +439,8 @@ describe("inspector page", () => {
             what: "a signal patch the signal store cannot take",
             run: async (p) => {
               const frame = (signals: string): DatastarFrame => ({ event: "datastar-patch-signals", id: null, retry: null, args: { signals }, raw: "", receivedAt: 0 });
-              p.i.applyFrame(frame('{"a":[1,2]}'));
-              p.i.applyFrame(frame('{"a":{"length":-1}}'));
+              p.i.receive(frame('{"a":[1,2]}'));
+              p.i.receive(frame('{"a":{"length":-1}}'));
             },
           },
         ];

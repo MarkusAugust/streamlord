@@ -528,8 +528,11 @@ internal fun requireDuration(
  * The `__delay`, `__debounce` and `__throttle` modifiers shared by several attributes. A duration
  * is written in whole milliseconds, a fraction rounded down, and a positive one under a
  * millisecond is refused.
+ *
+ * The DSL makes it, for `dataOnSignalPatch`, and so do [OnModifiers] and [IntersectModifiers], which
+ * extend it; it is no class of yours to make or extend.
  */
-public open class TimingModifiers {
+public open class TimingModifiers internal constructor() {
     /** Waits this long before the expression runs: `__delay`. */
     public var delay: Duration? = null
 

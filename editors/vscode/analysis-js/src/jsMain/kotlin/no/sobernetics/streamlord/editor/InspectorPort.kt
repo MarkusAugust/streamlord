@@ -5,11 +5,12 @@ package no.sobernetics.streamlord.editor
 import no.sobernetics.streamlord.analysis.Requests
 import no.sobernetics.streamlord.analysis.RunningServer
 import no.sobernetics.streamlord.analysis.ServerLog
+import no.sobernetics.streamlord.analysis.SignalHistory
 import no.sobernetics.streamlord.analysis.SseMessage
 import no.sobernetics.streamlord.analysis.SseParser
 import no.sobernetics.streamlord.analysis.decodeDatastar
-import no.sobernetics.streamlord.core.json.JsonParser
 import no.sobernetics.streamlord.core.json.JsonWriter
+import no.sobernetics.streamlord.analysis.DatastarFrame as AnalysedFrame
 import no.sobernetics.streamlord.analysis.RequestsEdit as AnalysedEdit
 import no.sobernetics.streamlord.analysis.SavedRequest as AnalysedRequest
 import no.sobernetics.streamlord.analysis.findRoutes as analysedRoutes
@@ -429,12 +430,27 @@ interface StreamEvent {
     val frame: DatastarFrame?
 }
 
-/** The store after a signal patch, and what the inspector says of the patch where it is not folded whole. */
+/** The signal store shown, and where the replay of it is, as the buttons beside it show it. */
 @JsExport
-interface PatchedStore {
-    /** The store as JSON text. */
+interface ReplayView {
+    /** The store shown, as JSON text. */
     val store: String
-    val message: String?
+
+    /** The event whose store is shown, or null when it is the store now. */
+    val at: Int?
+
+    /** The number of the newest event, 0 when there is none. */
+    val newest: Int
+
+    /** Where the store shown is, as the panel says it. */
+    val label: String
+
+    /** Whether Back and Forward have somewhere to go. */
+    val back: Boolean
+    val forward: Boolean
+
+    /** Whether the store shown is the store now. */
+    val live: Boolean
 }
 
 /** Reads a response body as Datastar's client reads it, chunk by chunk as it arrives. */
@@ -465,20 +481,44 @@ class StreamReader {
 }
 
 /**
- * The store [storeJson] after the client has folded the signal patch [patchJson] into it, with the
- * frame's [onlyIfMissing] as it stands; see [Requests.patchedStore]. A patch that is no JSON leaves the store as it was.
+ * The signal store as the client holds it after each event, and the replay of it: the store the
+ * IntelliJ plugin keeps, by the same [SignalHistory].
  */
 @JsExport
-fun applySignalPatch(
-    storeJson: String,
-    patchJson: String,
-    onlyIfMissing: String?,
-): PatchedStore {
-    val patched =
-        Requests.patchedStore(JsonParser.parseObject(storeJson, NO_LIMIT), patchJson, onlyIfMissing)
-            ?: return plain("store" to storeJson)
-    val store = JsonWriter.write(patched.store, NO_LIMIT)
-    return if (patched.message == null) plain("store" to store) else plain("store" to store, "message" to patched.message)
+class SignalReplay {
+    private val history = SignalHistory()
+
+    /**
+     * Keep [frame] as the next event, folding its signal patch into the store as the client does;
+     * what the inspector says of the patch where it is not folded whole, see [Requests.patchedStore].
+     */
+    fun add(frame: DatastarFrame): String? {
+        val o: dynamic = frame
+        return history.add(AnalysedFrame(frame.event, null, null, entries(o.args), "", 0L))
+    }
+
+    /** Empty the store now, as Reset signals does. */
+    fun reset() = history.reset()
+
+    /** Forget the events, as Clear does; the next is numbered 1. */
+    fun clear() = history.clear()
+
+    fun back() = history.back()
+
+    fun forward() = history.forward()
+
+    fun toLive() = history.toLive()
+
+    fun view(): ReplayView =
+        plainWithNulls(
+            "store" to JsonWriter.write(history.store, NO_LIMIT),
+            "at" to history.at,
+            "newest" to history.newest,
+            "label" to history.label,
+            "back" to history.canBack,
+            "forward" to history.canForward,
+            "live" to history.isLive,
+        )
 }
 
 // The client nests as deep as a stream says. The limit the SDK reads a request under is its own.

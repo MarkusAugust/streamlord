@@ -16,7 +16,10 @@ import no.sobernetics.streamlord.core.json.JsonWriter
  *
  * Accepts what [JsonWriter] accepts: `null`, booleans, numbers, strings, chars, enums (by name),
  * maps, iterables, arrays and [JsonValue]s.
+ *
+ * Shared with the Pro module; an application writes a literal with [js] or through `set` and `setAll`.
  */
+@InternalStreamlordApi
 public object JsLiteral {
     // No `$`: the client rewrites `$a` as a signal anywhere outside a string, so such a key is quoted.
     private val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")

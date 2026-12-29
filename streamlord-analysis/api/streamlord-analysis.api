@@ -68,6 +68,7 @@ public final class no/sobernetics/streamlord/analysis/IssueCode : java/lang/Enum
 	public static final field SIGNAL_NULL Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field SIGNAL_PROPERTY_RENAMED Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field STATEMENT_SPLIT Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field STRAY_TEMPLATE_END Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field UNEXPECTED_KEY Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field UNEXPECTED_VALUE Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field UNKNOWN_ACTION Lno/sobernetics/streamlord/analysis/IssueCode;
@@ -77,6 +78,7 @@ public final class no/sobernetics/streamlord/analysis/IssueCode : java/lang/Enum
 	public static final field UNKNOWN_SIGNAL Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field UNNEEDED_UNSAFE_EVAL Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field UNSAFE_INTERPOLATION Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field VALUE_AS_EXPRESSION Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field WRONG_ELEMENT Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public final fun getId ()Ljava/lang/String;
@@ -85,7 +87,7 @@ public final class no/sobernetics/streamlord/analysis/IssueCode : java/lang/Enum
 	public static fun values ()[Lno/sobernetics/streamlord/analysis/IssueCode;
 }
 
-public final class no/sobernetics/streamlord/analysis/PlatformJvmKt {
+public final class no/sobernetics/streamlord/analysis/ProjectFolders {
 	public static final fun analyzeProject (Lno/sobernetics/streamlord/analysis/Analyzer;Ljava/io/File;Ljava/lang/String;)Ljava/util/List;
 	public static synthetic fun analyzeProject$default (Lno/sobernetics/streamlord/analysis/Analyzer;Ljava/io/File;Ljava/lang/String;ILjava/lang/Object;)Ljava/util/List;
 	public static final fun checkProject (Lno/sobernetics/streamlord/analysis/Analyzer;Ljava/io/File;Ljava/lang/String;)V

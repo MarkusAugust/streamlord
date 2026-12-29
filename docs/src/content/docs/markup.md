@@ -34,7 +34,7 @@ Most projects mix them: templates for whole pages, the DSL for the pieces a stre
 
 HTML you write by hand in a Kotlin string still compiles, since `patchElements` takes the string a
 template gives. But Streamlord does not read it: the editors and the check in CI neither check it nor
-find the signals in it. A signal declared there is unknown to the rest of the project, so declare it
+find the signals in it, and only hovering an action, such as `@get`, shows its documentation there. A signal declared there is unknown to the rest of the project, so declare it
 with the DSL or in a template.
 
 ## The kotlinx.html DSL
@@ -171,6 +171,10 @@ of its own and read it from there:
 ```html
 <span data-value="{{ name }}" data-text="el.dataset.value"></span>
 ```
+
+Both editors and the check in CI warn of a tag that writes a value into an attribute Datastar runs,
+[`value-as-expression`](/messages/#value-as-expression), in every engine they read, and the
+check fails the build on it. No escaping filter silences it.
 
 This is safe only while the engine escapes the value inside a quoted attribute. Unescaped output
 breaks it, such as Pebble's `|raw`, or Thymeleaf's `th:utext` and `[(...)]`. And the value stays

@@ -206,12 +206,12 @@ class ProDslAsTheClientReadsItTest {
                 listens("button", "click")
                 heard("button", "click", 1)
                 probes = listOf(listOf("pro-action", "intl", "number", 3, mapOf("style" to "currency", "currency" to "NOK"), "nb-NO"))
-            }) { button { dataOnClick(intl(IntlType.NUMBER, "3", mapOf("style" to "currency", "currency" to "NOK"), "nb-NO")) } },
+            }) { button { dataOnClick(intl(IntlType.NUMBER, "3", "nb-NO", options = mapOf("style" to "currency", "currency" to "NOK"))) } },
             dslCase("intl with several locales", "intl", probe = mapOf("rounds" to 1), expect = {
                 listens("button", "click")
                 heard("button", "click", 1)
                 probes = listOf(listOf("pro-action", "intl", "relativeTime", -1, emptyMap<String, Any?>(), listOf("nb", "en")))
-            }) { button { dataOnClick(intl(IntlType.RELATIVE_TIME, "-1", emptyMap(), "nb", "en")) } },
+            }) { button { dataOnClick(intl(IntlType.RELATIVE_TIME, "-1", "nb", "en")) } },
             dslCase("fit and intl hand their value on as one argument", "fit", probe = mapOf("rounds" to 1), expect = {
                 listens("button", "click")
                 heard("button", "click", 2)

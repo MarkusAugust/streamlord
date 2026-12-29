@@ -107,7 +107,7 @@ internal data class ActionSpec(
 /** Which argument of a Streamlord call holds the Datastar string. */
 @InternalStreamlordApi
 public data class CallSiteSpec(
-    /** A positional index, or `null` for "the last positional string". */
+    /** A positional index, or `null` for a keyed call's, the catalog's `last`: the argument after the key, or the only one ([CallSite.selectArg]). */
     val arg: Int?,
     val named: String? = null,
     val onlyIfStringArgs: Boolean = false,
