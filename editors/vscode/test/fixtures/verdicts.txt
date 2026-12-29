@@ -13760,22 +13760,22 @@ completions, alone
 completions
 == completions.json: the types of datastar-fetch compared with evt.detail.type, quoted
 completions, alone
-  "'started'" value 0..0 doc 9098f225
-  "'finished'" value 0..0 doc 62e337e4
+  "'started'" value 0..0 doc ee48c920
+  "'finished'" value 0..0 doc 6f0834a2
   "'error'" value 0..0 doc 679f0119
   "'retrying'" value 0..0 doc 99fefbec
   "'retries-failed'" value 0..0 doc a9f70b2c
 == completions.json: the types of datastar-fetch in the string typed
 completions, alone
-  "started" value -2..0 doc 9098f225
-  "finished" value -2..0 doc 62e337e4
+  "started" value -2..0 doc ee48c920
+  "finished" value -2..0 doc 6f0834a2
   "error" value -2..0 doc 679f0119
   "retrying" value -2..0 doc 99fefbec
   "retries-failed" value -2..0 doc a9f70b2c
 == completions.json: the types of datastar-fetch in dataOnFetch
 completions, alone
-  "started" value -2..0 doc 9098f225
-  "finished" value -2..0 doc 62e337e4
+  "started" value -2..0 doc ee48c920
+  "finished" value -2..0 doc 6f0834a2
   "error" value -2..0 doc 679f0119
   "retrying" value -2..0 doc 99fefbec
   "retries-failed" value -2..0 doc a9f70b2c
@@ -13823,7 +13823,7 @@ completions, alone
   "@put" action -1..0 snippet "@put('/path')" [6-11 []] detail "@put(uri, options?)" doc c1a6493b
   "@query" action -1..0 snippet "@query('/path')" [8-13 []] detail "@query(uri, options?)" doc b16b20ee
   "@setAll" action -1..0 snippet "@setAll()" [8-8 []] detail "@setAll(value, filter?)" doc c0ec450c
-  "@toggleAll" action -1..0 snippet "@toggleAll()" [11-11 []] detail "@toggleAll(filter?)" doc f856982a
+  "@toggleAll" action -1..0 snippet "@toggleAll()" [11-11 []] detail "@toggleAll(filter?)" doc 88f30a17
   "@clipboard" action -1..0 snippet "@clipboard()" [11-11 []] detail "Pro · @clipboard(text, isBase64?)" doc e3f0dfe0
   "@fit" action -1..0 snippet "@fit()" [5-5 []] detail "Pro · @fit(v, oldMin, oldMax, newMin, newMax, shouldClamp?, shouldRound?)" doc 467c91cd
   "@intl" action -1..0 snippet "@intl()" [6-6 []] detail "Pro · @intl(type, value, options?, locale?)" doc c5e7a1f5
@@ -13837,7 +13837,7 @@ completions, alone
   "@put" action -3..0 snippet "@put('/path')" [6-11 []] detail "@put(uri, options?)" doc c1a6493b
   "@query" action -3..0 snippet "@query('/path')" [8-13 []] detail "@query(uri, options?)" doc b16b20ee
   "@setAll" action -3..0 snippet "@setAll()" [8-8 []] detail "@setAll(value, filter?)" doc c0ec450c
-  "@toggleAll" action -3..0 snippet "@toggleAll()" [11-11 []] detail "@toggleAll(filter?)" doc f856982a
+  "@toggleAll" action -3..0 snippet "@toggleAll()" [11-11 []] detail "@toggleAll(filter?)" doc 88f30a17
   "@clipboard" action -3..0 snippet "@clipboard()" [11-11 []] detail "Pro · @clipboard(text, isBase64?)" doc e3f0dfe0
   "@fit" action -3..0 snippet "@fit()" [5-5 []] detail "Pro · @fit(v, oldMin, oldMax, newMin, newMax, shouldClamp?, shouldRound?)" doc 467c91cd
   "@intl" action -3..0 snippet "@intl()" [6-6 []] detail "Pro · @intl(type, value, options?, locale?)" doc c5e7a1f5
@@ -13885,34 +13885,34 @@ completions, alone
   "user.name" signal -2..0 detail "signal (workspace)"
 == completions.json: attribute names in a template file
 completions
-  "data-attr" attribute -5..0 snippet "data-attr=\"\"" [11-11 []] detail "Datastar · data-attr:<name>=\"expr\"" doc b0c863d4
-  "data-bind" attribute -5..0 snippet "data-bind=\"\"" [11-11 []] detail "Datastar · data-bind:<signal>" doc f01e0b8d
-  "data-class" attribute -5..0 snippet "data-class=\"\"" [12-12 []] detail "Datastar · data-class:<name>=\"expr\"" doc c23f70e3
-  "data-computed" attribute -5..0 snippet "data-computed=\"\"" [15-15 []] detail "Datastar · data-computed:<signal>=\"expr\"" doc 09301c46
-  "data-effect" attribute -5..0 snippet "data-effect=\"\"" [13-13 []] detail "Datastar · data-effect=\"expr\"" doc 7d484f99
+  "data-attr" attribute -5..0 snippet "data-attr=\"\"" [11-11 []] detail "Datastar · data-attr=\"{name: expr}\"" doc b0c863d4
+  "data-bind" attribute -5..0 snippet "data-bind=\"\"" [11-11 []] detail "Datastar · data-bind=\"signal\"" doc f01e0b8d
+  "data-class" attribute -5..0 snippet "data-class=\"\"" [12-12 []] detail "Datastar · data-class=\"{name: expr}\"" doc c23f70e3
+  "data-computed" attribute -5..0 snippet "data-computed:name=\"\"" [14-18 [], 20-20 []] detail "Datastar · data-computed:<signal>=\"expr\"" doc 09301c46
+  "data-effect" attribute -5..0 snippet "data-effect=\"\"" [13-13 []] detail "Datastar · data-effect=\"expr\"" doc 1036bb8c
   "data-ignore" attribute -5..0 snippet "data-ignore" [] detail "Datastar · data-ignore" doc 724533f3
-  "data-ignore-morph" attribute -5..0 snippet "data-ignore-morph" [] detail "Datastar · data-ignore-morph" doc 8c6badc2
-  "data-indicator" attribute -5..0 snippet "data-indicator=\"\"" [16-16 []] detail "Datastar · data-indicator:<signal>" doc 41a59cfb
-  "data-init" attribute -5..0 snippet "data-init=\"\"" [11-11 []] detail "Datastar · data-init=\"expr\"" doc 460cf596
-  "data-json-signals" attribute -5..0 snippet "data-json-signals=\"\"" [19-19 []] detail "Datastar · data-json-signals" doc 5bdb730f
+  "data-ignore-morph" attribute -5..0 snippet "data-ignore-morph" [] detail "Datastar · data-ignore-morph" doc 04cc5554
+  "data-indicator" attribute -5..0 snippet "data-indicator=\"\"" [16-16 []] detail "Datastar · data-indicator=\"signal\"" doc 4c2c4ff8
+  "data-init" attribute -5..0 snippet "data-init=\"\"" [11-11 []] detail "Datastar · data-init=\"expr\"" doc 0ff5f9d9
+  "data-json-signals" attribute -5..0 snippet "data-json-signals=\"\"" [19-19 []] detail "Datastar · data-json-signals=\"{include: /re/, exclude: /re/}\"" doc 5bdb730f
   "data-on" attribute -5..0 snippet "data-on:key=\"\"" [8-11 [], 13-13 []] detail "Datastar · data-on:<event>=\"expr\"" doc abd03d86
   "data-on-intersect" attribute -5..0 snippet "data-on-intersect=\"\"" [19-19 []] detail "Datastar · data-on-intersect=\"expr\"" doc 9254219f
   "data-on-interval" attribute -5..0 snippet "data-on-interval=\"\"" [18-18 []] detail "Datastar · data-on-interval=\"expr\"" doc 93d112ec
   "data-on-signal-patch" attribute -5..0 snippet "data-on-signal-patch=\"\"" [22-22 []] detail "Datastar · data-on-signal-patch=\"expr\"" doc d2ad6805
-  "data-on-signal-patch-filter" attribute -5..0 snippet "data-on-signal-patch-filter=\"\"" [29-29 []] detail "Datastar · data-on-signal-patch-filter=\"{include: /re/, exclude: /re/}\"" doc 8b712bb5
+  "data-on-signal-patch-filter" attribute -5..0 snippet "data-on-signal-patch-filter=\"\"" [29-29 []] detail "Datastar · data-on-signal-patch-filter=\"{include: /re/, exclude: /re/}\"" doc 70c45df9
   "data-preserve-attr" attribute -5..0 snippet "data-preserve-attr=\"\"" [20-20 []] detail "Datastar · data-preserve-attr=\"name name\"" doc 066b40ba
-  "data-ref" attribute -5..0 snippet "data-ref=\"\"" [10-10 []] detail "Datastar · data-ref:<signal>" doc 2490bee5
+  "data-ref" attribute -5..0 snippet "data-ref=\"\"" [10-10 []] detail "Datastar · data-ref=\"signal\"" doc 2490bee5
   "data-show" attribute -5..0 snippet "data-show=\"\"" [11-11 []] detail "Datastar · data-show=\"expr\"" doc 4c7b2f90
-  "data-signals" attribute -5..0 snippet "data-signals=\"\"" [14-14 []] detail "Datastar · data-signals:<name>=\"expr\"" doc e2069d86
-  "data-style" attribute -5..0 snippet "data-style=\"\"" [12-12 []] detail "Datastar · data-style:<property>=\"expr\"" doc 4594ceb0
+  "data-signals" attribute -5..0 snippet "data-signals=\"\"" [14-14 []] detail "Datastar · data-signals=\"{name: value}\"" doc e2069d86
+  "data-style" attribute -5..0 snippet "data-style=\"\"" [12-12 []] detail "Datastar · data-style=\"{property: expr}\"" doc e2195891
   "data-text" attribute -5..0 snippet "data-text=\"\"" [11-11 []] detail "Datastar · data-text=\"expr\"" doc 042dbe0d
-  "data-animate" attribute -5..0 snippet "data-animate=\"\"" [14-14 []] detail "Datastar Pro · data-animate:<attribute>=\"expr\"" doc 9a562508
+  "data-animate" attribute -5..0 snippet "data-animate=\"\"" [14-14 []] detail "Datastar Pro · data-animate=\"{attribute: expr}\"" doc 9a562508
   "data-custom-validity" attribute -5..0 snippet "data-custom-validity=\"\"" [22-22 []] detail "Datastar Pro · data-custom-validity=\"expr\"" doc bc4793bc
   "data-match-media" attribute -5..0 snippet "data-match-media:key=\"\"" [17-20 [], 22-22 []] detail "Datastar Pro · data-match-media:<signal>=\"'query'\"" doc 0de341ae
   "data-on-raf" attribute -5..0 snippet "data-on-raf=\"\"" [13-13 []] detail "Datastar Pro · data-on-raf=\"expr\"" doc 8f1d767a
   "data-on-resize" attribute -5..0 snippet "data-on-resize=\"\"" [16-16 []] detail "Datastar Pro · data-on-resize=\"expr\"" doc 4d6896ab
-  "data-persist" attribute -5..0 snippet "data-persist=\"\"" [14-14 []] detail "Datastar Pro · data-persist" doc 3c29a79c
-  "data-query-string" attribute -5..0 snippet "data-query-string=\"\"" [19-19 []] detail "Datastar Pro · data-query-string" doc f1660e9e
+  "data-persist" attribute -5..0 snippet "data-persist=\"\"" [14-14 []] detail "Datastar Pro · data-persist=\"{include: /re/}\"" doc cc5ccdbb
+  "data-query-string" attribute -5..0 snippet "data-query-string=\"\"" [19-19 []] detail "Datastar Pro · data-query-string=\"{include: /re/}\"" doc f1660e9e
   "data-replace-url" attribute -5..0 snippet "data-replace-url=\"\"" [18-18 []] detail "Datastar Pro · data-replace-url=\"expr\"" doc 83453309
   "data-scroll-into-view" attribute -5..0 snippet "data-scroll-into-view" [] detail "Datastar Pro · data-scroll-into-view" doc dcaacece
   "data-view-transition" attribute -5..0 snippet "data-view-transition=\"\"" [22-22 []] detail "Datastar Pro · data-view-transition=\"expr\"" doc 014c3087
@@ -13920,167 +13920,167 @@ completions
 completions
 == completions.json: data-nonce only on the html tag
 completions
-  "data-attr" attribute -6..0 snippet "data-attr=\"\"" [11-11 []] detail "Datastar · data-attr:<name>=\"expr\"" doc b0c863d4
-  "data-bind" attribute -6..0 snippet "data-bind=\"\"" [11-11 []] detail "Datastar · data-bind:<signal>" doc f01e0b8d
-  "data-class" attribute -6..0 snippet "data-class=\"\"" [12-12 []] detail "Datastar · data-class:<name>=\"expr\"" doc c23f70e3
-  "data-computed" attribute -6..0 snippet "data-computed=\"\"" [15-15 []] detail "Datastar · data-computed:<signal>=\"expr\"" doc 09301c46
-  "data-effect" attribute -6..0 snippet "data-effect=\"\"" [13-13 []] detail "Datastar · data-effect=\"expr\"" doc 7d484f99
+  "data-attr" attribute -6..0 snippet "data-attr=\"\"" [11-11 []] detail "Datastar · data-attr=\"{name: expr}\"" doc b0c863d4
+  "data-bind" attribute -6..0 snippet "data-bind=\"\"" [11-11 []] detail "Datastar · data-bind=\"signal\"" doc f01e0b8d
+  "data-class" attribute -6..0 snippet "data-class=\"\"" [12-12 []] detail "Datastar · data-class=\"{name: expr}\"" doc c23f70e3
+  "data-computed" attribute -6..0 snippet "data-computed:name=\"\"" [14-18 [], 20-20 []] detail "Datastar · data-computed:<signal>=\"expr\"" doc 09301c46
+  "data-effect" attribute -6..0 snippet "data-effect=\"\"" [13-13 []] detail "Datastar · data-effect=\"expr\"" doc 1036bb8c
   "data-ignore" attribute -6..0 snippet "data-ignore" [] detail "Datastar · data-ignore" doc 724533f3
-  "data-ignore-morph" attribute -6..0 snippet "data-ignore-morph" [] detail "Datastar · data-ignore-morph" doc 8c6badc2
-  "data-indicator" attribute -6..0 snippet "data-indicator=\"\"" [16-16 []] detail "Datastar · data-indicator:<signal>" doc 41a59cfb
-  "data-init" attribute -6..0 snippet "data-init=\"\"" [11-11 []] detail "Datastar · data-init=\"expr\"" doc 460cf596
-  "data-json-signals" attribute -6..0 snippet "data-json-signals=\"\"" [19-19 []] detail "Datastar · data-json-signals" doc 5bdb730f
+  "data-ignore-morph" attribute -6..0 snippet "data-ignore-morph" [] detail "Datastar · data-ignore-morph" doc 04cc5554
+  "data-indicator" attribute -6..0 snippet "data-indicator=\"\"" [16-16 []] detail "Datastar · data-indicator=\"signal\"" doc 4c2c4ff8
+  "data-init" attribute -6..0 snippet "data-init=\"\"" [11-11 []] detail "Datastar · data-init=\"expr\"" doc 0ff5f9d9
+  "data-json-signals" attribute -6..0 snippet "data-json-signals=\"\"" [19-19 []] detail "Datastar · data-json-signals=\"{include: /re/, exclude: /re/}\"" doc 5bdb730f
   "data-nonce" attribute -6..0 snippet "data-nonce=\"\"" [12-12 []] detail "Datastar · data-nonce=\"nonce\"" doc d9940db3
   "data-on" attribute -6..0 snippet "data-on:key=\"\"" [8-11 [], 13-13 []] detail "Datastar · data-on:<event>=\"expr\"" doc abd03d86
   "data-on-intersect" attribute -6..0 snippet "data-on-intersect=\"\"" [19-19 []] detail "Datastar · data-on-intersect=\"expr\"" doc 9254219f
   "data-on-interval" attribute -6..0 snippet "data-on-interval=\"\"" [18-18 []] detail "Datastar · data-on-interval=\"expr\"" doc 93d112ec
   "data-on-signal-patch" attribute -6..0 snippet "data-on-signal-patch=\"\"" [22-22 []] detail "Datastar · data-on-signal-patch=\"expr\"" doc d2ad6805
-  "data-on-signal-patch-filter" attribute -6..0 snippet "data-on-signal-patch-filter=\"\"" [29-29 []] detail "Datastar · data-on-signal-patch-filter=\"{include: /re/, exclude: /re/}\"" doc 8b712bb5
+  "data-on-signal-patch-filter" attribute -6..0 snippet "data-on-signal-patch-filter=\"\"" [29-29 []] detail "Datastar · data-on-signal-patch-filter=\"{include: /re/, exclude: /re/}\"" doc 70c45df9
   "data-preserve-attr" attribute -6..0 snippet "data-preserve-attr=\"\"" [20-20 []] detail "Datastar · data-preserve-attr=\"name name\"" doc 066b40ba
-  "data-ref" attribute -6..0 snippet "data-ref=\"\"" [10-10 []] detail "Datastar · data-ref:<signal>" doc 2490bee5
+  "data-ref" attribute -6..0 snippet "data-ref=\"\"" [10-10 []] detail "Datastar · data-ref=\"signal\"" doc 2490bee5
   "data-show" attribute -6..0 snippet "data-show=\"\"" [11-11 []] detail "Datastar · data-show=\"expr\"" doc 4c7b2f90
-  "data-signals" attribute -6..0 snippet "data-signals=\"\"" [14-14 []] detail "Datastar · data-signals:<name>=\"expr\"" doc e2069d86
-  "data-style" attribute -6..0 snippet "data-style=\"\"" [12-12 []] detail "Datastar · data-style:<property>=\"expr\"" doc 4594ceb0
+  "data-signals" attribute -6..0 snippet "data-signals=\"\"" [14-14 []] detail "Datastar · data-signals=\"{name: value}\"" doc e2069d86
+  "data-style" attribute -6..0 snippet "data-style=\"\"" [12-12 []] detail "Datastar · data-style=\"{property: expr}\"" doc e2195891
   "data-text" attribute -6..0 snippet "data-text=\"\"" [11-11 []] detail "Datastar · data-text=\"expr\"" doc 042dbe0d
-  "data-animate" attribute -6..0 snippet "data-animate=\"\"" [14-14 []] detail "Datastar Pro · data-animate:<attribute>=\"expr\"" doc 9a562508
+  "data-animate" attribute -6..0 snippet "data-animate=\"\"" [14-14 []] detail "Datastar Pro · data-animate=\"{attribute: expr}\"" doc 9a562508
   "data-custom-validity" attribute -6..0 snippet "data-custom-validity=\"\"" [22-22 []] detail "Datastar Pro · data-custom-validity=\"expr\"" doc bc4793bc
   "data-match-media" attribute -6..0 snippet "data-match-media:key=\"\"" [17-20 [], 22-22 []] detail "Datastar Pro · data-match-media:<signal>=\"'query'\"" doc 0de341ae
   "data-on-raf" attribute -6..0 snippet "data-on-raf=\"\"" [13-13 []] detail "Datastar Pro · data-on-raf=\"expr\"" doc 8f1d767a
   "data-on-resize" attribute -6..0 snippet "data-on-resize=\"\"" [16-16 []] detail "Datastar Pro · data-on-resize=\"expr\"" doc 4d6896ab
-  "data-persist" attribute -6..0 snippet "data-persist=\"\"" [14-14 []] detail "Datastar Pro · data-persist" doc 3c29a79c
-  "data-query-string" attribute -6..0 snippet "data-query-string=\"\"" [19-19 []] detail "Datastar Pro · data-query-string" doc f1660e9e
+  "data-persist" attribute -6..0 snippet "data-persist=\"\"" [14-14 []] detail "Datastar Pro · data-persist=\"{include: /re/}\"" doc cc5ccdbb
+  "data-query-string" attribute -6..0 snippet "data-query-string=\"\"" [19-19 []] detail "Datastar Pro · data-query-string=\"{include: /re/}\"" doc f1660e9e
   "data-replace-url" attribute -6..0 snippet "data-replace-url=\"\"" [18-18 []] detail "Datastar Pro · data-replace-url=\"expr\"" doc 83453309
   "data-scroll-into-view" attribute -6..0 snippet "data-scroll-into-view" [] detail "Datastar Pro · data-scroll-into-view" doc dcaacece
   "data-view-transition" attribute -6..0 snippet "data-view-transition=\"\"" [22-22 []] detail "Datastar Pro · data-view-transition=\"expr\"" doc 014c3087
 == completions.json: no data-nonce on another tag
 completions
-  "data-attr" attribute -6..0 snippet "data-attr=\"\"" [11-11 []] detail "Datastar · data-attr:<name>=\"expr\"" doc b0c863d4
-  "data-bind" attribute -6..0 snippet "data-bind=\"\"" [11-11 []] detail "Datastar · data-bind:<signal>" doc f01e0b8d
-  "data-class" attribute -6..0 snippet "data-class=\"\"" [12-12 []] detail "Datastar · data-class:<name>=\"expr\"" doc c23f70e3
-  "data-computed" attribute -6..0 snippet "data-computed=\"\"" [15-15 []] detail "Datastar · data-computed:<signal>=\"expr\"" doc 09301c46
-  "data-effect" attribute -6..0 snippet "data-effect=\"\"" [13-13 []] detail "Datastar · data-effect=\"expr\"" doc 7d484f99
+  "data-attr" attribute -6..0 snippet "data-attr=\"\"" [11-11 []] detail "Datastar · data-attr=\"{name: expr}\"" doc b0c863d4
+  "data-bind" attribute -6..0 snippet "data-bind=\"\"" [11-11 []] detail "Datastar · data-bind=\"signal\"" doc f01e0b8d
+  "data-class" attribute -6..0 snippet "data-class=\"\"" [12-12 []] detail "Datastar · data-class=\"{name: expr}\"" doc c23f70e3
+  "data-computed" attribute -6..0 snippet "data-computed:name=\"\"" [14-18 [], 20-20 []] detail "Datastar · data-computed:<signal>=\"expr\"" doc 09301c46
+  "data-effect" attribute -6..0 snippet "data-effect=\"\"" [13-13 []] detail "Datastar · data-effect=\"expr\"" doc 1036bb8c
   "data-ignore" attribute -6..0 snippet "data-ignore" [] detail "Datastar · data-ignore" doc 724533f3
-  "data-ignore-morph" attribute -6..0 snippet "data-ignore-morph" [] detail "Datastar · data-ignore-morph" doc 8c6badc2
-  "data-indicator" attribute -6..0 snippet "data-indicator=\"\"" [16-16 []] detail "Datastar · data-indicator:<signal>" doc 41a59cfb
-  "data-init" attribute -6..0 snippet "data-init=\"\"" [11-11 []] detail "Datastar · data-init=\"expr\"" doc 460cf596
-  "data-json-signals" attribute -6..0 snippet "data-json-signals=\"\"" [19-19 []] detail "Datastar · data-json-signals" doc 5bdb730f
+  "data-ignore-morph" attribute -6..0 snippet "data-ignore-morph" [] detail "Datastar · data-ignore-morph" doc 04cc5554
+  "data-indicator" attribute -6..0 snippet "data-indicator=\"\"" [16-16 []] detail "Datastar · data-indicator=\"signal\"" doc 4c2c4ff8
+  "data-init" attribute -6..0 snippet "data-init=\"\"" [11-11 []] detail "Datastar · data-init=\"expr\"" doc 0ff5f9d9
+  "data-json-signals" attribute -6..0 snippet "data-json-signals=\"\"" [19-19 []] detail "Datastar · data-json-signals=\"{include: /re/, exclude: /re/}\"" doc 5bdb730f
   "data-on" attribute -6..0 snippet "data-on:key=\"\"" [8-11 [], 13-13 []] detail "Datastar · data-on:<event>=\"expr\"" doc abd03d86
   "data-on-intersect" attribute -6..0 snippet "data-on-intersect=\"\"" [19-19 []] detail "Datastar · data-on-intersect=\"expr\"" doc 9254219f
   "data-on-interval" attribute -6..0 snippet "data-on-interval=\"\"" [18-18 []] detail "Datastar · data-on-interval=\"expr\"" doc 93d112ec
   "data-on-signal-patch" attribute -6..0 snippet "data-on-signal-patch=\"\"" [22-22 []] detail "Datastar · data-on-signal-patch=\"expr\"" doc d2ad6805
-  "data-on-signal-patch-filter" attribute -6..0 snippet "data-on-signal-patch-filter=\"\"" [29-29 []] detail "Datastar · data-on-signal-patch-filter=\"{include: /re/, exclude: /re/}\"" doc 8b712bb5
+  "data-on-signal-patch-filter" attribute -6..0 snippet "data-on-signal-patch-filter=\"\"" [29-29 []] detail "Datastar · data-on-signal-patch-filter=\"{include: /re/, exclude: /re/}\"" doc 70c45df9
   "data-preserve-attr" attribute -6..0 snippet "data-preserve-attr=\"\"" [20-20 []] detail "Datastar · data-preserve-attr=\"name name\"" doc 066b40ba
-  "data-ref" attribute -6..0 snippet "data-ref=\"\"" [10-10 []] detail "Datastar · data-ref:<signal>" doc 2490bee5
+  "data-ref" attribute -6..0 snippet "data-ref=\"\"" [10-10 []] detail "Datastar · data-ref=\"signal\"" doc 2490bee5
   "data-show" attribute -6..0 snippet "data-show=\"\"" [11-11 []] detail "Datastar · data-show=\"expr\"" doc 4c7b2f90
-  "data-signals" attribute -6..0 snippet "data-signals=\"\"" [14-14 []] detail "Datastar · data-signals:<name>=\"expr\"" doc e2069d86
-  "data-style" attribute -6..0 snippet "data-style=\"\"" [12-12 []] detail "Datastar · data-style:<property>=\"expr\"" doc 4594ceb0
+  "data-signals" attribute -6..0 snippet "data-signals=\"\"" [14-14 []] detail "Datastar · data-signals=\"{name: value}\"" doc e2069d86
+  "data-style" attribute -6..0 snippet "data-style=\"\"" [12-12 []] detail "Datastar · data-style=\"{property: expr}\"" doc e2195891
   "data-text" attribute -6..0 snippet "data-text=\"\"" [11-11 []] detail "Datastar · data-text=\"expr\"" doc 042dbe0d
-  "data-animate" attribute -6..0 snippet "data-animate=\"\"" [14-14 []] detail "Datastar Pro · data-animate:<attribute>=\"expr\"" doc 9a562508
+  "data-animate" attribute -6..0 snippet "data-animate=\"\"" [14-14 []] detail "Datastar Pro · data-animate=\"{attribute: expr}\"" doc 9a562508
   "data-custom-validity" attribute -6..0 snippet "data-custom-validity=\"\"" [22-22 []] detail "Datastar Pro · data-custom-validity=\"expr\"" doc bc4793bc
   "data-match-media" attribute -6..0 snippet "data-match-media:key=\"\"" [17-20 [], 22-22 []] detail "Datastar Pro · data-match-media:<signal>=\"'query'\"" doc 0de341ae
   "data-on-raf" attribute -6..0 snippet "data-on-raf=\"\"" [13-13 []] detail "Datastar Pro · data-on-raf=\"expr\"" doc 8f1d767a
   "data-on-resize" attribute -6..0 snippet "data-on-resize=\"\"" [16-16 []] detail "Datastar Pro · data-on-resize=\"expr\"" doc 4d6896ab
-  "data-persist" attribute -6..0 snippet "data-persist=\"\"" [14-14 []] detail "Datastar Pro · data-persist" doc 3c29a79c
-  "data-query-string" attribute -6..0 snippet "data-query-string=\"\"" [19-19 []] detail "Datastar Pro · data-query-string" doc f1660e9e
+  "data-persist" attribute -6..0 snippet "data-persist=\"\"" [14-14 []] detail "Datastar Pro · data-persist=\"{include: /re/}\"" doc cc5ccdbb
+  "data-query-string" attribute -6..0 snippet "data-query-string=\"\"" [19-19 []] detail "Datastar Pro · data-query-string=\"{include: /re/}\"" doc f1660e9e
   "data-replace-url" attribute -6..0 snippet "data-replace-url=\"\"" [18-18 []] detail "Datastar Pro · data-replace-url=\"expr\"" doc 83453309
   "data-scroll-into-view" attribute -6..0 snippet "data-scroll-into-view" [] detail "Datastar Pro · data-scroll-into-view" doc dcaacece
   "data-view-transition" attribute -6..0 snippet "data-view-transition=\"\"" [22-22 []] detail "Datastar Pro · data-view-transition=\"expr\"" doc 014c3087
 == completions.json: attribute names for an aliased prefix
 completions
-  "data-star-attr" attribute -12..0 snippet "data-star-attr=\"\"" [16-16 []] detail "Datastar · data-attr:<name>=\"expr\"" doc 4ca46bed
-  "data-star-bind" attribute -12..0 snippet "data-star-bind=\"\"" [16-16 []] detail "Datastar · data-bind:<signal>" doc 50c3a296
-  "data-star-class" attribute -12..0 snippet "data-star-class=\"\"" [17-17 []] detail "Datastar · data-class:<name>=\"expr\"" doc e7fd4c9e
-  "data-star-computed" attribute -12..0 snippet "data-star-computed=\"\"" [20-20 []] detail "Datastar · data-computed:<signal>=\"expr\"" doc 0bf85b2f
-  "data-star-effect" attribute -12..0 snippet "data-star-effect=\"\"" [18-18 []] detail "Datastar · data-effect=\"expr\"" doc ae3cd539
-  "data-star-ignore" attribute -12..0 snippet "data-star-ignore" [] detail "Datastar · data-ignore" doc 6993f4c4
-  "data-star-ignore-morph" attribute -12..0 snippet "data-star-ignore-morph" [] detail "Datastar · data-ignore-morph" doc e0d5925e
-  "data-star-indicator" attribute -12..0 snippet "data-star-indicator=\"\"" [21-21 []] detail "Datastar · data-indicator:<signal>" doc 1f5c4c0e
-  "data-star-init" attribute -12..0 snippet "data-star-init=\"\"" [16-16 []] detail "Datastar · data-init=\"expr\"" doc 20c0c244
-  "data-star-json-signals" attribute -12..0 snippet "data-star-json-signals=\"\"" [24-24 []] detail "Datastar · data-json-signals" doc 6ab2b1c8
-  "data-star-on" attribute -12..0 snippet "data-star-on:key=\"\"" [13-16 [], 18-18 []] detail "Datastar · data-on:<event>=\"expr\"" doc 7b3b53d4
-  "data-star-on-intersect" attribute -12..0 snippet "data-star-on-intersect=\"\"" [24-24 []] detail "Datastar · data-on-intersect=\"expr\"" doc b7221877
-  "data-star-on-interval" attribute -12..0 snippet "data-star-on-interval=\"\"" [23-23 []] detail "Datastar · data-on-interval=\"expr\"" doc bf53300a
-  "data-star-on-signal-patch" attribute -12..0 snippet "data-star-on-signal-patch=\"\"" [27-27 []] detail "Datastar · data-on-signal-patch=\"expr\"" doc de8cffeb
-  "data-star-on-signal-patch-filter" attribute -12..0 snippet "data-star-on-signal-patch-filter=\"\"" [34-34 []] detail "Datastar · data-on-signal-patch-filter=\"{include: /re/, exclude: /re/}\"" doc 6ecd14b1
-  "data-star-preserve-attr" attribute -12..0 snippet "data-star-preserve-attr=\"\"" [25-25 []] detail "Datastar · data-preserve-attr=\"name name\"" doc 96bf272e
-  "data-star-ref" attribute -12..0 snippet "data-star-ref=\"\"" [15-15 []] detail "Datastar · data-ref:<signal>" doc 1135db86
-  "data-star-show" attribute -12..0 snippet "data-star-show=\"\"" [16-16 []] detail "Datastar · data-show=\"expr\"" doc fcce4da2
-  "data-star-signals" attribute -12..0 snippet "data-star-signals=\"\"" [19-19 []] detail "Datastar · data-signals:<name>=\"expr\"" doc 2ac9076d
-  "data-star-style" attribute -12..0 snippet "data-star-style=\"\"" [17-17 []] detail "Datastar · data-style:<property>=\"expr\"" doc cb4269d5
-  "data-star-text" attribute -12..0 snippet "data-star-text=\"\"" [16-16 []] detail "Datastar · data-text=\"expr\"" doc 3217885f
-  "data-star-animate" attribute -12..0 snippet "data-star-animate=\"\"" [19-19 []] detail "Datastar Pro · data-animate:<attribute>=\"expr\"" doc b3b55465
-  "data-star-custom-validity" attribute -12..0 snippet "data-star-custom-validity=\"\"" [27-27 []] detail "Datastar Pro · data-custom-validity=\"expr\"" doc 847b0e36
-  "data-star-match-media" attribute -12..0 snippet "data-star-match-media:key=\"\"" [22-25 [], 27-27 []] detail "Datastar Pro · data-match-media:<signal>=\"'query'\"" doc 1a75fdb2
-  "data-star-on-raf" attribute -12..0 snippet "data-star-on-raf=\"\"" [18-18 []] detail "Datastar Pro · data-on-raf=\"expr\"" doc af080232
-  "data-star-on-resize" attribute -12..0 snippet "data-star-on-resize=\"\"" [21-21 []] detail "Datastar Pro · data-on-resize=\"expr\"" doc 3aa26891
-  "data-star-persist" attribute -12..0 snippet "data-star-persist=\"\"" [19-19 []] detail "Datastar Pro · data-persist" doc 37b8d874
-  "data-star-query-string" attribute -12..0 snippet "data-star-query-string=\"\"" [24-24 []] detail "Datastar Pro · data-query-string" doc 6dba1799
-  "data-star-replace-url" attribute -12..0 snippet "data-star-replace-url=\"\"" [23-23 []] detail "Datastar Pro · data-replace-url=\"expr\"" doc dc2d5ddd
-  "data-star-scroll-into-view" attribute -12..0 snippet "data-star-scroll-into-view" [] detail "Datastar Pro · data-scroll-into-view" doc 2c5918eb
-  "data-star-view-transition" attribute -12..0 snippet "data-star-view-transition=\"\"" [27-27 []] detail "Datastar Pro · data-view-transition=\"expr\"" doc 7cbfc99d
+  "data-star-attr" attribute -12..0 snippet "data-star-attr=\"\"" [16-16 []] detail "Datastar · data-star-attr=\"{name: expr}\"" doc 4ca46bed
+  "data-star-bind" attribute -12..0 snippet "data-star-bind=\"\"" [16-16 []] detail "Datastar · data-star-bind=\"signal\"" doc 50c3a296
+  "data-star-class" attribute -12..0 snippet "data-star-class=\"\"" [17-17 []] detail "Datastar · data-star-class=\"{name: expr}\"" doc e7fd4c9e
+  "data-star-computed" attribute -12..0 snippet "data-star-computed:name=\"\"" [19-23 [], 25-25 []] detail "Datastar · data-star-computed:<signal>=\"expr\"" doc 0bf85b2f
+  "data-star-effect" attribute -12..0 snippet "data-star-effect=\"\"" [18-18 []] detail "Datastar · data-star-effect=\"expr\"" doc 614f0df8
+  "data-star-ignore" attribute -12..0 snippet "data-star-ignore" [] detail "Datastar · data-star-ignore" doc 6993f4c4
+  "data-star-ignore-morph" attribute -12..0 snippet "data-star-ignore-morph" [] detail "Datastar · data-star-ignore-morph" doc 5ff3b8f0
+  "data-star-indicator" attribute -12..0 snippet "data-star-indicator=\"\"" [21-21 []] detail "Datastar · data-star-indicator=\"signal\"" doc 7388e24b
+  "data-star-init" attribute -12..0 snippet "data-star-init=\"\"" [16-16 []] detail "Datastar · data-star-init=\"expr\"" doc 1a16de7f
+  "data-star-json-signals" attribute -12..0 snippet "data-star-json-signals=\"\"" [24-24 []] detail "Datastar · data-star-json-signals=\"{include: /re/, exclude: /re/}\"" doc 6ab2b1c8
+  "data-star-on" attribute -12..0 snippet "data-star-on:key=\"\"" [13-16 [], 18-18 []] detail "Datastar · data-star-on:<event>=\"expr\"" doc 7b3b53d4
+  "data-star-on-intersect" attribute -12..0 snippet "data-star-on-intersect=\"\"" [24-24 []] detail "Datastar · data-star-on-intersect=\"expr\"" doc b7221877
+  "data-star-on-interval" attribute -12..0 snippet "data-star-on-interval=\"\"" [23-23 []] detail "Datastar · data-star-on-interval=\"expr\"" doc bf53300a
+  "data-star-on-signal-patch" attribute -12..0 snippet "data-star-on-signal-patch=\"\"" [27-27 []] detail "Datastar · data-star-on-signal-patch=\"expr\"" doc de8cffeb
+  "data-star-on-signal-patch-filter" attribute -12..0 snippet "data-star-on-signal-patch-filter=\"\"" [34-34 []] detail "Datastar · data-star-on-signal-patch-filter=\"{include: /re/, exclude: /re/}\"" doc 61622921
+  "data-star-preserve-attr" attribute -12..0 snippet "data-star-preserve-attr=\"\"" [25-25 []] detail "Datastar · data-star-preserve-attr=\"name name\"" doc 96bf272e
+  "data-star-ref" attribute -12..0 snippet "data-star-ref=\"\"" [15-15 []] detail "Datastar · data-star-ref=\"signal\"" doc 1135db86
+  "data-star-show" attribute -12..0 snippet "data-star-show=\"\"" [16-16 []] detail "Datastar · data-star-show=\"expr\"" doc fcce4da2
+  "data-star-signals" attribute -12..0 snippet "data-star-signals=\"\"" [19-19 []] detail "Datastar · data-star-signals=\"{name: value}\"" doc 2ac9076d
+  "data-star-style" attribute -12..0 snippet "data-star-style=\"\"" [17-17 []] detail "Datastar · data-star-style=\"{property: expr}\"" doc b917e2a6
+  "data-star-text" attribute -12..0 snippet "data-star-text=\"\"" [16-16 []] detail "Datastar · data-star-text=\"expr\"" doc 3217885f
+  "data-star-animate" attribute -12..0 snippet "data-star-animate=\"\"" [19-19 []] detail "Datastar Pro · data-star-animate=\"{attribute: expr}\"" doc b3b55465
+  "data-star-custom-validity" attribute -12..0 snippet "data-star-custom-validity=\"\"" [27-27 []] detail "Datastar Pro · data-star-custom-validity=\"expr\"" doc 847b0e36
+  "data-star-match-media" attribute -12..0 snippet "data-star-match-media:key=\"\"" [22-25 [], 27-27 []] detail "Datastar Pro · data-star-match-media:<signal>=\"'query'\"" doc 1a75fdb2
+  "data-star-on-raf" attribute -12..0 snippet "data-star-on-raf=\"\"" [18-18 []] detail "Datastar Pro · data-star-on-raf=\"expr\"" doc af080232
+  "data-star-on-resize" attribute -12..0 snippet "data-star-on-resize=\"\"" [21-21 []] detail "Datastar Pro · data-star-on-resize=\"expr\"" doc 3aa26891
+  "data-star-persist" attribute -12..0 snippet "data-star-persist=\"\"" [19-19 []] detail "Datastar Pro · data-star-persist=\"{include: /re/}\"" doc 25deb3f3
+  "data-star-query-string" attribute -12..0 snippet "data-star-query-string=\"\"" [24-24 []] detail "Datastar Pro · data-star-query-string=\"{include: /re/}\"" doc 6dba1799
+  "data-star-replace-url" attribute -12..0 snippet "data-star-replace-url=\"\"" [23-23 []] detail "Datastar Pro · data-star-replace-url=\"expr\"" doc dc2d5ddd
+  "data-star-scroll-into-view" attribute -12..0 snippet "data-star-scroll-into-view" [] detail "Datastar Pro · data-star-scroll-into-view" doc 2c5918eb
+  "data-star-view-transition" attribute -12..0 snippet "data-star-view-transition=\"\"" [27-27 []] detail "Datastar Pro · data-star-view-transition=\"expr\"" doc 7cbfc99d
 == completions.json: attribute names after a template tag in the tag
 completions
-  "data-attr" attribute -7..0 snippet "data-attr=\"\"" [11-11 []] detail "Datastar · data-attr:<name>=\"expr\"" doc b0c863d4
-  "data-bind" attribute -7..0 snippet "data-bind=\"\"" [11-11 []] detail "Datastar · data-bind:<signal>" doc f01e0b8d
-  "data-class" attribute -7..0 snippet "data-class=\"\"" [12-12 []] detail "Datastar · data-class:<name>=\"expr\"" doc c23f70e3
-  "data-computed" attribute -7..0 snippet "data-computed=\"\"" [15-15 []] detail "Datastar · data-computed:<signal>=\"expr\"" doc 09301c46
-  "data-effect" attribute -7..0 snippet "data-effect=\"\"" [13-13 []] detail "Datastar · data-effect=\"expr\"" doc 7d484f99
+  "data-attr" attribute -7..0 snippet "data-attr=\"\"" [11-11 []] detail "Datastar · data-attr=\"{name: expr}\"" doc b0c863d4
+  "data-bind" attribute -7..0 snippet "data-bind=\"\"" [11-11 []] detail "Datastar · data-bind=\"signal\"" doc f01e0b8d
+  "data-class" attribute -7..0 snippet "data-class=\"\"" [12-12 []] detail "Datastar · data-class=\"{name: expr}\"" doc c23f70e3
+  "data-computed" attribute -7..0 snippet "data-computed:name=\"\"" [14-18 [], 20-20 []] detail "Datastar · data-computed:<signal>=\"expr\"" doc 09301c46
+  "data-effect" attribute -7..0 snippet "data-effect=\"\"" [13-13 []] detail "Datastar · data-effect=\"expr\"" doc 1036bb8c
   "data-ignore" attribute -7..0 snippet "data-ignore" [] detail "Datastar · data-ignore" doc 724533f3
-  "data-ignore-morph" attribute -7..0 snippet "data-ignore-morph" [] detail "Datastar · data-ignore-morph" doc 8c6badc2
-  "data-indicator" attribute -7..0 snippet "data-indicator=\"\"" [16-16 []] detail "Datastar · data-indicator:<signal>" doc 41a59cfb
-  "data-init" attribute -7..0 snippet "data-init=\"\"" [11-11 []] detail "Datastar · data-init=\"expr\"" doc 460cf596
-  "data-json-signals" attribute -7..0 snippet "data-json-signals=\"\"" [19-19 []] detail "Datastar · data-json-signals" doc 5bdb730f
+  "data-ignore-morph" attribute -7..0 snippet "data-ignore-morph" [] detail "Datastar · data-ignore-morph" doc 04cc5554
+  "data-indicator" attribute -7..0 snippet "data-indicator=\"\"" [16-16 []] detail "Datastar · data-indicator=\"signal\"" doc 4c2c4ff8
+  "data-init" attribute -7..0 snippet "data-init=\"\"" [11-11 []] detail "Datastar · data-init=\"expr\"" doc 0ff5f9d9
+  "data-json-signals" attribute -7..0 snippet "data-json-signals=\"\"" [19-19 []] detail "Datastar · data-json-signals=\"{include: /re/, exclude: /re/}\"" doc 5bdb730f
   "data-on" attribute -7..0 snippet "data-on:key=\"\"" [8-11 [], 13-13 []] detail "Datastar · data-on:<event>=\"expr\"" doc abd03d86
   "data-on-intersect" attribute -7..0 snippet "data-on-intersect=\"\"" [19-19 []] detail "Datastar · data-on-intersect=\"expr\"" doc 9254219f
   "data-on-interval" attribute -7..0 snippet "data-on-interval=\"\"" [18-18 []] detail "Datastar · data-on-interval=\"expr\"" doc 93d112ec
   "data-on-signal-patch" attribute -7..0 snippet "data-on-signal-patch=\"\"" [22-22 []] detail "Datastar · data-on-signal-patch=\"expr\"" doc d2ad6805
-  "data-on-signal-patch-filter" attribute -7..0 snippet "data-on-signal-patch-filter=\"\"" [29-29 []] detail "Datastar · data-on-signal-patch-filter=\"{include: /re/, exclude: /re/}\"" doc 8b712bb5
+  "data-on-signal-patch-filter" attribute -7..0 snippet "data-on-signal-patch-filter=\"\"" [29-29 []] detail "Datastar · data-on-signal-patch-filter=\"{include: /re/, exclude: /re/}\"" doc 70c45df9
   "data-preserve-attr" attribute -7..0 snippet "data-preserve-attr=\"\"" [20-20 []] detail "Datastar · data-preserve-attr=\"name name\"" doc 066b40ba
-  "data-ref" attribute -7..0 snippet "data-ref=\"\"" [10-10 []] detail "Datastar · data-ref:<signal>" doc 2490bee5
+  "data-ref" attribute -7..0 snippet "data-ref=\"\"" [10-10 []] detail "Datastar · data-ref=\"signal\"" doc 2490bee5
   "data-show" attribute -7..0 snippet "data-show=\"\"" [11-11 []] detail "Datastar · data-show=\"expr\"" doc 4c7b2f90
-  "data-signals" attribute -7..0 snippet "data-signals=\"\"" [14-14 []] detail "Datastar · data-signals:<name>=\"expr\"" doc e2069d86
-  "data-style" attribute -7..0 snippet "data-style=\"\"" [12-12 []] detail "Datastar · data-style:<property>=\"expr\"" doc 4594ceb0
+  "data-signals" attribute -7..0 snippet "data-signals=\"\"" [14-14 []] detail "Datastar · data-signals=\"{name: value}\"" doc e2069d86
+  "data-style" attribute -7..0 snippet "data-style=\"\"" [12-12 []] detail "Datastar · data-style=\"{property: expr}\"" doc e2195891
   "data-text" attribute -7..0 snippet "data-text=\"\"" [11-11 []] detail "Datastar · data-text=\"expr\"" doc 042dbe0d
-  "data-animate" attribute -7..0 snippet "data-animate=\"\"" [14-14 []] detail "Datastar Pro · data-animate:<attribute>=\"expr\"" doc 9a562508
+  "data-animate" attribute -7..0 snippet "data-animate=\"\"" [14-14 []] detail "Datastar Pro · data-animate=\"{attribute: expr}\"" doc 9a562508
   "data-custom-validity" attribute -7..0 snippet "data-custom-validity=\"\"" [22-22 []] detail "Datastar Pro · data-custom-validity=\"expr\"" doc bc4793bc
   "data-match-media" attribute -7..0 snippet "data-match-media:key=\"\"" [17-20 [], 22-22 []] detail "Datastar Pro · data-match-media:<signal>=\"'query'\"" doc 0de341ae
   "data-on-raf" attribute -7..0 snippet "data-on-raf=\"\"" [13-13 []] detail "Datastar Pro · data-on-raf=\"expr\"" doc 8f1d767a
   "data-on-resize" attribute -7..0 snippet "data-on-resize=\"\"" [16-16 []] detail "Datastar Pro · data-on-resize=\"expr\"" doc 4d6896ab
-  "data-persist" attribute -7..0 snippet "data-persist=\"\"" [14-14 []] detail "Datastar Pro · data-persist" doc 3c29a79c
-  "data-query-string" attribute -7..0 snippet "data-query-string=\"\"" [19-19 []] detail "Datastar Pro · data-query-string" doc f1660e9e
+  "data-persist" attribute -7..0 snippet "data-persist=\"\"" [14-14 []] detail "Datastar Pro · data-persist=\"{include: /re/}\"" doc cc5ccdbb
+  "data-query-string" attribute -7..0 snippet "data-query-string=\"\"" [19-19 []] detail "Datastar Pro · data-query-string=\"{include: /re/}\"" doc f1660e9e
   "data-replace-url" attribute -7..0 snippet "data-replace-url=\"\"" [18-18 []] detail "Datastar Pro · data-replace-url=\"expr\"" doc 83453309
   "data-scroll-into-view" attribute -7..0 snippet "data-scroll-into-view" [] detail "Datastar Pro · data-scroll-into-view" doc dcaacece
   "data-view-transition" attribute -7..0 snippet "data-view-transition=\"\"" [22-22 []] detail "Datastar Pro · data-view-transition=\"expr\"" doc 014c3087
 == completions.json: attribute names after a quoted value with a space before the equals sign
 completions
-  "data-attr" attribute -7..0 snippet "data-attr=\"\"" [11-11 []] detail "Datastar · data-attr:<name>=\"expr\"" doc b0c863d4
-  "data-bind" attribute -7..0 snippet "data-bind=\"\"" [11-11 []] detail "Datastar · data-bind:<signal>" doc f01e0b8d
-  "data-class" attribute -7..0 snippet "data-class=\"\"" [12-12 []] detail "Datastar · data-class:<name>=\"expr\"" doc c23f70e3
-  "data-computed" attribute -7..0 snippet "data-computed=\"\"" [15-15 []] detail "Datastar · data-computed:<signal>=\"expr\"" doc 09301c46
-  "data-effect" attribute -7..0 snippet "data-effect=\"\"" [13-13 []] detail "Datastar · data-effect=\"expr\"" doc 7d484f99
+  "data-attr" attribute -7..0 snippet "data-attr=\"\"" [11-11 []] detail "Datastar · data-attr=\"{name: expr}\"" doc b0c863d4
+  "data-bind" attribute -7..0 snippet "data-bind=\"\"" [11-11 []] detail "Datastar · data-bind=\"signal\"" doc f01e0b8d
+  "data-class" attribute -7..0 snippet "data-class=\"\"" [12-12 []] detail "Datastar · data-class=\"{name: expr}\"" doc c23f70e3
+  "data-computed" attribute -7..0 snippet "data-computed:name=\"\"" [14-18 [], 20-20 []] detail "Datastar · data-computed:<signal>=\"expr\"" doc 09301c46
+  "data-effect" attribute -7..0 snippet "data-effect=\"\"" [13-13 []] detail "Datastar · data-effect=\"expr\"" doc 1036bb8c
   "data-ignore" attribute -7..0 snippet "data-ignore" [] detail "Datastar · data-ignore" doc 724533f3
-  "data-ignore-morph" attribute -7..0 snippet "data-ignore-morph" [] detail "Datastar · data-ignore-morph" doc 8c6badc2
-  "data-indicator" attribute -7..0 snippet "data-indicator=\"\"" [16-16 []] detail "Datastar · data-indicator:<signal>" doc 41a59cfb
-  "data-init" attribute -7..0 snippet "data-init=\"\"" [11-11 []] detail "Datastar · data-init=\"expr\"" doc 460cf596
-  "data-json-signals" attribute -7..0 snippet "data-json-signals=\"\"" [19-19 []] detail "Datastar · data-json-signals" doc 5bdb730f
+  "data-ignore-morph" attribute -7..0 snippet "data-ignore-morph" [] detail "Datastar · data-ignore-morph" doc 04cc5554
+  "data-indicator" attribute -7..0 snippet "data-indicator=\"\"" [16-16 []] detail "Datastar · data-indicator=\"signal\"" doc 4c2c4ff8
+  "data-init" attribute -7..0 snippet "data-init=\"\"" [11-11 []] detail "Datastar · data-init=\"expr\"" doc 0ff5f9d9
+  "data-json-signals" attribute -7..0 snippet "data-json-signals=\"\"" [19-19 []] detail "Datastar · data-json-signals=\"{include: /re/, exclude: /re/}\"" doc 5bdb730f
   "data-on" attribute -7..0 snippet "data-on:key=\"\"" [8-11 [], 13-13 []] detail "Datastar · data-on:<event>=\"expr\"" doc abd03d86
   "data-on-intersect" attribute -7..0 snippet "data-on-intersect=\"\"" [19-19 []] detail "Datastar · data-on-intersect=\"expr\"" doc 9254219f
   "data-on-interval" attribute -7..0 snippet "data-on-interval=\"\"" [18-18 []] detail "Datastar · data-on-interval=\"expr\"" doc 93d112ec
   "data-on-signal-patch" attribute -7..0 snippet "data-on-signal-patch=\"\"" [22-22 []] detail "Datastar · data-on-signal-patch=\"expr\"" doc d2ad6805
-  "data-on-signal-patch-filter" attribute -7..0 snippet "data-on-signal-patch-filter=\"\"" [29-29 []] detail "Datastar · data-on-signal-patch-filter=\"{include: /re/, exclude: /re/}\"" doc 8b712bb5
+  "data-on-signal-patch-filter" attribute -7..0 snippet "data-on-signal-patch-filter=\"\"" [29-29 []] detail "Datastar · data-on-signal-patch-filter=\"{include: /re/, exclude: /re/}\"" doc 70c45df9
   "data-preserve-attr" attribute -7..0 snippet "data-preserve-attr=\"\"" [20-20 []] detail "Datastar · data-preserve-attr=\"name name\"" doc 066b40ba
-  "data-ref" attribute -7..0 snippet "data-ref=\"\"" [10-10 []] detail "Datastar · data-ref:<signal>" doc 2490bee5
+  "data-ref" attribute -7..0 snippet "data-ref=\"\"" [10-10 []] detail "Datastar · data-ref=\"signal\"" doc 2490bee5
   "data-show" attribute -7..0 snippet "data-show=\"\"" [11-11 []] detail "Datastar · data-show=\"expr\"" doc 4c7b2f90
-  "data-signals" attribute -7..0 snippet "data-signals=\"\"" [14-14 []] detail "Datastar · data-signals:<name>=\"expr\"" doc e2069d86
-  "data-style" attribute -7..0 snippet "data-style=\"\"" [12-12 []] detail "Datastar · data-style:<property>=\"expr\"" doc 4594ceb0
+  "data-signals" attribute -7..0 snippet "data-signals=\"\"" [14-14 []] detail "Datastar · data-signals=\"{name: value}\"" doc e2069d86
+  "data-style" attribute -7..0 snippet "data-style=\"\"" [12-12 []] detail "Datastar · data-style=\"{property: expr}\"" doc e2195891
   "data-text" attribute -7..0 snippet "data-text=\"\"" [11-11 []] detail "Datastar · data-text=\"expr\"" doc 042dbe0d
-  "data-animate" attribute -7..0 snippet "data-animate=\"\"" [14-14 []] detail "Datastar Pro · data-animate:<attribute>=\"expr\"" doc 9a562508
+  "data-animate" attribute -7..0 snippet "data-animate=\"\"" [14-14 []] detail "Datastar Pro · data-animate=\"{attribute: expr}\"" doc 9a562508
   "data-custom-validity" attribute -7..0 snippet "data-custom-validity=\"\"" [22-22 []] detail "Datastar Pro · data-custom-validity=\"expr\"" doc bc4793bc
   "data-match-media" attribute -7..0 snippet "data-match-media:key=\"\"" [17-20 [], 22-22 []] detail "Datastar Pro · data-match-media:<signal>=\"'query'\"" doc 0de341ae
   "data-on-raf" attribute -7..0 snippet "data-on-raf=\"\"" [13-13 []] detail "Datastar Pro · data-on-raf=\"expr\"" doc 8f1d767a
   "data-on-resize" attribute -7..0 snippet "data-on-resize=\"\"" [16-16 []] detail "Datastar Pro · data-on-resize=\"expr\"" doc 4d6896ab
-  "data-persist" attribute -7..0 snippet "data-persist=\"\"" [14-14 []] detail "Datastar Pro · data-persist" doc 3c29a79c
-  "data-query-string" attribute -7..0 snippet "data-query-string=\"\"" [19-19 []] detail "Datastar Pro · data-query-string" doc f1660e9e
+  "data-persist" attribute -7..0 snippet "data-persist=\"\"" [14-14 []] detail "Datastar Pro · data-persist=\"{include: /re/}\"" doc cc5ccdbb
+  "data-query-string" attribute -7..0 snippet "data-query-string=\"\"" [19-19 []] detail "Datastar Pro · data-query-string=\"{include: /re/}\"" doc f1660e9e
   "data-replace-url" attribute -7..0 snippet "data-replace-url=\"\"" [18-18 []] detail "Datastar Pro · data-replace-url=\"expr\"" doc 83453309
   "data-scroll-into-view" attribute -7..0 snippet "data-scroll-into-view" [] detail "Datastar Pro · data-scroll-into-view" doc dcaacece
   "data-view-transition" attribute -7..0 snippet "data-view-transition=\"\"" [22-22 []] detail "Datastar Pro · data-view-transition=\"expr\"" doc 014c3087
@@ -14092,49 +14092,49 @@ completions
 completions
 == completions.json: the modifiers of an attribute
 completions, alone
-  "capture" modifier 0..0 detail "__capture"
-  "case" modifier 0..0 snippet "case.camel" [5-10 ["camel", "kebab", "snake", "pascal"]] detail "__case.<camel|kebab|snake|pascal>"
-  "debounce" modifier 0..0 snippet "debounce.500ms" [9-14 []] detail "__debounce.<duration>"
-  "delay" modifier 0..0 snippet "delay.500ms" [6-11 []] detail "__delay.<duration>"
-  "document" modifier 0..0 detail "__document"
-  "once" modifier 0..0 detail "__once"
-  "outside" modifier 0..0 detail "__outside"
-  "passive" modifier 0..0 detail "__passive"
-  "prevent" modifier 0..0 detail "__prevent"
-  "stop" modifier 0..0 detail "__stop"
-  "throttle" modifier 0..0 snippet "throttle.500ms" [9-14 []] detail "__throttle.<duration>"
-  "viewtransition" modifier 0..0 detail "__viewtransition"
-  "window" modifier 0..0 detail "__window"
+  "capture" modifier 0..0 detail "__capture" doc 50dcae7e
+  "case" modifier 0..0 snippet "case.camel" [5-10 ["camel", "kebab", "snake", "pascal"]] detail "__case.<camel|kebab|snake|pascal>" doc 5fe31368
+  "debounce" modifier 0..0 snippet "debounce.500ms" [9-14 []] detail "__debounce.<duration>" doc 2a58fb04
+  "delay" modifier 0..0 snippet "delay.500ms" [6-11 []] detail "__delay.<duration>" doc baaa8ddc
+  "document" modifier 0..0 detail "__document" doc 06538934
+  "once" modifier 0..0 detail "__once" doc 774f66e1
+  "outside" modifier 0..0 detail "__outside" doc 60e243d5
+  "passive" modifier 0..0 detail "__passive" doc 8bae086b
+  "prevent" modifier 0..0 detail "__prevent" doc f217683a
+  "stop" modifier 0..0 detail "__stop" doc 9ad0dfbf
+  "throttle" modifier 0..0 snippet "throttle.500ms" [9-14 []] detail "__throttle.<duration>" doc e9e42308
+  "viewtransition" modifier 0..0 detail "__viewtransition" doc e7942db5
+  "window" modifier 0..0 detail "__window" doc ff66d06c
 == completions.json: the modifiers after part of a name
 completions, alone
-  "capture" modifier -3..0 detail "__capture"
-  "case" modifier -3..0 snippet "case.camel" [5-10 ["camel", "kebab", "snake", "pascal"]] detail "__case.<camel|kebab|snake|pascal>"
-  "debounce" modifier -3..0 snippet "debounce.500ms" [9-14 []] detail "__debounce.<duration>"
-  "delay" modifier -3..0 snippet "delay.500ms" [6-11 []] detail "__delay.<duration>"
-  "document" modifier -3..0 detail "__document"
-  "once" modifier -3..0 detail "__once"
-  "outside" modifier -3..0 detail "__outside"
-  "passive" modifier -3..0 detail "__passive"
-  "prevent" modifier -3..0 detail "__prevent"
-  "stop" modifier -3..0 detail "__stop"
-  "throttle" modifier -3..0 snippet "throttle.500ms" [9-14 []] detail "__throttle.<duration>"
-  "viewtransition" modifier -3..0 detail "__viewtransition"
-  "window" modifier -3..0 detail "__window"
+  "capture" modifier -3..0 detail "__capture" doc 50dcae7e
+  "case" modifier -3..0 snippet "case.camel" [5-10 ["camel", "kebab", "snake", "pascal"]] detail "__case.<camel|kebab|snake|pascal>" doc 5fe31368
+  "debounce" modifier -3..0 snippet "debounce.500ms" [9-14 []] detail "__debounce.<duration>" doc 2a58fb04
+  "delay" modifier -3..0 snippet "delay.500ms" [6-11 []] detail "__delay.<duration>" doc baaa8ddc
+  "document" modifier -3..0 detail "__document" doc 06538934
+  "once" modifier -3..0 detail "__once" doc 774f66e1
+  "outside" modifier -3..0 detail "__outside" doc 60e243d5
+  "passive" modifier -3..0 detail "__passive" doc 8bae086b
+  "prevent" modifier -3..0 detail "__prevent" doc f217683a
+  "stop" modifier -3..0 detail "__stop" doc 9ad0dfbf
+  "throttle" modifier -3..0 snippet "throttle.500ms" [9-14 []] detail "__throttle.<duration>" doc e9e42308
+  "viewtransition" modifier -3..0 detail "__viewtransition" doc e7942db5
+  "window" modifier -3..0 detail "__window" doc ff66d06c
 == completions.json: the modifiers of an attribute on a line below its tag
 completions, alone
-  "capture" modifier 0..0 detail "__capture"
-  "case" modifier 0..0 snippet "case.camel" [5-10 ["camel", "kebab", "snake", "pascal"]] detail "__case.<camel|kebab|snake|pascal>"
-  "debounce" modifier 0..0 snippet "debounce.500ms" [9-14 []] detail "__debounce.<duration>"
-  "delay" modifier 0..0 snippet "delay.500ms" [6-11 []] detail "__delay.<duration>"
-  "document" modifier 0..0 detail "__document"
-  "once" modifier 0..0 detail "__once"
-  "outside" modifier 0..0 detail "__outside"
-  "passive" modifier 0..0 detail "__passive"
-  "prevent" modifier 0..0 detail "__prevent"
-  "stop" modifier 0..0 detail "__stop"
-  "throttle" modifier 0..0 snippet "throttle.500ms" [9-14 []] detail "__throttle.<duration>"
-  "viewtransition" modifier 0..0 detail "__viewtransition"
-  "window" modifier 0..0 detail "__window"
+  "capture" modifier 0..0 detail "__capture" doc 50dcae7e
+  "case" modifier 0..0 snippet "case.camel" [5-10 ["camel", "kebab", "snake", "pascal"]] detail "__case.<camel|kebab|snake|pascal>" doc 5fe31368
+  "debounce" modifier 0..0 snippet "debounce.500ms" [9-14 []] detail "__debounce.<duration>" doc 2a58fb04
+  "delay" modifier 0..0 snippet "delay.500ms" [6-11 []] detail "__delay.<duration>" doc baaa8ddc
+  "document" modifier 0..0 detail "__document" doc 06538934
+  "once" modifier 0..0 detail "__once" doc 774f66e1
+  "outside" modifier 0..0 detail "__outside" doc 60e243d5
+  "passive" modifier 0..0 detail "__passive" doc 8bae086b
+  "prevent" modifier 0..0 detail "__prevent" doc f217683a
+  "stop" modifier 0..0 detail "__stop" doc 9ad0dfbf
+  "throttle" modifier 0..0 snippet "throttle.500ms" [9-14 []] detail "__throttle.<duration>" doc e9e42308
+  "viewtransition" modifier 0..0 detail "__viewtransition" doc e7942db5
+  "window" modifier 0..0 detail "__window" doc ff66d06c
 == completions.json: the durations of a modifier, in the catalog's order
 completions, alone
   "500ms" value 0..0
@@ -14381,16 +14381,16 @@ completions
 completions
 == completions.json: signals in a DSL expression, this file's first
 completions, alone
-  "$count" signal -1..0 insert "$count" detail "signal (this file)" filter "$count"
-  "$open" signal -1..0 insert "$open" detail "signal (this file)" filter "$open"
-  "$busy" signal -1..0 insert "$busy" detail "signal (workspace)" filter "$busy"
-  "$user" signal -1..0 insert "$user" detail "signal (workspace)" filter "$user"
-  "$user.name" signal -1..0 insert "$user.name" detail "signal (workspace)" filter "$user.name"
+  "$count" signal -1..0 insert "\\$count" detail "signal (this file)" filter "$count"
+  "$open" signal -1..0 insert "\\$open" detail "signal (this file)" filter "$open"
+  "$busy" signal -1..0 insert "\\$busy" detail "signal (workspace)" filter "$busy"
+  "$user" signal -1..0 insert "\\$user" detail "signal (workspace)" filter "$user"
+  "$user.name" signal -1..0 insert "\\$user.name" detail "signal (workspace)" filter "$user.name"
 == completions.json: no signals in a DSL-named call of a file without the DSL
 completions
 == completions.json: signals in a DSL call where the editor knows the module has the DSL
 completions, alone
-  "$busy" signal -1..0 insert "$busy" detail "signal (workspace)" filter "$busy"
+  "$busy" signal -1..0 insert "\\$busy" detail "signal (workspace)" filter "$busy"
 == completions.json: no signals where the editor knows the module has no DSL, imports or not
 completions
 == completions.json: no signals in a call the editor resolves elsewhere
@@ -14405,7 +14405,7 @@ completions, alone
   "@put" action -1..0 snippet "@put('/path')" [6-11 []] detail "@put(uri, options?)" doc c1a6493b
   "@query" action -1..0 snippet "@query('/path')" [8-13 []] detail "@query(uri, options?)" doc b16b20ee
   "@setAll" action -1..0 snippet "@setAll()" [8-8 []] detail "@setAll(value, filter?)" doc c0ec450c
-  "@toggleAll" action -1..0 snippet "@toggleAll()" [11-11 []] detail "@toggleAll(filter?)" doc f856982a
+  "@toggleAll" action -1..0 snippet "@toggleAll()" [11-11 []] detail "@toggleAll(filter?)" doc 88f30a17
   "@clipboard" action -1..0 snippet "@clipboard()" [11-11 []] detail "Pro · @clipboard(text, isBase64?)" doc e3f0dfe0
   "@fit" action -1..0 snippet "@fit()" [5-5 []] detail "Pro · @fit(v, oldMin, oldMax, newMin, newMax, shouldClamp?, shouldRound?)" doc 467c91cd
   "@intl" action -1..0 snippet "@intl()" [6-6 []] detail "Pro · @intl(type, value, options?, locale?)" doc c5e7a1f5
@@ -14452,58 +14452,58 @@ completions, alone
   "@put" action -1..0 snippet "@put('/path')" [6-11 []] detail "@put(uri, options?)" doc c1a6493b
   "@query" action -1..0 snippet "@query('/path')" [8-13 []] detail "@query(uri, options?)" doc b16b20ee
   "@setAll" action -1..0 snippet "@setAll()" [8-8 []] detail "@setAll(value, filter?)" doc c0ec450c
-  "@toggleAll" action -1..0 snippet "@toggleAll()" [11-11 []] detail "@toggleAll(filter?)" doc f856982a
+  "@toggleAll" action -1..0 snippet "@toggleAll()" [11-11 []] detail "@toggleAll(filter?)" doc 88f30a17
   "@clipboard" action -1..0 snippet "@clipboard()" [11-11 []] detail "Pro · @clipboard(text, isBase64?)" doc e3f0dfe0
   "@fit" action -1..0 snippet "@fit()" [5-5 []] detail "Pro · @fit(v, oldMin, oldMax, newMin, newMax, shouldClamp?, shouldRound?)" doc 467c91cd
   "@intl" action -1..0 snippet "@intl()" [6-6 []] detail "Pro · @intl(type, value, options?, locale?)" doc c5e7a1f5
 == completions.json: signals in the value of the attributes form
 completions, alone
-  "$busy" signal -1..0 insert "$busy" detail "signal (workspace)" filter "$busy"
+  "$busy" signal -1..0 insert "\\$busy" detail "signal (workspace)" filter "$busy"
 == completions.json: the modifiers in the key of the attributes form
 completions, alone
-  "capture" modifier 0..0 detail "__capture"
-  "case" modifier 0..0 snippet "case.camel" [5-10 ["camel", "kebab", "snake", "pascal"]] detail "__case.<camel|kebab|snake|pascal>"
-  "debounce" modifier 0..0 snippet "debounce.500ms" [9-14 []] detail "__debounce.<duration>"
-  "delay" modifier 0..0 snippet "delay.500ms" [6-11 []] detail "__delay.<duration>"
-  "document" modifier 0..0 detail "__document"
-  "once" modifier 0..0 detail "__once"
-  "outside" modifier 0..0 detail "__outside"
-  "passive" modifier 0..0 detail "__passive"
-  "prevent" modifier 0..0 detail "__prevent"
-  "stop" modifier 0..0 detail "__stop"
-  "throttle" modifier 0..0 snippet "throttle.500ms" [9-14 []] detail "__throttle.<duration>"
-  "viewtransition" modifier 0..0 detail "__viewtransition"
-  "window" modifier 0..0 detail "__window"
+  "capture" modifier 0..0 detail "__capture" doc 50dcae7e
+  "case" modifier 0..0 snippet "case.camel" [5-10 ["camel", "kebab", "snake", "pascal"]] detail "__case.<camel|kebab|snake|pascal>" doc 5fe31368
+  "debounce" modifier 0..0 snippet "debounce.500ms" [9-14 []] detail "__debounce.<duration>" doc 2a58fb04
+  "delay" modifier 0..0 snippet "delay.500ms" [6-11 []] detail "__delay.<duration>" doc baaa8ddc
+  "document" modifier 0..0 detail "__document" doc 06538934
+  "once" modifier 0..0 detail "__once" doc 774f66e1
+  "outside" modifier 0..0 detail "__outside" doc 60e243d5
+  "passive" modifier 0..0 detail "__passive" doc 8bae086b
+  "prevent" modifier 0..0 detail "__prevent" doc f217683a
+  "stop" modifier 0..0 detail "__stop" doc 9ad0dfbf
+  "throttle" modifier 0..0 snippet "throttle.500ms" [9-14 []] detail "__throttle.<duration>" doc e9e42308
+  "viewtransition" modifier 0..0 detail "__viewtransition" doc e7942db5
+  "window" modifier 0..0 detail "__window" doc ff66d06c
 == completions.json: attribute names in the key of the attributes form
 completions
-  "data-attr" attribute -7..0 detail "Datastar · data-attr:<name>=\"expr\"" doc b0c863d4
-  "data-bind" attribute -7..0 detail "Datastar · data-bind:<signal>" doc f01e0b8d
-  "data-class" attribute -7..0 detail "Datastar · data-class:<name>=\"expr\"" doc c23f70e3
-  "data-computed" attribute -7..0 detail "Datastar · data-computed:<signal>=\"expr\"" doc 09301c46
-  "data-effect" attribute -7..0 detail "Datastar · data-effect=\"expr\"" doc 7d484f99
+  "data-attr" attribute -7..0 detail "Datastar · data-attr=\"{name: expr}\"" doc b0c863d4
+  "data-bind" attribute -7..0 detail "Datastar · data-bind=\"signal\"" doc f01e0b8d
+  "data-class" attribute -7..0 detail "Datastar · data-class=\"{name: expr}\"" doc c23f70e3
+  "data-computed" attribute -7..0 snippet "data-computed:name" [14-18 []] detail "Datastar · data-computed:<signal>=\"expr\"" doc 09301c46
+  "data-effect" attribute -7..0 detail "Datastar · data-effect=\"expr\"" doc 1036bb8c
   "data-ignore" attribute -7..0 detail "Datastar · data-ignore" doc 724533f3
-  "data-ignore-morph" attribute -7..0 detail "Datastar · data-ignore-morph" doc 8c6badc2
-  "data-indicator" attribute -7..0 detail "Datastar · data-indicator:<signal>" doc 41a59cfb
-  "data-init" attribute -7..0 detail "Datastar · data-init=\"expr\"" doc 460cf596
-  "data-json-signals" attribute -7..0 detail "Datastar · data-json-signals" doc 5bdb730f
+  "data-ignore-morph" attribute -7..0 detail "Datastar · data-ignore-morph" doc 04cc5554
+  "data-indicator" attribute -7..0 detail "Datastar · data-indicator=\"signal\"" doc 4c2c4ff8
+  "data-init" attribute -7..0 detail "Datastar · data-init=\"expr\"" doc 0ff5f9d9
+  "data-json-signals" attribute -7..0 detail "Datastar · data-json-signals=\"{include: /re/, exclude: /re/}\"" doc 5bdb730f
   "data-on" attribute -7..0 snippet "data-on:key" [8-11 []] detail "Datastar · data-on:<event>=\"expr\"" doc abd03d86
   "data-on-intersect" attribute -7..0 detail "Datastar · data-on-intersect=\"expr\"" doc 9254219f
   "data-on-interval" attribute -7..0 detail "Datastar · data-on-interval=\"expr\"" doc 93d112ec
   "data-on-signal-patch" attribute -7..0 detail "Datastar · data-on-signal-patch=\"expr\"" doc d2ad6805
-  "data-on-signal-patch-filter" attribute -7..0 detail "Datastar · data-on-signal-patch-filter=\"{include: /re/, exclude: /re/}\"" doc 8b712bb5
+  "data-on-signal-patch-filter" attribute -7..0 detail "Datastar · data-on-signal-patch-filter=\"{include: /re/, exclude: /re/}\"" doc 70c45df9
   "data-preserve-attr" attribute -7..0 detail "Datastar · data-preserve-attr=\"name name\"" doc 066b40ba
-  "data-ref" attribute -7..0 detail "Datastar · data-ref:<signal>" doc 2490bee5
+  "data-ref" attribute -7..0 detail "Datastar · data-ref=\"signal\"" doc 2490bee5
   "data-show" attribute -7..0 detail "Datastar · data-show=\"expr\"" doc 4c7b2f90
-  "data-signals" attribute -7..0 detail "Datastar · data-signals:<name>=\"expr\"" doc e2069d86
-  "data-style" attribute -7..0 detail "Datastar · data-style:<property>=\"expr\"" doc 4594ceb0
+  "data-signals" attribute -7..0 detail "Datastar · data-signals=\"{name: value}\"" doc e2069d86
+  "data-style" attribute -7..0 detail "Datastar · data-style=\"{property: expr}\"" doc e2195891
   "data-text" attribute -7..0 detail "Datastar · data-text=\"expr\"" doc 042dbe0d
-  "data-animate" attribute -7..0 detail "Datastar Pro · data-animate:<attribute>=\"expr\"" doc 9a562508
+  "data-animate" attribute -7..0 detail "Datastar Pro · data-animate=\"{attribute: expr}\"" doc 9a562508
   "data-custom-validity" attribute -7..0 detail "Datastar Pro · data-custom-validity=\"expr\"" doc bc4793bc
   "data-match-media" attribute -7..0 snippet "data-match-media:key" [17-20 []] detail "Datastar Pro · data-match-media:<signal>=\"'query'\"" doc 0de341ae
   "data-on-raf" attribute -7..0 detail "Datastar Pro · data-on-raf=\"expr\"" doc 8f1d767a
   "data-on-resize" attribute -7..0 detail "Datastar Pro · data-on-resize=\"expr\"" doc 4d6896ab
-  "data-persist" attribute -7..0 detail "Datastar Pro · data-persist" doc 3c29a79c
-  "data-query-string" attribute -7..0 detail "Datastar Pro · data-query-string" doc f1660e9e
+  "data-persist" attribute -7..0 detail "Datastar Pro · data-persist=\"{include: /re/}\"" doc cc5ccdbb
+  "data-query-string" attribute -7..0 detail "Datastar Pro · data-query-string=\"{include: /re/}\"" doc f1660e9e
   "data-replace-url" attribute -7..0 detail "Datastar Pro · data-replace-url=\"expr\"" doc 83453309
   "data-scroll-into-view" attribute -7..0 detail "Datastar Pro · data-scroll-into-view" doc dcaacece
   "data-view-transition" attribute -7..0 detail "Datastar Pro · data-view-transition=\"expr\"" doc 014c3087
@@ -14668,7 +14668,7 @@ completions, alone
   "@put" action -2..0 snippet "@put(\"/path\")" [6-11 []] detail "@put(uri, options?)" doc c1a6493b
   "@query" action -2..0 snippet "@query(\"/path\")" [8-13 []] detail "@query(uri, options?)" doc b16b20ee
   "@setAll" action -2..0 snippet "@setAll()" [8-8 []] detail "@setAll(value, filter?)" doc c0ec450c
-  "@toggleAll" action -2..0 snippet "@toggleAll()" [11-11 []] detail "@toggleAll(filter?)" doc f856982a
+  "@toggleAll" action -2..0 snippet "@toggleAll()" [11-11 []] detail "@toggleAll(filter?)" doc 88f30a17
   "@clipboard" action -2..0 snippet "@clipboard()" [11-11 []] detail "Pro · @clipboard(text, isBase64?)" doc e3f0dfe0
   "@fit" action -2..0 snippet "@fit()" [5-5 []] detail "Pro · @fit(v, oldMin, oldMax, newMin, newMax, shouldClamp?, shouldRound?)" doc 467c91cd
   "@intl" action -2..0 snippet "@intl()" [6-6 []] detail "Pro · @intl(type, value, options?, locale?)" doc c5e7a1f5
@@ -14711,11 +14711,11 @@ completions, alone
 completions, alone
 == completions.json: no modifier the reference does not list for a Pro attribute
 completions, alone
-  "throttle" modifier 0..0 snippet "throttle.500ms" [9-14 []] detail "__throttle.<duration>"
+  "throttle" modifier 0..0 snippet "throttle.500ms" [9-14 []] detail "__throttle.<duration>" doc 3a83286c
 == completions.json: no modifier the reference does not list for data-on-resize
 completions, alone
-  "debounce" modifier 0..0 snippet "debounce.500ms" [9-14 []] detail "__debounce.<duration>"
-  "throttle" modifier 0..0 snippet "throttle.500ms" [9-14 []] detail "__throttle.<duration>"
+  "debounce" modifier 0..0 snippet "debounce.500ms" [9-14 []] detail "__debounce.<duration>" doc 4e884bb3
+  "throttle" modifier 0..0 snippet "throttle.500ms" [9-14 []] detail "__throttle.<duration>" doc 385001a1
 == completions.json: the values of an option, each with what the option does
 completions, alone
   "auto" value 0..0 doc 96433efe
@@ -14724,8 +14724,8 @@ completions, alone
   "never" value 0..0 doc c8647b0b
 == completions.json: the types of datastar-fetch, each with what it says
 completions, alone
-  "started" value 0..0 doc 9098f225
-  "finished" value 0..0 doc 62e337e4
+  "started" value 0..0 doc ee48c920
+  "finished" value 0..0 doc 6f0834a2
   "error" value 0..0 doc 679f0119
   "retrying" value 0..0 doc 99fefbec
   "retries-failed" value 0..0 doc a9f70b2c
@@ -14871,6 +14871,103 @@ completions, alone
   "$isOpen" signal -1..0 insert "$isOpen" detail "signal (this file)" filter "$isOpen"
   "$last-name" signal -1..0 insert "$last-name" detail "signal (this file)" filter "$last-name"
   "$my-a" signal -1..0 insert "$my-a" detail "signal (this file)" filter "$my-a"
+== completions.json: a signal after a dollar in a raw Kotlin string is written with Kotlin's own dollar
+completions, alone
+  "$busy" signal -1..0 insert "${'$'}busy" detail "signal (workspace)" filter "$busy"
+== completions.json: a dollar after an escaped backslash is still Kotlin's
+completions, alone
+  "$busy" signal -1..0 insert "\\$busy" detail "signal (workspace)" filter "$busy"
+== completions.json: a dollar the Kotlin string escapes stays escaped
+completions, alone
+  "$busy" signal -3..0 insert "$busy" detail "signal (workspace)" filter "$busy"
+== completions.json: a single dollar in a multi-dollar literal is text
+completions, alone
+  "$busy" signal -3..0 insert "$busy" detail "signal (workspace)" filter "$busy"
+== completions.json: a name dataBind takes has no dollar: the one typed is replaced
+completions, alone
+  "busy" signal -1..0 insert "busy" detail "signal (workspace)" filter "$busy"
+== completions.json: a name dataBind takes has no dollar: an escaped one is replaced with its backslash
+completions, alone
+  "busy" signal -4..0 insert "busy" detail "signal (workspace)" filter "\\$busy"
+== completions.json: a name signal takes has no dollar: Kotlin's own way of writing one is replaced
+completions, alone
+  "busy" signal -6..0 insert "busy" detail "signal (workspace)" filter "${'$'}busy"
+== completions.json: a name data-bind takes has no dollar in markup either
+completions, alone
+  "busy" signal -3..0 insert "busy" detail "signal (workspace)" filter "$busy"
+== completions.json: no signals in a JavaScript string, where Datastar reads none
+completions
+== completions.json: no signals in a JavaScript string in the DSL
+completions
+== completions.json: no signals in the text of a template literal
+completions
+== completions.json: no signals after a regular expression's dollar
+completions
+== completions.json: signals in a template literal's placeholder
+completions, alone
+  "$busy" signal -1..0 insert "$busy" detail "signal (workspace)" filter "$busy"
+== completions.json: signals after a string that has ended, and after a division
+completions, alone
+  "$busy" signal -1..0 insert "$busy" detail "signal (workspace)" filter "$busy"
+== completions.json: a modifier says what it does, and one written already is not offered again
+completions, alone
+  "capture" modifier 0..0 detail "__capture" doc 50dcae7e
+  "case" modifier 0..0 snippet "case.camel" [5-10 ["camel", "kebab", "snake", "pascal"]] detail "__case.<camel|kebab|snake|pascal>" doc 5fe31368
+  "debounce" modifier 0..0 snippet "debounce.500ms" [9-14 []] detail "__debounce.<duration>" doc 2a58fb04
+  "delay" modifier 0..0 snippet "delay.500ms" [6-11 []] detail "__delay.<duration>" doc baaa8ddc
+  "document" modifier 0..0 detail "__document" doc 06538934
+  "once" modifier 0..0 detail "__once" doc 774f66e1
+  "outside" modifier 0..0 detail "__outside" doc 60e243d5
+  "passive" modifier 0..0 detail "__passive" doc 8bae086b
+  "prevent" modifier 0..0 detail "__prevent" doc f217683a
+  "throttle" modifier 0..0 snippet "throttle.500ms" [9-14 []] detail "__throttle.<duration>" doc e9e42308
+  "viewtransition" modifier 0..0 detail "__viewtransition" doc e7942db5
+  "window" modifier 0..0 detail "__window" doc ff66d06c
+== completions.json: the modifier at the caret is still offered
+completions, alone
+  "capture" modifier -4..0 detail "__capture" doc 50dcae7e
+  "case" modifier -4..0 snippet "case.camel" [5-10 ["camel", "kebab", "snake", "pascal"]] detail "__case.<camel|kebab|snake|pascal>" doc 5fe31368
+  "debounce" modifier -4..0 snippet "debounce.500ms" [9-14 []] detail "__debounce.<duration>" doc 2a58fb04
+  "delay" modifier -4..0 snippet "delay.500ms" [6-11 []] detail "__delay.<duration>" doc baaa8ddc
+  "document" modifier -4..0 detail "__document" doc 06538934
+  "once" modifier -4..0 detail "__once" doc 774f66e1
+  "outside" modifier -4..0 detail "__outside" doc 60e243d5
+  "passive" modifier -4..0 detail "__passive" doc 8bae086b
+  "prevent" modifier -4..0 detail "__prevent" doc f217683a
+  "stop" modifier -4..0 detail "__stop" doc 9ad0dfbf
+  "throttle" modifier -4..0 snippet "throttle.500ms" [9-14 []] detail "__throttle.<duration>" doc e9e42308
+  "viewtransition" modifier -4..0 detail "__viewtransition" doc e7942db5
+  "window" modifier -4..0 detail "__window" doc ff66d06c
+== completions.json: a modifier written after the caret is not offered
+completions, alone
+  "capture" modifier 0..0 detail "__capture" doc 50dcae7e
+  "case" modifier 0..0 snippet "case.camel" [5-10 ["camel", "kebab", "snake", "pascal"]] detail "__case.<camel|kebab|snake|pascal>" doc 5fe31368
+  "debounce" modifier 0..0 snippet "debounce.500ms" [9-14 []] detail "__debounce.<duration>" doc 2a58fb04
+  "delay" modifier 0..0 snippet "delay.500ms" [6-11 []] detail "__delay.<duration>" doc baaa8ddc
+  "document" modifier 0..0 detail "__document" doc 06538934
+  "outside" modifier 0..0 detail "__outside" doc 60e243d5
+  "passive" modifier 0..0 detail "__passive" doc 8bae086b
+  "prevent" modifier 0..0 detail "__prevent" doc f217683a
+  "stop" modifier 0..0 detail "__stop" doc 9ad0dfbf
+  "throttle" modifier 0..0 snippet "throttle.500ms" [9-14 []] detail "__throttle.<duration>" doc e9e42308
+  "viewtransition" modifier 0..0 detail "__viewtransition" doc e7942db5
+  "window" modifier 0..0 detail "__window" doc ff66d06c
+== completions.json: no __threshold beside __full, which sets it itself
+completions, alone
+  "debounce" modifier 0..0 snippet "debounce.500ms" [9-14 []] detail "__debounce.<duration>" doc 4bc01884
+  "delay" modifier 0..0 snippet "delay.500ms" [6-11 []] detail "__delay.<duration>" doc 5f46d78c
+  "exit" modifier 0..0 detail "__exit" doc 2b22edff
+  "half" modifier 0..0 detail "__half" doc 04716c15
+  "once" modifier 0..0 detail "__once" doc 0f2d8776
+  "throttle" modifier 0..0 snippet "throttle.500ms" [9-14 []] detail "__throttle.<duration>" doc dd4dff44
+  "viewtransition" modifier 0..0 detail "__viewtransition" doc ecfde3a9
+== completions.json: no __case without a key, which it recases
+completions, alone
+  "ifmissing" modifier 0..0 detail "__ifmissing" doc d359c7a0
+== completions.json: __case with a key
+completions, alone
+  "case" modifier 0..0 snippet "case.camel" [5-10 ["camel", "kebab", "snake", "pascal"]] detail "__case.<camel|kebab|snake|pascal>" doc 08017e22
+  "ifmissing" modifier 0..0 detail "__ifmissing" doc d359c7a0
 == hovers.json: a Pro action names its parameters as the reference does, each with what it is
 hover 16-20 a126a8f2
 == hovers.json: an action's parameters with their kinds
@@ -14888,7 +14985,7 @@ hover 5-14 1968d73a
 == hovers.json: an attribute for an aliased prefix
 hover 5-19 3217885f
 == hovers.json: a DSL helper
-hover 46-57 abd03d86
+hover 46-57 86fb78f4
 == hovers.json: an action in a DSL string
 hover 59-64 2fcaa640
 == hovers.json: an action in the value setAllExpr is handed
@@ -14970,7 +15067,7 @@ hover 90-94 a412fb67
 == hovers.json: a word in a string that is no value of the option is nothing
 no hover
 == hovers.json: a type of datastar-fetch compared with
-hover 50-57 9098f225
+hover 50-57 ee48c920
 == hovers.json: a type of datastar-fetch is no type in another event's listener
 no hover
 == hovers.json: a DSL helper that takes an expression for an action's argument
@@ -14979,6 +15076,22 @@ hover 68-75 71e25510
 hover 13-27 39228f55
 == hovers.json: a Datastar event in the key of the attributes form
 hover 74-95 7f549754
+== hovers.json: a DSL function that names a signal says to write it in camelCase, not in kebab-case
+hover 56-68 0026a0e3
+== hovers.json: a DSL function that names a class says no __case, which it refuses
+hover 56-65 f95626e7
+== hovers.json: a DSL function that names an attribute
+hover 56-64 58fba486
+== hovers.json: a DSL function that names a CSS property
+hover 56-65 df3e292d
+== hovers.json: the key of data-style is a CSS property, which no form keeps a capital in
+hover 5-21 d0328cfe
+== hovers.json: the key of data-persist is a storage key
+hover 5-22 43123dad
+== hovers.json: __prop names a property, in kebab-case
+hover 16-33 311b6d98
+== hovers.json: __event names the events
+hover 18-30 4c85bbe0
 == signature-help.json: the parameter at the caret
 signature "@get(uri, options?)" at 1 of [5-7, 10-17] 32ead304
 == signature-help.json: the first parameter in a DSL string

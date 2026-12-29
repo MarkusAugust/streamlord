@@ -74,8 +74,8 @@ Streamlord is left alone.
 argument offer the ids and classes declared in the project; in the options object of a backend
 action, `@get('/x', {|})`, the options not yet written; after `data-on:`, Datastar's own events
 (`datastar-fetch`, `datastar-signal-patch`) and the DOM's. A value is read as the browser reads
-it, so all of this works over several lines and in single quotes, and in a Kotlin string a `\$`
-or `${'$'}` before a signal stays as written. When the official Datastar plugin is installed, the
+it, so all of this works over several lines and in single quotes. In a Kotlin string a signal picked
+after a plain `$` is written `\$count`, so Kotlin leaves it alone, and a `\$` or `${'$'}` stays as written. When the official Datastar plugin is installed, the
 attribute names and DOM events in HTML files are left to it, so nothing is listed twice;
 Datastar's own events, which it does not know, are offered all the same.
 

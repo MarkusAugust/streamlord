@@ -49,11 +49,11 @@ internal fun modifierDoc(
             }
 
             ModifierType.IDENT -> {
-                "`.${example ?: "name"}`: one name."
+                "`.${example ?: "name"}`: the property to bind, in kebab-case: `.inner-text` is `innerText`."
             }
 
             ModifierType.IDENTS -> {
-                "`.${example ?: "name"}`: one or more names, each after a dot."
+                "`.${example ?: "name"}`: an event that writes the property back to the signal. Several follow one another, each after a dot."
             }
         }
     val tags = listOfNotNull(value) + m.flags.map { "`.$it`: ${m.flagDocs[it].orEmpty()}" }
@@ -81,25 +81,81 @@ internal fun casingNote(a: AttributeSpec): String =
         }
 
         KeyKind.RAW -> {
-            "the key is used as written, after the browser has lowercased it. Write it in kebab-case; " +
-                "for a name that really has capitals (SVG's `viewBox`), use the object form."
+            when (a.name) {
+                "style" -> {
+                    "the key is a CSS property's name, in kebab-case. The object form turns a capital into a hyphen too, " +
+                        "so a custom property cannot hold one."
+                }
+
+                "persist" -> {
+                    "the key is the storage key, lowercased by the browser."
+                }
+
+                else -> {
+                    "the key is used as written, after the browser has lowercased it. Write it in kebab-case; " +
+                        "for a name that really has capitals (SVG's `viewBox`), use the object form."
+                }
+            }
+        }
+    }
+
+/** How the name handed to [helper], a DSL function that writes [a], is written: Streamlord makes the key of it. Null where it takes none. */
+private fun nameNote(
+    a: AttributeSpec,
+    helper: String,
+): String? =
+    when (keyKind(a)) {
+        KeyKind.SIGNAL -> {
+            "write it in camelCase, `fooBar`. Where it is a key, Streamlord writes it as the browser needs, `foo-bar`."
+        }
+
+        KeyKind.EVENT -> {
+            "write it as it is, `widgetLoaded`. Streamlord writes the key as the browser needs, with its `__case`."
+                .takeIf { helper == "dataOn" }
+        }
+
+        KeyKind.CLASS -> {
+            "write it as it is, `isOpen`. Streamlord writes the key as the browser needs, with its `__case`."
+        }
+
+        KeyKind.RAW -> {
+            when (a.name) {
+                "style" -> {
+                    "write it as CSS has it, `font-size`. Streamlord refuses a custom property with capitals, which Datastar cannot set."
+                }
+
+                "persist" -> {
+                    "the storage key is written in kebab-case: `myKey` is stored as `my-key`."
+                }
+
+                else -> {
+                    "write it as HTML has it, `aria-label`. For one with capitals, such as SVG's `viewBox`, use the object form."
+                }
+            }
         }
     }
 
 /**
  * Markdown documentation of an attribute: forms, casing rule, modifiers, Kotlin helpers and the Pro
- * note. [withKotlin] leaves the helpers out, for a project without streamlord-kotlinx-html.
+ * note. [withKotlin] leaves the helpers out, for a project without streamlord-kotlinx-html. With
+ * [helper], a DSL function, the name it takes is described in place of the key, which it writes itself.
  */
 internal fun attributeDoc(
     a: AttributeSpec,
     prefix: String = CatalogNames.PREFIX,
     withKotlin: Boolean = true,
+    helper: String? = null,
 ): String {
     val listed = a.modifiers.filter { it.listed }
     val mods = if (listed.isNotEmpty()) "\n\n**Modifiers:** " + listed.joinToString(", ") { "`${modifierForm(it)}`" } else ""
     val kotlin = if (withKotlin && a.kotlin.isNotEmpty()) "\n\n**Kotlin:** " + a.kotlin.joinToString(", ") { "`$it()`" } else ""
     val pro = if (a.pro) "\n\n_Datastar Pro. Requires the Pro bundle, which you license and load yourself._" else ""
-    val casing = if (a.keyed) "\n\n**Key casing:** " + casingNote(a) else ""
+    val casing =
+        when {
+            !a.keyed -> ""
+            helper == null -> "\n\n**Key casing:** " + casingNote(a)
+            else -> nameNote(a, helper)?.let { "\n\n**Name:** $it" }.orEmpty()
+        }
     val forms = a.forms.joinToString("  \n") { "`" + it.replaceFirst("data-", prefix) + "`" }
     return "**$prefix${a.name}**\n\n${a.doc}\n\n$forms$casing$mods$kotlin$pro"
 }

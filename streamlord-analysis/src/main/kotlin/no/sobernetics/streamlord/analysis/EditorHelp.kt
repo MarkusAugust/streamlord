@@ -272,6 +272,9 @@ private val STRING_OPENED = regex("""['"`]([\w-]*)""")
 /** Kotlin's dollar in a string, which writes the `$` a signal is read after. */
 private const val KOTLIN_DOLLAR = "\${'$'}"
 
+/** The ways Kotlin's own dollar is written in a template. */
+private val KOTLIN_DOLLARS = listOf(KOTLIN_DOLLAR, "\${\"$\"}")
+
 /** A signal written after Kotlin's dollar, either way of writing it: `${'$'}count`, `${"$"}user.name`. */
 private val KOTLIN_DOLLAR_SIGNAL = regex("""\$\{(?:'\$'|"\$")\}\w+(?:[.-]\w+)*""")
 
@@ -328,7 +331,7 @@ private class Asked(
         if (kotlin && analyzer.selectorBefore(text, offset, modules) != null) return true
         expression(offset)?.let { e ->
             val before = e.before
-            if (signalPrefixAt(before, before.length) != null) return true
+            if (signalPrefixAt(before, before.length) != null) return e.readsSignal()
             if (!e.allowActions) return false
             if (e.evtInScope && EVT_MEMBER.containsMatchIn(before)) return true
             val call = actionCallAt(before, before.length)
@@ -402,10 +405,14 @@ private class Asked(
     ): Completions {
         val before = expression.before
 
-        /** The signals defined, for the [typed] name before the caret; with [dollar], read in an expression after `$`. */
+        /**
+         * The signals defined, for the [typed] name before the caret. [dollar] is the dollar before it as the source writes
+         * it, which an item replaces with [write]; null where only a name is typed.
+         */
         fun signals(
             typed: String,
             dollar: String?,
+            write: String = dollar.orEmpty(),
         ): Completions {
             // A name written as a value defines the signal it names, which is what is being typed.
             val own = if (dollar == null) definitions() - typed else definitions()
@@ -415,10 +422,10 @@ private class Asked(
                 names.toSet().map { name ->
                     val here = name in own
                     Completion(
-                        if (dollar == null) name else "$$name",
+                        if (expression.allowActions) "$$name" else name,
                         CompletionKind.SIGNAL,
                         offset - typed.length - (dollar?.length ?: 0),
-                        insert = dollar?.let { it + name },
+                        insert = dollar?.let { write + name },
                         detail = "signal (${if (here) "this file" else workspace.called})",
                         filter = dollar?.let { it + name },
                         key = (if (here) "0" else "1") + name,
@@ -427,8 +434,12 @@ private class Asked(
             return ordered(items, alone = true)
         }
         signalPrefixAt(before, before.length)?.let { typed ->
-            // The dollar is replaced too where the source writes it plainly, and left as written otherwise (\$, ${'$'}).
-            return signals(typed, if (text.getOrNull(offset - typed.length - 1) == '$') "$" else "")
+            if (!expression.readsSignal()) return NOTHING
+            val at = offset - typed.length
+            // A signal's name is written without a dollar: the one typed goes, however the source writes it.
+            if (!expression.allowActions) return signals(typed, dollarBefore(at), write = "")
+            // A plain dollar is replaced too, and one written \$ or ${'$'} is left as it is.
+            return if (text.getOrNull(at - 1) == '$') signals(typed, "$", dollarFor(at - 1)) else signals(typed, "")
         }
         if (expression.evtInScope) {
             EVT_MEMBER.find(before)?.takeIf { jsRegions(before)[it.range.first + it.value.indexOf("evt")] == Region.CODE }?.let { m ->
@@ -522,6 +533,31 @@ private class Asked(
         val names = catalog.compiledParameters.filter { it.first() in 'a'..'z' } + listOfNotNull("patch".takeIf { expression.patchInScope })
         return ordered(names.map { Completion(it, CompletionKind.SCOPE, offset - word.length, detail = "Datastar scope") }, alone = false)
     }
+
+    /** Whether a `$` before the caret is one Datastar reads: in the code of an expression, not in a string or a regular expression. */
+    private fun ExpressionAtCaret.readsSignal(): Boolean =
+        !allowActions || jsRegions(before + after)[before.lastIndexOf('$')] == Region.CODE
+
+    /** The dollar the source writes just before [at]: `\$`, `${'$'}` or a plain one. */
+    private fun dollarBefore(at: Int): String =
+        when {
+            text.getOrNull(at - 1) == '$' -> if (kotlin && escaped(at - 1)) "\\$" else "$"
+            else -> KOTLIN_DOLLARS.firstOrNull { kotlin && text.startsWith(it, at - it.length) }.orEmpty()
+        }
+
+    /** What reaches the browser as the plain dollar at [at]: in Kotlin one that would open a template is written so that it does not. */
+    private fun dollarFor(at: Int): String {
+        val literal = if (kotlin) analyzer.lex(text).stringAt(at + 1) else null
+        return when {
+            literal == null || literal.dollars > 1 -> "$"
+            literal.raw -> KOTLIN_DOLLAR
+            escaped(at) -> "$"
+            else -> "\\$"
+        }
+    }
+
+    /** Whether the character at [at] of an ordinary Kotlin string is escaped: an odd number of backslashes stands before it. */
+    private fun escaped(at: Int): Boolean = text.substring(0, at).takeLastWhile { it == '\\' }.length % 2 == 1
 
     /**
      * The keys of the object the caret names a key of that are written after the key at the caret:
@@ -637,11 +673,13 @@ private class Asked(
                 catalog.attributes.filter { it.onlyOn == null || tag in it.onlyOn }.map {
                     val name = prefix + it.name
                     val snippet = Snip().text(name)
-                    if (it.keyRequired) snippet.text(":").place("key")
+                    // Without a key data-computed takes an object of functions, so it is written with one.
+                    val keyed = it.keyRequired || it.name == "computed"
+                    if (keyed) snippet.text(":").place(if (it.keyRequired) "key" else "name")
                     // In the key of the attributes form the name stands alone: the value is Kotlin's.
                     if (tag != null && valueMissing && it.valueKind != ValueKind.NONE) snippet.text("=$quote").place().text(quote)
                     val written = snippet.done().takeIf { s -> tag != null || s.places.isNotEmpty() }
-                    val detail = (if (it.pro) "Datastar Pro · " else "Datastar · ") + it.forms.firstOrNull().orEmpty()
+                    val detail = (if (it.pro) "Datastar Pro · " else "Datastar · ") + it.formAs(keyed).replaceFirst("data-", prefix)
                     val doc = attributeDoc(it, prefix, withKotlin = true)
                     Completion(
                         name,
@@ -657,8 +695,14 @@ private class Asked(
             return ordered(items, alone = false)
         }
 
+        /** The form of the attribute that is written, with a key or without one, and with a value where it takes one. */
+        private fun AttributeSpec.formAs(keyed: Boolean): String =
+            forms.firstOrNull { (':' in it.substringBefore('=')) == keyed && ('=' in it) == (valueKind != ValueKind.NONE) }
+                ?: forms.firstOrNull().orEmpty()
+
         private fun modifiers(typed: String): Completions {
-            val spec = catalog.parseAttributeName(typed.lowercase(), prefix)?.spec ?: return NOTHING
+            val parsed = catalog.parseAttributeName(typed.lowercase(), prefix) ?: return NOTHING
+            val spec = parsed.spec ?: return NOTHING
             val current = typed.substring(typed.lastIndexOf("__") + 2)
             val dot = current.indexOf('.')
             if (dot >= 0) {
@@ -675,8 +719,19 @@ private class Asked(
                 val from = offset - (current.length - current.lastIndexOf('.') - 1)
                 return Completions(values.map { Completion(it, CompletionKind.VALUE, from) }, alone = true)
             }
+            // Those written before the one at the caret and after it.
+            val after = text.substring(offset).takeWhile { !it.isWhitespace() && it !in "\"'<>/=" }
+            val written =
+                (typed.substringBeforeLast("__").split("__").drop(1) + after.split("__").drop(1))
+                    .map { it.substringBefore('.').lowercase() }
+            val offered =
+                spec.modifiers.filter {
+                    it.listed && it.name !in written && it.ignoredWith.none { other -> other in written } &&
+                        // __case recases the key, and does nothing without one.
+                        (it.name != "case" || parsed.key != null)
+                }
             val items =
-                spec.modifiers.filter { it.listed }.map {
+                offered.map {
                     val snippet =
                         when (it.type) {
                             ModifierType.FLAG -> null
@@ -699,6 +754,7 @@ private class Asked(
                         offset - current.length,
                         snippet = snippet?.done(),
                         detail = "__${it.name}$form",
+                        doc = modifierDoc(it, prefix + spec.name),
                     )
                 }
             return ordered(items, alone = true)
@@ -797,7 +853,7 @@ private class Asked(
         if (!withKotlin || analyzer.lex(text).stringAt(offset) != null) return null
         val range = wordAt(KOTLIN_WORD) ?: return null
         val word = text.substring(range.first, range.last + 1)
-        catalog.attributesByKotlin[word]?.let { return Hover(range, attributeDoc(it, prefix, withKotlin = true)) }
+        catalog.attributesByKotlin[word]?.let { return Hover(range, attributeDoc(it, prefix, withKotlin = true, helper = word)) }
         val called = '(' in text.substring(range.last + 1, minOf(text.length, range.last + 3)).substringBefore('\n')
         if (!called) return null
         catalog.actions.firstOrNull { it.kotlin == word }?.let { return Hover(range, actionDoc(it, withKotlin = false, catalog = catalog)) }

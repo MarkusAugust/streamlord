@@ -61,16 +61,18 @@ writeFileSync(join(root, "html-customdata.json"), JSON.stringify(customData, nul
 // ---- HTML snippets -------------------------------------------------------------------------
 const htmlSnippets = {};
 for (const a of catalog.attributes) {
-  const key = a.keyed ? (a.keyRequired ? ":${1:" + (a.name === "on" ? "click" : "name") + "}" : "") : "";
+  // Without its key an attribute that takes an expression takes an object instead, so it is written with one.
+  const keyed = a.keyed && (a.keyRequired || a.valueKind === "expression");
+  const key = keyed ? ":${1:" + ({ on: "click", style: "property", animate: "attribute" }[a.name] ?? "name") + "}" : "";
   const value = a.valueKind === "none" ? "" : a.valueKind === "signal" ? '="${2:signal}"' : a.valueKind === "filter" ? '="${2:{include: /.*/\\}}"' : a.valueKind === "text" ? '="${2:value}"' : '="${2:expression}"';
   htmlSnippets[`data-${a.name}`] = {
     prefix: `data-${a.name}`,
     body: `data-${a.name}${key}${value}`,
-    description: (a.pro ? "Pro: " : "") + a.doc,
+    description: a.doc,
   };
 }
 htmlSnippets["data-on:click @post"] = { prefix: "data-on:click", body: `data-on:click="@post('\${1:/path}')"`, description: "Post signals to the server on click." };
-htmlSnippets["data-init @get"] = { prefix: "data-init", body: `data-init="@get('\${1:/path}')"`, description: "Open a stream when the element appears." };
+htmlSnippets["data-init @get"] = { prefix: "data-init", body: `data-init="@get('\${1:/path}')"`, description: "Open a stream when the page loads or the element is patched in." };
 mkdirSync(join(root, "snippets"), { recursive: true });
 writeFileSync(join(root, "snippets/html.json"), JSON.stringify(htmlSnippets, null, 2) + "\n");
 
