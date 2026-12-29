@@ -111,7 +111,8 @@ silent about it: `data-signals="{{ state|json_encode }}"` in Twig, `|dump` in Nu
 `|tojson` leaves its `"` as they are, so it needs the attribute in single quotes:
 `data-signals='{{ signals|tojson }}'`. Any other value there, `{page: {{ page }}}`, goes in an attribute
 of its own and is read with `JSON.parse(el.dataset.page)`, since `el.dataset.page` alone is always
-text, and `"3" + 1` is `31`.
+text, and `"3" + 1` is `31`. The same goes for `data-show` and `data-class`: the text `"false"` counts as
+true there. A filter, `data-json-signals`, cannot read the element, so write its pattern in the template.
 
 No escaping filter counts as safe in another attribute. `|e('js')` escapes for JavaScript in Twig and
 Pebble but only for HTML in Nunjucks. The `"` that a JSON encoder such as `|tojson` writes, or

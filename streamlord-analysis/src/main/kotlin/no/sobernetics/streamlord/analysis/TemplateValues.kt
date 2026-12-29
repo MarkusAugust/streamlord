@@ -249,10 +249,19 @@ private fun message(
     tag: String,
     suggested: String,
     read: String,
+): String = "${runs(named, writer, tag)} Put the value in an attribute of its own, such as $suggested, and read it with $read."
+
+/** What is wrong with a value [tag] that [writer] writes into the attribute [named]. */
+private fun runs(
+    named: String,
+    writer: String,
+    tag: String,
 ): String =
     "Datastar runs $named as code, and $writer writes `${shortened(tag)}` into it, where escaping cannot help: the browser " +
-        "undoes it first, and text from outside would run. Put the value in an attribute of its own, such as $suggested, and " +
-        "read it with $read."
+        "undoes it first, and text from outside would run."
+
+/** The advice for a filter, which the client evaluates with neither `el` nor signals. */
+private const val NO_EL = "A filter cannot read the element, so write the pattern in the template itself."
 
 /**
  * The `value-as-expression` warnings of [attr], an attribute of [tag] by [spec] with [key], whose text from its `<` is [tagSource]:
@@ -289,8 +298,10 @@ internal fun Catalog.templateValueIssues(
             issues += bracesIssue(attr, r, text, signal)
             continue
         }
-        val typed = spec.name == SIGNALS && string == null && !touches(value, r)
-        if (typed && writesJson(text, engine, quote)) {
+        val whole = string == null && !touches(value, r)
+        // `el.dataset.open` is text, and "false" counts as true: only what is shown or set as text is read as it is.
+        val typed = whole && spec.name !in TEXT_ATTRIBUTES && spec.name != "style"
+        if (whole && spec.name == SIGNALS && writesJson(text, engine, quote)) {
             if (quote == '"' && value.trim() == text &&
                 JSON_WITH_QUOTES.find(text) != null
             ) {
@@ -312,7 +323,12 @@ internal fun Catalog.templateValueIssues(
             Issue(
                 attr.valueStart + r.first,
                 attr.valueStart + r.last + 1,
-                message(named, "the template", text, "data-$name", read(name, typed)),
+                if (spec.valueKind == ValueKind.FILTER) {
+                    "${runs(named, "the template", text)} $NO_EL"
+                } else {
+                    message(named, "the template", text, "data-$name", read(name, typed)) +
+                        if (typed && spec.name != SIGNALS && value.trim() == text) OWN_EXPRESSION else ""
+                },
                 Severity.WARNING,
                 IssueCode.VALUE_AS_EXPRESSION,
                 listOfNotNull(fix),
@@ -320,6 +336,10 @@ internal fun Catalog.templateValueIssues(
     }
     return issues
 }
+
+/** What is said of a tag that is the whole value, which may write an expression of the author's own. */
+private const val OWN_EXPRESSION =
+    " If it writes an expression of your own, <!--suppress KotlinInterpolationInspection --> before the element says so."
 
 /** A signal's name in the braces of another library, `{{ $name }}` or `${name}`. */
 internal val SIGNAL_IN_BRACES = regex("""\{\{\s*\$([A-Za-z_][\w.]*)\s*}}|\$\{\s*\$?([A-Za-z_][\w.]*)\s*}""")
