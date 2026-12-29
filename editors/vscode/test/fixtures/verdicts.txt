@@ -13305,14 +13305,14 @@ expression-syntax 241-242 error: Datastar expression: Unexpected end of input
 == corpus/kotlin-constants.json: a workspace const val reached through its object
 == corpus/kotlin-constants.json: a const val of the file in camel case, reached through its object
 == corpus/kotlin-constants.json: a val of an object that is not const is not the author's own
-unsafe-interpolation 123-137 hint: Write post("${Routes.save}") instead of the string, which escapes the text. Datastar reads data-on as code or as a signal's path, so text in ${Routes.save} could run.
+unsafe-interpolation 123-137 hint: Write post("${Routes.save}"), which escapes the text, instead of the string. Datastar reads data-on as code or as a signal's path, so text in ${Routes.save} could run.
 == corpus/kotlin-constants.json: an enum entry is the author's own
 kotlin-interpolation 101-105 error: Kotlin fills in $tab here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$tab.
   fix "Make it a $$ literal, where $tab is a signal" 100-124 "$$\"$tab === '$${Tab.HOME}'\""
   fix "Escape as \\$tab" 101-105 "\\$tab"
 == corpus/kotlin-constants.json: an enum entry of Streamlord's is the author's own, as in HtmlDslTest
 == corpus/kotlin-constants.json: a property of a parameter in capitals is not a constant
-unsafe-interpolation 93-104 hint: Write post("${req.SAVE}") instead of the string, which escapes the text. Datastar reads data-on as code or as a signal's path, so text in ${req.SAVE} could run.
+unsafe-interpolation 93-104 hint: Write post("${req.SAVE}"), which escapes the text, instead of the string. Datastar reads data-on as code or as a signal's path, so text in ${req.SAVE} could run.
 == corpus/kotlin-expression-helpers.json: the address getExpr is handed is an expression
 expression-syntax 99-100 error: Datastar expression: Unexpected end of input
 == corpus/kotlin-expression-helpers.json: the address postExpr is handed is an expression
@@ -13403,7 +13403,7 @@ kotlin-interpolation 123-128 error: Kotlin fills in $name here, so the browser n
   fix "Make it a $$ literal, where $name is a signal" 111-131 "$$\"`Hi ${$name}`\""
   fix "Escape as \\$name" 123-128 "\\$name"
 == corpus/kotlin-meant.json: a whole request names the helper
-unsafe-interpolation 139-144 warning: Write get("/page/$page") instead of the string, which escapes the text. Datastar reads data-on as code or as a signal's path, so text in $page could run.
+unsafe-interpolation 139-144 warning: Write get("/page/$page"), which escapes the text, instead of the string. Datastar reads data-on as code or as a signal's path, so text in $page could run.
 == corpus/kotlin-meant.json: a name in backticks is written without them
 kotlin-interpolation 112-120 error: Kotlin fills in $`count` here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
   fix "Make it a $$ literal, where $`count` is a signal" 111-125 "$$\"$count + 1\""
@@ -13972,7 +13972,7 @@ kotlin-interpolation 13-16 error: Kotlin fills in $år here, so the browser neve
 == corpus/kotlin.json: markup in a trailing lambda, where the first string is the selector
 mode-needs-selector 105-118 error: patchElements throws: Patch mode 'append' requires a selector. Name the element on the page to patch, as in selector = "#feed".
 == corpus/kotlin.json: a template inside a JavaScript string of the expression
-unsafe-interpolation 23-26 hint: Write post("/x/$id") instead of the string, which escapes the text. Datastar reads data-on as code or as a signal's path, so text in $id could run.
+unsafe-interpolation 23-26 hint: Write post("/x/$id"), which escapes the text, instead of the string. Datastar reads data-on as code or as a signal's path, so text in $id could run.
 == corpus/kotlin.json: $name of a number in the ${} of a template literal is the trap: the code there reads a signal, and Kotlin writes 3 into it
 kotlin-interpolation 90-93 error: Kotlin fills in $id here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$id.
   fix "Make it a $$ literal, where $id is a signal" 83-96 "$$\"`n \\${$id}`\""
@@ -16617,7 +16617,7 @@ unknown-attribute 12-26 warning: Unknown Datastar attribute data-onn. Did you me
 unsafe-interpolation 111-115 warning: Write ${js(r)}: js writes the text as a quoted string of its own. Datastar reads data-on as code or as a signal's path, so text in ${r} could run.
   fix "Write it with js" 110-116 "${js(r)}"
 == real/drawn/kotlin/unsafe-interpolation-2.kt
-unsafe-interpolation 123-137 hint: Write post("${Routes.save}") instead of the string, which escapes the text. Datastar reads data-on as code or as a signal's path, so text in ${Routes.save} could run.
+unsafe-interpolation 123-137 hint: Write post("${Routes.save}"), which escapes the text, instead of the string. Datastar reads data-on as code or as a signal's path, so text in ${Routes.save} could run.
 == real/drawn/kotlin/unsafe-interpolation-3.kt
 unsafe-interpolation 89-107 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${setExpr("x", q)} could run: only a number or a boolean is safe there.
 == real/html/actions.html

@@ -1,6 +1,6 @@
 {"what":"file","language":"kotlin"}
 {"what":"diagnostic","code":"expression-syntax","link":"https://streamlord.sobernetics.no/messages/#expression-syntax","message":"Datastar expression: Unexpected end of input","range":"3:58-3:59","severity":"Error","source":"streamlord"}
-{"what":"hover","at":"3:28-3:39","answers":[{"contents":[{"value":"06eca753cc8c"}],"range":"3:28-3:39"}]}
+{"what":"hover","at":"3:28-3:39","answers":[{"contents":[{"value":"33257b35af4b"}],"range":"3:28-3:39"}]}
 {"what":"hover","at":"3:40-3:53","answers":[{"contents":[{"value":"53c46aa10b19"}],"range":"3:40-3:53"}]}
 {"what":"rename","at":"1:1-4:1","error":"No signal here to rename."}
 {"what":"scopes","line":1,"tokens":[["import","meta.dsl-file.streamlord identifier.kotlin"],[" ","meta.dsl-file.streamlord"],["no","meta.dsl-file.streamlord identifier.kotlin"],[".","meta.dsl-file.streamlord"],["sobernetics","meta.dsl-file.streamlord identifier.kotlin"],[".","meta.dsl-file.streamlord"],["streamlord","meta.dsl-file.streamlord identifier.kotlin"],[".","meta.dsl-file.streamlord"],["html","meta.dsl-file.streamlord identifier.kotlin"],[".*","meta.dsl-file.streamlord"]]}

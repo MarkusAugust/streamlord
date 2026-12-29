@@ -381,7 +381,7 @@ internal fun escapedWith(
     region: Byte,
     fact: ValueFact?,
 ): Escaped? {
-    if (request != null) return Escaped("Write $request instead of the string, which escapes the text.")
+    if (request != null) return Escaped("Write $request, which escapes the text, instead of the string.")
     // `'Hello ${js(name)}'`: js is right, and the quotes around it are not.
     val inQuotes = region == Region.STRING && JS_CALL.matchEntire(ip.text.trim()) != null
     if (!inQuotes && CALLS_HELPER.containsMatchIn(ip.text)) return null

@@ -1,6 +1,6 @@
 {"what":"file","language":"kotlin"}
 {"what":"diagnostic","code":"unsafe-interpolation","link":"https://streamlord.sobernetics.no/messages/#unsafe-interpolation","message":"Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${setExpr(\"x\", q)} could run: only a number or a boolean is safe there.","range":"2:50-2:68","severity":"Warning","source":"streamlord"}
-{"what":"hover","at":"2:37-2:48","answers":[{"contents":[{"value":"06eca753cc8c"}],"range":"2:37-2:48"}]}
+{"what":"hover","at":"2:37-2:48","answers":[{"contents":[{"value":"33257b35af4b"}],"range":"2:37-2:48"}]}
 {"what":"definition","at":"2:61-2:62","answers":[{"file":"drawn/html/expressions.html","range":"39:29-39:30"},{"file":"drawn/kotlin/unsafe-interpolation-3.kt","range":"2:61-2:62"}]}
 {"what":"references","at":"2:61-2:62","answers":[{"file":"drawn/html/computed-value-2.html","range":"1:72-1:73"},{"file":"drawn/html/computed-value-2.html","range":"1:79-1:80"},{"file":"drawn/html/computed-value-2.html","range":"1:97-1:98"},{"file":"drawn/html/expressions.html","range":"39:29-39:30"},{"file":"drawn/html/expressions.html","range":"86:54-86:55"},{"file":"drawn/html/silent-7.html","range":"1:26-1:27"},{"file":"drawn/html/silent-8.html","range":"1:147-1:148"},{"file":"drawn/kotlin/expression-syntax-2.kt","range":"3:56-3:57"},{"file":"drawn/kotlin/unsafe-interpolation-3.kt","range":"2:61-2:62"}]}
 {"what":"rename","at":"1:1-2:60","error":"No signal here to rename."}
