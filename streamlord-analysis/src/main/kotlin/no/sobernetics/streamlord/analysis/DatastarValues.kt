@@ -95,7 +95,7 @@ private fun Analyzer.multiDollarFix(
 }
 
 /** The most readings of one signal in a literal that one fix escapes together. */
-private const val MOST_ESCAPED = 20
+internal const val MOST_ESCAPED = 20
 
 /** Whether [ip] is a `$name` Kotlin reads: in a multi-dollar literal a single $ is text, and every template there is deliberate. */
 internal fun swallows(ip: Interpolation): Boolean = ip.kind == InterpolationKind.SIMPLE && ip.dollars == 1
@@ -103,7 +103,7 @@ internal fun swallows(ip: Interpolation): Boolean = ip.kind == InterpolationKind
 private val SCREAMING_NAME = regex("""[A-Z][A-Z0-9_]+""")
 private val WRITTEN_AFTER = regex("""^(?:\.[A-Za-z_][A-Za-z0-9_]*)*\s*(?:\+\+|--|(?:\*\*|<<|>>>?|&&|\|\||\?\?|[-+*/%&|^])?=(?![=>]))""")
 private val WRITTEN_BEFORE = regex("""(?:\+\+|--)\s*$""")
-private val LITERAL_SIGNAL = regex("""\$[A-Za-z_]""")
+internal val LITERAL_SIGNAL = regex("""\$[A-Za-z_]""")
 
 /** How far around a template its expression is read for what is done with it. */
 private const val AROUND = 200
@@ -160,9 +160,9 @@ internal fun swallowed(
     return when {
         WRITTEN_AFTER.containsMatchIn(after) || WRITTEN_BEFORE.containsMatchIn(ahead) -> Swallowed.SIGNAL
 
-        LITERAL_SIGNAL.containsMatchIn(s.text) -> Swallowed.VALUE
+        s.readsSignal -> Swallowed.VALUE
 
-        s.text.trim().removePrefix("!") == PLACEHOLDER -> Swallowed.SIGNAL
+        s.interpolations.size == 1 && s.text.trim().removePrefix("!") == PLACEHOLDER -> Swallowed.SIGNAL
 
         // `\${$id}` in a template literal: Kotlin's value would need no `${}` around it.
         ahead.endsWith("\${") && after.startsWith("}") -> Swallowed.SIGNAL
@@ -175,14 +175,14 @@ internal fun swallowed(
  * The trap of each `$name` in a literal, `kotlin-interpolation`, made when a placeholder asks for it:
  * what every placeholder of the literal shares is read once, when the first asks. [available] names the DSL helpers
  * a fix may write, each with its import; null where the literal is handed to a DSL call. [taken] says what each
- * template is taken for, so a fix writes all the signals as signals and not only the one it is offered on, and [known]
- * whether Kotlin has a value of that name in sight.
+ * template is taken for, so a fix writes all the signals as signals and not only the one it is offered on, and [own]
+ * how Kotlin's own value of that name is written, where it has one in sight.
  */
 internal fun Analyzer.traps(
     s: KotlinString,
     src: String,
     available: Set<String>? = null,
-    known: (Interpolation) -> Boolean,
+    own: (Interpolation) -> String?,
     taken: (Interpolation) -> Swallowed,
 ): (Interpolation) -> Issue? {
     val signals by lazy(LazyThreadSafetyMode.NONE) { s.interpolations.filter { taken(it) != Swallowed.VALUE } }
@@ -248,8 +248,8 @@ internal fun Analyzer.traps(
                     if (whole) "Make $literal" else "Escape the dollar as $escaped."
                 }
 
-                s.text == PLACEHOLDER && known(ip) -> {
-                    "Write ${helpers.first().first} instead of the string, or ${ip.text}.toString() if you mean Kotlin's value."
+                s.text == PLACEHOLDER && own(ip) != null -> {
+                    "Write ${helpers.first().first} instead of the string, or ${own(ip)} if you mean Kotlin's value."
                 }
 
                 else -> {
@@ -317,19 +317,27 @@ internal fun Analyzer.factOf(
 /** An expression that is one request and nothing more, `@get('/x/$id')`: the action and its address. */
 private val ONE_REQUEST = regex("""@([a-z]+)\(\s*'([^'"\\]*)'\s*\)""")
 
-/**
- * The DSL's way to write the value [ip] of the literal [s] as text and not code: the helper of the request the whole
- * literal is, or `js`. Null for a call of the DSL's own, whose value is code: what it is given is the text.
- */
-internal fun Analyzer.escapedWith(
+/** The call that writes [s] where the whole literal is one request, `get("/x/$id")` for `@get('/x/$id')`; null for any other. */
+internal fun Analyzer.requestCall(
     s: KotlinString,
     src: String,
-    ip: Interpolation,
 ): String? {
     val content = src.substring(s.contentStart, s.contentEnd)
     val request = if (s.literals.isEmpty() && s.interpolations.all { it.dollars == 1 }) ONE_REQUEST.matchEntire(content) else null
-    val helper = request?.let { m -> catalog.actions.firstOrNull { it.kind == "backend" && it.name == m.groupValues[1] }?.kotlin }
-    if (helper != null) return "Write $helper(\"${request.groupValues[2]}\") instead of the string, which escapes the text."
+    if (request == null) return null
+    val helper = catalog.actions.firstOrNull { it.kind == "backend" && it.name == request.groupValues[1] }?.kotlin
+    return helper?.let { "$it(\"${request.groupValues[2]}\")" }
+}
+
+/**
+ * The DSL's way to write the value [ip] as text and not code: [request], the call that writes the whole literal
+ * ([requestCall]), or `js`. Null for a call of the DSL's own, whose value is code: what it is given is the text.
+ */
+internal fun escapedWith(
+    ip: Interpolation,
+    request: String?,
+): String? {
+    if (request != null) return "Write $request instead of the string, which escapes the text."
     if (CALLS_HELPER.containsMatchIn(ip.text)) return null
     val call = "js(${shortened(ip.text)})"
     val shown = if (ip.kind == InterpolationKind.OPERAND) call else "$".repeat(ip.dollars) + "{$call}"

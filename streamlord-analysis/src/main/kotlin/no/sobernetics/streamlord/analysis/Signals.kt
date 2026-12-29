@@ -1135,7 +1135,10 @@ internal fun signalNameProblem(
 ): String? {
     // What the client reads after a `$`: ASCII letters, digits and `_`, in parts joined by `.` or `-`.
     if (CLIENT_SIGNAL.matchEntire("$" + name) != null) return null
-    if (name.startsWith("$$")) return "starts with \$\$, and no \$name reaches such a name. Write ${name.trimStart('$')}"
+    if (name.startsWith("$$")) {
+        val bare = name.trimStart('$')
+        return "starts with \$\$, and no \$name reaches such a name" + if (bare.isEmpty()) "" else ". Write $bare"
+    }
     if (name.startsWith("$")) return "holds the \$ itself, so $name does not reach it: that reads the signal ${name.drop(1)}"
     if (parts.any { it.isEmpty() }) {
         return "has an empty part, which only the bracket form reads, as ${bracketRead(

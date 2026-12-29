@@ -121,6 +121,8 @@ class ProDslTest {
     @Test
     fun `persist writes its key in kebab-case like the other raw keys`() {
         assertEquals("""<div data-persist:my-key=""></div>""", elements { div { dataPersist("myKey") } })
+        // A storage key is no CSS property: a vendor's prefix gets no hyphen before it.
+        assertEquals("""<div data-persist:ms-token=""></div>""", elements { div { dataPersist("msToken") } })
     }
 
     @Test

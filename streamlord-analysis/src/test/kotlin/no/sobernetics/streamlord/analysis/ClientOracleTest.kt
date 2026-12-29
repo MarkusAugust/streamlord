@@ -594,7 +594,7 @@ class ClientOracleTest {
                 val written = names.firstOrNull { it.startsWith(prefix) }?.removePrefix(prefix) ?: continue
                 val parts = written.split("__")
                 val wire = parts[0] + parts.drop(1).filter { it.startsWith("case.") }.joinToString("") { "__$it" }
-                assertEquals(wire, wireKey(key, spec.keyCase, call.string("case")), case.string("name"))
+                assertEquals(wire, wireKey(key, spec, call.string("case")), case.string("name"))
                 if (call.string("case") == null && spec.keyCase != KeyCase.RAW) {
                     val read = if (spec.keyCase == KeyCase.CAMEL || "__case." in wire) ClientCasing.readKey(wire) else wire
                     assertEquals(key, read, case.string("name"))

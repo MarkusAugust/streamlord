@@ -160,8 +160,8 @@ public object Casing {
         return event
     }
 
-    /** The key for an attribute whose key is used as written (`style`, `persist`), as [AttributeKeys.plainKey] has it: `backgroundColor` -> `background-color`. */
-    public fun plainKey(name: String): String = AttributeKeys.plainKey(validate(name))
+    /** The key for an attribute whose key is used as written (`persist`): `backgroundColor` -> `background-color`. */
+    public fun plainKey(name: String): String = kebab(validate(name))
 
     /**
      * The key of `data-attr` and `data-animate`, the name of an HTML attribute as HTML has it. The

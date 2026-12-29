@@ -799,12 +799,19 @@ internal fun wireKey(
     explicitCase: String?,
 ): String? =
     if (keyCase == KeyCase.RAW && explicitCase == null) {
-        AttributeKeys.plainKey(key)
+        ClientCasing.kebab(key)
     } else {
         ClientCasing.keyFor(key, explicitCase, keyCase?.takeIf { it != KeyCase.RAW }?.name?.lowercase())?.let { choice ->
             choice.key + (choice.case?.let { "__case.$it" } ?: "")
         }
     }
+
+/** [wireKey] of a key of [spec], where a CSS property's gets a vendor's hyphen too. */
+internal fun wireKey(
+    key: String,
+    spec: AttributeSpec,
+    explicitCase: String?,
+): String? = if (spec.name == "style" && explicitCase == null) AttributeKeys.cssProperty(key) else wireKey(key, spec.keyCase, explicitCase)
 
 /** The [n]th way the catalog says [spec] is written, as an example under [prefix]: `data-on:click="..."`. */
 private fun example(
@@ -1005,7 +1012,7 @@ internal fun rawKeyNote(
     key: String,
 ): String {
     if (spec.name != "style") return ""
-    val css = AttributeKeys.plainKey(key)
+    val css = AttributeKeys.cssProperty(key)
     // The object form writes a key kebab-case too (style.ts:50 in 1.0.5), so no form keeps a capital.
     return if (key.startsWith("--")) {
         " No form keeps a capital in a custom property: name it in kebab-case, here and in the CSS, as $css."
@@ -1102,8 +1109,8 @@ public class MarkupValidator(
         return when {
             spec.keyIsAttributeName -> AttributeKeys.attributeName(key)
             !HAS_CAPITAL.containsMatchIn(key) || !HAS_LOWERCASE.containsMatchIn(key) -> lower
-            keyKind(spec) == KeyKind.EVENT && case == null -> catalog.lowercaseDomEvent(key) ?: wireKey(key, spec.keyCase, null) ?: lower
-            else -> wireKey(key, spec.keyCase, case)?.removeSuffix("__case.$case") ?: lower
+            keyKind(spec) == KeyKind.EVENT && case == null -> catalog.lowercaseDomEvent(key) ?: wireKey(key, spec, null) ?: lower
+            else -> wireKey(key, spec, case)?.removeSuffix("__case.$case") ?: lower
         }
     }
 
@@ -1555,6 +1562,18 @@ public class MarkupValidator(
                 } else {
                     listensFor
                 }
+            // data-class:card__title: the name the author meant whole, cut where Datastar's modifiers start. A
+            // modifier of another attribute, or one with an argument, was meant as a modifier: data-bind:x__debounce.500ms.
+            val nameParts by lazy(LazyThreadSafetyMode.NONE) {
+                !parsed.key.isNullOrEmpty() && unknown.none { it.args.isNotEmpty() || it.name in modifierNames }
+            }
+            val meant by lazy(LazyThreadSafetyMode.NONE) {
+                val whole =
+                    attr.name.substring(attr.name.indexOf(':') + 1).substringBefore("__") +
+                        unknown.joinToString("") { "__" + attr.name.substring(it.offset, it.offset + it.text.length) }
+                clientCase(whole, parsed.modifiers, defaultCase)
+            }
+            val form by lazy(LazyThreadSafetyMode.NONE) { underscoreForm(spec, prefix, meant) }
             for (mod in if (templated) emptyList() else parsed.modifiers) {
                 val mend = attr.nameStart + mod.offset + mod.text.length
                 // An empty modifier has no text to underline: the `__` that opens it is marked.
@@ -1580,16 +1599,7 @@ public class MarkupValidator(
                         continue
                     }
                     val near = meantModifier(mod, spec)
-                    // data-class:card__title: the name the author meant whole, cut where Datastar's modifiers start. A
-                    // modifier of another attribute, or one with an argument, was meant as a modifier: data-bind:x__debounce.500ms.
-                    val part =
-                        near == null && !parsed.key.isNullOrEmpty() && unknown.none { it.args.isNotEmpty() || it.name in modifierNames }
-                    val whole =
-                        attr.name.substring(attr.name.indexOf(':') + 1).substringBefore("__") +
-                            unknown.joinToString("") { "__" + attr.name.substring(it.offset, it.offset + it.text.length) }
-                    val meant = clientCase(whole, parsed.modifiers, defaultCase)
-                    val form = if (part) underscoreForm(spec, prefix, meant) else ""
-                    if (form.isNotEmpty()) {
+                    if (near == null && nameParts && form.isNotEmpty()) {
                         if (mod !== unknown.first()) continue
                         val signal = keyKind(spec) == KeyKind.SIGNAL
                         issues +=
@@ -2061,7 +2071,8 @@ public class MarkupValidator(
         if (tagSource != null && tagHasTemplateSyntax(tag, tagSource)) return emptyList()
         val attr = "${prefix}attr:hidden"
         val value = show.value.orEmpty()
-        val whole = JsParser.expression(clientRewrite(decodeEntities(value).text).js).error == null
+        val js = clientRewrite(decodeEntities(value).text).js
+        val whole = JsParser.expression(js).error == null && !endsInLineComment(js)
         val written = "$attr=${quoted("!(${if (whole) value else "..."})")}"
         val end = show.valueEnd + if (show.quoted) 1 else 0
         return listOf(
@@ -2697,7 +2708,7 @@ public class MarkupValidator(
         }
         if (spec.keyIsAttributeName) return raw(AttributeKeys.attributeName(key))
         if (keyKind(spec) == KeyKind.RAW) {
-            if (spec.name == "style" && !key.startsWith("--")) return raw(AttributeKeys.plainKey(key))
+            if (spec.name == "style" && !key.startsWith("--")) return raw(AttributeKeys.cssProperty(key))
             val what = if (spec.name == "style") "this sets $lower" else "the ${rawNoun(spec)} is $lower"
             return onKey("The browser lowercases attribute names, so $what, not $key.${rawKeyNote(spec, prefix, key)}", null)
         }
@@ -2708,7 +2719,7 @@ public class MarkupValidator(
             if (existing != null) {
                 ClientCasing.kebab(key).takeIf { clientCase(it, listOf(existing), "camel") == key }
             } else {
-                wireKey(key, spec.keyCase, null)
+                wireKey(key, spec, null)
             }
         val reaches = keyReading(spec, key.lowercase(), key.lowercase())
         if (fixed == null) {
@@ -3064,6 +3075,9 @@ private fun objectExample(
     name: String,
 ): String = "$attribute=\"${AttributeKeys.objectForm(name)}\""
 
+/** Whether code written right after [js] would be part of a `//` comment. */
+private fun endsInLineComment(js: String): Boolean = jsRegions("$js ").last() == Region.COMMENT
+
 /**
  * [written], the source of the expression [text], as the value of a property: in parentheses where a comma would end the
  * property, `$a, $b`; null where it is statements, which no property holds.
@@ -3074,7 +3088,7 @@ internal fun asProperty(
 ): String? {
     val js = clientRewrite(text).js
     val whole = JsParser.expression(js)
-    if (whole.error != null && JsParser.error(js) == null) return null
+    if (endsInLineComment(js) || (whole.error != null && JsParser.error(js) == null)) return null
     val comma = whole.nodes.lastOrNull()?.let { it.type == JsKind.SEQUENCE && it.outerStart == it.start } == true
     return if (comma) "($written)" else written
 }

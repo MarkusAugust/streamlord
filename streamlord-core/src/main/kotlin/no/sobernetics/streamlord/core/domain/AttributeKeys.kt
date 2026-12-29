@@ -34,7 +34,12 @@ public object AttributeKeys {
         yChannelSelector zoomAndPan
         alignment-baseline baseline-shift clip-path clip-rule color-interpolation color-interpolation-filters
         dominant-baseline fill-opacity fill-rule flood-color flood-opacity font-family font-size font-size-adjust
-        font-stretch font-style font-variant font-weight glyph-orientation-horizontal glyph-orientation-vertical
+        font-stretch font-style mask-type white-space color-rendering color-profile enable-background accent-height
+        arabic-form cap-height glyph-name horiz-adv-x horiz-origin-x horiz-origin-y overline-position
+        overline-thickness panose-1 rendering-intent strikethrough-position strikethrough-thickness
+        underline-position underline-thickness unicode-range units-per-em v-alphabetic v-hanging v-ideographic
+        v-mathematical vert-adv-y vert-origin-x vert-origin-y x-height inline-size shape-inside shape-margin
+        shape-subtract text-overflow font-variant font-weight glyph-orientation-horizontal glyph-orientation-vertical
         image-rendering letter-spacing lighting-color marker-end marker-mid marker-start paint-order pointer-events
         shape-rendering stop-color stop-opacity stroke-dasharray stroke-dashoffset stroke-linecap stroke-linejoin
         stroke-miterlimit stroke-opacity stroke-width text-anchor text-decoration text-rendering transform-origin
@@ -42,7 +47,9 @@ public object AttributeKeys {
         """.split(' ', '\n')
             .filter { it.isNotEmpty() }
             .associateBy { it.lowercase().replace("-", "") } +
-            mapOf("classname" to "class", "htmlfor" to "for", "httpequiv" to "http-equiv", "acceptcharset" to "accept-charset")
+            mapOf("classname" to "class", "htmlfor" to "for", "httpequiv" to "http-equiv", "acceptcharset" to "accept-charset") +
+            // setAttribute gives a name no namespace, and SVG 2 reads the plain one.
+            mapOf("xlinkhref" to "href", "xlink:href" to "href", "xmllang" to "lang", "xml:lang" to "lang")
 
     // Java's \s, the spaces JavaScript's \s adds (class.ts splits a class list on it), NUL, which
     // the HTML parser turns into U+FFFD, and the characters that end an attribute or its name.
@@ -96,11 +103,10 @@ public object AttributeKeys {
     }
 
     /**
-     * The key of a name whose key is used as it stands, a CSS property or a storage key:
-     * `backgroundColor` is `background-color`. One with a hyphen already is only lowercased, and a
+     * The CSS property [name] as CSS has it: `backgroundColor` is `background-color`. One with a hyphen already is only lowercased, and a
      * vendor's prefix gets the hyphen CSS starts it with: `WebkitTransform` is `-webkit-transform`.
      */
-    public fun plainKey(name: String): String {
+    public fun cssProperty(name: String): String {
         val custom = if (name.startsWith("--")) "--" else ""
         val own = name.removePrefix(custom)
         if (!UPPER.containsMatchIn(own)) return name

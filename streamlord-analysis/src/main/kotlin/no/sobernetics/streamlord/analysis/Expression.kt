@@ -939,6 +939,7 @@ public class ExpressionValidator(
 
         // Without a known attribute an expression may also be an object literal, which a script reads as a block.
         val parsed = if (returnsValue == null) scriptOrLiteral(rewritten.js) else JsParser.parse(rewritten.js)
+        val bound by lazy(LazyThreadSafetyMode.NONE) { parsed.bound + SCOPE_NAMES + attribute?.argNames.orEmpty() }
         val err = parsed.error
         if (err != null) {
             val pos = minOf(toText(err.pos), text.length)
@@ -1019,8 +1020,7 @@ public class ExpressionValidator(
                 if ('-' in r.name) {
                     val changed = ASSIGNS_AFTER.matchAt(js, r.end) != null || updatedBefore(js, r.start)
                     val called = js.getOrNull(r.end) == '('
-                    val names = parsed.bound + SCOPE_NAMES + attribute?.argNames.orEmpty()
-                    kebabIssue(r, written, start, end, hyphenatedSignals, names, changed, called)?.let { issues += it }
+                    kebabIssue(r, written, start, end, hyphenatedSignals, bound, changed, called)?.let { issues += it }
                 }
                 continue
             }

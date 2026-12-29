@@ -52,8 +52,11 @@ private fun setsText(
     return name !in LINK_OR_CODE && !name.startsWith("on")
 }
 
-/** A helper or an option that writes what it is given as code: `setExpr(`, `payloadExpr =`. */
-private val TAKES_EXPRESSION = regex("""Expr\s*[(=]""")
+/** What writes what it is given as code: `setExpr`, `payloadExpr`, `headerExprs`, and the value of `fit` and `intl`. */
+private val TAKES_EXPRESSION = regex("""Exprs?\b|\b(?:fit|intl)\s*\(""")
+
+/** The lambda of a helper given in its brackets, `options = { ... }`. */
+private val LAMBDA_ARGUMENT = regex("""^\s*(?:\w+\s*=\s*)?\{""")
 
 /** What writes a value as text, whatever it is. */
 private const val TO_STRING = ".toString()"
@@ -180,9 +183,18 @@ internal fun ownTemplate(
     opts: Reading,
     ip: Interpolation,
     at: Int,
-): Boolean =
-    !ip.unread && TAKES_EXPRESSION.find(ip.text) == null &&
-        ownText(src, opts, uncommented(ip.text).trim(), at, opts.parts(ip.start, ip.end), 0)
+): Boolean {
+    if (ip.unread || TAKES_EXPRESSION.containsMatchIn(ip.text)) return false
+    val text = uncommented(ip.text).trim()
+    val editor = opts.parts(ip.start, ip.end)
+    if ('{' in text && !setsOptions(helperCall(src, text, at, opts.modules, editor))) return false
+    return ownText(src, opts, text, at, editor, 0)
+}
+
+/** Whether every lambda of [call] is read: its own, whose statements each set an option. A call in it may set any. */
+private fun setsOptions(call: HelperCall?): Boolean =
+    call != null && call.name != STATEMENTS && call.options.all { ARGUMENT_NAME.find(it) != null } &&
+        call.arguments.none { LAMBDA_ARGUMENT.find(it) != null }
 
 private fun ownText(
     src: String,

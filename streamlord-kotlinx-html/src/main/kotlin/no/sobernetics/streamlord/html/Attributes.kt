@@ -3,6 +3,7 @@
 package no.sobernetics.streamlord.html
 
 import kotlinx.html.HTMLTag
+import no.sobernetics.streamlord.core.domain.AttributeKeys
 import no.sobernetics.streamlord.core.domain.CspNonce
 import no.sobernetics.streamlord.core.domain.ExpressionGuard
 import no.sobernetics.streamlord.core.domain.SignalNames
@@ -403,7 +404,7 @@ public fun HTMLTag.dataStyle(
             "is a custom property with capitals, which Datastar cannot set in either form; name it in lowercase",
         )
     }
-    write("style:${Casing.plainKey(property)}", expr(expression))
+    write("style:${AttributeKeys.cssProperty(Casing.validate(property))}", expr(expression))
 }
 
 /** `data-attr="{name: expression}"`. */

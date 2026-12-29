@@ -35,6 +35,10 @@ class AttributeKeysTest {
                 "viewBox" to "viewBox",
                 "view-Box" to "viewBox",
                 "strokeWidth" to "stroke-width",
+                "maskType" to "mask-type",
+                "whiteSpace" to "white-space",
+                "accentHeight" to "accent-height",
+                "xlinkHref" to "href",
                 "className" to "class",
                 "htmlFor" to "for",
                 "httpEquiv" to "http-equiv",
@@ -80,6 +84,6 @@ class AttributeKeysTest {
                 "color" to "color",
                 "-webkit-transform" to "-webkit-transform",
             )
-        assertEquals(names.map { it.second }, names.map { AttributeKeys.plainKey(it.first) })
+        assertEquals(names.map { it.second }, names.map { AttributeKeys.cssProperty(it.first) })
     }
 }

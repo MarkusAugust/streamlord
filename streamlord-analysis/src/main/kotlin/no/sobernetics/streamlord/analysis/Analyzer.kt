@@ -1327,9 +1327,16 @@ public class Analyzer {
         val facts = HashMap<Int, ValueFact?>()
 
         fun fact(ip: Interpolation) = facts.getOrPut(ip.start) { factOf(s, src, opts, ip).plain() }
-        val known = { ip: Interpolation -> opts.fact(ip.start, ip.end) != null || declarationOf(src, ip.text, ip.start) != null }
+        val own = { ip: Interpolation ->
+            when {
+                opts.fact(ip.start, ip.end) == null && declarationOf(src, ip.text, ip.start) == null -> null
+                fact(ip).digitsOrBoolean() -> "${ip.text}.toString()"
+                else -> "js(${ip.text})"
+            }
+        }
+        val request by lazy(LazyThreadSafetyMode.NONE) { requestCall(s, src).takeIf { s.interpolations.size <= MOST_ESCAPED } }
         val trapOf =
-            traps(s, src, helpers, known) {
+            traps(s, src, helpers, own) {
                 swallowed(s, it, regions, fact(it), declares, namesSignal(s, src, it))
             }
         val dsl = helpers != null && "signal" in helpers
@@ -1349,7 +1356,7 @@ public class Analyzer {
                 if (namesSignal(s, src, ip)) {
                     signalPathIssue(ip, attribute, severity, "text from outside could run as code.")
                 } else {
-                    datastarIssue(ip, attribute, severity, if (dsl) escapedWith(s, src, ip) else null)
+                    datastarIssue(ip, attribute, severity, if (dsl) escapedWith(ip, request) else null)
                 }
         }
         return out
@@ -1429,11 +1436,18 @@ public class Analyzer {
         val explicit = if (named != null) CASE_VALUE.find(named) else CASE_IN_LAMBDA.find(modifiersLambda(site, src, lex))
         val explicitCase = explicit?.groupValues?.get(1)?.lowercase()
         val capital = HAS_CAPITAL.containsMatchIn(name)
-        val wire = if (capital) wireKey(name, spec.keyCase, explicitCase) else name + (explicitCase?.let { "__case.$it" } ?: "")
+        val wire = if (capital) wireKey(name, spec, explicitCase) else name + (explicitCase?.let { "__case.$it" } ?: "")
         // What the DSL writes after the key, as Casing.withModifiers is handed it: the case, then the rest.
         if (wire != null) {
             // The key itself, not what comes before the first __: in b___case.pascal that is b.
-            val keyPart = if (capital) ClientCasing.kebab(name) else name
+            val keyPart =
+                if (!capital) {
+                    name
+                } else if ("__case." in wire) {
+                    ClientCasing.kebab(name)
+                } else {
+                    wire
+                }
             val modifiers = wire.removePrefix(keyPart) + if (addsModifiers(site, spec, src, lex)) "__" else ""
             AttributeKeys.runsIntoModifiers(keyPart, modifiers)?.let { return listOf(refusedKey(spec, key, name, it)) }
         }
@@ -1492,7 +1506,7 @@ public class Analyzer {
             )
         }
         if (spec.name == "style" && name.startsWith("--")) {
-            val kebab = "--" + ClientCasing.kebab(name.substring(2)).trimStart('-')
+            val kebab = AttributeKeys.cssProperty(name)
             return listOf(
                 refusedKey(spec, key, name, "is a custom property with a capital, which Datastar writes in kebab-case").let {
                     it.copy(message = it.message + " Name it $kebab, here and in the CSS.")
@@ -1850,9 +1864,12 @@ public class Analyzer {
     ): List<Issue> {
         val s = site.selectString(spec) ?: return emptyList()
         if (s.unterminated) return emptyList()
-        val idx = s.text.indexOfAsciiIgnoreCase("</script", 0)
+        var idx = s.text.indexOfAsciiIgnoreCase("</script", 0)
+        if (idx < 0) return emptyList()
         // In a string, a template literal or a regular expression `<\\/script` is the same text.
-        if (idx < 0 || jsRegions(s.text)[idx] != Region.CODE) return emptyList()
+        val regions = jsRegions(s.text)
+        while (idx >= 0 && regions[idx] != Region.CODE) idx = s.text.indexOfAsciiIgnoreCase("</script", idx + 1)
+        if (idx < 0) return emptyList()
         val r = s.toSource(idx, idx + 8)
         return listOf(
             Issue(
