@@ -543,8 +543,8 @@ class ClientOracleTest {
             val harmless = held && case.array("pollutes")!!.isEmpty()
             val problem = signalPathProblem(path)
             if (path.split('.').any { it.isEmpty() }) {
-                // Held, but no $ reference reaches it: the problem is the reading, as the KDoc says.
-                assertNotNull(problem, path)
+                // Held, but only the bracket form reads it: the problem is the name, not the path.
+                assertNotNull(signalNameProblem(path), path)
             } else if (harmless) {
                 assertNull(problem, path)
             } else {

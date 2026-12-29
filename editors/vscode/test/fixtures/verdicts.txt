@@ -1969,24 +1969,24 @@ expression-syntax 87-88 error: Datastar expression: Unexpected end of input
 expression-syntax 88-89 error: Datastar expression: Unexpected end of input
 filter-pattern 64-70 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /i stays in it and is matched as text, not read as flags. Write the regular expression literal /a/i.
   fix "Change to /a/i" 64-70 "/a/i"
-filter-pattern 81-87 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/g.
-  fix "Change to /b/g" 81-87 "/b/g"
+filter-pattern 81-87 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/.
+  fix "Change to /b/" 81-87 "/b/"
 == html: <div data-on:click="@get('/x', {filterSignals: {include /*c*/ : '/a/i', exclude: `/b/g`}}"></div>
 expression-syntax 89-90 error: Datastar expression: Unexpected end of input
 filter-pattern 64-70 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /i stays in it and is matched as text, not read as flags. Write the regular expression literal /a/i.
   fix "Change to /a/i" 64-70 "/a/i"
-filter-pattern 81-87 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/g.
-  fix "Change to /b/g" 81-87 "/b/g"
+filter-pattern 81-87 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/.
+  fix "Change to /b/" 81-87 "/b/"
 == html: <div data-on:click="@get('/x', {filterSignals: {include /*c*/ : '/a/i', exclude: `/b/g`}})"></div>
 filter-pattern 64-70 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /i stays in it and is matched as text, not read as flags. Write the regular expression literal /a/i.
   fix "Change to /a/i" 64-70 "/a/i"
-filter-pattern 81-87 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/g.
-  fix "Change to /b/g" 81-87 "/b/g"
+filter-pattern 81-87 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/.
+  fix "Change to /b/" 81-87 "/b/"
 == dsl: <div data-on:click="@get('/x', {filterSignals: {include /*c*/ : '/a/i', exclude: `/b/g`}})"></div>
 filter-pattern 142-148 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /i stays in it and is matched as text, not read as flags. Write the regular expression literal /a/i.
   fix "Change to /a/i" 142-148 "/a/i"
-filter-pattern 159-165 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/g.
-  fix "Change to /b/g" 159-165 "/b/g"
+filter-pattern 159-165 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/.
+  fix "Change to /b/" 159-165 "/b/"
 == html: <div data-on:click="@get('/x', {filterSignals: {include: '/a/i' "></div>
 expression-syntax 63-64 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@get('/x', {filterSignals: {include: '/a/i' +"></div>
@@ -2171,11 +2171,11 @@ expression-syntax 55-55 error: Datastar filter: Unexpected end of input
 == html: <div data-json-signals="{include: /a/, exclude: ('/b/g')"></div>
 expression-syntax 56-56 error: Datastar filter: Unexpected end of input
 == html: <div data-json-signals="{include: /a/, exclude: ('/b/g')}"></div>
-filter-pattern 49-55 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/g.
-  fix "Change to /b/g" 49-55 "/b/g"
+filter-pattern 49-55 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/.
+  fix "Change to /b/" 49-55 "/b/"
 == dsl: <div data-json-signals="{include: /a/, exclude: ('/b/g')}"></div>
-filter-pattern 127-133 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/g.
-  fix "Change to /b/g" 127-133 "/b/g"
+filter-pattern 127-133 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/.
+  fix "Change to /b/" 127-133 "/b/"
 == html: <div data-on:datastar-fetch="evt.detail.type == '$"></div>
 expression-syntax 48-50 error: Datastar expression: Unterminated string constant
 == html: <div data-on:datastar-fetch="evt.detail.type == '$f"></div>
@@ -11678,6 +11678,46 @@ key-case 15-23 warning: This sets view-box, but SVG reads viewBox, a name with a
 key-case 54-62 warning: This sets view-box, but SVG reads viewBox, a name with a capital, which the object form keeps: data-attr="{viewBox: ...}".
 key-case 93-101 warning: This sets view-box, but SVG reads viewBox, a name with a capital, which the object form keeps: data-attr="{viewBox: ...}".
   fix "Use the object form" 83-112 "data-attr=\"{viewBox: ($a, $b)}\""
+== corpus/attributes.json: ifmissing written as missing
+unknown-modifier 21-28 warning: Unknown modifier __missing on data-signals, which Datastar ignores. Did you mean __ifmissing?
+  fix "Change to __ifmissing" 21-28 "ifmissing"
+== corpus/attributes.json: a custom event with dots
+== corpus/attributes.json: milliseconds with a letter short
+modifier-args 18-28 warning: Datastar reads __delay.500m as 500 ms. Write __delay.500ms.
+  fix "Change to __delay.500ms" 23-28 ".500ms"
+== corpus/attributes.json: data-on-keyDown in pre-1.0 syntax
+unknown-attribute 3-18 warning: data-on-keydown is Datastar's pre-1.0 syntax, which 1.0 ignores. The key follows a colon: data-on:keydown.
+  fix "Change to data-on:keydown" 3-18 "data-on:keydown"
+== corpus/attributes.json: data-on-load__delay.1s in pre-1.0 syntax
+unknown-attribute 3-25 warning: data-on-load is Datastar's pre-1.0 syntax, which 1.0 ignores. An expression run when the element appears is data-init.
+  fix "Change to data-init" 3-15 "data-init"
+== corpus/attributes.json: data-signals-foo in pre-1.0 syntax
+unknown-attribute 3-19 warning: data-signals-foo is Datastar's pre-1.0 syntax, which 1.0 ignores. The key follows a colon: data-signals:foo.
+  fix "Change to data-signals:foo" 3-19 "data-signals:foo"
+== corpus/attributes.json: data-signals-foo in pre-1.0 syntax (2)
+unknown-attribute 3-19 warning: data-signals-foo is Datastar's pre-1.0 syntax, which 1.0 ignores. The key follows a colon: data-signals:foo.
+  fix "Change to data-signals:foo" 3-19 "data-signals:foo"
+== corpus/attributes.json: data-on-saved in pre-1.0 syntax
+unknown-attribute 3-16 warning: data-on-saved is Datastar's pre-1.0 syntax, which 1.0 ignores. The key follows a colon: data-on:saved.
+  fix "Change to data-on:saved" 3-16 "data-on:saved"
+== corpus/attributes.json: data-show-if
+unknown-attribute 3-15 hint: data-show-if is not a Datastar attribute. Did you mean data-show?
+  fix "Change to data-show" 3-15 "data-show"
+== corpus/attributes.json: data-refs with a key alone
+unknown-attribute 3-16 warning: Unknown Datastar attribute data-refs. Did you mean data-ref?
+  fix "Change to data-ref" 3-12 "data-ref"
+== corpus/attributes.json: an empty part in a signal key
+signal-name 16-20 warning: Datastar's client reads this key as the signal a..b, which has an empty part, which only the bracket form reads, as $['a']['']['b']; drop the extra dot.
+== corpus/attributes.json: a filter pattern with g
+filter-pattern 32-38 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /x/.
+  fix "Change to /x/" 32-38 "/x/"
+== corpus/attributes.json: a filter pattern with g and i
+filter-pattern 32-39 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /gi stays in it and is matched as text, not read as flags. Write the regular expression literal /x/i.
+  fix "Change to /x/i" 32-39 "/x/i"
+== corpus/attributes.json: a modifier of another attribute, which is no part of a name
+unknown-modifier 20-34 warning: Unknown modifier __debounce on data-bind, which Datastar ignores.
+== corpus/attributes.json: a path with a double underscore, which the object form would read as one name
+unknown-modifier 25-28 warning: Unknown modifier __baz on data-signals, which Datastar ignores.
 == corpus/expression.json: a plain signal expression
 == corpus/expression.json: a numeric segment in a signal path
 == corpus/expression.json: numeric segments next to a number literal
@@ -12343,7 +12383,7 @@ signal-name 18-31 error: Datastar's client reads this key as the signal construc
 == corpus/html.json: __proto__ as the last part of a name
 signal-name 18-29 error: data-bind declares the signal a.__proto__, as written, which has the part __proto__, which every object already has, so the client writes into the built-in one instead of holding a signal.
 == corpus/html.json: an empty part in a key
-signal-name 18-22 error: Datastar's client reads this key as the signal a..b, which has an empty part, which no $ reference reaches.
+signal-name 18-22 warning: Datastar's client reads this key as the signal a..b, which has an empty part, which only the bracket form reads, as $['a']['']['b']; drop the extra dot.
 == corpus/html.json: a key that no $name reaches, which the bracket form does
 signal-name 20-28 warning: This declares the signal my key, as written, which no $name reaches: Datastar reads ASCII letters, digits and _ after a $, in parts joined by . or -; only the bracket form $['my key'] reads it.
 signal-name 40-52 warning: This declares the signal user.first name, as written, which no $name reaches: Datastar reads ASCII letters, digits and _ after a $, in parts joined by . or -; only the bracket form $['user']['first name'] reads it.
@@ -12371,7 +12411,7 @@ computed-value 126-133 warning: Without a key, data-computed takes an object of 
 filter-pattern 34-44 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /i stays in it and is matched as text, not read as flags. Write the regular expression literal /^user/i.
   fix "Change to /^user/i" 34-44 "/^user/i"
 == corpus/html.json: a pattern with a flag in json, which holds no regular expression
-filter-pattern 36-46 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. JSON holds no regular expression: write the value as JavaScript, with the literal /^user/g.
+filter-pattern 36-46 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. JSON holds no regular expression: write the value as JavaScript, with the literal /^user/.
 == corpus/html.json: a pattern with a flag and an escape, which a literal would read otherwise
 filter-pattern 34-45 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /i stays in it and is matched as text, not read as flags. Write the regular expression literal /^a\\\\.b/i.
 == corpus/html.json: a dollar in a string of a filter
@@ -13176,7 +13216,7 @@ signal-name-hyphen 69-75 error: A signal name holds no hyphen: Datastar's client
   fix "Change to myX" 70-74 "myX"
 == corpus/kotlin-sdk.json: dataNonce is somebody else's without the DSL
 == corpus/kotlin-sdk.json: dataNonce of the DSL refuses an empty nonce
-wrong-element 6-15 warning: dataNonce writes data-nonce, which only works on <html>.
+wrong-element 6-15 warning: dataNonce writes an attribute that only works on <html>.
 missing-nonce 16-18 error: The CSP nonce is empty. Datastar raises NonceRequired for an empty data-nonce and does not start. dataNonce refuses it as the page renders.
 == corpus/kotlin-sdk.json: a dataNonce the host knows is somebody else's is not checked
 == corpus/kotlin-sdk.json: peek is the DSL's, so a receiver's peek is somebody else's without it
@@ -13554,6 +13594,19 @@ event-refused 926-932 error: ScriptResponse throws: script attribute must not co
 blank-selector 423-425 error: PatchElements.remove throws: selector must not be blank.
 signal-name-hyphen 455-467 error: A signal name holds no hyphen: Datastar's client reads one as a capital in an attribute key and as a hyphen in an expression or a patch, so Streamlord refuses "first-name" at runtime. Write firstName.
   fix "Change to firstName" 456-466 "firstName"
+== corpus/kotlin.json: an indicator beside data-effect that sends
+== corpus/kotlin.json: an indicator beside a call the text does not know
+== corpus/kotlin.json: an indicator beside attributes.put
+== corpus/kotlin.json: an indicator whose handler stands in a branch
+== corpus/kotlin.json: an indicator beside text and a child
+indicator-without-action 25-38 warning: dataIndicator tracks the requests this element sends, and nothing on it sends one. Put it on the element whose attribute calls @get, @post, @put, @patch, @delete, @query.
+== corpus/kotlin.json: a form action in a form the browser does not check
+== corpus/kotlin.json: dataShow beside hidden
+show-with-hidden 21-29 warning: dataShow sets only style.display, so the hidden attribute keeps this element hidden when it is shown. Write dataAttr("hidden", "!(\\$open)") instead of dataShow.
+== corpus/kotlin.json: dataNonce on another element
+wrong-element 6-15 warning: dataNonce writes an attribute that only works on <html>.
+== corpus/kotlin.json: dataStyle with a vendor prefix
+key-case-wire 16-33 hint: Written on the wire as data-style:webkit-transform, which Datastar reads back as the property webkit-transform: the browser lowercases attribute names, so a key is kebab-case. In HTML or a template you write it that way yourself. A CSS property is written in kebab-case: data-style:webkit-transform.
 == corpus/markup.json: text inside a body is inside an element
 == corpus/markup.json: a complete element with an id
 == corpus/markup.json: top-level text in a patch with a selector, which the client patches too

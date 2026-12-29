@@ -664,7 +664,8 @@ internal fun filterPatternIssues(
         val flags = content.substring(slash + 1)
         if (!content.startsWith("/") || slash <= 0 || REGEX_FLAGS.matchEntire(flags) == null) return@mapNotNull null
         val pattern = content.substring(1, slash)
-        val literal = "/${literalBody(pattern)}/$flags"
+        // With g or y a regular expression starts where its last match ended, so the client's test skips signals.
+        val literal = "/${literalBody(pattern)}/${flags.filter { it !in "gy" }}"
         val valid = validFlags(flags)
         val advice =
             when {
