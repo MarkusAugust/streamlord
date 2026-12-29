@@ -4,6 +4,7 @@ package no.sobernetics.streamlord.editor
 
 import no.sobernetics.streamlord.analysis.Analyzer
 import no.sobernetics.streamlord.analysis.Completion
+import no.sobernetics.streamlord.analysis.MarkedNames
 import no.sobernetics.streamlord.analysis.Modules
 import no.sobernetics.streamlord.analysis.ProjectFiles
 import no.sobernetics.streamlord.analysis.ProjectIndex
@@ -127,6 +128,7 @@ private fun source(
     constants: Array<String> = emptyArray(),
     engine: TemplateEngine? = null,
     withoutStreamlord: Boolean = false,
+    marked: MarkedNames = MarkedNames(),
 ): Source =
     Source(
         src,
@@ -134,6 +136,7 @@ private fun source(
         prefix,
         if (withoutStreamlord) Modules.OFFICIAL_SDK else Modules.FROM_IMPORTS,
         constants.toHashSet(),
+        marked = marked,
         prefixSetting = PREFIX_SETTING,
         engine = engine,
     )
@@ -181,7 +184,8 @@ private fun setOf(names: Array<String>): Set<String> {
  * a signal that is none of them is reported too; with [others], what the workspace's other files
  * say about signals, so is a signal the server reads that no page declares. [languageId] is VS
  * Code's for the document, which names the template engine that writes into it; where it names
- * none, the file's [path] does, as in IntelliJ and a build. [withoutStreamlord] is what [WorkspaceIndex.withoutStreamlord] says.
+ * none, the file's [path] does, as in IntelliJ and a build. [withoutStreamlord] is what [WorkspaceIndex.withoutStreamlord] says, and
+ * [marked] what [WorkspaceIndex.marked] does.
  */
 @JsExport
 fun diagnose(
@@ -194,8 +198,10 @@ fun diagnose(
     languageId: String? = null,
     path: String? = null,
     withoutStreamlord: Boolean = false,
+    marked: Marked? = null,
 ): Array<Issue> {
-    val file = source(src, kotlin, prefix, constants, engineOf(languageId, path), withoutStreamlord)
+    val file =
+        source(src, kotlin, prefix, constants, engineOf(languageId, path), withoutStreamlord, marked?.names ?: MarkedNames())
     val found = if (kotlin) sites(file).flatMap { it.issues } else analyzer.analyzeHtml(file)
     val workspace =
         object : ProjectSignals {
@@ -215,6 +221,12 @@ fun diagnose(
     val project = projectSignalIssues(file.language, analyzer.signalReferences(file), workspace)
     return file.unsuppressed(found + project).map(::plain).toTypedArray()
 }
+
+/** What a workspace's Kotlin marks with `@DatastarExpression`, as [WorkspaceIndex.marked] gives it and [diagnose] takes it. */
+@JsExport
+class Marked internal constructor(
+    internal val names: MarkedNames,
+)
 
 /** The drift check last worked out, for the file's own facts and the other files' as given, which the index hands back the same until one changes. */
 private var lastDrift: Triple<SignalFacts, Array<DriftFacts>, List<AnalysedIssue>>? = null
@@ -499,6 +511,8 @@ class WorkspaceIndex(
     fun definitions(): Array<String> = same(definitions, index.definitions()).also { definitions = it }.second
 
     fun constants(): Array<String> = same(constants, index.constants()).also { constants = it }.second
+
+    fun marked(): Marked = Marked(index.marked())
 
     /** Whether the workspace has the official SDK and nothing of Streamlord, as its imports say. */
     fun withoutStreamlord(): Boolean = index.withoutStreamlord()

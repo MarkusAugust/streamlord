@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as vscode from "vscode";
 import { files, Uri, workspace } from "./vscode-mock.ts";
+import { Lint } from "../src/lint.ts";
 import { SignalIndex } from "../src/signalIndex.ts";
 import { diagnose } from "../src/analysis.ts";
 
@@ -65,6 +66,18 @@ describe("signal index", () => {
     index.update(doc("/t/Request.kt", "kotlin", `val heading get() = header("title")`, 2));
     assert.deepEqual([...index.allConstants()].sort(), ["label", "title"]);
     assert.equal(fired, 3);
+  });
+
+  it("tells the analysis what the workspace marks with @DatastarExpression", () => {
+    const index = new SignalIndex(new Set());
+    const lint = new Lint(() => {});
+    const page = "import no.sobernetics.streamlord.html.*\nfun FlowContent.x(k: Kit, user: String) { div { dataShow(k.busy) }; runOnce(user) }";
+    const flagged = () => lint.issues("file:///Page.kt", page, true, "data-", [], null, null, "kotlin", false, index.marked()).map((i) => page.slice(i.start, i.end));
+    assert.deepEqual(flagged(), ["k.busy"]);
+    index.update(doc("/t/Kit.kt", "kotlin", `class Kit { @DatastarExpression val busy = signal("l") }\nfun FlowContent.runOnce(@DatastarExpression e: String) {}`, 1));
+    assert.deepEqual(flagged(), ["user"]);
+    index.update(doc("/t/Kit.kt", "kotlin", `class Kit { val busy = signal("l") }`, 2));
+    assert.deepEqual(flagged(), ["k.busy"]);
   });
 
   it("reads a document again for the engine its new language names, at the same version (#517)", async () => {

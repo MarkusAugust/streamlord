@@ -20,6 +20,7 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.util.ForcefulReparseModificationTracker
 import no.sobernetics.streamlord.analysis.Issue
+import no.sobernetics.streamlord.analysis.MarkedNames
 import no.sobernetics.streamlord.analysis.ProjectFiles
 import no.sobernetics.streamlord.analysis.ProjectIndex
 import no.sobernetics.streamlord.analysis.ProjectSignals
@@ -249,6 +250,12 @@ class SignalIndex(
     fun constants(): Set<String> {
         refresh()
         return locked { this.constants() }
+    }
+
+    /** What the project's Kotlin marks with `@DatastarExpression`, by its text: what the plugin goes by while the IDE indexes. */
+    fun marked(): MarkedNames {
+        refresh()
+        return locked { this.marked() }
     }
 
     fun allSelectors(): Selectors {

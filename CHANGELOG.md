@@ -27,6 +27,10 @@ All notable changes to Streamlord are recorded here. The format follows
 - `unknown-attribute` recognises `data-onclick`, `computed-value` a function under a key, `action-argument` a
   signal handed to `@peek`, `key-case` `__prop.valueAsNumber`, `indicator-order` an interval that sends at once,
   and `expression-syntax` words beside `${js(name)}` without quotes.
+- `@DatastarExpression` marks a function, a property or a parameter of your own whose `String` is a Datastar
+  expression, so a component library's helpers need no `@Suppress`. What a marked function returns and what a
+  marked parameter is given are judged like any other expression. `value-as-expression` names it, with a quick
+  fix that adds it where the same file declares the helper. IntelliJ and the `check` tasks see it in a library too.
 
 ### Fixed
 

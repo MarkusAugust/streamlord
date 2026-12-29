@@ -90,6 +90,9 @@ internal class FileFacts(
     /** The body of each class, interface and object the file declares, by where it opens. */
     val classBodies: List<ClassBraces> = emptyList(),
 ) {
+    /** What the file marks with `@DatastarExpression`, read once. */
+    val marks: FileMarks by lazy(LazyThreadSafetyMode.PUBLICATION) { fileMarks(src, code, types, names, functions, classes) }
+
     /** The body of the innermost class, interface or object whose braces hold [at], or null at the top level. */
     fun classAround(at: Int): ClassBraces? = classBodies.lastOrNull { at in it }
 
@@ -215,6 +218,8 @@ internal class FunctionDeclaration(
     val parameters: List<ParameterShape>? = null,
     /** Of a local function, where a call can mean it: from its parameters to the end of the block it is declared in. */
     val seen: IntRange? = null,
+    /** What it gives as [values] are, where another may stand in for it too. */
+    val written: List<Span> = values,
 )
 
 /**
@@ -283,6 +288,8 @@ public class DeclaredNames(
     public val constants: Set<String>,
     /** Every other `val` or `var`, at top level, in a class or in a constructor, getters included; a parameter or a local is seen in its file only. */
     public val others: Set<String>,
+    /** What the file marks with `@DatastarExpression`. */
+    public val marked: MarkedNames = MarkedNames(),
 )
 
 @Volatile
@@ -292,17 +299,14 @@ private var lastVisible: Pair<String, DeclaredNames>? = null
 @InternalStreamlordApi
 public fun declaredNames(src: String): DeclaredNames {
     lastVisible?.let { if (it.first == src) return it.second }
-    val names =
-        lastFacts?.takeIf { it.src == src }?.names
-            ?: codeMask(src, lexKotlin(src)).let { (code, comments) ->
-                declarations(src, code, comments, typeBrackets(src, code, comments))
-            }
+    val facts = fileFacts(src)
+    val names = facts.names
     val constants = HashSet<String>()
     val others = HashSet<String>()
     for ((name, list) in names) {
         for (d in list) if (d.shared) (if (d.constant) constants else others) += name
     }
-    return DeclaredNames(constants, others).also { lastVisible = src to it }
+    return DeclaredNames(constants, others, facts.marks.names).also { lastVisible = src to it }
 }
 
 /**
@@ -465,7 +469,7 @@ private fun nameCharAt(
 }
 
 /** The first offset from [at] that is no white space. */
-private fun pastWhiteSpace(
+internal fun pastWhiteSpace(
     src: String,
     at: Int,
 ): Int {
@@ -1529,7 +1533,8 @@ private fun functionAt(
 ): Pair<String, FunctionDeclaration>? {
     val name = g.name ?: return null
     val owner = g.owner?.let { it.open..(if (it.closeAt < 0) src.length else it.closeAt) }
-    val body = g.body?.takeIf { it.end >= 0 && !overridable(g.funModifiers, g.owner?.extended, g.owner?.contract) }
+    val body = g.body?.takeIf { it.end >= 0 }
+    val replaced = overridable(g.funModifiers, g.owner?.extended, g.owner?.contract)
     // Between the parameters and the body stands the type or nothing, or the function is not read.
     val type = body?.takeIf { it.start - close < 1_000 }?.let { returnType(src, types, close + 1, it.start - 1) }
     val results = if (body != null && src[body.start - 1] == '{') g.returns else listOfNotNull(body)
@@ -1542,10 +1547,11 @@ private fun functionAt(
             g.open,
             g.local,
             g.receiver,
-            type?.ifEmpty { null },
-            values,
+            type?.takeUnless { replaced }?.ifEmpty { null },
+            if (replaced) emptyList() else values,
             g.shapes?.takeIf { g.own },
             seen,
+            values,
         )
 }
 

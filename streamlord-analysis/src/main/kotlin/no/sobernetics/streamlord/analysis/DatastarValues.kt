@@ -273,6 +273,7 @@ internal fun Analyzer.traps(
                 }
             }
         val text = if (s.text != PLACEHOLDER) own(ip)?.takeIf { it.startsWith("js(") } else null
+        var mark: Fix? = null
         val meansText =
             when {
                 text == null -> {
@@ -282,7 +283,8 @@ internal fun Analyzer.traps(
                 // `evt.key === 'Enter' && ($action)`: parentheses are written around code, which js would turn into text.
                 s.text.startsWith(")", ip.decodedStart + PLACEHOLDER.length) &&
                     OPENS_GROUP.containsMatchIn(s.text.substring(maxOf(0, ip.decodedStart - AROUND), ip.decodedStart)) -> {
-                    " If it is an expression your own code hands it, say so with @Suppress(\"KotlinInterpolationInspection\")."
+                    mark = markFix(src, name, ip.start)
+                    " $MARK_YOUR_OWN"
                 }
 
                 else -> {
@@ -301,7 +303,7 @@ internal fun Analyzer.traps(
             message = "$fact $advice$meansText",
             severity = if (meant == Swallowed.EITHER) Severity.HINT else Severity.ERROR,
             code = IssueCode.KOTLIN_INTERPOLATION,
-            fixes = if (meant == Swallowed.EITHER) fixes.map { it.copy(preferred = false) } else fixes,
+            fixes = (if (meant == Swallowed.EITHER) fixes.map { it.copy(preferred = false) } else fixes) + listOfNotNull(mark),
         )
     }
 }

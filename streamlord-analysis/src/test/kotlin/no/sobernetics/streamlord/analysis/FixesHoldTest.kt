@@ -27,6 +27,8 @@ class FixesHoldTest {
                 val left = judge(after).map { it.code to it.message }.toMutableList()
                 before.filter { it !== issue }.forEach { left.remove(it.code to it.message) }
                 left.removeAll { (code, _) -> code in REVEALS[issue.code].orEmpty() }
+                // A mark moves the question to where the value is made, and that may have the same mistake.
+                if ("@DatastarExpression" in fix.title) left.removeAll { (_, message) -> "runs the expression of " in message }
                 if (left.isNotEmpty()) {
                     broken += "${issue.code.id}: ${issue.message}\n  in   $source\n  fix  ${fix.title}\n  makes $after\n" +
                         left.joinToString("\n") { "  says ${it.first.id}: ${it.second}" }

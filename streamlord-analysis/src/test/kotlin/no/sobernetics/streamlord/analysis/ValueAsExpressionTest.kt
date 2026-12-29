@@ -50,7 +50,7 @@ class ValueAsExpressionTest {
         var fixed = src
         while (true) {
             val issue = analyzer.analyzeKotlin(fixed).firstOrNull { it.code == IssueCode.VALUE_AS_EXPRESSION } ?: break
-            val fix = issue.fixes.single()
+            val fix = issue.fixes.first()
             assertTrue(!fix.preferred, "the attribute is the author's choice")
             fixed = fix.apply(fixed)
         }

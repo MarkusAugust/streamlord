@@ -83,7 +83,13 @@ class StreamlordAnalysis(
         // Kotlin's analysis is not to run in a write action, as when a file is moved: there the names decide, as on the UI thread.
         if (ApplicationManager.getApplication().isWriteAccessAllowed) return text
         val calls = resolving(file)
-        return text.copy(foreign = calls.foreign, official = calls.official, constants = SignalIndex.getInstance(project).constants())
+        val index = SignalIndex.getInstance(project)
+        return text.copy(
+            foreign = calls.foreign,
+            official = calls.official,
+            constants = index.constants(),
+            marked = index.marked(),
+        )
     }
 
     /**
@@ -119,7 +125,7 @@ class StreamlordAnalysis(
      */
     fun kotlinIssues(file: KtFile): List<SiteIssues> {
         val answers = valueAnswers(file)
-        val source = source(file)
+        val source = judged(file)
         val memo =
             CachedValuesManager.getCachedValue(
                 file,
@@ -205,18 +211,34 @@ class StreamlordAnalysis(
      */
     internal val resolves = AtomicInteger()
 
+    /**
+     * [file] as its issues are found: with each place a `@DatastarExpression` makes an expression, which may be written in any
+     * file or library. While the IDE indexes, and on the UI thread, where nothing is resolved, the text finds them.
+     */
+    private fun judged(file: KtFile): Source {
+        val source = source(file)
+        if (ApplicationManager.getApplication().isDispatchThread) return source
+        val places =
+            CachedValuesManager.getCachedValue(file) {
+                val dumb = DumbService.getInstance(project)
+                val places = if (dumb.isDumb) null else ValueAnswers.expressions(file)
+                CachedValueProvider.Result.create(places, PsiModificationTracker.getInstance(project), dumb.modificationTracker)
+            }
+        return source.copy(expressions = places)
+    }
+
     /** What is answered of the values the analysis asks about in a file; a value's type can change with any file in the project. Nothing while the IDE indexes. */
     internal fun valueAnswers(file: KtFile): Map<Pair<Int, Int>, ValueAnswer> =
         CachedValuesManager.getCachedValue(file) {
             val dumb = DumbService.getInstance(project)
-            val read = source(file)
+            val read = judged(file)
             val answers =
                 if (dumb.isDumb) emptyMap() else analyzer.answered(read, asked = valueQuestions(file)) { ValueAnswers.of(file, it) }
             CachedValueProvider.Result.create(answers, PsiModificationTracker.getInstance(project), dumb.modificationTracker)
         }
 
     /** The values of [file] the analysis asks about, found once for each reading of its text: an edit elsewhere asks nothing new. */
-    private fun valueQuestions(file: KtFile): List<ValueQuestion> = bySource(file, QUESTIONS, source(file), analyzer::valueQuestions)
+    private fun valueQuestions(file: KtFile): List<ValueQuestion> = bySource(file, QUESTIONS, judged(file), analyzer::valueQuestions)
 
     /** The answers and the file as it was read, and the issues they gave. */
     private class Judged(

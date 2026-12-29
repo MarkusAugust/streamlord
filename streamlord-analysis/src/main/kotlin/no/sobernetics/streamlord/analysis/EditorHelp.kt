@@ -26,6 +26,13 @@ public data class Source(
     val modules: Modules = Modules.UNKNOWN,
     /** The `const val` names the workspace declares: a value the author wrote, silent wherever it lands. */
     val constants: Set<String> = emptySet(),
+    /** What the project's Kotlin files mark with `@DatastarExpression`: what the text goes by where the host resolves nothing. */
+    val marked: MarkedNames = MarkedNames(),
+    /**
+     * Each place of the file that is an expression by a `@DatastarExpression`, as a host that resolves Kotlin tells; null without
+     * one, and then the text finds them by the names of [marked].
+     */
+    val expressions: List<ExpressionPlace>? = null,
     /**
      * Whose the call named so is, its name starting there, as a host that resolves calls tells: true where it is somebody else's,
      * false where it is Streamlord's, or the official SDK's judged as Streamlord's, and null where the host cannot say. Without a
@@ -84,6 +91,8 @@ public data class ValueAnswer(
     public val declaration: String? = null,
     /** Where the name of the declaration the value names is written, when that is a property or a function of the file being judged. */
     public val declaredAt: Int? = null,
+    /** Whether what the value names is marked with `@DatastarExpression`, in the project or in a library. */
+    public val expression: Boolean = false,
 )
 
 /** No call is somebody else's: what a host that resolves nothing says. */

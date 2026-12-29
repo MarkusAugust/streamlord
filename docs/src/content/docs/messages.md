@@ -120,16 +120,18 @@ Pebble but only for HTML in Nunjucks. The `"` that a JSON encoder such as `|tojs
 that FreeMarker's `?js_string` leaves as `\"`, ends the attribute unless the engine also escapes
 it for HTML. The file shows neither, so the tag is warned of.
 
-Severity: Warning, which `checkProject` fails on too. A function of yours that passes its
-parameter on, `fun HTMLTag.label(e: String) = dataText(e)`, is warned of where it passes it:
-`@Suppress("KotlinInterpolationInspection")` on it says the expression is yours. In a template,
+Severity: Warning, which `checkProject` fails on too. A function of yours that gives an expression,
+or passes one on, `fun HTMLTag.label(e: String) = dataText(e)`, is warned of until you mark it with
+`@DatastarExpression`: `fun HTMLTag.label(@DatastarExpression e: String)`. What it returns or is given
+is then judged there, as [Components of your own](/values/#components-of-your-own) shows. In a template,
 where you know the value is safe, such as a number in `@delete('/rows/{{ row.id }}')`,
 `<!--suppress KotlinInterpolationInspection -->` right before the tag says so, in every editor and
 in the check.
 
-Quick fix, where the attribute shows or sets the value as text (`dataText`, and `dataAttr`,
+Quick fix, where the same file declares what gives the value: mark it with `@DatastarExpression`.
+Another, where the attribute shows or sets the value as text (`dataText`, and `dataAttr`,
 `dataStyle` and `dataComputed` with a key): move the value into a `data-*` attribute and read it
-with `el.dataset`. It is your choice, so it is not applied for you. There is none for `dataAttr`
+with `el.dataset`. Both are your choice, so neither is applied for you. The second is not offered for `dataAttr`
 into `href`, `src`, `srcdoc`, `style`, `action`, `formaction` or an `on*` attribute, where a value
 from outside is as unsafe read from `el.dataset`, as [Write markup](/markup/#a-template) says. In a
 template the fix is offered for a tag inside a JavaScript string of `data-text`, or of `data-attr`,

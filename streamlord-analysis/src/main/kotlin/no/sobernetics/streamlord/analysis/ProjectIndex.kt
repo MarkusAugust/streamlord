@@ -69,6 +69,7 @@ public class ProjectIndex(
     private var factsRead = 0L
     private var driftAt: Pair<Long, Map<String, List<Issue>>>? = null
     private var constantsUnion: Set<String>? = null
+    private var markedUnion: MarkedNames? = null
 
     /**
      * Reads [text] as the file at [path]. True where what the other files are told has changed, so
@@ -119,9 +120,13 @@ public class ProjectIndex(
                 previous?.withoutDsl?.definitions != next.withoutDsl?.definitions
         val declares =
             previous?.declared?.constants.orEmpty() != next.declared?.constants.orEmpty() ||
-                previous?.declared?.others.orEmpty() != next.declared?.others.orEmpty()
+                previous?.declared?.others.orEmpty() != next.declared?.others.orEmpty() ||
+                (previous?.declared?.marked ?: MarkedNames.NONE) != (next.declared?.marked ?: MarkedNames.NONE)
         if (defines) definitionsUnion = null
-        if (declares) constantsUnion = null
+        if (declares) {
+            constantsUnion = null
+            markedUnion = null
+        }
         return defines || declares || without != withoutStreamlord() ||
             (facts && factsMatter(path, previous?.facts ?: NO_FACTS, next.facts))
     }
@@ -202,6 +207,10 @@ public class ProjectIndex(
     /** The constants of the project's Kotlin, as [projectConstants] has them. The same set until what a file declares changes. */
     public fun constants(): Set<String> =
         constantsUnion ?: projectConstants(entries.values.mapNotNull { it.declared }).also { constantsUnion = it }
+
+    /** What the project's Kotlin marks with `@DatastarExpression`, to pass as [Source.marked]. Kept as [constants] is. */
+    public fun marked(): MarkedNames =
+        markedUnion ?: MarkedNames.of(entries.values.mapNotNull { it.declared?.marked }).also { markedUnion = it }
 
     /** The ids and classes every file declares. */
     public fun selectors(): Selectors {
@@ -346,6 +355,7 @@ public class ProjectIndex(
     private fun dropUnions() {
         definitionsUnion = null
         constantsUnion = null
+        markedUnion = null
     }
 
     private companion object {

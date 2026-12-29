@@ -32,6 +32,9 @@ internal class Reading(
     val prefixSetting: String get() = source.prefixSetting
     val constants: Set<String> get() = source.constants
 
+    /** What this file and the project's others mark with `@DatastarExpression`. */
+    val marked: MarkedNames by lazy(LazyThreadSafetyMode.NONE) { source.marked + fileFacts(source.text).marks.names }
+
     /**
      * Whether a host with types answers the values: without one the text alone reads them, and an unknown type is a hint. The
      * reading that gathers the questions is a host's too, so it takes the branches the reading with answers takes. While IntelliJ
@@ -493,6 +496,10 @@ public class Analyzer {
             if (foreign(site.name, site.nameStart)) continue
             val issues = eventArgumentIssues(site, null, eventCalls, opts.prefix, page)
             if (issues.isNotEmpty()) out += SiteIssues(site, null, issues)
+        }
+        for (place in opts.source.expressions ?: (fileFacts(src).marks.places + markedArguments(src, lex, opts.marked))) {
+            val issues = markedPlaceIssues(place, opts, src, lex, page, siteHelpers)
+            if (issues.isNotEmpty()) out += SiteIssues(null, null, issues)
         }
         out += indicatorOrderIssues(src, lex, foreign)
         out += dslElementIssues(src, lex, foreign)
@@ -1323,6 +1330,25 @@ public class Analyzer {
         }
     }
 
+    /** The issues of [place], an expression by a `@DatastarExpression`: a literal as one handed to the DSL, and any other value as one. */
+    private fun markedPlaceIssues(
+        place: ExpressionPlace,
+        opts: Reading,
+        src: String,
+        lex: KotlinLex,
+        page: PageNames,
+        helpers: Set<String>,
+    ): List<Issue> {
+        val named = "the expression of ${place.of}"
+        val start = skipTrivia(src, place.start, place.end)
+        val arg = uncommented(src, Arg(start, place.end, null, src.substring(start, place.end), null))
+        val s = lex.stringAt(arg.start + 1)?.takeIf { it.start == arg.start && it.end == arg.end } ?: joinedArg(src, arg, lex)
+        if (s == null) return listOfNotNull(valueAsExpressionIssue(arg, named, src, opts))
+        // The object of a `data-class` is no expression of its own where nothing says which attribute it is for.
+        if (s.text.trimStart().startsWith("{")) return expressionTemplates(s, src, opts, named, helpers)
+        return expressionIssues(s, src, opts, page, helpers, named, null, null)
+    }
+
     /**
      * The first comma at the top of [s], which [function] writes in parentheses as one value: there it
      * is JavaScript's comma operator, and the value is what follows it. `postExpr("'/a', {retry: 'never'}")`
@@ -1418,7 +1444,8 @@ public class Analyzer {
                     regions,
                     fact(it),
                     declares,
-                    namesSignal(s, src, it) || heldExpression(src, opts, it.text, it.start) != null,
+                    namesSignal(s, src, it) || heldExpression(src, opts, it.text, it.start) != null ||
+                        markedValue(src, opts, it.text, it.start, opts.parts(it.start, it.end)),
                 ) {
                     !showsNothing && own(it) != null && it.text !in fileFacts(src).signals(opts.prefix)
                 }
@@ -1443,7 +1470,17 @@ public class Analyzer {
                 if (namesSignal(s, src, ip)) {
                     signalPathIssue(ip, attribute, severity, "text from outside could run as code.")
                 } else {
-                    datastarIssue(ip, attribute, severity, if (dsl) escapedWith(s, src, ip, request, region, fact(ip)) else null)
+                    val issue =
+                        datastarIssue(ip, attribute, severity, if (dsl) escapedWith(s, src, ip, request, region, fact(ip)) else null)
+                    // Inside JavaScript's quotes it is text, an expression or not.
+                    if (dsl && region == Region.CODE) {
+                        issue.copy(
+                            message = "${issue.message} $MARK_YOUR_OWN",
+                            fixes = issue.fixes + listOfNotNull(markFix(src, ip.text.trim(), ip.start)),
+                        )
+                    } else {
+                        issue
+                    }
                 }
         }
         return out

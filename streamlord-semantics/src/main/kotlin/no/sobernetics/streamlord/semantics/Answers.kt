@@ -87,7 +87,7 @@ fun KaSession.valueAnswers(
                     else -> (target as? KaCallableSymbol)?.callableId?.let { "package ${it.packageName.asString()}\n" }
                 }
             val name = (here as? PsiNameIdentifierOwner)?.nameIdentifier?.textRange?.startOffset
-            (q.start to q.end) to ValueAnswer(type, constant, declaration, name)
+            (q.start to q.end) to ValueAnswer(type, constant, declaration, name, givesExpression(e))
         }
 
 /**
@@ -218,7 +218,7 @@ private fun KaSession.fixedValues(
 }
 
 /** What `by lazy { "a" }` gives, Kotlin's own `lazy` read by Kotlin's own `getValue`, where its lambda is that one value. */
-private fun KaSession.lazyValue(property: KtProperty): KtExpression? {
+internal fun KaSession.lazyValue(property: KtProperty): KtExpression? {
     val call = property.delegateExpression as? KtCallExpression ?: return null
     if (resolvedName(call.calleeExpression ?: return null) != "kotlin.lazy") return null
     // A `getValue` of the code's own on Lazy would read it otherwise.

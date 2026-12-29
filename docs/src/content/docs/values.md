@@ -71,6 +71,44 @@ and no signal's. The value still chooses which signal is read or set, so check i
 know. The text of `dataSignals("{...}")` is not checked. It goes into the page as it stands, so
 never build it from a value from outside.
 
+## Components of your own
+
+A component that stands several times on a page needs signals of its own, so its functions build
+names and expressions from an id. Mark a function, a property or a parameter whose `String` is a
+Datastar expression with `@DatastarExpression`:
+
+```kotlin sample=declarations
+class HeroTable(private val id: String, private val url: String) {
+    @DatastarExpression
+    val busy = signal("loading_$id")
+
+    @DatastarExpression
+    fun load(page: Int): String = statements(set("page_$id", page), get(url))
+}
+
+fun FlowContent.runOnce(@DatastarExpression expression: String) {
+    div { dataInit(expression) }
+}
+
+fun FlowContent.twoTables() {
+    for (table in listOf(HeroTable("living", "/living"), HeroTable("fallen", "/fallen"))) {
+        div { dataShow(table.busy) }
+        button { dataOnClick(table.load(page = 2)) }
+        runOnce(table.load(page = 1))
+    }
+}
+```
+
+Without the mark, the editors and the check warn of `dataOnClick(table.load(page = 2))`: nothing
+there shows that the text is your own. The mark tells them it is an expression, and moves the
+question to where the text is made. They judge what `load` returns and what `runOnce` is given,
+so a user's name in either is still warned of, and `dataText(userName)` is as before.
+
+Mark the expression, `signal("loading")`, and not the name of a signal, `"loading"`, nor a function
+that writes HTML. IntelliJ and the [`check` tasks](/editors/#check-the-same-in-ci) see the mark in a
+library too. VS Code and `checkProject` read the text of the project alone, so there a helper from a
+library is still warned of.
+
 ## Markup you built yourself
 
 In the DSL you build markup by calling your own functions, so it is never a string that needs

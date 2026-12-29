@@ -142,7 +142,7 @@ internal fun Analyzer.valueAsExpressionIssues(
             if (shows) {
                 "Put the value in an attribute of its own, such as data-$name, and read it with $read."
             } else {
-                "Text from outside goes into an expression through a helper, such as get(url) or js(text)."
+                THROUGH_HELPER
             }
         val fix = if (fits) statementStart(src, lex, site)?.let { moveFix(src, arg, it, name, read) } else null
         out +=
@@ -150,15 +150,39 @@ internal fun Analyzer.valueAsExpressionIssues(
                 arg.start,
                 arg.end,
                 "Datastar runs $named as code, and nothing shows that `${shortened(text)}` is your own: text from outside in it " +
-                    "would run. $advice An expression your own code hands it is right: say so with " +
-                    "@Suppress(\"KotlinInterpolationInspection\").",
+                    "would run. $advice $MARK_YOUR_OWN",
                 Severity.WARNING,
                 IssueCode.VALUE_AS_EXPRESSION,
-                listOfNotNull(fix),
+                listOfNotNull(fix, markFix(src, text, arg.start)),
             )
     }
     return out
 }
+
+/** The `value-as-expression` warning of [arg], which is [named] by a `@DatastarExpression`; null where it is the author's own. */
+internal fun Analyzer.valueAsExpressionIssue(
+    arg: Arg,
+    named: String,
+    src: String,
+    opts: Reading,
+): Issue? {
+    if (arg.end <= arg.start || ownExpression(src, opts, arg)) return null
+    return Issue(
+        arg.start,
+        arg.end,
+        "Datastar runs $named as code, and nothing shows that `${shortened(uncommented(arg.text).trim())}` is your own: text from " +
+            "outside in it would run. $THROUGH_HELPER $MARK_YOUR_OWN",
+        Severity.WARNING,
+        IssueCode.VALUE_AS_EXPRESSION,
+        listOfNotNull(markFix(src, uncommented(arg.text).trim(), arg.start)),
+    )
+}
+
+/** The advice where the value cannot be shown from an attribute of its own. */
+private const val THROUGH_HELPER = "Text from outside goes into an expression through a helper, such as get(url) or js(text)."
+
+/** What is said to whoever hands over an expression their own code makes. */
+internal const val MARK_YOUR_OWN = "If it is an expression your own code makes, mark what gives it with @$EXPRESSION_MARK."
 
 /**
  * Whether the expression [arg] is the author's own, as far as the host or the text shows: what the host answers a constant,
@@ -219,6 +243,7 @@ private fun ownText(
             // `names.joinToString("; ") { set(it, "") }`: what the lambda gives for each.
             val each = if (depth < HELPER_DEPTH) joined(v.text) else null
             if (each != null) return@all ownText(src, opts, each, at, editor, depth + 1)
+            if (markedValue(src, opts, v.text.trim(), at, editor)) return@all true
             // A helper is read by what it does with its arguments, so the host is asked of no more of them than that needs.
             ownHelper(src, opts, v.text.trim(), at, editor, depth)
                 // A number or a boolean is as safe written as text, `count.toString()`.
@@ -247,7 +272,12 @@ private fun ownHelper(
             depth < HELPER_DEPTH &&
                 call.arguments.all { a ->
                     val e = a.replaceFirst(ARGUMENT_NAME, "").trim()
-                    !e.startsWith("*") && ownText(src, opts, e, at, editor, depth + 1)
+                    // `*updates` of a marked `vararg`, whose arguments are each judged where it is called.
+                    if (e.startsWith("*")) {
+                        markedValue(src, opts, e.drop(1).trim(), at, editor)
+                    } else {
+                        ownText(src, opts, e, at, editor, depth + 1)
+                    }
                 }
         }
 

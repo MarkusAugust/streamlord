@@ -1,5 +1,9 @@
 package no.sobernetics.streamlord.semantics
 
+import no.sobernetics.streamlord.html.DatastarExpression
+import no.sobernetics.streamlord.html.get
+import no.sobernetics.streamlord.html.signal
+import no.sobernetics.streamlord.html.statements
 import org.intellij.lang.annotations.Language
 
 /** Declarations a case reads from this module's own class files, as it does a library's. */
@@ -63,4 +67,27 @@ enum class CompiledLoud {
         override fun toString() = load()
     },
     B,
+}
+
+/** A component library's helpers, compiled: what they mark is read from the class file. */
+class CompiledWidget(
+    private val name: String,
+    @param:DatastarExpression val held: String,
+    @DatastarExpression given: String,
+) {
+    @DatastarExpression
+    val busy: String = signal(name)
+
+    val plain: String = name
+
+    /** Of the marked parameter's name, which the class file cannot tell from one the constructor declares. */
+    val given: String = name
+
+    @DatastarExpression
+    fun load(vararg updates: String): String = statements(*updates, get("/x"))
+
+    fun runOnce(
+        title: String,
+        @DatastarExpression expression: String,
+    ): String = title + expression
 }
