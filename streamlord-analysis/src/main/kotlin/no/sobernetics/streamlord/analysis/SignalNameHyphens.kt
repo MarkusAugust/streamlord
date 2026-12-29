@@ -21,7 +21,7 @@ internal val NAMING_HELPERS: Set<String> = Catalog.default.namingHelpers
 internal val KEYED_OR_OBJECT = Catalog.default.signalsCall
 
 /** The helper with an object form of one argument and a keyed form of two. */
-private val COMPUTED = Catalog.default.computedCall
+internal val COMPUTED = Catalog.default.computedCall
 
 /** The expression helpers, whose name is JavaScript: a quoted key in brackets may hold a hyphen. */
 internal val EXPRESSION_HELPERS: Set<String> = Catalog.default.signalNameHelpers.keys

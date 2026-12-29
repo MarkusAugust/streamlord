@@ -11915,6 +11915,25 @@ unknown-modifier 25-28 warning: Unknown modifier __baz on data-signals, which Da
 unknown-modifier 24-27 warning: Datastar reads __ as the start of a modifier, so this declares the signal $myKey, not $myKey__sub. Write a name with __ in the object form: data-signals="{myKey__sub: ...}".
 == corpus/attributes.json: a key on data-preserve-attr
 unexpected-key 5-27 error: data-preserve-attr does not take a key, so Datastar does not read this one. Write data-preserve-attr="...".
+== corpus/attributes.json: a modifier after a dot on an attribute that takes no key is written with two underscores, a duration alone as __duration
+unknown-attribute 5-27 warning: Datastar reads the dots as part of the name, so it ignores data-on-interval.500ms. A modifier follows two underscores: data-on-interval__duration.500ms.
+  fix "Change to data-on-interval__duration.500ms" 5-27 "data-on-interval__duration.500ms"
+unknown-attribute 45-72 warning: Datastar reads the dots as part of the name, so it ignores data-on-interval.1s.leading. A modifier follows two underscores: data-on-interval__duration.1s.leading.
+  fix "Change to data-on-interval__duration.1s.leading" 45-72 "data-on-interval__duration.1s.leading"
+unknown-attribute 90-112 warning: Datastar reads the dots as part of the name, so it ignores data-on-intersect.once. A modifier follows two underscores: data-on-intersect__once.
+  fix "Change to data-on-intersect__once" 90-112 "data-on-intersect__once"
+unknown-attribute 130-164 warning: Datastar reads the dots as part of the name, so it ignores data-on-signal-patch.debounce.50ms. A modifier follows two underscores: data-on-signal-patch__debounce.50ms.
+  fix "Change to data-on-signal-patch__debounce.50ms" 130-164 "data-on-signal-patch__debounce.50ms"
+unknown-attribute 182-202 warning: Datastar reads the dots as part of the name, so it ignores data-init.delay.50ms. A modifier follows two underscores: data-init__delay.50ms.
+  fix "Change to data-init__delay.50ms" 182-202 "data-init__delay.50ms"
+== corpus/attributes.json: a dot after the name of an attribute without a key, with no modifier after it, says Datastar by its value alone, and has no fix
+unknown-attribute 5-26 warning: Datastar reads the dots as part of the name, so it ignores data-on-intersect.foo. A modifier follows two underscores, as in data-on-intersect__once.
+== corpus/attributes.json: a duration written as a modifier of its own on data-on-interval is that of __duration
+unknown-modifier 23-28 warning: Unknown modifier __500ms on data-on-interval, which Datastar ignores. Did you mean __duration.500ms?
+  fix "Change to __duration.500ms" 23-28 "duration.500ms"
+unknown-modifier 64-74 warning: Unknown modifier __2s on data-on-interval, which Datastar ignores. Did you mean __duration.2s?
+  fix "Change to __duration.2s" 64-66 "duration.2s"
+unknown-modifier 107-112 warning: Unknown modifier __500ms on data-on, which Datastar ignores, so it listens for the event click.
 == corpus/expression.json: a plain signal expression
 == corpus/expression.json: a numeric segment in a signal path
 == corpus/expression.json: numeric segments next to a number literal
@@ -13375,6 +13394,8 @@ unknown-signal 112-121 warning: No markup or code in the project defines the sig
 unknown-signal 122-131 warning: No markup or code in the project defines the signal 'missing'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/kotlin-references.json: in the DSL, a signal declared after an element with dataIgnore is declared, and none inside it
 unknown-signal 266-271 warning: No markup or code in the project defines the signal 'inA'. A page outside this project may declare it, or JSON built elsewhere may patch it.
+== corpus/kotlin-references.json: the object handed to dataComputed declares its keys, its methods too
+unknown-signal 174-179 warning: No markup or code in the project defines the signal 'three'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/kotlin-review.json: a Streamlord helper in a DSL call is the author's code
 == corpus/kotlin-sdk.json: kotlinx attributes form when nothing says streamlord-kotlinx-html is there: no helper and no signal(...)
 kotlin-interpolation 31-37 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
@@ -14149,7 +14170,7 @@ unknown-signal 37-46 warning: No markup or code in the project defines the signa
 == corpus/references.json: an attribute name in capitals declares the lowercase key
 == corpus/references.json: a capital in a key is lowercased by the browser
 unknown-signal 40-47 warning: No markup or code in the project defines the signal 'fooBar'. Did you mean $foobar? A page outside this project may declare it, or JSON built elsewhere may patch it.
-  fix "Change to $foobar" 41-47 "foobar"
+  fix "Change to $foobar" 41-47 "foobar" (not preferred)
 == corpus/references.json: a nested object declares its keys under its key
 unknown-signal 64-69 warning: No markup or code in the project defines the signal 'name'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/references.json: the value of data-bind names the signal as written
@@ -14181,10 +14202,17 @@ unknown-signal 94-98 warning: No markup or code in the project defines the signa
 unknown-signal 101-106 warning: No markup or code in the project defines the signal 'row2'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 unknown-signal 109-111 warning: No markup or code in the project defines the signal 'o'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 unknown-signal 114-119 warning: No markup or code in the project defines the signal 'NAME'. Did you mean $name? A page outside this project may declare it, or JSON built elsewhere may patch it.
-  fix "Change to $name" 115-119 "name"
+  fix "Change to $name" 115-119 "name" (not preferred)
 == corpus/references.json: an object only known by what it holds
 unknown-signal 44-53 warning: No markup or code in the project defines the signal 'usr.name'. Did you mean $user? A page outside this project may declare it, or JSON built elsewhere may patch it.
   fix "Change to $user" 45-48 "user"
+== corpus/references.json: the methods and accessors of an object declare signals as its other keys do
+unknown-signal 161-166 warning: No markup or code in the project defines the signal 'five'. A page outside this project may declare it, or JSON built elsewhere may patch it.
+== corpus/references.json: a computed key may name any signal, so none is told unknown; under another key it is that key's
+== corpus/references.json: a key computed inside a signal leaves the others known
+unknown-signal 68-74 warning: No markup or code in the project defines the signal 'other'. A page outside this project may declare it, or JSON built elsewhere may patch it.
+== corpus/references.json: a name that holds a dollar is never the one meant, since no read reaches it
+unknown-signal 81-86 warning: No markup or code in the project defines the signal 'busy'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/stray-template-end.json: a </template> that ends no <template> of the file is a warning on the end tag, and what follows it is not judged
 stray-template-end 38-49 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
 == corpus/stray-template-end.json: it ends Datastar's template from inside an element left open
@@ -15660,6 +15688,228 @@ completions, alone
 completions, alone
   "case" modifier 0..0 snippet "case.camel" [5-10 ["camel", "kebab", "snake", "pascal"]] detail "__case.<camel|kebab|snake|pascal>" doc 08017e22
   "ifmissing" modifier 0..0 detail "__ifmissing" doc d359c7a0
+== completions.json: an action where its arguments follow is its name alone, and replaces the rest of the one there
+completions, alone
+  "@delete" action -2..2 snippet "@delete" [] detail "@delete(uri, options?)" doc 5e1c6748
+  "@get" action -2..2 snippet "@get" [] detail "@get(uri, options?)" doc a8558a05
+  "@patch" action -2..2 snippet "@patch" [] detail "@patch(uri, options?)" doc f2f7c170
+  "@peek" action -2..2 snippet "@peek" [] detail "@peek(() => expr)" doc 9f2115d2
+  "@post" action -2..2 snippet "@post" [] detail "@post(uri, options?)" doc 29a6153a
+  "@put" action -2..2 snippet "@put" [] detail "@put(uri, options?)" doc c1a6493b
+  "@query" action -2..2 snippet "@query" [] detail "@query(uri, options?)" doc b16b20ee
+  "@setAll" action -2..2 snippet "@setAll" [] detail "@setAll(value, filter?)" doc c0ec450c
+  "@toggleAll" action -2..2 snippet "@toggleAll" [] detail "@toggleAll(filter?)" doc 88f30a17
+  "@clipboard" action -2..2 snippet "@clipboard" [] detail "Pro · @clipboard(text, isBase64?)" doc e3f0dfe0
+  "@fit" action -2..2 snippet "@fit" [] detail "Pro · @fit(v, oldMin, oldMax, newMin, newMax, shouldClamp?, shouldRound?)" doc 467c91cd
+  "@intl" action -2..2 snippet "@intl" [] detail "Pro · @intl(type, value, options?, locale?)" doc c5e7a1f5
+== completions.json: an attribute where a value follows the rest of its name is written without one
+completions
+  "data-attr" attribute -8..1 snippet "data-attr" [] detail "Datastar · data-attr=\"{name: expr}\"" doc b0c863d4
+  "data-bind" attribute -8..1 snippet "data-bind" [] detail "Datastar · data-bind=\"signal\"" doc f01e0b8d
+  "data-class" attribute -8..1 snippet "data-class" [] detail "Datastar · data-class=\"{name: expr}\"" doc c23f70e3
+  "data-computed" attribute -8..1 snippet "data-computed:name" [14-18 []] detail "Datastar · data-computed:<signal>=\"expr\"" doc 09301c46
+  "data-effect" attribute -8..1 snippet "data-effect" [] detail "Datastar · data-effect=\"expr\"" doc 1036bb8c
+  "data-ignore" attribute -8..1 snippet "data-ignore" [] detail "Datastar · data-ignore" doc 724533f3
+  "data-ignore-morph" attribute -8..1 snippet "data-ignore-morph" [] detail "Datastar · data-ignore-morph" doc 04cc5554
+  "data-indicator" attribute -8..1 snippet "data-indicator" [] detail "Datastar · data-indicator=\"signal\"" doc 4c2c4ff8
+  "data-init" attribute -8..1 snippet "data-init" [] detail "Datastar · data-init=\"expr\"" doc 0ff5f9d9
+  "data-json-signals" attribute -8..1 snippet "data-json-signals" [] detail "Datastar · data-json-signals=\"{include: /re/, exclude: /re/}\"" doc 5bdb730f
+  "data-on" attribute -8..1 snippet "data-on:key" [8-11 []] detail "Datastar · data-on:<event>=\"expr\"" doc abd03d86
+  "data-on-intersect" attribute -8..1 snippet "data-on-intersect" [] detail "Datastar · data-on-intersect=\"expr\"" doc 9254219f
+  "data-on-interval" attribute -8..1 snippet "data-on-interval" [] detail "Datastar · data-on-interval=\"expr\"" doc 93d112ec
+  "data-on-signal-patch" attribute -8..1 snippet "data-on-signal-patch" [] detail "Datastar · data-on-signal-patch=\"expr\"" doc d2ad6805
+  "data-on-signal-patch-filter" attribute -8..1 snippet "data-on-signal-patch-filter" [] detail "Datastar · data-on-signal-patch-filter=\"{include: /re/, exclude: /re/}\"" doc 70c45df9
+  "data-preserve-attr" attribute -8..1 snippet "data-preserve-attr" [] detail "Datastar · data-preserve-attr=\"name name\"" doc 066b40ba
+  "data-ref" attribute -8..1 snippet "data-ref" [] detail "Datastar · data-ref=\"signal\"" doc 2490bee5
+  "data-show" attribute -8..1 snippet "data-show" [] detail "Datastar · data-show=\"expr\"" doc 4c7b2f90
+  "data-signals" attribute -8..1 snippet "data-signals" [] detail "Datastar · data-signals=\"{name: value}\"" doc e2069d86
+  "data-style" attribute -8..1 snippet "data-style" [] detail "Datastar · data-style=\"{property: expr}\"" doc e2195891
+  "data-text" attribute -8..1 snippet "data-text" [] detail "Datastar · data-text=\"expr\"" doc 042dbe0d
+  "data-animate" attribute -8..1 snippet "data-animate" [] detail "Datastar Pro · data-animate=\"{attribute: expr}\"" doc 9a562508
+  "data-custom-validity" attribute -8..1 snippet "data-custom-validity" [] detail "Datastar Pro · data-custom-validity=\"expr\"" doc bc4793bc
+  "data-match-media" attribute -8..1 snippet "data-match-media:key" [17-20 []] detail "Datastar Pro · data-match-media:<signal>=\"'query'\"" doc 0de341ae
+  "data-on-raf" attribute -8..1 snippet "data-on-raf" [] detail "Datastar Pro · data-on-raf=\"expr\"" doc 8f1d767a
+  "data-on-resize" attribute -8..1 snippet "data-on-resize" [] detail "Datastar Pro · data-on-resize=\"expr\"" doc 4d6896ab
+  "data-persist" attribute -8..1 snippet "data-persist" [] detail "Datastar Pro · data-persist=\"{include: /re/}\"" doc cc5ccdbb
+  "data-query-string" attribute -8..1 snippet "data-query-string" [] detail "Datastar Pro · data-query-string=\"{include: /re/}\"" doc f1660e9e
+  "data-replace-url" attribute -8..1 snippet "data-replace-url" [] detail "Datastar Pro · data-replace-url=\"expr\"" doc 83453309
+  "data-scroll-into-view" attribute -8..1 snippet "data-scroll-into-view" [] detail "Datastar Pro · data-scroll-into-view" doc dcaacece
+  "data-view-transition" attribute -8..1 snippet "data-view-transition" [] detail "Datastar Pro · data-view-transition=\"expr\"" doc 014c3087
+== completions.json: an attribute where a modifier follows the rest of its name is written without a value
+completions
+  "data-attr" attribute -11..6 snippet "data-attr" [] detail "Datastar · data-attr=\"{name: expr}\"" doc b0c863d4
+  "data-bind" attribute -11..6 snippet "data-bind" [] detail "Datastar · data-bind=\"signal\"" doc f01e0b8d
+  "data-class" attribute -11..6 snippet "data-class" [] detail "Datastar · data-class=\"{name: expr}\"" doc c23f70e3
+  "data-computed" attribute -11..6 snippet "data-computed:name" [14-18 []] detail "Datastar · data-computed:<signal>=\"expr\"" doc 09301c46
+  "data-effect" attribute -11..6 snippet "data-effect" [] detail "Datastar · data-effect=\"expr\"" doc 1036bb8c
+  "data-ignore" attribute -11..6 snippet "data-ignore" [] detail "Datastar · data-ignore" doc 724533f3
+  "data-ignore-morph" attribute -11..6 snippet "data-ignore-morph" [] detail "Datastar · data-ignore-morph" doc 04cc5554
+  "data-indicator" attribute -11..6 snippet "data-indicator" [] detail "Datastar · data-indicator=\"signal\"" doc 4c2c4ff8
+  "data-init" attribute -11..6 snippet "data-init" [] detail "Datastar · data-init=\"expr\"" doc 0ff5f9d9
+  "data-json-signals" attribute -11..6 snippet "data-json-signals" [] detail "Datastar · data-json-signals=\"{include: /re/, exclude: /re/}\"" doc 5bdb730f
+  "data-on" attribute -11..6 snippet "data-on:key" [8-11 []] detail "Datastar · data-on:<event>=\"expr\"" doc abd03d86
+  "data-on-intersect" attribute -11..6 snippet "data-on-intersect" [] detail "Datastar · data-on-intersect=\"expr\"" doc 9254219f
+  "data-on-interval" attribute -11..6 snippet "data-on-interval" [] detail "Datastar · data-on-interval=\"expr\"" doc 93d112ec
+  "data-on-signal-patch" attribute -11..6 snippet "data-on-signal-patch" [] detail "Datastar · data-on-signal-patch=\"expr\"" doc d2ad6805
+  "data-on-signal-patch-filter" attribute -11..6 snippet "data-on-signal-patch-filter" [] detail "Datastar · data-on-signal-patch-filter=\"{include: /re/, exclude: /re/}\"" doc 70c45df9
+  "data-preserve-attr" attribute -11..6 snippet "data-preserve-attr" [] detail "Datastar · data-preserve-attr=\"name name\"" doc 066b40ba
+  "data-ref" attribute -11..6 snippet "data-ref" [] detail "Datastar · data-ref=\"signal\"" doc 2490bee5
+  "data-show" attribute -11..6 snippet "data-show" [] detail "Datastar · data-show=\"expr\"" doc 4c7b2f90
+  "data-signals" attribute -11..6 snippet "data-signals" [] detail "Datastar · data-signals=\"{name: value}\"" doc e2069d86
+  "data-style" attribute -11..6 snippet "data-style" [] detail "Datastar · data-style=\"{property: expr}\"" doc e2195891
+  "data-text" attribute -11..6 snippet "data-text" [] detail "Datastar · data-text=\"expr\"" doc 042dbe0d
+  "data-animate" attribute -11..6 snippet "data-animate" [] detail "Datastar Pro · data-animate=\"{attribute: expr}\"" doc 9a562508
+  "data-custom-validity" attribute -11..6 snippet "data-custom-validity" [] detail "Datastar Pro · data-custom-validity=\"expr\"" doc bc4793bc
+  "data-match-media" attribute -11..6 snippet "data-match-media:key" [17-20 []] detail "Datastar Pro · data-match-media:<signal>=\"'query'\"" doc 0de341ae
+  "data-on-raf" attribute -11..6 snippet "data-on-raf" [] detail "Datastar Pro · data-on-raf=\"expr\"" doc 8f1d767a
+  "data-on-resize" attribute -11..6 snippet "data-on-resize" [] detail "Datastar Pro · data-on-resize=\"expr\"" doc 4d6896ab
+  "data-persist" attribute -11..6 snippet "data-persist" [] detail "Datastar Pro · data-persist=\"{include: /re/}\"" doc cc5ccdbb
+  "data-query-string" attribute -11..6 snippet "data-query-string" [] detail "Datastar Pro · data-query-string=\"{include: /re/}\"" doc f1660e9e
+  "data-replace-url" attribute -11..6 snippet "data-replace-url" [] detail "Datastar Pro · data-replace-url=\"expr\"" doc 83453309
+  "data-scroll-into-view" attribute -11..6 snippet "data-scroll-into-view" [] detail "Datastar Pro · data-scroll-into-view" doc dcaacece
+  "data-view-transition" attribute -11..6 snippet "data-view-transition" [] detail "Datastar Pro · data-view-transition=\"expr\"" doc 014c3087
+== completions.json: an attribute that takes a key keeps the one after the caret, and the value after that
+completions
+  "data-attr" attribute -8..2 snippet "data-attr" [] detail "Datastar · data-attr=\"{name: expr}\"" doc b0c863d4
+  "data-bind" attribute -8..2 snippet "data-bind" [] detail "Datastar · data-bind=\"signal\"" doc f01e0b8d
+  "data-class" attribute -8..2 snippet "data-class" [] detail "Datastar · data-class=\"{name: expr}\"" doc c23f70e3
+  "data-computed" attribute -8..2 snippet "data-computed" [] detail "Datastar · data-computed:<signal>=\"expr\"" doc 09301c46
+  "data-effect" attribute -8..7 snippet "data-effect" [] detail "Datastar · data-effect=\"expr\"" doc 1036bb8c
+  "data-ignore" attribute -8..7 snippet "data-ignore" [] detail "Datastar · data-ignore" doc 724533f3
+  "data-ignore-morph" attribute -8..7 snippet "data-ignore-morph" [] detail "Datastar · data-ignore-morph" doc 04cc5554
+  "data-indicator" attribute -8..2 snippet "data-indicator" [] detail "Datastar · data-indicator=\"signal\"" doc 4c2c4ff8
+  "data-init" attribute -8..7 snippet "data-init" [] detail "Datastar · data-init=\"expr\"" doc 0ff5f9d9
+  "data-json-signals" attribute -8..7 snippet "data-json-signals" [] detail "Datastar · data-json-signals=\"{include: /re/, exclude: /re/}\"" doc 5bdb730f
+  "data-on" attribute -8..2 snippet "data-on" [] detail "Datastar · data-on:<event>=\"expr\"" doc abd03d86
+  "data-on-intersect" attribute -8..7 snippet "data-on-intersect" [] detail "Datastar · data-on-intersect=\"expr\"" doc 9254219f
+  "data-on-interval" attribute -8..7 snippet "data-on-interval" [] detail "Datastar · data-on-interval=\"expr\"" doc 93d112ec
+  "data-on-signal-patch" attribute -8..7 snippet "data-on-signal-patch" [] detail "Datastar · data-on-signal-patch=\"expr\"" doc d2ad6805
+  "data-on-signal-patch-filter" attribute -8..7 snippet "data-on-signal-patch-filter" [] detail "Datastar · data-on-signal-patch-filter=\"{include: /re/, exclude: /re/}\"" doc 70c45df9
+  "data-preserve-attr" attribute -8..7 snippet "data-preserve-attr" [] detail "Datastar · data-preserve-attr=\"name name\"" doc 066b40ba
+  "data-ref" attribute -8..2 snippet "data-ref" [] detail "Datastar · data-ref=\"signal\"" doc 2490bee5
+  "data-show" attribute -8..7 snippet "data-show" [] detail "Datastar · data-show=\"expr\"" doc 4c7b2f90
+  "data-signals" attribute -8..2 snippet "data-signals" [] detail "Datastar · data-signals=\"{name: value}\"" doc e2069d86
+  "data-style" attribute -8..2 snippet "data-style" [] detail "Datastar · data-style=\"{property: expr}\"" doc e2195891
+  "data-text" attribute -8..7 snippet "data-text" [] detail "Datastar · data-text=\"expr\"" doc 042dbe0d
+  "data-animate" attribute -8..2 snippet "data-animate" [] detail "Datastar Pro · data-animate=\"{attribute: expr}\"" doc 9a562508
+  "data-custom-validity" attribute -8..7 snippet "data-custom-validity" [] detail "Datastar Pro · data-custom-validity=\"expr\"" doc bc4793bc
+  "data-match-media" attribute -8..2 snippet "data-match-media" [] detail "Datastar Pro · data-match-media:<signal>=\"'query'\"" doc 0de341ae
+  "data-on-raf" attribute -8..7 snippet "data-on-raf" [] detail "Datastar Pro · data-on-raf=\"expr\"" doc 8f1d767a
+  "data-on-resize" attribute -8..7 snippet "data-on-resize" [] detail "Datastar Pro · data-on-resize=\"expr\"" doc 4d6896ab
+  "data-persist" attribute -8..2 snippet "data-persist" [] detail "Datastar Pro · data-persist=\"{include: /re/}\"" doc cc5ccdbb
+  "data-query-string" attribute -8..7 snippet "data-query-string" [] detail "Datastar Pro · data-query-string=\"{include: /re/}\"" doc f1660e9e
+  "data-replace-url" attribute -8..7 snippet "data-replace-url" [] detail "Datastar Pro · data-replace-url=\"expr\"" doc 83453309
+  "data-scroll-into-view" attribute -8..7 snippet "data-scroll-into-view" [] detail "Datastar Pro · data-scroll-into-view" doc dcaacece
+  "data-view-transition" attribute -8..7 snippet "data-view-transition" [] detail "Datastar Pro · data-view-transition=\"expr\"" doc 014c3087
+== completions.json: an event where a value follows its rest and its modifiers is written without one
+completions, alone
+  "datastar-fetch" event -2..3 snippet "datastar-fetch" [] detail "Datastar event" doc 555f718c
+  "datastar-signal-patch" event -2..3 snippet "datastar-signal-patch" [] detail "Datastar event" doc 6e75d6ee
+  "abort" event -2..3 snippet "abort" [] detail "DOM event" doc 2bac1000
+  "animationcancel" event -2..3 snippet "animationcancel" [] detail "DOM event" doc 5d90c7a5
+  "animationend" event -2..3 snippet "animationend" [] detail "DOM event" doc 071e8a1e
+  "animationiteration" event -2..3 snippet "animationiteration" [] detail "DOM event" doc 3bc5b078
+  "animationstart" event -2..3 snippet "animationstart" [] detail "DOM event" doc 80d23c39
+  "auxclick" event -2..3 snippet "auxclick" [] detail "DOM event" doc 8525a5e5
+  "beforeinput" event -2..3 snippet "beforeinput" [] detail "DOM event" doc 4ac80806
+  "beforematch" event -2..3 snippet "beforematch" [] detail "DOM event" doc fff1b3fd
+  "beforetoggle" event -2..3 snippet "beforetoggle" [] detail "DOM event" doc 420be721
+  "blur" event -2..3 snippet "blur" [] detail "DOM event" doc 57125e64
+  "cancel" event -2..3 snippet "cancel" [] detail "DOM event" doc 4dd38a46
+  "canplay" event -2..3 snippet "canplay" [] detail "DOM event" doc eb9e24ca
+  "canplaythrough" event -2..3 snippet "canplaythrough" [] detail "DOM event" doc d24518b5
+  "change" event -2..3 snippet "change" [] detail "DOM event" doc 7db1f6b0
+  "click" event -2..3 snippet "click" [] detail "DOM event" doc 485bbb65
+  "close" event -2..3 snippet "close" [] detail "DOM event" doc 5d49466c
+  "compositionend" event -2..3 snippet "compositionend" [] detail "DOM event"
+  "compositionstart" event -2..3 snippet "compositionstart" [] detail "DOM event"
+  "compositionupdate" event -2..3 snippet "compositionupdate" [] detail "DOM event"
+  "contextlost" event -2..3 snippet "contextlost" [] detail "DOM event" doc 8bcdf56b
+  "contextmenu" event -2..3 snippet "contextmenu" [] detail "DOM event" doc 114db53d
+  "contextrestored" event -2..3 snippet "contextrestored" [] detail "DOM event" doc 9279e577
+  "copy" event -2..3 snippet "copy" [] detail "DOM event" doc 72994360
+  "cuechange" event -2..3 snippet "cuechange" [] detail "DOM event" doc a85d244c
+  "cut" event -2..3 snippet "cut" [] detail "DOM event" doc 3b98cd91
+  "dblclick" event -2..3 snippet "dblclick" [] detail "DOM event" doc 56beac95
+  "drag" event -2..3 snippet "drag" [] detail "DOM event" doc ff4054ae
+  "dragend" event -2..3 snippet "dragend" [] detail "DOM event" doc ad28197d
+  "dragenter" event -2..3 snippet "dragenter" [] detail "DOM event" doc fb3e837c
+  "dragleave" event -2..3 snippet "dragleave" [] detail "DOM event" doc 8988435f
+  "dragover" event -2..3 snippet "dragover" [] detail "DOM event" doc 586fa958
+  "dragstart" event -2..3 snippet "dragstart" [] detail "DOM event" doc cf8e2dba
+  "drop" event -2..3 snippet "drop" [] detail "DOM event" doc 108fd72b
+  "durationchange" event -2..3 snippet "durationchange" [] detail "DOM event" doc 8819dc86
+  "emptied" event -2..3 snippet "emptied" [] detail "DOM event" doc bfc44126
+  "ended" event -2..3 snippet "ended" [] detail "DOM event" doc a9234ba2
+  "error" event -2..3 snippet "error" [] detail "DOM event" doc bd2e4276
+  "focus" event -2..3 snippet "focus" [] detail "DOM event" doc ac666ba5
+  "focusin" event -2..3 snippet "focusin" [] detail "DOM event"
+  "focusout" event -2..3 snippet "focusout" [] detail "DOM event"
+  "formdata" event -2..3 snippet "formdata" [] detail "DOM event" doc 489fb460
+  "gotpointercapture" event -2..3 snippet "gotpointercapture" [] detail "DOM event" doc 4da66ba4
+  "input" event -2..3 snippet "input" [] detail "DOM event" doc 33718a99
+  "invalid" event -2..3 snippet "invalid" [] detail "DOM event" doc a32bfaef
+  "keydown" event -2..3 snippet "keydown" [] detail "DOM event" doc a7f9b050
+  "keypress" event -2..3 snippet "keypress" [] detail "DOM event" doc 0af40dc1
+  "keyup" event -2..3 snippet "keyup" [] detail "DOM event" doc 4145d7df
+  "load" event -2..3 snippet "load" [] detail "DOM event" doc e94d977c
+  "loadeddata" event -2..3 snippet "loadeddata" [] detail "DOM event" doc 735079ad
+  "loadedmetadata" event -2..3 snippet "loadedmetadata" [] detail "DOM event" doc 6e14f3f6
+  "loadstart" event -2..3 snippet "loadstart" [] detail "DOM event" doc 4ab15c3e
+  "lostpointercapture" event -2..3 snippet "lostpointercapture" [] detail "DOM event" doc 656df13a
+  "mousedown" event -2..3 snippet "mousedown" [] detail "DOM event" doc 9f54707c
+  "mouseenter" event -2..3 snippet "mouseenter" [] detail "DOM event" doc 126909c6
+  "mouseleave" event -2..3 snippet "mouseleave" [] detail "DOM event" doc ccfe58c5
+  "mousemove" event -2..3 snippet "mousemove" [] detail "DOM event" doc 25bcb1b3
+  "mouseout" event -2..3 snippet "mouseout" [] detail "DOM event" doc 533e43b0
+  "mouseover" event -2..3 snippet "mouseover" [] detail "DOM event" doc 90b6f77a
+  "mouseup" event -2..3 snippet "mouseup" [] detail "DOM event" doc 0da4a893
+  "paste" event -2..3 snippet "paste" [] detail "DOM event" doc 3980eebc
+  "pause" event -2..3 snippet "pause" [] detail "DOM event" doc d922ef20
+  "play" event -2..3 snippet "play" [] detail "DOM event" doc b22ed090
+  "playing" event -2..3 snippet "playing" [] detail "DOM event" doc e4b1779c
+  "pointercancel" event -2..3 snippet "pointercancel" [] detail "DOM event" doc 8c1ce000
+  "pointerdown" event -2..3 snippet "pointerdown" [] detail "DOM event" doc 97e454ba
+  "pointerenter" event -2..3 snippet "pointerenter" [] detail "DOM event" doc 70e4dbc4
+  "pointerleave" event -2..3 snippet "pointerleave" [] detail "DOM event" doc b6d07347
+  "pointermove" event -2..3 snippet "pointermove" [] detail "DOM event" doc 56a0073d
+  "pointerout" event -2..3 snippet "pointerout" [] detail "DOM event" doc 588fa832
+  "pointerover" event -2..3 snippet "pointerover" [] detail "DOM event" doc fc0b3b30
+  "pointerrawupdate" event -2..3 snippet "pointerrawupdate" [] detail "DOM event" doc 972138df
+  "pointerup" event -2..3 snippet "pointerup" [] detail "DOM event" doc cf2a5795
+  "progress" event -2..3 snippet "progress" [] detail "DOM event" doc fcd24d1b
+  "ratechange" event -2..3 snippet "ratechange" [] detail "DOM event" doc fd7a51ec
+  "reset" event -2..3 snippet "reset" [] detail "DOM event" doc b3eb1093
+  "resize" event -2..3 snippet "resize" [] detail "DOM event" doc 98f4f3c3
+  "scroll" event -2..3 snippet "scroll" [] detail "DOM event" doc 62b680d5
+  "scrollend" event -2..3 snippet "scrollend" [] detail "DOM event" doc a328ec08
+  "securitypolicyviolation" event -2..3 snippet "securitypolicyviolation" [] detail "DOM event" doc a7ead6af
+  "seeked" event -2..3 snippet "seeked" [] detail "DOM event" doc 2e7ba7b9
+  "seeking" event -2..3 snippet "seeking" [] detail "DOM event" doc 8f5570e6
+  "select" event -2..3 snippet "select" [] detail "DOM event" doc 3ecc837a
+  "selectionchange" event -2..3 snippet "selectionchange" [] detail "DOM event" doc 36d79694
+  "selectstart" event -2..3 snippet "selectstart" [] detail "DOM event" doc 4666fa95
+  "slotchange" event -2..3 snippet "slotchange" [] detail "DOM event" doc af457d00
+  "stalled" event -2..3 snippet "stalled" [] detail "DOM event" doc 01705253
+  "submit" event -2..3 snippet "submit" [] detail "DOM event" doc d4346962
+  "suspend" event -2..3 snippet "suspend" [] detail "DOM event" doc cc94195a
+  "timeupdate" event -2..3 snippet "timeupdate" [] detail "DOM event" doc a0b875ee
+  "toggle" event -2..3 snippet "toggle" [] detail "DOM event" doc 57e56a1c
+  "touchcancel" event -2..3 snippet "touchcancel" [] detail "DOM event"
+  "touchend" event -2..3 snippet "touchend" [] detail "DOM event"
+  "touchmove" event -2..3 snippet "touchmove" [] detail "DOM event"
+  "touchstart" event -2..3 snippet "touchstart" [] detail "DOM event"
+  "transitioncancel" event -2..3 snippet "transitioncancel" [] detail "DOM event" doc f1225114
+  "transitionend" event -2..3 snippet "transitionend" [] detail "DOM event" doc 7cf742a1
+  "transitionrun" event -2..3 snippet "transitionrun" [] detail "DOM event" doc 89a6def1
+  "transitionstart" event -2..3 snippet "transitionstart" [] detail "DOM event" doc 52a3ff16
+  "volumechange" event -2..3 snippet "volumechange" [] detail "DOM event" doc 6d5bfa1c
+  "waiting" event -2..3 snippet "waiting" [] detail "DOM event" doc c5c812ef
+  "webkitAnimationEnd" event -2..3 snippet "webkit-animation-end__case.camel" [] detail "DOM event" doc 071e8a1e
+  "webkitAnimationIteration" event -2..3 snippet "webkit-animation-iteration__case.camel" [] detail "DOM event" doc 3bc5b078
+  "webkitAnimationStart" event -2..3 snippet "webkit-animation-start__case.camel" [] detail "DOM event" doc 80d23c39
+  "webkitTransitionEnd" event -2..3 snippet "webkit-transition-end__case.camel" [] detail "DOM event" doc 7cf742a1
+  "wheel" event -2..3 snippet "wheel" [] detail "DOM event" doc 24078c98
 == hovers.json: a Pro action names its parameters as the reference does, each with what it is
 hover 16-20 a126a8f2
 == hovers.json: an action's parameters with their kinds

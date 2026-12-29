@@ -1174,6 +1174,32 @@ public class MarkupValidator(
         return issue("$former The key follows a colon: $fixed.", Fix("Change to $fixed", attr.nameStart, baseEnd, fixed))
     }
 
+    /**
+     * `data-on-interval.500ms`: a modifier after a dot on an attribute that takes no key, whose name Datastar then does not
+     * know. A name of the author's own may hold a dot too, so without a modifier after it the value has to say Datastar.
+     */
+    private fun dottedAttribute(
+        attr: Attribute,
+        base: String,
+        prefix: String,
+    ): Issue? {
+        val spec =
+            catalog.attributesByName[base.substringBefore('.')]?.takeIf { '.' in base && !it.keyed && it.modifiers.isNotEmpty() }
+                ?: return null
+        val fixed = dottedModifiers(spec, base)?.let { prefix + it }
+        if (fixed == null && !readsAsDatastar(decodeEntities(attr.value.orEmpty()).text)) return null
+        val written = "$prefix$base"
+        return Issue(
+            attr.nameStart,
+            attr.nameEnd,
+            "Datastar reads the dots as part of the name, so it ignores $written. A modifier follows two underscores" +
+                "${if (fixed == null) ", as in" else ":"} ${fixed ?: "$prefix${spec.name}__${spec.modifiers.first().name}"}.",
+            Severity.WARNING,
+            IssueCode.UNKNOWN_ATTRIBUTE,
+            listOfNotNull(fixed?.let { Fix("Change to $it", attr.nameStart, attr.nameStart + written.length, it) }),
+        )
+    }
+
     /** Whether the key [rest] or the [value] of what looks like [spec] with a hyphen for its colon says Datastar is meant. */
     private fun saysDatastar(
         spec: AttributeSpec,
@@ -1352,7 +1378,7 @@ public class MarkupValidator(
                     issues += nearName(near, sure = true)
                     continue
                 }
-                val former = hyphenForColon(attr, parsed, prefix)
+                val former = dottedAttribute(attr, parsed.base, prefix) ?: hyphenForColon(attr, parsed, prefix)
                 if (former != null) {
                     issues += former
                 } else if (parsed.key == null && parsed.modifiers.isEmpty()) {
@@ -2276,7 +2302,7 @@ public class MarkupValidator(
     /**
      * [key], an event with a modifier of [spec] after a dot as other libraries write it, with two underscores before each:
      * `click.debounce.500ms` is `click__debounce.500ms`, and `away` is `outside`. What stands after a modifier is its
-     * argument where it takes it. Null where a part is neither.
+     * argument where it takes it, and a duration alone is that of `__duration`: `on-interval.500ms`. Null where a part is neither.
      */
     private fun dottedModifiers(
         spec: AttributeSpec,
@@ -2293,6 +2319,11 @@ public class MarkupValidator(
                 modifier != null -> {
                     out.append("__").append(name)
                     last = modifier
+                }
+
+                last == null && durationModifier(spec, piece) != null -> {
+                    last = durationModifier(spec, piece)
+                    out.append("__duration.").append(piece)
                 }
 
                 last?.type == ModifierType.DURATION && (piece in last.flags || DURATION.matchEntire(piece) != null) -> {
@@ -2528,7 +2559,9 @@ public class MarkupValidator(
         val close = text.lastIndexOf('}')
         val body = text.substring(open + 1, if (close < open) text.length else close)
         // Each value is read where it starts, as far as it goes: what stands after the next token need not parse.
-        return objectKeys(body).filter { !it.objectUnder && certainlyNoFunction(JsParser.expression(body, it.valueStart)) }.map {
+        return objectKeys(
+            body,
+        ).filter { !it.objectUnder && !it.method && certainlyNoFunction(JsParser.expression(body, it.valueStart)) }.map {
             val (start, end) = source(open + 1 + it.start, open + 1 + it.end)
             Issue(
                 start,
@@ -2767,6 +2800,12 @@ public class MarkupValidator(
         )
     }
 
+    /** The `__duration` of [spec] where [written] is a duration alone, `500ms`, which is what it was meant for. */
+    private fun durationModifier(
+        spec: AttributeSpec,
+        written: String,
+    ): Modifier? = spec.modifiers.firstOrNull { it.name == "duration" }?.takeIf { DURATION.matchEntire(written) != null }
+
     /**
      * What the unknown modifier [mod] of [spec] was meant as, or null: a value of `__case` written as a modifier of its
      * own, `__missing`, or one a letter away. Only one that holds up with the arguments written, but for a wait,
@@ -2776,6 +2815,9 @@ public class MarkupValidator(
         mod: ParsedModifier,
         spec: AttributeSpec,
     ): String? {
+        if (durationModifier(spec, mod.name)?.let { validateModifierArgs(it, listOf(mod.name) + mod.args, 0, 0, spec).isEmpty() } == true) {
+            return "duration.${mod.name}"
+        }
         val case = spec.modifiers.firstOrNull { it.name == "case" }
         if (case != null && mod.name in case.values && mod.args.isEmpty()) return "case.${mod.name}"
         val near =
