@@ -11632,7 +11632,8 @@ scope-name 81-84 warning: evt is undefined in data-init: Datastar hands an expre
 scope-name 113-116 warning: evt is undefined in data-on-signal-patch: Datastar hands an expression the event only in data-on, so reading from it throws a TypeError.
 == corpus/attributes.json: another library's attribute of a Datastar name is told how to keep Datastar off it
 signal-name-expected 14-29 warning: data-bind takes a signal name, not an expression. If data-bind is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
-expression-syntax 55-59 error: Datastar expression: Unexpected keyword 'this'. If data-text is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+expression-syntax 49-63 error: Datastar runs the value as code, so text needs quotes of its own: 'Check this out'. If data-text is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+  fix "Change to 'Check this out'" 49-63 "'Check this out'"
 == corpus/attributes.json: under an alias, data-ignore alone keeps Datastar off another library's attribute
 signal-name-expected 19-34 warning: data-star-bind takes a signal name, not an expression. If data-star-bind is another library's here, data-star-ignore on the element keeps Datastar off it.
 == corpus/attributes.json: a signal patch filter without the listener that reads it
@@ -13175,6 +13176,75 @@ fetch-event-type 86-92 warning: datastar-fetch is never dispatched with the type
   fix "Change to error" 87-91 "error" (not preferred)
   fix "Change to retrying" 87-91 "retrying" (not preferred)
   fix "Change to retries-failed" 87-91 "retries-failed" (not preferred)
+== corpus/html.json: words in data-text without quotes are told to be text, and code that does not compile is not
+expression-syntax 14-25 error: Datastar runs the value as code, so text needs quotes of its own: 'Hello world'. If data-text is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+  fix "Change to 'Hello world'" 14-25 "'Hello world'"
+expression-syntax 45-55 error: Datastar runs the value as code, so text needs quotes of its own: 'It\\'s here!'. If data-text is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+  fix "Change to 'It\\'s here!'" 45-55 "'It\\'s here!'"
+expression-syntax 75-91 error: Datastar runs the value as code, so text needs quotes of its own: 'Click me, please'. If data-text is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+  fix "Change to 'Click me, please'" 75-91 "&#39;Click me, please&#39;"
+expression-syntax 118-123 error: Datastar expression: Unexpected 'items'
+expression-syntax 151-154 error: Datastar expression: Unexpected 'baz'. If data-text is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+expression-syntax 179-184 error: Datastar expression: Unexpected 'count'
+== corpus/html.json: an object without braces gets them, a hyphenated key its quotes, and a computed signal its function
+expression-syntax 19-27 error: data-signals takes an object, and its braces are missing. Write {count: 0}. If data-signals is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+  fix "Change to {count: 0}" 19-27 "{count: 0}"
+expression-syntax 54-86 error: data-signals takes an object, and its braces are missing. Write {name: 'Ada', open: true, n: {a: 1}}. If data-signals is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+  fix "Change to {name: 'Ada', open: true, n: …" 54-86 "{name: 'Ada', open: true, n: {a: 1}}"
+expression-syntax 113-144 error: data-attr takes an object, and its braces are missing. Write {disabled: $busy, 'aria-label': $l}.
+  fix "Change to {disabled: $busy, 'aria-label…" 113-144 "{disabled: $busy, 'aria-label': $l}"
+expression-syntax 170-183 error: data-class takes an object, and its braces are missing. Write {on: $x == "a"}.
+  fix "Change to {on: $x == \"a\"}" 170-183 "{on: $x == \"a\"}"
+expression-syntax 207-222 error: data-computed takes an object, and its braces are missing. Write {dbl: () => $count * 2}.
+  fix "Change to {dbl: () => $count * 2}" 207-222 "{dbl: () => $count * 2}"
+expression-syntax 245-254 error: data-signals takes an object, and its braces are missing. Write {count: 0}.
+  fix "Change to {count: 0}" 245-254 "{count: 0}"
+== corpus/html.json: CSS in data-style without braces becomes an object with its values in quotes, and an expression keeps its own
+expression-syntax 15-25 error: data-style takes an object with its CSS values in quotes, and its braces are missing. Write {color: 'red'}. If data-style is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+  fix "Change to {color: 'red'}" 15-25 "{color: 'red'}"
+expression-syntax 46-74 error: data-style takes an object with its CSS values in quotes, and its braces are missing. Write {color: 'red', 'font-size': '12px'}. If data-style is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+  fix "Change to {color: 'red', 'font-size': '…" 46-74 "{color: &#39;red&#39;, &#39;font-size&#39;: &#39;12px&#39;}"
+expression-syntax 95-104 error: data-style takes an object, and its braces are missing. Write {color: $c}.
+  fix "Change to {color: $c}" 95-104 "{color: $c}"
+expression-syntax 125-173 error: data-style takes an object with its CSS values in quotes, and its braces are missing. Write {'font-family': 'Arial, sans-serif', width: $w + 'px'}.
+  fix "Change to {'font-family': 'Arial, sans-…" 125-173 "{'font-family': 'Arial, sans-serif', width: $w + 'px'}"
+expression-syntax 214-215 error: Datastar expression: Unexpected ':'. If data-style is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+== corpus/html.json: a list of classes in data-class is told what the object holds, and no key is taken for a missing brace
+expression-syntax 15-25 error: data-class takes an object that says when each class is on: {active: $open}. A class that is always on goes in class. If data-class is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+expression-syntax 58-59 error: Datastar expression: Unexpected ':'
+expression-syntax 82-83 error: Datastar expression: Unexpected ':'. If data-show is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+expression-syntax 113-114 error: Datastar expression: Unexpected ':'
+== corpus/html.json: a quote inside the value that ends the attribute is told where it stands, and all of them are changed
+expression-syntax 28-29 error: This " ends the attribute, so Datastar gets only @get(. Write ' inside it: @get('/x').
+  fix "Change the quotes inside to '" 28-29 "'"
+    edit 31-32 "'"
+expression-syntax 74-75 error: This " ends the attribute, so Datastar gets only @post(. Write ' inside it: @post('/x', {contentType: 'fo….
+  fix "Change the quotes inside to '" 74-75 "'"
+    edit 77-78 "'"
+    edit 94-95 "'"
+    edit 99-100 "'"
+expression-syntax 138-139 error: This " ends the attribute, so Datastar gets nothing. Write ' inside it: 'Hello'.
+  fix "Change the quotes inside to '" 138-139 "'"
+    edit 144-145 "'"
+expression-syntax 170-171 error: This ' ends the attribute, so Datastar gets only $a +. Write " inside it: $a + "x".
+  fix "Change the quotes inside to \"" 170-171 "\""
+    edit 172-173 "\""
+== corpus/html.json: an attribute that ends where it should is not told of a quote inside it
+expression-syntax 49-50 error: Datastar expression: Unexpected end of input
+== corpus/html.json: a signal of the page in braces, where no template engine writes it, is written without them
+expression-syntax 69-80 error: Datastar has no {{ }}: the value is JavaScript already, and a signal in it is $name.
+  fix "Change to $name" 69-80 "$name"
+expression-syntax 100-107 error: Datastar has no ${ }: the value is JavaScript already, and a signal in it is $name.
+  fix "Change to $name" 100-107 "$name"
+expression-syntax 135-147 error: Datastar has no {{ }}: the value is JavaScript already, and a signal in it is $user.id.
+  fix "Change to $user.id" 135-147 "$user.id"
+== corpus/html.json: a signal in braces stays a template's value where an engine writes the page, and where the page does not declare it
+value-as-expression 69-80 warning: Datastar runs data-text as code, and the template writes `{{ $name }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+== corpus/html.json: a name in braces that is no signal of the page is a template's value
+value-as-expression 51-63 warning: Datastar runs data-text as code, and the template writes `{{ $other }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-other, and read it with el.dataset.other.
+== corpus/html.json: braces in data-signals are a template engine's, so the same name elsewhere is its value too
+value-as-expression 25-36 warning: Datastar runs data-signals as code, and the template writes `{{ $name }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+value-as-expression 59-70 warning: Datastar runs data-text as code, and the template writes `{{ $name }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
 == corpus/kotlin-actions.json: a Kotlin template in an option's value or key is an expression, not judged
 unsafe-interpolation 155-162 warning: Write ${js(mode)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${mode} could run.
 unsafe-interpolation 226-231 warning: Write ${js(ct)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${ct} could run.
@@ -13208,7 +13278,11 @@ key-case-wire 56-65 warning: dataOn("keyDown") listens for keyDown, which no bro
 key-case-wire 83-97 hint: Written on the wire as data-on:widget-loaded__case.camel, which Datastar reads back as the event widgetLoaded: the browser lowercases attribute names, so a key is kebab-case. In HTML or a template you write it that way yourself.
 == corpus/kotlin-attribute-names.json: dataIndicator after a dataInit that sends at once, in the same element
 indicator-order 109-122 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+  fix "Call dataIndicator first" 81-81 "dataIndicator(\"busy\")\n        "
+    edit 100-130 ""
 indicator-order 227-240 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+  fix "Call dataIndicator first" 155-155 "dataIndicator(\"late\")\n        "
+    edit 218-248 ""
 indicator-without-action 194-207 warning: dataIndicator tracks the requests this element sends, and nothing on it sends one. Put it on the element whose attribute calls @get, @post, @put, @patch, @delete, @query.
 == corpus/kotlin-attribute-names.json: an empty expression handed to the dsl, which refuses it as the page renders
 empty-expression 90-92 error: dataShow throws as the page renders: Streamlord refuses an empty expression.
@@ -13624,6 +13698,15 @@ kotlin-interpolation 60-66 error: Kotlin fills in $count here, so the browser ne
     edit 42-42 "\nimport no.sobernetics.streamlord.html.signal"
   fix "Make it a $$ literal, where $count is a signal" 59-67 "$$\"$count\""
   fix "Escape as \\$count" 60-66 "\\$count"
+== corpus/kotlin-sdk.json: executeScript given the script element is told to take the code alone, and the fix removes the tags
+script-close 39-46 warning: executeScript takes JavaScript and writes the <script> element around it, so a tag here is a syntax error and nothing runs. Write the code alone.
+  fix "Remove the tags" 39-47 ""
+    edit 55-64 ""
+script-close 97-104 warning: executeScript takes JavaScript and writes the <script> element around it, so a tag here is a syntax error and nothing runs. Write the code alone.
+  fix "Remove the tags" 97-105 ""
+    edit 129-138 ""
+script-close 180-187 warning: executeScript takes JavaScript and writes the <script> element around it, so a tag here is a syntax error and nothing runs. Write the code alone.
+script-close 239-246 warning: executeScript takes JavaScript and writes the <script> element around it, so a tag here is a syntax error and nothing runs. Write the code alone.
 == corpus/kotlin-value-as-expression.json: a String handed whole to dataText is a warning, with a fix that moves it into a data-* attribute
 value-as-expression 120-128 warning: Datastar runs data-text as code, and nothing shows that `userName` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-user-name, and read it with el.dataset.userName.
   fix "Move the value into data-user-name" 120-128 "\"el.dataset.userName\"" (not preferred)
@@ -14085,6 +14168,41 @@ show-with-hidden 21-29 warning: dataShow sets only style.display, so the hidden 
 wrong-element 6-15 warning: dataNonce writes an attribute that only works on <html>.
 == corpus/kotlin.json: dataStyle with a vendor prefix
 key-case-wire 16-33 hint: Written on the wire as data-style:-webkit-transform, which Datastar reads back as the property -webkit-transform: the browser lowercases attribute names, so a key is kebab-case. In HTML or a template you write it that way yourself. A CSS property is written in kebab-case: data-style:-webkit-transform.
+== corpus/kotlin.json: the DSL's text without quotes and its objects without braces are told what to write
+expression-syntax 64-75 error: Datastar runs the value as code, so text needs quotes of its own: 'Hello world'.
+  fix "Change to 'Hello world'" 64-75 "'Hello world'"
+expression-syntax 92-100 error: data-signals takes an object, and its braces are missing. Write {count: 0}.
+  fix "Change to {count: 0}" 92-100 "{count: 0}"
+expression-syntax 115-125 error: data-style takes an object with its CSS values in quotes, and its braces are missing. Write {color: 'red'}.
+  fix "Change to {color: 'red'}" 115-125 "{color: 'red'}"
+expression-syntax 139-155 error: data-attr takes an object, and its braces are missing. Write {disabled: $busy}.
+  fix "Change to {disabled: $busy}" 139-155 "{disabled: \\$busy}"
+expression-syntax 170-180 error: data-class takes an object, and its braces are missing. Write {on: $busy}.
+  fix "Change to {on: $busy}" 170-180 "{on: \\$busy}"
+expression-syntax 202-203 error: Datastar expression: Unexpected ':'
+== corpus/kotlin.json: dataIndicator moves before the dataInit of its block where both are statements of their own
+indicator-order 93-106 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+  fix "Call dataIndicator first" 72-72 "dataIndicator(\"a\"); "
+    edit 91-111 ""
+indicator-order 182-195 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+  fix "Call dataIndicator first" 132-132 "dataIndicator(\"b\")\n        "
+    edit 173-200 ""
+indicator-order 262-275 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+  fix "Call dataIndicator first" 241-241 "dataIndicator(\"c\")\n        "
+    edit 260-280 ""
+== corpus/kotlin.json: dataIndicator stays where it is under a condition, with a value of Kotlin's or with a comment after it
+indicator-order 130-143 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+indicator-order 226-239 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+indicator-order 297-310 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+indicator-order 366-379 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+== corpus/kotlin.json: dataShow on a hidden element becomes dataAttr, where the file has it and the expression is a literal that compiles
+show-with-hidden 85-93 warning: dataShow sets only style.display, so the hidden attribute keeps this element hidden when it is shown. Write dataAttr("hidden", "!(\\$a)") instead of dataShow.
+  fix "Change to dataAttr" 85-100 "dataAttr(\"hidden\", \"!(\\$a)\")"
+show-with-hidden 126-134 warning: dataShow sets only style.display, so the hidden attribute keeps this element hidden when it is shown. Write dataAttr("hidden", $$"""!($a == "b")""") instead of dataShow.
+  fix "Change to dataAttr" 126-153 "dataAttr(\"hidden\", $$\"\"\"!($a == \"b\")\"\"\")"
+show-with-hidden 179-187 warning: dataShow sets only style.display, so the hidden attribute keeps this element hidden when it is shown. Write dataAttr("hidden", "!(...)") instead of dataShow.
+== corpus/kotlin.json: a file that imports dataShow alone gets no fix that writes dataAttr
+show-with-hidden 88-96 warning: dataShow sets only style.display, so the hidden attribute keeps this element hidden when it is shown. Write dataAttr("hidden", "!(\\$a)") instead of dataShow.
 == corpus/markup-suppression.json: a suppress comment silences the inspection it names on the tag after it, and not on the next one
 value-as-expression 110-117 warning: Datastar runs data-text as code, and the template writes `{{ b }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-b, and read it with el.dataset.b.
   fix "Move the value into data-b" 109-118 "el.dataset.b" (not preferred)
@@ -16417,7 +16535,8 @@ modifier-args 864-872 warning: Datastar ignores __document with __window.
 pro-attribute 880-901 hint: data-on-raf is a Datastar Pro attribute; it needs the Pro bundle.
 wrong-element 1053-1063 warning: data-nonce only works on <html>.
 scope-name 1079-1082 warning: evt is undefined in data-text: Datastar hands an expression the event only in data-on, so reading from it throws a TypeError.
-expression-syntax 1116-1120 error: Datastar expression: Unexpected keyword 'this'. If data-text is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+expression-syntax 1110-1124 error: Datastar runs the value as code, so text needs quotes of its own: 'Check this out'. If data-text is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+  fix "Change to 'Check this out'" 1110-1124 "'Check this out'"
 signal-not-read 1206-1207 warning: Datastar rewrites $n and leaves the $ before it, so the browser reads $$ as a JavaScript variable and throws a ReferenceError.
   fix "Remove the extra $" 1206-1207 ""
 wrong-element 1150-1177 warning: data-on-signal-patch-filter does nothing without data-on-signal-patch on the same element, which reads it.
@@ -16564,6 +16683,8 @@ key-case-wire 314-323 warning: dataOn("keyDown") listens for keyDown, which no b
   fix "Change to keydown" 315-322 "keydown"
 empty-expression 351-353 error: dataShow throws as the page renders: Streamlord refuses an empty expression.
 indicator-order 261-274 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+  fix "Call dataIndicator first" 233-233 "dataIndicator(\"busy\")\n        "
+    edit 252-282 ""
 == real/kotlin/Declarations.kt
 == real/kotlin/FragmentMistakes.kt
 == real/kotlin/Fragments.kt
@@ -16617,6 +16738,8 @@ unsafe-interpolation 1685-1690 warning: Write $name with JsonWriter.writeString,
 action-argument 631-632 warning: @get takes a string as uri, and 1 is a number, so Datastar throws FetchNoUrlProvided and sends nothing.
 option-value 684-696 warning: retry takes 'auto' | 'error' | 'always' | 'never', and with function(){} Datastar retries as with 'auto'.
 indicator-order 1009-1022 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+  fix "Call dataIndicator first" 978-978 "dataIndicator(\"busy\")\n        "
+    edit 1000-1030 ""
 computed-value 744-747 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 computed-value 793-794 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 expression-syntax 860-861 error: Datastar expression: Unexpected end of input

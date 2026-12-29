@@ -826,7 +826,8 @@ public class ExpressionValidator(
      * stands in for [returnsValue], a name only another attribute's expression is handed is flagged
      * too ([scopeNameIssues]). With the [event] a data-on listens for, a type compared with
      * `evt.detail.type` that datastar-fetch never comes with is flagged too ([fetchTypeIssues]).
-     * Messages name attributes with the [prefix] the page is written with.
+     * Messages name attributes with the [prefix] the page is written with. [objectForm] says it is the value of an attribute
+     * that takes a key and is written without one, so it has to be an object.
      */
     public fun validate(
         text: String,
@@ -835,8 +836,9 @@ public class ExpressionValidator(
         attribute: AttributeSpec? = null,
         event: String? = null,
         prefix: String = CatalogNames.PREFIX,
+        objectForm: Boolean = false,
     ): List<Issue> =
-        validateText(text, returnsValue ?: attribute?.returnsValue, hyphenatedSignals, event, attribute, prefix) +
+        validateText(text, returnsValue ?: attribute?.returnsValue, hyphenatedSignals, event, attribute, prefix, objectForm) +
             (attribute?.let { computedSideEffects(text, it, prefix) } ?: emptyList())
 
     /**
@@ -895,6 +897,7 @@ public class ExpressionValidator(
         event: String?,
         attribute: AttributeSpec?,
         prefix: String,
+        objectForm: Boolean,
     ): List<Issue> {
         val issues = ArrayList<Issue>()
         if (text.isBlank()) {
@@ -961,8 +964,11 @@ public class ExpressionValidator(
                         .lastOrNull() != '.' &&
                     parsed.finished.none { it.type == JsKind.MEMBER && it.end == awaitEnd }
             val awaitAt = if (awaited) toText(err.after) else null
+            val meant = if (returnsValue == true && awaitAt == null) attribute?.let { meantValue(text, it, objectForm, prefix) } else null
             val split = if (returnsValue == true) statementSplitIssue(text, attribute, parses = false) else null
-            if (awaitAt != null) {
+            if (meant != null) {
+                issues += meant
+            } else if (awaitAt != null) {
                 val instead =
                     when {
                         rewritten.js

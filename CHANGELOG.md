@@ -6,6 +6,23 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The keys of `dataComputed("{one: () => 1}")` and the methods of an object, `data-computed="{twice() { ... }}"`,
+  count as declared signals, and a computed key, `{['k' + 1]: 2}`, no longer leaves a signal reported as unknown.
+- JSON from a template engine's own filter or function in `data-signals`, such as `{{ state|json_encode }}`, is no
+  longer warned of. Any other value there gets advice that keeps a number a number, `JSON.parse(el.dataset.page)`,
+  and Jinja's `|tojson` in double quotes, which ends the attribute, is told to take single ones.
+- No fix or advice names a `data-*` attribute the analysis itself warns of, such as `data-signals-value`.
+- `data-on-interval.500ms`, `data-on-intersect.once` and their like are changed to the modifier they mean,
+  `data-on-interval__duration.500ms`, and no longer to `data-on:interval`, an event that never comes.
+- `data-indicator="$busy"` no longer offers `$$busy` as a second fix, and `data-bind:firstName` with `$firstName`
+  has one preferred fix, not two that undo each other.
+- Completion in the middle of a name leaves the arguments, the value and the key that follow it alone.
+- Messages that say what to write, with a fix: text without quotes in `data-text`, an object without braces, CSS in
+  `data-style`, a `"` inside a value that ends the attribute, `{{ $name }}` in a page no engine writes, and
+  `executeScript` given a `<script>` element. `indicator-order` and `show-with-hidden` have fixes in the DSL too.
+
 ## [1.0.0-rc1] - 2026-12-24
 
 The first release candidate for 1.0, with everything 1.0 was to hold. Read Breaking changes: the

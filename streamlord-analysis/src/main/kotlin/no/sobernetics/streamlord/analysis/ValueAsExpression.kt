@@ -303,7 +303,7 @@ internal fun Catalog.datasetAttribute(
  * Where the statement [site] is starts, the call's own name, when it stands as a statement of its own, after a brace, a `;`
  * or a line that ends another; null where it has a receiver or stands in an expression or under an `if`.
  */
-private fun statementStart(
+internal fun statementStart(
     src: String,
     lex: KotlinLex,
     site: CallSite,

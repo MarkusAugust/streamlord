@@ -1096,6 +1096,12 @@ public class MarkupValidator(
         )
     }
 
+    /** The text of a fix as an attribute in [quote] holds it. */
+    private fun inAttribute(
+        text: String,
+        quote: Char?,
+    ): String = if (quote == null) text else text.replace(quote.toString(), if (quote == '"') "&quot;" else "&#39;")
+
     /** [value] in the quotes it does not hold. */
     private fun quoted(value: String): String = if ('"' in value) "'$value'" else "\"$value\""
 
@@ -1198,6 +1204,56 @@ public class MarkupValidator(
             IssueCode.UNKNOWN_ATTRIBUTE,
             listOfNotNull(fixed?.let { Fix("Change to $it", attr.nameStart, attr.nameStart + written.length, it) }),
         )
+    }
+
+    /**
+     * `data-on:click="@get("/x")"`: a quote inside the value of [attr], in the tag [tagSource], which ends the attribute early.
+     * Told only where what stands up to a later quote, with the other kind inside, is an expression that compiles and the value
+     * as it is is none.
+     */
+    private fun cutByQuote(
+        tag: Tag,
+        attr: Attribute,
+        tagSource: String?,
+        spec: AttributeSpec,
+        prefix: String,
+    ): Issue? {
+        if (tagSource == null || !attr.quoted || attr.value == null || spec.valueKind != ValueKind.EXPRESSION) return null
+        val from = attr.valueStart - tag.start
+        val cut = attr.valueEnd - tag.start
+        val quote = tagSource.getOrNull(cut)?.takeIf { it == '"' || it == '\'' } ?: return null
+
+        fun ends(at: Int) =
+            tagSource.getOrNull(at + 1).let { it == null || it.isWhitespace() || it == '>' } || tagSource.startsWith("/>", at + 1)
+
+        fun compiles(value: String) =
+            value.isNotBlank() &&
+                expressions.validate(decodeEntities(value).text, attribute = spec, prefix = prefix).none { it.severity == Severity.ERROR }
+        if (ends(cut) || compiles(attr.value)) return null
+        val other = if (quote == '"') '\'' else '"'
+        val inner = ArrayList<Int>()
+        var at = cut
+        while (at >= 0) {
+            val value = tagSource.substring(from, at)
+            if (inner.size % 2 == 0 && inner.isNotEmpty() && ends(at)) {
+                val written = value.replace(quote, other)
+                if (hasTemplateSyntax(written) || !compiles(written)) return null
+                val edits = inner.drop(1).map { Edit(tag.start + it, tag.start + it + 1, other.toString()) }
+                val first = tag.start + inner.first()
+                val gets = if (attr.value.isEmpty()) "nothing" else "only ${shortened(attr.value)}"
+                return Issue(
+                    first,
+                    first + 1,
+                    "This $quote ends the attribute, so Datastar gets $gets. Write $other inside it: ${shortened(written)}.",
+                    Severity.ERROR,
+                    IssueCode.EXPRESSION_SYNTAX,
+                    listOf(Fix("Change the quotes inside to $other", first, first + 1, other.toString(), edits, certain = true)),
+                )
+            }
+            inner += at
+            at = tagSource.indexOf(quote, at + 1)
+        }
+        return null
     }
 
     /** Whether the key [rest] or the [value] of what looks like [spec] with a hyphen for its colon says Datastar is meant. */
@@ -1315,6 +1371,7 @@ public class MarkupValidator(
         prefixSetting: String = PREFIX_SETTING,
         movable: Boolean = true,
         engine: TemplateEngine? = null,
+        inBraces: Set<String> = emptySet(),
     ): List<Issue> {
         val issues = ArrayList<Issue>()
         for (attr in tag.attributes) {
@@ -1459,6 +1516,11 @@ public class MarkupValidator(
                         Severity.ERROR,
                         IssueCode.UNEXPECTED_KEY,
                     )
+            }
+            val early = if (kotlin || templated) null else cutByQuote(tag, attr, tagSource, spec, prefix)
+            if (early != null) {
+                issues += early
+                continue
             }
             if (parsed.key != null && !templated) issues += validateKeyCase(attr, parsed, spec, prefix, tag.name)
             val named = validateSignalNames(attr, parsed, spec, prefix, templated)
@@ -1679,7 +1741,7 @@ public class MarkupValidator(
                 issues += Issue(attr.nameStart, nameEnd, emptyExpression(spec), Severity.WARNING, IssueCode.EMPTY_EXPRESSION)
             }
             // A template tag that writes a value into what Datastar runs, data-text="'{{ name }}'"; in Kotlin `{{` is text.
-            if (!kotlin && !cut) issues += catalog.templateValueIssues(tag, tagSource, attr, spec, parsed.key, prefix, engine)
+            if (!kotlin && !cut) issues += catalog.templateValueIssues(tag, tagSource, attr, spec, parsed.key, prefix, engine, inBraces)
             // The value as the checks judge it, the file's engine's own syntax masked; null where it waits for rendering.
             val masked = value?.let { judgedValue(it, engine) }
             val expression = value?.let { judgedValue(it, engine, aroundPlaceholders = true) }
@@ -1687,6 +1749,7 @@ public class MarkupValidator(
             val told = unset != null && expression?.isBlank() == true
             if (expression != null && spec.valueKind == ValueKind.EXPRESSION && expression.isNotEmpty() && !told) {
                 val decoded = decodeEntities(expression)
+                val quote = tagSource?.getOrNull(attr.valueStart - 1 - tag.start)?.takeIf { attr.quoted }
 
                 fun source(
                     start: Int,
@@ -1704,6 +1767,7 @@ public class MarkupValidator(
                         null
                     }
                 val foreign = if (parsed.key == null && parsed.modifiers.isEmpty()) foreignNote(attr.name, prefix, decoded.text) else ""
+                val objectForm = parsed.key == null && spec.keyed && !hasTemplateSyntax(value)
                 val judged =
                     expressions.validate(
                         decoded.text,
@@ -1711,8 +1775,8 @@ public class MarkupValidator(
                         attribute = spec,
                         event = event,
                         prefix = prefix,
+                        objectForm = objectForm,
                     )
-                val objectForm = parsed.key == null && spec.keyed && !hasTemplateSyntax(value)
                 val dollars = if (objectForm) dollarKeys(decoded.text, judged) else emptyList()
                 for (issue in dollars.ifEmpty { aroundPlaceholders(decoded.text, judged) }) {
                     val (start, end) = source(issue.start, issue.end)
@@ -1726,7 +1790,12 @@ public class MarkupValidator(
                                 } else {
                                     issue.message
                                 },
-                            fixes = issue.fixes.map { source(it.start, it.end).let { (s, e) -> it.copy(start = s, end = e) } },
+                            fixes =
+                                issue.fixes.map {
+                                    source(it.start, it.end).let { (s, e) ->
+                                        it.copy(start = s, end = e, text = inAttribute(it.text, quote))
+                                    }
+                                },
                         )
                 }
             }
@@ -1824,12 +1893,14 @@ public class MarkupValidator(
      * own, and none in those values or in a script as [hasTemplateSyntax] reads them; no text outside the tags, a script
      * and a style holds a mark of [TEMPLATE_TEXT]; no element is named with a colon, `<c:if>`, or is a `<template>`; and
      * no attribute but Datastar's is an engine's ([engineAttribute]). Plain markup that only looks templated,
-     * `<p>Use @if</p>`, a CSS `@import` or a JSDoc `@param`, is taken for a template.
+     * `<p>Use @if</p>`, a CSS `@import` or a JSDoc `@param`, is taken for a template. With [own], a [SIGNAL_IN_BRACES]
+     * counts for none, but in `data-signals`, whose values an engine writes.
      */
     private fun plainHtml(
         src: String,
         tags: List<Tag>,
         prefix: String,
+        own: Boolean = false,
     ): Boolean {
         val outside = src.toCharArray()
         val text = StringBuilder(src.substring(0, tags.firstOrNull()?.start ?: src.length))
@@ -1848,12 +1919,27 @@ public class MarkupValidator(
                     val slip = name.startsWith(prefix) && !ENGINE_PREFIX.matchesAt(name, 0) && name.none { it in DIRECTIVE_CHARACTERS }
                     if (!slip && engineAttribute(name)) return false
                 } else if (a.value != null) {
-                    if (hasTemplateSyntax(a.value)) return false
+                    val value = if (own && !name.startsWith("${prefix}signals")) a.value.replace(SIGNAL_IN_BRACES, "") else a.value
+                    if (hasTemplateSyntax(value)) return false
                     outside.fill(' ', a.valueStart, a.valueEnd)
                 }
             }
         }
         return !TEMPLATE_SYNTAX.containsMatchIn(outside.concatToString()) && !TEMPLATE_TEXT.containsMatchIn(text)
+    }
+
+    /**
+     * The signals [src] declares, where it is a page no template engine writes that has one of them in braces,
+     * `data-text="{{ $name }}"`: there the braces are the author's idea of Datastar's syntax. Empty in any other page.
+     */
+    internal fun signalsInBraces(
+        src: String,
+        tags: List<Tag>,
+        prefix: String,
+        engine: TemplateEngine?,
+    ): Set<String> {
+        if (engine != null || !SIGNAL_IN_BRACES.containsMatchIn(src) || !plainHtml(src, tags, prefix, own = true)) return emptySet()
+        return collectSignalDefinitions(Source(src, SourceLanguage.HTML, prefix))
     }
 
     /**
@@ -3118,7 +3204,7 @@ private fun objectExample(
 ): String = "$attribute=\"${AttributeKeys.objectForm(name)}\""
 
 /** Whether code written right after [js] would be part of a `//` comment. */
-private fun endsInLineComment(js: String): Boolean = jsRegions("$js ").last() == Region.COMMENT
+internal fun endsInLineComment(js: String): Boolean = jsRegions("$js ").last() == Region.COMMENT
 
 /**
  * [written], the source of the expression [text], as the value of a property: in parentheses where a comma would end the

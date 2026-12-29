@@ -630,11 +630,12 @@ public class Analyzer {
             if (s != null) return !s.unterminated && s.interpolations.isEmpty() && markup.sendsAtOnce(s.text)
             return backendHelper.matchAt(arg.text, 0) != null
         }
-        val sending = sites.filter { it.name == "dataInit" && sendsAtOnce(it) }.map { blockOf(it.nameStart) to it.nameStart }
+        val sending = sites.filter { it.name == "dataInit" && sendsAtOnce(it) }.map { blockOf(it.nameStart) to it }
         return sites
             .filter { it.name == "dataIndicator" }
-            .filter { ind -> blockOf(ind.nameStart).let { b -> b != null && sending.any { it.first == b && it.second < ind.nameStart } } }
-            .map { ind ->
+            .mapNotNull { ind ->
+                val block = blockOf(ind.nameStart) ?: return@mapNotNull null
+                val init = sending.firstOrNull { it.first == block && it.second.nameStart < ind.nameStart } ?: return@mapNotNull null
                 SiteIssues(
                     ind,
                     null,
@@ -646,10 +647,48 @@ public class Analyzer {
                                 "before the indicator exists, so the signal stays false. Call dataIndicator first.",
                             Severity.WARNING,
                             IssueCode.INDICATOR_ORDER,
+                            listOfNotNull(callFirst(src, lex, ind, init.second)),
                         ),
                     ),
                 )
             }
+    }
+
+    /**
+     * The fix that moves the call [site] before the call [before] of the same block. Only where both are
+     * statements of their own and the call is handed literals alone, so that nothing between the two can matter to it.
+     */
+    private fun callFirst(
+        src: String,
+        lex: KotlinLex,
+        site: CallSite,
+        before: CallSite,
+    ): Fix? {
+        if (site.trailingLambda ||
+            site.args.any { a -> a.string?.let { it.unterminated || it.interpolations.isNotEmpty() } != false }
+        ) {
+            return null
+        }
+        if (statementStart(src, lex, site) == null || statementStart(src, lex, before) == null) return null
+        val call = src.substring(site.nameStart, site.closeParen + 1)
+        val line = src.lastIndexOf('\n', site.nameStart - 1)
+        val after = src.indexOfNonBlank(site.closeParen + 1)
+        val prior = src.substring(0, site.nameStart).trimEnd(' ', '\t').length - 1
+        val cut =
+            when {
+                prior == line && src.getOrNull(after) == '\n' -> Edit(line, after, "")
+                src[prior] == ';' && (src.getOrNull(after) ?: '\n') in ";}\n" -> Edit(prior, site.closeParen + 1, "")
+                else -> return null
+            }
+        val indent = src.substring(src.lastIndexOf('\n', before.nameStart - 1) + 1, before.nameStart)
+        val written = if (indent.isBlank()) "$call\n$indent" else "$call; "
+        return Fix("Call ${site.name} first", before.nameStart, before.nameStart, written, listOf(cut))
+    }
+
+    private fun String.indexOfNonBlank(from: Int): Int {
+        var i = from
+        while (i < length && (this[i] == ' ' || this[i] == '\t')) i++
+        return i
     }
 
     /** `dataNonce("...")` of a literal it refuses as the page renders, through [CspNonce.checked]: empty, or no base64 value. */
@@ -1062,6 +1101,7 @@ public class Analyzer {
         val tags = walk.tokens.tags
         val parents = walk.parents
         val applied = appliedTags(tags, opts.prefix, walk.elements, walk.dropped)
+        val inBraces = markup.signalsInBraces(src, tags, opts.prefix, opts.source.engine)
         for (tag in applied) {
             issues +=
                 markup.validateAttributes(
@@ -1072,6 +1112,7 @@ public class Analyzer {
                     prefixSetting = opts.prefixSetting,
                     movable = templates,
                     engine = opts.source.engine,
+                    inBraces = inBraces,
                 )
         }
         issues += markup.documentIssues(src, tags, applied, parents, opts.prefix, movable = templates, patchEnd = walk.patchEnd)
@@ -1250,7 +1291,7 @@ public class Analyzer {
                     ),
                 )
             } else {
-                expressionIssues(s, src, opts, hyphenated, helpers, named, attribute, dslEvent(site), oneValue)
+                expressionIssues(s, src, opts, hyphenated, helpers, named, attribute, dslEvent(site), oneValue, !site.keyed)
             }
         }
     }
@@ -1289,6 +1330,7 @@ public class Analyzer {
         attribute: AttributeSpec?,
         event: String?,
         oneValue: String? = null,
+        objectForm: Boolean = false,
     ): List<Issue> {
         if (s.unterminated) return emptyList()
         // An import from elsewhere, Hamcrest's not, takes a helper's name here too.
@@ -1301,6 +1343,7 @@ public class Analyzer {
                 attribute = attribute,
                 event = event,
                 prefix = opts.prefix,
+                objectForm = objectForm && attribute?.keyed == true,
             )
         val simple = s.interpolations.filter { it.kind == InterpolationKind.SIMPLE }.mapTo(HashSet()) { it.decodedStart }
         val dollars = if (attribute?.keyed == true) dollarKeys(s.text, judged) else emptyList()
@@ -1864,6 +1907,7 @@ public class Analyzer {
     ): List<Issue> {
         val s = site.selectString(spec) ?: return emptyList()
         if (s.unterminated) return emptyList()
+        scriptElementIssue(s, site.name)?.let { return listOf(it) }
         var idx = s.text.indexOfAsciiIgnoreCase("</script", 0)
         if (idx < 0) return emptyList()
         // In a string, a template literal or a regular expression `<\\/script` is the same text.

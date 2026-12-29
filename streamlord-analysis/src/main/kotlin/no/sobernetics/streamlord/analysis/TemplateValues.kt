@@ -268,6 +268,7 @@ internal fun Catalog.templateValueIssues(
     key: String?,
     prefix: String,
     engine: TemplateEngine?,
+    inBraces: Set<String> = emptySet(),
 ): List<Issue> {
     val value = attr.value ?: return emptyList()
     if (!runsAsCode(spec)) return emptyList()
@@ -283,6 +284,11 @@ internal fun Catalog.templateValueIssues(
     for (r in writing) {
         val text = value.substring(r.first, r.last + 1)
         val string = strings.around(r.first)
+        val signal = SIGNAL_IN_BRACES.matchEntire(text)?.let { it.groupValues[1] + it.groupValues[2] }
+        if (string == null && signal != null && signal.substringBefore('.') in inBraces) {
+            issues += bracesIssue(attr, r, text, signal)
+            continue
+        }
         val typed = spec.name == SIGNALS && string == null && !touches(value, r)
         if (typed && writesJson(text, engine, quote)) {
             if (quote == '"' && value.trim() == text &&
@@ -313,6 +319,29 @@ internal fun Catalog.templateValueIssues(
             )
     }
     return issues
+}
+
+/** A signal's name in the braces of another library, `{{ $name }}` or `${name}`. */
+internal val SIGNAL_IN_BRACES = regex("""\{\{\s*\$([A-Za-z_][\w.]*)\s*}}|\$\{\s*\$?([A-Za-z_][\w.]*)\s*}""")
+
+/** The error of [text] at [r], the [signal] of the page in braces Datastar has no meaning for, and the fix that writes it as Datastar reads it. */
+private fun bracesIssue(
+    attr: Attribute,
+    r: IntRange,
+    text: String,
+    signal: String,
+): Issue {
+    val start = attr.valueStart + r.first
+    val end = attr.valueStart + r.last + 1
+    val braces = if (text.startsWith("{{")) "{{ }}" else "\${ }"
+    return Issue(
+        start,
+        end,
+        "Datastar has no $braces: the value is JavaScript already, and a signal in it is \$$signal.",
+        Severity.ERROR,
+        IssueCode.EXPRESSION_SYNTAX,
+        listOf(Fix("Change to \$$signal", start, end, "\$$signal")),
+    )
 }
 
 /** Whether the construct at [r] writes a part of a name or a number, `page{{ n }}`, `${{ name }}`, rather than a value of its own. */

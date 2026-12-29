@@ -157,7 +157,11 @@ A Datastar attribute's value is not an expression the browser can parse.
 
 Severity: Error.
 
-The message names what the parser met.
+The message names what the parser met, or, for the slips below, what to write.
+
+Quick fix: quotes around words in `data-text`, the missing braces of an object, `data-signals="count: 0"`
+and `data-style="color: red"`, single quotes inside a value that a `"` cuts short, `@get("/x")`, and a
+signal without the `{{ }}` or `${ }` of another library, in a page no template engine writes.
 
 ```html
 <!-- wrong -->
@@ -459,7 +463,8 @@ The name looks like a Datastar attribute but is not one.
 
 Severity: Warning. A hint where the name could belong to another library.
 
-Quick fix: change to the nearest real attribute.
+Quick fix: change to the nearest real attribute, or write a modifier after a dot with two underscores:
+`data-on-interval.500ms` is `data-on-interval__duration.500ms`.
 
 ```html
 <!-- wrong -->
@@ -732,7 +737,8 @@ exist yet and its signal stays false.
 
 Severity: Warning.
 
-Quick fix: move the indicator before it.
+Quick fix: move the indicator before it. In the DSL it is offered where `dataIndicator("busy")` and
+`dataInit` are statements of the same block.
 
 ```html
 <!-- wrong -->
@@ -806,7 +812,8 @@ Quick fix: change `data-show` to `data-attr:hidden`, with the expression negated
 <p hidden data-attr:hidden="!$open"></p>
 ```
 
-In the kotlinx.html DSL too: `p { hidden = true; dataShow(signal("open")) }`.
+In the kotlinx.html DSL too: `p { hidden = true; dataShow("\$open") }`, where the fix writes `dataAttr` for
+an expression that is one literal.
 
 More: [Live views and loading indicators](/live-views/#show-that-a-request-is-running).
 
@@ -1173,7 +1180,10 @@ string or regular expression and a syntax error outside one.
 
 Severity: Warning.
 
-Put it in a string, or take it out.
+Put it in a string, or take it out. `executeScript` writes the `<script>` element itself, so given one it
+sends code that does not run.
+
+Quick fix: remove the `<script>` tags around the code.
 
 ```kotlin sample=none
 // wrong
