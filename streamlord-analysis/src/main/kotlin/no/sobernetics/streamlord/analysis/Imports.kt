@@ -125,8 +125,15 @@ internal fun imports(
     src: String,
     pkg: String,
     name: String,
+): Boolean = imports(src, fileFacts(src).code, pkg, name)
+
+/** As the other, where [code] says which characters are code. */
+internal fun imports(
+    src: String,
+    code: BooleanArray,
+    pkg: String,
+    name: String,
 ): Boolean {
-    val code = fileFacts(src).code
     val declaredIn =
         keywordLines(src, code, "package").firstOrNull()?.let {
             src

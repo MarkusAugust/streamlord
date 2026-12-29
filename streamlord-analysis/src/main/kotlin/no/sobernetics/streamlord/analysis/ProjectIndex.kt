@@ -120,14 +120,14 @@ public class ProjectIndex(
                 previous?.withoutDsl?.definitions != next.withoutDsl?.definitions
         val declares =
             previous?.declared?.constants.orEmpty() != next.declared?.constants.orEmpty() ||
-                previous?.declared?.others.orEmpty() != next.declared?.others.orEmpty() ||
-                (previous?.declared?.marked ?: MarkedNames.NONE) != (next.declared?.marked ?: MarkedNames.NONE)
+                previous?.declared?.others.orEmpty() != next.declared?.others.orEmpty()
+        val wasMarked = previous?.declared?.marked ?: MarkedNames.NONE
+        val nowMarked = next.declared?.marked ?: MarkedNames.NONE
+        val marks = wasMarked != nowMarked && wasMarked.matters(nowMarked, marked())
         if (defines) definitionsUnion = null
-        if (declares) {
-            constantsUnion = null
-            markedUnion = null
-        }
-        return defines || declares || without != withoutStreamlord() ||
+        if (declares) constantsUnion = null
+        if (marks) markedUnion = null
+        return defines || declares || marks || without != withoutStreamlord() ||
             (facts && factsMatter(path, previous?.facts ?: NO_FACTS, next.facts))
     }
 

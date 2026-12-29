@@ -33,7 +33,9 @@ internal class Reading(
     val constants: Set<String> get() = source.constants
 
     /** What this file and the project's others mark with `@DatastarExpression`. */
-    val marked: MarkedNames by lazy(LazyThreadSafetyMode.NONE) { source.marked + fileFacts(source.text).marks.names }
+    val marks: MarksInSight by lazy(LazyThreadSafetyMode.NONE) {
+        fileFacts(source.text).marks.let { MarksInSight(source.marked + it.names, it) }
+    }
 
     /**
      * Whether a host with types answers the values: without one the text alone reads them, and an unknown type is a hint. The
@@ -497,7 +499,7 @@ public class Analyzer {
             val issues = eventArgumentIssues(site, null, eventCalls, opts.prefix, page)
             if (issues.isNotEmpty()) out += SiteIssues(site, null, issues)
         }
-        for (place in opts.source.expressions ?: (fileFacts(src).marks.places + markedArguments(src, lex, opts.marked))) {
+        for (place in opts.source.expressions ?: (opts.marks.places + givenToMarked(src, lex, opts.marks)).distinct()) {
             val issues = markedPlaceIssues(place, opts, src, lex, page, siteHelpers)
             if (issues.isNotEmpty()) out += SiteIssues(null, null, issues)
         }

@@ -299,20 +299,39 @@ private fun joined(t: String): String? {
 
 /**
  * What the `val` [name] is set to where that is an expression for Datastar: a call of the DSL's helpers, `val query = signal("q")`,
- * or text that reads a signal, `val many = "\$n > 3"`. Null for any other name.
+ * text that reads a signal, `val many = "\$n > 3"`, or what a `@DatastarExpression` gives. Null for any other name.
  */
 internal fun heldExpression(
     src: String,
     opts: Reading,
     name: String,
     at: Int,
+    links: Int = 0,
 ): ValueText? {
     val span = declarationOf(src, name, at)?.takeUnless { it.mutable }?.setTo ?: return null
     val held = valueText(src, span) ?: return null
+
+    /** Whether [t] is what a marked one gives, or a `val` that holds that. A host with types answers it of the name itself. */
+    fun holds(
+        t: String,
+        held: ValueText,
+    ): Boolean =
+        opts.source.expressions == null && links < HELPER_DEPTH &&
+            (
+                markedValue(src, opts, t, held.start, opts.parts(held.start, held.end)) ||
+                    (KOTLIN_NAME.matchEntire(t) != null && heldExpression(src, opts, t, held.start, links + 1) != null)
+            )
     val expression =
         templateValues(held.text).all { v ->
             val s = stringLiteral(v.text.trim())
-            if (s != null) s.writesSignals else helperCall(src, v.text.trim(), held.start, opts.modules, null) != null
+            if (s !=
+                null
+            ) {
+                s.writesSignals
+            } else {
+                helperCall(src, v.text.trim(), held.start, opts.modules, null) != null ||
+                    holds(v.text.trim(), held)
+            }
         }
     return held.takeIf { expression }
 }

@@ -14838,6 +14838,7 @@ value-as-expression 70-85 warning: Datastar runs data-text as code, and nothing 
   fix "Move the value into data-value" 70-85 "\"el.dataset.value\"" (not preferred)
     edit 61-61 "attributes[\"data-value\"] = signal(\"count\"); "
   fix "Mark signal with @DatastarExpression" 0-0 "@DatastarExpression\n" (not preferred)
+    edit 0-0 "import no.sobernetics.streamlord.html.DatastarExpression\n\n"
 == corpus/kotlin.json: dataAttr with a name SVG has in capitals
 attribute-name-case 15-24 error: Streamlord refuses "viewBox" at runtime: it has a capital, which the browser lowercases in an attribute name; SVG reads viewBox, so write the object form dataAttr("{viewBox: ...}").
   fix "Use the object form" 15-31 "\"{viewBox: \\$x}\""

@@ -59,4 +59,30 @@ class MarkedExpressionTest : StreamlordTestCase() {
         }
         assertEquals(listOf("w.busy", "name", "name"), flagged())
     }
+
+    fun `test a value reaches a marked one by each way Kotlin has`() {
+        myFixture.enableInspections(KotlinInterpolationInspection())
+        myFixture.addFileToProject(
+            "kit/Ways.kt",
+            "package kit\nimport no.sobernetics.streamlord.html.*\n" +
+                "class Panel { @DatastarExpression var busy: String = signal(\"p\") }\n" +
+                "interface Busy { @DatastarExpression val shows: String }\ninterface Busier : Busy\n" +
+                "class Shows(override val shows: String) : Busier\ntypealias Shown = Shows\n" +
+                "data class Row(val title: String, @DatastarExpression val click: String)\n" +
+                "class Chain { infix fun then(@DatastarExpression e: String) = this }\n" +
+                "fun interface Gives { @DatastarExpression fun give(): String }\n",
+        )
+        val ways =
+            listOf(
+                "fun a(p: Panel, q1: String) { p.busy = q1 }",
+                "fun b(q2: String) = Shows(q2)",
+                "fun c(q3: String) = Shown(q3)",
+                "fun d(r: Row, q4: String) = r.copy(title = q4, click = q4)",
+                "fun e(c: Chain, q5: String) = c then q5",
+                "fun f(q6: String) = Gives { q6 }",
+                "fun g(l: List<String>, r: Row) = l.map(::Shows)",
+            )
+        myFixture.configureByText("Ways.kt", "import kit.*\n" + ways.joinToString("\n"))
+        assertEquals(listOf("q1", "q2", "q3", "q4", "q5", "q6", "::Shows"), flagged())
+    }
 }

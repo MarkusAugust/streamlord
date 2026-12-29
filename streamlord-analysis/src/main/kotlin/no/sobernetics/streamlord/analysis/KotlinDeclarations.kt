@@ -91,7 +91,10 @@ internal class FileFacts(
     val classBodies: List<ClassBraces> = emptyList(),
 ) {
     /** What the file marks with `@DatastarExpression`, read once. */
-    val marks: FileMarks by lazy(LazyThreadSafetyMode.PUBLICATION) { fileMarks(src, code, types, names, functions, classes) }
+    val marks: FileMarks by lazy(LazyThreadSafetyMode.PUBLICATION) { reader.read(names) }
+
+    /** The brackets and heads of the file, for what is marked. */
+    val reader: MarkReader by lazy(LazyThreadSafetyMode.PUBLICATION) { MarkReader(src, code, comments, types, functions) }
 
     /** The body of the innermost class, interface or object whose braces hold [at], or null at the top level. */
     fun classAround(at: Int): ClassBraces? = classBodies.lastOrNull { at in it }
@@ -218,8 +221,6 @@ internal class FunctionDeclaration(
     val parameters: List<ParameterShape>? = null,
     /** Of a local function, where a call can mean it: from its parameters to the end of the block it is declared in. */
     val seen: IntRange? = null,
-    /** What it gives as [values] are, where another may stand in for it too. */
-    val written: List<Span> = values,
 )
 
 /**
@@ -1533,8 +1534,7 @@ private fun functionAt(
 ): Pair<String, FunctionDeclaration>? {
     val name = g.name ?: return null
     val owner = g.owner?.let { it.open..(if (it.closeAt < 0) src.length else it.closeAt) }
-    val body = g.body?.takeIf { it.end >= 0 }
-    val replaced = overridable(g.funModifiers, g.owner?.extended, g.owner?.contract)
+    val body = g.body?.takeIf { it.end >= 0 && !overridable(g.funModifiers, g.owner?.extended, g.owner?.contract) }
     // Between the parameters and the body stands the type or nothing, or the function is not read.
     val type = body?.takeIf { it.start - close < 1_000 }?.let { returnType(src, types, close + 1, it.start - 1) }
     val results = if (body != null && src[body.start - 1] == '{') g.returns else listOfNotNull(body)
@@ -1547,11 +1547,10 @@ private fun functionAt(
             g.open,
             g.local,
             g.receiver,
-            type?.takeUnless { replaced }?.ifEmpty { null },
-            if (replaced) emptyList() else values,
+            type?.ifEmpty { null },
+            values,
             g.shapes?.takeIf { g.own },
             seen,
-            values,
         )
 }
 

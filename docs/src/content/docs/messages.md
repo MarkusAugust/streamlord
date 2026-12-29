@@ -128,7 +128,8 @@ where you know the value is safe, such as a number in `@delete('/rows/{{ row.id 
 `<!--suppress KotlinInterpolationInspection -->` right before the tag says so, in every editor and
 in the check.
 
-Quick fix, where the same file declares what gives the value: mark it with `@DatastarExpression`.
+Quick fix, where the same file declares what gives the value and it is read by its name alone, `load()`
+and not `table.load()`: mark it with `@DatastarExpression`.
 Another, where the attribute shows or sets the value as text (`dataText`, and `dataAttr`,
 `dataStyle` and `dataComputed` with a key): move the value into a `data-*` attribute and read it
 with `el.dataset`. Both are your choice, so neither is applied for you. The second is not offered for `dataAttr`

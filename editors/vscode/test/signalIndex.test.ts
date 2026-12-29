@@ -74,7 +74,7 @@ describe("signal index", () => {
     const page = "import no.sobernetics.streamlord.html.*\nfun FlowContent.x(k: Kit, user: String) { div { dataShow(k.busy) }; runOnce(user) }";
     const flagged = () => lint.issues("file:///Page.kt", page, true, "data-", [], null, null, "kotlin", false, index.marked()).map((i) => page.slice(i.start, i.end));
     assert.deepEqual(flagged(), ["k.busy"]);
-    index.update(doc("/t/Kit.kt", "kotlin", `class Kit { @DatastarExpression val busy = signal("l") }\nfun FlowContent.runOnce(@DatastarExpression e: String) {}`, 1));
+    index.update(doc("/t/Kit.kt", "kotlin", `import no.sobernetics.streamlord.html.*\nclass Kit { @DatastarExpression val busy = signal("l") }\nfun FlowContent.runOnce(@DatastarExpression e: String) {}`, 1));
     assert.deepEqual(flagged(), ["user"]);
     index.update(doc("/t/Kit.kt", "kotlin", `class Kit { val busy = signal("l") }`, 2));
     assert.deepEqual(flagged(), ["k.busy"]);

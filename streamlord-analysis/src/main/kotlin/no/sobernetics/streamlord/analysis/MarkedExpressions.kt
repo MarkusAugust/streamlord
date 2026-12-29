@@ -11,12 +11,31 @@ import no.sobernetics.streamlord.core.client.regex
 /** The annotation's name, as the DSL declares it. */
 internal const val EXPRESSION_MARK = "DatastarExpression"
 
-/** A marked parameter: its name, its place among the parameters, and whether it is a `vararg`, which takes every argument from there on. */
+/**
+ * A marked parameter: its name, its place among the parameters, and whether it is a `vararg`, which takes every argument from
+ * there on. Of its function, how many arguments a call gives it at least and at most, no most where one of them is a `vararg`,
+ * and whether it is `infix`.
+ */
 @InternalStreamlordApi
 public data class MarkedParameter(
     val name: String,
     val index: Int,
     val vararg: Boolean = false,
+    val required: Int = 0,
+    val most: Int? = null,
+    val infix: Boolean = false,
+)
+
+/**
+ * A function or a property [name] that overrides one, in a class of [supertypes]: marked where one of them marks it. One the
+ * constructor of [constructs] declares is given its value there, by [parameter].
+ */
+@InternalStreamlordApi
+public data class MarkedOverride(
+    val name: String,
+    val supertypes: Set<String>,
+    val constructs: String? = null,
+    val parameter: MarkedParameter? = null,
 )
 
 /**
@@ -28,35 +47,104 @@ public data class MarkedParameter(
 public data class MarkedNames(
     val values: Set<String> = emptySet(),
     val others: Set<String> = emptySet(),
-    val parameters: Map<String, List<MarkedParameter>> = emptyMap(),
+    val parameters: Map<String, Set<MarkedParameter>> = emptyMap(),
+    /** The classes that mark each name, or a parameter of the function of that name. */
+    val owners: Map<String, Set<String>> = emptyMap(),
+    /** What overrides one without a mark of its own. */
+    val overrides: Set<MarkedOverride> = emptySet(),
+    /** The supertypes of each class, by its name. */
+    val supertypes: Map<String, Set<String>> = emptyMap(),
+    /** Each `fun interface` whose function is marked, and the function: a lambda after its name gives what that returns. */
+    val lambdas: Map<String, String> = emptyMap(),
+    /** The class each type alias names. */
+    val aliases: Map<String, String> = emptyMap(),
 ) {
-    /** These and [more], as one project has them. */
-    internal operator fun plus(more: MarkedNames): MarkedNames =
-        if (more == NONE) {
-            this
-        } else if (this == NONE) {
-            more
-        } else {
-            MarkedNames(values + more.values, others + more.others, parameters + more.parameters)
+    /** The overrides by name of which no supertype is seen to mark one: something else's. */
+    private val unrelated: Set<String> by lazy { overrides.filterNot(::overridesMarked).mapTo(HashSet()) { it.name } }
+
+    /** The marked parameters by what is called, those of a constructor that declares a property over a marked one among them. */
+    internal val taking: Map<String, Set<MarkedParameter>> by lazy {
+        val out = HashMap(parameters)
+        for (o in overrides) {
+            if (o.parameter == null || o.constructs == null || !overridesMarked(o)) continue
+            out[o.constructs] = out[o.constructs].orEmpty() + o.parameter
         }
+        for ((alias, of) in aliases) out[of]?.let { out[alias] = it }
+        out
+    }
+
+    /** For each name something overrides, the classes that mark it and every one below them. */
+    private val marking: Map<String, Set<String>> by lazy {
+        val subtypes = HashMap<String, ArrayList<String>>()
+        for ((cls, above) in supertypes) {
+            for (one in above) subtypes.getOrPut(one) { ArrayList() }.add(cls)
+        }
+        overrides.mapTo(HashSet()) { it.name }.associateWith { name ->
+            val seen = HashSet(owners[name].orEmpty())
+            val left = ArrayDeque(seen)
+            while (left.isNotEmpty()) subtypes[left.removeFirst()]?.forEach { if (seen.add(it)) left += it }
+            seen
+        }
+    }
+
+    /** Whether a class above the one of [one] marks what it overrides. */
+    internal fun overridesMarked(one: MarkedOverride): Boolean = marking[one.name]?.let { by -> one.supertypes.any { it in by } } == true
+
+    /** These and [more], as one project has them. */
+    internal operator fun plus(more: MarkedNames): MarkedNames = of(listOf(this, more))
 
     /** Whether each function and property named [name] is marked, and one is. */
-    internal fun has(name: String): Boolean = name in values && name !in others
+    internal fun has(name: String): Boolean = name in values && name !in others && name !in unrelated && name != TO_TEXT
+
+    /** Whether a change from these to [now] can change what [project], which has either, says of a name. */
+    internal fun matters(
+        now: MarkedNames,
+        project: MarkedNames,
+    ): Boolean {
+        if (this == now) return false
+        if (values != now.values || parameters != now.parameters || owners != now.owners || lambdas != now.lambdas) return true
+        val names = project.values + project.parameters.keys
+        if (names.isEmpty()) return false
+        return supertypes != now.supertypes || aliases != now.aliases || others.filter {
+            it in names
+        } != now.others.filter { it in names } ||
+            overrides.filter { it.name in names } != now.overrides.filter { it.name in names }
+    }
 
     internal companion object {
         val NONE = MarkedNames()
 
+        /** What everything has, so a mark on one of the author's own says nothing of another's. */
+        private const val TO_TEXT = "toString"
+
         /** What [files] mark together, with no more of the names that are not marked than those that stand in the way. */
         fun of(files: Iterable<MarkedNames>): MarkedNames {
             val values = files.flatMapTo(HashSet()) { it.values }
-            if (values.isEmpty() && files.all { it.parameters.isEmpty() }) return NONE
+            val parameters = joined(files) { it.parameters }
+            if (values.isEmpty() && parameters.isEmpty()) return NONE
             val others = HashSet<String>()
-            val parameters = HashMap<String, List<MarkedParameter>>()
+            val overrides = HashSet<MarkedOverride>()
+            val lambdas = HashMap<String, String>()
+            val aliases = HashMap<String, String>()
             for (f in files) {
                 f.others.filterTo(others) { it in values }
-                parameters += f.parameters
+                f.overrides.filterTo(overrides) { it.name in values || it.name in parameters }
+                lambdas += f.lambdas
+                aliases += f.aliases
             }
-            return MarkedNames(values, others, parameters)
+            val supertypes = joined(files) { it.supertypes }
+            return MarkedNames(values, others, parameters, joined(files) { it.owners }, overrides, supertypes, lambdas, aliases)
+        }
+
+        private fun <T> joined(
+            files: Iterable<MarkedNames>,
+            each: (MarkedNames) -> Map<String, Set<T>>,
+        ): Map<String, Set<T>> {
+            val out = HashMap<String, MutableSet<T>>()
+            for (f in files) {
+                for ((name, all) in each(f)) out.getOrPut(name) { LinkedHashSet() }.addAll(all)
+            }
+            return out
         }
     }
 }
@@ -72,192 +160,206 @@ public data class ExpressionPlace(
     val of: String,
 )
 
-/** What a file marks: its [names], where each marked property and parameter is written, and what the marked ones are made of. */
-internal class FileMarks(
-    val names: MarkedNames,
-    val declared: Set<Int>,
-    val places: List<ExpressionPlace>,
-)
+/**
+ * What the file read marks, [file], as [all] that is marked settles it: the overrides of its own that are of marked ones, whose
+ * values are judged and whose parameters hold expressions.
+ */
+internal class MarksInSight(
+    val all: MarkedNames,
+    private val file: FileMarks,
+) {
+    private val overriding = file.overriding.filter { all.overridesMarked(it.overrides) }
 
-private val MARK_WRITTEN = regex("""@(?:([a-z]+)\s*:\s*)?(?:[\p{L}_][\p{L}\p{Nd}_]*\.)*$EXPRESSION_MARK(?![\p{L}\p{Nd}_])(?:\s*\(\s*\))?""")
+    /** What makes what the file marks. */
+    val places: List<ExpressionPlace> = file.places + overriding.filter { it.overrides.name in all.values }.flatMap { it.places() }
 
-private val MODIFIER =
-    regex(
-        """(?:public|private|protected|internal|open|final|abstract|override|inline|infix|operator|tailrec|suspend|external|""" +
-            """expect|actual|lateinit|vararg|noinline|crossinline)(?![\p{L}\p{Nd}_])""",
-    )
+    /** The functions of the file that are marked, by where their brackets open. */
+    val functions: Set<Int> = file.functions + overriding.filter { it.function && it.overrides.name in all.values }.map { it.at }
 
-private val DECLARES = regex("""(fun|val|var)(?![\p{L}\p{Nd}_])""")
-
-private val KOTLIN_NAME_AT = regex("""[\p{L}_][\p{L}\p{Nd}_]*""")
-
-/** What may stand between a property's name and what its getter gives, up to the `=` or the brace before it. */
-private val GETTER =
-    regex("""\s*(?::[\p{L}\p{Nd}_.<>?,* \t]+)?\s*(?:@[\p{L}_][\p{L}\p{Nd}_.]*\s*)*get\s*\(\s*\)\s*(?::[\p{L}\p{Nd}_.<>?,* \t]+)?\s*[={]""")
-
-/** How far before a name its modifiers are read. */
-private const val OVERRIDE_REACH = 200
-
-private val GIVES_BACK = regex("""\breturn\s+""")
-
-/** Whether the function or property written before the place it is matched to end at overrides one: it has that one's mark. */
-private val OVERRIDES_ONE = regex("""\boverride\s+(?:[a-z]+\s+)*(?:fun|va[lr])\s[^\n;={}]*$""")
-
-/** What [src] marks, by the names and functions its walker read, [names] and [functions]. */
-internal fun fileMarks(
-    src: String,
-    code: BooleanArray,
-    types: IntArray,
-    names: Map<String, List<Declaration>>,
-    functions: Map<String, List<FunctionDeclaration>>,
-    classes: Map<String, ClassOpens>,
-): FileMarks {
-    val markedFunctions = HashSet<Int>()
-    val declared = HashSet<Int>()
-    val parameters = HashMap<String, List<MarkedParameter>>()
-    val places = ArrayList<ExpressionPlace>()
-    val byOpen = functions.flatMap { (name, list) -> list.map { it.open to (name to it) } }.sortedBy { it.first }
-
-    fun parameter(
-        at: Int,
-        name: String,
-    ) {
-        val open = enclosing(src, code, at)
-        if (open < 0) return
-        val before = splitTopLevel(src.substring(open + 1, at), types, open + 1)
-        val of =
-            byOpen.firstOrNull { it.first == open }?.second?.first
-                ?: classes.entries.firstOrNull { it.value.ctor == open }?.key ?: return
-        val vararg = regex("""\bvararg\b""").containsMatchIn(before.last())
-        parameters[of] = parameters[of].orEmpty() + MarkedParameter(name, before.size - 1, vararg)
-    }
-
-    val operands = Operands(src, code, types)
-
-    /** The value written at [from], of the one named [name]; nothing where the next line goes on with it, which is not read. */
-    fun place(
-        from: Int,
-        newlines: Boolean,
-        name: String,
-    ) {
-        val start = pastWhiteSpace(src, from)
-        val end = operands.expressionEnd(start, newlines)
-        if (end > start &&
-            src.getOrNull(pastWhiteSpace(src, end)).let { it == null || it !in ".?" }
-        ) {
-            places += ExpressionPlace(start, end, name)
-        }
-    }
-
-    /** What the getter read from [from] gives, of the property [name]. */
-    fun getter(
-        from: Int,
-        name: String,
-    ) {
-        val opens = GETTER.matchAt(src, from)?.range?.last ?: return
-        if (src[opens] == '=') return place(opens + 1, false, name)
-        val end = operands.expressionEnd(opens + 1, true)
-        for (r in GIVES_BACK.findAll(src.substring(opens + 1, end))) {
-            if (code[opens + 1 + r.range.first]) place(opens + 2 + r.range.last, false, name)
-        }
-    }
-
-    for (m in MARK_WRITTEN.findAll(src)) {
-        if (!code[m.range.first]) continue
-        var k = m.range.last + 1
-        while (k < src.length) {
-            val next =
-                when {
-                    src[k].isWhitespace() || !code[k] -> k + 1
-                    src[k] == '@' -> annotationEnd(src, code, types, k)
-                    else -> MODIFIER.matchAt(src, k)?.let { it.range.last + 1 } ?: k
+    /** The properties and parameters of the file that are, by where they are declared. */
+    val declared: Set<Int> =
+        file.declared + overriding.filter { !it.function }.map { it.at } +
+            overriding.filter { it.function }.flatMap { o ->
+                val starts = file.parameters(o.at)
+                all.parameters[o.overrides.name].orEmpty().filter { it.most == null || it.most == starts.size }.mapNotNull {
+                    starts
+                        .getOrNull(
+                            it.index,
+                        )
                 }
-            if (next == k) break
-            k = next
-        }
-        val word = DECLARES.matchAt(src, k)?.groupValues?.get(1)
-        if (word == "fun") {
-            val (open, found) = byOpen.firstOrNull { it.first > k } ?: continue
-            markedFunctions += open
-            for (v in found.second.written) if (v.end > v.start) places += ExpressionPlace(v.start, v.end, found.first)
-        } else {
-            if (word != null) k += word.length
-            while (k < src.length && (src[k].isWhitespace() || !code[k])) k++
-            // A mark on something else, a type or an enum's entry, is of nothing declared here.
-            val name = KOTLIN_NAME_AT.matchAt(src, k)?.value ?: continue
-            if (word == null && name == "get" && GETTER.matchAt(src, k) != null) {
-                val (of, d) =
-                    names.flatMap { (n, all) -> all.map { n to it } }.filter { it.second.at < k }.maxByOrNull { it.second.at }
-                        ?: continue
-                declared += d.at
-                getter(k, of)
-                continue
             }
-            // A parameter is kept from where the whole of it starts, its annotations among it.
-            val d = names[name]?.filter { it.at <= k }?.maxByOrNull { it.at } ?: continue
-            declared += d.at
-            if (word == null || d.property) {
-                parameter(k, name)
-                val rest = src.substring(k, operands.expressionEnd(k, true))
-                rest.indexOf('=').takeIf { it > 0 && code[k + it] }?.let { place(k + it + 1, true, name) }
-            } else {
-                d.value?.takeIf { it.end > it.start && !it.getter }?.let { places += ExpressionPlace(it.start, it.end, name) }
-                getter(k + name.length, name)
-            }
-        }
-    }
-    val values = HashSet<String>()
-    val others = HashSet<String>()
-
-    fun overrides(at: Int) = OVERRIDES_ONE.containsMatchIn(src.substring(maxOf(0, at - OVERRIDE_REACH), at))
-    for ((name, list) in functions) {
-        for (f in list) {
-            if (!f.local &&
-                (f.open in markedFunctions || !overrides(f.open))
-            ) {
-                (if (f.open in markedFunctions) values else others) += name
-            }
-        }
-    }
-    for ((name, list) in names) {
-        for (d in list) {
-            if ((d.shared || d.property) &&
-                (d.at in declared || !overrides(d.at))
-            ) {
-                (if (d.at in declared) values else others) += name
-            }
-        }
-    }
-    // A local function is marked for the file alone, where nothing else has its name.
-    for ((name, list) in functions) if (list.all { it.open in markedFunctions }) values += name
-    return FileMarks(MarkedNames(values, others, parameters), declared, places)
 }
 
-/** What stands before a class's name where it is declared, whose brackets are no call's. */
-private val DECLARED_CLASS = regex("""\bclass\s+$""")
+/** An `import` under another name. */
+private val RENAMED = regex("""([\p{L}_][\p{L}\p{Nd}_]*)\s+as\s+([\p{L}_][\p{L}\p{Nd}_]*)""")
 
-/** The arguments of [src] that marked parameters are given, by the names of [marked]. */
-internal fun markedArguments(
+/** What an infix call stands after on its line: a value's end. */
+private val VALUE_BEFORE = regex("""[\p{L}\p{Nd}_)\]}"`]$""")
+
+/** The places of [src] where a value is given to a marked one: an argument, an assignment, and the lambda of a `fun interface`. */
+internal fun givenToMarked(
     src: String,
     lex: KotlinLex,
-    marked: MarkedNames,
-): List<ExpressionPlace> =
-    findCallSites(src, marked.parameters.keys, lex)
-        .filterNot {
-            DECLARED_CLASS.containsMatchIn(src.substring(0, it.nameStart).takeLast(40))
-        }.flatMap { site ->
-            marked.parameters.getValue(site.name).flatMap { p ->
-                val byName = site.named(p.name)
-                val given =
-                    when {
-                        byName != null -> listOf(byName)
-                        p.vararg -> site.args.drop(p.index).filter { it.named == null }
-                        else -> listOfNotNull(site.args.getOrNull(p.index)?.takeIf { it.named == null })
-                    }
-                // A spread hands on what it names, `*updates`.
-                given.map { ExpressionPlace(if (src[it.start] == '*') it.start + 1 else it.start, it.end, site.name) }
+    marks: MarksInSight,
+): List<ExpressionPlace> {
+    val marked = marks.all
+    val taking = marked.taking
+    if (taking.isEmpty() && marked.values.isEmpty()) return emptyList()
+    val facts = fileFacts(src)
+    val reader = facts.reader
+    val code = facts.code
+    val aliases =
+        facts.importLines
+            .mapNotNull { RENAMED.find(src.substring(it.start, it.codeEnd)) }
+            .associate { it.groupValues[2] to it.groupValues[1] }
+    val out = ArrayList<ExpressionPlace>()
+
+    /** The arguments of the call of [name] whose brackets open at [open]. */
+    fun call(
+        name: String,
+        open: Int,
+    ) {
+        val parameters = taking[name] ?: return
+        val site = parseArgs(src, open, lex.mask) { facts.types } ?: return
+        val count = site.args.size + if (site.trailingLambda) 1 else 0
+        for (p in parameters) {
+            // Another function of the name.
+            if (count < p.required || (p.most != null && count > p.most)) continue
+            val byName = site.args.firstOrNull { it.named == p.name }
+            val given =
+                when {
+                    byName != null -> listOf(byName)
+                    p.vararg -> site.args.drop(p.index).filter { it.named == null }
+                    else -> listOfNotNull(site.args.getOrNull(p.index)?.takeIf { it.named == null })
+                }
+            // A spread hands on what it names, `*updates`.
+            given.mapTo(out) { ExpressionPlace(if (src[it.start] == '*') it.start + 1 else it.start, it.end, name) }
+        }
+    }
+    val operands = Operands(src, code, facts.types)
+    var i = 0
+    while (i < src.length) {
+        if (!code[i] || !(src[i].isLetter() || src[i] == '_') || isWordPart(src.getOrNull(i - 1)) || src.getOrNull(i - 1) == '@') {
+            i++
+            continue
+        }
+        val from = i
+        while (isWordPart(src.getOrNull(i))) i++
+        val written = src.substring(from, i)
+        val name = aliases[written] ?: written
+        val takes = name in taking
+        val constructs = written == "this" || written == "super"
+        val held = !takes && name in marked.values
+        val enumEntry =
+            !takes && !held && !constructs &&
+                reader.holder(from)?.let { it.kind == "enum" && it.name in taking && src[reader.openAround(from)] == '{' } == true
+        if (!takes && !held && !constructs && !enumEntry && name !in marked.lambdas) continue
+        var next = pastWhiteSpace(src, i)
+        if (facts.types.getOrElse(next) { -1 } > next) next = pastWhiteSpace(src, facts.types[next] + 1)
+        val before = codeBefore(src, code, from)
+        val opens = src.getOrNull(next) == '(' && code[next]
+        if (constructs) {
+            // `: this(q)` and `: super(q)` of a constructor, after its brackets.
+            if (opens && src.getOrNull(before) == ':') {
+                val cls = reader.classAround(from) ?: continue
+                for (c in if (written == "this") listOfNotNull(cls.name) else cls.supertypes.toList()) call(c, next)
+            }
+            continue
+        }
+        if (enumEntry) {
+            if (opens && (src[before] == ',' || before == reader.openAround(from))) call(reader.holder(from)!!.name!!, next)
+            continue
+        }
+        if (name in marked.lambdas && src.getOrNull(next) == '{') {
+            if (!reader.declares(next) &&
+                reader.holder(next + 1) == null
+            ) {
+                out += reader.lambdaGives(next, written, marked.lambdas.getValue(name))
             }
         }
+        if (takes) {
+            if (src.startsWith("::", from - 2)) {
+                // What the function is given by whoever holds the reference is not seen here.
+                out += ExpressionPlace(chainStart(src, code, from - 2), i, name)
+            } else if (opens) {
+                if (!reader.declares(next)) call(name, next)
+            } else if (taking.getValue(name).any { it.infix } && '\n' !in src.substring(before + 1, from) &&
+                VALUE_BEFORE.containsMatchIn(src.substring(before, before + 1)) &&
+                src.getOrNull(next).let { it != null && it !in "=.,;:)]}?<>&|*/%+!" }
+            ) {
+                // As far as the next call of an infix function that is marked, which is on this one's result.
+                val end = operands.expressionEnd(next, false)
+                val then =
+                    KOTLIN_NAME.findAll(src.substring(next, end)).firstOrNull {
+                        code[next + it.range.first] && reader.openAround(next + it.range.first) == reader.openAround(from) &&
+                            taking[it.value]?.any { p -> p.infix } == true
+                    }
+                out += ExpressionPlace(next, then?.let { next + src.substring(next, next + it.range.first).trimEnd().length } ?: end, name)
+            }
+        }
+        if (name in marked.values && marked.has(name)) assigned(src, marks, reader, name, from, next, before)?.let { out += it }
+    }
+    return out
+}
+
+/** The value the marked property [name], written at [from], is assigned where `=` or `+=` stands at [next]; null for any other use. */
+private fun assigned(
+    src: String,
+    marks: MarksInSight,
+    reader: MarkReader,
+    name: String,
+    from: Int,
+    next: Int,
+    before: Int,
+): ExpressionPlace? {
+    val at =
+        when {
+            src.startsWith("+=", next) -> next + 2
+            src.getOrNull(next) == '=' && src.getOrNull(next + 1) != '=' -> next + 1
+            else -> return null
+        }
+    // In brackets it is an argument's name, and after a word a declaration's.
+    if (reader.openAround(from).let { it >= 0 && src[it] != '{' }) return null
+    if (isWordPart(src.getOrNull(before)) && '\n' !in src.substring(before, from)) {
+        val word = src.substring(0, before + 1).takeLastWhile { isWordPart(it) }
+        if (word != "else") return null
+    }
+    if (src.getOrNull(before) != '.' && declarationOf(src, name, from)?.let { it.at !in marks.declared } == true) return null
+    return reader.value(at, name).firstOrNull()
+}
+
+/** Where the value that ends just before [end] starts, with all it is read from: `a.b(c)?.d` whole. */
+private fun chainStart(
+    src: String,
+    code: BooleanArray,
+    end: Int,
+): Int {
+    var start = end
+    var k = end - 1
+    while (true) {
+        while (k >= 0 && src[k].isWhitespace()) k--
+        while (k >= 1 && src[k] == '!' && src[k - 1] == '!') k -= 2
+        // The lambda and the brackets of a call, then its name.
+        while (k >= 0 && code[k] && src[k] in ")]}") {
+            k = matching(src, code, k).also { if (it < 0) return start } - 1
+            start = k + 1
+            while (k >= 0 && (src[k] == ' ' || src[k] == '\t')) k--
+        }
+        if (k < 0 || !code[k] || !isWordPart(src[k])) return start
+        while (k >= 0 && isWordPart(src[k])) k--
+        start = k + 1
+        while (k >= 0 && src[k].isWhitespace()) k--
+        if (k < 0 || src[k] != '.') return start
+        k--
+        if (k >= 0 && src[k] == '?') k--
+    }
+}
+
+/** Kotlin's functions that give what they are called on, or nothing. */
+private val GIVE_RECEIVER = setOf("also", "apply", "takeIf", "takeUnless", "orEmpty")
+
+/** A name read on this class, or on one around it. */
+private val ON_THIS = regex("""^this(?:@[\p{L}_][\p{L}\p{Nd}_]*)?\s*\.\s*""")
 
 /**
  * Whether the value [t], written at [at], is a marked one's: by the host's answer where it has types, else by the name, which
@@ -272,22 +374,45 @@ internal fun markedValue(
 ): Boolean {
     val answer = editor.answer(t)
     if (answer != null) return answer.expression
-    val file = fileFacts(src).marks
+    val marks = opts.marks
+    if (marks.all.values.isEmpty() && marks.declared.isEmpty()) return false
     val name = t.removeSuffix("!!")
     if (KOTLIN_NAME.matchEntire(name) != null) {
         lent(src, name, at)?.let { return markedValue(src, opts, it.text, it.start, editor) }
-        declarationOf(src, name, at)?.let { return it.at in file.declared }
-        return opts.marked.has(name)
+        declarationOf(src, name, at)?.let { return it.at in marks.declared }
+        return marks.all.has(name)
     }
-    if (PROPERTY_CHAIN.matchEntire(t) != null) return opts.marked.has(KOTLIN_NAME.findAll(t.removeSuffix("!!")).last().value)
-    return lastCall(t)?.let { opts.marked.has(it.name) } == true
+    if (PROPERTY_CHAIN.matchEntire(name) != null) return marks.all.has(KOTLIN_NAME.findAll(name.replaceFirst(ON_THIS, "")).last().value)
+    val on = name.replaceFirst(ON_THIS, "")
+    if (KOTLIN_NAME.matchEntire(on) != null) return marks.all.has(on)
+    val call = lastCall(on) ?: return false
+    if (call.receiver != null && call.name in GIVE_RECEIVER) return markedValue(src, opts, call.receiver, at, editor)
+    // A function of the file that the name can only mean, one of the block around it before any other.
+    if (call.receiver == null) {
+        val own =
+            fileFacts(src).functions[call.name].orEmpty().filter { f ->
+                val sight = f.owner ?: f.seen
+                if (sight == null) !f.receiver else at in sight
+            }
+        (own.filter { it.local }.ifEmpty { own }).takeIf { it.isNotEmpty() }?.let { all -> return all.all { it.open in marks.functions } }
+    }
+    return marks.all.has(call.name)
 }
 
-/** What `let` or `also` is called on, a name or a chain of properties, at the end of the text before its lambda. */
-private val LENDS = regex("""([\p{L}_][\p{L}\p{Nd}_]*(?:\s*\??\.\s*[\p{L}_][\p{L}\p{Nd}_]*)*?)\s*\??\.\s*(?:let|also)\s*$""")
+/** The end of the text before a lambda that is lent what it is called on. */
+private val LENDS = regex("""\s*\??\.\s*(?:let|also|takeIf|takeUnless)\s*$""")
 
-/** A call on a value at the end of the text before its lambda, whose `it` is its own. */
-private val CALLED_ON = regex("""\.\s*[\p{L}_][\p{L}\p{Nd}_]*(?:\s*\([^()]*\))?\s*$""")
+/** What a block stands after that gives it no `it`: a branch, a loop, a function of Kotlin's whose lambda has a receiver, or an element. */
+private val NO_IT =
+    regex(
+        """(?:(?<![\p{L}\p{Nd}_])(?:else|try|finally|do|run|apply|with|buildString|unsafe|""" +
+            "a|abbr|address|article|aside|audio|b|blockQuote|body|button|canvas|caption|cite|code|col|colGroup|dataList|dd|del|details|" +
+            "dfn|dialog|div|dl|dt|em|embed|fieldSet|figcaption|figure|footer|form|h1|h2|h3|h4|h5|h6|head|header|hr|html|i|iframe|" +
+            "img|input|ins|kbd|label|" +
+            "legend|li|link|main|map|mark|menu|meta|meter|nav|noScript|object|ol|optGroup|option|output|p|param|pre|progress|q|" +
+            "samp|script|section|select|small|source|span|strong|style|sub|summary|sup|svg|table|tbody|td|textArea|tfoot|th|thead|time|" +
+            """title|tr|ul|video)\s*(?:\([^{}]*\))?|(?<![\p{L}\p{Nd}_])(?:if|while|for|when|catch)\s*\([^{}]*\)|->)\s*$""",
+    )
 
 /** What the lambda's parameter [name] stands for at [at]: `click` of `click?.let { dataOnClick(it) }`. Null for any other name. */
 private fun lent(
@@ -296,32 +421,45 @@ private fun lent(
     at: Int,
 ): ValueText? {
     val facts = fileFacts(src)
+    val declared = declarationOf(src, name, at)
     var block = facts.blockAround(at)
     while (block != null) {
-        val from = maxOf(0, block.first - OVERRIDE_REACH)
+        val from = maxOf(0, block.first - LENT_REACH)
         val before = src.substring(from, block.first)
-        val head = LAMBDA_HEAD.find(src.substring(block.first + 1, minOf(src.length, block.first + OVERRIDE_REACH)))
+        val head = LAMBDA_HEAD.find(src.substring(block.first + 1, minOf(src.length, block.first + LENT_REACH)))
         val own =
             head
                 ?.value
                 ?.removeSuffix("->")
                 ?.substringBefore(':')
                 ?.trim()
-        val on = LENDS.find(before)
-        if (on != null && (own ?: "it") == name) {
-            val chain = on.groups[1]!!
-            // A longer chain, `load(x).name.let {`, is no name.
-            if (before.substring(0, on.range.first).trimEnd().endsWith(".")) return null
-            return ValueText(chain.value, from + on.range.first, from + on.range.first + chain.value.length)
+        // Declared again inside.
+        if (declared != null && declared.start > block.first + 1) return null
+        if ((own ?: "it") == name) {
+            val on = LENDS.find(before)
+            if (on != null) {
+                val end = from + on.range.first
+                val start = chainStart(src, facts.code, end)
+                return if (start < end) ValueText(src.substring(start, end), start, end) else null
+            }
+            // A lambda of another function's may have an `it` of its own, which the text does not say.
+            if (own != null || !NO_IT.containsMatchIn(before)) return null
         }
-        if (own == name || (name == "it" && own == null && CALLED_ON.containsMatchIn(before))) return null
         block = facts.blockAround(block.first - 1)
     }
     return null
 }
 
+/** How far around a lambda its call and its parameters are read. */
+private const val LENT_REACH = 400
+
 /** A line that declares a function or a property, from its first word: an annotation goes on a line of its own above it. */
-private val DECLARING_LINE = regex("""(?:$MODIFIER\s+)*(?:fun|val|var)(?![\p{L}\p{Nd}_])""")
+private val DECLARING_LINE = regex("""(?:$DECLARATION_MODIFIER\s+)*(?:fun|val|var)(?![\p{L}\p{Nd}_])""")
+
+private val DECLARING_WORD = regex("""(?<![\p{L}\p{Nd}_.`])(?:fun|val|var|class|object|interface)(?![\p{L}\p{Nd}_])""")
+
+/** The types an expression is written as; one the text does not tell may be any. */
+private val TEXT_TYPES = setOf(null, "String", "String?", "kotlin.String", "kotlin.String?")
 
 /**
  * The fix that marks what gives the value [t], written at [at]: the function, the property or the parameter, where this file
@@ -342,18 +480,19 @@ internal fun markFix(
         val line = src.lastIndexOf('\n', k - 1) + 1
         val first = (line..k).first { it == k || !src[it].isWhitespace() }
         val head = DECLARING_LINE.matchAt(src, first) ?: return null
-        if (head.range.last >= k) return null
+        // The declaration, and not one before it on the line.
+        if (head.range.last >= k || !facts.code[first] || DECLARING_WORD.containsMatchIn(src.substring(head.range.last + 1, k))) return null
         return Edit(first, first, "@$EXPRESSION_MARK\n" + src.substring(line, first))
     }
     val mark =
         if (call != null) {
-            facts.functions[name]?.singleOrNull()?.let { above(it.open) }
+            facts.functions[name]
+                ?.singleOrNull()
+                ?.takeIf { f -> (f.owner == null || at in f.owner) && f.type in TEXT_TYPES && f.open !in facts.marks.functions }
+                ?.let { above(it.open) }
         } else {
-            val d = declarationOf(src, name, at) ?: return null
-            val open = enclosing(src, facts.code, d.at)
-            val parameter =
-                open >= 0 &&
-                    (facts.classes.values.any { it.ctor == open } || facts.functions.values.any { all -> all.any { it.open == open } })
+            val d = declarationOf(src, name, at)?.takeIf { it.type in TEXT_TYPES && it.at !in facts.marks.declared } ?: return null
+            val parameter = facts.reader.declares(facts.reader.openAround(d.at))
             when {
                 // Kotlin warns of an annotation on a constructor's property that does not say it is the parameter's.
                 parameter -> pastWhiteSpace(src, d.at).let { Edit(it, it, "@${if (d.property) "param:" else ""}$EXPRESSION_MARK ") }
@@ -363,30 +502,6 @@ internal fun markFix(
                 else -> null
             }
         } ?: return null
-    val html =
-        facts.importLines
-            .map { src.substring(it.start, it.end).trim() to it }
-            .filter { "no.sobernetics.streamlord.html." in it.first }
-    val seen = html.any { (line, _) -> line.endsWith(".*") || line.endsWith(".$EXPRESSION_MARK") }
-    val import = html.lastOrNull()?.second?.takeIf { !seen }
-    val edits = listOfNotNull(import?.let { Edit(it.end, it.end, "\nimport no.sobernetics.streamlord.html.$EXPRESSION_MARK") })
+    val edits = importEdits(src, HTML_PACKAGE, EXPRESSION_MARK)
     return Fix("Mark $name with @$EXPRESSION_MARK", mark.start, mark.end, mark.text, edits, preferred = false)
-}
-
-/** Where the bracket that holds [at] opens, or -1. */
-private fun enclosing(
-    src: String,
-    code: BooleanArray,
-    at: Int,
-): Int {
-    var depth = 0
-    var k = at - 1
-    while (k >= 0) {
-        if (code[k]) {
-            if (src[k] in ")]}") depth++
-            if (src[k] in "([{" && depth-- == 0) return k
-        }
-        k--
-    }
-    return -1
 }

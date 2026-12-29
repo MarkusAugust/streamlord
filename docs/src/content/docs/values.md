@@ -102,12 +102,20 @@ fun FlowContent.twoTables() {
 Without the mark, the editors and the check warn of `dataOnClick(table.load(page = 2))`: nothing
 there shows that the text is your own. The mark tells them it is an expression, and moves the
 question to where the text is made. They judge what `load` returns and what `runOnce` is given,
-so a user's name in either is still warned of, and `dataText(userName)` is as before.
+so a user's name in either is still warned of, and `dataText(userName)` is as before. A marked `var`
+is judged each time it is given a value.
 
 Mark the expression, `signal("loading")`, and not the name of a signal, `"loading"`, nor a function
 that writes HTML. IntelliJ and the [`check` tasks](/editors/#check-the-same-in-ci) see the mark in a
-library too. VS Code and `checkProject` read the text of the project alone, so there a helper from a
-library is still warned of.
+library too. VS Code and `checkProject` read the text of the project alone, and know a helper by its
+name:
+
+- A helper from a library is still warned of there.
+- So is one whose name something else in the project has without the mark.
+- They miss a value a marked parameter is given by an operator, `table + name` or `table(name)`, and
+  by a lambda passed where a `fun interface` is wanted.
+
+The `check` tasks see all of it, so run them in CI.
 
 ## Markup you built yourself
 
