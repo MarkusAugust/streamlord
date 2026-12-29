@@ -88,8 +88,8 @@ calls, `@Serializable` classes and templates); `@` offers actions with snippets;
 offers attributes; `__` offers modifiers and their values; in the options object of a backend
 action, `@get('/x', {|})`, the options not yet written; after `data-on:`, Datastar's own events
 (`datastar-fetch`, `datastar-signal-patch`) and the DOM's, in any file. A value is read as the browser reads it, so all of this works
-over several lines and in single quotes, and in a Kotlin string a `\$` or `${'$'}` before a signal
-stays as written.
+over several lines and in single quotes. In a Kotlin string a signal picked after a plain `$` is
+written `\$count`, so Kotlin leaves it alone, and a `\$` or `${'$'}` stays as written.
 
 **Signal navigation**: Go to Definition (F12, or ⌘+click on macOS and Ctrl+click elsewhere) on
 `$count` goes to every place the workspace defines it: a `data-signals` on the page, a

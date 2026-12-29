@@ -328,19 +328,19 @@ Severity: Warning.
 <!-- wrong -->
 <button data-on:click="@get('/rides', {retry: 3})"></button>
 <!-- right -->
-<button data-on:click="@get('/rides', {retry: 'always'})"></button>
+<button data-on:click="@get('/rides', {retryMaxCount: 3})"></button>
 ```
 
 More: [Datastar: @get](https://data-star.dev/reference/actions#get).
 
 ### `fetch-event-type`
 
-`datastar-fetch` is never sent with that type, so the listener never runs.
+`datastar-fetch` is never sent with that type, so the comparison is never true.
 
 Severity: Warning.
 
-Quick fix: change to `started`, `finished`, `error`, `retrying` or `retries-failed`, whichever is
-nearest.
+Quick fix: change to the nearest type, or to any of `started`, `finished`, `error`, `retrying` and
+`retries-failed` where none is near.
 
 ```html
 <!-- wrong -->

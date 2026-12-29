@@ -44,6 +44,25 @@ class CompletionTest : StreamlordTestCase() {
         assertTrue(items.toString(), items.none { it in setOf("\$is-open", "\$first-name", "\$my-x") })
     }
 
+    // A plain dollar would have Kotlin fill in a variable of its own.
+    fun `test a signal picked after a dollar in a Kotlin string is written so that it reaches the browser`() {
+        val cases =
+            listOf(
+                "dataText(\"\$<caret>\")" to "dataText(\"\\\$count\")",
+                "dataText(\"\\\$<caret>\")" to "dataText(\"\\\$count\")",
+                "dataText(\"\"\"\$<caret>\"\"\")" to "dataText(\"\"\"\${'\$'}count\"\"\")",
+                "dataBind(\"\$<caret>\")" to "dataBind(\"count\")",
+            )
+        for ((n, case) in cases.withIndex()) {
+            val (typed, wanted) = case
+            myFixture.configureByText("Picked$n.kt", "fun f() { dataSignals(\"count\" to 0, \"open\" to false); $typed }")
+            val item = myFixture.completeBasic()!!.first { it.lookupString.endsWith("count") }
+            myFixture.lookup.currentItem = item
+            myFixture.finishLookup(Lookup.NORMAL_SELECT_CHAR)
+            assertTrue(myFixture.file.text, myFixture.file.text.endsWith("$wanted }"))
+        }
+    }
+
     fun `test actions after an at sign`() {
         myFixture.configureByText("Feed.kt", "fun f() { dataOnClick(\"@<caret>\") }")
         val items = myFixture.completeBasic()!!.map { it.lookupString }

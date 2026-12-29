@@ -186,6 +186,9 @@ describe("what crosses the port", () => {
       replaceTo: 23,
       snippet: { text: "debounce.500ms", places: [{ start: 9, end: 14, choices: [] }] },
       detail: "__debounce.<duration>",
+      doc:
+        "**__debounce** on data-on\n\nDebounce the event listener.\n\n**Tags:**  \n`.500ms`: the duration, in milliseconds, or `.1s` in seconds.  \n" +
+        "`.leading`: Debounce with leading edge.  \n`.notrailing`: Debounce without trailing edge.\n\n`.leading` and `.notrailing` come after the duration.",
     });
     assert.deepEqual(signatureHelp("<div data-on:click=\"@get('/x', ", 30, false, "data-")?.parameters, [[5, 8], [10, 18]]);
   });

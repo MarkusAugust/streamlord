@@ -1,7 +1,7 @@
 {
   "data-attr": {
     "prefix": "data-attr",
-    "body": "data-attr=\"${2:expression}\"",
+    "body": "data-attr:${1:name}=\"${2:expression}\"",
     "description": "Sets one or more attributes from expressions."
   },
   "data-bind": {
@@ -11,18 +11,18 @@
   },
   "data-class": {
     "prefix": "data-class",
-    "body": "data-class=\"${2:expression}\"",
+    "body": "data-class:${1:name}=\"${2:expression}\"",
     "description": "Toggles CSS classes from boolean expressions."
   },
   "data-computed": {
     "prefix": "data-computed",
-    "body": "data-computed=\"${2:expression}\"",
+    "body": "data-computed:${1:name}=\"${2:expression}\"",
     "description": "A read-only signal derived from other signals."
   },
   "data-effect": {
     "prefix": "data-effect",
     "body": "data-effect=\"${2:expression}\"",
-    "description": "Runs an expression whenever a signal it reads changes."
+    "description": "Runs an expression on page load and whenever a signal it reads changes."
   },
   "data-ignore": {
     "prefix": "data-ignore",
@@ -32,17 +32,17 @@
   "data-ignore-morph": {
     "prefix": "data-ignore-morph",
     "body": "data-ignore-morph",
-    "description": "This element is never morphed."
+    "description": "A patch leaves this element and its children as they are, as long as the element in the patch has the attribute too."
   },
   "data-indicator": {
     "prefix": "data-indicator",
     "body": "data-indicator=\"${2:signal}\"",
-    "description": "A boolean signal that is true while a fetch from this element is in flight."
+    "description": "A boolean signal that is true from when this element's request starts until it finishes. It stays true when the response is JavaScript or an invalid form stops the request."
   },
   "data-init": {
     "prefix": "data-init",
     "body": "data-init=\"${2:expression}\"",
-    "description": "Runs an expression once when the element enters the DOM."
+    "description": "Runs an expression when the element enters the DOM, and again when the attribute's value changes."
   },
   "data-json-signals": {
     "prefix": "data-json-signals",
@@ -72,7 +72,7 @@
   "data-on-signal-patch-filter": {
     "prefix": "data-on-signal-patch-filter",
     "body": "data-on-signal-patch-filter=\"${2:{include: /.*/\\}}\"",
-    "description": "Filters which signal patches trigger data-on-signal-patch."
+    "description": "Filters which signal patches trigger data-on-signal-patch on the same element."
   },
   "data-preserve-attr": {
     "prefix": "data-preserve-attr",
@@ -91,12 +91,12 @@
   },
   "data-signals": {
     "prefix": "data-signals",
-    "body": "data-signals=\"${2:expression}\"",
+    "body": "data-signals:${1:name}=\"${2:expression}\"",
     "description": "Declares signals. Dotted names create nested signals."
   },
   "data-style": {
     "prefix": "data-style",
-    "body": "data-style=\"${2:expression}\"",
+    "body": "data-style:${1:property}=\"${2:expression}\"",
     "description": "Sets inline styles from expressions."
   },
   "data-text": {
@@ -111,53 +111,53 @@
   },
   "data-animate": {
     "prefix": "data-animate",
-    "body": "data-animate=\"${2:expression}\"",
-    "description": "Pro: Pro. Animates an attribute, or each attribute of the object form, whenever the expression's signals change."
+    "body": "data-animate:${1:attribute}=\"${2:expression}\"",
+    "description": "Pro. Animates an attribute, or each attribute of the object form, whenever the expression's signals change."
   },
   "data-custom-validity": {
     "prefix": "data-custom-validity",
     "body": "data-custom-validity=\"${2:expression}\"",
-    "description": "Pro: Pro. Custom form validation: '' is valid, any other string is the message."
+    "description": "Pro. Custom form validation: '' is valid, any other string is the message."
   },
   "data-match-media": {
     "prefix": "data-match-media",
     "body": "data-match-media:${1:name}=\"${2:value}\"",
-    "description": "Pro: Pro. A boolean signal that follows a media query."
+    "description": "Pro. A boolean signal that follows a media query."
   },
   "data-on-raf": {
     "prefix": "data-on-raf",
     "body": "data-on-raf=\"${2:expression}\"",
-    "description": "Pro: Pro. Runs on every animation frame."
+    "description": "Pro. Runs on every animation frame."
   },
   "data-on-resize": {
     "prefix": "data-on-resize",
     "body": "data-on-resize=\"${2:expression}\"",
-    "description": "Pro: Pro. Runs when the element's size changes."
+    "description": "Pro. Runs when the element's size changes."
   },
   "data-persist": {
     "prefix": "data-persist",
     "body": "data-persist=\"${2:{include: /.*/\\}}\"",
-    "description": "Pro: Pro. Persists signals in local or session storage."
+    "description": "Pro. Persists signals in local or session storage."
   },
   "data-query-string": {
     "prefix": "data-query-string",
     "body": "data-query-string=\"${2:{include: /.*/\\}}\"",
-    "description": "Pro: Pro. Two-way sync between signals and the URL query string."
+    "description": "Pro. Two-way sync between signals and the URL query string."
   },
   "data-replace-url": {
     "prefix": "data-replace-url",
     "body": "data-replace-url=\"${2:expression}\"",
-    "description": "Pro: Pro. Replaces the browser URL without reloading."
+    "description": "Pro. Replaces the browser URL without reloading."
   },
   "data-scroll-into-view": {
     "prefix": "data-scroll-into-view",
     "body": "data-scroll-into-view",
-    "description": "Pro: Pro. Scrolls the element into view."
+    "description": "Pro. Scrolls the element into view."
   },
   "data-view-transition": {
     "prefix": "data-view-transition",
     "body": "data-view-transition=\"${2:expression}\"",
-    "description": "Pro: Pro. Sets the element's view-transition-name."
+    "description": "Pro. Sets the element's view-transition-name."
   },
   "data-on:click @post": {
     "prefix": "data-on:click",
@@ -167,6 +167,6 @@
   "data-init @get": {
     "prefix": "data-init",
     "body": "data-init=\"@get('${1:/path}')\"",
-    "description": "Open a stream when the element appears."
+    "description": "Open a stream when the page loads or the element is patched in."
   }
 }
