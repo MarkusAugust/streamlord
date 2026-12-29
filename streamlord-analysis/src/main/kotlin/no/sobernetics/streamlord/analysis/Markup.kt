@@ -2540,13 +2540,13 @@ public class MarkupValidator(
     }
 
     /**
-     * [attr] as the object form of [name], which keeps [as] as written; null where its value holds both quotes, or is
+     * [attr] as the object form of [name], which keeps the capitals of [key]; null where its value holds both quotes, or is
      * statements, which no property holds.
      */
     private fun objectFormFix(
         attr: Attribute,
         name: String,
-        `as`: String,
+        key: String,
     ): Fix? {
         val written = attr.value ?: return null
         val value = asProperty(written, decodeEntities(written).text) ?: return null
@@ -2557,7 +2557,7 @@ public class MarkupValidator(
                 else -> return null
             }
         val end = attr.valueEnd + if (attr.quoted) 1 else 0
-        return Fix("Use the object form", attr.nameStart, end, "$name=$quote{$`as`: $value}$quote")
+        return Fix("Use the object form", attr.nameStart, end, "$name=$quote{$key: $value}$quote")
     }
 
     /**
