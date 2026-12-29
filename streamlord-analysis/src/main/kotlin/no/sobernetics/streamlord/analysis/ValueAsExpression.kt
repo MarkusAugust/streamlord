@@ -141,7 +141,7 @@ internal fun Analyzer.valueAsExpressionIssues(
             if (shows) {
                 "Put the value in an attribute of its own, such as data-$name, and read it with $read."
             } else {
-                "Write a value into it with a helper, such as js(${shortened(text)})."
+                "Text from outside goes into an expression through a helper, such as get(url) or js(text)."
             }
         val fix = if (fits) statementStart(src, lex, site)?.let { moveFix(src, arg, it, name, read) } else null
         out +=

@@ -105,6 +105,9 @@ private val WRITTEN_AFTER = regex("""^(?:\.[A-Za-z_][A-Za-z0-9_]*)*\s*(?:\+\+|--
 private val WRITTEN_BEFORE = regex("""(?:\+\+|--)\s*$""")
 internal val LITERAL_SIGNAL = regex("""\$[A-Za-z_]""")
 
+/** A parenthesis that groups, and calls nothing: `&& (`, `!(`, `(` first. */
+private val OPENS_GROUP = regex("""(?:^|[^\w$)\]\s])\s*\($""")
+
 /** How far around a template its expression is read for what is done with it. */
 private const val AROUND = 200
 
@@ -270,7 +273,22 @@ internal fun Analyzer.traps(
                 }
             }
         val text = if (s.text != PLACEHOLDER) own(ip)?.takeIf { it.startsWith("js(") } else null
-        val meansText = text?.let { " If you mean Kotlin's text, write ${"$".repeat(ip.dollars)}{$it}." }.orEmpty()
+        val meansText =
+            when {
+                text == null -> {
+                    ""
+                }
+
+                // `evt.key === 'Enter' && ($action)`: parentheses are written around code, which js would turn into text.
+                s.text.startsWith(")", ip.decodedStart + PLACEHOLDER.length) &&
+                    OPENS_GROUP.containsMatchIn(s.text.substring(maxOf(0, ip.decodedStart - AROUND), ip.decodedStart)) -> {
+                    " If it is an expression your own code hands it, say so with @Suppress(\"KotlinInterpolationInspection\")."
+                }
+
+                else -> {
+                    " If you mean Kotlin's text, write ${"$".repeat(ip.dollars)}{$text}."
+                }
+            }
         val fact =
             if (meant == Swallowed.EITHER) {
                 "Kotlin fills in its own $name here, so the browser gets the server's value and not a signal."
@@ -364,9 +382,12 @@ internal fun escapedWith(
     fact: ValueFact?,
 ): Escaped? {
     if (request != null) return Escaped("Write $request instead of the string, which escapes the text.")
-    if (CALLS_HELPER.containsMatchIn(ip.text)) return null
-    val write = if (fact.isString()) "Write" else "If it is text, write"
-    val call = "js(${shortened(ip.text)})"
+    // `'Hello ${js(name)}'`: js is right, and the quotes around it are not.
+    val inQuotes = region == Region.STRING && JS_CALL.matchEntire(ip.text.trim()) != null
+    if (!inQuotes && CALLS_HELPER.containsMatchIn(ip.text)) return null
+    val sure = inQuotes || fact.isString()
+    val write = if (sure) "Write" else "If it is text, write"
+    val call = if (inQuotes) shortened(ip.text) else "js(${shortened(ip.text)})"
     if (ip.kind == InterpolationKind.OPERAND) {
         return Escaped("$write $call, without JavaScript's quotes around it: js writes the text as a quoted string.")
     }
@@ -380,12 +401,18 @@ internal fun escapedWith(
             val to = if (quoted.last) quoted.close + 1 else ip.end
             val before = if (quoted.first) "" else "${quoted.quote} + "
             val after = if (quoted.last) "" else " + ${quoted.quote}"
-            val whole = before + "$".repeat(ip.dollars) + "{js(${ip.text.trim()})}" + after
+            val whole = before + "$".repeat(ip.dollars) + "{${if (inQuotes) ip.text.trim() else "js(${ip.text.trim()})"}}" + after
             // The JavaScript string as it is to be, where it is short enough to show.
             val all = src.substring(quoted.open, from) + before + shown + after + src.substring(to, quoted.close + 1)
             Escaped(
                 "$write ${if (all.length <= SHOWN) all else before + shown + after}: js writes the text as a quoted string of its own.",
-                Fix("Write it with js", from, to, whole, importEdits(src, HTML_PACKAGE, "js")).takeIf { fact.isString() },
+                Fix(
+                    if (inQuotes) "Take js out of the quotes" else "Write it with js",
+                    from,
+                    to,
+                    whole,
+                    importEdits(src, HTML_PACKAGE, "js"),
+                ).takeIf { sure },
             )
         }
 
@@ -398,6 +425,9 @@ internal fun escapedWith(
         }
     }
 }
+
+/** One call of `js`, and nothing beside it. */
+private val JS_CALL = regex("""js\((?:[^()]|\([^()]*\))*\)""")
 
 /** The longest JavaScript string a message shows whole. */
 private const val SHOWN = 60
