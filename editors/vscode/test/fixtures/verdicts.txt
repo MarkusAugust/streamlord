@@ -17597,6 +17597,13 @@ key-case-wire 786-794 hint: Written on the wire as data-signals:hs-flag, which D
 unknown-action 538-543 warning: Unknown action @pots. Did you mean @post?
   fix "Change to @post" 538-543 "@post"
 == real/kotlin/KtorRoutes.kt
+== real/kotlin/MarkedKit.kt
+== real/kotlin/MarkedPage.kt
+value-as-expression 157-173 warning: Datastar runs data-show as code, and nothing shows that `table.markedBusy` is your own: text from outside in it would run. Text from outside goes into an expression through a helper, such as get(url) or js(text). If it is an expression your own code makes, mark what gives it with @DatastarExpression.
+value-as-expression 202-240 warning: Datastar runs data-on as code, and nothing shows that `table.markedLoad(set("markedP…` is your own: text from outside in it would run. Text from outside goes into an expression through a helper, such as get(url) or js(text). If it is an expression your own code makes, mark what gives it with @DatastarExpression.
+value-as-expression 403-432 warning: Datastar runs data-on as code, and nothing shows that `table.markedLoad(fromOutside)` is your own: text from outside in it would run. Text from outside goes into an expression through a helper, such as get(url) or js(text). If it is an expression your own code makes, mark what gives it with @DatastarExpression.
+value-as-expression 536-550 warning: Datastar runs data-on as code, and nothing shows that `ownHelper("a")` is your own: text from outside in it would run. Text from outside goes into an expression through a helper, such as get(url) or js(text). If it is an expression your own code makes, mark what gives it with @DatastarExpression.
+  fix "Mark ownHelper with @DatastarExpression" 439-439 "@DatastarExpression\n" (not preferred)
 == real/kotlin/Names.kt
 unknown-attribute 444-456 hint: data-persits is not a Datastar attribute. Did you mean data-persist?
   fix "Change to data-persist" 444-456 "data-persist"
