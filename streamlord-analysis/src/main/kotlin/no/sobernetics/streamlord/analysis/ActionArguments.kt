@@ -495,7 +495,10 @@ internal fun actionArgumentIssues(
                         issue(
                             v.start,
                             v.end,
-                            takes + "${shown(v)} is a value, so Datastar throws a TypeError as it calls it.",
+                            takes +
+                                "${shown(
+                                    v,
+                                )} is a value, so Datastar throws a TypeError as it calls it, unless the signal holds a function.",
                             IssueCode.ACTION_ARGUMENT,
                             listOf(Fix("Add () =>", v.start, v.start, "() => ")),
                         )

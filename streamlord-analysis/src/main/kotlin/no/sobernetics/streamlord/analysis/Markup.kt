@@ -1021,7 +1021,27 @@ internal fun rawKeyNote(
     }
 }
 
+/** The names data-on alone hands its expression. */
+private val EVENT_READ = regex("""\b(?:evt|event)\b""")
+
 private const val PROPERTY_MODIFIER = "__prop."
+
+/** What is said of a request sent by an effect whose element has an indicator; [ready] where the indicator listens from the first. */
+internal fun indicatorLoopMessage(
+    effect: String,
+    indicator: String,
+    init: String,
+    ready: Boolean,
+): String =
+    (
+        if (ready) {
+            "A request sent by $effect sets the signal of $indicator while the effect runs, so the effect reads that signal as well " +
+                "and sends the request again and again. "
+        } else {
+            "A request $effect sends as it is applied starts before $indicator exists, which misses it, and a later one sets the " +
+                "indicator's signal while the effect runs, so the effect sends it again and again. "
+        }
+    ) + "Send it from $init${if (ready) "" else ", after $indicator"}, or put it in @peek(() => ...)."
 
 /** The modifiers of `data-on` with which it hears events sent to other elements than its own. */
 private val LISTENS_ELSEWHERE = setOf("window", "document", "outside", "capture")
@@ -1541,7 +1561,7 @@ public class MarkupValidator(
                 continue
             }
             if (spec.name == "bind" && !templated) propertyCase(attr)?.let { issues += it }
-            if (parsed.key != null && !templated) issues += validateKeyCase(attr, parsed, spec, prefix, tag.name)
+            if (parsed.key != null && !templated) issues += validateKeyCase(attr, parsed, spec, prefix, tag)
             val named = validateSignalNames(attr, parsed, spec, prefix, templated)
             issues += named
             if (!templated) issues += validateDottedKey(attr, parsed, spec, prefix)
@@ -1798,6 +1818,7 @@ public class MarkupValidator(
                     )
                 val dollars = if (objectForm) dollarKeys(decoded.text, judged) else emptyList()
                 for (issue in dollars.ifEmpty { aroundPlaceholders(decoded.text, judged) }) {
+                    if (spec.name == "computed" && issue.readsItself(decoded.text, parsed.key)) continue
                     val (start, end) = source(issue.start, issue.end)
                     issues +=
                         issue.copy(
@@ -1852,9 +1873,16 @@ public class MarkupValidator(
         if (!kotlin) issues += filterWithoutListener(tag, prefix)
         issues += indicatorWithoutAction(tag, prefix, tagSource)
         issues += indicatorAfterInit(tag, prefix, tagSource, movable)
+        issues += indicatorLoop(tag, prefix)
         issues += showWithHidden(tag, prefix, tagSource)
         issues += repeatedAttributes(tag, prefix, tagSource)
-        return issues
+        val bare = tag.attributes.filter { it.value != null && !it.quoted }
+        if (bare.isEmpty()) return issues
+
+        // A value without quotes ends at a space or a `>`, and a quote at its start would be the attribute's.
+        fun breaks(fix: Fix) =
+            bare.any { fix.start >= it.valueStart && fix.end <= it.valueEnd } && fix.text.any { it.isWhitespace() || it in "\"'`=<>" }
+        return issues.map { issue -> if (issue.fixes.any(::breaks)) issue.copy(fixes = issue.fixes.filterNot(::breaks)) else issue }
     }
 
     /**
@@ -2308,7 +2336,7 @@ public class MarkupValidator(
         return Issue(
             start,
             start + property.length,
-            "The browser lowercases attribute names, so Datastar binds to ${property.asciiLowercase()}, a property no element has. " +
+            "The browser lowercases attribute names, so Datastar binds to ${property.asciiLowercase()}, and not to $property. " +
                 "Write $PROPERTY_MODIFIER$kebab.",
             Severity.WARNING,
             IssueCode.KEY_CASE,
@@ -2316,15 +2344,53 @@ public class MarkupValidator(
         )
     }
 
-    /** Whether an effect's [js] sends a request as it first runs. One behind a condition, `$q && @get('/x')`, may wait for the signal. */
-    internal fun effectSends(js: String): Boolean = backendAction.matchAt(js, js.indexOfFirst { !isJsSpace(it) }.coerceAtLeast(0)) != null
+    /**
+     * `data-effect` that sends a request, with `data-indicator` on the same element: the request sets the indicator's signal
+     * while the effect runs, so the effect reads that signal too and sends again whenever a request ends.
+     */
+    private fun indicatorLoop(
+        tag: Tag,
+        prefix: String,
+    ): List<Issue> {
+        val indicator = indicatorOf(tag, prefix) ?: return emptyList()
+        val effect = tag.attributes.firstOrNull { it.name.asciiLowercase() == "${prefix}effect" && it.value != null } ?: return emptyList()
+        val js = decodeEntities(effect.value!!).text
+        if (!sendsAtOnce(js)) return emptyList()
+        val fix =
+            if ('$' !in js) {
+                Fix("Change to ${prefix}init", effect.nameStart, effect.nameEnd, "${prefix}init")
+            } else {
+                backendCall(js)?.takeIf { js == effect.value }?.let {
+                    val from = effect.valueStart + it.first
+                    val to = effect.valueStart + it.last + 1
+                    Fix("Put the request in @peek", from, to, "@peek(() => ${js.substring(it)})")
+                }
+            }
+        val message = indicatorLoopMessage("${prefix}effect", "${prefix}indicator", "${prefix}init", indicator.nameStart < effect.nameStart)
+        return listOf(
+            Issue(effect.nameStart, effect.nameEnd, message, Severity.WARNING, IssueCode.INDICATOR_LOOP, listOfNotNull(fix)),
+        )
+    }
 
-    /** Whether the client runs the attribute [name] as it applies it: `data-init`, `data-effect`, and an interval whose first run is `.leading`. */
+    /** Where in [js] its one backend action is called, up to its closing parenthesis. */
+    private fun backendCall(js: String): IntRange? {
+        val regions = jsRegions(js)
+        val start = backendAction.findAll(js).filter { regions[it.range.first] == Region.CODE }.singleOrNull() ?: return null
+        var depth = 0
+        for (at in start.range.last until js.length) {
+            if (regions[at] != Region.CODE) continue
+            if (js[at] == '(') depth++
+            if (js[at] == ')' && --depth == 0) return start.range.first..at
+        }
+        return null
+    }
+
+    /** Whether the client runs the attribute [name] as it applies it: `data-init`, and an interval whose first run is `.leading`. */
     private fun runsAtOnce(
         name: String,
         prefix: String,
     ): Boolean {
-        if (name == "${prefix}init" || name == "${prefix}effect") return true
+        if (name == "${prefix}init") return true
         val interval = catalog.parseAttributeName(name, prefix)?.takeIf { it.spec?.name == "on-interval" } ?: return false
         return interval.modifiers.any { it.name == "duration" && "leading" in it.args }
     }
@@ -2334,8 +2400,8 @@ public class MarkupValidator(
      * applies an element's attributes in their order, and `data-init` runs at once, so the request
      * has started before the indicator listens for it, and the signal stays false. With a modifier
      * the init waits, a delay or a view transition, and the indicator is there in time. The fix moves
-     * the indicator before the init; `data-effect` and an interval with `.leading` run at once too. Where the text is not [movable], a Kotlin string that may write a
-     * quote, a backslash or a dollar escaped, only when it holds none.
+     * the indicator before the init; an interval with `.leading` runs at once too. Where the text is
+     * not [movable], a Kotlin string that may write a quote, a backslash or a dollar escaped, only when it holds none.
      */
     private fun indicatorAfterInit(
         tag: Tag,
@@ -2352,16 +2418,7 @@ public class MarkupValidator(
         if (at < 0) return emptyList()
         val init =
             attrs.subList(0, at).firstOrNull {
-                runsAtOnce(it.name.asciiLowercase(), prefix) && it.value != null &&
-                    decodeEntities(it.value).text.let { js ->
-                        if (it.name.asciiLowercase() ==
-                            "${prefix}effect"
-                        ) {
-                            effectSends(js)
-                        } else {
-                            sendsAtOnce(js)
-                        }
-                    }
+                runsAtOnce(it.name.asciiLowercase(), prefix) && it.value != null && sendsAtOnce(decodeEntities(it.value).text)
             } ?: return emptyList()
         val first = init.name.asciiLowercase().substringBefore("__")
         val again = first != "${prefix}init"
@@ -2830,8 +2887,9 @@ public class MarkupValidator(
         parsed: ParsedAttribute,
         spec: AttributeSpec,
         prefix: String,
-        tagName: String,
+        tag: Tag,
     ): List<Issue> {
+        val tagName = tag.name
         val colon = attr.name.indexOf(':')
         if (colon < 0 || spec.keyCase == null) return emptyList()
         val key = attr.name.substring(colon + 1).substringBefore("__")
@@ -2885,8 +2943,8 @@ public class MarkupValidator(
         }
         val near = if (event) catalog.nearDomEvent(lower) else null
         if (near != null) {
-            val fix = Fix("Change to $near", keyStart, keyStart + key.length, near)
-            val message = "No browser sends an event named $lower. Did you mean $near?"
+            val fix = Fix("Change to $near", keyStart, keyStart + key.length, near, preferred = false)
+            val message = unknownEventMessage(lower, near)
             return listOf(Issue(keyStart, keyStart + key.length, message, Severity.WARNING, IssueCode.UNKNOWN_EVENT, listOf(fix)))
         }
         // __window listens elsewhere, and __capture hears what is sent to the elements inside.
@@ -2899,7 +2957,11 @@ public class MarkupValidator(
                         .modifiers
                         .map { it.name }
                 val modifiers = parsed.modifiers.filter { it.name in kept }.joinToString("") { "__${it.text}" }
-                val fix = Fix("Change to ${prefix}init", attr.nameStart, attr.nameEnd, "${prefix}init$modifiers").takeIf { init }
+                val fix =
+                    Fix("Change to ${prefix}init", attr.nameStart, attr.nameEnd, "${prefix}init$modifiers").takeIf {
+                        init && tag.attributes.none { a -> a.name.asciiLowercase().startsWith("${prefix}init") } &&
+                            !EVENT_READ.containsMatchIn(attr.value.orEmpty())
+                    }
                 return listOf(
                     Issue(attr.nameStart, attr.nameEnd, "$why $instead", Severity.WARNING, IssueCode.UNKNOWN_EVENT, listOfNotNull(fix)),
                 )

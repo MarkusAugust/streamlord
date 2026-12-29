@@ -83,6 +83,8 @@ class FixesHoldTest {
                         IssueCode.BARE_NAME,
                     ),
                 IssueCode.UNKNOWN_ACTION to setOf(IssueCode.PRO_ACTION),
+                // The indicator that came after the effect comes after the init.
+                IssueCode.INDICATOR_LOOP to setOf(IssueCode.INDICATOR_ORDER),
                 IssueCode.UNKNOWN_OPTION to setOf(IssueCode.OPTION_VALUE, IssueCode.FILTER_PATTERN),
                 // The duration is the author's to choose.
                 IssueCode.UNKNOWN_MODIFIER to setOf(IssueCode.MODIFIER_ARGS),

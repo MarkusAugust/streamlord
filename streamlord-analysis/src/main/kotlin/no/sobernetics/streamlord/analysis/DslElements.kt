@@ -173,7 +173,7 @@ internal fun Analyzer.dslElementIssues(
                     IssueCode.WRONG_ELEMENT,
                 )
         }
-        val event = dslEvent(site)?.takeIf { !site.trailingLambda }
+        val event = dslEvent(site)?.takeIf { !site.trailingLambda && site.args.size == if (site.name == "dataOn") 2 else 1 }
         neverReaches(event.orEmpty(), e.name)?.let { (why, init) ->
             val instead = if (init) "Write dataInit for what runs as the element appears." else "Put ${site.name} on the form."
             out += issue(site, "$why $instead", IssueCode.UNKNOWN_EVENT)

@@ -1032,13 +1032,13 @@ public class ExpressionValidator(
                     while (js.getOrNull(from - 1).isJsNamePart()) from--
                     val head = js.substring(from, r.start)
                     // $a$b is two signals with nothing between them, which the parser tells of.
-                    if ('$' !in head) {
+                    if ('$' !in head && !page.inScript("$head$")) {
                         issues +=
                             Issue(
                                 fromScript(from),
                                 end,
-                                "Datastar rewrites $written where it stands, right after $head, so the browser reads a variable " +
-                                    "named $head$, which no page has. Put an operator between the two.",
+                                "Datastar rewrites $written where it stands, so the browser reads $head$ and then a property of it. " +
+                                    "Put an operator between $head and $written.",
                                 Severity.WARNING,
                                 IssueCode.BARE_NAME,
                             )
@@ -1138,7 +1138,7 @@ public class ExpressionValidator(
         if (attribute != null) issues += scopeNameIssues(text, attribute, handed, prefix, parsed, ::toText)
         issues += bareNameIssues(text, attribute, !objectForm, catalog, handed.names, page, parsed, ::toText)
         if (objectForm && attribute != null) objectExpectedIssue(attribute, prefix, parsed, ::toText)?.let { issues += it }
-        if (!objectForm && attribute?.name == "computed") computedFunctionIssue(text, prefix, parsed)?.let { issues += it }
+        if (!objectForm && attribute?.name == "computed") computedFunctionIssue(text, prefix, parsed, page)?.let { issues += it }
         return issues
     }
 

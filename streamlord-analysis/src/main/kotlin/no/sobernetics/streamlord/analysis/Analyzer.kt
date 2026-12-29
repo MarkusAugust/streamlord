@@ -215,9 +215,6 @@ private val KOTLIN_OWN =
 /** Words of a sentence before or after a value: no quote, bracket or operator. */
 private val WORDS_BESIDE = regex("""[\p{L}\p{M}\p{Nd} ,.!:]*""")
 
-/** A word JavaScript takes a value after. */
-private val JS_OPERATOR_WORD = regex("""^\s*(?:typeof|void|await|new|return)\b|\b(?:in|instanceof)\s*$""")
-
 /** The words every message of a refusal of the DSL's as the page renders has. */
 private val STREAMLORD_REFUSES = regex("""Streamlord (?:refuses|throws)|as the page renders""")
 
@@ -484,9 +481,9 @@ public class Analyzer {
             // An answer sends its script as it is, and the client sets it as the element's text: only a stream escapes a script end.
             val answer = catalog.eventCalls[site.name]?.response == true
             if (!answer) catalog.scriptCallSites[site.name]?.let { issues += checkScriptSite(site, it) }
-            catalog.htmlCallSites[site.name]?.let { issues += checkPatchSite(site, it, opts, src, lex, eventCalls) }
+            catalog.htmlCallSites[site.name]?.let { issues += checkPatchSite(site, it, opts, src, lex, eventCalls, page) }
             val event = site.name in eventCallNames && site.name !in htmlSiteNames
-            if (event) issues += eventArgumentIssues(site, null, eventCalls, opts.prefix, src)
+            if (event) issues += eventArgumentIssues(site, null, eventCalls, opts.prefix, page)
             issues += checkKeyCaseSite(site, src, lex, opts)
             issues += modifierLambdaIssues(site, src, lex)
             if (issues.isNotEmpty()) out += SiteIssues(site, null, issues)
@@ -494,7 +491,7 @@ public class Analyzer {
         // The calls whose arguments core alone judges, those the loop above has not read.
         for (site in findCallSites(src, eventOnlyNames, lex)) {
             if (foreign(site.name, site.nameStart)) continue
-            val issues = eventArgumentIssues(site, null, eventCalls, opts.prefix, src)
+            val issues = eventArgumentIssues(site, null, eventCalls, opts.prefix, page)
             if (issues.isNotEmpty()) out += SiteIssues(site, null, issues)
         }
         out += indicatorOrderIssues(src, lex, foreign)
@@ -558,6 +555,7 @@ public class Analyzer {
         src: String,
         lex: KotlinLex,
         eventCalls: EventCalls,
+        page: PageNames,
     ): List<Issue> {
         val s = markupString(site, spec, src, lex)
         if (s == null && !site.trailingLambda) return emptyList()
@@ -596,7 +594,7 @@ public class Analyzer {
                     code = IssueCode.MODE_NEEDS_SELECTOR,
                 )
         }
-        issues += eventArgumentIssues(site, selectorArg, eventCalls, opts.prefix, src)
+        issues += eventArgumentIssues(site, selectorArg, eventCalls, opts.prefix, page)
         if (s != null && modeKnown != null && eventCalls.ours(site)) {
             blankElementsIssue(site, eventCalls, s, modeKnown, selectorArg)?.let { issues += it }
         }
@@ -637,33 +635,44 @@ public class Analyzer {
                 null
             ) {
                 return !s.unterminated && s.interpolations.isEmpty() &&
-                    (if (init.name == "dataEffect") markup.effectSends(s.text) else markup.sendsAtOnce(s.text))
+                    markup.sendsAtOnce(s.text)
             }
             return backendHelper.matchAt(arg.text, 0) != null
         }
         val sending = sites.filter { it.name != "dataIndicator" && sendsAtOnce(it) }.map { blockOf(it.nameStart) to it }
-        return sites
-            .filter { it.name == "dataIndicator" }
-            .mapNotNull { ind ->
-                val block = blockOf(ind.nameStart) ?: return@mapNotNull null
-                val init = sending.firstOrNull { it.first == block && it.second.nameStart < ind.nameStart } ?: return@mapNotNull null
-                val again = init.second.name != "dataInit"
-                SiteIssues(
-                    ind,
-                    null,
-                    listOf(
-                        Issue(
-                            ind.nameStart,
-                            ind.nameStart + ind.name.length,
-                            "dataIndicator comes after ${init.second.name}, which starts its ${if (again) "first " else ""}request as " +
-                                "Datastar applies it, before the indicator exists, so the signal stays false${if (again) " for that one" else ""}. Call dataIndicator first.",
-                            Severity.WARNING,
-                            IssueCode.INDICATOR_ORDER,
-                            listOfNotNull(callFirst(src, lex, ind, init.second)),
-                        ),
-                    ),
-                )
+        val inits = sending.filter { it.second.name == "dataInit" }.groupBy { it.first }
+        val indicators = sites.filter { it.name == "dataIndicator" }.reversed().associateBy { blockOf(it.nameStart) }
+        val loops =
+            sending.filter { it.second.name == "dataEffect" }.mapNotNull { (block, effect) ->
+                val ind = block?.let(indicators::get) ?: return@mapNotNull null
+                val message = indicatorLoopMessage("dataEffect", "dataIndicator", "dataInit", ind.nameStart < effect.nameStart)
+                val end = effect.nameStart + effect.name.length
+                SiteIssues(effect, null, listOf(Issue(effect.nameStart, end, message, Severity.WARNING, IssueCode.INDICATOR_LOOP)))
             }
+        return loops +
+            sites
+                .filter { it.name == "dataIndicator" }
+                .mapNotNull { ind ->
+                    val block = blockOf(ind.nameStart) ?: return@mapNotNull null
+                    val init =
+                        inits[block]?.firstOrNull { it.second.nameStart < ind.nameStart }
+                            ?: return@mapNotNull null
+                    SiteIssues(
+                        ind,
+                        null,
+                        listOf(
+                            Issue(
+                                ind.nameStart,
+                                ind.nameStart + ind.name.length,
+                                "dataIndicator comes after dataInit, which starts its request as Datastar applies it, " +
+                                    "before the indicator exists, so the signal stays false. Call dataIndicator first.",
+                                Severity.WARNING,
+                                IssueCode.INDICATOR_ORDER,
+                                listOfNotNull(callFirst(src, lex, ind, init.second)),
+                            ),
+                        ),
+                    )
+                }
     }
 
     /**
@@ -1291,7 +1300,7 @@ public class Analyzer {
         val strings = listOfNotNull(expressionString(site, spec, src, lex)) + site.moreStrings(spec)
         val oneValue = site.name.takeIf { spec.oneValue }
         // dataAttr("viewBox", expression = "...") has its key all the same.
-        val objectForm = !site.keyed && (site.named("expression") == null || site.positional.isEmpty())
+        val objectForm = !site.keyed && site.args.size == 1
         return strings.flatMap { s ->
             // An attribute's expression passes ExpressionGuard as the page renders, which refuses an empty one.
             if (attribute != null && !s.unterminated && s.interpolations.isEmpty() && s.text.isBlank()) {
@@ -1306,6 +1315,10 @@ public class Analyzer {
                 )
             } else {
                 expressionIssues(s, src, opts, page, helpers, named, attribute, dslEvent(site), oneValue, objectForm)
+                    .filterNot {
+                        site.name == "dataComputed" &&
+                            it.readsItself(src, (site.named("name") ?: site.positional.firstOrNull())?.string?.text)
+                    }
             }
         }
     }
@@ -1445,13 +1458,15 @@ public class Analyzer {
         val before = s.text.substring(0, ip.decodedStart)
         val after = s.text.substring(ip.decodedStart + PLACEHOLDER.length)
         if (WORDS_BESIDE.matchEntire(before) == null || WORDS_BESIDE.matchEntire(after) == null) return null
-        if ((before + after).none { it.isLetter() } || JS_OPERATOR_WORD.containsMatchIn(before)) return null
+        // What js writes is a string, and `'Bo'.length` is code that works.
+        if (JsParser.expression("($before''$after)").error == null) return null
         val written = listOf(before.quoted(), src.substring(ip.start, ip.end), after.quoted()).filter { it != "''" }.joinToString(" + ")
-        val fix = if (s.literals.size == 1) Fix("Change to $written", s.contentStart, s.contentEnd, written) else null
+        val template = src.startsWith("$", ip.start)
+        val fix = if (s.literals.size == 1 && template) Fix("Change to $written", s.contentStart, s.contentEnd, written) else null
         return Issue(
             s.start,
             s.end,
-            "Datastar runs the value as code, so the text beside js needs quotes of its own: $written.",
+            "Datastar runs the value as code, so the text beside js needs quotes of its own" + if (template) ": $written." else ".",
             Severity.ERROR,
             IssueCode.EXPRESSION_SYNTAX,
             listOfNotNull(fix),
@@ -1581,10 +1596,10 @@ public class Analyzer {
                 Issue(
                     start = key.start,
                     end = key.end,
-                    message = "No browser sends an event named $name. Did you mean $near?",
+                    message = unknownEventMessage(name, near),
                     severity = Severity.WARNING,
                     code = IssueCode.UNKNOWN_EVENT,
-                    fixes = listOf(Fix("Change to $near", key.contentStart, key.contentEnd, near)),
+                    fixes = listOf(Fix("Change to $near", key.contentStart, key.contentEnd, near, preferred = false)),
                 ),
             )
         }

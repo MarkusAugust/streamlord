@@ -141,6 +141,7 @@ public enum class IssueCode(
     PREFIX_MISMATCH("prefix-mismatch"),
     INDICATOR_WITHOUT_ACTION("indicator-without-action"),
     INDICATOR_ORDER("indicator-order"),
+    INDICATOR_LOOP("indicator-loop"),
     INDICATOR_SHARED("indicator-shared"),
     INDICATOR_INVALID_FORM("indicator-invalid-form"),
     SHOW_WITH_HIDDEN("show-with-hidden"),

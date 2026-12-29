@@ -58,6 +58,7 @@ public fun topicOf(code: IssueCode): Topic =
         IssueCode.PREFIX_MISMATCH,
         IssueCode.INDICATOR_WITHOUT_ACTION,
         IssueCode.INDICATOR_ORDER,
+        IssueCode.INDICATOR_LOOP,
         IssueCode.INDICATOR_SHARED,
         IssueCode.INDICATOR_INVALID_FORM,
         IssueCode.SHOW_WITH_HIDDEN,

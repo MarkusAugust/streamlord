@@ -1400,6 +1400,7 @@ private class Parser(
         when (node.type) {
             JsKind.IDENT -> {
                 if (inAsync() && node.name == "await") raise(node.start, "Cannot use 'await' as identifier inside an async function")
+                if (!isBinding) assigned += node.name
             }
 
             JsKind.OBJECT_PATTERN, JsKind.ARRAY_PATTERN, JsKind.ASSIGN_PATTERN, JsKind.REST -> {}
@@ -1614,7 +1615,6 @@ private class Parser(
             // A shorthand default such as `{a = 1}` turned out to sit in a pattern after all.
             if (ref.shorthandAssign >= left.start) ref.shorthandAssign = -1
             if (op == "=") checkLValPattern(left) else checkLValSimple(left)
-            if (op == "=" && left.type == JsKind.IDENT) assigned += left.name
             next()
             val right = parseMaybeAssign(forInit)
             if (oldDoubleProto > -1) ref.doubleProto = oldDoubleProto

@@ -295,8 +295,8 @@ Quick fix: write the `$` or the `@`, or put quotes around a word that is a text.
 ```
 
 A function or an object of your own, `openModal()` and `chart.reset()`, is not reported, and neither
-is a name a script in the same file declares. A variable that a script in another file declares, read
-as a value of its own, is: write `window.limit`.
+is a name that a script in the same file writes. A variable that a script in another file declares,
+read as a value of its own, is: write `window.limit`.
 
 More: [Read and write signals](/signals/#names) and [Datastar
 expressions](https://data-star.dev/guide/datastar_expressions).
@@ -763,7 +763,8 @@ Quick fix: change to the nearest event, or `data-on:load` to `data-init`.
 <button data-on:click="@get('/rides')"></button>
 ```
 
-An event of your own is not reported when its name has a hyphen, or is further from the browser's.
+An event your own script dispatches is not reported when its name has a hyphen or is a word, such as
+`clone` and `preset`.
 
 More: [Datastar: data-on](https://data-star.dev/reference/attributes#data-on) and [Datastar:
 data-init](https://data-star.dev/reference/attributes#data-init).
@@ -812,8 +813,7 @@ exist yet and its signal stays false.
 
 Severity: Warning.
 
-`data-effect` and `data-on-interval` with `.leading` run at once too, and there only the first request
-is missed.
+`data-on-interval` with `.leading` runs at once too, and there only the first request is missed.
 
 Quick fix: move the indicator before it. In the DSL it is offered where `dataIndicator("busy")` and
 `dataInit` are statements of the same block.
@@ -1012,6 +1012,26 @@ fun page() = input { dataBind("page_no") }
 
 A naming strategy set on a Jackson mapper renames every property in the same way, and the check
 cannot see it. More: [Signals from properties](/signals/#signals-from-properties).
+
+### `indicator-loop`
+
+A request sent by `data-effect` never stops when the element has a `data-indicator`. The request sets
+the indicator's signal while the effect runs, so the effect reads that signal as well, and sends the
+request again each time it changes.
+
+Severity: Warning.
+
+Quick fix: change to `data-init`, or put the request in `@peek` where the effect reads a signal.
+
+```html
+<!-- wrong -->
+<div data-indicator:busy data-effect="$q && @get('/rides')"></div>
+<!-- right -->
+<div data-indicator:busy data-effect="$q && @peek(() => @get('/rides'))"></div>
+```
+
+More: [Live views and loading indicators](/live-views/#show-that-a-request-is-running) and
+[Datastar: data-indicator](https://data-star.dev/reference/attributes#data-indicator).
 
 ### `key-case`
 

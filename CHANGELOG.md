@@ -22,9 +22,10 @@ All notable changes to Streamlord are recorded here. The format follows
   - `unknown-event`: `data-on:clik`, `data-on:load` on an element that gets no load event, and `data-on:submit` on
     the button of a form.
   - `selector-element`: `selector = "list"`, which lacks a `#` or a dot, in a patch, a removal and the options of an action.
+  - `indicator-loop`: a request sent by `data-effect` on an element with `data-indicator`, which is sent again and again.
   - `object-expected`: a string for `data-class`, `data-attr` or `data-style` without a key.
 - `unknown-attribute` recognises `data-onclick`, `computed-value` a function under a key, `action-argument` a
-  signal handed to `@peek`, `key-case` `__prop.valueAsNumber`, `indicator-order` an effect and an interval that send at once,
+  signal handed to `@peek`, `key-case` `__prop.valueAsNumber`, `indicator-order` an interval that sends at once,
   and `expression-syntax` words beside `${js(name)}` without quotes.
 
 ### Fixed

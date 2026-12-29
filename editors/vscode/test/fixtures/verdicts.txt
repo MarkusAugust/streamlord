@@ -3422,10 +3422,10 @@ expression-syntax 27-28 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@peek($x"></div>
 expression-syntax 28-29 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@peek($x)"></div>
-action-argument 26-28 warning: @peek takes a function, as in @peek(() => expr), and $x is a value, so Datastar throws a TypeError as it calls it.
+action-argument 26-28 warning: @peek takes a function, as in @peek(() => expr), and $x is a value, so Datastar throws a TypeError as it calls it, unless the signal holds a function.
   fix "Add () =>" 26-26 "() => "
 == dsl: <div data-on:click="@peek($x)"></div>
-action-argument 104-107 warning: @peek takes a function, as in @peek(() => expr), and $x is a value, so Datastar throws a TypeError as it calls it.
+action-argument 104-107 warning: @peek takes a function, as in @peek(() => expr), and $x is a value, so Datastar throws a TypeError as it calls it, unless the signal holds a function.
   fix "Add () =>" 104-104 "() => "
 == html: <div data-on:click="@f"></div>
 expression-syntax 20-22 error: An action is called with parentheses: @f(...).
@@ -11963,7 +11963,7 @@ prefix-mismatch 7-16 warning: The prefix is set to data-star-, so Datastar ignor
   fix "Change to data-star-bind" 7-12 "data-star-"
 == corpus/attributes.json: an init whose request is not sent as it runs: later, on an event, or a string that only names it
 == corpus/attributes.json: a keyed computed whose value is a function it never calls
-computed-value 22-34 warning: With a key, data-computed takes the value itself. This stores the function in the signal, and nothing calls it.
+computed-value 22-34 warning: With a key, data-computed takes the value itself. Here the signal holds the function, and not what it gives.
 == corpus/attributes.json: the functions of the object form run, and a function they return does not
 computed-value 30-32 warning: data-computed must not change signals, and this changes $k. Datastar runs it only when something reads the signal, and again after each change to a signal it reads. Use data-effect for a side effect.
 == corpus/attributes.json: data-ignore: nothing inside is Datastar's, as the client skips it
@@ -12450,7 +12450,7 @@ literal-rewritten 18-20 warning: Datastar rewrites $x in a regular expression in
 == corpus/expression.json: division after a number, with a signal between the slashes
 == corpus/expression.json: an action that holds a signal, in the code of a template literal
 expression-syntax 3-7 error: An action is called with parentheses: @foo(...).
-bare-name 4-11 warning: Datastar rewrites $bar where it stands, right after foo, so the browser reads a variable named foo$, which no page has. Put an operator between the two.
+bare-name 4-11 warning: Datastar rewrites $bar where it stands, so the browser reads foo$ and then a property of it. Put an operator between foo and $bar.
 == corpus/expression.json: a signal in a single-quoted string the client opens elsewhere, whose rewrite ends the string
 expression-syntax 17-18 error: Datastar expression: Unexpected 'b'
 literal-rewritten 17-19 warning: Datastar rewrites $b in a string into $['b'], because its pattern takes the ' in a regular expression before it for the start of a string. The ' it writes ends the string, so the browser cannot parse the expression. Write it as \\x27 in the regular expression.
@@ -12939,6 +12939,7 @@ missing-key-or-value 5-19 error: data-indicator needs a signal, as a key or as a
 == corpus/html.json: an indicator with both key and value, which Datastar refuses before it tracks anything
 key-and-value 6-25 error: data-indicator takes the signal as a key or as a value, not both; Datastar raises KeyAndValueProvided.
 == corpus/html.json: an indicator beside an action written as entities
+indicator-loop 5-16 warning: A request data-effect sends as it is applied starts before data-indicator exists, which misses it, and a later one sets the indicator's signal while the effect runs, so the effect sends it again and again. Send it from data-init, after data-indicator, or put it in @peek(() => ...).
 == corpus/html.json: the pre-1.0 syntax, with the key after a dash
 unknown-attribute 5-18 warning: data-on-click is Datastar's pre-1.0 syntax, which 1.0 ignores. The key follows a colon: data-on:click.
   fix "Change to data-on:click" 5-18 "data-on:click"
@@ -13359,7 +13360,8 @@ unknown-modifier 47-53 warning: Unknown modifier __nope_5 on data-on, which Data
 modifier-args 22-35 warning: Datastar reads no duration from __debounce.soon and waits 0 ms. Write a duration such as __debounce.500ms or __debounce.1s.
 modifier-args 60-72 warning: Datastar reads __delay.0x1fms as 31 ms. Write __delay.31ms.
   fix "Change to __delay.31ms" 65-72 ".31ms"
-== corpus/html.json: an indicator beside an effect that sends a request is fine
+== corpus/html.json: an indicator beside an effect that sends a request, which never stops
+indicator-loop 5-16 warning: A request data-effect sends as it is applied starts before data-indicator exists, which misses it, and a later one sets the indicator's signal while the effect runs, so the effect sends it again and again. Send it from data-init, after data-indicator, or put it in @peek(() => ...).
 == corpus/html.json: an empty data-nonce stops Datastar
 missing-nonce 6-16 error: The CSP nonce is empty. Datastar raises NonceRequired for an empty data-nonce and does not start.
 == corpus/html.json: a data-nonce without a value is empty
@@ -14255,14 +14257,14 @@ bare-name 143-148 warning: Without its \\$ this is a JavaScript variable named c
 bare-name 135-140 warning: Without its \\$ this is a JavaScript variable named count, and not the signal. Write \\$count.
   fix "Change to $count" 135-140 "\\$count"
 == corpus/kotlin-slips.json: a slip in an event's name
-unknown-event 107-113 warning: No browser sends an event named clik. Did you mean click?
-  fix "Change to click" 108-112 "click"
+unknown-event 107-113 warning: No browser sends an event named clik, only a script that dispatches one. Did you mean click?
+  fix "Change to click" 108-112 "click" (not preferred)
 == corpus/kotlin-slips.json: a load event on an element that gets none
-unknown-event 97-103 warning: The browser sends no load event to a <div>, so this never runs. Write dataInit for what runs as the element appears.
+unknown-event 97-103 warning: The browser sends no load event to a <div>, so this runs only if a script dispatches one. Write dataInit for what runs as the element appears.
 == corpus/kotlin-slips.json: words before js without quotes
 expression-syntax 104-123 error: Datastar runs the value as code, so the text beside js needs quotes of its own: 'Hello ' + ${js("Bo")}.
 == corpus/kotlin-slips.json: a signal handed to @peek
-action-argument 111-118 warning: @peek takes a function, as in @peek(() => expr), and $count is a value, so Datastar throws a TypeError as it calls it.
+action-argument 111-118 warning: @peek takes a function, as in @peek(() => expr), and $count is a value, so Datastar throws a TypeError as it calls it, unless the signal holds a function.
   fix "Add () =>" 111-111 "() => "
 == corpus/kotlin-slips.json: a word that may be a text or a signal
 bare-name 105-110 warning: Datastar runs the value as code, and JavaScript has no variable count, unless a script on the page declares it. For the text, write 'count'; for a signal, \\$count.
@@ -14280,15 +14282,15 @@ bare-name 152-157 warning: Without its \\$ this is a JavaScript variable named c
 == corpus/kotlin-slips.json: a string for data-class
 object-expected 108-123 warning: data-class without a key takes an object that says when each class is on, such as {active: \\$open}. From a string Datastar makes classes named 0, 1, 2 and on.
 == corpus/kotlin-slips.json: a function under a key of dataComputed
-computed-value 116-129 warning: With a key, data-computed takes the value itself. This stores the function in the signal, and nothing calls it. Write the expression without () =>.
+computed-value 116-129 warning: With a key, data-computed takes the value itself. Here the signal holds the function, and not what it gives. Write the expression without () =>.
   fix "Remove () =>" 116-122 ""
 == corpus/kotlin-slips.json: a submit on the button of a form
-unknown-event 107-113 warning: The browser sends submit to the form, not to the <button> in it, so this never runs. Put dataOn on the form.
+unknown-event 107-113 warning: The browser sends submit to the form, not to the <button> in it, so this runs only if a script dispatches one. Put dataOn on the form.
 == corpus/kotlin-slips.json: dataOnSubmit on the button of a form
-unknown-event 107-119 warning: The browser sends submit to the form, not to the <button> in it, so this never runs. Put dataOnSubmit on the form.
+unknown-event 107-119 warning: The browser sends submit to the form, not to the <button> in it, so this runs only if a script dispatches one. Put dataOnSubmit on the form.
 == corpus/kotlin-slips.json: dataOnSubmit on the form
-== corpus/kotlin-slips.json: an indicator after an effect that sends
-indicator-order 123-136 warning: dataIndicator comes after dataEffect, which starts its first request as Datastar applies it, before the indicator exists, so the signal stays false for that one. Call dataIndicator first.
+== corpus/kotlin-slips.json: an effect that sends before an indicator
+indicator-loop 97-107 warning: A request dataEffect sends as it is applied starts before dataIndicator exists, which misses it, and a later one sets the indicator's signal while the effect runs, so the effect sends it again and again. Send it from dataInit, after dataIndicator, or put it in @peek(() => ...).
 == corpus/kotlin-slips.json: words after js without quotes
 expression-syntax 104-125 error: Datastar runs the value as code, so the text beside js needs quotes of its own: ${js("Bo")} + ' is here'.
 == corpus/kotlin-slips.json: words beside js in quotes
@@ -14299,16 +14301,70 @@ attribute-name-case 106-115 error: Streamlord refuses "viewBox" at runtime: it h
   fix "Use the object form" 106-141 "\"{viewBox: '0 0 1 1'}\""
 == corpus/kotlin-slips.json: an id without its # as a patch's selector
 selector-element 200-206 warning: The selector list matches elements named <list>, and HTML has none. Write #list for an id, or .list for a class.
-  fix "Change to #list" 201-201 "#"
+  fix "Change to #list" 201-201 "#" (not preferred)
   fix "Change to .list" 201-201 "." (not preferred)
 == corpus/kotlin-slips.json: the name of an element as a selector
 == corpus/kotlin-slips.json: an id with its # as a selector
 == corpus/kotlin-slips.json: an id without its # in a removal
 selector-element 176-182 warning: The selector list matches elements named <list>, and HTML has none. Write #list for an id, or .list for a class.
-  fix "Change to #list" 177-177 "#"
+  fix "Change to #list" 177-177 "#" (not preferred)
   fix "Change to .list" 177-177 "." (not preferred)
 == corpus/kotlin-slips.json: a custom element's name as a selector
 == corpus/kotlin-slips.json: a selector of two names
+== corpus/kotlin-slips.json: p { dataClass(name = "active", expression = "'x'") }
+== corpus/kotlin-slips.json: p { dataAttr(name = "title", "'x'") }
+== corpus/kotlin-slips.json: p { dataStyle(property = "color", expression = "'red'") }
+== corpus/kotlin-slips.json: p { dataAttr(name = "title", expression = "Hello") }
+bare-name 146-151 warning: Datastar runs the value as code, and JavaScript has no variable Hello, unless a script on the page declares it. For the text, write 'Hello'; for a signal, \\$Hello.
+  fix "Change to 'Hello'" 146-151 "'Hello'" (not preferred)
+  fix "Change to $Hello" 146-151 "\\$Hello" (not preferred)
+== corpus/kotlin-slips.json: p { dataComputed(name = "x", expression = "() => 1") }
+computed-value 146-153 warning: With a key, data-computed takes the value itself. Here the signal holds the function, and not what it gives. Write the expression without () =>.
+  fix "Remove () =>" 146-152 ""
+== corpus/kotlin-slips.json: p { dataClass(expression = "'x'") }
+object-expected 131-134 warning: data-class without a key takes an object that says when each class is on, such as {active: \\$open}. From a string Datastar makes classes named 0, 1, 2 and on.
+== corpus/kotlin-slips.json: p { dataClass("'x'") }
+object-expected 118-121 warning: data-class without a key takes an object that says when each class is on, such as {active: \\$open}. From a string Datastar makes classes named 0, 1, 2 and on.
+== corpus/kotlin-slips.json: p { dataText("${js(name)}.length") }
+== corpus/kotlin-slips.json: p { dataText("Hi " + js(name)) }
+expression-syntax 116-132 error: Datastar runs the value as code, so the text beside js needs quotes of its own.
+== corpus/kotlin-slips.json: p { dataText("""Hi """ + js(name)) }
+expression-syntax 116-136 error: Datastar runs the value as code, so the text beside js needs quotes of its own.
+== corpus/kotlin-slips.json: p { dataText("Hi ${js(name)}") }
+expression-syntax 116-132 error: Datastar runs the value as code, so the text beside js needs quotes of its own: 'Hi ' + ${js(name)}.
+== corpus/kotlin-slips.json: p { dataText("${js(name)}!") }
+expression-syntax 116-130 error: Datastar runs the value as code, so the text beside js needs quotes of its own: ${js(name)} + '!'.
+== corpus/kotlin-slips.json: p { dataText("""Hi ${js(name)}""") }
+expression-syntax 116-136 error: Datastar runs the value as code, so the text beside js needs quotes of its own: 'Hi ' + ${js(name)}.
+== corpus/kotlin-slips.json: p { dataSignals("{theme: theme}") }
+== corpus/kotlin-slips.json: button { dataOnSubmit("1", { document = true }) }
+== corpus/kotlin-slips.json: div { dataOn("load", "1", { window = true }) }
+== corpus/kotlin-slips.json: div { dataOn("load", "1", mods) }
+== corpus/kotlin-slips.json: button { dataOnSubmit("1") }
+unknown-event 112-124 warning: The browser sends submit to the form, not to the <button> in it, so this runs only if a script dispatches one. Put dataOnSubmit on the form.
+== corpus/kotlin-slips.json: div { dataOn("load", "1") }
+unknown-event 109-115 warning: The browser sends no load event to a <div>, so this runs only if a script dispatches one. Write dataInit for what runs as the element appears.
+== corpus/kotlin-slips.json: unsafe { +"<script>var limit = 3</script>" }; p { dataShow("limit > 2") }
+== corpus/kotlin-slips.json: script { unsafe { +"var limit = 3" } }; p { dataShow("limit > 2") }
+== corpus/kotlin-slips.json: p { dataShow("limit > 2") }
+bare-name 117-122 warning: JavaScript has no variable limit, unless a script on the page declares it. For a signal, write \\$limit.
+  fix "Change to $limit" 117-122 "\\$limit" (not preferred)
+== corpus/kotlin-slips.json: the selector in removeElements("center")
+== corpus/kotlin-slips.json: the selector in removeElements("mrow")
+== corpus/kotlin-slips.json: the selector in removeElements("tt")
+== corpus/kotlin-slips.json: the selector in removeElements("rider")
+selector-element 176-183 warning: The selector rider matches elements named <rider>, and HTML has none. Write #rider for an id, or .rider for a class.
+  fix "Change to #rider" 177-177 "#" (not preferred)
+  fix "Change to .rider" 177-177 "." (not preferred)
+== corpus/kotlin-slips.json: the selector in patchElements("<rider>x</rider>", selector = "rider")
+== corpus/kotlin-slips.json: the selector in patchElements("<b class='list'>x</b>", selector = "list")
+selector-element 211-217 warning: The selector list matches elements named <list>, and HTML has none. Write #list for an id, or .list for a class.
+  fix "Change to #list" 212-212 "#" (not preferred)
+  fix "Change to .list" 212-212 "." (not preferred)
+== corpus/kotlin-slips.json: the selector in patchElements("<b class=\\"list\\">x</b>", selector = "list")
+selector-element 213-219 warning: The selector list matches elements named <list>, and HTML has none. Write #list for an id, or .list for a class.
+  fix "Change to #list" 214-214 "#" (not preferred)
+  fix "Change to .list" 214-214 "." (not preferred)
 == corpus/kotlin-value-as-expression.json: a String handed whole to dataText is a warning, with a fix that moves it into a data-* attribute
 value-as-expression 120-128 warning: Datastar runs data-text as code, and nothing shows that `userName` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-user-name, and read it with el.dataset.userName. An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
   fix "Move the value into data-user-name" 120-128 "\"el.dataset.userName\"" (not preferred)
@@ -14759,7 +14815,8 @@ attribute-name-case 15-25 error: Streamlord refuses "tabIndex" at runtime: it ha
 == corpus/kotlin.json: dataAttr with ariaLabel
 attribute-name-case 15-26 error: Streamlord refuses "ariaLabel" at runtime: it has a capital, which the browser lowercases in an attribute name; write aria-label.
   fix "Change to aria-label" 16-25 "aria-label"
-== corpus/kotlin.json: an indicator beside data-effect that sends
+== corpus/kotlin.json: an indicator beside data-effect that sends, which never stops
+indicator-loop 32-42 warning: A request sent by dataEffect sets the signal of dataIndicator while the effect runs, so the effect reads that signal as well and sends the request again and again. Send it from dataInit, or put it in @peek(() => ...).
 == corpus/kotlin.json: an indicator beside a call the text does not know
 == corpus/kotlin.json: an indicator beside attributes.put
 == corpus/kotlin.json: an indicator whose handler stands in a branch
@@ -14954,38 +15011,38 @@ bare-name 51-56 warning: Without its $ this is a JavaScript variable named count
 bare-name 42-47 warning: Without its $ this is a JavaScript variable named count, and not the signal. Write $count.
   fix "Change to $count" 42-47 "$count"
 == corpus/slips.json: a signal named as a function of the window
-bare-name 45-49 warning: Without its $ this is window.open, which every page has, and not the signal. Write $open.
+bare-name 45-49 warning: Without its $ this is the browser's own window.open, and not the signal. Write $open.
   fix "Change to $open" 45-49 "$open"
 == corpus/slips.json: a name no file defines, counted
 bare-name 23-28 warning: JavaScript has no variable count, unless a script on the page declares it. For a signal, write $count.
   fix "Change to $count" 23-28 "$count" (not preferred)
 == corpus/slips.json: a slip in an event's name
-unknown-event 16-20 warning: No browser sends an event named clik. Did you mean click?
-  fix "Change to click" 16-20 "click"
+unknown-event 16-20 warning: No browser sends an event named clik, only a script that dispatches one. Did you mean click?
+  fix "Change to click" 16-20 "click" (not preferred)
 == corpus/slips.json: an event of the page's own
 == corpus/slips.json: the DOM's own handler as a data attribute
 unknown-attribute 8-20 warning: data-onclick is not a Datastar attribute, so its value never runs. Did you mean data-on:click?
   fix "Change to data-on:click" 8-20 "data-on:click"
 == corpus/slips.json: a load event on an element that gets none
-unknown-event 5-17 warning: The browser sends no load event to a <div>, so this never runs. What runs as the element appears goes in data-init.
+unknown-event 5-17 warning: The browser sends no load event to a <div>, so this runs only if a script dispatches one. What runs as the element appears goes in data-init.
   fix "Change to data-init" 5-17 "data-init"
 == corpus/slips.json: a load event on an image
 == corpus/slips.json: a submit on the button of a form
-unknown-event 8-22 warning: The browser sends submit to the form, not to the <button> in it, so this never runs. Put data-on:submit on the form.
+unknown-event 8-22 warning: The browser sends submit to the form, not to the <button> in it, so this runs only if a script dispatches one. Put data-on:submit on the form.
 == corpus/slips.json: a text without quotes as a signal's value
 bare-name 24-26 warning: Datastar runs the value as code, and JavaScript has no variable Bo, unless a script on the page declares it. For the text, write 'Bo'; for a signal, $Bo.
   fix "Change to 'Bo'" 24-26 "'Bo'" (not preferred)
   fix "Change to $Bo" 24-26 "$Bo" (not preferred)
 == corpus/slips.json: a property with a capital in data-bind
-key-case 25-38 warning: The browser lowercases attribute names, so Datastar binds to valueasnumber, a property no element has. Write __prop.value-as-number.
+key-case 25-38 warning: The browser lowercases attribute names, so Datastar binds to valueasnumber, and not to valueAsNumber. Write __prop.value-as-number.
   fix "Change to value-as-number" 25-38 "value-as-number"
 == corpus/slips.json: a signal handed to @peek
-action-argument 20-26 warning: @peek takes a function, as in @peek(() => expr), and $count is a value, so Datastar throws a TypeError as it calls it.
+action-argument 20-26 warning: @peek takes a function, as in @peek(() => expr), and $count is a value, so Datastar throws a TypeError as it calls it, unless the signal holds a function.
   fix "Add () =>" 20-20 "() => "
 == corpus/slips.json: a signal right after a name
-bare-name 14-21 warning: Datastar rewrites $bar where it stands, right after foo, so the browser reads a variable named foo$, which no page has. Put an operator between the two.
+bare-name 14-21 warning: Datastar rewrites $bar where it stands, so the browser reads foo$ and then a property of it. Put an operator between foo and $bar.
 == corpus/slips.json: a function under a key of data-computed
-computed-value 22-34 warning: With a key, data-computed takes the value itself. This stores the function in the signal, and nothing calls it. Write the expression without () =>.
+computed-value 22-34 warning: With a key, data-computed takes the value itself. Here the signal holds the function, and not what it gives. Write the expression without () =>.
   fix "Remove () =>" 22-28 ""
 == corpus/slips.json: an indicator after an interval that runs at once
 indicator-order 56-75 warning: data-indicator comes after data-on-interval, which starts its first request as Datastar applies it, before the indicator exists, so the signal stays false for that one. Put data-indicator first.
@@ -15009,15 +15066,14 @@ object-expected 22-33 warning: data-style without a key takes an object that giv
 == corpus/slips.json: a string for data-attr
 object-expected 21-28 warning: data-attr without a key takes an object that gives each attribute its value, such as {title: $text}. From a string Datastar makes attributes named 0, 1, 2 and on.
 == corpus/slips.json: an indicator before an interval that runs at once
-== corpus/slips.json: an indicator after an effect that sends
-indicator-order 30-49 warning: data-indicator comes after data-effect, which starts its first request as Datastar applies it, before the indicator exists, so the signal stays false for that one. Put data-indicator first.
-  fix "Move data-indicator before data-effect" 5-49 "data-indicator:busy data-effect=\"@get('/x')\""
+== corpus/slips.json: an effect that sends before an indicator
+indicator-loop 5-16 warning: A request data-effect sends as it is applied starts before data-indicator exists, which misses it, and a later one sets the indicator's signal while the effect runs, so the effect sends it again and again. Send it from data-init, after data-indicator, or put it in @peek(() => ...).
+  fix "Change to data-init" 5-16 "data-init"
 == corpus/slips.json: a form's id without its #
 selector-element 95-98 warning: The selector f matches elements named <f>, and HTML has none. For an id, write #f.
   fix "Change to #f" 96-96 "#"
 == corpus/slips.json: a variable set and asked the typeof
 bare-name 23-28 warning: This sets a JavaScript variable named count, and no signal. For a signal, write $count; for the variable, window.count.
-  fix "Change to $count" 23-28 "$count" (not preferred)
 == corpus/slips.json: names a script of the page declares
 == corpus/slips.json: functions and objects of scripts elsewhere
 == corpus/slips.json: variables of the expression's own
@@ -15040,11 +15096,72 @@ object-expected 17-28 warning: data-class without a key takes an object that say
 == corpus/slips.json: the browser's own names
 == corpus/slips.json: a load on its way down, and on a custom element
 == corpus/slips.json: constants alone
-== corpus/slips.json: an effect that waits for a signal, before the indicator
+== corpus/slips.json: an effect that sends when a signal is set, before the indicator
+indicator-loop 5-16 warning: A request data-effect sends as it is applied starts before data-indicator exists, which misses it, and a later one sets the indicator's signal while the effect runs, so the effect sends it again and again. Send it from data-init, after data-indicator, or put it in @peek(() => ...).
+  fix "Put the request in @peek" 24-34 "@peek(() => @get('/x'))"
 == corpus/slips.json: a tagged template, an async function and a name every object has
 == corpus/slips.json: a signal of the window's name read under an operator
-bare-name 61-65 warning: Without its $ this is window.name, which every page has, and not the signal. Write $name.
+bare-name 61-65 warning: Without its $ this is the browser's own window.name, and not the signal. Write $name.
   fix "Change to $name" 61-65 "$name"
+== corpus/slips.json: an effect that sends after an indicator
+indicator-loop 25-36 warning: A request sent by data-effect sets the signal of data-indicator while the effect runs, so the effect reads that signal as well and sends the request again and again. Send it from data-init, or put it in @peek(() => ...).
+  fix "Change to data-init" 25-36 "data-init"
+== corpus/slips.json: an effect that sends in @peek after an indicator
+== corpus/slips.json: an effect that sends without an indicator
+== corpus/slips.json: a computed function the page calls
+== corpus/slips.json: a computed function with a parameter
+== corpus/slips.json: a signal filled from a script's variable of its name
+== corpus/slips.json: signals filled from variables of their names
+== corpus/slips.json: a computed that names itself without a $
+== corpus/slips.json: a name a script declares second in a list
+== corpus/slips.json: a function a script takes out of an object, named as an action
+== corpus/slips.json: a name a script gives the window
+== corpus/slips.json: a form read by its name
+== corpus/slips.json: a form read by its name, which is a signal's too
+== corpus/slips.json: a load event beside a data-init
+unknown-event 24-36 warning: The browser sends no load event to a <div>, so this runs only if a script dispatches one. What runs as the element appears goes in data-init.
+== corpus/slips.json: a load event whose value reads the event
+unknown-event 5-17 warning: The browser sends no load event to a <div>, so this runs only if a script dispatches one. What runs as the element appears goes in data-init.
+== corpus/slips.json: events named by ordinary words near the DOM's
+== corpus/slips.json: arguments, and variables a loop and a pattern set
+== corpus/slips.json: a variable one expression sets and another reads
+bare-name 14-19 warning: This sets a JavaScript variable named timer, and no signal. For a signal, write $timer; for the variable, window.timer.
+== corpus/slips.json: a name read inside with
+== corpus/slips.json: variables an object pattern sets
+== corpus/slips.json: globals only some browsers have
+== corpus/slips.json: a variable a script names with a $ at its end
+== corpus/slips.json: a signal's $ in the name of a property
+bare-name 18-25 warning: Datastar rewrites $bar where it stands, so the browser reads foo$ and then a property of it. Put an operator between foo and $bar.
+== corpus/slips.json: a custom property in camelCase in data-bind
+key-case 25-34 warning: The browser lowercases attribute names, so Datastar binds to somevalue, and not to someValue. Write __prop.some-value.
+  fix "Change to some-value" 25-34 "some-value"
+== corpus/slips.json: a shorthand in a value without quotes, where the fix needs a space
+bare-name 39-45 warning: Without its $ this is a JavaScript variable named active, and not the signal. Write $active.
+== corpus/slips.json: @peek in a value without quotes, where the fix needs a >
+action-argument 19-25 warning: @peek takes a function, as in @peek(() => expr), and $count is a value, so Datastar throws a TypeError as it calls it, unless the signal holds a function.
+== corpus/slips.json: an option in a value without quotes
+unknown-option 28-33 warning: @get has no option retyr, so Datastar ignores it. Did you mean retry?
+bare-name 28-33 warning: JavaScript has no variable retyr, unless a script on the page declares it. For a signal, write $retyr.
+== corpus/slips.json: a word in a value without quotes
+bare-name 13-15 warning: Datastar runs the value as code, and JavaScript has no variable Bo, unless a script on the page declares it. For the text, write 'Bo'; for a signal, $Bo.
+  fix "Change to $Bo" 13-15 "$Bo" (not preferred)
+== corpus/slips.json: a signal without its $ in a value without quotes
+bare-name 36-41 warning: Without its $ this is a JavaScript variable named count, and not the signal. Write $count.
+  fix "Change to $count" 36-41 "$count"
+== corpus/slips.json: a string for data-class that ends in a signal
+object-expected 15-26 warning: data-class without a key takes an object that says when each class is on, such as {active: $open}. From a string Datastar makes classes named 0, 1, 2 and on.
+== corpus/slips.json: a string for data-attr that ends in a signal
+object-expected 14-29 warning: data-attr without a key takes an object that gives each attribute its value, such as {title: $text}. From a string Datastar makes attributes named 0, 1, 2 and on.
+== corpus/slips.json: slips in four events
+unknown-event 11-15 warning: No browser sends an event named clik, only a script that dispatches one. Did you mean click?
+  fix "Change to click" 11-15 "click" (not preferred)
+unknown-event 28-34 warning: No browser sends an event named chagne, only a script that dispatches one. Did you mean change?
+  fix "Change to change" 28-34 "change" (not preferred)
+unknown-event 47-53 warning: No browser sends an event named sumbit, only a script that dispatches one. Did you mean submit?
+  fix "Change to submit" 47-53 "submit" (not preferred)
+unknown-event 66-73 warning: No browser sends an event named keydwon, only a script that dispatches one. Did you mean keydown?
+  fix "Change to keydown" 66-73 "keydown" (not preferred)
+== corpus/slips.json: a form named as a signal
 == corpus/stray-template-end.json: a </template> that ends no <template> of the file is a warning on the end tag, and what follows it is not judged
 stray-template-end 38-49 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
 == corpus/stray-template-end.json: it ends Datastar's template from inside an element left open
@@ -17019,10 +17136,12 @@ signal-not-read 2759-2762 warning: Datastar reads only ASCII letters, digits and
 literal-rewritten 2873-2875 warning: Datastar rewrites $x in a regular expression into $['x'], which changes the pattern. Build the pattern with new RegExp('...'): Datastar leaves a quoted string as written.
 literal-rewritten 2930-2932 warning: Datastar rewrites $x in a regular expression into $['x'], which changes the pattern. Build the pattern with new RegExp('...'): Datastar leaves a quoted string as written.
 expression-syntax 3130-3134 error: An action is called with parentheses: @foo(...).
-bare-name 3131-3138 warning: Datastar rewrites $bar where it stands, right after foo, so the browser reads a variable named foo$, which no page has. Put an operator between the two.
+bare-name 3131-3138 warning: Datastar rewrites $bar where it stands, so the browser reads foo$ and then a property of it. Put an operator between foo and $bar.
 expression-syntax 3197-3198 error: Datastar expression: Unexpected 'b'
 literal-rewritten 3197-3199 warning: Datastar rewrites $b in a string into $['b'], because its pattern takes the ' in a regular expression before it for the start of a string. The ' it writes ends the string, so the browser cannot parse the expression. Write it as \\x27 in the regular expression.
 literal-rewritten 3252-3254 warning: Datastar rewrites $b in a string into $['b'], because its pattern takes the " in a regular expression before it for the start of a string, so the string holds that. Write it as \\x22 in the regular expression.
+bare-name 3246-3247 warning: Without its $ this is a JavaScript variable named x, and not the signal. Write $x.
+  fix "Change to $x" 3246-3247 "$x"
 literal-rewritten 3379-3381 warning: Datastar rewrites $5 in a template literal into $['5'], because a ${...} in the literal holds a brace and Datastar then reads the whole literal as code, so the text holds that. To keep the text, write ${'$'}5.
 literal-rewritten 3427-3433 warning: Datastar rewrites $total in a template literal into $['total'], because a ${...} in the literal holds a brace and Datastar then reads the whole literal as code, so the text holds that. Write ${$total} for the signal's value. To keep the text, write ${'$'}total.
 literal-rewritten 3490-3492 warning: Datastar rewrites $a in a regular expression into $['a'], which changes the pattern. Build the pattern with new RegExp('...'): Datastar leaves a quoted string as written.
@@ -17398,7 +17517,7 @@ expression-syntax 1060-1061 error: Datastar expression: Unexpected end of input
 expression-syntax 1129-1130 error: Datastar expression: Unexpected ','
 computed-value 1226-1230 warning: data-computed must not call actions, and this calls @get. Datastar runs it only when something reads the signal, and again after each change to a signal it reads. Use data-effect for a side effect.
 computed-value 1247-1249 warning: data-computed must not change signals, and this changes $a. Datastar runs it only when something reads the signal, and again after each change to a signal it reads. Use data-effect for a side effect.
-computed-value 1331-1341 warning: With a key, data-computed takes the value itself. This stores the function in the signal, and nothing calls it.
+computed-value 1331-1341 warning: With a key, data-computed takes the value itself. Here the signal holds the function, and not what it gives.
 indicator-order 1515-1529 warning: data-indicator comes after data-init, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Put data-indicator first.
   fix "Move data-indicator before data-init" 1492-1536 "data-indicator=\"busy\" data-init=\"@get('/x')\""
 option-value 1748-1749 warning: include takes a regular expression or a string, and 1 is a number, so Datastar throws a TypeError as it matches a signal.
