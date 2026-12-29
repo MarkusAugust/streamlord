@@ -212,7 +212,7 @@ public fun HTMLTag.dataBind(
     dataBind(path.name, modifiers)
 }
 
-/** `data-indicator="name"`, for a boolean: `true` while a fetch this element starts is in flight. */
+/** `data-indicator="name"`, for a boolean: `true` from when a request this element starts begins until it finishes. */
 public fun HTMLTag.dataIndicator(property: KProperty1<*, Boolean?>) {
     dataIndicator(property.name)
 }

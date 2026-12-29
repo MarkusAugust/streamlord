@@ -435,9 +435,9 @@ describe("code action provider", () => {
         return `${d?.code} ${d ? `${doc.offsetAt(d.range.start)}-${doc.offsetAt(d.range.end)}` : "none"} ${a.title}`;
       });
     assert.deepEqual(got, found.flatMap((i) => (i.fixes ?? []).map((f) => `${i.code} ${i.start}-${i.end} ${f.title}`)));
-    // Line 8, `dataText("$count")`, has four.
+    // Line 8, `dataText("$count")`, has three: the helper, the `$$` literal and the escape.
     const line8 = text.indexOf('dataText("$count")');
-    assert.equal(got.filter((g) => g.startsWith(`kotlin-interpolation ${line8 + 10}-`)).length, 4);
+    assert.equal(got.filter((g) => g.startsWith(`kotlin-interpolation ${line8 + 10}-`)).length, 3);
   });
 
   it("offers nothing where no value of the string is escaped", () => {

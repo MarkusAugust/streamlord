@@ -225,7 +225,7 @@ public fun HTMLTag.dataJsonSignals(
 
 // ---- Lifecycle --------------------------------------------------------------------------------
 
-/** `data-init="expression"`, run once when the element enters the DOM. */
+/** `data-init="expression"`, run when the element enters the DOM, and again when the attribute's value changes. */
 public fun HTMLTag.dataInit(
     expression: String,
     modifiers: InitModifiers.() -> Unit = {},
@@ -233,7 +233,7 @@ public fun HTMLTag.dataInit(
     write("init${InitModifiers().apply(modifiers).build()}", expr(expression))
 }
 
-/** `data-effect="expression"`, re-run whenever a signal it reads changes. */
+/** `data-effect="expression"`, run on page load and whenever a signal it reads changes. */
 public fun HTMLTag.dataEffect(expression: String) {
     write("effect", expr(expression))
 }
@@ -341,8 +341,9 @@ public fun HTMLTag.dataRef(name: String) {
 }
 
 /**
- * `data-indicator="signal"`: a boolean signal that is `true` while a fetch started by this same
- * element is in flight; Datastar's client counts no other, not even one from an element inside
+ * `data-indicator="signal"`: a boolean signal that is `true` from when a request started by this same
+ * element starts until it finishes. It stays `true` when the response is JavaScript or an invalid
+ * form stops the request. Datastar's client counts no other, not even one from an element inside
  * it, so put it on the element whose action fetches.
  */
 public fun HTMLTag.dataIndicator(signal: String) {
@@ -429,7 +430,10 @@ public fun HTMLTag.dataIgnore(self: Boolean = false) {
     write(if (self) "ignore__self" else "ignore", "")
 }
 
-/** `data-ignore-morph`: this element is never morphed. */
+/**
+ * `data-ignore-morph`: a patch leaves this element and its children as they are, as long as the
+ * element in the patch has the attribute too.
+ */
 public fun HTMLTag.dataIgnoreMorph() {
     write("ignore-morph", "")
 }
