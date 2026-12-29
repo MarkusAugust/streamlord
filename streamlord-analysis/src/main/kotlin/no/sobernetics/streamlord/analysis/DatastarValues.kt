@@ -116,7 +116,7 @@ internal enum class Swallowed {
     /** The signal the author meant and Kotlin took. */
     SIGNAL,
 
-    /** A number or a boolean of Kotlin's, read in a longer expression: right as it stands, or the signal of the same name. */
+    /** A number or a boolean of Kotlin's, where the page has no signal of that name: right as it stands, or one declared elsewhere. */
     EITHER,
 
     /** A value of Kotlin's, judged as `${'$'}{name}` is. */
@@ -182,7 +182,7 @@ internal fun swallowed(
         }
 
         else -> {
-            Swallowed.EITHER
+            if (onlyKotlins()) Swallowed.EITHER else Swallowed.SIGNAL
         }
     }
 }

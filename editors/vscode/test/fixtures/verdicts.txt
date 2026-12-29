@@ -13410,9 +13410,9 @@ kotlin-interpolation 138-144 error: Kotlin fills in $count here, so the browser 
   fix "Use signal(\"count\")" 137-145 "signal(\"count\")"
   fix "Make it a $$ literal, where $count is a signal" 137-145 "$$\"$count\""
   fix "Escape as \\$count" 138-144 "\\$count"
-kotlin-interpolation 164-170 hint: Kotlin fills in its own count here, so the browser gets the server's value and not a signal. For the signal, make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
-  fix "Make it a $$ literal, where $count is a signal" 163-175 "$$\"$count > 2\"" (not preferred)
-  fix "Escape as \\$count" 164-170 "\\$count" (not preferred)
+kotlin-interpolation 164-170 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
+  fix "Make it a $$ literal, where $count is a signal" 163-175 "$$\"$count > 2\""
+  fix "Escape as \\$count" 164-170 "\\$count"
 kotlin-interpolation 202-208 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 201-211 "increment(\"count\")"
   fix "Make it a $$ literal, where $count is a signal" 201-211 "$$\"$count++\""
@@ -13453,6 +13453,13 @@ kotlin-interpolation 210-217 error: Kotlin fills in $action here, so the browser
   fix "Make it a $$ literal, where $action is a signal" 204-219 "$$\"open($action)\""
   fix "Escape as \\$action" 210-217 "\\$action"
 value-as-expression 239-270 warning: Datastar runs data-on as code, and nothing shows that `statements(set("a", 1), actio…` is your own: text from outside in it would run. Text from outside goes into an expression through a helper, such as get(url) or js(text). An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
+== corpus/kotlin-meant.json: a number in a longer expression, where the page has a signal of the name
+kotlin-interpolation 170-176 error: Kotlin fills in $total here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$total.
+  fix "Make it a $$ literal, where $total is a signal" 157-181 "$$\"'Total: ' + $total * 2\""
+  fix "Escape as \\$total" 170-176 "\\$total"
+kotlin-interpolation 214-219 hint: Kotlin fills in its own size here, so the browser gets the server's value and not a signal. For the signal, make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$size.
+  fix "Make it a $$ literal, where $size is a signal" 202-224 "$$\"'Size: ' + $size * 2\"" (not preferred)
+  fix "Escape as \\$size" 214-219 "\\$size" (not preferred)
 == corpus/kotlin-modifiers.json: modifiers the DSL refuses as it renders
 modifier-args 143-157 error: Streamlord throws at render: leading needs duration, which is not set.
 modifier-args 199-214 error: Streamlord throws at render: threshold must be between 0 and 100.

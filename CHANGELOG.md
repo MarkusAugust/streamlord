@@ -22,8 +22,8 @@ All notable changes to Streamlord are recorded here. The format follows
   dollar, the one that works in that string, where they offered two.
 - `kotlin-interpolation` is no longer an error on values that are right as they are: a constant,
   a number beside an escaped signal (`\$count < $max`), a value that chooses the signal
-  (`\$row$id`), and the value of `dataSignals`. Where a number or a boolean may be either, as in
-  `$count * 2`, it is a hint, and so is `"$count"` alone where the page has no signal `count`.
+  (`\$row$id`), and the value of `dataSignals`. Where Kotlin has a number or a boolean of
+  the name, `$count * 2`, and the page has no signal of it, either may be meant, so it is a hint.
   `dataBind("form.$field")` with a `field` Kotlin has is no error either.
 - A `val` that holds an expression is read as one: `val query = signal("query")` in `"$query !== ''"`
   was an error, and its quick fixes broke the page. So are loop variables and indexes beside a signal,
