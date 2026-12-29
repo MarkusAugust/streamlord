@@ -12948,26 +12948,26 @@ computed-value 87-98 warning: data-computed must not change signals, and this ch
 == corpus/kotlin-modifiers.json: a modifier set in a comment is not set
 == corpus/kotlin-numbers.json: a number joined with + into a DSL expression is safe
 == corpus/kotlin-references.json: an expression handed to a DSL call reads its signals
-unknown-signal 20-29 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
+unknown-signal 20-29 warning: No markup or code in the project defines the signal 'missing'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/kotlin-references.json: the same call is somebody else's without the DSL, and its string is no HTML
 == corpus/kotlin-references.json: a file that imports the DSL, when the host knows it is missing, reads no helper
 == corpus/kotlin-references.json: the same file when nothing says it is missing reads the helper
-unknown-signal 57-64 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
+unknown-signal 57-64 warning: No markup or code in the project defines the signal 'missing'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/kotlin-references.json: text handed to a foreign call is not HTML, so nothing is read
 == corpus/kotlin-references.json: a script is no HTML string, whatever it holds, so nothing is read
 == corpus/kotlin-references.json: a helper reads its signal when the host knows the DSL is there
-unknown-signal 16-23 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
+unknown-signal 16-23 warning: No markup or code in the project defines the signal 'missing'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/kotlin-references.json: a helper in a file that imports nothing of the DSL is somebody else's
 == corpus/kotlin-references.json: the address getExpr is handed reads its signals
-unknown-signal 100-109 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
+unknown-signal 100-109 warning: No markup or code in the project defines the signal 'missing'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/kotlin-references.json: an end of a range fitExpr is handed reads its signals
-unknown-signal 139-148 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
+unknown-signal 139-148 warning: No markup or code in the project defines the signal 'missing'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/kotlin-references.json: a payloadExpr reads its signals
-unknown-signal 112-121 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
+unknown-signal 112-121 warning: No markup or code in the project defines the signal 'missing'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/kotlin-references.json: a value of headerExprs reads its signals
-unknown-signal 122-131 warning: No markup or code in the project defines the signal 'missing'. Declared by pages outside this project, or patched from JSON text built elsewhere?
+unknown-signal 122-131 warning: No markup or code in the project defines the signal 'missing'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/kotlin-references.json: in the DSL, a signal declared after an element with dataIgnore is declared, and none inside it
-unknown-signal 266-271 warning: No markup or code in the project defines the signal 'inA'. Declared by pages outside this project, or patched from JSON text built elsewhere?
+unknown-signal 266-271 warning: No markup or code in the project defines the signal 'inA'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/kotlin-review.json: a Streamlord helper in a DSL call is the author's code
 == corpus/kotlin-sdk.json: kotlinx attributes form when nothing says streamlord-kotlinx-html is there: no helper and no signal(...)
 kotlin-interpolation 31-37 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
@@ -13591,42 +13591,54 @@ prefix-mismatch 30-43 warning: The prefix is set to data-star-, so Datastar igno
   fix "Change to data-star-on:click" 30-35 "data-star-"
 == corpus/markup.json: data-ignore in a patch: nothing inside is checked
 == corpus/references.json: a signal in the code of a template literal
-unknown-signal 29-31 warning: No markup or code in the project defines the signal 'z'. Declared by pages outside this project, or patched from JSON text built elsewhere?
-unknown-signal 35-39 warning: No markup or code in the project defines the signal 'y.w'. Declared by pages outside this project, or patched from JSON text built elsewhere?
+unknown-signal 29-31 warning: No markup or code in the project defines the signal 'z'. A page outside this project may declare it, or JSON built elsewhere may patch it.
+unknown-signal 35-39 warning: No markup or code in the project defines the signal 'y.w'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/references.json: a signal inside a regular expression is not read
-unknown-signal 31-33 warning: No markup or code in the project defines the signal 's'. Declared by pages outside this project, or patched from JSON text built elsewhere?
+unknown-signal 31-33 warning: No markup or code in the project defines the signal 's'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/references.json: signals in comments are not read
-unknown-signal 20-22 warning: No markup or code in the project defines the signal 'e'. Declared by pages outside this project, or patched from JSON text built elsewhere?
-unknown-signal 42-44 warning: No markup or code in the project defines the signal 'd'. Declared by pages outside this project, or patched from JSON text built elsewhere?
+unknown-signal 20-22 warning: No markup or code in the project defines the signal 'e'. A page outside this project may declare it, or JSON built elsewhere may patch it.
+unknown-signal 42-44 warning: No markup or code in the project defines the signal 'd'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/references.json: a dollar inside a longer name and in a string is no signal
-unknown-signal 37-46 warning: No markup or code in the project defines the signal 'q.0.name'. Declared by pages outside this project, or patched from JSON text built elsewhere?
+unknown-signal 37-46 warning: No markup or code in the project defines the signal 'q.0.name'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/references.json: an attribute name in capitals declares the lowercase key
 == corpus/references.json: a capital in a key is lowercased by the browser
-unknown-signal 40-47 warning: No markup or code in the project defines the signal 'fooBar'. Did you mean $foobar? Declared by pages outside this project, or patched from JSON text built elsewhere?
+unknown-signal 40-47 warning: No markup or code in the project defines the signal 'fooBar'. Did you mean $foobar? A page outside this project may declare it, or JSON built elsewhere may patch it.
   fix "Change to $foobar" 41-47 "foobar"
 == corpus/references.json: a nested object declares its keys under its key
-unknown-signal 64-69 warning: No markup or code in the project defines the signal 'name'. Declared by pages outside this project, or patched from JSON text built elsewhere?
+unknown-signal 64-69 warning: No markup or code in the project defines the signal 'name'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/references.json: the value of data-bind names the signal as written
-unknown-signal 56-65 warning: No markup or code in the project defines the signal 'username'. Did you mean $userName? Declared by pages outside this project, or patched from JSON text built elsewhere?
+unknown-signal 56-65 warning: No markup or code in the project defines the signal 'username'. Did you mean $userName? A page outside this project may declare it, or JSON built elsewhere may patch it.
   fix "Change to $userName" 57-65 "userName"
 == corpus/references.json: a digit after a dollar and a hyphenated signal are no reads to check
 == corpus/references.json: an object spread into the object form declares its keys
-unknown-signal 82-84 warning: No markup or code in the project defines the signal 'e'. Did you mean $a? Declared by pages outside this project, or patched from JSON text built elsewhere?
-  fix "Change to $a" 83-84 "a"
+unknown-signal 82-84 warning: No markup or code in the project defines the signal 'e'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/references.json: a spread of something not an object literal, which may declare any signal
 == corpus/references.json: a spread of a variable under a key, which declares nothing beside that key
-unknown-signal 71-73 warning: No markup or code in the project defines the signal 'q'. Did you mean $a? Declared by pages outside this project, or patched from JSON text built elsewhere?
-  fix "Change to $a" 72-73 "a"
+unknown-signal 71-73 warning: No markup or code in the project defines the signal 'q'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/references.json: data-ignore: a signal read inside is not the client's
 == corpus/references.json: data-ignore: a signal declared inside is never declared
-unknown-signal 65-69 warning: No markup or code in the project defines the signal 'foo'. Declared by pages outside this project, or patched from JSON text built elsewhere?
+unknown-signal 65-69 warning: No markup or code in the project defines the signal 'foo'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/references.json: a signal declared after an element with data-ignore is declared
-unknown-signal 167-174 warning: No markup or code in the project defines the signal 'hidden'. Declared by pages outside this project, or patched from JSON text built elsewhere?
+unknown-signal 167-174 warning: No markup or code in the project defines the signal 'hidden'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/references.json: data-ignore nested, on a void element, on an element closed by the next and on a self-closing tag ends with that element
-unknown-signal 341-345 warning: No markup or code in the project defines the signal 'inA'. Declared by pages outside this project, or patched from JSON text built elsewhere?
-unknown-signal 348-352 warning: No markup or code in the project defines the signal 'inB'. Declared by pages outside this project, or patched from JSON text built elsewhere?
+unknown-signal 341-345 warning: No markup or code in the project defines the signal 'inA'. A page outside this project may declare it, or JSON built elsewhere may patch it.
+unknown-signal 348-352 warning: No markup or code in the project defines the signal 'inB'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/references.json: data-star-ignore ends with its element under the alias
-unknown-signal 124-128 warning: No markup or code in the project defines the signal 'inA'. Declared by pages outside this project, or patched from JSON text built elsewhere?
+unknown-signal 124-128 warning: No markup or code in the project defines the signal 'inA'. A page outside this project may declare it, or JSON built elsewhere may patch it.
+== corpus/references.json: a short name is a slip only with a letter more, one less or two swapped, and a name with another number is none
+unknown-signal 71-76 warning: No markup or code in the project defines the signal 'game'. A page outside this project may declare it, or JSON built elsewhere may patch it.
+unknown-signal 79-83 warning: No markup or code in the project defines the signal 'opn'. Did you mean $open? A page outside this project may declare it, or JSON built elsewhere may patch it.
+  fix "Change to $open" 80-83 "open"
+unknown-signal 86-91 warning: No markup or code in the project defines the signal 'oepn'. Did you mean $open? A page outside this project may declare it, or JSON built elsewhere may patch it.
+  fix "Change to $open" 87-91 "open"
+unknown-signal 94-98 warning: No markup or code in the project defines the signal 'mix'. A page outside this project may declare it, or JSON built elsewhere may patch it.
+unknown-signal 101-106 warning: No markup or code in the project defines the signal 'row2'. A page outside this project may declare it, or JSON built elsewhere may patch it.
+unknown-signal 109-111 warning: No markup or code in the project defines the signal 'o'. A page outside this project may declare it, or JSON built elsewhere may patch it.
+unknown-signal 114-119 warning: No markup or code in the project defines the signal 'NAME'. Did you mean $name? A page outside this project may declare it, or JSON built elsewhere may patch it.
+  fix "Change to $name" 115-119 "name"
+== corpus/references.json: an object only known by what it holds
+unknown-signal 44-53 warning: No markup or code in the project defines the signal 'usr.name'. Did you mean $user? A page outside this project may declare it, or JSON built elsewhere may patch it.
+  fix "Change to $user" 45-48 "user"
 == fixes.json: an interpolated signal
 kotlin-interpolation 13-19 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 12-22 "increment(\"count\")"

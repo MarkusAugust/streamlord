@@ -119,16 +119,20 @@ private fun readClasses(
             val own = header(src, lex, keyword, open + 1)
             val group = PROPERTY.groupAt(list, p, 1) ?: continue
             val start = open + group.range.first
-            val written = SignalProperty(group.value, start, start + group.value.length)
+            val optional = hasDefault(list, lex, open, depth, p.range.last + 1)
+            val written = SignalProperty(group.value, start, start + group.value.length, optional = optional)
             if (serializable) {
-                properties += renamed(src, own, "SerialName", written.name) ?: written
+                properties += renamed(src, own, "SerialName", written) ?: written
                 continue
             }
             if (own.annotations.any { it.name in JACKSON_PROPERTY_OWN || it.arguments?.contains("access") == true }) readable = false
             // Jackson writes no private property, and none it is told to ignore.
             if ("private" in own.modifiers || "protected" in own.modifiers) continue
             if (own.annotations.any { it.name == "JsonIgnore" && it.arguments?.trim() != "false" }) continue
-            properties += renamed(src, own, "JsonProperty", written.name) ?: written
+            // The Kotlin module reads a parameter that takes null as null where it is left out.
+            val nullable = NULLABLE_TYPE.matchesAt(list, p.range.last + 1)
+            val read = if (nullable) written.copy(optional = true) else written
+            properties += renamed(src, own, "JsonProperty", read) ?: read
         }
         out += SignalClass(name, serializable, readable, properties)
     }
@@ -143,7 +147,7 @@ private fun renamed(
     src: String,
     header: Header,
     annotation: String,
-    kotlinName: String,
+    property: SignalProperty,
 ): SignalProperty? {
     val a = header.annotations.firstOrNull { it.name == annotation } ?: return null
     val arguments = a.arguments ?: return null
@@ -152,7 +156,24 @@ private fun renamed(
     // An empty name is none: the property keeps its own.
     if (group.value.isEmpty()) return null
     val start = a.argumentsStart + group.range.first
-    return SignalProperty(group.value, start, start + group.value.length, kotlinName.takeIf { it != group.value })
+    return SignalProperty(group.value, start, start + group.value.length, property.name.takeIf { it != group.value }, property.optional)
+}
+
+private val NULLABLE_TYPE = regex("""\s*[\w.]+(?:<[^=]{0,200}>)?\?""")
+
+/**
+ * Whether the parameter of [list] whose type starts at [from] has a default: an `=` of the list's own [depth] in code before the
+ * next property, [open] being where the list starts in the source.
+ */
+private fun hasDefault(
+    list: String,
+    lex: KotlinLex,
+    open: Int,
+    depth: IntArray,
+    from: Int,
+): Boolean {
+    val end = PROPERTY.find(list, from)?.range?.first ?: list.length
+    return (from until end).any { list[it] == '=' && depth[it] == 1 && lex.mask[open + it] }
 }
 
 /** Where the constructor of a class whose name ends before [from] opens: after `constructor`, its modifiers and annotations, if any. */

@@ -103,8 +103,8 @@ class ProjectIndexTest {
                 "No markup or code in the project defines the signal 'total'.",
                 "No markup declares the signal 'query', so this read will always be null. Check the name against the page.",
             ).map {
-                "$it Declared by pages outside this project, or patched from JSON text built elsewhere? " +
-                    "Open the folder that holds both, or turn the setting x.unknownSignals off."
+                "$it If a page outside this project declares it, or JSON built elsewhere patches it, open the folder that " +
+                    "holds both, or turn the setting x.unknownSignals off."
             },
             messages,
         )
