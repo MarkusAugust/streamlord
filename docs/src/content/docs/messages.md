@@ -131,11 +131,13 @@ More: [Write markup with the DSL](/markup/#the-kotlinxhtml-dsl).
 ### `statement-split`
 
 Where Datastar uses an expression's value, it splits it at each `;` outside a string or regular
-expression, inside brackets too, and returns only the last piece.
+expression, inside brackets too, and returns only the last piece. A `;` in brackets in a statement
+before the value does no harm.
 
-Severity: Warning.
+Severity: Error where what is left does not parse, otherwise warning.
 
-A function without parameters, called at once, is kept whole.
+Quick fix: start the expression with `return`, where no statement comes before the value. Datastar
+then leaves it whole. Otherwise put it all in a function without parameters, called at once.
 
 ```html
 <!-- wrong -->
@@ -149,12 +151,13 @@ More: [Datastar expressions](https://data-star.dev/guide/datastar_expressions).
 ### `literal-rewritten`
 
 Datastar rewrites a `$name` inside a regular expression, in the text of a template literal whose
-`${...}` holds a brace, or in some strings, into `$['name']`, which breaks the quote or changes the
-pattern.
+`${...}` holds a brace, in a string inside a `${...}`, or in some other strings, into `$['name']`,
+which breaks the quote or changes the pattern.
 
 Severity: Warning.
 
-Build the pattern with `new RegExp(...)`.
+Build the pattern with `new RegExp(...)`, before the template literal if it stands in one. In a
+string inside `${...}`, write `\x24name`.
 
 ```html
 <!-- wrong -->
@@ -190,7 +193,8 @@ Datastar reads `$total-1` as one signal named `total-1`, not as a subtraction.
 
 Severity: Warning.
 
-Quick fix: write the camel-case signal, or add spaces for a subtraction.
+Quick fix: write the camel-case signal, or a subtraction with spaces and a `$` before the second
+signal. A name that is assigned to gets no subtraction.
 
 ```html
 <!-- wrong -->
@@ -339,8 +343,8 @@ More: [Datastar: @get](https://data-star.dev/reference/actions#get).
 
 Severity: Warning.
 
-Quick fix: change to the nearest type, or to any of `started`, `finished`, `error`, `retrying` and
-`retries-failed` where none is near.
+Quick fix: change to the nearest type, such as `datastar-patch-elements` for `patch-elements`, or to
+any of `started`, `finished`, `error`, `retrying` and `retries-failed` where none is near.
 
 ```html
 <!-- wrong -->
@@ -608,7 +612,7 @@ More: [Datastar: data-show](https://data-star.dev/reference/attributes#data-show
 ### `computed-value`
 
 Datastar does not accept this `data-computed` value. Without a key it must be an object of
-functions, and it must not call actions.
+functions, and it must not change signals or call actions.
 
 Severity: Error or warning, as the message says.
 
@@ -779,7 +783,7 @@ Nothing in the project declares the signal read here.
 
 Severity: Warning.
 
-Quick fix: change to the nearest declared signal.
+Quick fix: change to the nearest declared signal, where the name looks like a slip of the hand.
 
 ```html
 <!-- wrong -->
@@ -794,11 +798,13 @@ More: [The analysis](/editors/#signals-no-page-declares).
 
 No page declares a signal the server reads through a class
 (`call.readSignals<Ride>()`) or a lookup (`signals.string("query")`), so it holds its
-default or null. A patch of a class, `patchSignals(Form(...))`, declares as a page does.
+default or null, and `has` is false. Where the property has no default, reading the class fails. A
+patch of a class, `patchSignals(Form(...))`, declares as a page does, and so do the keys of an
+action's `payload`.
 
 Severity: Warning. A hint, once a file, where a page declares signals by a codec whose names the check
 cannot read, or, for a class without `@Serializable` alone, by a patch of a class it cannot read, or at
-run time.
+run time, or where the code computes a `payload`.
 
 ```kotlin sample=none
 class Ride(val seats: Int = 0)

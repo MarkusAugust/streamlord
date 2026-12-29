@@ -236,6 +236,32 @@ All notable changes to Streamlord are recorded here. The format follows
 - Names the DSL refuses are errors in the editor too: `dataClass("isOpen-now")`,
   `dataStyle("--myColor")`. The message says what to write instead, and `dataBind("\$name")` and
   `dataBind("items[0].name")` have a quick fix.
+- A signal picked from completion after `$` in a Kotlin string is written `\$count`, or
+  `${'$'}count` in a raw string, so that it reaches the browser. Where a name is taken, as in
+  `dataBind`, it is written without the dollar. No signals are offered inside a JavaScript string,
+  where Datastar does not read them.
+- Completion of modifiers says what each one does, and leaves out those already written and those
+  without effect. `data-computed` is completed with a key, and the snippets for `data-attr`,
+  `data-class`, `data-computed`, `data-signals`, `data-style` and `data-animate` have one.
+- Hovering a Kotlin function such as `dataSignals` or `dataClass` says how to write its name in
+  Kotlin. It used to advise names Streamlord refuses. The texts on `data-init`, `data-effect`,
+  `data-ignore-morph`, `data-indicator`, `data-style`, `data-persist`, `@toggleAll`, `__passive`,
+  `started` and `finished` say what Datastar does.
+- The subtraction fix for `$foo-bar` writes `$foo - $bar`, and is not offered where the name is
+  assigned.
+- A value Datastar splits at a `;` inside a function is reported as that, not as "Unexpected
+  token", with a fix that starts it with `return`. It is an error where the browser cannot parse
+  what is left, so `./gradlew check` fails on it. A `;` in brackets in a statement before the value
+  is no longer reported.
+- Syntax errors name what the browser stops at, and say so when the cause is a `//` comment, a
+  signal used as a variable name, or an action without parentheses.
+- `@set` no longer offers to become `@get`, and a short signal name, or `row2` for `row1`, gets no
+  guess. `$usr.name` suggests `$user`.
+- A property without a default that no page declares is said to fail the read, and `has` to be
+  false. Keys sent as an action's `payload` count as declared.
+- The advice for text Datastar rewrites inside `${...}` works there. `'/foo/i'` as a string in the
+  filter of `@setAll` or `@toggleAll` is reported, as in `filterSignals`.
+- VS Code's command palette no longer shows "Streamlord: Streamlord:".
 
 ## [0.26.0] - 2026-12-15
 

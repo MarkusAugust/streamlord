@@ -1,6 +1,7 @@
 package no.sobernetics.streamlord.analysis
 
 import no.sobernetics.streamlord.core.InternalStreamlordApi
+import no.sobernetics.streamlord.core.client.decodeEntities
 import no.sobernetics.streamlord.core.client.regex
 import no.sobernetics.streamlord.core.domain.SignalNames
 
@@ -21,6 +22,8 @@ public data class SignalRead(
     val name: String,
     val start: Int,
     val end: Int,
+    /** Whether the read only asks if the signal is there, `signals.has("query")`. */
+    val asks: Boolean = false,
 )
 
 /**
@@ -36,6 +39,8 @@ public data class SignalProperty(
     val end: Int,
     /** The property's name in Kotlin where [name] is another, given by `@SerialName` or `@JsonProperty`; null where the two are one. */
     val kotlinName: String? = null,
+    /** Whether a request may leave the signal out: the property has a default, or the codec reads null for it. */
+    val optional: Boolean = true,
 )
 
 /**
@@ -47,7 +52,8 @@ public data class SignalProperty(
  *   `@Serializable` one, and each Jackson one whose names its constructor holds.
  * @property lookups Names read by a `Signals` accessor, such as `signals.string("query")`.
  * @property encodedTypes Classes a page declares its signals from, `dataSignals(codec.toJsonValue(Form()))`,
- *   by simple name, with `*` for a value whose class the file does not name.
+ *   by simple name, with `*` for a value whose class the file does not name, and `payload` for what an
+ *   action sends in place of the signals where the code computes it.
  * @property patchedTypes Classes a server patch sets the signals of, `patchSignals(Form())`, by simple
  *   name. Unlike a page's, a patch of a class the check cannot read declares nothing: the server
  *   sends what it sends, and a read only it could set is still worth a look.
@@ -110,11 +116,13 @@ public fun collectSignalFacts(source: Source): SignalFacts {
         return SignalFacts(emptySet(), emptySet(), emptyMap(), emptyList(), renamesSignals = settingsRenameSignals(src))
     }
     if (language == SourceLanguage.HTML) {
+        val payload = markupPayload(source)
         return SignalFacts(
-            collectDeclaredSignals(src, language, source.prefix, source.engine),
+            collectDeclaredSignals(src, language, source.prefix, source.engine) + payload.names,
             emptySet(),
             emptyMap(),
             emptyList(),
+            encodedTypes = payload.types,
             writesAtRunTime = writesSignalsAtRunTime(src, language, source.prefix, engine = source.engine),
         )
     }
@@ -136,19 +144,20 @@ public fun collectSignalFacts(source: Source): SignalFacts {
     for (site in findCallSites(src, LOOKUPS, lex)) {
         if (!onSignals(src, lex.mask, site.nameStart, bound)) continue
         val first = site.positional.firstOrNull()?.string ?: continue
-        lookups += SignalRead(first.text, first.contentStart, first.contentEnd)
+        lookups += SignalRead(first.text, first.contentStart, first.contentEnd, asks = site.name == "has")
     }
 
     val packageName = packageOf(src, lex)
     val imports = importsOf(src, lex).toCollection(LinkedHashSet())
     val classes = signalClasses(src, lex)
     val patched = patchedSignalTypes(src, lex)
+    val payload = kotlinPayload(src, lex)
     return SignalFacts(
-        collectDeclaredSignals(src, language, source.prefix),
+        collectDeclaredSignals(src, language, source.prefix) + payload.names,
         types,
         classes.filter { it.serializable || (it.readable && it.properties.isNotEmpty()) }.associate { it.name to it.properties },
         lookups,
-        encodedSignalTypes(src, lex = lex),
+        encodedSignalTypes(src, lex = lex) + payload.types,
         patched,
         packageName,
         imports,
@@ -158,6 +167,86 @@ public fun collectSignalFacts(source: Source): SignalFacts {
         classes.filter { !it.serializable && it.readable }.mapTo(LinkedHashSet()) { it.name },
         collectPropertyNamings(src, lex),
     )
+}
+
+/** The type name of a payload the code computes, which may hold any signal. No class goes by it. */
+private const val PAYLOAD = "payload"
+
+/** What the actions of a file send in place of the signals: the [names] of the objects written there, and whether the code computes one. */
+private class Payload {
+    val names = LinkedHashSet<String>()
+    var computed = false
+    val types: Set<String> get() = if (computed) setOf(PAYLOAD) else emptySet()
+
+    /** Reads [js], a payload written as an expression. */
+    fun read(js: String) {
+        val value = js.trim(::isJsSpace)
+        val spread = Spread()
+        if (value.startsWith("{") && value.endsWith("}")) {
+            objectKeys(value.substring(1, value.length - 1), spread).mapTo(names) { it.path }
+        } else if (value != "null" && value != "undefined") {
+            computed = true
+        }
+        computed = computed || spread.any
+    }
+
+    /** Reads the payload of each backend action called in the expression [js]; false where there is none. */
+    fun readActions(js: String): Boolean {
+        val catalog = Catalog.default
+        val calls = actionOptions(catalog, js) { it in catalog.backendActions }
+        for (call in calls) call?.get(PAYLOAD)?.let { read(js.substring(it.start, it.end)) }
+        return calls.isNotEmpty()
+    }
+}
+
+private fun markupPayload(source: Source): Payload {
+    val out = Payload()
+    if (PAYLOAD !in source.text) return out
+    for (tag in walked(source.text, engine = source.engine).tokens.tags) {
+        for (attribute in tag.attributes) {
+            val value = attribute.value?.takeIf { PAYLOAD in it && '@' in it } ?: continue
+            // What a template writes into the call leaves no expression to read.
+            if (!out.readActions(decodeEntities(value).text)) out.computed = true
+        }
+    }
+    return out
+}
+
+private val PAYLOAD_SET = regex("""\bpayload(Expr)?\s*=(?!=)\s*""")
+private val DECLARES = regex("""\bva[lr]\s+\z""")
+private val MAPS = setOf("mapOf", "mutableMapOf", "linkedMapOf", "hashMapOf")
+
+/** The payloads of [src]: those of the actions in its strings, and `payload` and `payloadExpr` in the options of a DSL action. */
+private fun kotlinPayload(
+    src: String,
+    lex: KotlinLex,
+): Payload {
+    val out = Payload()
+    if (PAYLOAD !in src) return out
+    for (s in lex.strings) if (PAYLOAD in s.text && '@' in s.text) out.readActions(s.text)
+    val catalog = Catalog.default
+    val helpers = catalog.actions.filter { it.kind == "backend" }.flatMapTo(HashSet()) { listOfNotNull(it.kotlin, it.kotlin + "Expr") }
+    val options =
+        findCallSites(src, helpers, lex).filter { it.trailingLambda }.mapNotNull { site ->
+            val open = src.indexOf('{', site.closeParen + 1).takeIf { it >= 0 } ?: return@mapNotNull null
+            open..matching(src, lex.mask, open, alone = true).let { if (it < 0) src.length - 1 else it }
+        }
+    val maps by lazy(LazyThreadSafetyMode.NONE) { findCallSites(src, MAPS, lex).associateBy { it.nameStart } }
+    for (m in PAYLOAD_SET.findAll(src)) {
+        val at = m.range.first
+        if (!lex.mask[at] || options.none { at in it } || DECLARES.containsMatchIn(src.substring(maxOf(0, at - 16), at))) continue
+        val from = m.range.last + 1
+        if (m.groupValues[1].isNotEmpty()) {
+            lex.stringAt(from + 1)?.takeIf { it.start == from }?.let { out.read(it.text) } ?: run { out.computed = true }
+            continue
+        }
+        if (src.startsWith("null", from)) continue
+        val map = maps[from]
+        val pairs = map?.let { literalPairs(src.substring(from, it.closeParen + 1)) }.orEmpty()
+        pairs.mapTo(out.names) { it.key.text }
+        if (map == null || pairs.size < map.args.size) out.computed = true
+    }
+    return out
 }
 
 private val PACKAGE = regex("""^[ \t]*package\s+([A-Za-z_][A-Za-z0-9_.]*)""", RegexOption.MULTILINE)
@@ -322,11 +411,14 @@ internal fun packageOf(
 /**
  * Where a signal may come from that the project does not show, ending the message of a signal no
  * file declares, with the [switch] that turns the check off as the editor names it. Outside an
- * editor there is no folder to open nor a switch, and the question ends it.
+ * editor there is no folder to open nor a switch.
  */
 internal fun outsideProject(switch: String?): String =
-    " Declared by pages outside this project, or patched from JSON text built elsewhere?" +
-        switch?.let { " Open the folder that holds both, or turn $it off." }.orEmpty()
+    if (switch == null) {
+        " A page outside this project may declare it, or JSON built elsewhere may patch it."
+    } else {
+        " If a page outside this project declares it, or JSON built elsewhere patches it, open the folder that holds both, or turn $switch off."
+    }
 
 /**
  * What the drift check saw, and what it found.
@@ -350,7 +442,8 @@ internal fun outsideProject(switch: String?): String =
  *   of each file it spares.
  * @property declaredByCodec What a page is declared from, `dataSignals(codec.toJsonValue(...))`,
  *   whose names only the codec knows: a class the check cannot read, a Jackson class under a naming
- *   strategy, or `*` for a value of no named class. While it is not empty every read counts as
+ *   strategy, `*` for a value of no named class, or `payload` for one the code computes for an action.
+ *   While it is not empty every read counts as
  *   declared, and [issues] holds only a hint that says so, on the first read of each file it spares.
  */
 @InternalStreamlordApi
@@ -430,7 +523,7 @@ internal fun signalDrift(
     for (one in facts.values) {
         for (type in one.encodedTypes) {
             // A class the check cannot read takes part in Kotlin's lookup, and declares what only its codec knows.
-            val found = if (type == ANY_SIGNAL) emptyList() else resolve(one, type, among(type))
+            val found = if (type == ANY_SIGNAL || type == PAYLOAD) emptyList() else resolve(one, type, among(type))
             if (found.isEmpty() || found.any { it.opaque }) byCodec += type
             for (c in found) c.properties.forEach { declared += it.name }
         }
@@ -457,9 +550,16 @@ internal fun signalDrift(
             judged += c.file to type
         }
     }
+    val named = byCodec - PAYLOAD
     val unjudged =
-        "Not checked against the pages: a page declares its signals through the codec from " +
-            byCodec.joinToString(", ") { if (it == ANY_SIGNAL) "a value of no named class" else it } + ", whose names only the codec knows."
+        "Not checked against the pages: " +
+            if (named.isEmpty()) {
+                "an action sends a payload the code computes, which may hold any signal."
+            } else {
+                "a page declares its signals through the codec from " +
+                    named.joinToString(", ") { if (it == ANY_SIGNAL) "a value of no named class" else it } +
+                    ", whose names only the codec knows."
+            }
     val byCodecHint = unjudged.takeIf { byCodec.isNotEmpty() }
     val writer =
         if (atRunTime) {
@@ -496,13 +596,20 @@ internal fun signalDrift(
             for (property in properties) {
                 read += property.name
                 if (property.name in declared || notJudged(property.start, property.end, why)) continue
+                val written = "$type.${property.kotlinName ?: property.name}"
+                val then =
+                    if (property.optional) {
+                        ", so $written will always be its default"
+                    } else {
+                        ", and $written has no default, so reading $type fails on every request that leaves it out"
+                    }
                 issues +=
                     Issue(
                         start = property.start,
                         end = property.end,
                         message =
-                            "No markup declares the signal '${property.name}', so $type.${property.name} will " +
-                                "always be its default. Check the name against the page, or drop the property." + outsideProject(switch),
+                            "No markup declares the signal '${property.name}'$then. " +
+                                "Check the name against the page, or drop the property." + outsideProject(switch),
                         severity = Severity.WARNING,
                         code = IssueCode.SIGNAL_NEVER_DECLARED,
                     )
@@ -512,12 +619,13 @@ internal fun signalDrift(
         for (lookup in one.lookups) {
             read += lookup.name
             if (lookup.name in declared || notJudged(lookup.start, lookup.end, byCodecHint)) continue
+            val outcome = if (lookup.asks) "is always false" else "read will always be null"
             issues +=
                 Issue(
                     start = lookup.start,
                     end = lookup.end,
                     message =
-                        "No markup declares the signal '${lookup.name}', so this read will always be null. " +
+                        "No markup declares the signal '${lookup.name}', so this $outcome. " +
                             "Check the name against the page." + outsideProject(switch),
                     severity = Severity.WARNING,
                     code = IssueCode.SIGNAL_NEVER_DECLARED,

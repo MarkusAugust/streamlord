@@ -19,7 +19,7 @@ internal enum class Written(
     STRING("a string"),
     NUMBER("a number"),
     BOOLEAN("a boolean"),
-    NULL("none"),
+    NULL("not one"),
     UNDEFINED(""),
     OBJECT("an object"),
     ARRAY("an array"),
@@ -183,7 +183,7 @@ private class Judge(
         val nan = kind == ArgumentKind.NUMBER && v.written in setOf(Written.STRING, Written.OBJECT, Written.REGEX, Written.FUNCTION)
         val what =
             when {
-                v.written == Written.NULL -> "none"
+                v.written == Written.NULL -> v.written.phrase
                 url && v.text == "" -> "empty"
                 url && v.written == Written.ARRAY -> "an empty array"
                 nan -> v.written.phrase + " Datastar reads as NaN"

@@ -3,6 +3,7 @@ package no.sobernetics.streamlord.analysis
 import no.sobernetics.streamlord.core.InternalStreamlordApi
 import no.sobernetics.streamlord.core.client.decodeEntities
 import no.sobernetics.streamlord.core.client.regex
+import no.sobernetics.streamlord.core.domain.ElementsGuard
 import kotlin.concurrent.Volatile
 
 /*
@@ -195,20 +196,45 @@ private fun isKnownPath(
     return defined.any { it.startsWith(inside) || it.startsWith(REFUSED + inside) }
 }
 
-/** The defined signal [name] most likely misspells, or null when none is close. */
+/**
+ * The defined signal [name] most likely misspells, or null when none is close: two letters off, or in a name of three or
+ * four one letter more, one less or two swapped. A name of one or two letters is near too many, and `row2` is no slip for `row1`.
+ */
 internal fun nearestSignal(
     name: String,
     defined: Set<String>,
 ): String? {
-    val limit = if (name.length <= 4) 1 else 2
-    return defined
-        .asSequence()
-        .filter { it != name && it != ANY_SIGNAL && ':' !in it }
+    if (name.length <= 2) return null
+    // Of `user.name` alone the object `user` is defined too, for `$usr.name`.
+    val names = if ('.' in name) defined.asSequence() else defined.asSequence().flatMap { listOf(it, it.substringBefore('.')) }.distinct()
+    return names
+        .filter { it != name && it != ANY_SIGNAL && ':' !in it && !otherNumber(name, it) }
         .map { it to distance(name.lowercase(), it.lowercase()) }
-        .filter { it.second <= limit }
+        .filter { (it, away) -> if (name.length <= 4) away == 0 || likelySlip(name, it, replaced = 5) else away <= 2 }
         // By name where two are as near: the set comes in the order the project happened to be read in.
         .minWithOrNull(compareBy({ it.second }, { it.first }))
         ?.first
+}
+
+/** Whether [a] and [b] are one name with other digits. */
+private fun otherNumber(
+    a: String,
+    b: String,
+): Boolean = a.filter { it.isDigit() } != b.filter { it.isDigit() } && a.filterNot { it.isDigit() } == b.filterNot { it.isDigit() }
+
+/**
+ * Whether [written] is [name] with one slip of the hand: a letter more or less, or two swapped, and one
+ * [replaced] by another only in a name of that many letters, since `min` is no slip for `max`, nor `@set` for `@get`.
+ */
+internal fun likelySlip(
+    written: String,
+    name: String,
+    replaced: Int,
+): Boolean {
+    val a = written.lowercase()
+    val b = name.lowercase()
+    return ElementsGuard.oneEditAway(a, b, swaps = true) &&
+        (written.length >= replaced || a.length != b.length || !ElementsGuard.oneEditAway(a, b, swaps = false))
 }
 
 /** A warning for each of [refs] that reads a signal the project never defines, [defined] being those it does. */

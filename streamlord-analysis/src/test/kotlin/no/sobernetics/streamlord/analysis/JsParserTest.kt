@@ -92,17 +92,17 @@ class JsParserTest {
         bad("\$count +", pos = 8)
         bad("{count: }", pos = 8)
         bad("{n: , m: 1}", pos = 4)
-        bad("[, 1] = 2", pos = 3, message = "Assigning to rvalue")
-        bad("({a: 1} = 2)", message = "Assigning to rvalue")
-        bad("({a: f()} = 2)", message = "Assigning to rvalue")
+        bad("[, 1] = 2", pos = 3, message = "This cannot be assigned to")
+        bad("({a: 1} = 2)", message = "This cannot be assigned to")
+        bad("({a: f()} = 2)", message = "This cannot be assigned to")
         bad("{count: 0, name: ''}", pos = 15)
         bad("< 1", pos = 0)
         bad("'Hello, ' + ", pos = 12)
-        bad("1 = 2", pos = 0, message = "Assigning to rvalue")
-        bad("a + b = c", pos = 0, message = "Assigning to rvalue")
-        bad("f() = 1", pos = 0, message = "Assigning to rvalue")
-        bad("(1)++", pos = 1, message = "Assigning to rvalue")
-        bad("++1", pos = 2, message = "Assigning to rvalue")
+        bad("1 = 2", pos = 0, message = "This cannot be assigned to")
+        bad("a + b = c", pos = 0, message = "This cannot be assigned to")
+        bad("f() = 1", pos = 0, message = "This cannot be assigned to")
+        bad("(1)++", pos = 1, message = "This cannot be assigned to")
+        bad("++1", pos = 2, message = "This cannot be assigned to")
         bad("'unterminated", pos = 0, message = "Unterminated string constant")
         bad("`unterminated", pos = 1, message = "Unterminated template")
         bad("/unterminated", pos = 1, message = "Unterminated regular expression")
@@ -194,7 +194,7 @@ class JsParserTest {
         bad("a +", pos = 3, message = "Unexpected end of input")
         bad("const x", pos = 7, message = "Unexpected end of input")
         bad("f('/x'", pos = 6, message = "Unexpected end of input")
-        bad("a + )", pos = 4, message = "Unexpected token")
+        bad("a + )", pos = 4, message = "Unexpected ')'")
         val inMarkup = Analyzer().analyzeHtml("<button data-on:click=\"\$draft +\"></button>")
         assertEquals(listOf("Datastar expression: Unexpected end of input"), inMarkup.map { it.message })
         val inKotlin = Analyzer().analyzeKotlin("fun FlowContent.f() = div { dataOnClick(\"@post('/x'\") }")
@@ -208,8 +208,8 @@ class JsParserTest {
         assertEquals(listOf("Datastar expression: Unexpected end of input" to 20), said("1 +"))
         assertEquals(listOf("Datastar expression: Unexpected end of input" to 19), said("(1"))
         assertEquals(listOf("Datastar expression: Unexpected end of input" to 25), said("f(); 1 +"))
-        assertEquals(listOf("Datastar expression: Unexpected token" to 21), said("1 + )"))
-        assertEquals(listOf("Datastar expression: Unexpected token" to 19), said("1)"))
+        assertEquals(listOf("Datastar expression: Unexpected ')'" to 21), said("1 + )"))
+        assertEquals(listOf("Datastar expression: Unexpected ')'" to 19), said("1)"))
     }
 
     @Test
@@ -244,8 +244,8 @@ class JsParserTest {
             "a: for (;;) { continue a }",
             "for (;;) switch (\$x) { case 1: continue }",
         )
-        bad("break", pos = 0, message = "Unsyntactic break")
-        bad("continue", pos = 0, message = "Unsyntactic continue")
+        bad("break", pos = 0, message = "break outside a loop or switch")
+        bad("continue", pos = 0, message = "continue outside a loop")
         bad("break a")
         bad("switch (\$x) { case 1: continue }")
         bad("a: { continue a }")
@@ -331,7 +331,7 @@ class JsParserTest {
         bad("this = 1")
         bad("[...a,] = c", message = "Comma is not permitted after the rest element")
         bad("({a: b.c}) => 1")
-        bad("a?.b = 1", message = "Optional chaining cannot appear in left-hand side")
+        bad("a?.b = 1", message = "?. cannot be assigned through")
         bad("for (async of x) {}")
     }
 
@@ -357,7 +357,7 @@ class JsParserTest {
         bad("new a?.b()")
         bad("() => await x")
         // Datastar compiles with Function(), which is not async: the browser refuses a top-level await too.
-        bad("await _post('/save'); \$done = true", message = "Unexpected token")
+        bad("await _post('/save'); \$done = true", message = "Unexpected '_post'")
         bad("enum = 1", message = "The keyword 'enum' is reserved")
     }
 
@@ -497,8 +497,8 @@ class JsParserTest {
         val source = " {a: 1}, b // c"
         val whole = JsParser.expression(source).nodes.last()
         assertEquals(JsKind.SEQUENCE to "{a: 1}, b", whole.type to source.substring(whole.start, whole.end))
-        assertEquals("Unexpected token", JsParser.expression("1) + (2").error?.message)
-        assertEquals("Unexpected token", JsParser.expression("a; b").error?.message)
+        assertEquals("Unexpected ')'", JsParser.expression("1) + (2").error?.message)
+        assertEquals("Unexpected ';'", JsParser.expression("a; b").error?.message)
         assertEquals("Unexpected end of input", JsParser.expression("").error?.message)
     }
 
