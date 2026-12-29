@@ -105,7 +105,15 @@ that before Datastar reads the attribute, and a `'` in the value ends the string
 `{% if %}`, `{{#each}}` or a comment, is silent, and so is any tag in an attribute Datastar takes as
 a name or as text, such as `data-value="{{ name }}"`: that is the safe form.
 
-No escaping filter counts as safe in the expression. `|e('js')` escapes for JavaScript in Twig and
+JSON from the engine's own filter is the usual way to start a page's signals, so `data-signals` is
+silent about it: `data-signals="{{ state|json_encode }}"` in Twig, `|dump` in Nunjucks, `|json`,
+`{{ toJson .State }}` in Go, `<%= state.to_json %>` in Rails, `${page?c}` in FreeMarker. Jinja's
+`|tojson` leaves its `"` as they are, so it needs the attribute in single quotes:
+`data-signals='{{ signals|tojson }}'`. Any other value there, `{page: {{ page }}}`, goes in an attribute
+of its own and is read with `JSON.parse(el.dataset.page)`, since `el.dataset.page` alone is always
+text, and `"3" + 1` is `31`.
+
+No escaping filter counts as safe in another attribute. `|e('js')` escapes for JavaScript in Twig and
 Pebble but only for HTML in Nunjucks. The `"` that a JSON encoder such as `|tojson` writes, or
 that FreeMarker's `?js_string` leaves as `\"`, ends the attribute unless the engine also escapes
 it for HTML. The file shows neither, so the tag is warned of.
@@ -152,7 +160,11 @@ A Datastar attribute's value is not an expression the browser can parse.
 
 Severity: Error.
 
-The message names what the parser met.
+The message names what the parser met, or, for the slips below, what to write.
+
+Quick fix: quotes around words in `data-text`, the missing braces of an object, `data-signals="count: 0"`
+and `data-style="color: red"`, single quotes inside a value that a `"` cuts short, `@get("/x")`, and a
+signal without the `{{ }}` or `${ }` of another library, in a page no template engine writes.
 
 ```html
 <!-- wrong -->
@@ -454,7 +466,8 @@ The name looks like a Datastar attribute but is not one.
 
 Severity: Warning. A hint where the name could belong to another library.
 
-Quick fix: change to the nearest real attribute.
+Quick fix: change to the nearest real attribute, or write a modifier after a dot with two underscores:
+`data-on-interval.500ms` is `data-on-interval__duration.500ms`.
 
 ```html
 <!-- wrong -->
@@ -727,7 +740,8 @@ exist yet and its signal stays false.
 
 Severity: Warning.
 
-Quick fix: move the indicator before it.
+Quick fix: move the indicator before it. In the DSL it is offered where `dataIndicator("busy")` and
+`dataInit` are statements of the same block.
 
 ```html
 <!-- wrong -->
@@ -801,7 +815,8 @@ Quick fix: change `data-show` to `data-attr:hidden`, with the expression negated
 <p hidden data-attr:hidden="!$open"></p>
 ```
 
-In the kotlinx.html DSL too: `p { hidden = true; dataShow(signal("open")) }`.
+In the kotlinx.html DSL too: `p { hidden = true; dataShow("\$open") }`, where the fix writes `dataAttr` for
+an expression that is one literal.
 
 More: [Live views and loading indicators](/live-views/#show-that-a-request-is-running).
 
@@ -1169,7 +1184,10 @@ string or regular expression and a syntax error outside one.
 
 Severity: Warning.
 
-Put it in a string, or take it out.
+Put it in a string, or take it out. `executeScript` writes the `<script>` element itself, so given one it
+sends code that does not run.
+
+Quick fix: remove the `<script>` tags around the code.
 
 ```kotlin sample=none
 // wrong

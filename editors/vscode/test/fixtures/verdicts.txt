@@ -11632,7 +11632,8 @@ scope-name 81-84 warning: evt is undefined in data-init: Datastar hands an expre
 scope-name 113-116 warning: evt is undefined in data-on-signal-patch: Datastar hands an expression the event only in data-on, so reading from it throws a TypeError.
 == corpus/attributes.json: another library's attribute of a Datastar name is told how to keep Datastar off it
 signal-name-expected 14-29 warning: data-bind takes a signal name, not an expression. If data-bind is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
-expression-syntax 55-59 error: Datastar expression: Unexpected keyword 'this'. If data-text is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+expression-syntax 49-63 error: Datastar runs the value as code, so text needs quotes of its own: 'Check this out'. If data-text is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+  fix "Change to 'Check this out'" 49-63 "'Check this out'"
 == corpus/attributes.json: under an alias, data-ignore alone keeps Datastar off another library's attribute
 signal-name-expected 19-34 warning: data-star-bind takes a signal name, not an expression. If data-star-bind is another library's here, data-star-ignore on the element keeps Datastar off it.
 == corpus/attributes.json: a signal patch filter without the listener that reads it
@@ -11915,6 +11916,25 @@ unknown-modifier 25-28 warning: Unknown modifier __baz on data-signals, which Da
 unknown-modifier 24-27 warning: Datastar reads __ as the start of a modifier, so this declares the signal $myKey, not $myKey__sub. Write a name with __ in the object form: data-signals="{myKey__sub: ...}".
 == corpus/attributes.json: a key on data-preserve-attr
 unexpected-key 5-27 error: data-preserve-attr does not take a key, so Datastar does not read this one. Write data-preserve-attr="...".
+== corpus/attributes.json: a modifier after a dot on an attribute that takes no key is written with two underscores, a duration alone as __duration
+unknown-attribute 5-27 warning: Datastar reads the dots as part of the name, so it ignores data-on-interval.500ms. A modifier follows two underscores: data-on-interval__duration.500ms.
+  fix "Change to data-on-interval__duration.500ms" 5-27 "data-on-interval__duration.500ms"
+unknown-attribute 45-72 warning: Datastar reads the dots as part of the name, so it ignores data-on-interval.1s.leading. A modifier follows two underscores: data-on-interval__duration.1s.leading.
+  fix "Change to data-on-interval__duration.1s.leading" 45-72 "data-on-interval__duration.1s.leading"
+unknown-attribute 90-112 warning: Datastar reads the dots as part of the name, so it ignores data-on-intersect.once. A modifier follows two underscores: data-on-intersect__once.
+  fix "Change to data-on-intersect__once" 90-112 "data-on-intersect__once"
+unknown-attribute 130-164 warning: Datastar reads the dots as part of the name, so it ignores data-on-signal-patch.debounce.50ms. A modifier follows two underscores: data-on-signal-patch__debounce.50ms.
+  fix "Change to data-on-signal-patch__debounce.50ms" 130-164 "data-on-signal-patch__debounce.50ms"
+unknown-attribute 182-202 warning: Datastar reads the dots as part of the name, so it ignores data-init.delay.50ms. A modifier follows two underscores: data-init__delay.50ms.
+  fix "Change to data-init__delay.50ms" 182-202 "data-init__delay.50ms"
+== corpus/attributes.json: a dot after the name of an attribute without a key, with no modifier after it, says Datastar by its value alone, and has no fix
+unknown-attribute 5-26 warning: Datastar reads the dots as part of the name, so it ignores data-on-intersect.foo. A modifier follows two underscores, as in data-on-intersect__once.
+== corpus/attributes.json: a duration written as a modifier of its own on data-on-interval is that of __duration
+unknown-modifier 23-28 warning: Unknown modifier __500ms on data-on-interval, which Datastar ignores. Did you mean __duration.500ms?
+  fix "Change to __duration.500ms" 23-28 "duration.500ms"
+unknown-modifier 64-74 warning: Unknown modifier __2s on data-on-interval, which Datastar ignores. Did you mean __duration.2s?
+  fix "Change to __duration.2s" 64-66 "duration.2s"
+unknown-modifier 107-112 warning: Unknown modifier __500ms on data-on, which Datastar ignores, so it listens for the event click.
 == corpus/expression.json: a plain signal expression
 == corpus/expression.json: a numeric segment in a signal path
 == corpus/expression.json: numeric segments next to a number literal
@@ -12505,7 +12525,7 @@ signal-kebab 110-114 warning: Datastar reads $a-b as one signal named a-b, and n
 signal-kebab 31-35 warning: Datastar reads $a-b as one signal named a-b, and nothing here declares it. A key a-b is the signal $aB: write $aB. To subtract, write $a - $b.
   fix "Change to $aB" 31-35 "$aB"
   fix "Write $a - $b" 31-35 "$a - $b"
-value-as-expression 79-83 warning: Datastar runs data-signals as code, and the template writes `${x}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-x, and read it with el.dataset.x.
+value-as-expression 79-83 warning: Datastar runs data-signals as code, and the template writes `${x}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-x, and read it with JSON.parse(el.dataset.x) where it is written as JSON, as a number is, or with el.dataset.x where it is text.
 signal-kebab 96-100 warning: Datastar reads $c-d as one signal named c-d, and nothing here declares it. A key c-d is the signal $cD: write $cD. To subtract, write $c - $d.
   fix "Change to $cD" 96-100 "$cD"
   fix "Write $c - $d" 96-100 "$c - $d"
@@ -12942,7 +12962,7 @@ invalid-nonce 18-21 warning: 'a.b' is not a valid CSP nonce; it must be a base64
 invalid-nonce 18-25 warning: 'a.b' is not a valid CSP nonce; it must be a base64 value, as CSP Level 3 section 2.3.1 defines one. A browser ignores such a nonce in the policy and blocks what it would allow.
 == corpus/html.json: a base64 nonce with its padding is fine
 == corpus/html.json: a templated nonce is judged once rendered
-value-as-expression 63-71 warning: Datastar runs data-signals as code, and the template writes `${nonce}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-nonce-value, and read it with el.dataset.nonceValue.
+value-as-expression 63-71 warning: Datastar runs data-signals as code, and the template writes `${nonce}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-nonce-value, and read it with JSON.parse(el.dataset.nonceValue) where it is written as JSON, as a number is, or with el.dataset.nonceValue where it is text.
 == corpus/html.json: a templated nonce in Thymeleaf's own attribute is no data-nonce
 == corpus/html.json: a nonce a Velocity or Kotlin template fills in is judged once rendered
 wrong-element 32-42 warning: data-nonce only works on <html>.
@@ -13156,6 +13176,75 @@ fetch-event-type 86-92 warning: datastar-fetch is never dispatched with the type
   fix "Change to error" 87-91 "error" (not preferred)
   fix "Change to retrying" 87-91 "retrying" (not preferred)
   fix "Change to retries-failed" 87-91 "retries-failed" (not preferred)
+== corpus/html.json: words in data-text without quotes are told to be text, and code that does not compile is not
+expression-syntax 14-25 error: Datastar runs the value as code, so text needs quotes of its own: 'Hello world'. If data-text is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+  fix "Change to 'Hello world'" 14-25 "'Hello world'"
+expression-syntax 45-55 error: Datastar runs the value as code, so text needs quotes of its own: 'It\\'s here!'. If data-text is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+  fix "Change to 'It\\'s here!'" 45-55 "'It\\'s here!'"
+expression-syntax 75-91 error: Datastar runs the value as code, so text needs quotes of its own: 'Click me, please'. If data-text is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+  fix "Change to 'Click me, please'" 75-91 "&#39;Click me, please&#39;"
+expression-syntax 118-123 error: Datastar expression: Unexpected 'items'
+expression-syntax 151-154 error: Datastar expression: Unexpected 'baz'. If data-text is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+expression-syntax 179-184 error: Datastar expression: Unexpected 'count'
+== corpus/html.json: an object without braces gets them, a hyphenated key its quotes, and a computed signal its function
+expression-syntax 19-27 error: data-signals takes an object, and its braces are missing. Write {count: 0}. If data-signals is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+  fix "Change to {count: 0}" 19-27 "{count: 0}"
+expression-syntax 54-86 error: data-signals takes an object, and its braces are missing. Write {name: 'Ada', open: true, n: {a: 1}}. If data-signals is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+  fix "Change to {name: 'Ada', open: true, n: …" 54-86 "{name: 'Ada', open: true, n: {a: 1}}"
+expression-syntax 113-144 error: data-attr takes an object, and its braces are missing. Write {disabled: $busy, 'aria-label': $l}.
+  fix "Change to {disabled: $busy, 'aria-label…" 113-144 "{disabled: $busy, 'aria-label': $l}"
+expression-syntax 170-183 error: data-class takes an object, and its braces are missing. Write {on: $x == "a"}.
+  fix "Change to {on: $x == \"a\"}" 170-183 "{on: $x == \"a\"}"
+expression-syntax 207-222 error: data-computed takes an object, and its braces are missing. Write {dbl: () => $count * 2}.
+  fix "Change to {dbl: () => $count * 2}" 207-222 "{dbl: () => $count * 2}"
+expression-syntax 245-254 error: data-signals takes an object, and its braces are missing. Write {count: 0}.
+  fix "Change to {count: 0}" 245-254 "{count: 0}"
+== corpus/html.json: CSS in data-style without braces becomes an object with its values in quotes, and an expression keeps its own
+expression-syntax 15-25 error: data-style takes an object with its CSS values in quotes, and its braces are missing. Write {color: 'red'}. If data-style is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+  fix "Change to {color: 'red'}" 15-25 "{color: 'red'}"
+expression-syntax 46-74 error: data-style takes an object with its CSS values in quotes, and its braces are missing. Write {color: 'red', 'font-size': '12px'}. If data-style is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+  fix "Change to {color: 'red', 'font-size': '…" 46-74 "{color: &#39;red&#39;, &#39;font-size&#39;: &#39;12px&#39;}"
+expression-syntax 95-104 error: data-style takes an object, and its braces are missing. Write {color: $c}.
+  fix "Change to {color: $c}" 95-104 "{color: $c}"
+expression-syntax 125-173 error: data-style takes an object with its CSS values in quotes, and its braces are missing. Write {'font-family': 'Arial, sans-serif', width: $w + 'px'}.
+  fix "Change to {'font-family': 'Arial, sans-…" 125-173 "{'font-family': 'Arial, sans-serif', width: $w + 'px'}"
+expression-syntax 214-215 error: Datastar expression: Unexpected ':'. If data-style is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+== corpus/html.json: a list of classes in data-class is told what the object holds, and no key is taken for a missing brace
+expression-syntax 15-25 error: data-class takes an object that says when each class is on: {active: $open}. A class that is always on goes in class. If data-class is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+expression-syntax 58-59 error: Datastar expression: Unexpected ':'
+expression-syntax 82-83 error: Datastar expression: Unexpected ':'. If data-show is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+expression-syntax 113-114 error: Datastar expression: Unexpected ':'
+== corpus/html.json: a quote inside the value that ends the attribute is told where it stands, and all of them are changed
+expression-syntax 28-29 error: This " ends the attribute, so Datastar gets only @get(. Write ' inside it: @get('/x').
+  fix "Change the quotes inside to '" 28-29 "'"
+    edit 31-32 "'"
+expression-syntax 74-75 error: This " ends the attribute, so Datastar gets only @post(. Write ' inside it: @post('/x', {contentType: 'fo….
+  fix "Change the quotes inside to '" 74-75 "'"
+    edit 77-78 "'"
+    edit 94-95 "'"
+    edit 99-100 "'"
+expression-syntax 138-139 error: This " ends the attribute, so Datastar gets nothing. Write ' inside it: 'Hello'.
+  fix "Change the quotes inside to '" 138-139 "'"
+    edit 144-145 "'"
+expression-syntax 170-171 error: This ' ends the attribute, so Datastar gets only $a +. Write " inside it: $a + "x".
+  fix "Change the quotes inside to \"" 170-171 "\""
+    edit 172-173 "\""
+== corpus/html.json: an attribute that ends where it should is not told of a quote inside it
+expression-syntax 49-50 error: Datastar expression: Unexpected end of input
+== corpus/html.json: a signal of the page in braces, where no template engine writes it, is written without them
+expression-syntax 69-80 error: Datastar has no {{ }}: the value is JavaScript already, and a signal in it is $name.
+  fix "Change to $name" 69-80 "$name"
+expression-syntax 100-107 error: Datastar has no ${ }: the value is JavaScript already, and a signal in it is $name.
+  fix "Change to $name" 100-107 "$name"
+expression-syntax 135-147 error: Datastar has no {{ }}: the value is JavaScript already, and a signal in it is $user.id.
+  fix "Change to $user.id" 135-147 "$user.id"
+== corpus/html.json: a signal in braces stays a template's value where an engine writes the page, and where the page does not declare it
+value-as-expression 69-80 warning: Datastar runs data-text as code, and the template writes `{{ $name }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+== corpus/html.json: a name in braces that is no signal of the page is a template's value
+value-as-expression 51-63 warning: Datastar runs data-text as code, and the template writes `{{ $other }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-other, and read it with el.dataset.other.
+== corpus/html.json: braces in data-signals are a template engine's, so the same name elsewhere is its value too
+value-as-expression 25-36 warning: Datastar runs data-signals as code, and the template writes `{{ $name }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+value-as-expression 59-70 warning: Datastar runs data-text as code, and the template writes `{{ $name }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
 == corpus/kotlin-actions.json: a Kotlin template in an option's value or key is an expression, not judged
 unsafe-interpolation 155-162 warning: Write ${js(mode)}: js writes the text as a quoted string of its own. Datastar reads data-on as code or as a signal's path, so text in ${mode} could run.
   fix "Write it with js" 154-163 "${js(mode)}"
@@ -13195,7 +13284,11 @@ key-case-wire 56-65 warning: dataOn("keyDown") listens for keyDown, which no bro
 key-case-wire 83-97 hint: Written on the wire as data-on:widget-loaded__case.camel, which Datastar reads back as the event widgetLoaded: the browser lowercases attribute names, so a key is kebab-case. In HTML or a template you write it that way yourself.
 == corpus/kotlin-attribute-names.json: dataIndicator after a dataInit that sends at once, in the same element
 indicator-order 109-122 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+  fix "Call dataIndicator first" 81-81 "dataIndicator(\"busy\")\n        "
+    edit 100-130 ""
 indicator-order 227-240 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+  fix "Call dataIndicator first" 155-155 "dataIndicator(\"late\")\n        "
+    edit 218-248 ""
 indicator-without-action 194-207 warning: dataIndicator tracks the requests this element sends, and nothing on it sends one. Put it on the element whose attribute calls @get, @post, @put, @patch, @delete, @query.
 == corpus/kotlin-attribute-names.json: an empty expression handed to the dsl, which refuses it as the page renders
 empty-expression 90-92 error: dataShow throws as the page renders: Streamlord refuses an empty expression.
@@ -13491,6 +13584,8 @@ unknown-signal 112-121 warning: No markup or code in the project defines the sig
 unknown-signal 122-131 warning: No markup or code in the project defines the signal 'missing'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/kotlin-references.json: in the DSL, a signal declared after an element with dataIgnore is declared, and none inside it
 unknown-signal 266-271 warning: No markup or code in the project defines the signal 'inA'. A page outside this project may declare it, or JSON built elsewhere may patch it.
+== corpus/kotlin-references.json: the object handed to dataComputed declares its keys, its methods too
+unknown-signal 174-179 warning: No markup or code in the project defines the signal 'three'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/kotlin-review.json: a Streamlord helper in a DSL call is the author's code
 == corpus/kotlin-sdk.json: kotlinx attributes form when nothing says streamlord-kotlinx-html is there: no helper and no signal(...)
 kotlin-interpolation 31-37 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
@@ -13719,6 +13814,15 @@ kotlin-interpolation 60-66 error: Kotlin fills in $count here, so the browser ne
     edit 42-42 "\nimport no.sobernetics.streamlord.html.signal"
   fix "Make it a $$ literal, where $count is a signal" 59-67 "$$\"$count\""
   fix "Escape as \\$count" 60-66 "\\$count"
+== corpus/kotlin-sdk.json: executeScript given the script element is told to take the code alone, and the fix removes the tags
+script-close 39-46 warning: executeScript takes JavaScript and writes the <script> element around it, so a tag here is a syntax error and nothing runs. Write the code alone.
+  fix "Remove the tags" 39-47 ""
+    edit 55-64 ""
+script-close 97-104 warning: executeScript takes JavaScript and writes the <script> element around it, so a tag here is a syntax error and nothing runs. Write the code alone.
+  fix "Remove the tags" 97-105 ""
+    edit 129-138 ""
+script-close 180-187 warning: executeScript takes JavaScript and writes the <script> element around it, so a tag here is a syntax error and nothing runs. Write the code alone.
+script-close 239-246 warning: executeScript takes JavaScript and writes the <script> element around it, so a tag here is a syntax error and nothing runs. Write the code alone.
 == corpus/kotlin-value-as-expression.json: a String handed whole to dataText is a warning, with a fix that moves it into a data-* attribute
 value-as-expression 120-128 warning: Datastar runs data-text as code, and nothing shows that `userName` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-user-name, and read it with el.dataset.userName. An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
   fix "Move the value into data-user-name" 120-128 "\"el.dataset.userName\"" (not preferred)
@@ -14178,6 +14282,41 @@ show-with-hidden 21-29 warning: dataShow sets only style.display, so the hidden 
 wrong-element 6-15 warning: dataNonce writes an attribute that only works on <html>.
 == corpus/kotlin.json: dataStyle with a vendor prefix
 key-case-wire 16-33 hint: Written on the wire as data-style:-webkit-transform, which Datastar reads back as the property -webkit-transform: the browser lowercases attribute names, so a key is kebab-case. In HTML or a template you write it that way yourself. A CSS property is written in kebab-case: data-style:-webkit-transform.
+== corpus/kotlin.json: the DSL's text without quotes and its objects without braces are told what to write
+expression-syntax 64-75 error: Datastar runs the value as code, so text needs quotes of its own: 'Hello world'.
+  fix "Change to 'Hello world'" 64-75 "'Hello world'"
+expression-syntax 92-100 error: data-signals takes an object, and its braces are missing. Write {count: 0}.
+  fix "Change to {count: 0}" 92-100 "{count: 0}"
+expression-syntax 115-125 error: data-style takes an object with its CSS values in quotes, and its braces are missing. Write {color: 'red'}.
+  fix "Change to {color: 'red'}" 115-125 "{color: 'red'}"
+expression-syntax 139-155 error: data-attr takes an object, and its braces are missing. Write {disabled: $busy}.
+  fix "Change to {disabled: $busy}" 139-155 "{disabled: \\$busy}"
+expression-syntax 170-180 error: data-class takes an object, and its braces are missing. Write {on: $busy}.
+  fix "Change to {on: $busy}" 170-180 "{on: \\$busy}"
+expression-syntax 202-203 error: Datastar expression: Unexpected ':'
+== corpus/kotlin.json: dataIndicator moves before the dataInit of its block where both are statements of their own
+indicator-order 93-106 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+  fix "Call dataIndicator first" 72-72 "dataIndicator(\"a\"); "
+    edit 91-111 ""
+indicator-order 182-195 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+  fix "Call dataIndicator first" 132-132 "dataIndicator(\"b\")\n        "
+    edit 173-200 ""
+indicator-order 262-275 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+  fix "Call dataIndicator first" 241-241 "dataIndicator(\"c\")\n        "
+    edit 260-280 ""
+== corpus/kotlin.json: dataIndicator stays where it is under a condition, with a value of Kotlin's or with a comment after it
+indicator-order 130-143 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+indicator-order 226-239 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+indicator-order 297-310 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+indicator-order 366-379 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+== corpus/kotlin.json: dataShow on a hidden element becomes dataAttr, where the file has it and the expression is a literal that compiles
+show-with-hidden 85-93 warning: dataShow sets only style.display, so the hidden attribute keeps this element hidden when it is shown. Write dataAttr("hidden", "!(\\$a)") instead of dataShow.
+  fix "Change to dataAttr" 85-100 "dataAttr(\"hidden\", \"!(\\$a)\")"
+show-with-hidden 126-134 warning: dataShow sets only style.display, so the hidden attribute keeps this element hidden when it is shown. Write dataAttr("hidden", $$"""!($a == "b")""") instead of dataShow.
+  fix "Change to dataAttr" 126-153 "dataAttr(\"hidden\", $$\"\"\"!($a == \"b\")\"\"\")"
+show-with-hidden 179-187 warning: dataShow sets only style.display, so the hidden attribute keeps this element hidden when it is shown. Write dataAttr("hidden", "!(...)") instead of dataShow.
+== corpus/kotlin.json: a file that imports dataShow alone gets no fix that writes dataAttr
+show-with-hidden 88-96 warning: dataShow sets only style.display, so the hidden attribute keeps this element hidden when it is shown. Write dataAttr("hidden", "!(\\$a)") instead of dataShow.
 == corpus/markup-suppression.json: a suppress comment silences the inspection it names on the tag after it, and not on the next one
 value-as-expression 110-117 warning: Datastar runs data-text as code, and the template writes `{{ b }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-b, and read it with el.dataset.b.
   fix "Move the value into data-b" 109-118 "el.dataset.b" (not preferred)
@@ -14263,7 +14402,7 @@ unknown-signal 37-46 warning: No markup or code in the project defines the signa
 == corpus/references.json: an attribute name in capitals declares the lowercase key
 == corpus/references.json: a capital in a key is lowercased by the browser
 unknown-signal 40-47 warning: No markup or code in the project defines the signal 'fooBar'. Did you mean $foobar? A page outside this project may declare it, or JSON built elsewhere may patch it.
-  fix "Change to $foobar" 41-47 "foobar"
+  fix "Change to $foobar" 41-47 "foobar" (not preferred)
 == corpus/references.json: a nested object declares its keys under its key
 unknown-signal 64-69 warning: No markup or code in the project defines the signal 'name'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/references.json: the value of data-bind names the signal as written
@@ -14295,10 +14434,17 @@ unknown-signal 94-98 warning: No markup or code in the project defines the signa
 unknown-signal 101-106 warning: No markup or code in the project defines the signal 'row2'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 unknown-signal 109-111 warning: No markup or code in the project defines the signal 'o'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 unknown-signal 114-119 warning: No markup or code in the project defines the signal 'NAME'. Did you mean $name? A page outside this project may declare it, or JSON built elsewhere may patch it.
-  fix "Change to $name" 115-119 "name"
+  fix "Change to $name" 115-119 "name" (not preferred)
 == corpus/references.json: an object only known by what it holds
 unknown-signal 44-53 warning: No markup or code in the project defines the signal 'usr.name'. Did you mean $user? A page outside this project may declare it, or JSON built elsewhere may patch it.
   fix "Change to $user" 45-48 "user"
+== corpus/references.json: the methods and accessors of an object declare signals as its other keys do
+unknown-signal 161-166 warning: No markup or code in the project defines the signal 'five'. A page outside this project may declare it, or JSON built elsewhere may patch it.
+== corpus/references.json: a computed key may name any signal, so none is told unknown; under another key it is that key's
+== corpus/references.json: a key computed inside a signal leaves the others known
+unknown-signal 68-74 warning: No markup or code in the project defines the signal 'other'. A page outside this project may declare it, or JSON built elsewhere may patch it.
+== corpus/references.json: a name that holds a dollar is never the one meant, since no read reaches it
+unknown-signal 81-86 warning: No markup or code in the project defines the signal 'busy'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/stray-template-end.json: a </template> that ends no <template> of the file is a warning on the end tag, and what follows it is not judged
 stray-template-end 38-49 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
 == corpus/stray-template-end.json: it ends Datastar's template from inside an element left open
@@ -14431,6 +14577,41 @@ value-as-expression 52-63 warning: Datastar runs data-attr as code, and the temp
 value-as-expression 23-33 warning: Datastar runs data-star-text as code, and the template writes `{{ name }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
   fix "Move the value into data-name" 22-34 "el.dataset.name" (not preferred)
     edit 6-6 "data-name=\"{{ name }}\" "
+== corpus/template-value-as-expression.json: JSON from the engine's own filter is a value in data-signals, whatever a text in it holds
+== corpus/template-value-as-expression.json: JSON from PHP is a value where it is escaped for the attribute, and code where it is not
+value-as-expression 173-199 warning: Datastar runs data-signals as code, and the template writes `<?= json_encode($state) ?>` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with JSON.parse(el.dataset.value) where it is written as JSON, as a number is, or with el.dataset.value where it is text.
+== corpus/template-value-as-expression.json: JSON written raw, in single quotes an engine may not escape, or into an attribute that is no signals is still a warning
+value-as-expression 19-46 warning: Datastar runs data-signals as code, and the template writes `{{ state|json_encode|raw }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-state, and read it with JSON.parse(el.dataset.state) where it is written as JSON, as a number is, or with el.dataset.state where it is text.
+value-as-expression 73-91 warning: Datastar runs data-signals as code, and the template writes `{{ state | json }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-state, and read it with JSON.parse(el.dataset.state) where it is written as JSON, as a number is, or with el.dataset.state where it is text.
+value-as-expression 118-134 warning: Datastar runs data-signals as code, and the template writes `{{{json state}}}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with JSON.parse(el.dataset.value) where it is written as JSON, as a number is, or with el.dataset.value where it is text.
+value-as-expression 158-180 warning: Datastar runs data-text as code, and the template writes `{{ name|json_encode }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+== corpus/template-value-as-expression.json: Jinja's tojson keeps its double quotes, so an attribute in double quotes is cut at the first, and the fix writes single ones
+value-as-expression 19-39 warning: `{{ signals|tojson }}` leaves the " of its JSON as they are, and the first ends the attribute, so data-signals gets a piece of it. Write the attribute in single quotes, which it does escape: data-signals='...'.
+  fix "Change to single quotes" 18-19 "'"
+    edit 39-40 "'"
+== corpus/template-value-as-expression.json: a value in data-signals that has to keep its type is read with JSON.parse from the attribute it is moved to
+value-as-expression 26-36 warning: Datastar runs data-signals as code, and the template writes `{{ page }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-page, and read it with JSON.parse(el.dataset.page) where it is written as JSON, as a number is, or with el.dataset.page where it is text.
+value-as-expression 45-55 warning: Datastar runs data-signals as code, and the template writes `{{ name }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
+value-as-expression 84-95 warning: Datastar runs data-signals as code, and the template writes `{{ state }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-state, and read it with JSON.parse(el.dataset.state) where it is written as JSON, as a number is, or with el.dataset.state where it is text.
+value-as-expression 130-143 warning: Datastar runs data-signals as code, and the template writes `{{ signals }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value-signals, and read it with JSON.parse(el.dataset.valueSignals) where it is written as JSON, as a number is, or with el.dataset.valueSignals where it is text.
+value-as-expression 175-182 warning: Datastar runs data-signals as code, and the template writes `{{ n }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-n, and read it with el.dataset.n.
+== corpus/template-value-as-expression.json: Thymeleaf's data-signals reads the value with JSON.parse too, and its data-text does not
+value-as-expression 22-30 warning: Datastar runs data-signals as code, and th:data-signals writes `${state}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as th:data-state, and read it with JSON.parse(el.dataset.state) where it is written as JSON, as a number is, or with el.dataset.state where it is text.
+value-as-expression 46-53 warning: Datastar runs data-text as code, and th:data-text writes `${name}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as th:data-name, and read it with el.dataset.name.
+== corpus/template-value-as-expression.json: Blade's JSON is a value in data-signals, by Js::from in double quotes alone
+== corpus/template-value-as-expression.json: a Go template escapes the JSON a function writes for the attribute it stands in
+value-as-expression 113-125 warning: Datastar runs data-signals as code, and the template writes `{{ .State }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-state, and read it with JSON.parse(el.dataset.state) where it is written as JSON, as a number is, or with el.dataset.state where it is text.
+== corpus/template-value-as-expression.json: ERB's to_json is a value in double quotes, and as html_safe it is code
+value-as-expression 67-98 warning: Datastar runs data-signals as code, and the template writes `<%= @state.to_json.html_safe …` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with JSON.parse(el.dataset.value) where it is written as JSON, as a number is, or with el.dataset.value where it is text.
+== corpus/template-value-as-expression.json: EJS writes JSON.stringify escaped with <%=, and raw with <%-
+value-as-expression 74-102 warning: Datastar runs data-signals as code, and the template writes `<%- JSON.stringify(state) %>` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with JSON.parse(el.dataset.value) where it is written as JSON, as a number is, or with el.dataset.value where it is text.
+== corpus/template-value-as-expression.json: Razor writes a serialized string escaped, and what Json.Serialize gives with its double quotes
+value-as-expression 139-167 warning: `@Json.Serialize(Model.State)` leaves the " of its JSON as they are, and the first ends the attribute, so data-signals gets a piece of it. Write the attribute in single quotes, which it does escape: data-signals='...'.
+  fix "Change to single quotes" 138-139 "'"
+    edit 167-168 "'"
+value-as-expression 194-242 warning: Datastar runs data-signals as code, and the template writes `@Html.Raw(JsonSerializer.Seri…` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-value, and read it with JSON.parse(el.dataset.value) where it is written as JSON, as a number is, or with el.dataset.value where it is text.
+== corpus/template-value-as-expression.json: FreeMarker's ?c writes a number, a boolean or a text as JavaScript reads it
+value-as-expression 60-67 warning: Datastar runs data-signals as code, and the template writes `${name}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with JSON.parse(el.dataset.name) where it is written as JSON, as a number is, or with el.dataset.name where it is text.
 == fixes.json: an interpolated signal
 kotlin-interpolation 13-19 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
   fix "Use increment(\"count\")" 12-22 "increment(\"count\")"
@@ -15774,6 +15955,228 @@ completions, alone
 completions, alone
   "case" modifier 0..0 snippet "case.camel" [5-10 ["camel", "kebab", "snake", "pascal"]] detail "__case.<camel|kebab|snake|pascal>" doc 08017e22
   "ifmissing" modifier 0..0 detail "__ifmissing" doc d359c7a0
+== completions.json: an action where its arguments follow is its name alone, and replaces the rest of the one there
+completions, alone
+  "@delete" action -2..2 snippet "@delete" [] detail "@delete(uri, options?)" doc 5e1c6748
+  "@get" action -2..2 snippet "@get" [] detail "@get(uri, options?)" doc a8558a05
+  "@patch" action -2..2 snippet "@patch" [] detail "@patch(uri, options?)" doc f2f7c170
+  "@peek" action -2..2 snippet "@peek" [] detail "@peek(() => expr)" doc 9f2115d2
+  "@post" action -2..2 snippet "@post" [] detail "@post(uri, options?)" doc 29a6153a
+  "@put" action -2..2 snippet "@put" [] detail "@put(uri, options?)" doc c1a6493b
+  "@query" action -2..2 snippet "@query" [] detail "@query(uri, options?)" doc b16b20ee
+  "@setAll" action -2..2 snippet "@setAll" [] detail "@setAll(value, filter?)" doc c0ec450c
+  "@toggleAll" action -2..2 snippet "@toggleAll" [] detail "@toggleAll(filter?)" doc 88f30a17
+  "@clipboard" action -2..2 snippet "@clipboard" [] detail "Pro · @clipboard(text, isBase64?)" doc e3f0dfe0
+  "@fit" action -2..2 snippet "@fit" [] detail "Pro · @fit(v, oldMin, oldMax, newMin, newMax, shouldClamp?, shouldRound?)" doc 467c91cd
+  "@intl" action -2..2 snippet "@intl" [] detail "Pro · @intl(type, value, options?, locale?)" doc c5e7a1f5
+== completions.json: an attribute where a value follows the rest of its name is written without one
+completions
+  "data-attr" attribute -8..1 snippet "data-attr" [] detail "Datastar · data-attr=\"{name: expr}\"" doc b0c863d4
+  "data-bind" attribute -8..1 snippet "data-bind" [] detail "Datastar · data-bind=\"signal\"" doc f01e0b8d
+  "data-class" attribute -8..1 snippet "data-class" [] detail "Datastar · data-class=\"{name: expr}\"" doc c23f70e3
+  "data-computed" attribute -8..1 snippet "data-computed:name" [14-18 []] detail "Datastar · data-computed:<signal>=\"expr\"" doc 09301c46
+  "data-effect" attribute -8..1 snippet "data-effect" [] detail "Datastar · data-effect=\"expr\"" doc 1036bb8c
+  "data-ignore" attribute -8..1 snippet "data-ignore" [] detail "Datastar · data-ignore" doc 724533f3
+  "data-ignore-morph" attribute -8..1 snippet "data-ignore-morph" [] detail "Datastar · data-ignore-morph" doc 04cc5554
+  "data-indicator" attribute -8..1 snippet "data-indicator" [] detail "Datastar · data-indicator=\"signal\"" doc 4c2c4ff8
+  "data-init" attribute -8..1 snippet "data-init" [] detail "Datastar · data-init=\"expr\"" doc 0ff5f9d9
+  "data-json-signals" attribute -8..1 snippet "data-json-signals" [] detail "Datastar · data-json-signals=\"{include: /re/, exclude: /re/}\"" doc 5bdb730f
+  "data-on" attribute -8..1 snippet "data-on:key" [8-11 []] detail "Datastar · data-on:<event>=\"expr\"" doc abd03d86
+  "data-on-intersect" attribute -8..1 snippet "data-on-intersect" [] detail "Datastar · data-on-intersect=\"expr\"" doc 9254219f
+  "data-on-interval" attribute -8..1 snippet "data-on-interval" [] detail "Datastar · data-on-interval=\"expr\"" doc 93d112ec
+  "data-on-signal-patch" attribute -8..1 snippet "data-on-signal-patch" [] detail "Datastar · data-on-signal-patch=\"expr\"" doc d2ad6805
+  "data-on-signal-patch-filter" attribute -8..1 snippet "data-on-signal-patch-filter" [] detail "Datastar · data-on-signal-patch-filter=\"{include: /re/, exclude: /re/}\"" doc 70c45df9
+  "data-preserve-attr" attribute -8..1 snippet "data-preserve-attr" [] detail "Datastar · data-preserve-attr=\"name name\"" doc 066b40ba
+  "data-ref" attribute -8..1 snippet "data-ref" [] detail "Datastar · data-ref=\"signal\"" doc 2490bee5
+  "data-show" attribute -8..1 snippet "data-show" [] detail "Datastar · data-show=\"expr\"" doc 4c7b2f90
+  "data-signals" attribute -8..1 snippet "data-signals" [] detail "Datastar · data-signals=\"{name: value}\"" doc e2069d86
+  "data-style" attribute -8..1 snippet "data-style" [] detail "Datastar · data-style=\"{property: expr}\"" doc e2195891
+  "data-text" attribute -8..1 snippet "data-text" [] detail "Datastar · data-text=\"expr\"" doc 042dbe0d
+  "data-animate" attribute -8..1 snippet "data-animate" [] detail "Datastar Pro · data-animate=\"{attribute: expr}\"" doc 9a562508
+  "data-custom-validity" attribute -8..1 snippet "data-custom-validity" [] detail "Datastar Pro · data-custom-validity=\"expr\"" doc bc4793bc
+  "data-match-media" attribute -8..1 snippet "data-match-media:key" [17-20 []] detail "Datastar Pro · data-match-media:<signal>=\"'query'\"" doc 0de341ae
+  "data-on-raf" attribute -8..1 snippet "data-on-raf" [] detail "Datastar Pro · data-on-raf=\"expr\"" doc 8f1d767a
+  "data-on-resize" attribute -8..1 snippet "data-on-resize" [] detail "Datastar Pro · data-on-resize=\"expr\"" doc 4d6896ab
+  "data-persist" attribute -8..1 snippet "data-persist" [] detail "Datastar Pro · data-persist=\"{include: /re/}\"" doc cc5ccdbb
+  "data-query-string" attribute -8..1 snippet "data-query-string" [] detail "Datastar Pro · data-query-string=\"{include: /re/}\"" doc f1660e9e
+  "data-replace-url" attribute -8..1 snippet "data-replace-url" [] detail "Datastar Pro · data-replace-url=\"expr\"" doc 83453309
+  "data-scroll-into-view" attribute -8..1 snippet "data-scroll-into-view" [] detail "Datastar Pro · data-scroll-into-view" doc dcaacece
+  "data-view-transition" attribute -8..1 snippet "data-view-transition" [] detail "Datastar Pro · data-view-transition=\"expr\"" doc 014c3087
+== completions.json: an attribute where a modifier follows the rest of its name is written without a value
+completions
+  "data-attr" attribute -11..6 snippet "data-attr" [] detail "Datastar · data-attr=\"{name: expr}\"" doc b0c863d4
+  "data-bind" attribute -11..6 snippet "data-bind" [] detail "Datastar · data-bind=\"signal\"" doc f01e0b8d
+  "data-class" attribute -11..6 snippet "data-class" [] detail "Datastar · data-class=\"{name: expr}\"" doc c23f70e3
+  "data-computed" attribute -11..6 snippet "data-computed:name" [14-18 []] detail "Datastar · data-computed:<signal>=\"expr\"" doc 09301c46
+  "data-effect" attribute -11..6 snippet "data-effect" [] detail "Datastar · data-effect=\"expr\"" doc 1036bb8c
+  "data-ignore" attribute -11..6 snippet "data-ignore" [] detail "Datastar · data-ignore" doc 724533f3
+  "data-ignore-morph" attribute -11..6 snippet "data-ignore-morph" [] detail "Datastar · data-ignore-morph" doc 04cc5554
+  "data-indicator" attribute -11..6 snippet "data-indicator" [] detail "Datastar · data-indicator=\"signal\"" doc 4c2c4ff8
+  "data-init" attribute -11..6 snippet "data-init" [] detail "Datastar · data-init=\"expr\"" doc 0ff5f9d9
+  "data-json-signals" attribute -11..6 snippet "data-json-signals" [] detail "Datastar · data-json-signals=\"{include: /re/, exclude: /re/}\"" doc 5bdb730f
+  "data-on" attribute -11..6 snippet "data-on:key" [8-11 []] detail "Datastar · data-on:<event>=\"expr\"" doc abd03d86
+  "data-on-intersect" attribute -11..6 snippet "data-on-intersect" [] detail "Datastar · data-on-intersect=\"expr\"" doc 9254219f
+  "data-on-interval" attribute -11..6 snippet "data-on-interval" [] detail "Datastar · data-on-interval=\"expr\"" doc 93d112ec
+  "data-on-signal-patch" attribute -11..6 snippet "data-on-signal-patch" [] detail "Datastar · data-on-signal-patch=\"expr\"" doc d2ad6805
+  "data-on-signal-patch-filter" attribute -11..6 snippet "data-on-signal-patch-filter" [] detail "Datastar · data-on-signal-patch-filter=\"{include: /re/, exclude: /re/}\"" doc 70c45df9
+  "data-preserve-attr" attribute -11..6 snippet "data-preserve-attr" [] detail "Datastar · data-preserve-attr=\"name name\"" doc 066b40ba
+  "data-ref" attribute -11..6 snippet "data-ref" [] detail "Datastar · data-ref=\"signal\"" doc 2490bee5
+  "data-show" attribute -11..6 snippet "data-show" [] detail "Datastar · data-show=\"expr\"" doc 4c7b2f90
+  "data-signals" attribute -11..6 snippet "data-signals" [] detail "Datastar · data-signals=\"{name: value}\"" doc e2069d86
+  "data-style" attribute -11..6 snippet "data-style" [] detail "Datastar · data-style=\"{property: expr}\"" doc e2195891
+  "data-text" attribute -11..6 snippet "data-text" [] detail "Datastar · data-text=\"expr\"" doc 042dbe0d
+  "data-animate" attribute -11..6 snippet "data-animate" [] detail "Datastar Pro · data-animate=\"{attribute: expr}\"" doc 9a562508
+  "data-custom-validity" attribute -11..6 snippet "data-custom-validity" [] detail "Datastar Pro · data-custom-validity=\"expr\"" doc bc4793bc
+  "data-match-media" attribute -11..6 snippet "data-match-media:key" [17-20 []] detail "Datastar Pro · data-match-media:<signal>=\"'query'\"" doc 0de341ae
+  "data-on-raf" attribute -11..6 snippet "data-on-raf" [] detail "Datastar Pro · data-on-raf=\"expr\"" doc 8f1d767a
+  "data-on-resize" attribute -11..6 snippet "data-on-resize" [] detail "Datastar Pro · data-on-resize=\"expr\"" doc 4d6896ab
+  "data-persist" attribute -11..6 snippet "data-persist" [] detail "Datastar Pro · data-persist=\"{include: /re/}\"" doc cc5ccdbb
+  "data-query-string" attribute -11..6 snippet "data-query-string" [] detail "Datastar Pro · data-query-string=\"{include: /re/}\"" doc f1660e9e
+  "data-replace-url" attribute -11..6 snippet "data-replace-url" [] detail "Datastar Pro · data-replace-url=\"expr\"" doc 83453309
+  "data-scroll-into-view" attribute -11..6 snippet "data-scroll-into-view" [] detail "Datastar Pro · data-scroll-into-view" doc dcaacece
+  "data-view-transition" attribute -11..6 snippet "data-view-transition" [] detail "Datastar Pro · data-view-transition=\"expr\"" doc 014c3087
+== completions.json: an attribute that takes a key keeps the one after the caret, and the value after that
+completions
+  "data-attr" attribute -8..2 snippet "data-attr" [] detail "Datastar · data-attr=\"{name: expr}\"" doc b0c863d4
+  "data-bind" attribute -8..2 snippet "data-bind" [] detail "Datastar · data-bind=\"signal\"" doc f01e0b8d
+  "data-class" attribute -8..2 snippet "data-class" [] detail "Datastar · data-class=\"{name: expr}\"" doc c23f70e3
+  "data-computed" attribute -8..2 snippet "data-computed" [] detail "Datastar · data-computed:<signal>=\"expr\"" doc 09301c46
+  "data-effect" attribute -8..7 snippet "data-effect" [] detail "Datastar · data-effect=\"expr\"" doc 1036bb8c
+  "data-ignore" attribute -8..7 snippet "data-ignore" [] detail "Datastar · data-ignore" doc 724533f3
+  "data-ignore-morph" attribute -8..7 snippet "data-ignore-morph" [] detail "Datastar · data-ignore-morph" doc 04cc5554
+  "data-indicator" attribute -8..2 snippet "data-indicator" [] detail "Datastar · data-indicator=\"signal\"" doc 4c2c4ff8
+  "data-init" attribute -8..7 snippet "data-init" [] detail "Datastar · data-init=\"expr\"" doc 0ff5f9d9
+  "data-json-signals" attribute -8..7 snippet "data-json-signals" [] detail "Datastar · data-json-signals=\"{include: /re/, exclude: /re/}\"" doc 5bdb730f
+  "data-on" attribute -8..2 snippet "data-on" [] detail "Datastar · data-on:<event>=\"expr\"" doc abd03d86
+  "data-on-intersect" attribute -8..7 snippet "data-on-intersect" [] detail "Datastar · data-on-intersect=\"expr\"" doc 9254219f
+  "data-on-interval" attribute -8..7 snippet "data-on-interval" [] detail "Datastar · data-on-interval=\"expr\"" doc 93d112ec
+  "data-on-signal-patch" attribute -8..7 snippet "data-on-signal-patch" [] detail "Datastar · data-on-signal-patch=\"expr\"" doc d2ad6805
+  "data-on-signal-patch-filter" attribute -8..7 snippet "data-on-signal-patch-filter" [] detail "Datastar · data-on-signal-patch-filter=\"{include: /re/, exclude: /re/}\"" doc 70c45df9
+  "data-preserve-attr" attribute -8..7 snippet "data-preserve-attr" [] detail "Datastar · data-preserve-attr=\"name name\"" doc 066b40ba
+  "data-ref" attribute -8..2 snippet "data-ref" [] detail "Datastar · data-ref=\"signal\"" doc 2490bee5
+  "data-show" attribute -8..7 snippet "data-show" [] detail "Datastar · data-show=\"expr\"" doc 4c7b2f90
+  "data-signals" attribute -8..2 snippet "data-signals" [] detail "Datastar · data-signals=\"{name: value}\"" doc e2069d86
+  "data-style" attribute -8..2 snippet "data-style" [] detail "Datastar · data-style=\"{property: expr}\"" doc e2195891
+  "data-text" attribute -8..7 snippet "data-text" [] detail "Datastar · data-text=\"expr\"" doc 042dbe0d
+  "data-animate" attribute -8..2 snippet "data-animate" [] detail "Datastar Pro · data-animate=\"{attribute: expr}\"" doc 9a562508
+  "data-custom-validity" attribute -8..7 snippet "data-custom-validity" [] detail "Datastar Pro · data-custom-validity=\"expr\"" doc bc4793bc
+  "data-match-media" attribute -8..2 snippet "data-match-media" [] detail "Datastar Pro · data-match-media:<signal>=\"'query'\"" doc 0de341ae
+  "data-on-raf" attribute -8..7 snippet "data-on-raf" [] detail "Datastar Pro · data-on-raf=\"expr\"" doc 8f1d767a
+  "data-on-resize" attribute -8..7 snippet "data-on-resize" [] detail "Datastar Pro · data-on-resize=\"expr\"" doc 4d6896ab
+  "data-persist" attribute -8..2 snippet "data-persist" [] detail "Datastar Pro · data-persist=\"{include: /re/}\"" doc cc5ccdbb
+  "data-query-string" attribute -8..7 snippet "data-query-string" [] detail "Datastar Pro · data-query-string=\"{include: /re/}\"" doc f1660e9e
+  "data-replace-url" attribute -8..7 snippet "data-replace-url" [] detail "Datastar Pro · data-replace-url=\"expr\"" doc 83453309
+  "data-scroll-into-view" attribute -8..7 snippet "data-scroll-into-view" [] detail "Datastar Pro · data-scroll-into-view" doc dcaacece
+  "data-view-transition" attribute -8..7 snippet "data-view-transition" [] detail "Datastar Pro · data-view-transition=\"expr\"" doc 014c3087
+== completions.json: an event where a value follows its rest and its modifiers is written without one
+completions, alone
+  "datastar-fetch" event -2..3 snippet "datastar-fetch" [] detail "Datastar event" doc 555f718c
+  "datastar-signal-patch" event -2..3 snippet "datastar-signal-patch" [] detail "Datastar event" doc 6e75d6ee
+  "abort" event -2..3 snippet "abort" [] detail "DOM event" doc 2bac1000
+  "animationcancel" event -2..3 snippet "animationcancel" [] detail "DOM event" doc 5d90c7a5
+  "animationend" event -2..3 snippet "animationend" [] detail "DOM event" doc 071e8a1e
+  "animationiteration" event -2..3 snippet "animationiteration" [] detail "DOM event" doc 3bc5b078
+  "animationstart" event -2..3 snippet "animationstart" [] detail "DOM event" doc 80d23c39
+  "auxclick" event -2..3 snippet "auxclick" [] detail "DOM event" doc 8525a5e5
+  "beforeinput" event -2..3 snippet "beforeinput" [] detail "DOM event" doc 4ac80806
+  "beforematch" event -2..3 snippet "beforematch" [] detail "DOM event" doc fff1b3fd
+  "beforetoggle" event -2..3 snippet "beforetoggle" [] detail "DOM event" doc 420be721
+  "blur" event -2..3 snippet "blur" [] detail "DOM event" doc 57125e64
+  "cancel" event -2..3 snippet "cancel" [] detail "DOM event" doc 4dd38a46
+  "canplay" event -2..3 snippet "canplay" [] detail "DOM event" doc eb9e24ca
+  "canplaythrough" event -2..3 snippet "canplaythrough" [] detail "DOM event" doc d24518b5
+  "change" event -2..3 snippet "change" [] detail "DOM event" doc 7db1f6b0
+  "click" event -2..3 snippet "click" [] detail "DOM event" doc 485bbb65
+  "close" event -2..3 snippet "close" [] detail "DOM event" doc 5d49466c
+  "compositionend" event -2..3 snippet "compositionend" [] detail "DOM event"
+  "compositionstart" event -2..3 snippet "compositionstart" [] detail "DOM event"
+  "compositionupdate" event -2..3 snippet "compositionupdate" [] detail "DOM event"
+  "contextlost" event -2..3 snippet "contextlost" [] detail "DOM event" doc 8bcdf56b
+  "contextmenu" event -2..3 snippet "contextmenu" [] detail "DOM event" doc 114db53d
+  "contextrestored" event -2..3 snippet "contextrestored" [] detail "DOM event" doc 9279e577
+  "copy" event -2..3 snippet "copy" [] detail "DOM event" doc 72994360
+  "cuechange" event -2..3 snippet "cuechange" [] detail "DOM event" doc a85d244c
+  "cut" event -2..3 snippet "cut" [] detail "DOM event" doc 3b98cd91
+  "dblclick" event -2..3 snippet "dblclick" [] detail "DOM event" doc 56beac95
+  "drag" event -2..3 snippet "drag" [] detail "DOM event" doc ff4054ae
+  "dragend" event -2..3 snippet "dragend" [] detail "DOM event" doc ad28197d
+  "dragenter" event -2..3 snippet "dragenter" [] detail "DOM event" doc fb3e837c
+  "dragleave" event -2..3 snippet "dragleave" [] detail "DOM event" doc 8988435f
+  "dragover" event -2..3 snippet "dragover" [] detail "DOM event" doc 586fa958
+  "dragstart" event -2..3 snippet "dragstart" [] detail "DOM event" doc cf8e2dba
+  "drop" event -2..3 snippet "drop" [] detail "DOM event" doc 108fd72b
+  "durationchange" event -2..3 snippet "durationchange" [] detail "DOM event" doc 8819dc86
+  "emptied" event -2..3 snippet "emptied" [] detail "DOM event" doc bfc44126
+  "ended" event -2..3 snippet "ended" [] detail "DOM event" doc a9234ba2
+  "error" event -2..3 snippet "error" [] detail "DOM event" doc bd2e4276
+  "focus" event -2..3 snippet "focus" [] detail "DOM event" doc ac666ba5
+  "focusin" event -2..3 snippet "focusin" [] detail "DOM event"
+  "focusout" event -2..3 snippet "focusout" [] detail "DOM event"
+  "formdata" event -2..3 snippet "formdata" [] detail "DOM event" doc 489fb460
+  "gotpointercapture" event -2..3 snippet "gotpointercapture" [] detail "DOM event" doc 4da66ba4
+  "input" event -2..3 snippet "input" [] detail "DOM event" doc 33718a99
+  "invalid" event -2..3 snippet "invalid" [] detail "DOM event" doc a32bfaef
+  "keydown" event -2..3 snippet "keydown" [] detail "DOM event" doc a7f9b050
+  "keypress" event -2..3 snippet "keypress" [] detail "DOM event" doc 0af40dc1
+  "keyup" event -2..3 snippet "keyup" [] detail "DOM event" doc 4145d7df
+  "load" event -2..3 snippet "load" [] detail "DOM event" doc e94d977c
+  "loadeddata" event -2..3 snippet "loadeddata" [] detail "DOM event" doc 735079ad
+  "loadedmetadata" event -2..3 snippet "loadedmetadata" [] detail "DOM event" doc 6e14f3f6
+  "loadstart" event -2..3 snippet "loadstart" [] detail "DOM event" doc 4ab15c3e
+  "lostpointercapture" event -2..3 snippet "lostpointercapture" [] detail "DOM event" doc 656df13a
+  "mousedown" event -2..3 snippet "mousedown" [] detail "DOM event" doc 9f54707c
+  "mouseenter" event -2..3 snippet "mouseenter" [] detail "DOM event" doc 126909c6
+  "mouseleave" event -2..3 snippet "mouseleave" [] detail "DOM event" doc ccfe58c5
+  "mousemove" event -2..3 snippet "mousemove" [] detail "DOM event" doc 25bcb1b3
+  "mouseout" event -2..3 snippet "mouseout" [] detail "DOM event" doc 533e43b0
+  "mouseover" event -2..3 snippet "mouseover" [] detail "DOM event" doc 90b6f77a
+  "mouseup" event -2..3 snippet "mouseup" [] detail "DOM event" doc 0da4a893
+  "paste" event -2..3 snippet "paste" [] detail "DOM event" doc 3980eebc
+  "pause" event -2..3 snippet "pause" [] detail "DOM event" doc d922ef20
+  "play" event -2..3 snippet "play" [] detail "DOM event" doc b22ed090
+  "playing" event -2..3 snippet "playing" [] detail "DOM event" doc e4b1779c
+  "pointercancel" event -2..3 snippet "pointercancel" [] detail "DOM event" doc 8c1ce000
+  "pointerdown" event -2..3 snippet "pointerdown" [] detail "DOM event" doc 97e454ba
+  "pointerenter" event -2..3 snippet "pointerenter" [] detail "DOM event" doc 70e4dbc4
+  "pointerleave" event -2..3 snippet "pointerleave" [] detail "DOM event" doc b6d07347
+  "pointermove" event -2..3 snippet "pointermove" [] detail "DOM event" doc 56a0073d
+  "pointerout" event -2..3 snippet "pointerout" [] detail "DOM event" doc 588fa832
+  "pointerover" event -2..3 snippet "pointerover" [] detail "DOM event" doc fc0b3b30
+  "pointerrawupdate" event -2..3 snippet "pointerrawupdate" [] detail "DOM event" doc 972138df
+  "pointerup" event -2..3 snippet "pointerup" [] detail "DOM event" doc cf2a5795
+  "progress" event -2..3 snippet "progress" [] detail "DOM event" doc fcd24d1b
+  "ratechange" event -2..3 snippet "ratechange" [] detail "DOM event" doc fd7a51ec
+  "reset" event -2..3 snippet "reset" [] detail "DOM event" doc b3eb1093
+  "resize" event -2..3 snippet "resize" [] detail "DOM event" doc 98f4f3c3
+  "scroll" event -2..3 snippet "scroll" [] detail "DOM event" doc 62b680d5
+  "scrollend" event -2..3 snippet "scrollend" [] detail "DOM event" doc a328ec08
+  "securitypolicyviolation" event -2..3 snippet "securitypolicyviolation" [] detail "DOM event" doc a7ead6af
+  "seeked" event -2..3 snippet "seeked" [] detail "DOM event" doc 2e7ba7b9
+  "seeking" event -2..3 snippet "seeking" [] detail "DOM event" doc 8f5570e6
+  "select" event -2..3 snippet "select" [] detail "DOM event" doc 3ecc837a
+  "selectionchange" event -2..3 snippet "selectionchange" [] detail "DOM event" doc 36d79694
+  "selectstart" event -2..3 snippet "selectstart" [] detail "DOM event" doc 4666fa95
+  "slotchange" event -2..3 snippet "slotchange" [] detail "DOM event" doc af457d00
+  "stalled" event -2..3 snippet "stalled" [] detail "DOM event" doc 01705253
+  "submit" event -2..3 snippet "submit" [] detail "DOM event" doc d4346962
+  "suspend" event -2..3 snippet "suspend" [] detail "DOM event" doc cc94195a
+  "timeupdate" event -2..3 snippet "timeupdate" [] detail "DOM event" doc a0b875ee
+  "toggle" event -2..3 snippet "toggle" [] detail "DOM event" doc 57e56a1c
+  "touchcancel" event -2..3 snippet "touchcancel" [] detail "DOM event"
+  "touchend" event -2..3 snippet "touchend" [] detail "DOM event"
+  "touchmove" event -2..3 snippet "touchmove" [] detail "DOM event"
+  "touchstart" event -2..3 snippet "touchstart" [] detail "DOM event"
+  "transitioncancel" event -2..3 snippet "transitioncancel" [] detail "DOM event" doc f1225114
+  "transitionend" event -2..3 snippet "transitionend" [] detail "DOM event" doc 7cf742a1
+  "transitionrun" event -2..3 snippet "transitionrun" [] detail "DOM event" doc 89a6def1
+  "transitionstart" event -2..3 snippet "transitionstart" [] detail "DOM event" doc 52a3ff16
+  "volumechange" event -2..3 snippet "volumechange" [] detail "DOM event" doc 6d5bfa1c
+  "waiting" event -2..3 snippet "waiting" [] detail "DOM event" doc c5c812ef
+  "webkitAnimationEnd" event -2..3 snippet "webkit-animation-end__case.camel" [] detail "DOM event" doc 071e8a1e
+  "webkitAnimationIteration" event -2..3 snippet "webkit-animation-iteration__case.camel" [] detail "DOM event" doc 3bc5b078
+  "webkitAnimationStart" event -2..3 snippet "webkit-animation-start__case.camel" [] detail "DOM event" doc 80d23c39
+  "webkitTransitionEnd" event -2..3 snippet "webkit-transition-end__case.camel" [] detail "DOM event" doc 7cf742a1
+  "wheel" event -2..3 snippet "wheel" [] detail "DOM event" doc 24078c98
 == hovers.json: a Pro action names its parameters as the reference does, each with what it is
 hover 16-20 a126a8f2
 == hovers.json: an action's parameters with their kinds
@@ -16247,7 +16650,8 @@ modifier-args 864-872 warning: Datastar ignores __document with __window.
 pro-attribute 880-901 hint: data-on-raf is a Datastar Pro attribute; it needs the Pro bundle.
 wrong-element 1053-1063 warning: data-nonce only works on <html>.
 scope-name 1079-1082 warning: evt is undefined in data-text: Datastar hands an expression the event only in data-on, so reading from it throws a TypeError.
-expression-syntax 1116-1120 error: Datastar expression: Unexpected keyword 'this'. If data-text is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+expression-syntax 1110-1124 error: Datastar runs the value as code, so text needs quotes of its own: 'Check this out'. If data-text is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
+  fix "Change to 'Check this out'" 1110-1124 "'Check this out'"
 signal-not-read 1206-1207 warning: Datastar rewrites $n and leaves the $ before it, so the browser reads $$ as a JavaScript variable and throws a ReferenceError.
   fix "Remove the extra $" 1206-1207 ""
 wrong-element 1150-1177 warning: data-on-signal-patch-filter does nothing without data-on-signal-patch on the same element, which reads it.
@@ -16264,7 +16668,7 @@ expression-syntax 46-52 error: Datastar expression: Unterminated string constant
 expression-syntax 158-161 error: Datastar expression: Unterminated template
 expression-syntax 203-205 error: Datastar expression: Unterminated comment
 value-as-expression 358-373 warning: Datastar runs data-text as code, and the template writes `{{ user.name }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
-value-as-expression 458-468 warning: Datastar runs data-signals as code, and th:attr writes `${signals}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as th:data-signals-value, and read it with el.dataset.signalsValue.
+value-as-expression 458-468 warning: Datastar runs data-signals as code, and th:attr writes `${signals}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as th:data-value-signals, and read it with JSON.parse(el.dataset.valueSignals) where it is written as JSON, as a number is, or with el.dataset.valueSignals where it is text.
 signal-name 666-668 warning: Datastar's client reads this key as the signal år, which no $name reaches: Datastar reads only ASCII letters, digits and _ after a $, so the browser looks for a JavaScript variable instead; only the bracket form $['år'] reads it.
 value-as-expression 740-749 warning: Datastar runs data-text as code, and the template writes `<?= $b ?>` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-b, and read it with el.dataset.b.
 == real/html/ignore-placement.html
@@ -16394,6 +16798,8 @@ key-case-wire 314-323 warning: dataOn("keyDown") listens for keyDown, which no b
   fix "Change to keydown" 315-322 "keydown"
 empty-expression 351-353 error: dataShow throws as the page renders: Streamlord refuses an empty expression.
 indicator-order 261-274 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+  fix "Call dataIndicator first" 233-233 "dataIndicator(\"busy\")\n        "
+    edit 252-282 ""
 == real/kotlin/Declarations.kt
 == real/kotlin/FragmentMistakes.kt
 == real/kotlin/Fragments.kt
@@ -16447,6 +16853,8 @@ unsafe-interpolation 1685-1690 warning: Write $name with JsonWriter.writeString,
 action-argument 631-632 warning: @get takes a string as uri, and 1 is a number, so Datastar throws FetchNoUrlProvided and sends nothing.
 option-value 684-696 warning: retry takes 'auto' | 'error' | 'always' | 'never', and with function(){} Datastar retries as with 'auto'.
 indicator-order 1009-1022 warning: dataIndicator comes after dataInit, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Call dataIndicator first.
+  fix "Call dataIndicator first" 978-978 "dataIndicator(\"busy\")\n        "
+    edit 1000-1030 ""
 computed-value 744-747 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 computed-value 793-794 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 expression-syntax 860-861 error: Datastar expression: Unexpected end of input
@@ -16538,7 +16946,7 @@ value-as-expression 137-141 warning: Datastar runs data-text as code, and the te
   fix "Move the value into data-x" 136-142 "el.dataset.x" (not preferred)
     edit 125-125 "data-x=\"${x}\" "
 == real/templates/page.ftl
-value-as-expression 86-96 warning: Datastar runs data-signals as code, and the template writes `${hero.hp}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-hp, and read it with el.dataset.hp.
+value-as-expression 86-96 warning: Datastar runs data-signals as code, and the template writes `${hero.hp}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-hp, and read it with JSON.parse(el.dataset.hp) where it is written as JSON, as a number is, or with el.dataset.hp where it is text.
 value-as-expression 147-160 warning: Datastar runs data-text as code, and the template writes `${hero.maxHp}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-max-hp, and read it with el.dataset.maxHp.
   fix "Move the value into data-max-hp" 142-161 "' of ' + el.dataset.maxHp" (not preferred)
     edit 125-125 "data-max-hp=\"${hero.maxHp}\" "

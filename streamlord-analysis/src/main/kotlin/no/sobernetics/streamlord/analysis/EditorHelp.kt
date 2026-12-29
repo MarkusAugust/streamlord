@@ -148,9 +148,11 @@ public class Completion internal constructor(
     internal val key: String? = null,
     /** Where the replaced text ends: the end of the word the caret stands in, which is the caret itself at the end of one. */
     public val replaceTo: Int = replaceFrom,
+    /** Whether it leaves the key after an attribute's name, `:name` of `data-bind:name`, as it is. */
+    internal val keepsKey: Boolean = false,
 ) {
     internal fun replacingTo(end: Int): Completion =
-        Completion(label, kind, replaceFrom, insert, snippet, detail, tail, doc, filter, key, end)
+        Completion(label, kind, replaceFrom, insert, snippet, detail, tail, doc, filter, key, end, keepsKey)
 }
 
 /**
@@ -303,13 +305,19 @@ private class Asked(
     ): Completions {
         if (offset !in 0..text.length) return NOTHING
         val found = items(workspace, attributeNames, domEvents)
-        return Completions(found.items.map { it.replacingTo(wordEnd(it.kind)) }, found.alone)
+        return Completions(found.items.map { it.replacingTo(wordEnd(it.kind, it.keepsKey)) }, found.alone)
     }
 
-    /** The end of the word of [kind] that goes on after the caret: what an item of that kind replaces with what is typed before it. */
-    fun wordEnd(kind: CompletionKind): Int {
+    /**
+     * The end of the word of [kind] that goes on after the caret: what an item of that kind replaces with what is typed before it,
+     * [beforeKey] up to the colon before an attribute's key.
+     */
+    fun wordEnd(
+        kind: CompletionKind,
+        beforeKey: Boolean = false,
+    ): Int {
         var end = offset
-        while (end < text.length && text[end].continues(kind)) end++
+        while (end < text.length && text[end].continues(kind) && !(beforeKey && text[end] == ':')) end++
         return end
     }
 
@@ -505,13 +513,25 @@ private class Asked(
             }
         }
         actionPrefixAt(before, before.length)?.let { typed ->
+            // The arguments are written only where none follow yet, after the rest of the name, which the item replaces.
+            val called = text.substring(wordEnd(CompletionKind.ACTION)).trimStart().startsWith("(")
             val items =
                 catalog.actions.map {
                     val call = Snip().text("@${it.name}")
                     when {
-                        it.kind == "backend" -> call.text("($q").place("/path").text("$q)")
-                        it.name == "peek" -> call.text("(() => ").place().text(")")
-                        else -> call.text("(").place().text(")")
+                        called -> {}
+
+                        it.kind == "backend" -> {
+                            call.text("($q").place("/path").text("$q)")
+                        }
+
+                        it.name == "peek" -> {
+                            call.text("(() => ").place().text(")")
+                        }
+
+                        else -> {
+                            call.text("(").place().text(")")
+                        }
                     }
                     val detail = (if (it.pro) "Pro · " else "") + it.signature
                     val key = (if (it.pro) "1" else "0") + it.name
@@ -654,8 +674,11 @@ private class Asked(
             if (kotlin && analyzer.lex(text).stringAt(offset)?.raw == false) "\\\"" else "\""
         }
 
-        /** Whether a value is to be written after the name at the caret: none follows it yet. */
-        private val valueMissing: Boolean by lazy(LazyThreadSafetyMode.NONE) { !text.substring(offset).trimStart().startsWith("=") }
+        /** Whether a value is to be written after the name of [kind] at the caret: neither one nor a modifier follows the rest of it yet. */
+        private fun valueMissing(kind: CompletionKind): Boolean {
+            val rest = text.substring(wordEnd(kind))
+            return !rest.startsWith("_") && !rest.startsWith(".") && !rest.trimStart().startsWith("=")
+        }
 
         /** In a tag named [tag]; with none, in the key of the attributes form, where no value follows the name and no tag is known. */
         fun at(
@@ -667,15 +690,19 @@ private class Asked(
             val lower = typed.lowercase()
             if (lower.startsWith("${prefix}on:")) return events(typed.substring(prefix.length + 3), value = tag != null)
             if (!typed.startsWith(prefix.substring(0, minOf(prefix.length, maxOf(1, typed.length)))) || !attributeNames) return NOTHING
+            val missing = tag != null && valueMissing(CompletionKind.ATTRIBUTE)
+            // The key written after the caret, data-bi|nd:name, which an attribute that takes one keeps.
+            val hasKey = wordEnd(CompletionKind.ATTRIBUTE, beforeKey = true) < wordEnd(CompletionKind.ATTRIBUTE)
             val items =
                 catalog.attributes.filter { it.onlyOn == null || tag in it.onlyOn }.map {
                     val name = prefix + it.name
                     val snippet = Snip().text(name)
                     // Without a key data-computed takes an object of functions, so it is written with one.
                     val keyed = it.keyRequired || it.name == "computed"
-                    if (keyed) snippet.text(":").place(if (it.keyRequired) "key" else "name")
+                    val keeps = hasKey && it.keyed
+                    if (keyed && !keeps) snippet.text(":").place(if (it.keyRequired) "key" else "name")
                     // In the key of the attributes form the name stands alone: the value is Kotlin's.
-                    if (tag != null && valueMissing && it.valueKind != ValueKind.NONE) snippet.text("=$quote").place().text(quote)
+                    if (missing && it.valueKind != ValueKind.NONE) snippet.text("=$quote").place().text(quote)
                     val written = snippet.done().takeIf { s -> tag != null || s.places.isNotEmpty() }
                     val detail = (if (it.pro) "Datastar Pro · " else "Datastar · ") + it.formAs(keyed).replaceFirst("data-", prefix)
                     val doc = attributeDoc(it, prefix, withKotlin = true)
@@ -688,6 +715,7 @@ private class Asked(
                         doc = doc,
                         key =
                             (if (it.pro) "1" else "0") + it.name,
+                        keepsKey = keeps,
                     )
                 }
             return ordered(items, alone = false)
@@ -763,7 +791,7 @@ private class Asked(
             typed: String,
             value: Boolean,
         ): Completions {
-            val opens = value && valueMissing
+            val opens = value && valueMissing(CompletionKind.EVENT)
             val from = offset - typed.length
 
             fun event(

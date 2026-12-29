@@ -3,6 +3,7 @@ package no.sobernetics.streamlord.analysis
 import no.sobernetics.streamlord.core.catalog.CatalogNames
 import no.sobernetics.streamlord.core.client.ClientCasing
 import no.sobernetics.streamlord.core.client.regex
+import no.sobernetics.streamlord.core.domain.ElementsGuard
 
 /*
  * A DSL call handed a whole expression that is no literal, `dataText(userName)`: the value is written into code the browser
@@ -302,7 +303,7 @@ private fun Analyzer.attributeName(
 /**
  * The name of the `data-*` attribute a fix moves a value into, by [last], the last name of what the value is read from, in kebab
  * case: `display-name` of `displayName`, and `value` where there is none. One Datastar reads as its own, `data-text`, gets
- * `-value` after it.
+ * `-value` after it, and one that would read as its syntax before 1.0, `data-on-click`, or as a slip of it gets `value-` before it.
  */
 internal fun Catalog.datasetAttribute(
     last: String?,
@@ -311,17 +312,21 @@ internal fun Catalog.datasetAttribute(
     val kebab = last?.replaceFirstChar(Char::lowercaseChar)?.let(ClientCasing::kebab)
     val name = kebab?.takeIf { ATTRIBUTE_PART.matchEntire(it) != null } ?: "value"
 
-    fun taken(n: String) =
-        parseAttributeName("${CatalogNames.PREFIX}$n", CatalogNames.PREFIX)?.spec != null ||
-            parseAttributeName("${CatalogNames.PREFIX}$n", prefix)?.spec != null
-    return if (taken(name)) "$name-value" else name
+    val aliased = "$name-".startsWith("star-") || (prefix != CatalogNames.PREFIX && "${CatalogNames.PREFIX}$name".startsWith(prefix))
+    val spec = attributesByName[name]
+    val misread = attributes.any { it.keyed && "$name-".startsWith("${it.name}-") } || ElementsGuard.nearAttribute(name, "", true) != null
+    return when {
+        misread || aliased -> "value-$name"
+        spec != null -> "$name-value"
+        else -> name
+    }
 }
 
 /**
  * Where the statement [site] is starts, the call's own name, when it stands as a statement of its own, after a brace, a `;`
  * or a line that ends another; null where it has a receiver or stands in an expression or under an `if`.
  */
-private fun statementStart(
+internal fun statementStart(
     src: String,
     lex: KotlinLex,
     site: CallSite,

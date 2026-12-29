@@ -1,6 +1,7 @@
 package no.sobernetics.streamlord.analysis
 
 import no.sobernetics.streamlord.core.InternalStreamlordApi
+import no.sobernetics.streamlord.core.client.asciiLowercase
 import no.sobernetics.streamlord.core.client.decodeEntities
 import no.sobernetics.streamlord.core.client.regex
 import no.sobernetics.streamlord.core.domain.ElementsGuard
@@ -215,7 +216,8 @@ internal fun nearestSignal(
     // Of `user.name` alone the object `user` is defined too, for `$usr.name`.
     val names = if ('.' in name) defined.asSequence() else defined.asSequence().flatMap { listOf(it, it.substringBefore('.')) }.distinct()
     return names
-        .filter { it != name && it != ANY_SIGNAL && ':' !in it && !otherNumber(name, it) }
+        // Nor a name no `$name` reaches, `$busy` of data-indicator="$busy": the finding on the name says what to write.
+        .filter { it != name && it != ANY_SIGNAL && ':' !in it && !otherNumber(name, it) && signalNameProblem(it) == null }
         .map { it to distance(name.lowercase(), it.lowercase()) }
         .filter { (it, away) -> if (name.length <= 4) away == 0 || likelySlip(name, it, replaced = 5) else away <= 2 }
         // By name where two are as near: the set comes in the order the project happened to be read in.
@@ -391,6 +393,12 @@ private fun unknownSignalIssue(
         severity = Severity.WARNING,
         code = IssueCode.UNKNOWN_SIGNAL,
         fixes =
-            near?.let { listOf(Fix("Change to ${if (helper) "" else "$"}$it", nameStart, nameStart + misspelt.length, it)) } ?: emptyList(),
+            near?.let {
+                // The browser lowercased the key, data-bind:firstName, and that key is the one to mend.
+                val lowercased = it != misspelt && it == misspelt.asciiLowercase()
+                listOf(
+                    Fix("Change to ${if (helper) "" else "$"}$it", nameStart, nameStart + misspelt.length, it, preferred = !lowercased),
+                )
+            } ?: emptyList(),
     )
 }

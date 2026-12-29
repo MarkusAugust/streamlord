@@ -1,5 +1,6 @@
 package no.sobernetics.streamlord.analysis
 
+import no.sobernetics.streamlord.core.client.clientRewrite
 import no.sobernetics.streamlord.core.client.regex
 
 /*
@@ -151,7 +152,12 @@ internal fun Analyzer.dslElementIssues(
         site: CallSite,
         message: String,
         code: IssueCode,
-    ) = SiteIssues(site, null, listOf(Issue(site.nameStart, site.nameStart + site.name.length, message, Severity.WARNING, code)))
+        fix: Fix? = null,
+    ) = SiteIssues(
+        site,
+        null,
+        listOf(Issue(site.nameStart, site.nameStart + site.name.length, message, Severity.WARNING, code, listOfNotNull(fix))),
+    )
 
     val out = ArrayList<SiteIssues>()
     val firstIndicator = HashMap<String, Pair<DslElement, CallSite>>()
@@ -169,6 +175,7 @@ internal fun Analyzer.dslElementIssues(
         }
         if (site.name in showNames && own.none { it.name in attrNames } && holds(e, HIDDEN_TRUE) && !holds(e, DISPLAY_STYLE)) {
             val arg = catalog.expressionCallSites[site.name]?.let { site.selectArg(it.arg, it.named) }?.string
+            val whole = arg?.takeIf { it.interpolations.isEmpty() && JsParser.expression(clientRewrite(it.text).js).error == null }
             val negated =
                 arg?.takeIf { !it.unterminated }?.let { s ->
                     src.substring(s.start, s.contentStart) + "!(" + src.substring(s.contentStart, s.contentEnd) + ")" +
@@ -180,6 +187,11 @@ internal fun Analyzer.dslElementIssues(
                     "${site.name} sets only style.display, so the hidden attribute keeps this element hidden when it is shown. " +
                         "Write dataAttr(\"hidden\", $negated) instead of ${site.name}.",
                     IssueCode.SHOW_WITH_HIDDEN,
+                    if (whole != null && !endsInLineComment(whole.text) && site.args.size == 1 && imports(src, "dataAttr")) {
+                        Fix("Change to dataAttr", site.nameStart, site.closeParen + 1, "dataAttr(\"hidden\", $negated)")
+                    } else {
+                        null
+                    },
                 )
         }
         if (site.name !in indicatorNames) continue
@@ -297,6 +309,14 @@ private fun statementStart(
     while (i >= 0 && src[i] != '\n' && src[i] != ';' && src[i] != '{') i--
     return i + 1
 }
+
+/** Whether [src] may call the DSL's [helper]: it imports the package whole, or the helper by name. */
+private fun imports(
+    src: String,
+    helper: String,
+): Boolean = DSL_IMPORT.findAll(src).any { it.groupValues[1] == "*" || it.groupValues[1] == helper }
+
+private val DSL_IMPORT = regex("""(?:^|(?<=\n))[ \t]*import[ \t]+no\.sobernetics\.streamlord\.html\.(\w+|\*)(?![ \t]+as\b)(?![\w.])""")
 
 /** The element whose block is [block], where the name of an HTML element stands before its `{`, its arguments between. */
 private fun elementBefore(
