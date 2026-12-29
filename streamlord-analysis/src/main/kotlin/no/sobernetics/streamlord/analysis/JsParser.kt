@@ -27,6 +27,18 @@ internal class JsSyntaxError(
     public val after: Int,
 ) : RuntimeException(message)
 
+/** What the parser says of a target of `=` or `++` that holds nothing to change. */
+internal const val NOT_ASSIGNABLE = "This cannot be assigned to"
+
+/** The same of a target read with `?.`. */
+internal const val ASSIGNED_THROUGH_CHAIN = "?. cannot be assigned through"
+
+/** What it says of a parameter that is no name and no pattern of names. */
+internal const val NOT_A_PARAMETER = "This cannot be a parameter"
+
+/** The most a message shows of the token it is about. */
+private const val LONGEST_SHOWN = 30
+
 internal object JsParser {
     /** The error for [source], or null when it parses. */
     public fun error(source: String): JsSyntaxError? = parse(source).error
@@ -402,6 +414,9 @@ private class Parser(
         if (at == tok.start) {
             if (tok.type == T.EOF) raise(at, "Unexpected end of input")
             if (tok.type == T.KEYWORD) raise(at, "Unexpected keyword '${tok.value}'")
+            val line = src.substring(tok.start, tok.end).lineSequence().first()
+            val shown = if (line.length > LONGEST_SHOWN) line.take(LONGEST_SHOWN) + "..." else line
+            raise(at, if (tok.type == T.STRING) "Unexpected $shown" else "Unexpected '$shown'")
         }
         raise(at, "Unexpected token")
     }
@@ -508,7 +523,7 @@ private class Parser(
         if (ref == null) return
         if (ref.trailingComma > -1) raise(ref.trailingComma, "Comma is not permitted after the rest element")
         val parens = if (isAssign) ref.parenthesizedAssign else ref.parenthesizedBind
-        if (parens > -1) raise(parens, if (isAssign) "Assigning to rvalue" else "Parenthesized pattern")
+        if (parens > -1) raise(parens, if (isAssign) NOT_ASSIGNABLE else "Parenthesized pattern")
     }
 
     private fun checkExpressionErrors(
@@ -878,7 +893,10 @@ private class Parser(
                 (label == null || it.name == label) &&
                     ((it.kind != null && (isBreak || it.kind == "loop")) || (label != null && isBreak))
             }
-        if (!found) raise(start, "Unsyntactic $keyword")
+        if (!found) {
+            val outside = if (isBreak) "break outside a loop or switch" else "continue outside a loop"
+            raise(start, if (label == null) outside else "$keyword to $label, which labels nothing it can go to")
+        }
     }
 
     private fun parseLabeledStatement(
@@ -1413,12 +1431,12 @@ private class Parser(
             }
 
             JsKind.CHAIN -> {
-                raise(node.start, "Optional chaining cannot appear in left-hand side")
+                raise(node.start, ASSIGNED_THROUGH_CHAIN)
             }
 
             else -> {
                 // A member such as `a.b` can be assigned to, but a parameter cannot be one.
-                if (node.type != JsKind.MEMBER || isBinding) raise(node.start, "Assigning to rvalue")
+                if (node.type != JsKind.MEMBER || isBinding) raise(node.start, if (isBinding) NOT_A_PARAMETER else NOT_ASSIGNABLE)
             }
         }
         return node
@@ -1501,7 +1519,7 @@ private class Parser(
             }
 
             JsKind.CHAIN -> {
-                raise(expr.start, "Optional chaining cannot appear in left-hand side")
+                raise(expr.start, ASSIGNED_THROUGH_CHAIN)
             }
 
             JsKind.MEMBER -> {
@@ -1509,7 +1527,7 @@ private class Parser(
             }
 
             else -> {
-                raise(expr.start, "${if (isBind) "Binding" else "Assigning to"} rvalue")
+                raise(expr.start, if (isBind) NOT_A_PARAMETER else NOT_ASSIGNABLE)
             }
         }
     }
