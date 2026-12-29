@@ -14,7 +14,7 @@ expressions of your kotlinx.html DSL alongside the Streamlord SDK.
 **Inspections** in the Datastar expressions of the DSL (`dataOnClick("...")`,
 `attributes["data-text"] = "..."`) and in HTML and template files:
 
-- Kotlin interpolation of signals: `"$count++"` becomes `"++"` at runtime. An error with the fix
+- Kotlin interpolation of signals: `"$count++"` reaches the browser as `3++`, never as a signal. An error with the fix
   spelled out.
 - A Kotlin value written into a Datastar expression, judged by its Kotlin type: a `String`, a call,
   an index or a `var` is a warning, since a `'` in text from outside ends the string and the rest
@@ -63,7 +63,7 @@ text, so `$count` there is a signal. A call the Kotlin plugin resolves to someth
 Streamlord is left alone.
 
 **Quick fixes** on Alt+Enter: `$count` becomes `increment("count")`, `signal("count")`,
-`toggle("open")`, a `$$` literal or an escaped `${'$'}count`; `__debunce` becomes `__debounce`,
+`toggle("open")`, a `$$` literal or an escaped `\$count`; `__debunce` becomes `__debounce`,
 `__debounce_150ms` becomes `__debounce.150ms` and `__prevent.stop` becomes `__prevent__stop`;
 `@Post` becomes `@post`; `data-signal` becomes `data-signals`; a missing duration or
 `selector` is added. Every message links to its entry on Streamlord's page of editor messages.
