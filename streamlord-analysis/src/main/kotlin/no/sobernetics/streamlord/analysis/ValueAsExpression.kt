@@ -10,12 +10,6 @@ import no.sobernetics.streamlord.core.client.regex
  * ([expressionTemplates]), so this reads only the arguments that are no literal.
  */
 
-/** The helpers whose first argument is the name of a signal, written into the expression as it is. */
-private val NAME_HELPERS: Set<String> = Catalog.default.signalNameHelpers.keys
-
-/** The parameters a name helper takes the name by, when it is given by name. */
-private val NAME_PARAMETERS = setOf("name", "property", "path")
-
 /** The helper whose arguments are each an expression it joins with `;`, as they are. */
 private const val STATEMENTS = "statements"
 
@@ -142,13 +136,21 @@ internal fun Analyzer.valueAsExpressionIssues(
                 helperCall(src, text, arg.start, opts.modules, null) == null &&
                 (attribute.name in TEXT_ATTRIBUTES || keyed) &&
                 (attribute.name != ATTR || setsText(site, whole))
+        val shows = attribute?.name in TEXT_ATTRIBUTES || attribute?.name in KEYED_TEXT_ATTRIBUTES
+        val advice =
+            if (shows) {
+                "Put the value in an attribute of its own, such as data-$name, and read it with $read."
+            } else {
+                "Write a value into it with a helper, such as js(${shortened(text)})."
+            }
         val fix = if (fits) statementStart(src, lex, site)?.let { moveFix(src, arg, it, name, read) } else null
         out +=
             Issue(
                 arg.start,
                 arg.end,
                 "Datastar runs $named as code, and nothing shows that `${shortened(text)}` is your own: text from outside in it " +
-                    "would run. Put the value in an attribute of its own, such as data-$name, and read it with $read.",
+                    "would run. $advice An expression your own code hands it is right: say so with " +
+                    "@Suppress(\"KotlinInterpolationInspection\").",
                 Severity.WARNING,
                 IssueCode.VALUE_AS_EXPRESSION,
                 listOfNotNull(fix),
@@ -210,6 +212,12 @@ private fun ownText(
         if (parts.size > 1 && parts.none { it.isEmpty() }) {
             depth < HELPER_DEPTH && parts.all { ownText(src, opts, it, at, editor, depth + 1) }
         } else {
+            val name = v.text.trim().takeIf { depth < HELPER_DEPTH && KOTLIN_NAME.matchEntire(it) != null }
+            val held = name?.let { heldExpression(src, opts, it, at) }
+            if (held != null) return@all ownText(src, opts, held.text, held.start, opts.parts(held.start, held.end), depth + 1)
+            // `names.joinToString("; ") { set(it, "") }`: what the lambda gives for each.
+            val each = if (depth < HELPER_DEPTH) joined(v.text) else null
+            if (each != null) return@all ownText(src, opts, each, at, editor, depth + 1)
             // A helper is read by what it does with its arguments, so the host is asked of no more of them than that needs.
             ownHelper(src, opts, v.text.trim(), at, editor, depth)
                 // A number or a boolean is as safe written as text, `count.toString()`.
@@ -219,10 +227,10 @@ private fun ownText(
     }
 
 /**
- * Whether [t] is a call to one of Streamlord's helpers that writes nothing from outside as code: a name helper, `signal(...)`
- * and its like, given a name of the author's own; `statements(...)` given expressions each of the author's own; and any
- * other, which writes what it is given as a JavaScript string, `post(url)` or `js(text)`, or is an expression call of its
- * own, `postExpr(...)`, whose expression is judged where it is written. Null where [t] is no such call.
+ * Whether [t] is a call to one of Streamlord's helpers that writes nothing from outside as code: `statements(...)` given
+ * expressions each of the author's own; and any other, which refuses a name that is no signal's, `signal(name)`, writes what it
+ * is given as a JavaScript string, `post(url)` or `js(text)`, or is an expression call of its own, `postExpr(...)`, whose
+ * expression is judged where it is written. Null where [t] is no such call.
  */
 private fun ownHelper(
     src: String,
@@ -242,26 +250,41 @@ private fun ownHelper(
                 }
         }
 
-        in NAME_HELPERS -> {
-            val name =
-                call.arguments.firstOrNull { parameterOf(it) in NAME_PARAMETERS }
-                    ?: call.arguments.firstOrNull()?.takeIf { parameterOf(it) == null }
-            name != null && ownArgument(src, name, at, opts.constants, opts.modules, editor)
-        }
-
         else -> {
             true
         }
     }
 }
 
-/** The parameter an argument is given to by name, `name` of `name = "x"`; null for one given by its place. */
-private fun parameterOf(argument: String): String? =
-    ARGUMENT_NAME
-        .find(argument)
-        ?.value
-        ?.substringBefore('=')
-        ?.trim()
+/** What `xs.joinToString("; ") { ... }` gives of each element, where the text between them is written out; null for any other. */
+private fun joined(t: String): String? {
+    val call = lastCall(t)?.takeIf { it.name == "joinToString" } ?: return null
+    if (splitTop(call.args, ",").any { it.isNotBlank() && stringLiteral(it.trim())?.interpolations?.isEmpty() != true }) return null
+    return call.lambda
+        ?.replaceFirst(LAMBDA_HEAD, "")
+        ?.let(::lambdaResult)
+        ?.takeIf { it.isNotBlank() }
+}
+
+/**
+ * What the `val` [name] is set to where that is an expression for Datastar: a call of the DSL's helpers, `val query = signal("q")`,
+ * or text that reads a signal, `val many = "\$n > 3"`. Null for any other name.
+ */
+internal fun heldExpression(
+    src: String,
+    opts: Reading,
+    name: String,
+    at: Int,
+): ValueText? {
+    val span = declarationOf(src, name, at)?.takeUnless { it.mutable }?.setTo ?: return null
+    val held = valueText(src, span) ?: return null
+    val expression =
+        templateValues(held.text).all { v ->
+            val s = stringLiteral(v.text.trim())
+            if (s != null) s.writesSignals else helperCall(src, v.text.trim(), held.start, opts.modules, null) != null
+        }
+    return held.takeIf { expression }
+}
 
 /**
  * The name of the `data-*` attribute the fix writes, by the value: a name, or the last of a chain of properties, in kebab case,

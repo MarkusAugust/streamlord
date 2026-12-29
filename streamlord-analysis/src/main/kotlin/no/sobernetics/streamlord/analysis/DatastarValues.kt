@@ -147,27 +147,40 @@ internal fun swallowed(
     regions: ByteArray,
     fact: ValueFact?,
     declares: Boolean,
-    // Whether it continues the name of a signal ([namesSignal]).
+    // Whether it continues the name of a signal ([namesSignal]), or holds an expression ([heldExpression]).
     names: Boolean,
+    // Whether Kotlin has a value of the name in sight, and the page no signal of it.
+    onlyKotlins: () -> Boolean,
 ): Swallowed {
     val region = regions.getOrElse(ip.decodedStart) { Region.CODE }
     if (!swallows(ip) || region == Region.STRING || region == Region.TEMPLATE || declares || names) return Swallowed.VALUE
-    if (!fact.writesItself()) return Swallowed.SIGNAL
+    // Beside a signal written as one, `\$slide == $i`, a name only Kotlin has is Kotlin's.
+    if (!fact.writesItself()) return if (s.writesSignals && onlyKotlins()) Swallowed.VALUE else Swallowed.SIGNAL
     if (fact.isConstant() && SCREAMING_NAME.matchEntire(ip.text) != null) return Swallowed.VALUE
     val end = ip.decodedStart + PLACEHOLDER.length
     val after = s.text.substring(minOf(end, s.text.length), minOf(end + AROUND, s.text.length))
     val ahead = s.text.substring(maxOf(0, ip.decodedStart - AROUND), ip.decodedStart)
     return when {
-        WRITTEN_AFTER.containsMatchIn(after) || WRITTEN_BEFORE.containsMatchIn(ahead) -> Swallowed.SIGNAL
+        WRITTEN_AFTER.containsMatchIn(after) || WRITTEN_BEFORE.containsMatchIn(ahead) -> {
+            Swallowed.SIGNAL
+        }
 
-        s.readsSignal -> Swallowed.VALUE
+        s.writesSignals -> {
+            Swallowed.VALUE
+        }
 
-        s.interpolations.size == 1 && s.text.trim().removePrefix("!") == PLACEHOLDER -> Swallowed.SIGNAL
+        s.interpolations.size == 1 && s.text.trim().removePrefix("!") == PLACEHOLDER -> {
+            if (fact.digitsOrBoolean() && onlyKotlins()) Swallowed.EITHER else Swallowed.SIGNAL
+        }
 
         // `\${$id}` in a template literal: Kotlin's value would need no `${}` around it.
-        ahead.endsWith("\${") && after.startsWith("}") -> Swallowed.SIGNAL
+        ahead.endsWith("\${") && after.startsWith("}") -> {
+            Swallowed.SIGNAL
+        }
 
-        else -> Swallowed.EITHER
+        else -> {
+            Swallowed.EITHER
+        }
     }
 }
 
@@ -256,6 +269,8 @@ internal fun Analyzer.traps(
                     "Write ${helpers.first().first} instead of the string."
                 }
             }
+        val text = if (s.text != PLACEHOLDER) own(ip)?.takeIf { it.startsWith("js(") } else null
+        val meansText = text?.let { " If you mean Kotlin's text, write ${"$".repeat(ip.dollars)}{$it}." }.orEmpty()
         val fact =
             if (meant == Swallowed.EITHER) {
                 "Kotlin fills in its own $name here, so the browser gets the server's value and not a signal."
@@ -265,7 +280,7 @@ internal fun Analyzer.traps(
         Issue(
             start = ip.start,
             end = ip.end,
-            message = "$fact $advice",
+            message = "$fact $advice$meansText",
             severity = if (meant == Swallowed.EITHER) Severity.HINT else Severity.ERROR,
             code = IssueCode.KOTLIN_INTERPOLATION,
             fixes = if (meant == Swallowed.EITHER) fixes.map { it.copy(preferred = false) } else fixes,
@@ -329,19 +344,101 @@ internal fun Analyzer.requestCall(
     return helper?.let { "$it(\"${request.groupValues[2]}\")" }
 }
 
+/** How a value is written as text and not code: the [advice], and the [fix] that writes it, where there is one. */
+internal class Escaped(
+    val advice: String,
+    val fix: Fix? = null,
+)
+
 /**
- * The DSL's way to write the value [ip] as text and not code: [request], the call that writes the whole literal
- * ([requestCall]), or `js`. Null for a call of the DSL's own, whose value is code: what it is given is the text.
+ * The DSL's way to write the value [ip], which stands in [region], as text and not code: [request], the call that writes the
+ * whole literal ([requestCall]), or `js`, which takes a String, so of a value of another [fact] or none it says so. Null for a
+ * call of the DSL's own, whose value is code: what it is given is the text.
  */
 internal fun escapedWith(
+    s: KotlinString,
+    src: String,
     ip: Interpolation,
     request: String?,
-): String? {
-    if (request != null) return "Write $request instead of the string, which escapes the text."
+    region: Byte,
+    fact: ValueFact?,
+): Escaped? {
+    if (request != null) return Escaped("Write $request instead of the string, which escapes the text.")
     if (CALLS_HELPER.containsMatchIn(ip.text)) return null
+    val write = if (fact.isString()) "Write" else "If it is text, write"
     val call = "js(${shortened(ip.text)})"
-    val shown = if (ip.kind == InterpolationKind.OPERAND) call else "$".repeat(ip.dollars) + "{$call}"
-    return "Write $shown, without JavaScript's quotes around it: js writes the text as a quoted string."
+    if (ip.kind == InterpolationKind.OPERAND) {
+        return Escaped("$write $call, without JavaScript's quotes around it: js writes the text as a quoted string.")
+    }
+    val shown = "$".repeat(ip.dollars) + "{$call}"
+    return when (region) {
+        Region.STRING -> {
+            val quoted =
+                jsInQuotes(s, ip)
+                    ?: return Escaped("$write $shown, without JavaScript's quotes around it: js writes the text as a quoted string.")
+            val from = if (quoted.first) quoted.open else ip.start
+            val to = if (quoted.last) quoted.close + 1 else ip.end
+            val before = if (quoted.first) "" else "${quoted.quote} + "
+            val after = if (quoted.last) "" else " + ${quoted.quote}"
+            val whole = before + "$".repeat(ip.dollars) + "{js(${ip.text.trim()})}" + after
+            // The JavaScript string as it is to be, where it is short enough to show.
+            val all = src.substring(quoted.open, from) + before + shown + after + src.substring(to, quoted.close + 1)
+            Escaped(
+                "$write ${if (all.length <= SHOWN) all else before + shown + after}: js writes the text as a quoted string of its own.",
+                Fix("Write it with js", from, to, whole, importEdits(src, HTML_PACKAGE, "js")).takeIf { fact.isString() },
+            )
+        }
+
+        Region.TEMPLATE -> {
+            Escaped("$write ${if (s.rawAt(ip)) "\${'$'}" else "\\$"}{$shown} instead: js writes the text as a quoted string.")
+        }
+
+        else -> {
+            Escaped("$write $shown: js writes the text as a quoted string.")
+        }
+    }
+}
+
+/** The longest JavaScript string a message shows whole. */
+private const val SHOWN = 60
+
+/** The JavaScript string around a value: its [quote]s in the source, [open] and [close], and whether the value is [first] or [last] in it. */
+private class Quoted(
+    val quote: Char,
+    val open: Int,
+    val close: Int,
+    val first: Boolean,
+    val last: Boolean,
+)
+
+/** The JavaScript string of [s] the value [ip] stands in; null where the literal does not hold both quotes around it. */
+private fun jsInQuotes(
+    s: KotlinString,
+    ip: Interpolation,
+): Quoted? {
+    if (s.literals.isNotEmpty() || s.interpolations.size > MOST_ESCAPED) return null
+    val text = s.text
+    var open = -1
+    var i = 0
+    while (i < text.length) {
+        val c = text[i]
+        if (open < 0) {
+            if (i >= ip.decodedStart) return null
+            if (c == '\'' || c == '"') open = i
+        } else if (c == '\\') {
+            i++
+        } else if (c == text[open]) {
+            if (i > ip.decodedStart) break
+            open = -1
+        }
+        i++
+    }
+    if (open < 0 || i >= text.length) return null
+    val quote = text[open]
+    // A quote written with a backslash in Kotlin is taken out by hand.
+    if (quote == '"' && !s.raw) return null
+    val end = ip.decodedStart + PLACEHOLDER.length
+    return Quoted(quote, s.map[open], s.map[i], open + 1 == ip.decodedStart, end == i)
 }
 
 /** A Kotlin value written into [attribute], which Datastar runs: an attribute of the markup, or the one a DSL call writes. */
@@ -351,14 +448,15 @@ internal fun Analyzer.datastarIssue(
     // A hint for one the text cannot type, written as a plain name or property chain ([hintOrWarning]).
     severity: Severity,
     // What the DSL writes the value with, where the file can call it ([escapedWith]).
-    escaped: String? = null,
+    escaped: Escaped? = null,
 ): Issue =
     Issue(
         ip.start,
         ip.end,
-        "${datastarAdvice(attribute, ip, escaped)} Datastar reads $attribute as code or as a signal's path, " +
+        "${datastarAdvice(attribute, ip, escaped?.advice)} Datastar reads $attribute as code or as a signal's path, " +
             "so text in ${valueShown(ip)} could run" +
             if (escaped == null) ": only a number or a boolean is safe there." else ".",
         severity,
         IssueCode.UNSAFE_INTERPOLATION,
+        listOfNotNull(escaped?.fix),
     )

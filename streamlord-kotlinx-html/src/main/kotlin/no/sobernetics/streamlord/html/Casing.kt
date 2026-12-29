@@ -180,8 +180,8 @@ public object Casing {
     /**
      * [name] as an expression refers to it, which is as written: `form.firstName`, `items[0]`, and
      * `['sub-total']` or `form['first-name']` for a key with a hyphen. A reference is JavaScript,
-     * so only blank names, whitespace, a first character Datastar does not read after a `$`, and a
-     * hyphen the client reads in a signal name or as a minus are refused: `$foo-bar` would read a
+     * so what is no reference is refused, a call or an assignment ([SignalNames.referenceProblem]), and a
+     * blank name, whitespace, a first character Datastar does not read after a `$`, and a hyphen the client reads in a signal name or as a minus are refused: `$foo-bar` would read a
      * signal no name declares, and `items[$i-1]` the signal `i-1` ([SignalNames.withoutReferenceHyphens]). A
      * hyphen before a digit or a `$` looks like a subtraction, and the advice says to write one in
      * the expression ([SignalNames.referenceAsSubtraction]).
@@ -206,6 +206,7 @@ public object Casing {
                     (SignalNames.bracketed(name)?.let { ", or $it for a key with a hyphen in it" } ?: ""),
             )
         }
+        SignalNames.referenceProblem(name)?.let { throw InvalidKeyException(name, it) }
         return name
     }
 }

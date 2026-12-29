@@ -64,6 +64,11 @@ internal fun signalNameHyphenIssues(
         SignalNames.withoutReferenceHyphens(s.text)?.let {
             out += hyphenIssue(s, src, it, SignalNames.bracketed(s.text), SignalNames.referenceAsSubtraction(s.text))
         }
+        if (out.isEmpty() && s.interpolations.isEmpty()) {
+            SignalNames.referenceProblem(s.text)?.let {
+                out += Issue(s.start, s.end, "Streamlord refuses \"${s.text}\" at runtime: it $it.", Severity.ERROR, IssueCode.KEY_REFUSED)
+            }
+        }
         return out
     }
 

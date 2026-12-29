@@ -428,6 +428,39 @@ class HtmlDslTest {
         val minus = assertFailsWith<InvalidKeyException> { signal("a['['].b-c") }
         assertTrue(minus.message!!.endsWith("write a['['].bC."), minus.message)
         assertFailsWith<InvalidKeyException> { signal("") }
+        // A reference is code: a name from outside can read a signal and do nothing more.
+        for (code in listOf(
+            "a;alert(1)",
+            "a=1",
+            "['x'+alert(1)+'']",
+            "a['x'](1)",
+            "a[alert(1)]",
+            "a[b=1]",
+            "a[b++]",
+            "a[`${'$'}{alert(1)}`]",
+            "a[b`x`]",
+            "a,b",
+            "a//",
+            "a['x",
+            "a[0",
+            "a]",
+            "a['@get(1)']",
+            "a['x']`y`",
+            "a?b:c",
+            "a[0]\"b",
+        )) {
+            assertFailsWith<InvalidKeyException>(code) { signal(code) }
+        }
+        for (name in listOf(
+            "a?.b",
+            "a[${'$'}i+1].b",
+            "a[i][j]",
+            "a['it\\'s']",
+            "a[b[0]]",
+            "a[${'$'}b.c]",
+        )) {
+            assertEquals("${'$'}$name", signal(name))
+        }
         assertFailsWith<InvalidKeyException> { signal("my signal") }
         assertFailsWith<InvalidKeyException> { elements { div { dataSignals("a b", "1") } } }
         // Index and bracket references, Tailwind variants and namespaced attributes are keys and names too.

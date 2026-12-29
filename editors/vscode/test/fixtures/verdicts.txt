@@ -13157,18 +13157,24 @@ fetch-event-type 86-92 warning: datastar-fetch is never dispatched with the type
   fix "Change to retrying" 87-91 "retrying" (not preferred)
   fix "Change to retries-failed" 87-91 "retries-failed" (not preferred)
 == corpus/kotlin-actions.json: a Kotlin template in an option's value or key is an expression, not judged
-unsafe-interpolation 155-162 warning: Write ${js(mode)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${mode} could run.
-unsafe-interpolation 226-231 warning: Write ${js(ct)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${ct} could run.
-unsafe-interpolation 234-238 warning: Write ${js(k)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${k} could run.
+unsafe-interpolation 155-162 warning: Write ${js(mode)}: js writes the text as a quoted string of its own. Datastar reads data-on as code or as a signal's path, so text in ${mode} could run.
+  fix "Write it with js" 154-163 "${js(mode)}"
+unsafe-interpolation 226-231 warning: Write ${js(ct)}: js writes the text as a quoted string of its own. Datastar reads data-on as code or as a signal's path, so text in ${ct} could run.
+  fix "Write it with js" 225-232 "${js(ct)}"
+unsafe-interpolation 234-238 warning: Write ${js(k)}: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${k} could run.
 == corpus/kotlin-actions.json: a Kotlin template in an option's value in a raw string is an expression, not judged
-unsafe-interpolation 111-115 warning: Write ${js(r)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${r} could run.
+unsafe-interpolation 111-115 warning: Write ${js(r)}: js writes the text as a quoted string of its own. Datastar reads data-on as code or as a signal's path, so text in ${r} could run.
+  fix "Write it with js" 110-116 "${js(r)}"
 == corpus/kotlin-actions.json: a Kotlin template in an action's name or argument is not judged
-unsafe-interpolation 90-94 warning: Write ${js(a)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${a} could run.
-unsafe-interpolation 106-110 warning: Write ${js(a)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${a} could run.
-unsafe-interpolation 125-129 warning: Write ${js(a)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${a} could run.
-unsafe-interpolation 139-143 warning: Write ${js(a)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${a} could run.
-unsafe-interpolation 159-163 warning: Write ${js(a)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${a} could run.
-unsafe-interpolation 180-184 warning: Write ${js(a)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${a} could run.
+unsafe-interpolation 90-94 warning: Write ${js(a)}: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${a} could run.
+unsafe-interpolation 106-110 warning: Write ${js(a)}: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${a} could run.
+unsafe-interpolation 125-129 warning: Write ${js(a)}: js writes the text as a quoted string of its own. Datastar reads data-on as code or as a signal's path, so text in ${a} could run.
+  fix "Write it with js" 124-130 "${js(a)}"
+unsafe-interpolation 139-143 warning: Write ${js(a)}: js writes the text as a quoted string of its own. Datastar reads data-on as code or as a signal's path, so text in ${a} could run.
+  fix "Write it with js" 138-144 "${js(a)}"
+unsafe-interpolation 159-163 warning: Write ${js(a)}: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${a} could run.
+unsafe-interpolation 180-184 warning: Write ${js(a)}: js writes the text as a quoted string of its own. Datastar reads data-on as code or as a signal's path, so text in ${a} could run.
+  fix "Write it with js" 179-185 "${js(a)}"
 == corpus/kotlin-attribute-names.json: a name one edit from a Datastar attribute in the attributes of the DSL, hinted where the author meant Datastar
 unknown-attribute 78-90 hint: data-persits is not a Datastar attribute. Did you mean data-persist?
   fix "Change to data-persist" 78-90 "data-persist"
@@ -13246,8 +13252,7 @@ expression-syntax 122-123 error: Datastar expression: Unexpected end of input
 expression-syntax 189-190 error: Datastar expression: Unexpected end of input
 == corpus/kotlin-expression-helpers.json: a string that only looks like an option, outside a call or after another name, is no expression
 == corpus/kotlin-expression-helpers.json: without the DSL the helpers and the options are somebody else's
-== corpus/kotlin-helper-values.json: a helper call with a String argument is that String: signal(q) in data-text
-unsafe-interpolation 86-98 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-text as code or as a signal's path, so text in ${signal(q)} could run: only a number or a boolean is safe there.
+== corpus/kotlin-helper-values.json: a name helper given a String writes no code of it: signal(q) in data-text
 == corpus/kotlin-helper-values.json: a helper call with a literal argument is the author's own
 == corpus/kotlin-helper-values.json: statements(q) in an expression is a String
 unsafe-interpolation 89-105 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${statements(q)} could run: only a number or a boolean is safe there.
@@ -13277,7 +13282,7 @@ kotlin-interpolation 140-146 error: Kotlin fills in $count here, so the browser 
   fix "Make it a $$ literal, where $count is a signal" 124-149 "$$\"\\$open = true; $count++\""
   fix "Escape as \\$count" 140-146 "\\$count"
 == corpus/kotlin-meant.json: a value in a signal's declaration is Kotlin's
-unsafe-interpolation 186-191 warning: Write ${js(name)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-signals as code or as a signal's path, so text in $name could run.
+unsafe-interpolation 186-191 warning: Write ${js(name)}: js writes the text as a quoted string. Datastar reads data-signals as code or as a signal's path, so text in $name could run.
 == corpus/kotlin-meant.json: a number read in a longer expression may be either
 kotlin-interpolation 122-128 hint: Kotlin fills in its own count here, so the browser gets the server's value and not a signal. For the signal, make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
   fix "Make it a $$ literal, where $count is a signal" 121-133 "$$\"$count * 2\"" (not preferred)
@@ -13285,20 +13290,19 @@ kotlin-interpolation 122-128 hint: Kotlin fills in its own count here, so the br
 kotlin-interpolation 161-167 hint: Kotlin fills in its own count here, so the browser gets the server's value and not a signal. For the signal, make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
   fix "Make it a $$ literal, where $count is a signal" 155-169 "$$\"open($count)\"" (not preferred)
   fix "Escape as \\$count" 161-167 "\\$count" (not preferred)
-== corpus/kotlin-meant.json: a number that is the whole expression is the signal
-kotlin-interpolation 137-143 error: Kotlin fills in $count here, so the browser never gets the signal. Write signal("count") instead of the string, or count.toString() if you mean Kotlin's value.
-  fix "Use signal(\"count\")" 136-144 "signal(\"count\")"
-  fix "Make it a $$ literal, where $count is a signal" 136-144 "$$\"$count\""
-  fix "Escape as \\$count" 137-143 "\\$count"
-kotlin-interpolation 165-170 error: Kotlin fills in $open here, so the browser never gets the signal. Write not("open") instead of the string.
-  fix "Use not(\"open\")" 163-171 "not(\"open\")"
-  fix "Make it a $$ literal, where $open is a signal" 163-171 "$$\"!$open\""
-  fix "Escape as \\$open" 165-170 "\\$open"
+== corpus/kotlin-meant.json: a number that is the whole expression is a hint, and the signal where the page has one
+kotlin-interpolation 137-143 hint: Kotlin fills in its own count here, so the browser gets the server's value and not a signal. For the signal, make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
+  fix "Use signal(\"count\")" 136-144 "signal(\"count\")" (not preferred)
+  fix "Make it a $$ literal, where $count is a signal" 136-144 "$$\"$count\"" (not preferred)
+  fix "Escape as \\$count" 137-143 "\\$count" (not preferred)
+kotlin-interpolation 165-170 hint: Kotlin fills in its own open here, so the browser gets the server's value and not a signal. For the signal, make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$open.
+  fix "Use not(\"open\")" 163-171 "not(\"open\")" (not preferred)
+  fix "Make it a $$ literal, where $open is a signal" 163-171 "$$\"!$open\"" (not preferred)
+  fix "Escape as \\$open" 165-170 "\\$open" (not preferred)
 == corpus/kotlin-meant.json: a value js writes is escaped, unless it stands in quotes
 unsafe-interpolation 179-190 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${js(name)} could run: only a number or a boolean is safe there.
 == corpus/kotlin-meant.json: a value with no escape of its own is still judged
 unsafe-interpolation 127-148 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${setExpr("q", name)} could run: only a number or a boolean is safe there.
-unsafe-interpolation 172-187 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${signal(name)} could run: only a number or a boolean is safe there.
 unsafe-interpolation 215-251 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${post("/x") { payloadExpr = na…} could run: only a number or a boolean is safe there.
 == corpus/kotlin-meant.json: a dollar name in the code of a JavaScript template literal is the trap
 kotlin-interpolation 123-128 error: Kotlin fills in $name here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$name.
@@ -13344,6 +13348,94 @@ expression-syntax 214-219 error: A key is written without the $: Datastar rewrit
   fix "Change to foo" 214-216 ""
 expression-syntax 246-252 error: A key is written without the $: Datastar rewrites $open here to $['open'], which is no key, so the expression does not compile. Write open.
   fix "Change to open" 246-248 ""
+== corpus/kotlin-meant.json: a val that holds a signal
+== corpus/kotlin-meant.json: a constant that holds a signal
+== corpus/kotlin-meant.json: a val that holds a request
+== corpus/kotlin-meant.json: a val that holds a signal beside text
+== corpus/kotlin-meant.json: a val that holds a signal joined with +
+== corpus/kotlin-meant.json: a val that holds an expression
+== corpus/kotlin-meant.json: a val that holds text with an escaped signal
+== corpus/kotlin-meant.json: a component that takes a signal's name
+== corpus/kotlin-meant.json: a signal's name made of a parameter
+== corpus/kotlin-meant.json: a component that takes a property
+== corpus/kotlin-meant.json: helpers joined from a list
+== corpus/kotlin-meant.json: numbers and booleans the text shows
+unsafe-interpolation 411-430 warning: If it is text, write ${js(counts["a"] ?: 0)}: js writes the text as a quoted string. Datastar reads data-show as code or as a signal's path, so text in ${counts["a"] ?: 0} could run.
+kotlin-interpolation 658-666 hint: Kotlin fills in its own canSave here, so the browser gets the server's value and not a signal. For the signal, make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$canSave.
+  fix "Use signal(\"canSave\")" 657-667 "signal(\"canSave\")" (not preferred)
+  fix "Make it a $$ literal, where $canSave is a signal" 657-667 "$$\"$canSave\"" (not preferred)
+  fix "Escape as \\$canSave" 658-666 "\\$canSave" (not preferred)
+kotlin-interpolation 689-694 hint: Kotlin fills in its own page here, so the browser gets the server's value and not a signal. For the signal, make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$page.
+  fix "Use signal(\"page\")" 688-695 "signal(\"page\")" (not preferred)
+  fix "Make it a $$ literal, where $page is a signal" 688-695 "$$\"$page\"" (not preferred)
+  fix "Escape as \\$page" 689-694 "\\$page" (not preferred)
+== corpus/kotlin-meant.json: the index of repeat
+== corpus/kotlin-meant.json: the index of forEachIndexed
+== corpus/kotlin-meant.json: the variable of a loop beside a signal
+== corpus/kotlin-meant.json: a component that takes the action
+value-as-expression 142-149 warning: Datastar runs data-on as code, and nothing shows that `onClick` is your own: text from outside in it would run. Write a value into it with a helper, such as js(onClick). An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
+== corpus/kotlin-meant.json: a component that takes a part of the expression
+kotlin-interpolation 154-165 error: Kotlin fills in $expression here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$expression. If you mean Kotlin's text, write ${js(expression)}.
+  fix "Make it a $$ literal, where $expression is a signal" 129-167 "$$\"evt.key === 'Enter' && ($expression)\""
+  fix "Escape as \\$expression" 154-165 "\\$expression"
+== corpus/kotlin-meant.json: a UUID and dates of no import
+unsafe-interpolation 150-153 hint: If it is text, write ${js(id)}: js writes the text as a quoted string of its own. Datastar reads data-on as code or as a signal's path, so text in $id could run.
+unsafe-interpolation 189-192 hint: If it is text, write ${js(at)}: js writes the text as a quoted string of its own. Datastar reads data-on as code or as a signal's path, so text in $at could run.
+unsafe-interpolation 228-232 hint: If it is text, write ${js(day)}: js writes the text as a quoted string of its own. Datastar reads data-on as code or as a signal's path, so text in $day could run.
+== corpus/kotlin-meant.json: text in JavaScript's quotes
+unsafe-interpolation 118-123 warning: Write 'Hello ' + ${js(name)}: js writes the text as a quoted string of its own. Datastar reads data-text as code or as a signal's path, so text in $name could run.
+  fix "Write it with js" 118-124 "' + ${js(name)}"
+kotlin-interpolation 150-155 error: Kotlin fills in $name here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$name. If you mean Kotlin's text, write ${js(name)}.
+  fix "Make it a $$ literal, where $name is a signal" 143-156 "$$\"Hello $name\""
+  fix "Escape as \\$name" 150-155 "\\$name"
+unsafe-interpolation 189-194 warning: Write ${js(name)}: js writes the text as a quoted string of its own. Datastar reads data-on as code or as a signal's path, so text in $name could run.
+  fix "Write it with js" 188-195 "${js(name)}"
+== corpus/kotlin-meant.json: a UUID and a date in JavaScript's quotes
+kotlin-interpolation 264-268 error: Kotlin fills in $day here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$day.
+  fix "Make it a $$ literal, where $day is a signal" 258-270 "$$\"open($day)\""
+  fix "Escape as \\$day" 264-268 "\\$day"
+== corpus/kotlin-meant.json: text in each kind of quotes
+unsafe-interpolation 130-135 warning: Write ${js(name)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-text as code or as a signal's path, so text in $name could run.
+unsafe-interpolation 160-165 warning: Write ${js(name)}: js writes the text as a quoted string of its own. Datastar reads data-text as code or as a signal's path, so text in $name could run.
+  fix "Write it with js" 159-166 "${js(name)}"
+unsafe-interpolation 170-175 warning: Write ${js(name)}: js writes the text as a quoted string of its own. Datastar reads data-text as code or as a signal's path, so text in $name could run.
+  fix "Write it with js" 169-176 "${js(name)}"
+unsafe-interpolation 202-207 warning: Write \\${${js(name)}} instead: js writes the text as a quoted string. Datastar reads data-text as code or as a signal's path, so text in $name could run.
+unsafe-interpolation 239-243 warning: Write js(name), without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-text as code or as a signal's path, so text in the value `name` could run.
+unsafe-interpolation 269-274 warning: Write ${js(name)}: js writes the text as a quoted string of its own. Datastar reads data-text as code or as a signal's path, so text in $name could run.
+  fix "Write it with js" 268-275 "${js(name)}"
+== corpus/kotlin-meant.json: a number with a signal of the same name
+kotlin-interpolation 138-144 error: Kotlin fills in $count here, so the browser never gets the signal. Write signal("count") instead of the string, or count.toString() if you mean Kotlin's value.
+  fix "Use signal(\"count\")" 137-145 "signal(\"count\")"
+  fix "Make it a $$ literal, where $count is a signal" 137-145 "$$\"$count\""
+  fix "Escape as \\$count" 138-144 "\\$count"
+kotlin-interpolation 164-170 hint: Kotlin fills in its own count here, so the browser gets the server's value and not a signal. For the signal, make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
+  fix "Make it a $$ literal, where $count is a signal" 163-175 "$$\"$count > 2\"" (not preferred)
+  fix "Escape as \\$count" 164-170 "\\$count" (not preferred)
+kotlin-interpolation 202-208 error: Kotlin fills in $count here, so the browser never gets the signal. Write increment("count") instead of the string.
+  fix "Use increment(\"count\")" 201-211 "increment(\"count\")"
+  fix "Make it a $$ literal, where $count is a signal" 201-211 "$$\"$count++\""
+  fix "Escape as \\$count" 202-208 "\\$count"
+== corpus/kotlin-meant.json: a reference that is code
+key-refused 117-129 error: Streamlord refuses "a;alert(1)" at runtime: it contains ;, which no reference to a signal has: it is written into the page as code. A name, dots and brackets are, as in form.name, items[0] or form['first-name'].
+key-refused 200-209 error: Streamlord refuses "open(1)" at runtime: it contains (, which no reference to a signal has: it is written into the page as code. A name, dots and brackets are, as in form.name, items[0] or form['first-name'].
+== corpus/kotlin-meant.json: it beside a signal
+unsafe-interpolation 134-137 hint: If it is text, write ${js(it)}: js writes the text as a quoted string. Datastar reads data-show as code or as a signal's path, so text in $it could run.
+unsafe-interpolation 199-202 hint: If it is text, write ${js(it)}: js writes the text as a quoted string. Datastar reads data-show as code or as a signal's path, so text in $it could run.
+== corpus/kotlin-meant.json: a parameter where a signal could stand
+kotlin-interpolation 111-116 error: Kotlin fills in $name here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$name. If you mean Kotlin's text, write ${js(name)}.
+  fix "Make it a $$ literal, where $name is a signal" 110-124 "$$\"$name !== ''\""
+  fix "Escape as \\$name" 111-116 "\\$name"
+kotlin-interpolation 143-148 error: Kotlin fills in $name here, so the browser never gets the signal. Write signal("name") instead of the string, or js(name) if you mean Kotlin's value.
+  fix "Use signal(\"name\")" 142-149 "signal(\"name\")"
+  fix "Make it a $$ literal, where $name is a signal" 142-149 "$$\"$name\""
+  fix "Escape as \\$name" 143-148 "\\$name"
+unsafe-interpolation 179-184 warning: Write ${js(name)}: js writes the text as a quoted string. Datastar reads data-show as code or as a signal's path, so text in $name could run.
+== corpus/kotlin-meant.json: a var and a choice of signals
+kotlin-interpolation 142-144 error: Kotlin fills in $q here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$q.
+  fix "Make it a $$ literal, where $q is a signal" 141-152 "$$\"$q !== ''\""
+  fix "Escape as \\$q" 142-144 "\\$q"
+value-as-expression 245-249 warning: Datastar runs the expression of setExpr as code, and nothing shows that `name` is your own: text from outside in it would run. Write a value into it with a helper, such as js(name). An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
 == corpus/kotlin-modifiers.json: modifiers the DSL refuses as it renders
 modifier-args 143-157 error: Streamlord throws at render: leading needs duration, which is not set.
 modifier-args 199-214 error: Streamlord throws at render: threshold must be between 0 and 100.
@@ -13604,54 +13696,54 @@ kotlin-interpolation 60-66 error: Kotlin fills in $count here, so the browser ne
   fix "Make it a $$ literal, where $count is a signal" 59-67 "$$\"$count\""
   fix "Escape as \\$count" 60-66 "\\$count"
 == corpus/kotlin-value-as-expression.json: a String handed whole to dataText is a warning, with a fix that moves it into a data-* attribute
-value-as-expression 120-128 warning: Datastar runs data-text as code, and nothing shows that `userName` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-user-name, and read it with el.dataset.userName.
+value-as-expression 120-128 warning: Datastar runs data-text as code, and nothing shows that `userName` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-user-name, and read it with el.dataset.userName. An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
   fix "Move the value into data-user-name" 120-128 "\"el.dataset.userName\"" (not preferred)
     edit 111-111 "attributes[\"data-user-name\"] = userName\n    "
 == corpus/kotlin-value-as-expression.json: on one line with other code, the fix writes the attribute before the call, after a semicolon
-value-as-expression 116-124 warning: Datastar runs data-text as code, and nothing shows that `userName` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-user-name, and read it with el.dataset.userName.
+value-as-expression 116-124 warning: Datastar runs data-text as code, and nothing shows that `userName` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-user-name, and read it with el.dataset.userName. An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
   fix "Move the value into data-user-name" 116-124 "\"el.dataset.userName\"" (not preferred)
     edit 107-107 "attributes[\"data-user-name\"] = userName; "
 == corpus/kotlin-value-as-expression.json: a value written into the literal is unsafe-interpolation, and the literal is no value handed over whole
-unsafe-interpolation 118-127 warning: Write ${js(userName)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-text as code or as a signal's path, so text in $userName could run.
+unsafe-interpolation 118-127 warning: Write ${js(userName)}: js writes the text as a quoted string of its own. Datastar reads data-text as code or as a signal's path, so text in $userName could run.
+  fix "Write it with js" 117-128 "${js(userName)}"
 == corpus/kotlin-value-as-expression.json: a const val is the author's own
 == corpus/kotlin-value-as-expression.json: a val set to the author's own words is the author's own
-== corpus/kotlin-value-as-expression.json: a name helper given the author's own name is the author's own, and given a String is a warning without a fix
-value-as-expression 169-178 warning: Datastar runs data-text as code, and nothing shows that `signal(q)` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+== corpus/kotlin-value-as-expression.json: a name helper is the author's own whatever the name: the DSL refuses one that is no signal's
 == corpus/kotlin-value-as-expression.json: a helper that writes its argument as a JavaScript string is the author's own whatever it is given
 == corpus/kotlin-value-as-expression.json: statements is as much the author's own as each expression it is given
-value-as-expression 175-201 warning: Datastar runs data-on as code, and nothing shows that `statements(toggle("a"), q)` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+value-as-expression 175-201 warning: Datastar runs data-on as code, and nothing shows that `statements(toggle("a"), q)` is your own: text from outside in it would run. Write a value into it with a helper, such as js(statements(toggle("a"), q)). An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
 == corpus/kotlin-value-as-expression.json: the expression of an expression helper is judged where it is written, without a fix
-value-as-expression 129-132 warning: Datastar runs the expression of postExpr as code, and nothing shows that `url` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-url, and read it with el.dataset.url.
+value-as-expression 129-132 warning: Datastar runs the expression of postExpr as code, and nothing shows that `url` is your own: text from outside in it would run. Write a value into it with a helper, such as js(url). An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
 == corpus/kotlin-value-as-expression.json: after a key the value is the expression, and the fix is offered where the attribute sets it as text
-value-as-expression 146-154 warning: Datastar runs data-class as code, and nothing shows that `isHidden` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-is-hidden, and read it with el.dataset.isHidden.
-value-as-expression 178-183 warning: Datastar runs data-attr as code, and nothing shows that `title` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-title, and read it with el.dataset.title.
+value-as-expression 146-154 warning: Datastar runs data-class as code, and nothing shows that `isHidden` is your own: text from outside in it would run. Write a value into it with a helper, such as js(isHidden). An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
+value-as-expression 178-183 warning: Datastar runs data-attr as code, and nothing shows that `title` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-title, and read it with el.dataset.title. An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
   fix "Move the value into data-title" 178-183 "\"el.dataset.title\"" (not preferred)
     edit 160-160 "attributes[\"data-title\"] = title\n    "
 == corpus/kotlin-value-as-expression.json: a value named as a Datastar attribute is moved into one with -value after its name
-value-as-expression 116-120 warning: Datastar runs data-text as code, and nothing shows that `text` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-text-value, and read it with el.dataset.textValue.
+value-as-expression 116-120 warning: Datastar runs data-text as code, and nothing shows that `text` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-text-value, and read it with el.dataset.textValue. An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
   fix "Move the value into data-text-value" 116-120 "\"el.dataset.textValue\"" (not preferred)
     edit 107-107 "attributes[\"data-text-value\"] = text\n    "
 == corpus/kotlin-value-as-expression.json: the last property of a chain names the attribute
-value-as-expression 150-166 warning: Datastar runs data-text as code, and nothing shows that `hero.displayName` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-display-name, and read it with el.dataset.displayName.
+value-as-expression 150-166 warning: Datastar runs data-text as code, and nothing shows that `hero.displayName` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-display-name, and read it with el.dataset.displayName. An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
   fix "Move the value into data-display-name" 150-166 "\"el.dataset.displayName\"" (not preferred)
     edit 141-141 "attributes[\"data-display-name\"] = hero.displayName\n    "
 == corpus/kotlin-value-as-expression.json: a call under an if, or one with a receiver, has no fix: a statement before it would stand elsewhere
-value-as-expression 155-156 warning: Datastar runs data-text as code, and nothing shows that `q` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-q, and read it with el.dataset.q.
-value-as-expression 175-176 warning: Datastar runs data-text as code, and nothing shows that `q` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-q, and read it with el.dataset.q.
+value-as-expression 155-156 warning: Datastar runs data-text as code, and nothing shows that `q` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-q, and read it with el.dataset.q. An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
+value-as-expression 175-176 warning: Datastar runs data-text as code, and nothing shows that `q` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-q, and read it with el.dataset.q. An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
 == corpus/kotlin-value-as-expression.json: dataSignals after a name takes the expression; alone, the text cannot tell its overloads apart
-value-as-expression 124-125 warning: Datastar runs data-signals as code, and nothing shows that `q` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-q, and read it with el.dataset.q.
+value-as-expression 124-125 warning: Datastar runs data-signals as code, and nothing shows that `q` is your own: text from outside in it would run. Write a value into it with a helper, such as js(q). An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
 == corpus/kotlin-value-as-expression.json: a value set into a link, a script or a style, or into an attribute whose name the call does not write as a literal, has no fix: read from el.dataset it is as unsafe there
-value-as-expression 162-165 warning: Datastar runs data-attr as code, and nothing shows that `url` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-url, and read it with el.dataset.url.
-value-as-expression 187-190 warning: Datastar runs data-attr as code, and nothing shows that `url` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-url, and read it with el.dataset.url.
-value-as-expression 215-218 warning: Datastar runs data-attr as code, and nothing shows that `url` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-url, and read it with el.dataset.url.
-value-as-expression 242-246 warning: Datastar runs data-attr as code, and nothing shows that `code` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-code, and read it with el.dataset.code.
-value-as-expression 271-274 warning: Datastar runs data-attr as code, and nothing shows that `url` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-url, and read it with el.dataset.url.
-value-as-expression 303-306 warning: Datastar runs data-attr as code, and nothing shows that `url` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-url, and read it with el.dataset.url.
-value-as-expression 332-336 warning: Datastar runs data-attr as code, and nothing shows that `code` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-code, and read it with el.dataset.code.
-value-as-expression 386-390 warning: Datastar runs data-attr as code, and nothing shows that `code` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-code, and read it with el.dataset.code.
-value-as-expression 410-415 warning: Datastar runs data-attr as code, and nothing shows that `title` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-title, and read it with el.dataset.title.
+value-as-expression 162-165 warning: Datastar runs data-attr as code, and nothing shows that `url` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-url, and read it with el.dataset.url. An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
+value-as-expression 187-190 warning: Datastar runs data-attr as code, and nothing shows that `url` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-url, and read it with el.dataset.url. An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
+value-as-expression 215-218 warning: Datastar runs data-attr as code, and nothing shows that `url` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-url, and read it with el.dataset.url. An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
+value-as-expression 242-246 warning: Datastar runs data-attr as code, and nothing shows that `code` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-code, and read it with el.dataset.code. An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
+value-as-expression 271-274 warning: Datastar runs data-attr as code, and nothing shows that `url` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-url, and read it with el.dataset.url. An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
+value-as-expression 303-306 warning: Datastar runs data-attr as code, and nothing shows that `url` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-url, and read it with el.dataset.url. An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
+value-as-expression 332-336 warning: Datastar runs data-attr as code, and nothing shows that `code` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-code, and read it with el.dataset.code. An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
+value-as-expression 386-390 warning: Datastar runs data-attr as code, and nothing shows that `code` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-code, and read it with el.dataset.code. An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
+value-as-expression 410-415 warning: Datastar runs data-attr as code, and nothing shows that `title` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-title, and read it with el.dataset.title. An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
 == corpus/kotlin-value-as-expression.json: a + chain of the author's own parts is the author's own, whatever part comes first, and one with a String in it is not
-value-as-expression 264-283 warning: Datastar runs data-show as code, and nothing shows that `signal("heads") + q` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+value-as-expression 264-283 warning: Datastar runs data-show as code, and nothing shows that `signal("heads") + q` is your own: text from outside in it would run. Write a value into it with a helper, such as js(signal("heads") + q). An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
 == corpus/kotlin-value-as-expression.json: a helper written over several lines, with a comma after its last argument, reads as on one line
 == corpus/kotlin-value-as-expression.json: Ktor's routing get and post, imported by name, take no call without a route and a body, so the DSL's helpers are called
 == corpus/kotlin-values.json: a value joined with + into a DSL expression is judged
@@ -13758,15 +13850,13 @@ kotlin-interpolation 90-93 error: Kotlin fills in $id here, so the browser never
   fix "Make it a $$ literal, where $id is a signal" 83-96 "$$\"`n \\${$id}`\""
   fix "Escape as \\$id" 90-93 "\\$id"
 == corpus/kotlin.json: $name of a String in the ${} of a template literal is the trap, not a value written into a string
-kotlin-interpolation 102-107 error: Kotlin fills in $name here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$name.
+kotlin-interpolation 102-107 error: Kotlin fills in $name here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$name. If you mean Kotlin's text, write ${js(name)}.
   fix "Make it a $$ literal, where $name is a signal" 94-110 "$$\"`/q/\\${$name}`\""
   fix "Escape as \\$name" 102-107 "\\$name"
-== corpus/kotlin.json: $name after a string in the ${} of a template literal is the trap: the string ends and the code goes on
-kotlin-interpolation 103-106 error: Kotlin fills in $id here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$id.
-  fix "Make it a $$ literal, where $id is a signal" 86-109 "$$\"`\\${\\$a ? 'x' : $id}`\""
-  fix "Escape as \\$id" 103-106 "\\$id"
+== corpus/kotlin.json: $name after a string in the ${} of a template literal stands as code: the string ends and the code goes on
+unsafe-interpolation 103-106 warning: Write ${js(id)}: js writes the text as a quoted string. Datastar reads data-text as code or as a signal's path, so text in $id could run.
 == corpus/kotlin.json: a template in the text of a template literal, outside its ${}, is inside the quotes: a number is safe there and a String is a value
-unsafe-interpolation 138-143 warning: Write ${js(name)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-text as code or as a signal's path, so text in $name could run.
+unsafe-interpolation 138-143 warning: Write \\${${js(name)}} instead: js writes the text as a quoted string. Datastar reads data-text as code or as a signal's path, so text in $name could run.
 == corpus/kotlin.json: a signal written with a dollar Kotlin keeps in the ${} of a template literal is no trap: \\$, ${'$'} and a $$ literal
 == corpus/kotlin.json: the ${} of a template literal ends at its own brace, past the quotes and braces of the strings in it
 == corpus/kotlin.json: a ${ inside a string in single quotes is text, in the code of a template literal too
@@ -14034,14 +14124,14 @@ signal-name-hyphen 455-467 error: A signal name holds no hyphen: Datastar's clie
   fix "Change to firstName" 456-466 "firstName"
 == corpus/kotlin.json: a helper the file neither imports nor declares is Streamlord's, as an example without its imports means it
 == corpus/kotlin.json: a function of the file by a helper's name is the file's
-value-as-expression 70-85 warning: Datastar runs data-text as code, and nothing shows that `signal("count")` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
+value-as-expression 70-85 warning: Datastar runs data-text as code, and nothing shows that `signal("count")` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value. An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
   fix "Move the value into data-value" 70-85 "\"el.dataset.value\"" (not preferred)
     edit 61-61 "attributes[\"data-value\"] = signal(\"count\"); "
 == corpus/kotlin.json: dataAttr with a name SVG has in capitals
 attribute-name-case 15-24 error: Streamlord refuses "viewBox" at runtime: it has a capital, which the browser lowercases in an attribute name; SVG reads viewBox, so write the object form dataAttr("{viewBox: ...}").
   fix "Use the object form" 15-31 "\"{viewBox: \\$x}\""
 == corpus/kotlin.json: dataAttr with a name in capitals and an expression no literal holds
-value-as-expression 26-29 warning: Datastar runs data-attr as code, and nothing shows that `box` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-box, and read it with el.dataset.box.
+value-as-expression 26-29 warning: Datastar runs data-attr as code, and nothing shows that `box` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-box, and read it with el.dataset.box. An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
   fix "Move the value into data-box" 26-29 "\"el.dataset.box\"" (not preferred)
     edit 6-6 "attributes[\"data-box\"] = box; "
 attribute-name-case 15-24 error: Streamlord refuses "viewBox" at runtime: it has a capital, which the browser lowercases in an attribute name; SVG reads viewBox, so write the object form dataAttr("{viewBox: ...}").
@@ -16097,7 +16187,8 @@ unknown-attribute 211-224 warning: Unknown Datastar attribute data-no. Did you m
 unknown-attribute 12-26 warning: Unknown Datastar attribute data-onn. Did you mean data-on?
   fix "Change to data-on" 12-20 "data-on"
 == real/drawn/kotlin/unsafe-interpolation-1.kt
-unsafe-interpolation 111-115 warning: Write ${js(r)}, without JavaScript's quotes around it: js writes the text as a quoted string. Datastar reads data-on as code or as a signal's path, so text in ${r} could run.
+unsafe-interpolation 111-115 warning: Write ${js(r)}: js writes the text as a quoted string of its own. Datastar reads data-on as code or as a signal's path, so text in ${r} could run.
+  fix "Write it with js" 110-116 "${js(r)}"
 == real/drawn/kotlin/unsafe-interpolation-2.kt
 unsafe-interpolation 123-137 hint: Write post("${Routes.save}") instead of the string, which escapes the text. Datastar reads data-on as code or as a signal's path, so text in ${Routes.save} could run.
 == real/drawn/kotlin/unsafe-interpolation-3.kt
@@ -16344,7 +16435,7 @@ kotlin-interpolation 193-199 error: Kotlin fills in $count here, so the browser 
   fix "Use increment(\"count\")" 192-202 "increment(\"count\")"
   fix "Make it a $$ literal, where $count is a signal" 192-202 "$$\"$count++\""
   fix "Escape as \\$count" 193-199 "\\$count"
-kotlin-interpolation 222-227 error: Kotlin fills in $name here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$name.
+kotlin-interpolation 222-227 error: Kotlin fills in $name here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$name. If you mean Kotlin's text, write ${js(name)}.
   fix "Make it a $$ literal, where $name is a signal" 221-239 "$$\"$name.length > 0\""
   fix "Escape as \\$name" 222-227 "\\$name"
 unknown-action 262-266 warning: Unknown action @GET. Did you mean @get?

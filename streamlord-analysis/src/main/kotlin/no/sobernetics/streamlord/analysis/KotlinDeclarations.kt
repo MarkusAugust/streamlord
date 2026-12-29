@@ -105,6 +105,12 @@ internal class FileFacts(
         return names[name]?.firstOrNull { it.start == c.body || (it.start == c.ctor && it.property) }
     }
 
+    private val signalsByPrefix: MutableMap<String, Set<String>> = sharedMap()
+
+    /** The signals the file puts on a page written with [prefix], read once. */
+    fun signals(prefix: String): Set<String> =
+        signalsByPrefix.getOrPut(prefix) { collectDeclaredSignals(src, SourceLanguage.KOTLIN, prefix) }
+
     /** Each `import` line of the file, read once: each fix that may take out an import asks for them. */
     val importLines: List<KeywordLine> by lazy(LazyThreadSafetyMode.PUBLICATION) { keywordLines(src, code, "import") }
 
@@ -572,6 +578,9 @@ private val EACH_BEFORE =
     )
 
 private const val WITH_INDEX = """\s*\.\s*withIndex\s*\(\s*\)"""
+
+/** A call before its lambda that hands it an index first: `rows.forEachIndexed`, `rows.mapIndexed`, `repeat(3)`. */
+private val INDEXED_CALL = regex("""(?:\.\s*(?:forEach|map|filter|flatMap)Indexed|(?<![.\p{L}\p{Nd}_])repeat\s*\([^(){}]*\))\s*$""")
 
 /**
  * Where the name of [all] at [k], the names a lambda or a loop declares, is given each element of [of]: the one name, or
@@ -2111,7 +2120,9 @@ private fun declarations(
                     val first = m.groupValues[1]
                     val list =
                         if (first.startsWith("(")) {
-                            listed(first.substring(1, first.length - 1)).map { it.first to null }
+                            listed(first.substring(1, first.length - 1)).mapIndexed { k, it ->
+                                it.first to "Int".takeIf { k == 0 && loopThrough(src, m.range.last + 1)?.second == true }
+                            }
                         } else {
                             // A loop through a range of numbers, `0..2`, `0 until n` or `rows.indices`, gives its variable an Int.
                             listOf(first to (m.groups[2]?.value ?: "Int".takeIf { INT_RANGE.matchAt(src, m.range.last + 1) != null }))
@@ -2180,7 +2191,10 @@ private fun declarations(
                         g.lambda = true
                         val all = lambdaNames(splitTopLevel(m.text, types, pastWhiteSpace(blank, i + 1)))
                         for ((k, named) in all.withIndex()) {
-                            g.ends += add(named.first, Declaration(i + 1, i, named.second, elementOf = elementName(each, all.size, k)))
+                            // The index an indexed call hands its lambda first, `forEachIndexed { i, x -> }`, and the one of `repeat`.
+                            val type =
+                                named.second ?: "Int".takeIf { k == 0 && INDEXED_CALL.containsMatchIn(src.substring(maxOf(0, i - 100), i)) }
+                            g.ends += add(named.first, Declaration(i + 1, i, type, elementOf = elementName(each, all.size, k)))
                         }
                     }
                 }
@@ -2744,7 +2758,9 @@ internal fun typeFact(
     val name = unticked(written).filterNot { it.isWhitespace() }.removeSuffix("?")
     // A class of the file takes the name before Kotlin's.
     if (name in fileFacts(src).classes) return null
-    return declaredFact(importedType(src, written), nonNull)
+    val imported = importedType(src, written)
+    if (imported in TIME_TYPES) return ValueFact.FIXED_FORM
+    return declaredFact(imported, nonNull)
 }
 
 /**

@@ -1329,15 +1329,24 @@ public class Analyzer {
         fun fact(ip: Interpolation) = facts.getOrPut(ip.start) { factOf(s, src, opts, ip).plain() }
         val own = { ip: Interpolation ->
             when {
-                opts.fact(ip.start, ip.end) == null && declarationOf(src, ip.text, ip.start) == null -> null
-                fact(ip).digitsOrBoolean() -> "${ip.text}.toString()"
-                else -> "js(${ip.text})"
+                ip.text != "it" && opts.fact(ip.start, ip.end) == null && declarationOf(src, ip.text, ip.start) == null -> null
+                fact(ip).isString() || fact(ip).isConstant() -> "js(${ip.text})"
+                else -> "${ip.text}.toString()"
             }
         }
         val request by lazy(LazyThreadSafetyMode.NONE) { requestCall(s, src).takeIf { s.interpolations.size <= MOST_ESCAPED } }
         val trapOf =
             traps(s, src, helpers, own) {
-                swallowed(s, it, regions, fact(it), declares, namesSignal(s, src, it))
+                swallowed(
+                    s,
+                    it,
+                    regions,
+                    fact(it),
+                    declares,
+                    namesSignal(s, src, it) || heldExpression(src, opts, it.text, it.start) != null,
+                ) {
+                    own(it) != null && it.text !in fileFacts(src).signals(opts.prefix)
+                }
             }
         val dsl = helpers != null && "signal" in helpers
         val out = ArrayList<Issue>()
@@ -1350,13 +1359,16 @@ public class Analyzer {
             // Kotlin writes the digits of an unsigned number, and `null` of a number or a boolean that may be null (#497).
             if (fact(ip).writesItself() || fact(ip) == ValueFact.NULLABLE) continue
             // js, set and the backend helpers write a string of their own, which only quotes around it would open.
-            if (regions.getOrElse(ip.decodedStart) { Region.CODE } == Region.CODE && ownTemplate(src, opts, ip, s.start)) continue
+            val region = regions.getOrElse(ip.decodedStart) { Region.CODE }
+            if (region == Region.CODE && ownTemplate(src, opts, ip, s.start)) continue
+            // A date's text ends no string.
+            if (region == Region.STRING && fact(ip) == ValueFact.FIXED_FORM) continue
             val severity = hintOrWarning(src, opts, ip, fact(ip))
             out +=
                 if (namesSignal(s, src, ip)) {
                     signalPathIssue(ip, attribute, severity, "text from outside could run as code.")
                 } else {
-                    datastarIssue(ip, attribute, severity, if (dsl) escapedWith(ip, request) else null)
+                    datastarIssue(ip, attribute, severity, if (dsl) escapedWith(s, src, ip, request, region, fact(ip)) else null)
                 }
         }
         return out

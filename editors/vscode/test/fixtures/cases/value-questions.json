@@ -98,7 +98,7 @@
       ]
     },
     {
-      "name": "a helper is the author's own only with the author's own arguments",
+      "name": "a helper is the author's own, a name it writes included, and a value beside it is judged",
       "kotlin": "package page\nimport no.sobernetics.streamlord.html.FetchOptions.ContentType\nimport no.sobernetics.streamlord.html.increment\nimport no.sobernetics.streamlord.html.post\nimport no.sobernetics.streamlord.html.set\nimport no.sobernetics.streamlord.html.signal\nimport no.sobernetics.streamlord.html.statements\nimport no.sobernetics.streamlord.html.toggle\nimport kotlinx.html.*\n\nconst val KEY = \"count\"\nenum class Tab { HOME }\nenum class Shown { ONE; override fun toString() = \"<b>one</b>\" }\n\nfun FlowContent.page(q: String, url: String, maybe: String?, n: Int) {\n    button { dataText(\"${signal(\"count\")}\"); dataShow(\"${signal(KEY)}\"); dataClass(\"x\", \"${signal(q)}\") }\n    button { dataText(\"${signal(\"a\" + q)}\"); dataOnClick(\"${statements(increment(\"a\"), toggle(\"b\"))}\") }\n    button { dataOnClick(\"${statements(increment(\"a\"), signal(q))}\") }\n    button { dataOnClick(\"${post(\"/save\") { contentType = ContentType.FORM }}\") }\n    button { dataOnClick(\"${post(\"/save\") { selector = q }}\"); dataOn(\"keydown\", \"${post(url)}\") }\n    button { dataText(\"${signal(Tab.HOME.name)}\"); dataShow(\"${Tab.HOME}\"); dataClass(\"x\", \"${Tab.HOME.name}\") }\n    button { dataText(\"${Shown.ONE}\") }\n    p { dataText(\"${maybe} + '$q'\") }\n    button { dataOnClick(\"${set(\"n\", n)}\") }\n}\n",
       "questions": [
         {
@@ -267,17 +267,11 @@
         }
       ],
       "issues": [
-        "${signal(q)} warning",
-        "${signal(\"a\" + q)} warning",
-        "${statements(increment(\"a\"), signal(q))} warning",
         "${Shown.ONE} warning",
         "${maybe} warning",
         "$q warning"
       ],
       "unanswered": [
-        "${signal(q)} warning",
-        "${signal(\"a\" + q)} warning",
-        "${statements(increment(\"a\"), signal(q))} warning",
         "${maybe} warning",
         "$q warning"
       ]
@@ -565,11 +559,6 @@
           "declaration": "package no.sobernetics.streamlord.html\n"
         },
         {
-          "text": "userName",
-          "type": "kotlin.String",
-          "fact": "string"
-        },
-        {
           "text": "post(url)",
           "type": "kotlin.String",
           "fact": "string",
@@ -577,13 +566,11 @@
         }
       ],
       "issues": [
-        "userName warning",
-        "signal(userName) warning"
+        "userName warning"
       ],
       "unanswered": [
         "userName warning",
-        "Labels.greeting warning",
-        "signal(userName) warning"
+        "Labels.greeting warning"
       ]
     }
   ]

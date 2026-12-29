@@ -6,6 +6,86 @@ All notable changes to Streamlord are recorded here. The format follows
 
 ## [Unreleased]
 
+### Breaking changes
+
+- `signal(name)` and the helpers built on it, `set`, `toggle`, `not` and the like, throw
+  `InvalidKeyException` for a name that is no reference to a signal: one with a call, an assignment or
+  a `;` in it. `signal("a;alert(1)")` ran the alert, so a name from outside could run code. Names, dots
+  and brackets, `form.name`, `items[0]`, `items[$i+1]` and `form['first-name']`, are as before.
+
+### Fixed
+
+- `kotlin-interpolation` advises what its first quick fix writes. `dataOnClick("$count++")` was told to
+  write `signal("count")`, which counts nothing, while the fix wrote `increment("count")`; `!$open`,
+  `$count--`, `$open = !$open` and `$user.name` got wrong advice the same way. The message is one
+  sentence of what is wrong and one of what to write, and the fixes offer one way to escape the
+  dollar, the one that works in that string, where they offered two.
+- `kotlin-interpolation` is no longer an error on values that are right as they are: a constant,
+  a number beside an escaped signal (`\$count < $max`), a value that chooses the signal
+  (`\$row$id`), and the value of `dataSignals`. Where a number or a boolean may be either, as in
+  `$count * 2`, it is a hint, and so is `"$count"` alone where the page has no signal `count`.
+  `dataBind("form.$field")` with a `field` Kotlin has is no error either.
+- A `val` that holds an expression is read as one: `val query = signal("query")` in `"$query !== ''"`
+  was an error, and its quick fixes broke the page. So are loop variables and indexes beside a signal,
+  `"\$slide === $index"`.
+- A component that takes a signal's name, `fun FlowContent.toggle(name: String)` with
+  `dataShow(signal(name))` in it, gives no warning: the DSL now refuses a name that could run as code.
+- `unsafe-interpolation` shows the whole string to write, `'Hello ' + ${js(name)}`, with a quick fix,
+  and is silent for dates and UUIDs in quotes and for more of what is always a number or a boolean.
+- `value-as-expression` on a handler your component is handed no longer advises a `data-*` attribute,
+  which would stop the button. It says how to tell the editor that the expression is yours.
+- Its quick fixes write every signal of the string as a signal, not only the one you clicked.
+- `unsafe-interpolation` accepts what `js`, `set` and `get("/x/$name")` write, since they escape the
+  text, and advises them where the DSL is in use.
+- `mode-needs-selector` no longer offers `selector = ""`, which is refused as well.
+- `script-close` leaves a `</script` inside a JavaScript string alone.
+- Names the DSL refuses are errors in the editor too: `dataClass("isOpen-now")`,
+  `dataStyle("--myColor")`. The message says what to write instead, and `dataBind("\$name")` and
+  `dataBind("items[0].name")` have a quick fix.
+- A signal picked from completion after `$` in a Kotlin string is written `\$count`, or
+  `${'$'}count` in a raw string, so that it reaches the browser. Where a name is taken, as in
+  `dataBind`, it is written without the dollar. No signals are offered inside a JavaScript string,
+  where Datastar does not read them.
+- Completion of modifiers says what each one does, and leaves out those already written and those
+  without effect. `data-computed` is completed with a key, and the snippets for `data-attr`,
+  `data-class`, `data-computed`, `data-signals`, `data-style` and `data-animate` have one.
+- Hovering a Kotlin function such as `dataSignals` or `dataClass` says how to write its name in
+  Kotlin. It used to advise names Streamlord refuses. The texts on `data-init`, `data-effect`,
+  `data-ignore-morph`, `data-indicator`, `data-style`, `data-persist`, `@toggleAll`, `__passive`,
+  `started` and `finished` say what Datastar does.
+- The subtraction fix for `$foo-bar` writes `$foo - $bar`, and is not offered where the name is
+  assigned.
+- A value Datastar splits at a `;` inside a function is reported as that, not as "Unexpected
+  token", with a fix that starts it with `return`. It is an error where the browser cannot parse
+  what is left, so `./gradlew check` fails on it. A `;` in brackets in a statement before the value
+  is no longer reported.
+- Syntax errors name what the browser stops at, and say so when the cause is a `//` comment, a
+  signal used as a variable name, or an action without parentheses.
+- `@set` no longer offers to become `@get`, and a short signal name, or `row2` for `row1`, gets no
+  guess. `$usr.name` suggests `$user`.
+- A property without a default that no page declares is said to fail the read, and `has` to be
+  false. Keys sent as an action's `payload` count as declared.
+- The advice for text Datastar rewrites inside `${...}` works there. `'/foo/i'` as a string in the
+  filter of `@setAll` or `@toggleAll` is reported, as in `filterSignals`.
+- VS Code's command palette no longer shows "Streamlord: Streamlord:".
+- Attribute names with capitals get the name that works: `ariaLabel` is `aria-label`, `className` is
+  `class`, `strokeWidth` is `stroke-width`, and `viewBox` takes the object form. `dataAttr` says the
+  same when it refuses one. `dataStyle("WebkitTransform", ...)` writes `-webkit-transform`, which the
+  browser knows.
+- An unknown modifier is guessed only when one slip away. `data-class:card__title` says which class
+  Datastar really sets, and how to write the name. `data-on:click.debounce.500ms`, `.away` and
+  `keydown.enter` say what to write in Datastar.
+- Durations in seconds, minutes and hours are converted: `__delay.2sec` is `__delay.2s`, and
+  `__duration.5m` is `__duration.300s`, where the fix wrote 2 and 5 milliseconds.
+- Your own `data-on-label`, `data-ref-id` and `data-class-name` are no longer called old Datastar
+  syntax, and `dataAttr("test:x")` and other names of your own that look a little like Datastar's are
+  no longer refused. `data-on-signals-patch`, `data-on-intersects` and `data-on:onClick` get the right
+  name.
+- `{$foo: 1}` in the object form says that a key is written without the `$`.
+- `data-show` beside `hidden` has a quick fix. `dataIndicator` beside a request sent from another
+  attribute or a function gives no warning, and `filter-pattern` writes no `g` flag, which skipped
+  every other signal.
+
 ## [1.0.0-rc1] - 2026-12-24
 
 The first release candidate for 1.0, with everything 1.0 was to hold. Read Breaking changes: the
@@ -315,11 +395,6 @@ every 1.x release. A fix before 1.0 ships as 1.0.0-rc2.
 
 ### Fixed
 
-- `kotlin-interpolation` advises what its first quick fix writes. `dataOnClick("$count++")` was told to
-  write `signal("count")`, which counts nothing, while the fix wrote `increment("count")`; `!$open`,
-  `$count--`, `$open = !$open` and `$user.name` got wrong advice the same way. The message is one
-  sentence of what is wrong and one of what to write, and the fixes offer one way to escape the
-  dollar, the one that works in that string, where they offered two.
 - A value after the first letters of a signal's name, `dataBind("row$i")`, stays silent in VS Code as
   messages.md says, also where the text gives it no type, as a loop's variable: VS Code gave it the
   `kotlin-interpolation` error. A loop through a range of numbers, `0..2`, `0 until n` or `rows.indices`,
@@ -486,61 +561,6 @@ every 1.x release. A fix before 1.0 ships as 1.0.0-rc2.
   fails with a message instead of showing the last 302. IntelliJ shows the server's own reason
   phrase, sends a GET the server does not answer once instead of twice, and no longer offers
   HTTP/2 on every http:// request or sends `Content-Length: 0` with a GET.
-- `kotlin-interpolation` is no longer an error on values that are right as they are: a constant,
-  a number beside an escaped signal (`\$count < $max`), a value that chooses the signal
-  (`\$row$id`), and the value of `dataSignals`. Where a number or a boolean may be either, as in
-  `$count * 2`, it is a hint. `dataBind("form.$field")` with a `field` Kotlin has is no error either.
-- Its quick fixes write every signal of the string as a signal, not only the one you clicked.
-- `unsafe-interpolation` accepts what `js`, `set` and `get("/x/$name")` write, since they escape the
-  text, and advises them where the DSL is in use.
-- `mode-needs-selector` no longer offers `selector = ""`, which is refused as well.
-- `script-close` leaves a `</script` inside a JavaScript string alone.
-- Names the DSL refuses are errors in the editor too: `dataClass("isOpen-now")`,
-  `dataStyle("--myColor")`. The message says what to write instead, and `dataBind("\$name")` and
-  `dataBind("items[0].name")` have a quick fix.
-- A signal picked from completion after `$` in a Kotlin string is written `\$count`, or
-  `${'$'}count` in a raw string, so that it reaches the browser. Where a name is taken, as in
-  `dataBind`, it is written without the dollar. No signals are offered inside a JavaScript string,
-  where Datastar does not read them.
-- Completion of modifiers says what each one does, and leaves out those already written and those
-  without effect. `data-computed` is completed with a key, and the snippets for `data-attr`,
-  `data-class`, `data-computed`, `data-signals`, `data-style` and `data-animate` have one.
-- Hovering a Kotlin function such as `dataSignals` or `dataClass` says how to write its name in
-  Kotlin. It used to advise names Streamlord refuses. The texts on `data-init`, `data-effect`,
-  `data-ignore-morph`, `data-indicator`, `data-style`, `data-persist`, `@toggleAll`, `__passive`,
-  `started` and `finished` say what Datastar does.
-- The subtraction fix for `$foo-bar` writes `$foo - $bar`, and is not offered where the name is
-  assigned.
-- A value Datastar splits at a `;` inside a function is reported as that, not as "Unexpected
-  token", with a fix that starts it with `return`. It is an error where the browser cannot parse
-  what is left, so `./gradlew check` fails on it. A `;` in brackets in a statement before the value
-  is no longer reported.
-- Syntax errors name what the browser stops at, and say so when the cause is a `//` comment, a
-  signal used as a variable name, or an action without parentheses.
-- `@set` no longer offers to become `@get`, and a short signal name, or `row2` for `row1`, gets no
-  guess. `$usr.name` suggests `$user`.
-- A property without a default that no page declares is said to fail the read, and `has` to be
-  false. Keys sent as an action's `payload` count as declared.
-- The advice for text Datastar rewrites inside `${...}` works there. `'/foo/i'` as a string in the
-  filter of `@setAll` or `@toggleAll` is reported, as in `filterSignals`.
-- VS Code's command palette no longer shows "Streamlord: Streamlord:".
-- Attribute names with capitals get the name that works: `ariaLabel` is `aria-label`, `className` is
-  `class`, `strokeWidth` is `stroke-width`, and `viewBox` takes the object form. `dataAttr` says the
-  same when it refuses one. `dataStyle("WebkitTransform", ...)` writes `-webkit-transform`, which the
-  browser knows.
-- An unknown modifier is guessed only when one slip away. `data-class:card__title` says which class
-  Datastar really sets, and how to write the name. `data-on:click.debounce.500ms`, `.away` and
-  `keydown.enter` say what to write in Datastar.
-- Durations in seconds, minutes and hours are converted: `__delay.2sec` is `__delay.2s`, and
-  `__duration.5m` is `__duration.300s`, where the fix wrote 2 and 5 milliseconds.
-- Your own `data-on-label`, `data-ref-id` and `data-class-name` are no longer called old Datastar
-  syntax, and `dataAttr("test:x")` and other names of your own that look a little like Datastar's are
-  no longer refused. `data-on-signals-patch`, `data-on-intersects` and `data-on:onClick` get the right
-  name.
-- `{$foo: 1}` in the object form says that a key is written without the `$`.
-- `data-show` beside `hidden` has a quick fix. `dataIndicator` beside a request sent from another
-  attribute or a function gives no warning, and `filter-pattern` writes no `g` flag, which skipped
-  every other signal.
 - A template engine's comment opener that is something else to that engine no longer hides the
   markup after it, up to the engine's next comment, from the checks, completion and hover:
   `"@*"` in Razor's C#, `@{ var s = "@*"; }` or `@("@*")`, `{{--` in Blade's `@verbatim` or `@php`

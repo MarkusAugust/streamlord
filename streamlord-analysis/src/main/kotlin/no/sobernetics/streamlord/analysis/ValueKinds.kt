@@ -501,6 +501,7 @@ internal fun valueKind(
     if ((!ofClass && qualifiedConstant(src, t, at, constants)) || enumPropertyShown(src, t, at)) return ValueFact.CONSTANT
     shapeKind(src, t, at, constants, sdk, editor, depth)?.let { return it }
     if (alone) memberKind(src, t, at, sdk)?.let { return it }
+    if (alone && DURATION_READ.containsMatchIn(t) && PROPERTY_CHAIN.matchEntire(t) != null && "?." !in t) return ValueFact.NUMBER
     if (KOTLIN_NAME.matchEntire(t) == null) return null
     if (constantAt(src, t, at, constants)) return ValueFact.CONSTANT
     return declaredKind(src, t, at, nonNull)
@@ -562,7 +563,22 @@ private const val OWN_TEXT_REFUSED = "\""
 private val SET_TO = regex("""[^\s=:]+\s*(?::[^=]*)?=\s*""")
 
 /** The conversions whose result is a `kotlin.Number` whatever they are called on. */
-private val NUMBER_CONVERSIONS = setOf("toLong", "toInt", "toDouble", "toFloat", "toShort", "toByte")
+private val NUMBER_CONVERSIONS =
+    setOf(
+        "toLong",
+        "toInt",
+        "toDouble",
+        "toFloat",
+        "toShort",
+        "toByte",
+        "toEpochMilli",
+        "toEpochMilliseconds",
+        "toEpochDay",
+        "toEpochSecond",
+    )
+
+/** The functions that give one of the numbers they are given. */
+private val NUMBER_CHOICES = setOf("maxOf", "minOf")
 
 /** The calls on a String whose result is a String, whatever their arguments. */
 internal val STRING_CHANGES =
@@ -605,6 +621,12 @@ internal fun callKind(
     depth: Int = 0,
 ): ValueFact? {
     val call = lastCall(t) ?: return null
+    // `maxOf(1, page - 1)`: of numbers, a number.
+    if (call.receiver == null && call.lambda == null && call.name in NUMBER_CHOICES &&
+        splitTop(call.args, ",").all { kindOn(it.trim()) == ValueFact.NUMBER || KOTLIN_NUMBER.matchEntire(it.trim()) != null }
+    ) {
+        return ValueFact.NUMBER
+    }
     val receiver = call.receiver ?: return null
     if (!wholeOperand(receiver) || call.safe) return null
     if (call.name in NUMBER_CONVERSIONS) return if (call.lambda == null && call.args.isBlank()) ValueFact.NUMBER else null
@@ -641,7 +663,7 @@ internal fun wholeOperand(e: String): Boolean {
 private val RETURN_TO_LABEL = regex("""\breturn@""")
 private val NAME_AT_END = regex("""([\p{L}_][\p{L}\p{Nd}_]*)\s*$""")
 private val SAFE_CALL_DOT = regex("""\??\.$""")
-private val LAMBDA_HEAD =
+internal val LAMBDA_HEAD =
     regex(
         """^\s*(?:(?:\([^()]*\)|[\p{L}_][\p{L}\p{Nd}_]*)(?:\s*:\s*[\p{L}\p{Nd}_.<>?`]+)?(?:\s*,\s*(?:\([^()]*\)|[\p{L}_][\p{L}\p{Nd}_]*)(?:\s*:\s*[\p{L}\p{Nd}_.<>?`]+)?)*)?\s*->""",
     )
@@ -851,6 +873,7 @@ private fun shapeKind(
     val e = unparen(value)
     val top = outsideBrackets(e)
     if (BOOLEAN_OPERATOR.containsMatchIn(top)) return ValueFact.BOOLEAN
+    if (top.startsWith("!") && wholeOperand(e.drop(1).trim())) return ValueFact.BOOLEAN
     if (OTHER_OPERATOR.containsMatchIn(top)) return null
     // Cut at each binary operator: one after an operand, so a sign stays with what it signs.
     val operands = ArrayList<String>()
@@ -908,6 +931,9 @@ private fun memberKind(
             ?.trim()
     return fact.takeUnless { it.isString() && set != null && plainString(set) }
 }
+
+/** A `kotlin.time.Duration` read as a number, `timeout.inWholeMilliseconds`. */
+private val DURATION_READ = regex("""\.\s*inWhole(?:Days|Hours|Minutes|Seconds|Milliseconds|Microseconds|Nanoseconds)$""")
 
 private val MEMBER_READ = regex("""([\p{L}_][\p{L}\p{Nd}_]*)\s*\.\s*([\p{L}_][\p{L}\p{Nd}_]*)""")
 private val SIZES = setOf("size", "length", "lastIndex")

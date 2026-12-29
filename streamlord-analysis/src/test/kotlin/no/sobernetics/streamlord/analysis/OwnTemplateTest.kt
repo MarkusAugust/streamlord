@@ -41,7 +41,13 @@ class OwnTemplateTest {
 
     @Test
     fun `the advice for a value of Kotlin's own is no injection`() {
-        fun message(name: String) = Analyzer().analyzeKotlin(page("dataText(\"\$$name\")")).first().message
+        fun message(name: String) =
+            Analyzer()
+                .analyzeKotlin(page("dataText(\"\$$name\"); dataSignals(\"$name\", $name)"))
+                .first {
+                    it.code ==
+                        IssueCode.KOTLIN_INTERPOLATION
+                }.message
         assertEquals(true, message("name").endsWith("or js(name) if you mean Kotlin's value."), message("name"))
         assertEquals(true, message("n").endsWith("or n.toString() if you mean Kotlin's value."), message("n"))
     }

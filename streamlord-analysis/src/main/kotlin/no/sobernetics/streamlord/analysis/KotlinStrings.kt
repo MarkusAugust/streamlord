@@ -65,8 +65,10 @@ public data class KotlinString(
     /** Whether something a `+` joins to the chain could not be read as a value: the chain is then part of more than it shows. */
     val unread: Boolean = false,
 ) {
-    /** Whether the text reads a signal written out, `$name`. */
-    internal val readsSignal: Boolean by lazy(LazyThreadSafetyMode.NONE) { LITERAL_SIGNAL.containsMatchIn(text) }
+    /** Whether the text is an expression that reads a signal, written out or by one of the DSL's helpers. */
+    internal val writesSignals: Boolean by lazy(LazyThreadSafetyMode.NONE) {
+        LITERAL_SIGNAL.containsMatchIn(text) || interpolations.any { CALLS_HELPER.containsMatchIn(it.text) }
+    }
 
     /** Map a decoded range back to source offsets. */
     public fun toSource(

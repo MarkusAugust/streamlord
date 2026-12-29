@@ -26,13 +26,15 @@ with `js(name)`.
 
 Severity: Error. Also in an attribute or a DSL call that takes a signal's name, such as `data-bind`
 or `dataBind("$query")`, where the name is written without the dollar. There `"$query"` alone is the
-trap whatever `query` holds, and so is a number or a boolean. Two forms stay silent, since they name a
+trap whatever `query` holds, a number or a boolean too. Two forms stay silent, since they name a
 signal on purpose: a `const val` of text, `dataBind("$FIELD")` with `const val FIELD = "query"`, and a
 value that is only part of the name, `dataBind("row$i")` or `dataBind("form.$field")`.
 
-In an expression, a constant in capitals, `dataShow("$LIMIT > 0")`, is yours, and so is a number
-beside an escaped signal, `\$count < $max`. Where Kotlin has a number or a boolean of that name and it is
-read in a longer expression, as in `$count * 2`, either may be meant, so it is a hint.
+In an expression, these are yours, and silent: a constant in capitals, `dataShow("$LIMIT > 0")`; a
+`val` that holds an expression, `"$query !== ''"` with `val query = signal("query")`; and a value
+beside a signal written as one, `\$slide === $index`. Where Kotlin has a number or a boolean of that
+name, as in `$count * 2`, either may be meant, so it is a hint. It is still an error where the page
+declares a signal `count` and `"$count"` stands alone, and where it is changed, `$count++`.
 
 Quick fix: write the helper that says it, `signal("count")`, or `increment("count")` for
 `$count++`. The message names the one that fits. Where none does, as for `$count + 1`, make the
@@ -62,8 +64,9 @@ and `call.readSignals().string("q")`, also held in a `val` or trimmed, hold what
 
 What to write instead:
 
-- In a DSL call: `get("/heroes/$name")` for a whole request, and `${js(name)}` inside a longer
-  expression, without quotes around it. Both write the text as a JavaScript string.
+- In a DSL call: `get("/heroes/$name")` for a whole request, and `js(name)` inside a longer
+  expression, joined to the text around it: `"'Hello ' + ${js(name)}"`, not `"'Hello $name'"`. Both
+  write the text as a JavaScript string of its own. The quick fix writes it so.
 - In an attribute written by hand: put the value in an attribute of its own and read it from there, as in
   `el.dataset.label`.
 - In a script you send with `executeScript` and its like: `JsonWriter.writeString`, outside the script's own
@@ -88,9 +91,9 @@ A DSL call that takes an expression was handed a value, not a literal: `dataText
 whatever `userName` holds into code the browser runs. If it holds text from outside, that text runs.
 
 It stays silent where the expression is shown to be yours: a constant, a `val` set to your own
-words, or one of Streamlord's helpers given your own names, such as `signal("count")`. The helpers
-that write their argument as a JavaScript string, `post(url)`, `set("name", value)` and `js(text)`,
-are silent whatever they are given, and so is text joined from such parts with `+`, in any order:
+words, or one of Streamlord's helpers. Those are silent whatever they are given: `signal(name)`,
+`toggle(name)` and `set(name, value)` refuse a name that is no signal's, and `post(url)` and
+`js(text)` write their argument as a JavaScript string. So is text joined from such parts with `+`, in any order:
 `signal("heads") + " > 0"`. IntelliJ and the check in the build know the types, so they are
 also silent for a value the compiler shows is yours, such as a `val` of words in another file.
 
@@ -1003,7 +1006,8 @@ data-attr](https://data-star.dev/reference/attributes#data-attr).
 
 The helper throws as the page renders: the key ends in `_`, which runs into the `__` that starts
 the modifiers, holds a space, a quote or another character that ends an attribute name, mixes
-capitals and hyphens so that no key gives it back, or is a signal name `$` cannot reach.
+capitals and hyphens so that no key gives it back, or is a signal name `$` cannot reach. `signal(name)`
+and its like also refuse a name that would run as code, `signal("open()")`.
 
 Severity: Error.
 
