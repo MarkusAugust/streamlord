@@ -9,6 +9,7 @@ import no.sobernetics.streamlord.core.client.decodeEntities
 import no.sobernetics.streamlord.core.client.isHtmlSpace
 import no.sobernetics.streamlord.core.client.radixDouble
 import no.sobernetics.streamlord.core.client.regex
+import no.sobernetics.streamlord.core.domain.AttributeKeys
 import no.sobernetics.streamlord.core.domain.CspNonce
 import no.sobernetics.streamlord.core.domain.ElementsGuard
 import no.sobernetics.streamlord.core.domain.MarkupVisitor
@@ -82,6 +83,12 @@ private fun jsFormat(ms: Double): String = if (ms % 1 == 0.0) ms.toLong().toStri
 private val DURATION = regex("""^\d+(ms|s)?$""")
 private val WHOLE_NUMBER = regex("""^\d+$""")
 
+/** A duration in a unit the client does not know, and how many seconds one of it is: by its first letter, second, minute or hour. */
+private val OTHER_UNIT = regex("""(\d+)(secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?)""")
+
+/** A number and a unit the client does not know, of which it reads the number alone. */
+private val UNKNOWN_UNIT = regex("""\d+[a-z]+""")
+
 /** A value that looks like a name, so that its problems as a name are told rather than called an expression. */
 private val NAME_LIKE = regex("""[\p{L}\p{Nd}_$.-]+""")
 
@@ -89,6 +96,27 @@ private val NAME_LIKE = regex("""[\p{L}\p{Nd}_$.-]+""")
 private val FILTER_SIGNAL = regex("""\$[A-Za-z_][\w$]*""")
 internal val WORD_CHAR_CLASS = regex("""\w""")
 private val IDENT = regex("""^[A-Za-z_][A-Za-z0-9_-]*$""")
+private val EVENT_IDENT = regex("""^[A-Za-z_][A-Za-z0-9_:-]*$""")
+private val DISPLAY = regex("""(?:^|;)\s*display\s*:""", RegexOption.IGNORE_CASE)
+
+/** What a name after `data-on-` that is no event says of the attribute meant: the pattern, and the attribute. */
+private val NEAR_ON =
+    listOf(
+        regex("""signals?-(?:patch(?:es|ed)?|changed?|changes)""") to "on-signal-patch",
+        regex("""intersect(?:s|ed|ion)|visible""") to "on-intersect",
+        regex("""intervals?(?:-(\d+(?:ms|s)?))?""") to "on-interval",
+    )
+
+private val KEY_EVENTS = setOf("keydown", "keyup", "keypress")
+
+/** Keys other libraries write after a dot, `keydown.enter`, and what `evt.key` is for them. */
+private val KEY_NAMES =
+    mapOf("enter" to "Enter", "escape" to "Escape", "esc" to "Escape", "tab" to "Tab", "space" to " ") +
+        listOf("up", "down", "left", "right").associateWith { "Arrow" + it.replaceFirstChar(Char::uppercase) }
+
+private val LITERALS =
+    setOf(JsKind.NUMBER, JsKind.STRING, JsKind.WORD, JsKind.TEMPLATE, JsKind.UNARY, JsKind.OBJECT, JsKind.ARRAY, JsKind.REGEX)
+private val EFFECTS = setOf(JsKind.CALL, JsKind.ASSIGN, JsKind.UPDATE)
 private val SIGNAL_NAME = regex("""^[A-Za-z_$][A-Za-z0-9_.$-]*$""")
 
 // A signal's name as the client reads one after `$`, without the `$`.
@@ -663,24 +691,6 @@ private val FOREIGN_VALUE =
             """(?:\s+[\w'.,!?\x{80}-\x{10FFFF}-]+)+)\s*""",
     )
 
-/**
- * The SVG attributes whose name has a capital, by that name in lower case without hyphens: the
- * table the HTML parser adjusts SVG attributes by (https://html.spec.whatwg.org/#adjust-svg-attributes).
- */
-private val SVG_NAMES: Map<String, String> =
-    """
-    attributeName attributeType baseFrequency baseProfile calcMode clipPathUnits diffuseConstant edgeMode
-    filterUnits glyphRef gradientTransform gradientUnits kernelMatrix kernelUnitLength keyPoints keySplines
-    keyTimes lengthAdjust limitingConeAngle markerHeight markerUnits markerWidth maskContentUnits maskUnits
-    numOctaves pathLength patternContentUnits patternTransform patternUnits pointsAtX pointsAtY pointsAtZ
-    preserveAlpha preserveAspectRatio primitiveUnits refX refY repeatCount repeatDur requiredExtensions
-    requiredFeatures specularConstant specularExponent spreadMethod startOffset stdDeviation stitchTiles
-    surfaceScale systemLanguage tableValues targetX targetY textLength viewBox viewTarget xChannelSelector
-    yChannelSelector zoomAndPan
-    """.split(' ', '\n')
-        .filter { it.isNotEmpty() }
-        .associateBy { it.asciiLowercase() }
-
 /** `attributes["data-ignore"] = ...` in Kotlin under [prefix], kotlinx.html's own way to write what `dataIgnore()` writes. */
 private fun ignoreIndex(prefix: String) = regex("""\battributes\s*\[\s*"${prefixPattern(prefix)}ignore(__self)?"\s*]""")
 
@@ -719,7 +729,7 @@ internal fun dslIgnored(
 
 /**
  * The elements of SVG, as the HTML parser lowercases their names, but those HTML has too (`a`,
- * `script`, `style`, `title`): the ones an attribute of [SVG_NAMES] belongs on.
+ * `script`, `style`, `title`): the ones an attribute with a capital belongs on.
  */
 private val SVG_ELEMENTS =
     """
@@ -761,8 +771,43 @@ internal fun wireKey(
     keyCase: KeyCase?,
     explicitCase: String?,
 ): String? =
-    ClientCasing.keyFor(key, explicitCase, keyCase?.takeIf { it != KeyCase.RAW }?.name?.lowercase())?.let { choice ->
-        choice.key + (choice.case?.let { "__case.$it" } ?: "")
+    if (keyCase == KeyCase.RAW && explicitCase == null) {
+        AttributeKeys.plainKey(key)
+    } else {
+        ClientCasing.keyFor(key, explicitCase, keyCase?.takeIf { it != KeyCase.RAW }?.name?.lowercase())?.let { choice ->
+            choice.key + (choice.case?.let { "__case.$it" } ?: "")
+        }
+    }
+
+/** The [n]th way the catalog says [spec] is written, as an example under [prefix]: `data-on:click="..."`. */
+private fun example(
+    spec: AttributeSpec,
+    n: Int,
+    prefix: String,
+): String =
+    spec.forms
+        .getOrElse(n) { "" }
+        .replaceFirst(CatalogNames.PREFIX, prefix)
+        .replace("<event>", "click")
+        .replace("<signal>", "name")
+        .replace("\"signal\"", "\"name\"")
+        .replace("expr", "...")
+
+/**
+ * How [name], a signal's or a class's with a `__` in it, is written for [spec], as a sentence: in the object form, or as
+ * the value of an attribute that takes a signal's name. Empty where no form takes it: an event, `__proto__`, which no
+ * object holds, and a signal's path, whose dots the object form reads as part of one name.
+ */
+private fun underscoreForm(
+    spec: AttributeSpec,
+    prefix: String,
+    name: String,
+): String =
+    when {
+        "__proto__" in name || keyKind(spec) !in setOf(KeyKind.SIGNAL, KeyKind.CLASS) -> ""
+        spec.valueKind == ValueKind.SIGNAL -> " Write a name with __ as the value: $prefix${spec.name}=\"$name\"."
+        spec.valueKind != ValueKind.EXPRESSION || (keyKind(spec) == KeyKind.SIGNAL && '.' in name) -> ""
+        else -> " Write a name with __ in the object form: ${objectExample(prefix + spec.name, name)}."
     }
 
 /**
@@ -787,15 +832,15 @@ private fun emptyKeyAdvice(
     hasValue: Boolean,
     cut: Boolean,
 ): String {
-    if (spec.keyRequired) return "The key follows the colon, e.g. ${spec.forms.firstOrNull() ?: ""}."
+    if (spec.keyRequired) return "The key follows the colon, e.g. ${example(spec, 0, prefix)}."
     return when (emptyKeyNeeds(spec, hasValue, cut)) {
         "ValueRequired" -> {
             "Without the colon it is $prefix${spec.name}, which also needs a value; without one Datastar raises ValueRequired."
         }
 
         "KeyOrValueRequired" -> {
-            "It needs a signal, as the key after the colon, e.g. ${spec.forms.getOrElse(0) { "" }}, or as the value without the colon, " +
-                "e.g. ${spec.forms.getOrElse(1) { "" }}; without one Datastar raises KeyOrValueRequired."
+            "It needs a signal, as the key after the colon, e.g. ${example(spec, 0, prefix)}, or as the value without the colon, " +
+                "e.g. ${example(spec, 1, prefix)}; without one Datastar raises KeyOrValueRequired."
         }
 
         else -> {
@@ -884,37 +929,32 @@ internal fun keyReading(
         KeyKind.SIGNAL -> "the signal \$$name"
         KeyKind.EVENT -> "the event $name"
         KeyKind.CLASS -> "the class $name"
-        KeyKind.RAW -> "the ${if (spec.name == "style") "property" else "attribute"} ${wire.substringBefore("__")}"
+        KeyKind.RAW -> "the ${rawNoun(spec)} ${wire.substringBefore("__")}"
     }
 
-/**
- * What a raw key with a capital can do, said once, where it applies: an attribute keeps its name in
- * the object form (attr.ts sets the key as written); a style property has no form that keeps one,
- * since the object form writes the key kebab-case (style.ts:50 in 1.0.5).
- */
+/** What a key used as it stands names: an attribute, a CSS property, or the key `data-persist` stores the signals under. */
+private fun rawNoun(spec: AttributeSpec): String =
+    when {
+        spec.keyIsAttributeName -> "attribute"
+        spec.name == "style" -> "property"
+        else -> "storage key"
+    }
+
+/** What a style property written with a capital is in CSS, as a sentence; empty for any other key. */
 internal fun rawKeyNote(
     spec: AttributeSpec,
     prefix: String,
     key: String,
-): String =
-    when {
-        keyKind(spec) != KeyKind.RAW || spec.valueKind != ValueKind.EXPRESSION -> {
-            ""
-        }
-
-        // The object form writes a key kebab-case too (style.ts:50 in 1.0.5), so no form keeps a capital.
-        spec.name == "style" && key.startsWith("--") -> {
-            " No form keeps a capital in a custom property: name it in kebab-case, here and in the CSS, as ${ClientCasing.kebab(key)}."
-        }
-
-        spec.name == "style" -> {
-            " A CSS property is written in kebab-case: $prefix${spec.name}:${ClientCasing.kebab(key)}."
-        }
-
-        else -> {
-            " For a name that really has capitals, such as SVG's viewBox, use the object form: $prefix${spec.name}=\"{$key: ...}\"."
-        }
+): String {
+    if (spec.name != "style") return ""
+    val css = AttributeKeys.plainKey(key)
+    // The object form writes a key kebab-case too (style.ts:50 in 1.0.5), so no form keeps a capital.
+    return if (key.startsWith("--")) {
+        " No form keeps a capital in a custom property: name it in kebab-case, here and in the CSS, as $css."
+    } else {
+        " A CSS property is written in kebab-case: $prefix${spec.name}:$css."
     }
+}
 
 /** The markup and attribute rules, bound to one catalog. */
 @InternalStreamlordApi
@@ -922,6 +962,9 @@ public class MarkupValidator(
     private val catalog: Catalog = Catalog.default,
 ) {
     private val expressions = ExpressionValidator(catalog)
+
+    /** Every modifier's name, whichever attribute takes it. */
+    private val modifierNames = catalog.attributes.flatMapTo(HashSet()) { a -> a.modifiers.map { it.name } }
 
     /** The actions the catalog lists as sending a request. */
     private val backendActions = catalog.actions.filter { it.kind == "backend" }.map { it.name }
@@ -952,15 +995,155 @@ public class MarkupValidator(
         val value = decodeEntities(attr.value.orEmpty()).text
         val near =
             catalog.attributes.filter { ElementsGuard.oneEditAway(base, it.name, swaps = true) }.singleOrNull()
-                // data-text-foo: a key after a hyphen on an attribute that takes none, which the client looks up as text-foo.
-                ?: catalog.attributes
-                    .filter { !it.keyed && base.startsWith(it.name + "-") }
-                    .maxByOrNull { it.name.length }
-                    ?.takeIf { value.isNotEmpty() }
-                ?: return null
+                // data-show-if, data-init-load="@get('/x')": what follows the hyphen says when, not which attribute.
+                ?: hyphenated(base)?.takeIf { it ->
+                    value.isNotEmpty() &&
+                        (base.removePrefix(it.name) in setOf("-if", "-when") || clientRewrite(value).rewrites.any { r -> !r.signal })
+                } ?: return null
         if (near.keyRequired) return null
         if (value.isEmpty()) return near.takeIf { it.valueKind == ValueKind.NONE || it.valueKind == ValueKind.FILTER }
         return near.takeIf { readsAsDatastar(value) }
+    }
+
+    /** The attribute without a key that [base] starts with the name of, and a hyphen after it: `text-foo`, which the client looks up whole. */
+    private fun hyphenated(base: String): AttributeSpec? =
+        catalog.attributes.filter { !it.keyed && base.startsWith(it.name + "-") }.maxByOrNull { it.name.length }
+
+    /**
+     * `data-show-more="$open"`: an attribute of the author's own whose value reads a signal, which only `data-attr` sets
+     * it from. A hint without a fix, since only the author knows which was meant.
+     */
+    private fun ownAttribute(
+        attr: Attribute,
+        base: String,
+        prefix: String,
+    ): Issue? {
+        val value = attr.value ?: return null
+        if (hyphenated(base) == null || !readsAsDatastar(decodeEntities(value).text)) return null
+        val name = attr.name.asciiLowercase()
+        return Issue(
+            attr.nameStart,
+            attr.nameEnd,
+            "$name is not a Datastar attribute, so Datastar does not run its value. " +
+                "To set the attribute from a signal, write ${prefix}attr:$name=${quoted(value)}.",
+            Severity.HINT,
+            IssueCode.UNKNOWN_ATTRIBUTE,
+        )
+    }
+
+    /** [value] in the quotes it does not hold. */
+    private fun quoted(value: String): String = if ('"' in value) "'$value'" else "\"$value\""
+
+    /** The key to write for a name written as [key], one with capitals with the hyphens they need, and the `__case` it needs where [case] is none. */
+    private fun keyToWrite(
+        spec: AttributeSpec,
+        key: String,
+        case: String?,
+    ): String {
+        val lower = key.asciiLowercase()
+        return when {
+            spec.keyIsAttributeName -> AttributeKeys.attributeName(key)
+            !HAS_CAPITAL.containsMatchIn(key) || !HAS_LOWERCASE.containsMatchIn(key) -> lower
+            keyKind(spec) == KeyKind.EVENT && case == null -> catalog.lowercaseDomEvent(key) ?: wireKey(key, spec.keyCase, null) ?: lower
+            else -> wireKey(key, spec.keyCase, case)?.removeSuffix("__case.$case") ?: lower
+        }
+    }
+
+    /**
+     * `data-on-click`, `data-bind-value`: the key after a hyphen, as Datastar took it before 1.0, or a slip of an
+     * attribute whose own name starts with `on-`, `data-on-intersects`. A name of the author's own may look the
+     * same, `data-class-name="foo"`, so the name or the value has to say Datastar: a known event, a signal's
+     * name with no value beside it, or a value that reads as the attribute's.
+     */
+    private fun hyphenForColon(
+        attr: Attribute,
+        parsed: ParsedAttribute,
+        prefix: String,
+    ): Issue? {
+        val base = parsed.base
+        val dash = base.indexOf('-')
+        // data-on- has no key yet to move after a colon: a name half typed.
+        if (parsed.key != null || dash <= 0 || dash == base.length - 1) return null
+        val spec = catalog.attributesByName[base.substring(0, dash)]?.takeIf { it.keyed } ?: return null
+        val from = prefix.length + dash + 1
+        val written = attr.name.substring(from, prefix.length + base.length)
+        val rest = written.asciiLowercase()
+        val baseEnd = attr.nameStart + prefix.length + base.length
+
+        fun issue(
+            message: String,
+            fix: Fix,
+        ) = Issue(attr.nameStart, attr.nameEnd, message, Severity.WARNING, IssueCode.UNKNOWN_ATTRIBUTE, listOf(fix))
+        if (spec.name == "on") {
+            for ((slip, name) in NEAR_ON) {
+                val m = slip.matchEntire(rest) ?: continue
+                val duration = m.groupValues.getOrNull(1).orEmpty()
+                val fixed = prefix + name + if (duration.isEmpty()) "" else "__duration.$duration"
+                return issue(
+                    "Unknown Datastar attribute $prefix$base. Did you mean $fixed?",
+                    Fix("Change to $fixed", attr.nameStart, baseEnd, fixed),
+                )
+            }
+        }
+        if (!saysDatastar(spec, rest, decodeEntities(attr.value.orEmpty()).text)) return null
+        val former = "$prefix$base is Datastar's pre-1.0 syntax, which 1.0 ignores."
+        if (spec.name == "on" && rest == "load") {
+            val init = catalog.attributesByName.getValue("init")
+            val kept = parsed.modifiers.filter { m -> init.modifiers.any { it.name == m.name } }.joinToString("") { "__${it.text}" }
+            val fixed = "${prefix}init"
+            return issue(
+                "$former An expression run when the element appears is $fixed.",
+                Fix("Change to $fixed", attr.nameStart, attr.nameEnd, fixed + kept),
+            )
+        }
+        val case = parsed.modifiers.firstOrNull { it.name == "case" }
+        val key = (if (spec.name == "on") dottedModifiers(spec, rest) else null) ?: keyToWrite(spec, written, case?.args?.firstOrNull())
+        if (HAS_CAPITAL.containsMatchIn(key)) {
+            val fix = objectFormFix(attr, prefix + spec.name, key) ?: return null
+            return issue(
+                "$former SVG reads $key, a name with a capital, which the object form keeps: ${objectExample(prefix + spec.name, key)}.",
+                fix,
+            )
+        }
+        val fixed = "$prefix${spec.name}:$key"
+        return issue("$former The key follows a colon: $fixed.", Fix("Change to $fixed", attr.nameStart, baseEnd, fixed))
+    }
+
+    /** Whether the key [rest] or the [value] of what looks like [spec] with a hyphen for its colon says Datastar is meant. */
+    private fun saysDatastar(
+        spec: AttributeSpec,
+        rest: String,
+        value: String,
+    ): Boolean {
+        if (spec.valueKind == ValueKind.SIGNAL) return value.isEmpty()
+        if (readsAsDatastar(value)) return true
+        // The first statement alone: `save(); close()`.
+        val kind by lazy(LazyThreadSafetyMode.NONE) {
+            JsParser
+                .expression(clientRewrite(value.substringBefore(';')).js)
+                .takeIf { it.error == null }
+                ?.nodes
+                ?.lastOrNull()
+                ?.type
+        }
+        return when (spec.name) {
+            "on" -> {
+                rest.substringBefore('.').let { e -> e.startsWith("datastar-") || catalog.domEvents.any { it.name == e } } ||
+                    kind in EFFECTS
+            }
+
+            "signals" -> {
+                value.isEmpty() || kind in LITERALS
+            }
+
+            "computed" -> {
+                kind in LITERALS
+            }
+
+            else -> {
+                false
+            }
+        }
     }
 
     /**
@@ -1078,7 +1261,7 @@ public class MarkupValidator(
                 // The rule of the runtime guard, which a key or a modifier after the name makes stricter.
                 val near =
                     ElementsGuard
-                        .nearAttribute(parsed.base, qualified = parsed.key != null || parsed.modifiers.isNotEmpty())
+                        .nearAttribute(parsed.base, lower.substring(prefix.length + parsed.base.length), !attr.value.isNullOrEmpty())
                         ?.let { catalog.attributesByName.getValue(it) }
                 val baseEnd = attr.nameStart + prefix.length + parsed.base.length
 
@@ -1102,44 +1285,26 @@ public class MarkupValidator(
                     issues += nearName(near, sure = true)
                     continue
                 }
-                // data-on-click, data-bind-value: the pre-1.0 syntax, which 1.0 reads as an attribute it does not have.
-                val dash = parsed.base.indexOf('-')
-                val keyedSpec =
-                    // data-on- has no key yet to move after a colon: a name half typed.
-                    if (dash > 0 &&
-                        dash < parsed.base.length - 1 &&
-                        parsed.key == null
-                    ) {
-                        catalog.attributesByName[parsed.base.substring(0, dash)]?.takeIf { it.keyed }
-                    } else {
-                        null
-                    }
-                if (keyedSpec != null) {
-                    val rest = parsed.base.substring(dash + 1)
-                    val init = keyedSpec.name == "on" && rest == "load"
-                    val fixed = if (init) "${prefix}init" else "$prefix${keyedSpec.name}:$rest"
-                    issues +=
-                        Issue(
-                            start = attr.nameStart,
-                            end = nameEnd,
-                            message =
-                                "$prefix${parsed.base} is Datastar's pre-1.0 syntax, which 1.0 ignores. " +
-                                    if (init) {
-                                        "An expression run when the element appears is $fixed."
-                                    } else {
-                                        "The key follows a colon: $fixed."
-                                    },
-                            severity = Severity.WARNING,
-                            code = IssueCode.UNKNOWN_ATTRIBUTE,
-                            fixes = listOf(Fix("Change to $fixed", attr.nameStart, baseEnd, fixed)),
-                        )
-                    continue
+                val former = hyphenForColon(attr, parsed, prefix)
+                if (former != null) {
+                    issues += former
+                } else if (parsed.key == null && parsed.modifiers.isEmpty()) {
+                    val meant = meantAttribute(parsed.base, attr)
+                    (if (meant != null) nearName(meant, sure = false) else ownAttribute(attr, parsed.base, prefix))?.let { issues += it }
                 }
-                if (parsed.key == null &&
-                    parsed.modifiers.isEmpty()
-                ) {
-                    meantAttribute(parsed.base, attr)?.let { issues += nearName(it, sure = false) }
-                }
+                continue
+            }
+            val unknown = if (templated) emptyList() else parsed.modifiers.filter { m -> spec.modifiers.none { it.name == m.name } }
+            if (parsed.key == "" && parsed.modifiers.firstOrNull() in unknown) {
+                val name = attr.name.substring(attr.name.indexOf(':') + 1)
+                issues +=
+                    Issue(
+                        attr.nameStart,
+                        nameEnd,
+                        "Datastar reads __ as the start of a modifier, so this has no key.${underscoreForm(spec, prefix, name)}",
+                        Severity.WARNING,
+                        IssueCode.UNKNOWN_ATTRIBUTE,
+                    )
                 continue
             }
             if (parsed.key == "" && !templated) {
@@ -1180,17 +1345,24 @@ public class MarkupValidator(
                     Issue(
                         attr.nameStart,
                         nameEnd,
-                        "$prefix${spec.name} needs a key, e.g. ${spec.forms.firstOrNull() ?: ""}.",
+                        "$prefix${spec.name} needs a key, e.g. ${example(spec, 0, prefix)}.",
                         Severity.ERROR,
                         IssueCode.MISSING_KEY,
                     )
             }
             if (!spec.keyed && parsed.key != null && parsed.key !in spec.keys && !templated) {
+                // The client looks these up by their whole name rather than as a plugin, which would raise.
+                val lookedUp = spec.valueKind == ValueKind.NONE || spec.valueKind == ValueKind.TEXT || spec.name == "on-signal-patch-filter"
+                val write =
+                    "$prefix${spec.name}" +
+                        if (spec.valueKind == ValueKind.EXPRESSION || spec.valueKind == ValueKind.TEXT) "=\"...\"" else ""
+                val outcome =
+                    if (lookedUp) ", so Datastar does not read this one" else "; Datastar raises KeyNotAllowed and does not run it"
                 issues +=
                     Issue(
                         attr.nameStart,
                         nameEnd,
-                        "$prefix${spec.name} does not take a key.",
+                        "$prefix${spec.name} does not take a key$outcome. Write $write.",
                         Severity.ERROR,
                         IssueCode.UNEXPECTED_KEY,
                     )
@@ -1225,7 +1397,15 @@ public class MarkupValidator(
                     null
                 }
             if (unset != null) {
-                val signal = ClientCasing.readKey(attr.name.substring(prefix.length + spec.name.length + 1))
+                val written = attr.name.substring(prefix.length + spec.name.length + 1)
+                val signal = ClientCasing.readKey(written)
+                val key = written.substringBefore("__")
+                val case =
+                    parsed.modifiers
+                        .firstOrNull { it.name == "case" }
+                        ?.args
+                        ?.firstOrNull()
+                val such = "$prefix${spec.name}:" + keyToWrite(spec, key, case) + written.drop(key.length)
                 val does =
                     if (parsed.modifiers.any { it.name == "ifmissing" }) {
                         ", and with __ifmissing Datastar leaves $signal as it is"
@@ -1237,7 +1417,7 @@ public class MarkupValidator(
                         attr.nameStart,
                         nameEnd,
                         "${attr.name} $unset, so it does not declare $signal$does. " +
-                            "Give it the value it starts as, such as ${attr.name}=\"''\".",
+                            "Give it the value it starts as, such as $such=\"''\".",
                         Severity.WARNING,
                         IssueCode.SIGNAL_NULL,
                     )
@@ -1300,6 +1480,21 @@ public class MarkupValidator(
                 } else {
                     ""
                 }
+            val defaultCase =
+                spec.keyCase
+                    ?.takeIf { it != KeyCase.RAW }
+                    ?.name
+                    ?.lowercase() ?: "kebab"
+            // The name the client reads from the key as it is written, and from the key without a __case.
+            val readName = clientCase(parsed.key.orEmpty(), parsed.modifiers, defaultCase)
+            val declares =
+                if (keyKind(spec) == KeyKind.SIGNAL && !parsed.key.isNullOrEmpty()) {
+                    val default = clientCase(parsed.key, emptyList(), defaultCase)
+                    ", so it declares the signal \$$readName" +
+                        if (readName != parsed.key || default == readName) "" else ", not \$$default"
+                } else {
+                    listensFor
+                }
             for (mod in if (templated) emptyList() else parsed.modifiers) {
                 val mend = attr.nameStart + mod.offset + mod.text.length
                 // An empty modifier has no text to underline: the `__` that opens it is marked.
@@ -1324,7 +1519,30 @@ public class MarkupValidator(
                             )
                         continue
                     }
-                    val near = spec.modifiers.map { it.name }.firstOrNull { distance(it, mod.name) <= 2 }
+                    val near = meantModifier(mod, spec)
+                    // data-class:card__title: the name the author meant whole, cut where Datastar's modifiers start. A
+                    // modifier of another attribute, or one with an argument, was meant as a modifier: data-bind:x__debounce.500ms.
+                    val part =
+                        near == null && !parsed.key.isNullOrEmpty() && unknown.none { it.args.isNotEmpty() || it.name in modifierNames }
+                    val whole =
+                        attr.name.substring(attr.name.indexOf(':') + 1).substringBefore("__") +
+                            unknown.joinToString("") { "__" + attr.name.substring(it.offset, it.offset + it.text.length) }
+                    val meant = clientCase(whole, parsed.modifiers, defaultCase)
+                    val form = if (part) underscoreForm(spec, prefix, meant) else ""
+                    if (form.isNotEmpty()) {
+                        if (mod !== unknown.first()) continue
+                        val signal = keyKind(spec) == KeyKind.SIGNAL
+                        issues +=
+                            Issue(
+                                mstart,
+                                mend,
+                                "Datastar reads __ as the start of a modifier, so this ${if (signal) "declares" else "sets"} " +
+                                    "${keyReading(spec, readName, readName)}, not ${if (signal) "\$" else ""}$meant.$form",
+                                Severity.WARNING,
+                                IssueCode.UNKNOWN_MODIFIER,
+                            )
+                        continue
+                    }
                     issues +=
                         Issue(
                             start = mstart,
@@ -1334,14 +1552,7 @@ public class MarkupValidator(
                                     (near?.let { " Did you mean __$it?" } ?: ""),
                             severity = Severity.WARNING,
                             code = IssueCode.UNKNOWN_MODIFIER,
-                            fixes =
-                                if (near !=
-                                    null
-                                ) {
-                                    listOf(Fix("Change to __$near", mstart, mstart + mod.name.length, near))
-                                } else {
-                                    emptyList()
-                                },
+                            fixes = listOfNotNull(near?.let { Fix("Change to __$it", mstart, mstart + mod.name.length, it) }),
                         )
                     continue
                 }
@@ -1363,7 +1574,7 @@ public class MarkupValidator(
                 // What a Pro plugin reads of a modifier its reference does not list is not known here.
                 if (spec.pro && !mspec.listed) continue
                 val present = parsed.modifiers.filter { it !== mod }.map { it.name }
-                issues += validateModifierArgs(mspec, mod.args, mstart, mend, spec, present, listensFor)
+                issues += validateModifierArgs(mspec, mod.args, mstart, mend, spec, present, declares)
             }
             val value = attr.value
             // An empty value is no value to the client, which raises ValueRequired where one is
@@ -1403,15 +1614,19 @@ public class MarkupValidator(
                         event = event,
                         prefix = prefix,
                     )
-                for (issue in aroundPlaceholders(decoded.text, judged)) {
+                val objectForm = parsed.key == null && spec.keyed && !hasTemplateSyntax(value)
+                val dollars = if (objectForm) dollarKeys(decoded.text, judged) else emptyList()
+                for (issue in dollars.ifEmpty { aroundPlaceholders(decoded.text, judged) }) {
                     val (start, end) = source(issue.start, issue.end)
                     issues +=
                         issue.copy(
                             start = start,
                             end = end,
                             message =
-                                if (issue.code == IssueCode.EXPRESSION_SYNTAX && foreign.isNotEmpty()) {
+                                if (issue.code == IssueCode.EXPRESSION_SYNTAX && foreign.isNotEmpty() && dollars.isEmpty()) {
                                     issue.message.removeSuffix(".") + "." + foreign
+                                } else if (issue.code == IssueCode.EMPTY_EXPRESSION && spec.name == "text") {
+                                    "${issue.message} Datastar writes the text undefined."
                                 } else {
                                     issue.message
                                 },
@@ -1443,7 +1658,7 @@ public class MarkupValidator(
                     Issue(
                         attr.valueStart,
                         attr.valueEnd,
-                        "$prefix${spec.name} takes no value.",
+                        "$prefix${spec.name} takes no value, and works whatever the value is. To turn it off, remove the attribute.",
                         Severity.WARNING,
                         IssueCode.UNEXPECTED_VALUE,
                     )
@@ -1592,7 +1807,9 @@ public class MarkupValidator(
             }
         // What `Function` is checked against, and what a script element is.
         val scripts = { directives: Map<String, List<String>> -> directives["script-src"] ?: directives["default-src"] }
-        val elements = { directives: Map<String, List<String>> -> directives["script-src-elem"] ?: scripts(directives) }
+        val elements = { directives: Map<String, List<String>> ->
+            listOf("script-src-elem", "script-src", "default-src").firstOrNull { it in directives }
+        }
         val evaluates = { sources: List<String> -> sources.any { it.equals("'unsafe-eval'", ignoreCase = true) } }
         // A later <html> tag adds the attributes the first lacks.
         val nonce = read.htmls.firstNotNullOfOrNull { it.attribute(prefix + "nonce") }
@@ -1621,6 +1838,8 @@ public class MarkupValidator(
         if (nonce.value.isNullOrEmpty()) return emptyList()
         val value = nonceValue(nonce.value)
         val templated = templatedNonce(nonce.value)
+        // No policy takes such a nonce, which the check of the attribute says.
+        if (!templated && CspNonce.problem(value) != null) return emptyList()
         // The script Datastar adds and removes again: a source of its nonce lets it run, as 'strict-dynamic' does
         // for one a trusted script adds, and so does 'unsafe-inline' where no nonce, hash or 'strict-dynamic' stands
         // beside it. A nonce a template writes is taken to be the policy's.
@@ -1631,13 +1850,13 @@ public class MarkupValidator(
                 nonces.any { templated || templatedNonce(it) || it.substring(7) == "$value'" } ||
                 (keyword("'unsafe-inline'") && nonces.isEmpty() && sources.none { HASH_SOURCE.matchEntire(it) != null })
         }
-        policies.firstOrNull { !runs(elements(it.second)) }?.let { (content, _) ->
+        policies.firstOrNull { (_, directives) -> !runs(elements(directives)?.let(directives::getValue)) }?.let { (content, directives) ->
             return listOf(
                 Issue(
                     content.valueStart,
                     content.valueEnd,
                     "This <meta> policy does not allow scripts by the ${prefix}nonce on <html>, so it blocks the scripts Datastar " +
-                        "compiles expressions through: every expression fails. Add 'nonce-$value' to it.",
+                        "compiles expressions through: every expression fails. Add 'nonce-$value' to its ${elements(directives)}.",
                     Severity.ERROR,
                     IssueCode.MISSING_NONCE,
                 ),
@@ -1725,7 +1944,8 @@ public class MarkupValidator(
                     attr.nameStart,
                     attr.nameEnd,
                     "Datastar never ends this request while the form is invalid, so the indicator stays on. " +
-                        "Send it from ${prefix}on:submit on the form, which the browser fires only for a valid form.",
+                        "Move both the action and ${prefix}indicator to the form, with ${prefix}on:submit, " +
+                        "which the browser fires only for a valid form.",
                     Severity.WARNING,
                     IssueCode.INDICATOR_INVALID_FORM,
                 )
@@ -1745,18 +1965,27 @@ public class MarkupValidator(
     ): List<Issue> {
         val hidden = tag.attributes.firstOrNull { it.name.asciiLowercase() == "hidden" } ?: return emptyList()
         val parsed = tag.attributes.mapNotNull { catalog.parseAttributeName(it.name.asciiLowercase(), prefix) }
+        val show = tag.attributes.firstOrNull { it.name.asciiLowercase() == "${prefix}show" } ?: return emptyList()
         // data-attr:hidden, or the object form, which may write any attribute, may remove it.
         val removes = parsed.any { it.spec?.name == "attr" && (it.key.isNullOrEmpty() || it.key == "hidden") }
-        if (parsed.none { it.spec?.name == "show" } || removes) return emptyList()
+        // A display of the element's own style outdoes the browser's [hidden] rule.
+        val displayed = tag.attributes.any { it.name.asciiLowercase() == "style" && DISPLAY.containsMatchIn(it.value.orEmpty()) }
+        if (removes || displayed) return emptyList()
         if (tagSource != null && tagHasTemplateSyntax(tag, tagSource)) return emptyList()
+        val attr = "${prefix}attr:hidden"
+        val value = show.value.orEmpty()
+        val whole = JsParser.expression(clientRewrite(decodeEntities(value).text).js).error == null
+        val written = "$attr=${quoted("!(${if (whole) value else "..."})")}"
+        val end = show.valueEnd + if (show.quoted) 1 else 0
         return listOf(
             Issue(
                 hidden.nameStart,
                 hidden.nameEnd,
                 "${prefix}show sets only style.display, so the hidden attribute keeps this element hidden when it is shown. " +
-                    "Toggle hidden with ${prefix}attr:hidden instead.",
+                    "Write $written instead of ${prefix}show.",
                 Severity.WARNING,
                 IssueCode.SHOW_WITH_HIDDEN,
+                if (whole) listOf(Fix("Change to $attr", show.nameStart, end, written)) else emptyList(),
             ),
         )
     }
@@ -1779,12 +2008,16 @@ public class MarkupValidator(
                 val lower = attr.name.asciiLowercase()
                 val first = kept[lower] ?: return@mapNotNull null.also { kept[lower] = attr }
                 val same = decodeEntities(first.value.orEmpty()).text == decodeEntities(attr.value.orEmpty()).text
-                if (same || catalog.parseAttributeName(lower, prefix)?.spec == null) return@mapNotNull null
+                val parsed = catalog.parseAttributeName(lower, prefix)
+                val spec = parsed?.spec
+                if (same || spec == null) return@mapNotNull null
+                // Statements go together, and so do the properties of two objects; two values that are read do not.
+                val joins = spec.valueKind == ValueKind.EXPRESSION && (!spec.returnsValue || (spec.keyed && parsed.key == null))
                 Issue(
                     attr.nameStart,
                     attr.nameEnd,
                     "The browser keeps the first $lower of an element and drops this one, so Datastar never reads it. " +
-                        "Move its value into the first.",
+                        if (joins) "Move its value into the first." else "Keep one of them.",
                     Severity.WARNING,
                     IssueCode.REPEATED_ATTRIBUTE,
                 )
@@ -1943,9 +2176,44 @@ public class MarkupValidator(
     }
 
     /**
+     * [key], an event with a modifier of [spec] after a dot as other libraries write it, with two underscores before each:
+     * `click.debounce.500ms` is `click__debounce.500ms`, and `away` is `outside`. What stands after a modifier is its
+     * argument where it takes it. Null where a part is neither.
+     */
+    private fun dottedModifiers(
+        spec: AttributeSpec,
+        key: String,
+    ): String? {
+        val pieces = key.split('.')
+        if (pieces.size < 2 || pieces[0].isEmpty()) return null
+        val out = StringBuilder(pieces[0])
+        var last: Modifier? = null
+        for (piece in pieces.drop(1)) {
+            val name = if (piece == "away") "outside" else piece
+            val modifier = spec.modifiers.firstOrNull { it.name == name }
+            when {
+                modifier != null -> {
+                    out.append("__").append(name)
+                    last = modifier
+                }
+
+                last?.type == ModifierType.DURATION && (piece in last.flags || DURATION.matchEntire(piece) != null) -> {
+                    out.append('.').append(piece)
+                }
+
+                else -> {
+                    return null
+                }
+            }
+        }
+        return out.toString()
+    }
+
+    /**
      * `data-on:click.prevent`: a modifier written after a dot, which Datastar reads as part of the
-     * event name, so the listener waits for an event that never comes. An error, unlike an unknown
-     * modifier, which Datastar ignores. Only for events; a dot in a signal key is a path.
+     * event name, so the listener waits for an event that never comes, and `data-on:keydown.enter`, a
+     * key, which no modifier of Datastar's picks. An error, unlike an unknown modifier, which Datastar
+     * ignores. Only for events; a dot in a signal key is a path.
      */
     private fun validateDottedKey(
         attr: Attribute,
@@ -1955,21 +2223,25 @@ public class MarkupValidator(
     ): List<Issue> {
         val key = parsed.key ?: return emptyList()
         if ('.' !in key || keyKind(spec) != KeyKind.EVENT) return emptyList()
-        val pieces = key.split('.')
-        val mods = pieces.drop(1)
-        if (pieces[0].isEmpty() || mods.any { m -> spec.modifiers.none { it.name == m } }) return emptyList()
+        val event = key.substringBefore('.')
+        val fixed = dottedModifiers(spec, key)
+        val pressed = if (event in KEY_EVENTS) KEY_NAMES[key.substringAfter('.')] else null
+        val advice =
+            when {
+                fixed != null -> "A modifier follows two underscores: $prefix${spec.name}:$fixed."
+                pressed != null -> "No modifier picks a key: test it in the expression, as evt.key === '$pressed' &&."
+                else -> return emptyList()
+            }
         val keyStart = attr.nameStart + attr.name.indexOf(':') + 1
-        val fixed = pieces[0] + mods.joinToString("") { "__$it" }
         return listOf(
             Issue(
                 start = keyStart,
                 end = keyStart + key.length,
                 message =
-                    "Datastar reads $key as ${keyReading(spec, key, key)}, dots and all, so the expression never runs on ${pieces[0]}. " +
-                        "A modifier follows two underscores: $prefix${spec.name}:$fixed.",
+                    "Datastar reads $key as ${keyReading(spec, key, key)}, dots and all, so the expression never runs on $event. $advice",
                 severity = Severity.ERROR,
                 code = IssueCode.UNKNOWN_MODIFIER,
-                fixes = listOf(Fix("Change to $fixed", keyStart, keyStart + key.length, fixed)),
+                fixes = listOfNotNull(fixed?.let { Fix("Change to $it", keyStart, keyStart + key.length, it) }),
             ),
         )
     }
@@ -2010,6 +2282,7 @@ public class MarkupValidator(
                         "Datastar's client reads this key as the signal $held, which ${path ?: reach}.",
                         if (path != null) Severity.ERROR else Severity.WARNING,
                         IssueCode.SIGNAL_NAME,
+                        withoutDollar(held, keyStart, keyStart + written.indexOfFirst { it != '$' }, path),
                     )
             }
         }
@@ -2022,7 +2295,7 @@ public class MarkupValidator(
                 Issue(
                     attr.valueStart,
                     attr.valueStart + value.length,
-                    "$name declares a signal named by spaces alone, which no expression can read.",
+                    "$name declares a signal named by spaces alone. Write the signal's name, such as $name=\"name\".",
                     Severity.ERROR,
                     IssueCode.SIGNAL_NAME,
                 )
@@ -2040,13 +2313,7 @@ public class MarkupValidator(
             val reach = if (path == null) signalNameProblem(held) else null
             if (path != null || reach != null) {
                 val (start, end) = source(0, held.length)
-                val fixes =
-                    if (path == null && held.startsWith("$") && signalNameProblem(held.drop(1)) == null) {
-                        val (fs, fe) = source(0, 1)
-                        listOf(Fix("Change to ${held.drop(1)}", fs, fe, ""))
-                    } else {
-                        emptyList()
-                    }
+                val (fs, fe) = source(0, held.indexOfFirst { it != '$' }.coerceAtLeast(0))
                 out +=
                     Issue(
                         start,
@@ -2054,7 +2321,7 @@ public class MarkupValidator(
                         "$name declares the signal $held, as written, which ${path ?: reach}.",
                         if (path != null) Severity.ERROR else Severity.WARNING,
                         IssueCode.SIGNAL_NAME,
-                        fixes,
+                        withoutDollar(held, fs, fe, path),
                     )
             }
         }
@@ -2090,6 +2357,11 @@ public class MarkupValidator(
                             )
                     }
 
+                    // $foo without quotes does not compile, which the expression's own check says.
+                    k.key.startsWith("$") && k.start == k.nameStart -> {
+                        continue
+                    }
+
                     else -> {
                         val parts = keyParts(k)
                         signalNameProblem(k.key, parts)?.let {
@@ -2107,6 +2379,43 @@ public class MarkupValidator(
             }
         }
         return out
+    }
+
+    /** The fix that takes the `$` off the signal [held], from [start] to [end], where the name after it is one; [path] is why the client cannot hold it. */
+    private fun withoutDollar(
+        held: String,
+        start: Int,
+        end: Int,
+        path: String?,
+    ): List<Fix> {
+        val bare = held.trimStart('$')
+        if (path != null || bare == held || bare.isEmpty() || signalNameProblem(bare) != null) return emptyList()
+        return listOf(Fix("Change to $bare", start, end, ""))
+    }
+
+    /**
+     * The keys of the object form [text] written `$foo` without quotes, where one of the [judged] issues says it does not
+     * parse: the client rewrites the `$foo` to a read of the signal, which is no key.
+     */
+    private fun dollarKeys(
+        text: String,
+        judged: List<Issue>,
+    ): List<Issue> {
+        val open = text.indexOf('{')
+        if (open < 0 || text.substring(0, open).isNotBlank() || judged.none { it.code == IssueCode.EXPRESSION_SYNTAX }) return emptyList()
+        return objectKeys(text.substring(open + 1)).filter { it.key.startsWith("$") && it.start == it.nameStart }.map { k ->
+            val bare = k.key.trimStart('$')
+            val start = open + 1 + k.start
+            Issue(
+                start,
+                open + 1 + k.end,
+                "A key is written without the \$: Datastar rewrites ${k.key} here to ${clientRewrite(k.key).js}, which is no key, " +
+                    "so the expression does not compile. Write $bare.",
+                Severity.ERROR,
+                IssueCode.EXPRESSION_SYNTAX,
+                listOf(Fix("Change to $bare", start, start + k.key.length - bare.length, "")),
+            )
+        }
     }
 
     /**
@@ -2151,7 +2460,7 @@ public class MarkupValidator(
             Issue(
                 start,
                 end,
-                "Without a key, each value of $name must be a function, such as ${it.key}: () => ...; " +
+                "Without a key, each value of $name must be a function, such as ${body.substring(it.start, it.end)}: () => ...; " +
                     "Datastar raises ComputedExpectedFunction for ${it.key}.",
                 Severity.ERROR,
                 IssueCode.COMPUTED_VALUE,
@@ -2231,6 +2540,27 @@ public class MarkupValidator(
     }
 
     /**
+     * [attr] as the object form of [name], which keeps [as] as written; null where its value holds both quotes, or is
+     * statements, which no property holds.
+     */
+    private fun objectFormFix(
+        attr: Attribute,
+        name: String,
+        `as`: String,
+    ): Fix? {
+        val written = attr.value ?: return null
+        val value = asProperty(written, decodeEntities(written).text) ?: return null
+        val quote =
+            when {
+                '"' !in value -> '"'
+                '\'' !in value -> '\''
+                else -> return null
+            }
+        val end = attr.valueEnd + if (attr.quoted) 1 else 0
+        return Fix("Use the object form", attr.nameStart, end, "$name=$quote{$`as`: $value}$quote")
+    }
+
+    /**
      * The browser lowercases attribute names, so a capital letter in a key never reaches Datastar:
      * `data-signals:fooBar` declares `$foobar`, `data-on:widgetLoaded` listens to `widgetloaded`.
      * The fix writes the key as [wireKey] says, so that the name the author typed is the name the
@@ -2249,27 +2579,6 @@ public class MarkupValidator(
         val keyStart = attr.nameStart + colon + 1
         val name = prefix + spec.name
 
-        /**
-         * [attr] as the object form, which keeps [as] as written; null where its value holds both quotes, or is
-         * statements, which no property holds. A comma would end the property, so `$a, $b` goes in parentheses.
-         */
-        fun objectForm(`as`: String): Fix? {
-            val written = attr.value ?: return null
-            val js = clientRewrite(decodeEntities(written).text).js
-            val whole = JsParser.expression(js)
-            if (whole.error != null && JsParser.error(js) == null) return null
-            val comma = whole.nodes.lastOrNull()?.let { it.type == JsKind.SEQUENCE && it.outerStart == it.start } == true
-            val value = if (comma) "($written)" else written
-            val quote =
-                when {
-                    '"' !in value -> '"'
-                    '\'' !in value -> '\''
-                    else -> return null
-                }
-            val end = attr.valueEnd + if (attr.quoted) 1 else 0
-            return Fix("Use the object form", attr.nameStart, end, "$name=$quote{$`as`: $value}$quote")
-        }
-
         // The key-case issue on the key, with its fix.
         fun onKey(
             message: String,
@@ -2279,12 +2588,28 @@ public class MarkupValidator(
 
         fun changeTo(written: String) = Fix("Change to $written", keyStart, keyStart + key.length, written)
 
+        val lower = key.asciiLowercase()
+
+        // A key the client uses as it stands, written with a capital: [right] is the name HTML, SVG or CSS has.
+        fun raw(right: String): List<Issue> {
+            val capital = HAS_CAPITAL.containsMatchIn(key)
+            if (HAS_CAPITAL.containsMatchIn(right)) {
+                val sets = if (capital) "The browser lowercases attribute names, so this sets $lower" else "This sets $key"
+                val fix = objectFormFix(attr, name, right).takeIf { !spec.pro }
+                return onKey(
+                    "$sets, but SVG reads $right, a name with a capital, which the object form keeps: ${objectExample(name, right)}.",
+                    fix,
+                )
+            }
+            val reaches = right == lower
+            val sets = "The browser lowercases attribute names, so this sets $lower" + if (reaches) "" else ", not $right"
+            return onKey("$sets. Write $name:$right.", changeTo(right), if (reaches) Severity.HINT else Severity.WARNING)
+        }
+
         // data-attr:view-box sets view-box: attr.ts sets the key as the browser hands it over, and SVG reads viewBox.
-        val oneCase = spec.keyIsAttributeName && !spec.pro && !HAS_CAPITAL.containsMatchIn(key) && isSvgElement(tagName)
-        val svg = if (oneCase) SVG_NAMES[key.replace("-", "")] else null
-        if (svg != null) {
-            val message = "This sets $key, but SVG reads $svg, a name with a capital, which the object form keeps: $name=\"{$svg: ...}\"."
-            return onKey(message, objectForm(svg))
+        if (spec.keyIsAttributeName && !spec.pro && !HAS_CAPITAL.containsMatchIn(key) && isSvgElement(tagName)) {
+            val svg = AttributeKeys.attributeName(key)
+            if (HAS_CAPITAL.containsMatchIn(svg)) return raw(svg)
         }
         val existing = parsed.modifiers.firstOrNull { it.name == "case" }
         val event = keyKind(spec) == KeyKind.EVENT && existing == null
@@ -2293,6 +2618,11 @@ public class MarkupValidator(
         val wire = mixed?.let { wireKey(it, spec.keyCase, null) }
         if (wire != null) {
             return onKey("This listens for $key, which no browser fires: the event is $mixed. Write $name:$wire.", changeTo(wire))
+        }
+        // data-on:onClick, as the DOM's own property is named: Datastar adds no on, so this never hears a click.
+        val bare = lower.removePrefix("on")
+        if (event && bare != lower && catalog.domEvents.any { it.name == bare } && catalog.domEvents.none { it.name == lower }) {
+            return onKey("The event is $bare, without on. Write $name:$bare.", changeTo(bare))
         }
         if (!HAS_CAPITAL.containsMatchIn(key)) return emptyList()
         // HTML written in capitals (DATA-ON:CLICK) is not camelCase: lowercased, the key is what the author meant.
@@ -2303,6 +2633,14 @@ public class MarkupValidator(
             val message = "The browser lowercases attribute names, so this listens for $dom, the DOM event. Write $name:$dom."
             return onKey(message, changeTo(dom), Severity.HINT)
         }
+        if (spec.keyIsAttributeName) return raw(AttributeKeys.attributeName(key))
+        if (keyKind(spec) == KeyKind.RAW) {
+            if (spec.name == "style" && !key.startsWith("--")) return raw(AttributeKeys.plainKey(key))
+            val what = if (spec.name == "style") "this sets $lower" else "the ${rawNoun(spec)} is $lower"
+            return onKey("The browser lowercases attribute names, so $what, not $key.${rawKeyNote(spec, prefix, key)}", null)
+        }
+        // A __case without a value recases nothing, which the check of the modifier says.
+        if (existing != null && existing.args.none { it.isNotEmpty() }) return emptyList()
         // With an explicit __case already there, only the key itself changes, when that case gives the name back.
         val fixed =
             if (existing != null) {
@@ -2342,32 +2680,6 @@ public class MarkupValidator(
                 ""
             }
         val camelNote = if (keyKind(spec) == KeyKind.SIGNAL) ", and Datastar reads a kebab-case signal key as camelCase" else ""
-        if (keyKind(spec) == KeyKind.RAW) {
-            // A kebab-case key would set view-box, not viewBox: for an attribute the object form keeps the
-            // name, for a style property no form does, since the object form writes it kebab-case.
-            val fixes =
-                if (spec.name == "attr" && attr.value != null) {
-                    listOfNotNull(objectForm(key))
-                } else if (spec.name == "style" && !key.startsWith("--")) {
-                    listOf(Fix("Change to ${ClientCasing.kebab(key)}", keyStart, keyStart + key.length, ClientCasing.kebab(key)))
-                } else {
-                    emptyList()
-                }
-            return listOf(
-                Issue(
-                    start = keyStart,
-                    end = keyStart + key.length,
-                    message = "The browser lowercases attribute names, so this sets ${key.lowercase()}, not $key.${rawKeyNote(
-                        spec,
-                        prefix,
-                        key,
-                    )}",
-                    severity = Severity.WARNING,
-                    code = IssueCode.KEY_CASE,
-                    fixes = fixes,
-                ),
-            )
-        }
         return listOf(
             Issue(
                 start = keyStart,
@@ -2380,6 +2692,24 @@ public class MarkupValidator(
                 fixes = listOf(Fix("Change to $fixed", keyStart, keyStart + key.length, fixed)),
             ),
         )
+    }
+
+    /**
+     * What the unknown modifier [mod] of [spec] was meant as, or null: a value of `__case` written as a modifier of its
+     * own, `__missing`, or one a letter away. Only one that holds up with the arguments written, but for a wait,
+     * whose duration only the author knows.
+     */
+    private fun meantModifier(
+        mod: ParsedModifier,
+        spec: AttributeSpec,
+    ): String? {
+        val case = spec.modifiers.firstOrNull { it.name == "case" }
+        if (case != null && mod.name in case.values && mod.args.isEmpty()) return "case.${mod.name}"
+        val near =
+            spec.modifiers.firstOrNull { it.name == "if${mod.name}" || ElementsGuard.oneEditAway(mod.name, it.name, swaps = true) }
+                ?: return null
+        val waits = near.type == ModifierType.DURATION && near.name != "duration" && mod.args.isEmpty()
+        return near.name.takeIf { waits || validateModifierArgs(near, mod.args, 0, 0, spec).isEmpty() }
     }
 
     /**
@@ -2408,9 +2738,10 @@ public class MarkupValidator(
         end: Int,
         attribute: AttributeSpec,
         present: Collection<String> = emptyList(),
-        listensFor: String = "",
+        effect: String = "",
     ): List<Issue> {
         val issues = ArrayList<Issue>()
+        // [effect] is what comes of a __case the client does not read, as the end of a sentence.
         // An empty tag after the value, as in __threshold.50., or the one of __once., is nothing the client reads.
         val args = written.filter { it.isNotEmpty() }
 
@@ -2443,8 +2774,11 @@ public class MarkupValidator(
         if (spec.type in FIRST_TAG_READ && written.firstOrNull() == "" && args.isNotEmpty()) {
             // __debounce..500ms: the client reads the empty tag as the value and never comes to .500ms.
             // Without it, the modifier is the fix only if it holds up itself: __debounce..leading has no duration.
-            val fixed = "." + args.joinToString(".")
-            val holds = validateModifierArgs(spec, args, start, end, attribute, present, listensFor).isEmpty()
+            // __threshold..5 is a fraction without its zero: half is 50 percent.
+            val fraction =
+                spec.type == ModifierType.INT && args.size == 1 && args[0].length == 1 && WHOLE_NUMBER.matchEntire(args[0]) != null
+            val fixed = "." + args.joinToString(".") + if (fraction) "0" else ""
+            val holds = validateModifierArgs(spec, args, start, end, attribute, present, effect).isEmpty()
             fail(
                 "Datastar reads the first argument of __${spec.name}, which is empty here, and not .${args.first()}." +
                     if (holds) " Write __${spec.name}$fixed." else "",
@@ -2521,6 +2855,8 @@ public class MarkupValidator(
                     }
                     return issues
                 }
+                // A flag alone stays after the duration that is missing: __duration.leading is __duration.1s.leading.
+                val flag = if (d in spec.flags) ".$d" else ""
                 val read = d?.takeIf { it.isNotEmpty() && DURATION.matchEntire(it) == null }?.let(::clientMs)?.takeIf { abs(it) < 1e15 }
                 // onInterval.ts hands setInterval what tagToMs reads, 0 for no duration and for NaN.
                 val wait =
@@ -2533,21 +2869,39 @@ public class MarkupValidator(
                     val how = if (d.isNullOrEmpty()) "without a duration" else "with __${spec.name}.$d"
                     ignored(
                         "Datastar runs the interval every 0 ms $how, as often as the browser allows. " +
-                            "Write a duration such as __${spec.name}.1s.",
+                            "Write a duration such as __${spec.name}.1s$flag.",
                         if (d.isNullOrEmpty() && args.size <= 1) listOf(Fix("Add .1s", at, end, ".1s")) else emptyList(),
                     )
                 } else if (d != null && read != null) {
                     // Not written as a duration, but read as one: __debounce.5x waits 5 ms.
                     val at = start + spec.name.length
-                    val fix = "${jsFormat(read)}ms".takeIf { read >= 0 && read % 1 == 0.0 }
+                    val unit = OTHER_UNIT.matchEntire(d)?.takeIf { it.groupValues[2] != "m" || read < 100 }
+                    val seconds =
+                        unit?.let {
+                            val times =
+                                when (it.groupValues[2][0]) {
+                                    's' -> 1
+                                    'm' -> 60
+                                    else -> 3600
+                                }
+                            "${jsFormat(read * times)}s"
+                        }
+                    val unknown = unit != null || (UNKNOWN_UNIT.matchEntire(d) != null && !d.endsWith("m") && !d.endsWith("msec"))
+                    val fix = seconds ?: "${jsFormat(read)}ms".takeIf { !unknown && read >= 0 && read % 1 == 0.0 }
                     ignored(
-                        "Datastar reads __${spec.name}.$d as ${jsFormat(read)} ms." + (fix?.let { " Write __${spec.name}.$it." } ?: ""),
+                        (if (unknown) "Datastar knows only ms and s, and reads" else "Datastar reads") +
+                            " __${spec.name}.$d as ${jsFormat(read)} ms" +
+                            when {
+                                fix != null -> ". Write __${spec.name}.$fix."
+                                read < 0 -> " and does not wait. Write a duration such as __${spec.name}.5s."
+                                else -> "."
+                            },
                         fix?.let { listOf(Fix("Change to __${spec.name}.$it", at, at + 1 + d.length, ".$it")) } ?: emptyList(),
                     )
                 } else if (d.isNullOrEmpty() || DURATION.matchEntire(d) == null) {
                     // tagToMs reads 0 for no tag and NaN for one with no number, which setTimeout takes as 0.
                     // A dot with nothing after it, __debounce., is no duration either, and the fix takes its place.
-                    val such = "Write a duration such as __${spec.name}.500ms or __${spec.name}.1s."
+                    val such = "Write a duration such as __${spec.name}.500ms$flag or __${spec.name}.1s$flag."
                     ignored(
                         if (d.isNullOrEmpty()) {
                             "__${spec.name} without a duration waits 0 ms. $such"
@@ -2567,9 +2921,8 @@ public class MarkupValidator(
                 val rest = args.drop(1)
                 val allowed = spec.values.joinToString(", ") { ".$it" }
                 if (v == null || v !in spec.values) {
-                    // The client leaves the key as it is for a case it has no function for. Where the default
-                    // is kebab, which it has none for either, that is the key without the modifier.
-                    if (spec.name == "case" && attribute.keyCase == KeyCase.KEBAB) {
+                    // The client leaves the key as it is for a case it has no function for.
+                    if (spec.name == "case") {
                         val also = rest.filter { it !in ClientCasing.CASES }.joinToString("") { ".$it" }
                         val head =
                             if (!v.isNullOrEmpty()) {
@@ -2577,7 +2930,7 @@ public class MarkupValidator(
                             } else {
                                 "Datastar ignores __case without a value"
                             }
-                        ignored("$head$listensFor. Allowed: $allowed.")
+                        ignored("$head$effect. Allowed: $allowed.")
                     } else {
                         fail("__${spec.name} needs one of: $allowed.")
                     }
@@ -2588,9 +2941,9 @@ public class MarkupValidator(
                     ignored(
                         if (spec.name == "case") {
                             val values = unread.joinToString("") { ".$it" }
-                            "Unknown value $values for __case, which Datastar ignores$listensFor. Allowed: $allowed."
+                            "Unknown value $values for __case, which Datastar ignores$effect. Allowed: $allowed."
                         } else {
-                            "__${spec.name} takes a single value; Datastar ignores ${rest.joinToString("") { ".$it" }}$listensFor."
+                            "__${spec.name} takes a single value; Datastar ignores ${rest.joinToString("") { ".$it" }}$effect."
                         },
                     )
                 }
@@ -2630,15 +2983,53 @@ public class MarkupValidator(
             ModifierType.IDENT -> {
                 val v = args.firstOrNull()
                 if (v == null || IDENT.matchEntire(v) == null) fail("__${spec.name} needs a name, e.g. __${spec.name}.value.")
-                if (args.size > 1) fail("__${spec.name} takes a single name.")
+                if (args.size > 1) ignored("Datastar reads only the first, .$v, and ignores ${args.drop(1).joinToString("") { ".$it" }}.")
             }
 
             ModifierType.IDENTS -> {
-                if (args.isEmpty() || args.any { IDENT.matchEntire(it) == null }) {
+                if (args.isEmpty() || args.any { EVENT_IDENT.matchEntire(it) == null }) {
                     fail("__${spec.name} needs one or more names, e.g. __${spec.name}.input.blur.")
                 }
             }
         }
         return issues
     }
+}
+
+/** The object form of [attribute] with [name] as its key, as an example: `data-attr="{viewBox: ...}"`. */
+private fun objectExample(
+    attribute: String,
+    name: String,
+): String = "$attribute=\"${AttributeKeys.objectForm(name)}\""
+
+/**
+ * [written], the source of the expression [text], as the value of a property: in parentheses where a comma would end the
+ * property, `$a, $b`; null where it is statements, which no property holds.
+ */
+internal fun asProperty(
+    written: String,
+    text: String,
+): String? {
+    val js = clientRewrite(text).js
+    val whole = JsParser.expression(js)
+    if (whole.error != null && JsParser.error(js) == null) return null
+    val comma = whole.nodes.lastOrNull()?.let { it.type == JsKind.SEQUENCE && it.outerStart == it.start } == true
+    return if (comma) "($written)" else written
+}
+
+/**
+ * The fix that writes [site], `dataAttr("viewBox", "...")`, with one string in place of the two: the object form of
+ * [name]. Null where the call has more than the two, or its expression is no string without templates.
+ */
+internal fun objectFormCall(
+    site: CallSite,
+    name: String,
+    src: String,
+): Fix? {
+    val (first, second) = site.args.takeIf { it.size == 2 } ?: return null
+    if (first.named != null || second.named !in setOf(null, "expression")) return null
+    val s = second.string?.takeIf { it.interpolations.isEmpty() && !it.unterminated } ?: return null
+    val value = asProperty(src.substring(s.contentStart, s.contentEnd), s.text) ?: return null
+    val text = src.substring(s.start, s.contentStart) + "{$name: $value}" + src.substring(s.contentEnd, s.end)
+    return Fix("Use the object form", first.start, s.end, text)
 }

@@ -143,7 +143,7 @@ public object ElementsGuard {
             // data-animated and data-effects are honest words a letter away from Datastar's. Only a changed
             // letter in a long name (data-indicater, data-computer) is judged there; plurals and past tenses,
             // which add a letter, are left alone.
-            nearAttribute(plugin, qualified = rest.length > plugin.length)
+            nearAttribute(plugin, rest.substring(plugin.length), hasValue = !value.isNullOrEmpty())
                 ?.let { near ->
                     throw MistypedAttributeException(name, prefix + near + name.substring(prefix.length + plugin.length))
                 }
@@ -157,20 +157,26 @@ public object ElementsGuard {
 
     /**
      * The Datastar attribute [plugin], a name after the prefix that is none, is taken for a typo of,
-     * or null. [qualified] says whether a key or a modifier follows it, which makes a custom
-     * attribute implausible, so any name one letter away counts, two letters swapped too. A bare name (data-test, data-kind,
-     * data-effects) is an honest word more often than not: only a changed letter in a long name counts.
-     * The analysis reports the same names.
+     * or null. A key or a modifier [after] it makes a custom attribute implausible, so any name one
+     * letter away counts, two letters swapped too, but only one that takes the key: `data-text` takes
+     * none, and `data-bind` none beside a value. A bare name (data-test, data-kind, data-effects) is an
+     * honest word more often than not: only a changed letter in a long name counts. The analysis
+     * reports the same names.
      */
     @InternalStreamlordApi
     public fun nearAttribute(
         plugin: String,
-        qualified: Boolean,
-    ): String? =
-        attributes.firstOrNull {
+        after: String,
+        hasValue: Boolean,
+    ): String? {
+        val qualified = after.isNotEmpty()
+        val key = after.startsWith(":")
+        return attributes.firstOrNull {
             oneEditAway(plugin, it, swaps = qualified) &&
-                (qualified || (it.length >= LONG_NAME && it.length == plugin.length))
+                (qualified || (it.length >= LONG_NAME && it.length == plugin.length)) &&
+                (!key || (it in CatalogNames.keyedAttributes && !(hasValue && it in CatalogNames.signalAttributes)))
         }
+    }
 
     /** Below this length a Datastar name has too many honest neighbours (test, kind, once, unit) to judge a bare `data-*` at all. */
     private const val LONG_NAME = 6

@@ -1540,11 +1540,10 @@ public class Analyzer {
         )
 
     /**
-     * A capital in the key of `dataAttr` or `dataAnimate`, which the DSL refuses at runtime: the
-     * browser lowercases an attribute name, so `viewBox` could only reach `view-box`. The fixes are
-     * the spellings HTML may have, lowercased for a name with a hyphen already (`aria-Label`), else
-     * kebab-case or one word, which only the attribute tells apart (`aria-label`, `tabindex`); one
-     * that really has capitals, such as SVG's `viewBox`, the message sends to the object form.
+     * A capital in the key of `dataAttr` or `dataAnimate`, which the DSL refuses at runtime, since the
+     * browser lowercases an attribute name. The fix writes the name as HTML has it
+     * ([AttributeKeys.attributeName]), or for one SVG has with a capital the object form, where the
+     * expression is a literal it can carry over.
      */
     private fun attributeNameIssues(
         site: CallSite,
@@ -1565,21 +1564,14 @@ public class Analyzer {
             return listOfNotNull(AttributeKeys.runsIntoModifiers(name, modifiers)?.let { refusedKey(spec, key, name, it) })
         }
         val reason = AttributeKeys.capitalIn(name, site.name) ?: return emptyList()
-        val plain = src.substring(key.contentStart, key.contentEnd) == name
-        return listOf(
-            refusedKey(spec, key, name, reason).copy(
-                code = IssueCode.ATTRIBUTE_NAME_CASE,
-                fixes =
-                    if (plain) {
-                        AttributeKeys
-                            .spellings(
-                                name,
-                            ).map { Fix("Change to $it", key.contentStart, key.contentEnd, it) }
-                    } else {
-                        emptyList()
-                    },
-            ),
-        )
+        val right = AttributeKeys.attributeName(name)
+        val fix =
+            when {
+                src.substring(key.contentStart, key.contentEnd) != name -> null
+                HAS_CAPITAL.containsMatchIn(right) -> objectFormCall(site, right, src)
+                else -> Fix("Change to $right", key.contentStart, key.contentEnd, right)
+            }
+        return listOf(refusedKey(spec, key, name, reason).copy(code = IssueCode.ATTRIBUTE_NAME_CASE, fixes = listOfNotNull(fix)))
     }
 
     /**

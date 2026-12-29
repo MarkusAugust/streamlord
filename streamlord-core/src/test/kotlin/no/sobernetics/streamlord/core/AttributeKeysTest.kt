@@ -29,11 +29,57 @@ class AttributeKeysTest {
     }
 
     @Test
-    fun `an attribute with a capital is spelled as HTML may have it`() {
-        assertEquals(listOf("view-box", "viewbox"), AttributeKeys.spellings("viewBox"))
-        assertEquals(listOf("aria-label"), AttributeKeys.spellings("aria-Label"))
+    fun `an attribute with a capital is spelled as HTML or SVG has it`() {
+        val names =
+            listOf(
+                "viewBox" to "viewBox",
+                "view-Box" to "viewBox",
+                "strokeWidth" to "stroke-width",
+                "className" to "class",
+                "htmlFor" to "for",
+                "httpEquiv" to "http-equiv",
+                "acceptCharset" to "accept-charset",
+                "ariaLabel" to "aria-label",
+                "ariaLabelledBy" to "aria-labelledby",
+                "aria-Label" to "aria-label",
+                "dataUserId" to "data-user-id",
+                "tabIndex" to "tabindex",
+                "readOnly" to "readonly",
+            )
+        assertEquals(names.map { it.second }, names.map { AttributeKeys.attributeName(it.first) })
         assertEquals("{viewBox: ...}", AttributeKeys.objectForm("viewBox"))
-        assertEquals("{'aria-Label': ...}", AttributeKeys.objectForm("aria-Label"))
+        assertEquals("{'aria-label': ...}", AttributeKeys.objectForm("aria-label"))
+    }
+
+    @Test
+    fun `the reason for refusing a capital names one thing to write`() {
         assertNull(AttributeKeys.capitalIn("aria-label", "dataAttr"))
+        assertEquals(
+            "has a capital, which the browser lowercases in an attribute name; write tabindex",
+            AttributeKeys.capitalIn("tabIndex", "dataAttr"),
+        )
+        assertEquals(
+            "has a capital, which the browser lowercases in an attribute name; SVG reads viewBox, " +
+                "so write the object form dataAttr(\"{viewBox: ...}\")",
+            AttributeKeys.capitalIn("viewBox", "dataAttr"),
+        )
+    }
+
+    @Test
+    fun `a style property is written as CSS has it`() {
+        val names =
+            listOf(
+                "backgroundColor" to "background-color",
+                "background-Color" to "background-color",
+                "WebkitTransform" to "-webkit-transform",
+                "webkitLineClamp" to "-webkit-line-clamp",
+                "msTransform" to "-ms-transform",
+                "objectFit" to "object-fit",
+                "--brandColor" to "--brand-color",
+                "--brand-Color" to "--brand-color",
+                "color" to "color",
+                "-webkit-transform" to "-webkit-transform",
+            )
+        assertEquals(names.map { it.second }, names.map { AttributeKeys.plainKey(it.first) })
     }
 }

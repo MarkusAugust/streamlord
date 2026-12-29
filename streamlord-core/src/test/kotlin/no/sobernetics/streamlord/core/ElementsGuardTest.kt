@@ -69,7 +69,7 @@ class ElementsGuardTest {
             mapOf(
                 """<div data-onn:click="x()"></div>""" to ("data-onn:click" to "data-on:click"),
                 """<div data-signal:foo="1"></div>""" to ("data-signal:foo" to "data-signals:foo"),
-                """<div data-txt:x="1"></div>""" to ("data-txt:x" to "data-text:x"),
+                """<div data-txt:x="1"></div>""" to null,
                 """<div data-indicater="busy"></div>""" to ("data-indicater" to "data-indicator"),
                 """<div data-signal:a="1"></div>""" to ("data-signal:a" to "data-signals:a"),
                 """<div data-computer="x"></div>""" to ("data-computer" to "data-computed"),
@@ -80,13 +80,16 @@ class ElementsGuardTest {
                 """<div data-on-intersec__once="x()"></div>""" to ("data-on-intersec__once" to "data-on-intersect__once"),
                 """<div data-star-signal="1"></div>""" to null,
                 """<div data-star-indicater="1"></div>""" to ("data-star-indicater" to "data-star-indicator"),
-                """<div data-star-shw:x="1"></div>""" to ("data-star-shw:x" to "data-star-show:x"),
+                """<div data-star-onn:click="x()"></div>""" to ("data-star-onn:click" to "data-star-on:click"),
                 """<div data-star-shw="1"></div>""" to null,
                 """<div data-Bind="x"></div>""" to null,
                 // Two letters swapped is one slip too, where a key says Datastar was meant; a bare name is left to the author.
                 """<div data-no:click="x()"></div>""" to ("data-no:click" to "data-on:click"),
                 """<div data-shwo__once="x"></div>""" to ("data-shwo__once" to "data-show__once"),
                 """<div data-persits data-shwo="x"></div>""" to null,
+                // A name with a key is a slip only of an attribute that takes the key.
+                """<div data-refs:x></div>""" to ("data-refs:x" to "data-ref:x"),
+                """<div data-test:x="1" data-texts:x="1" data-refs:x="1" data-kind:x="1"></div>""" to null,
             )
         for ((html, expected) in typos) {
             if (expected == null) {

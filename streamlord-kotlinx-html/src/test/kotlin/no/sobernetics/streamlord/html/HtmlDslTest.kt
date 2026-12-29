@@ -253,16 +253,15 @@ class HtmlDslTest {
         )
     }
 
-    // The browser lowercases an attribute name, so dataAttr("viewBox") could only set view-box.
+    // The browser lowercases an attribute name, so dataAttr("viewBox") could only set viewbox.
     @Test
-    fun `an attribute key with a capital is refused with the forms that work`() {
+    fun `an attribute key with a capital is refused with the form that works`() {
         val e = assertFailsWith<InvalidKeyException> { elements { div { dataAttr("viewBox", "'0 0 1 1'") } } }
-        assertTrue("write it as HTML has it, view-box or viewbox, or" in e.message!!, e.message)
-        assertTrue("""the object form dataAttr("{viewBox: ...}")""" in e.message!!, e.message)
-        assertFailsWith<InvalidKeyException> { elements { div { dataAttr("ariaLabel", "'x'") } } }
-        val hyphen = assertFailsWith<InvalidKeyException> { elements { div { dataAttr("aria-Label", "'x'") } } }
-        assertTrue("write it as HTML has it, aria-label, or" in hyphen.message!!, hyphen.message)
-        assertTrue("""dataAttr("{'aria-Label': ...}")""" in hyphen.message!!, hyphen.message)
+        assertTrue("""write the object form dataAttr("{viewBox: ...}").""" in e.message!!, e.message)
+        for ((name, right) in listOf("ariaLabel" to "aria-label", "aria-Label" to "aria-label", "tabIndex" to "tabindex")) {
+            val refused = assertFailsWith<InvalidKeyException> { elements { div { dataAttr(name, "'x'") } } }
+            assertTrue("in an attribute name; write $right." in refused.message!!, refused.message)
+        }
         // A name the client cannot hold is refused for that, before its capitals.
         assertTrue("capital" !in assertFailsWith<InvalidKeyException> { elements { div { dataAttr("a Label", "1") } } }.message!!)
         assertEquals(
