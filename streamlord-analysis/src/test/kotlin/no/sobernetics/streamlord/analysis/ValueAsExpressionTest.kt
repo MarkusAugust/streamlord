@@ -57,4 +57,30 @@ class ValueAsExpressionTest {
         assertEquals(emptyList(), analyzer.analyzeKotlin(fixed).map { it.code })
         assertTrue("attributes[\"data-user-name\"] = userName" in fixed && "attributes[\"data-text-value\"] = text" in fixed, fixed)
     }
+
+    @Test
+    fun `no name a value is moved into is one the analysis finds something to say about`() {
+        val catalog = Catalog.default
+        val names =
+            catalog.attributes.flatMap { a ->
+                listOf(a.name, a.name + "s", a.name.dropLast(1), a.name + "-name", a.name + "-value", a.name + "-click")
+            } + catalog.domEvents.map { "on" + it.name.replaceFirstChar(Char::uppercaseChar) } +
+                listOf("star", "starSignals", "user", "displayName")
+        for (prefix in listOf("data-", "data-star-", "data-x-")) {
+            for (name in names) {
+                val own = catalog.datasetAttribute(name, prefix)
+                for (value in listOf("{{ $name }}", "x = 1", "1")) {
+                    val html = "<p data-$own=\"$value\"></p>"
+                    assertEquals(
+                        emptyList(),
+                        analyzer.analyzeHtml(Source(html, SourceLanguage.HTML, prefix = prefix)).map { it.message },
+                        html,
+                    )
+                }
+            }
+        }
+        assertEquals("display-name", catalog.datasetAttribute("displayName", "data-"))
+        assertEquals("text-value", catalog.datasetAttribute("text", "data-"))
+        assertEquals("value-signals", catalog.datasetAttribute("signals", "data-"))
+    }
 }

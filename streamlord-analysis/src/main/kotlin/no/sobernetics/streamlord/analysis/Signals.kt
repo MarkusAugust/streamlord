@@ -583,7 +583,7 @@ private fun writesIn(
     return false
 }
 
-private const val SIGNALS = "signals"
+internal const val SIGNALS = "signals"
 
 /** Whether the `signals` at [at], in the start tag from [tagStart], names an attribute that writes signals at run time. */
 private fun writesAt(

@@ -9,8 +9,8 @@ import no.sobernetics.streamlord.core.client.regex
  * engine's escaping before Datastar reads the attribute, so whatever the value holds runs, inside a JavaScript string or out of
  * one. This is the DSL's value-as-expression ([valueAsExpressionIssues]) as markup has it. A tag that writes nothing, a
  * condition, a section or a comment, is silent, and so is any tag in an attribute Datastar takes as a name or as text,
- * `data-value="{{ name }}"` read with `el.dataset.value`, which is the safe form. No escaping filter counts as safe: the file
- * shows neither which engine reads it, where `|e('js')` escapes for JavaScript in Twig and Pebble and for HTML alone in
+ * `data-value="{{ name }}"` read with `el.dataset.value`, which is the safe form. A value written as JSON into `data-signals` is
+ * silent too ([writesJson]), the usual way to start a page's signals. No other escaping filter counts as safe: the file shows neither which engine reads it, where `|e('js')` escapes for JavaScript in Twig and Pebble and for HTML alone in
  * Nunjucks, nor whether the engine escapes the value for the attribute too, which a JSON encoder's `"` needs.
  */
 
@@ -167,6 +167,49 @@ private val RAW_OUTPUT = regex("""^(?:\{\{\{|\{\{&|<%-|<%==|!\{)|\|\s*(?:raw|saf
 /** An escaping filter, which a fix that copied the tag into an attribute would leave escaped for JavaScript there, showing the wrong text. */
 private val ESCAPED_FOR_CODE = regex("""(?i)json|js_string|escapejs|\b(?:e|escape)\s*\(""")
 
+/** Escaping an engine is told to leave out after all, in Ruby and Python as in [RAW_OUTPUT]. */
+private val UNESCAPED = regex("""\bhtml_safe\b|\braw\b|\|\s*safe\b""")
+
+/** A value written as JSON: the filter or the function of an engine that its documentation gives for it, or a helper named for it. */
+private val JSON_OUTPUT =
+    regex(
+        """(?i)\|\s*(?:json|to_?json|json_encode|dump)\b|^\{\{[-~]?\s*(?:must)?(?:to_?)?json\s+[^\s}]""" +
+            """|\b(?:wp_)?json_encode\s*\(|\bJs::from\s*\(""" +
+            """|\bto_?json\b\s*(?:\(|-?%>|\s*}})|\bJSON\.stringify\s*\(|\bJson(?:Serializer|Convert|\.Serialize)|\?cn?\s*}$""",
+    )
+
+/** JSON whose `"` the engine leaves as they are and whose `'` it escapes, as documented: Jinja's `tojson` and Razor's `Json.Serialize`. */
+private val JSON_WITH_QUOTES = regex("""\|\s*tojson\b(?!.*\|\s*forceescape\b)|@\(?\s*Json\.Serialize\s*\(""")
+
+/** JSON whose `'` is escaped too: by the escaping Twig, Nunjucks, Go, Blade, Rails and Razor do on their own, or by the call around it. */
+private val JSON_WITHOUT_APOSTROPHES =
+    regex("""\|\s*(?:json_encode|dump)\b|\|\s*(?:e|escape|forceescape)\b|\bENT_QUOTES\b|\besc_attr\s*\(|\bJson(?:Serializer|Convert)\.""")
+
+/** PHP's own output, which escapes nothing without one of these around it. */
+private val PHP_ESCAPED = regex("""\b(?:htmlspecialchars|htmlentities|esc_attr|e)\s*\(""")
+
+/**
+ * Whether the construct [text] of [engine] writes its value as JSON that an attribute in [quote] holds whole, so that Datastar
+ * reads a value and never code. In double quotes any JSON does: were its own `"` not escaped, the first would end the attribute
+ * on every page. In single quotes only an engine that escapes `'` does, since a text with one in it is what would.
+ */
+private fun writesJson(
+    text: String,
+    engine: TemplateEngine?,
+    quote: Char?,
+): Boolean {
+    if (JSON_OUTPUT.find(text) == null) return false
+    val quotesKept = JSON_WITH_QUOTES.find(text) != null
+    if (quote == '\'' && quotesKept) return true
+    if (RAW_OUTPUT.find(text) != null || UNESCAPED.find(text) != null) return false
+    if (text.startsWith("<?") && PHP_ESCAPED.find(text) == null) return false
+    return when (quote) {
+        '"' -> true
+        '\'' -> JSON_WITHOUT_APOSTROPHES.find(text) != null || engine == TemplateEngine.GO || engine == TemplateEngine.BLADE
+        else -> false
+    }
+}
+
 /** The attributes of `data-attr` that take a link, a script or a style, where a value read with `el.dataset` is as unsafe. */
 private val LINK_OR_CODE = setOf("href", "src", "srcdoc", "style", "action", "formaction", "xlink:href")
 
@@ -185,6 +228,15 @@ private fun templatedPath(text: String): String? {
         ?.groupValues
         ?.get(1)
         ?.substringAfterLast('.')
+}
+
+/** How the value of `data-[name]` is read in an attribute Datastar runs, [typed] where a number has to stay one. */
+private fun read(
+    name: String,
+    typed: Boolean,
+): String {
+    val read = "el.dataset.${ClientCasing.camel(name)}"
+    return if (typed) "JSON.parse($read) where it is written as JSON, as a number is, or with $read where it is text" else read
 }
 
 /**
@@ -206,7 +258,7 @@ private fun message(
  * The `value-as-expression` warnings of [attr], an attribute of [tag] by [spec] with [key], whose text from its `<` is [tagSource]:
  * one for each construct of [engine] in its value that writes a value ([writesValue]), where Datastar runs the value. Where the
  * attribute shows or sets the value as text and the construct stands in a JavaScript string, a fix that is not preferred moves it
- * into a `data-*` attribute of its own and reads that with `el.dataset`.
+ * into a `data-*` attribute of its own and reads that with `el.dataset`. JSON in `data-signals` has none ([writesJson]).
  */
 internal fun Catalog.templateValueIssues(
     tag: Tag,
@@ -227,28 +279,73 @@ internal fun Catalog.templateValueIssues(
     val shows = (spec.name in TEXT_ATTRIBUTES && key == null) || (spec.name in KEYED_TEXT_ATTRIBUTES && key != null)
     val showsSafely = shows && !(spec.name == "attr" && (key!! in LINK_OR_CODE || key.startsWith("on")))
     val quote = tagSource?.getOrNull(attr.valueStart - 1 - tag.start)?.takeIf { attr.quoted }
-    return writing.map { r ->
+    val issues = ArrayList<Issue>()
+    for (r in writing) {
         val text = value.substring(r.first, r.last + 1)
+        val string = strings.around(r.first)
+        val typed = spec.name == SIGNALS && string == null && !touches(value, r)
+        if (typed && writesJson(text, engine, quote)) {
+            if (quote == '"' && value.trim() == text &&
+                JSON_WITH_QUOTES.find(text) != null
+            ) {
+                issues += quotedJson(attr, r, text, named, value)
+            }
+            continue
+        }
         val name = datasetAttribute(templatedPath(text), prefix)
         val read = "el.dataset.${ClientCasing.camel(name)}"
         val fix =
             if (showsSafely && quote != null && '&' !in value && RAW_OUTPUT.find(text) == null && ESCAPED_FOR_CODE.find(text) == null &&
                 tag.attributes.none { it.name.asciiLowercase() == "data-$name" }
             ) {
-                strings.around(r.first)?.let { string -> moveFix(value, attr, r, string, text, name, read, quote) }
+                string?.let { moveFix(value, attr, r, it, text, name, read, quote) }
             } else {
                 null
             }
-        Issue(
-            attr.valueStart + r.first,
-            attr.valueStart + r.last + 1,
-            message(named, "the template", text, "data-$name", read),
-            Severity.WARNING,
-            IssueCode.VALUE_AS_EXPRESSION,
-            listOfNotNull(fix),
-        )
+        issues +=
+            Issue(
+                attr.valueStart + r.first,
+                attr.valueStart + r.last + 1,
+                message(named, "the template", text, "data-$name", read(name, typed)),
+                Severity.WARNING,
+                IssueCode.VALUE_AS_EXPRESSION,
+                listOfNotNull(fix),
+            )
     }
+    return issues
 }
+
+/** Whether the construct at [r] writes a part of a name or a number, `page{{ n }}`, `${{ name }}`, rather than a value of its own. */
+private fun touches(
+    value: String,
+    r: IntRange,
+): Boolean = listOfNotNull(value.getOrNull(r.first - 1), value.getOrNull(r.last + 1)).any { it.isLetterOrDigit() || it in "_$.@" }
+
+/** The warning of JSON written with its quotes as they are, [text] at [r], into [attr] in double quotes, and the fix that puts it in single ones. */
+private fun quotedJson(
+    attr: Attribute,
+    r: IntRange,
+    text: String,
+    named: String,
+    value: String,
+): Issue =
+    Issue(
+        attr.valueStart + r.first,
+        attr.valueStart + r.last + 1,
+        "`${shortened(text)}` leaves the \" of its JSON as they are, and the first ends the attribute, so $named gets a piece of it. " +
+            "Write the attribute in single quotes, which it does escape: $named='...'.",
+        Severity.WARNING,
+        IssueCode.VALUE_AS_EXPRESSION,
+        listOfNotNull(
+            Fix(
+                "Change to single quotes",
+                attr.valueStart - 1,
+                attr.valueStart,
+                "'",
+                listOf(Edit(attr.valueEnd, attr.valueEnd + 1, "'")),
+            ).takeIf { '\'' !in value },
+        ),
+    )
 
 /**
  * The fix that writes the construct [text] at [r] of [attr]'s value into `data-[name]` before [attr], in [quote] as [attr] is,
@@ -429,7 +526,7 @@ internal fun Catalog.thymeleafValueIssues(
                 Issue(
                     attr.valueStart + r.first,
                     attr.valueStart + r.last + 1,
-                    message(prefix + spec.name, attr.name, text, "th:data-$own", "el.dataset.${ClientCasing.camel(own)}"),
+                    message(prefix + spec.name, attr.name, text, "th:data-$own", read(own, typed = spec.name == SIGNALS)),
                     Severity.WARNING,
                     IssueCode.VALUE_AS_EXPRESSION,
                 )

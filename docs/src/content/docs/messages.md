@@ -102,7 +102,15 @@ that before Datastar reads the attribute, and a `'` in the value ends the string
 `{% if %}`, `{{#each}}` or a comment, is silent, and so is any tag in an attribute Datastar takes as
 a name or as text, such as `data-value="{{ name }}"`: that is the safe form.
 
-No escaping filter counts as safe in the expression. `|e('js')` escapes for JavaScript in Twig and
+JSON from the engine's own filter is the usual way to start a page's signals, so `data-signals` is
+silent about it: `data-signals="{{ state|json_encode }}"` in Twig, `|dump` in Nunjucks, `|json`,
+`{{ toJson .State }}` in Go, `<%= state.to_json %>` in Rails, `${page?c}` in FreeMarker. Jinja's
+`|tojson` leaves its `"` as they are, so it needs the attribute in single quotes:
+`data-signals='{{ signals|tojson }}'`. Any other value there, `{page: {{ page }}}`, goes in an attribute
+of its own and is read with `JSON.parse(el.dataset.page)`, since `el.dataset.page` alone is always
+text, and `"3" + 1` is `31`.
+
+No escaping filter counts as safe in another attribute. `|e('js')` escapes for JavaScript in Twig and
 Pebble but only for HTML in Nunjucks. The `"` that a JSON encoder such as `|tojson` writes, or
 that FreeMarker's `?js_string` leaves as `\"`, ends the attribute unless the engine also escapes
 it for HTML. The file shows neither, so the tag is warned of.
