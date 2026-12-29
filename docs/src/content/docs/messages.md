@@ -34,7 +34,8 @@ In an expression, these are yours, and silent: a constant in capitals, `dataShow
 `val` that holds an expression, `"$query !== ''"` with `val query = signal("query")`; and a value
 beside a signal written as one, `\$slide === $index`. Where Kotlin has a number or a boolean of that
 name, as in `$count * 2`, either may be meant, so it is a hint. It is an error where the
-page declares a signal `count`, and where the value is changed, `$count++`.
+page declares a signal `count`, where the value is changed, `$count++`, and in `dataText("$count")`,
+which without a signal would show a number that never changes.
 
 Quick fix: write the helper that says it, `signal("count")`, or `increment("count")` for
 `$count++`. The message names the one that fits. Where none does, as for `$count + 1`, make the

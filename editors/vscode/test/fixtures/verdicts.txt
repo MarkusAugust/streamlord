@@ -13377,17 +13377,17 @@ kotlin-interpolation 140-146 error: Kotlin fills in $count here, so the browser 
 == corpus/kotlin-meant.json: a value in a signal's declaration is Kotlin's
 unsafe-interpolation 186-191 warning: Write ${js(name)}: js writes the text as a quoted string. Datastar reads data-signals as code or as a signal's path, so text in $name could run.
 == corpus/kotlin-meant.json: a number read in a longer expression may be either
-kotlin-interpolation 122-128 hint: Kotlin fills in its own count here, so the browser gets the server's value and not a signal. For the signal, make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
-  fix "Make it a $$ literal, where $count is a signal" 121-133 "$$\"$count * 2\"" (not preferred)
-  fix "Escape as \\$count" 122-128 "\\$count" (not preferred)
+kotlin-interpolation 122-128 error: Kotlin fills in $count here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
+  fix "Make it a $$ literal, where $count is a signal" 121-133 "$$\"$count * 2\""
+  fix "Escape as \\$count" 122-128 "\\$count"
 kotlin-interpolation 161-167 hint: Kotlin fills in its own count here, so the browser gets the server's value and not a signal. For the signal, make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
   fix "Make it a $$ literal, where $count is a signal" 155-169 "$$\"open($count)\"" (not preferred)
   fix "Escape as \\$count" 161-167 "\\$count" (not preferred)
-== corpus/kotlin-meant.json: a number that is the whole expression is a hint, and the signal where the page has one
-kotlin-interpolation 137-143 hint: Kotlin fills in its own count here, so the browser gets the server's value and not a signal. For the signal, make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$count.
-  fix "Use signal(\"count\")" 136-144 "signal(\"count\")" (not preferred)
-  fix "Make it a $$ literal, where $count is a signal" 136-144 "$$\"$count\"" (not preferred)
-  fix "Escape as \\$count" 137-143 "\\$count" (not preferred)
+== corpus/kotlin-meant.json: a number that is all of data-text is the signal, and a boolean that is all of data-show may be either
+kotlin-interpolation 137-143 error: Kotlin fills in $count here, so the browser never gets the signal. Write signal("count") instead of the string, or count.toString() if you mean Kotlin's value.
+  fix "Use signal(\"count\")" 136-144 "signal(\"count\")"
+  fix "Make it a $$ literal, where $count is a signal" 136-144 "$$\"$count\""
+  fix "Escape as \\$count" 137-143 "\\$count"
 kotlin-interpolation 165-170 hint: Kotlin fills in its own open here, so the browser gets the server's value and not a signal. For the signal, make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$open.
   fix "Use not(\"open\")" 163-171 "not(\"open\")" (not preferred)
   fix "Make it a $$ literal, where $open is a signal" 163-171 "$$\"!$open\"" (not preferred)
@@ -13459,10 +13459,10 @@ kotlin-interpolation 658-666 hint: Kotlin fills in its own canSave here, so the 
   fix "Use signal(\"canSave\")" 657-667 "signal(\"canSave\")" (not preferred)
   fix "Make it a $$ literal, where $canSave is a signal" 657-667 "$$\"$canSave\"" (not preferred)
   fix "Escape as \\$canSave" 658-666 "\\$canSave" (not preferred)
-kotlin-interpolation 689-694 hint: Kotlin fills in its own page here, so the browser gets the server's value and not a signal. For the signal, make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$page.
-  fix "Use signal(\"page\")" 688-695 "signal(\"page\")" (not preferred)
-  fix "Make it a $$ literal, where $page is a signal" 688-695 "$$\"$page\"" (not preferred)
-  fix "Escape as \\$page" 689-694 "\\$page" (not preferred)
+kotlin-interpolation 689-694 error: Kotlin fills in $page here, so the browser never gets the signal. Write signal("page") instead of the string, or page.toString() if you mean Kotlin's value.
+  fix "Use signal(\"page\")" 688-695 "signal(\"page\")"
+  fix "Make it a $$ literal, where $page is a signal" 688-695 "$$\"$page\""
+  fix "Escape as \\$page" 689-694 "\\$page"
 == corpus/kotlin-meant.json: the index of repeat
 == corpus/kotlin-meant.json: the index of forEachIndexed
 == corpus/kotlin-meant.json: the variable of a loop beside a signal
@@ -13550,9 +13550,9 @@ value-as-expression 239-270 warning: Datastar runs data-on as code, and nothing 
 kotlin-interpolation 170-176 error: Kotlin fills in $total here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$total.
   fix "Make it a $$ literal, where $total is a signal" 157-181 "$$\"'Total: ' + $total * 2\""
   fix "Escape as \\$total" 170-176 "\\$total"
-kotlin-interpolation 214-219 hint: Kotlin fills in its own size here, so the browser gets the server's value and not a signal. For the signal, make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$size.
-  fix "Make it a $$ literal, where $size is a signal" 202-224 "$$\"'Size: ' + $size * 2\"" (not preferred)
-  fix "Escape as \\$size" 214-219 "\\$size" (not preferred)
+kotlin-interpolation 214-219 error: Kotlin fills in $size here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$size.
+  fix "Make it a $$ literal, where $size is a signal" 202-224 "$$\"'Size: ' + $size * 2\""
+  fix "Escape as \\$size" 214-219 "\\$size"
 == corpus/kotlin-modifiers.json: modifiers the DSL refuses as it renders
 modifier-args 143-157 error: Streamlord throws at render: leading needs duration, which is not set.
 modifier-args 199-214 error: Streamlord throws at render: threshold must be between 0 and 100.

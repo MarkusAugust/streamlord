@@ -1366,7 +1366,10 @@ public class Analyzer {
         helpers: Set<String>? = null,
     ): List<Issue> {
         val regions = jsRegions(s.text)
-        val declares = attribute.substringAfter(opts.prefix).substringBefore(':') == "signals"
+        val named = attribute.substringAfter(opts.prefix).substringBefore(':')
+        val declares = named == "signals"
+        // `dataText("$count")` that reads no signal shows a number that never changes, which nobody writes data-text for.
+        val showsNothing = named in TEXT_ATTRIBUTES && !s.writesSignals
         val facts = HashMap<Int, ValueFact?>()
 
         fun fact(ip: Interpolation) = facts.getOrPut(ip.start) { factOf(s, src, opts, ip).plain() }
@@ -1388,7 +1391,7 @@ public class Analyzer {
                     declares,
                     namesSignal(s, src, it) || heldExpression(src, opts, it.text, it.start) != null,
                 ) {
-                    own(it) != null && it.text !in fileFacts(src).signals(opts.prefix)
+                    !showsNothing && own(it) != null && it.text !in fileFacts(src).signals(opts.prefix)
                 }
             }
         val dsl = helpers != null && "signal" in helpers
