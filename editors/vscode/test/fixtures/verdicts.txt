@@ -137,9 +137,13 @@ expression-syntax 49-50 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@get('/x', {[k]: 1, retyr: 2})"></div>
 unknown-option 40-45 warning: @get has no option retyr, so Datastar ignores it. Did you mean retry?
   fix "Change to retry" 40-45 "retry"
+bare-name 33-34 warning: JavaScript has no variable k, unless a script on the page declares it. For a signal, write $k.
+  fix "Change to $k" 33-34 "$k" (not preferred)
 == dsl: <div data-on:click="@get('/x', {[k]: 1, retyr: 2})"></div>
 unknown-option 118-123 warning: @get has no option retyr, so Datastar ignores it. Did you mean retry?
   fix "Change to retry" 118-123 "retry"
+bare-name 111-112 warning: JavaScript has no variable k, unless a script on the page declares it. For a signal, write \\$k.
+  fix "Change to $k" 111-112 "\\$k" (not preferred)
 == html: <div data-on:click="@get('/x', {."></div>
 expression-syntax 32-33 error: Datastar expression: Unexpected '.'
 == html: <div data-on:click="@get('/x', {.."></div>
@@ -173,9 +177,13 @@ expression-syntax 47-48 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@get('/x', {...o, retyr: 2})"></div>
 unknown-option 38-43 warning: @get has no option retyr, so Datastar ignores it. Did you mean retry?
   fix "Change to retry" 38-43 "retry"
+bare-name 35-36 warning: JavaScript has no variable o, unless a script on the page declares it. For a signal, write $o.
+  fix "Change to $o" 35-36 "$o" (not preferred)
 == dsl: <div data-on:click="@get('/x', {...o, retyr: 2})"></div>
 unknown-option 116-121 warning: @get has no option retyr, so Datastar ignores it. Did you mean retry?
   fix "Change to retry" 116-121 "retry"
+bare-name 113-114 warning: JavaScript has no variable o, unless a script on the page declares it. For a signal, write \\$o.
+  fix "Change to $o" 113-114 "\\$o" (not preferred)
 == html: <div data-on:click="@get(."></div>
 expression-syntax 25-26 error: Datastar expression: Unexpected '.'
 == html: <div data-on:click="@get(.."></div>
@@ -185,7 +193,11 @@ expression-syntax 28-29 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@get(...a"></div>
 expression-syntax 29-30 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@get(...a)"></div>
+bare-name 28-29 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 28-29 "$a" (not preferred)
 == dsl: <div data-on:click="@get(...a)"></div>
+bare-name 106-107 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 106-107 "\\$a" (not preferred)
 == html: <div data-on:click="@get('/x', ."></div>
 expression-syntax 31-32 error: Datastar expression: Unexpected '.'
 == html: <div data-on:click="@get('/x', .."></div>
@@ -195,7 +207,11 @@ expression-syntax 34-35 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@get('/x', ...a"></div>
 expression-syntax 35-36 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@get('/x', ...a)"></div>
+bare-name 34-35 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 34-35 "$a" (not preferred)
 == dsl: <div data-on:click="@get('/x', ...a)"></div>
+bare-name 112-113 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 112-113 "\\$a" (not preferred)
 == html: <div data-on:click="@get('/x,"></div>
 expression-syntax 25-29 error: Datastar expression: Unterminated string constant
 == html: <div data-on:click="@get('/x,("></div>
@@ -933,10 +949,20 @@ action-arity 113-118 warning: @get takes at most 2 arguments, as in @get(uri, op
 == html: <div data-on:datastar-fetch=""></div>
 missing-value 5-27 error: data-on needs a value; without one Datastar raises ValueRequired.
 == html: <div data-on:datastar-fetch="s"></div>
+bare-name 29-30 warning: JavaScript has no variable s, unless a script on the page declares it. For a signal, write $s.
+  fix "Change to $s" 29-30 "$s" (not preferred)
 == html: <div data-on:datastar-fetch="sw"></div>
+bare-name 29-31 warning: JavaScript has no variable sw, unless a script on the page declares it. For a signal, write $sw.
+  fix "Change to $sw" 29-31 "$sw" (not preferred)
 == html: <div data-on:datastar-fetch="swi"></div>
+bare-name 29-32 warning: JavaScript has no variable swi, unless a script on the page declares it. For a signal, write $swi.
+  fix "Change to $swi" 29-32 "$swi" (not preferred)
 == html: <div data-on:datastar-fetch="swit"></div>
+bare-name 29-33 warning: JavaScript has no variable swit, unless a script on the page declares it. For a signal, write $swit.
+  fix "Change to $swit" 29-33 "$swit" (not preferred)
 == html: <div data-on:datastar-fetch="switc"></div>
+bare-name 29-34 warning: JavaScript has no variable switc, unless a script on the page declares it. For a signal, write $switc.
+  fix "Change to $switc" 29-34 "$switc" (not preferred)
 == html: <div data-on:datastar-fetch="switch"></div>
 expression-syntax 35-36 error: Datastar expression: Unexpected end of input
 == html: <div data-on:datastar-fetch="switch "></div>
@@ -1020,7 +1046,11 @@ expression-syntax 74-75 error: Datastar expression: Unexpected end of input
 == html: <div data-on:datastar-fetch="switch (evt.detail.type) { case 'nope' + x: 1 "></div>
 expression-syntax 74-75 error: Datastar expression: Unexpected end of input
 == html: <div data-on:datastar-fetch="switch (evt.detail.type) { case 'nope' + x: 1 }"></div>
+bare-name 70-71 warning: JavaScript has no variable x, unless a script on the page declares it. For a signal, write $x.
+  fix "Change to $x" 70-71 "$x" (not preferred)
 == dsl: <div data-on:datastar-fetch="switch (evt.detail.type) { case 'nope' + x: 1 }"></div>
+bare-name 148-149 warning: JavaScript has no variable x, unless a script on the page declares it. For a signal, write \\$x.
+  fix "Change to $x" 148-149 "\\$x" (not preferred)
 == html: <div data-on:datastar-fetch="switch (evt.detail.type) { case 'nope' ?"></div>
 expression-syntax 69-70 error: Datastar expression: Unexpected end of input
 == html: <div data-on:datastar-fetch="switch (evt.detail.type) { case 'nope' ? "></div>
@@ -1054,7 +1084,11 @@ expression-syntax 82-83 error: Datastar expression: Unexpected end of input
 == html: <div data-on:datastar-fetch="switch (evt.detail.type) { case 'nope' ? 'a' : 'b': 1 }"></div>
 == dsl: <div data-on:datastar-fetch="switch (evt.detail.type) { case 'nope' ? 'a' : 'b': 1 }"></div>
 == html: <div data-on:datastar-fetch="e"></div>
+bare-name 29-30 warning: JavaScript has no variable e, unless a script on the page declares it. For a signal, write $e.
+  fix "Change to $e" 29-30 "$e" (not preferred)
 == html: <div data-on:datastar-fetch="ev"></div>
+bare-name 29-31 warning: JavaScript has no variable ev, unless a script on the page declares it. For a signal, write $ev.
+  fix "Change to $ev" 29-31 "$ev" (not preferred)
 == html: <div data-on:datastar-fetch="evt"></div>
 == html: <div data-on:datastar-fetch="evt."></div>
 expression-syntax 33-34 error: Datastar expression: Unexpected end of input
@@ -1106,6 +1140,8 @@ expression-syntax 54-56 error: Datastar expression: Unterminated string constant
 == html: <div data-on:datastar-fetch="evt.detail.type == 'a' + 'b'"></div>
 == dsl: <div data-on:datastar-fetch="evt.detail.type == 'a' + 'b'"></div>
 == html: <div data-on:datastar-fetch="x"></div>
+bare-name 29-30 warning: JavaScript has no variable x, unless a script on the page declares it. For a signal, write $x.
+  fix "Change to $x" 29-30 "$x" (not preferred)
 == html: <div data-on:datastar-fetch="x."></div>
 expression-syntax 31-32 error: Datastar expression: Unexpected end of input
 == html: <div data-on:datastar-fetch="x.e"></div>
@@ -1592,7 +1628,11 @@ expression-syntax 45-46 error: Datastar expression: Unexpected end of input
 == html: <div data-on:datastar-fetch="'nope' /*c*/ !== "></div>
 expression-syntax 45-46 error: Datastar expression: Unexpected end of input
 == html: <div data-on:datastar-fetch="'nope' /*c*/ !== e"></div>
+bare-name 46-47 warning: JavaScript has no variable e, unless a script on the page declares it. For a signal, write $e.
+  fix "Change to $e" 46-47 "$e" (not preferred)
 == html: <div data-on:datastar-fetch="'nope' /*c*/ !== ev"></div>
+bare-name 46-48 warning: JavaScript has no variable ev, unless a script on the page declares it. For a signal, write $ev.
+  fix "Change to $ev" 46-48 "$ev" (not preferred)
 == html: <div data-on:datastar-fetch="'nope' /*c*/ !== evt"></div>
 == html: <div data-on:datastar-fetch="'nope' /*c*/ !== evt."></div>
 expression-syntax 50-51 error: Datastar expression: Unexpected end of input
@@ -1702,7 +1742,11 @@ expression-syntax 101-102 error: Datastar expression: Unexpected end of input
 == html: <div data-on:datastar-fetch="switch (evt.detail.type) { case 'started': switch (x) { case 'nope': 1 } "></div>
 expression-syntax 101-102 error: Datastar expression: Unexpected end of input
 == html: <div data-on:datastar-fetch="switch (evt.detail.type) { case 'started': switch (x) { case 'nope': 1 } }"></div>
+bare-name 80-81 warning: JavaScript has no variable x, unless a script on the page declares it. For a signal, write $x.
+  fix "Change to $x" 80-81 "$x" (not preferred)
 == dsl: <div data-on:datastar-fetch="switch (evt.detail.type) { case 'started': switch (x) { case 'nope': 1 } }"></div>
+bare-name 158-159 warning: JavaScript has no variable x, unless a script on the page declares it. For a signal, write \\$x.
+  fix "Change to $x" 158-159 "\\$x" (not preferred)
 == html: <div data-on:datastar-fetch="switch (x"></div>
 expression-syntax 38-39 error: Datastar expression: Unexpected end of input
 == html: <div data-on:datastar-fetch="switch (x)"></div>
@@ -1818,6 +1862,8 @@ fetch-event-type 66-72 warning: datastar-fetch is never dispatched with the type
   fix "Change to error" 67-71 "error" (not preferred)
   fix "Change to retrying" 67-71 "retrying" (not preferred)
   fix "Change to retries-failed" 67-71 "retries-failed" (not preferred)
+bare-name 37-38 warning: JavaScript has no variable x, unless a script on the page declares it. For a signal, write $x.
+  fix "Change to $x" 37-38 "$x" (not preferred)
 == dsl: <div data-on:datastar-fetch="switch (x) { case evt.detail.type == 'nope': 1 }"></div>
 fetch-event-type 144-150 warning: datastar-fetch is never dispatched with the type 'nope': Datastar dispatches started, finished, error, retrying, retries-failed, and datastar-patch-elements or datastar-patch-signals as the response sends one.
   fix "Change to started" 145-149 "started" (not preferred)
@@ -1825,6 +1871,8 @@ fetch-event-type 144-150 warning: datastar-fetch is never dispatched with the ty
   fix "Change to error" 145-149 "error" (not preferred)
   fix "Change to retrying" 145-149 "retrying" (not preferred)
   fix "Change to retries-failed" 145-149 "retries-failed" (not preferred)
+bare-name 115-116 warning: JavaScript has no variable x, unless a script on the page declares it. For a signal, write \\$x.
+  fix "Change to $x" 115-116 "\\$x" (not preferred)
 == html: <div data-on:click="@get('/x', {f"></div>
 expression-syntax 33-34 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@get('/x', {fi"></div>
@@ -2032,7 +2080,11 @@ expression-syntax 84-85 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@get('/x', {filterSignals: {include: '/a/i' + x, exclude: '/b/'}}"></div>
 expression-syntax 85-86 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@get('/x', {filterSignals: {include: '/a/i' + x, exclude: '/b/'}})"></div>
+bare-name 66-67 warning: JavaScript has no variable x, unless a script on the page declares it. For a signal, write $x.
+  fix "Change to $x" 66-67 "$x" (not preferred)
 == dsl: <div data-on:click="@get('/x', {filterSignals: {include: '/a/i' + x, exclude: '/b/'}})"></div>
+bare-name 144-145 warning: JavaScript has no variable x, unless a script on the page declares it. For a signal, write \\$x.
+  fix "Change to $x" 144-145 "\\$x" (not preferred)
 == html: <div data-on:click="@get('/x', {o"></div>
 expression-syntax 33-34 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@get('/x', {ot"></div>
@@ -2211,7 +2263,11 @@ expression-syntax 29-31 error: Datastar expression: Unterminated comment
 == html: <div data-on:datastar-fetch="/* it's */"></div>
 == html: <div data-on:datastar-fetch="/* it's */ "></div>
 == html: <div data-on:datastar-fetch="/* it's */ e"></div>
+bare-name 40-41 warning: JavaScript has no variable e, unless a script on the page declares it. For a signal, write $e.
+  fix "Change to $e" 40-41 "$e" (not preferred)
 == html: <div data-on:datastar-fetch="/* it's */ ev"></div>
+bare-name 40-42 warning: JavaScript has no variable ev, unless a script on the page declares it. For a signal, write $ev.
+  fix "Change to $ev" 40-42 "$ev" (not preferred)
 == html: <div data-on:datastar-fetch="/* it's */ evt"></div>
 == html: <div data-on:datastar-fetch="/* it's */ evt."></div>
 expression-syntax 44-45 error: Datastar expression: Unexpected end of input
@@ -2343,6 +2399,8 @@ expression-syntax 36-37 error: Datastar expression: Unexpected ';'
 == dsl: <div data-on:datastar-fetch="$x = ( ; if (evt.detail.type === 'nope') y()"></div>
 expression-syntax 115-116 error: Datastar expression: Unexpected ';'
 == html: <div data-on:datastar-fetch="i"></div>
+bare-name 29-30 warning: JavaScript has no variable i, unless a script on the page declares it. For a signal, write $i.
+  fix "Change to $i" 29-30 "$i" (not preferred)
 == html: <div data-on:datastar-fetch="if"></div>
 expression-syntax 31-32 error: Datastar expression: Unexpected end of input
 == html: <div data-on:datastar-fetch="if "></div>
@@ -2531,9 +2589,17 @@ expression-syntax 52-57 error: Datastar expression: Unterminated string constant
 == html: <div data-on:datastar-fetch="evt.detail['type'] === 'nope'"></div>
 == dsl: <div data-on:datastar-fetch="evt.detail['type'] === 'nope'"></div>
 == html: <div data-on:click="a"></div>
+bare-name 20-21 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 20-21 "$a" (not preferred)
 == html: <div data-on:click="aw"></div>
+bare-name 20-22 warning: JavaScript has no variable aw, unless a script on the page declares it. For a signal, write $aw.
+  fix "Change to $aw" 20-22 "$aw" (not preferred)
 == html: <div data-on:click="awa"></div>
+bare-name 20-23 warning: JavaScript has no variable awa, unless a script on the page declares it. For a signal, write $awa.
+  fix "Change to $awa" 20-23 "$awa" (not preferred)
 == html: <div data-on:click="awai"></div>
+bare-name 20-24 warning: JavaScript has no variable awai, unless a script on the page declares it. For a signal, write $awai.
+  fix "Change to $awai" 20-24 "$awai" (not preferred)
 == html: <div data-on:click="await"></div>
 == html: <div data-on:click="await\n"></div>
 == html: <div data-on:click="await\n1"></div>
@@ -2566,7 +2632,11 @@ expression-syntax 32-36 error: Datastar expression: Unterminated string constant
 == dsl: <div data-on:click="await\n/*c*/ 'abc"></div>
 expression-syntax 111-115 error: Datastar expression: Unterminated string constant
 == html: <div data-on:click="x"></div>
+bare-name 20-21 warning: JavaScript has no variable x, unless a script on the page declares it. For a signal, write $x.
+  fix "Change to $x" 20-21 "$x" (not preferred)
 == html: <div data-on:click="x "></div>
+bare-name 20-21 warning: JavaScript has no variable x, unless a script on the page declares it. For a signal, write $x.
+  fix "Change to $x" 20-21 "$x" (not preferred)
 == html: <div data-on:click="x ."></div>
 expression-syntax 23-24 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="x . "></div>
@@ -3061,10 +3131,14 @@ unknown-option 131-136 warning: @get has no option retyr, so Datastar ignores it
 expression-syntax 38-39 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@get('/x', {retyr})"></div>
 unknown-option 32-37 warning: @get has no option retyr, so Datastar ignores it. Did you mean retry?
-  fix "Change to retry" 32-37 "retry"
+  fix "Change to retry" 32-37 "retry: retyr"
+bare-name 32-37 warning: JavaScript has no variable retyr, unless a script on the page declares it. For a signal, write $retyr.
+  fix "Change to $retyr" 32-37 "retyr: $retyr" (not preferred)
 == dsl: <div data-on:click="@get('/x', {retyr})"></div>
 unknown-option 110-115 warning: @get has no option retyr, so Datastar ignores it. Did you mean retry?
-  fix "Change to retry" 110-115 "retry"
+  fix "Change to retry" 110-115 "retry: retyr"
+bare-name 110-115 warning: JavaScript has no variable retyr, unless a script on the page declares it. For a signal, write \\$retyr.
+  fix "Change to $retyr" 110-115 "retyr: \\$retyr" (not preferred)
 == html: <div data-on:click="@get('/x', {g"></div>
 expression-syntax 33-34 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@get('/x', {ge"></div>
@@ -3348,7 +3422,11 @@ expression-syntax 27-28 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@peek($x"></div>
 expression-syntax 28-29 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@peek($x)"></div>
+action-argument 26-28 warning: @peek takes a function, as in @peek(() => expr), and $x is a value, so Datastar throws a TypeError as it calls it.
+  fix "Add () =>" 26-26 "() => "
 == dsl: <div data-on:click="@peek($x)"></div>
+action-argument 104-107 warning: @peek takes a function, as in @peek(() => expr), and $x is a value, so Datastar throws a TypeError as it calls it.
+  fix "Add () =>" 104-104 "() => "
 == html: <div data-on:click="@f"></div>
 expression-syntax 20-22 error: An action is called with parentheses: @f(...).
 == html: <div data-on:click="@fi"></div>
@@ -3523,6 +3601,8 @@ action-argument 104-107 warning: @intl takes one of 'datetime', 'number', 'plura
 action-argument 112-113 warning: @intl takes an object as options, and 2 is a number.
 pro-action 98-103 hint: @intl is a Datastar Pro action; it needs the Pro bundle.
 == html: <div data-on:click="f"></div>
+bare-name 20-21 warning: JavaScript has no variable f, unless a script on the page declares it. For a signal, write $f.
+  fix "Change to $f" 20-21 "$f" (not preferred)
 == html: <div data-on:click="f("></div>
 expression-syntax 22-23 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="f(@"></div>
@@ -3717,10 +3797,20 @@ action-arity 118-119 warning: @get takes at most 2 arguments, as in @get(uri, op
 action-argument 112-113 warning: @get takes a string as uri, and 2 is a number, so Datastar throws FetchNoUrlProvided and sends nothing.
 action-argument 115-116 warning: @get takes an object of options as options, and 3 is a number, so Datastar reads every option at its default.
 == html: <div data-on:click="s"></div>
+bare-name 20-21 warning: JavaScript has no variable s, unless a script on the page declares it. For a signal, write $s.
+  fix "Change to $s" 20-21 "$s" (not preferred)
 == html: <div data-on:click="sw"></div>
+bare-name 20-22 warning: JavaScript has no variable sw, unless a script on the page declares it. For a signal, write $sw.
+  fix "Change to $sw" 20-22 "$sw" (not preferred)
 == html: <div data-on:click="swi"></div>
+bare-name 20-23 warning: JavaScript has no variable swi, unless a script on the page declares it. For a signal, write $swi.
+  fix "Change to $swi" 20-23 "$swi" (not preferred)
 == html: <div data-on:click="swit"></div>
+bare-name 20-24 warning: JavaScript has no variable swit, unless a script on the page declares it. For a signal, write $swit.
+  fix "Change to $swit" 20-24 "$swit" (not preferred)
 == html: <div data-on:click="switc"></div>
+bare-name 20-25 warning: JavaScript has no variable switc, unless a script on the page declares it. For a signal, write $switc.
+  fix "Change to $switc" 20-25 "$switc" (not preferred)
 == html: <div data-on:click="switch"></div>
 expression-syntax 26-27 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="switch "></div>
@@ -3886,6 +3976,8 @@ expression-syntax 44-45 error: Datastar expression: Unexpected end of input
 == dsl: <div data-on:click="@get('/x', {retyr: 1}) +"></div>
 expression-syntax 122-123 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="a "></div>
+bare-name 20-21 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 20-21 "$a" (not preferred)
 == html: <div data-on:click="a b"></div>
 expression-syntax 22-23 error: Datastar expression: Unexpected 'b'
 == html: <div data-on:click="a b "></div>
@@ -4283,7 +4375,11 @@ expression-syntax 28-29 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@get(a = 1"></div>
 expression-syntax 30-31 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@get(a = 1)"></div>
+bare-name 25-26 warning: This sets a JavaScript variable named a, and no signal. For a signal, write $a; for the variable, window.a.
+  fix "Change to $a" 25-26 "$a" (not preferred)
 == dsl: <div data-on:click="@get(a = 1)"></div>
+bare-name 103-104 warning: This sets a JavaScript variable named a, and no signal. For a signal, write \\$a; for the variable, window.a.
+  fix "Change to $a" 103-104 "\\$a" (not preferred)
 == html: <div data-on:click="@get(ne"></div>
 expression-syntax 27-28 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@get(new"></div>
@@ -4383,7 +4479,11 @@ expression-syntax 27-28 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@get(x++"></div>
 expression-syntax 28-29 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@get(x++)"></div>
+bare-name 25-26 warning: JavaScript has no variable x, unless a script on the page declares it. For a signal, write $x.
+  fix "Change to $x" 25-26 "$x" (not preferred)
 == dsl: <div data-on:click="@get(x++)"></div>
+bare-name 103-104 warning: JavaScript has no variable x, unless a script on the page declares it. For a signal, write \\$x.
+  fix "Change to $x" 103-104 "\\$x" (not preferred)
 == html: <div data-on:click="@get(2"></div>
 expression-syntax 26-27 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@get(2 "></div>
@@ -4449,8 +4549,12 @@ expression-syntax 25-26 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="`a${b}"></div>
 expression-syntax 26-27 error: Datastar expression: Unterminated template literal
 == html: <div data-computed="`a${b}`"></div>
+bare-name 24-25 warning: JavaScript has no variable b, unless a script on the page declares it. For a signal, write $b.
+  fix "Change to $b" 24-25 "$b" (not preferred)
 computed-value 20-27 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == dsl: <div data-computed="`a${b}`"></div>
+bare-name 103-104 warning: JavaScript has no variable b, unless a script on the page declares it. For a signal, write \\$b.
+  fix "Change to $b" 103-104 "\\$b" (not preferred)
 computed-value 98-106 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == html: <div data-computed="/"></div>
 expression-syntax 21-22 error: Datastar expression: Unterminated regular expression
@@ -4461,44 +4565,90 @@ computed-value 20-23 warning: Without a key, data-computed takes an object of fu
 == dsl: <div data-computed="/x/"></div>
 computed-value 98-101 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == html: <div data-computed="t"></div>
+bare-name 20-21 warning: JavaScript has no variable t, unless a script on the page declares it. For a signal, write $t.
+  fix "Change to $t" 20-21 "$t" (not preferred)
 == html: <div data-computed="tr"></div>
+bare-name 20-22 warning: JavaScript has no variable tr, unless a script on the page declares it. For a signal, write $tr.
+  fix "Change to $tr" 20-22 "$tr" (not preferred)
 == html: <div data-computed="tru"></div>
+bare-name 20-23 warning: JavaScript has no variable tru, unless a script on the page declares it. For a signal, write $tru.
+  fix "Change to $tru" 20-23 "$tru" (not preferred)
 == html: <div data-computed="true"></div>
 computed-value 20-24 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == dsl: <div data-computed="true"></div>
 computed-value 98-102 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == html: <div data-computed="n"></div>
+bare-name 20-21 warning: JavaScript has no variable n, unless a script on the page declares it. For a signal, write $n.
+  fix "Change to $n" 20-21 "$n" (not preferred)
 == html: <div data-computed="nu"></div>
+bare-name 20-22 warning: JavaScript has no variable nu, unless a script on the page declares it. For a signal, write $nu.
+  fix "Change to $nu" 20-22 "$nu" (not preferred)
 == html: <div data-computed="nul"></div>
+bare-name 20-23 warning: JavaScript has no variable nul, unless a script on the page declares it. For a signal, write $nul.
+  fix "Change to $nul" 20-23 "$nul" (not preferred)
 == html: <div data-computed="null"></div>
 computed-value 20-24 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == dsl: <div data-computed="null"></div>
 computed-value 98-102 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == html: <div data-computed="u"></div>
+bare-name 20-21 warning: JavaScript has no variable u, unless a script on the page declares it. For a signal, write $u.
+  fix "Change to $u" 20-21 "$u" (not preferred)
 == html: <div data-computed="un"></div>
+bare-name 20-22 warning: JavaScript has no variable un, unless a script on the page declares it. For a signal, write $un.
+  fix "Change to $un" 20-22 "$un" (not preferred)
 == html: <div data-computed="und"></div>
+bare-name 20-23 warning: JavaScript has no variable und, unless a script on the page declares it. For a signal, write $und.
+  fix "Change to $und" 20-23 "$und" (not preferred)
 == html: <div data-computed="unde"></div>
+bare-name 20-24 warning: JavaScript has no variable unde, unless a script on the page declares it. For a signal, write $unde.
+  fix "Change to $unde" 20-24 "$unde" (not preferred)
 == html: <div data-computed="undef"></div>
+bare-name 20-25 warning: JavaScript has no variable undef, unless a script on the page declares it. For a signal, write $undef.
+  fix "Change to $undef" 20-25 "$undef" (not preferred)
 == html: <div data-computed="undefi"></div>
+bare-name 20-26 warning: JavaScript has no variable undefi, unless a script on the page declares it. For a signal, write $undefi.
+  fix "Change to $undefi" 20-26 "$undefi" (not preferred)
 == html: <div data-computed="undefin"></div>
+bare-name 20-27 warning: JavaScript has no variable undefin, unless a script on the page declares it. For a signal, write $undefin.
+  fix "Change to $undefin" 20-27 "$undefin" (not preferred)
 == html: <div data-computed="undefine"></div>
+bare-name 20-28 warning: JavaScript has no variable undefine, unless a script on the page declares it. For a signal, write $undefine.
+  fix "Change to $undefine" 20-28 "$undefine" (not preferred)
 == html: <div data-computed="undefined"></div>
 computed-value 20-29 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == dsl: <div data-computed="undefined"></div>
 computed-value 98-107 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == html: <div data-computed="N"></div>
+bare-name 20-21 warning: JavaScript has no variable N, unless a script on the page declares it. For a signal, write $N.
+  fix "Change to $N" 20-21 "$N" (not preferred)
 == html: <div data-computed="Na"></div>
+bare-name 20-22 warning: JavaScript has no variable Na, unless a script on the page declares it. For a signal, write $Na.
+  fix "Change to $Na" 20-22 "$Na" (not preferred)
 == html: <div data-computed="NaN"></div>
 computed-value 20-23 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == dsl: <div data-computed="NaN"></div>
 computed-value 98-101 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == html: <div data-computed="I"></div>
+bare-name 20-21 warning: JavaScript has no variable I, unless a script on the page declares it. For a signal, write $I.
+  fix "Change to $I" 20-21 "$I" (not preferred)
 == html: <div data-computed="In"></div>
+bare-name 20-22 warning: JavaScript has no variable In, unless a script on the page declares it. For a signal, write $In.
+  fix "Change to $In" 20-22 "$In" (not preferred)
 == html: <div data-computed="Inf"></div>
+bare-name 20-23 warning: JavaScript has no variable Inf, unless a script on the page declares it. For a signal, write $Inf.
+  fix "Change to $Inf" 20-23 "$Inf" (not preferred)
 == html: <div data-computed="Infi"></div>
+bare-name 20-24 warning: JavaScript has no variable Infi, unless a script on the page declares it. For a signal, write $Infi.
+  fix "Change to $Infi" 20-24 "$Infi" (not preferred)
 == html: <div data-computed="Infin"></div>
+bare-name 20-25 warning: JavaScript has no variable Infin, unless a script on the page declares it. For a signal, write $Infin.
+  fix "Change to $Infin" 20-25 "$Infin" (not preferred)
 == html: <div data-computed="Infini"></div>
+bare-name 20-26 warning: JavaScript has no variable Infini, unless a script on the page declares it. For a signal, write $Infini.
+  fix "Change to $Infini" 20-26 "$Infini" (not preferred)
 == html: <div data-computed="Infinit"></div>
+bare-name 20-27 warning: JavaScript has no variable Infinit, unless a script on the page declares it. For a signal, write $Infinit.
+  fix "Change to $Infinit" 20-27 "$Infinit" (not preferred)
 == html: <div data-computed="Infinity"></div>
 computed-value 20-28 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == dsl: <div data-computed="Infinity"></div>
@@ -4538,7 +4688,11 @@ expression-syntax 22-23 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="1, 2"></div>
 == dsl: <div data-computed="1, 2"></div>
 == html: <div data-computed="a"></div>
+bare-name 20-21 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 20-21 "$a" (not preferred)
 == html: <div data-computed="a "></div>
+bare-name 20-21 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 20-21 "$a" (not preferred)
 == html: <div data-computed="a ?"></div>
 expression-syntax 23-24 error: Datastar expression: Unexpected end of input. If data-computed is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
 == html: <div data-computed="a ? "></div>
@@ -4552,7 +4706,11 @@ expression-syntax 27-28 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="a ? 1 : "></div>
 expression-syntax 27-28 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="a ? 1 : 2"></div>
+bare-name 20-21 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 20-21 "$a" (not preferred)
 == dsl: <div data-computed="a ? 1 : 2"></div>
+bare-name 98-99 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 98-99 "\\$a" (not preferred)
 == html: <div data-computed="a |"></div>
 expression-syntax 23-24 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="a ||"></div>
@@ -4560,13 +4718,21 @@ expression-syntax 24-25 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="a || "></div>
 expression-syntax 24-25 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="a || 1"></div>
+bare-name 20-21 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 20-21 "$a" (not preferred)
 == dsl: <div data-computed="a || 1"></div>
+bare-name 98-99 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 98-99 "\\$a" (not preferred)
 == html: <div data-computed="a ??"></div>
 expression-syntax 24-25 error: Datastar expression: Unexpected end of input. If data-computed is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
 == html: <div data-computed="a ?? "></div>
 expression-syntax 24-25 error: Datastar expression: Unexpected end of input. If data-computed is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
 == html: <div data-computed="a ?? 1"></div>
+bare-name 20-21 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 20-21 "$a" (not preferred)
 == dsl: <div data-computed="a ?? 1"></div>
+bare-name 98-99 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 98-99 "\\$a" (not preferred)
 == html: <div data-computed="a &"></div>
 expression-syntax 23-24 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="a &&"></div>
@@ -4574,23 +4740,43 @@ expression-syntax 24-25 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="a && "></div>
 expression-syntax 24-25 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="a && 1"></div>
+bare-name 20-21 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 20-21 "$a" (not preferred)
 == dsl: <div data-computed="a && 1"></div>
+bare-name 98-99 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 98-99 "\\$a" (not preferred)
 == html: <div data-computed="a | "></div>
 expression-syntax 23-24 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="a | 1"></div>
+bare-name 20-21 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 20-21 "$a" (not preferred)
 computed-value 20-25 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == dsl: <div data-computed="a | 1"></div>
+bare-name 98-99 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 98-99 "\\$a" (not preferred)
 computed-value 98-103 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == html: <div data-computed="!"></div>
 expression-syntax 21-22 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="!a"></div>
+bare-name 21-22 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 21-22 "$a" (not preferred)
 computed-value 20-22 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == dsl: <div data-computed="!a"></div>
+bare-name 99-100 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 99-100 "\\$a" (not preferred)
 computed-value 98-100 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == html: <div data-computed="ty"></div>
+bare-name 20-22 warning: JavaScript has no variable ty, unless a script on the page declares it. For a signal, write $ty.
+  fix "Change to $ty" 20-22 "$ty" (not preferred)
 == html: <div data-computed="typ"></div>
+bare-name 20-23 warning: JavaScript has no variable typ, unless a script on the page declares it. For a signal, write $typ.
+  fix "Change to $typ" 20-23 "$typ" (not preferred)
 == html: <div data-computed="type"></div>
+bare-name 20-24 warning: JavaScript has no variable type, unless a script on the page declares it. For a signal, write $type.
+  fix "Change to $type" 20-24 "$type" (not preferred)
 == html: <div data-computed="typeo"></div>
+bare-name 20-25 warning: JavaScript has no variable typeo, unless a script on the page declares it. For a signal, write $typeo.
+  fix "Change to $typeo" 20-25 "$typeo" (not preferred)
 == html: <div data-computed="typeof"></div>
 expression-syntax 26-27 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="typeof "></div>
@@ -4600,8 +4786,14 @@ computed-value 20-28 warning: Without a key, data-computed takes an object of fu
 == dsl: <div data-computed="typeof a"></div>
 computed-value 98-106 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == html: <div data-computed="v"></div>
+bare-name 20-21 warning: JavaScript has no variable v, unless a script on the page declares it. For a signal, write $v.
+  fix "Change to $v" 20-21 "$v" (not preferred)
 == html: <div data-computed="vo"></div>
+bare-name 20-22 warning: JavaScript has no variable vo, unless a script on the page declares it. For a signal, write $vo.
+  fix "Change to $vo" 20-22 "$vo" (not preferred)
 == html: <div data-computed="voi"></div>
+bare-name 20-23 warning: JavaScript has no variable voi, unless a script on the page declares it. For a signal, write $voi.
+  fix "Change to $voi" 20-23 "$voi" (not preferred)
 == html: <div data-computed="void"></div>
 expression-syntax 24-25 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="void "></div>
@@ -4611,15 +4803,27 @@ computed-value 20-26 warning: Without a key, data-computed takes an object of fu
 == dsl: <div data-computed="void 0"></div>
 computed-value 98-104 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == html: <div data-computed="d"></div>
+bare-name 20-21 warning: JavaScript has no variable d, unless a script on the page declares it. For a signal, write $d.
+  fix "Change to $d" 20-21 "$d" (not preferred)
 == html: <div data-computed="de"></div>
+bare-name 20-22 warning: JavaScript has no variable de, unless a script on the page declares it. For a signal, write $de.
+  fix "Change to $de" 20-22 "$de" (not preferred)
 == html: <div data-computed="del"></div>
+bare-name 20-23 warning: JavaScript has no variable del, unless a script on the page declares it. For a signal, write $del.
+  fix "Change to $del" 20-23 "$del" (not preferred)
 == html: <div data-computed="dele"></div>
+bare-name 20-24 warning: JavaScript has no variable dele, unless a script on the page declares it. For a signal, write $dele.
+  fix "Change to $dele" 20-24 "$dele" (not preferred)
 == html: <div data-computed="delet"></div>
+bare-name 20-25 warning: JavaScript has no variable delet, unless a script on the page declares it. For a signal, write $delet.
+  fix "Change to $delet" 20-25 "$delet" (not preferred)
 == html: <div data-computed="delete"></div>
 expression-syntax 26-27 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="delete "></div>
 expression-syntax 26-27 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="delete a"></div>
+bare-name 27-28 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 27-28 "$a" (not preferred)
 computed-value 20-28 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == html: <div data-computed="delete a."></div>
 expression-syntax 29-30 error: Datastar expression: Unexpected end of input. If data-computed is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
@@ -4634,11 +4838,19 @@ computed-value 20-23 warning: Without a key, data-computed takes an object of fu
 == dsl: <div data-computed="a++"></div>
 computed-value 98-101 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == html: <div data-computed="-a"></div>
+bare-name 21-22 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 21-22 "$a" (not preferred)
 computed-value 20-22 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == dsl: <div data-computed="-a"></div>
+bare-name 99-100 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 99-100 "\\$a" (not preferred)
 computed-value 98-100 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == html: <div data-computed="x"></div>
+bare-name 20-21 warning: JavaScript has no variable x, unless a script on the page declares it. For a signal, write $x.
+  fix "Change to $x" 20-21 "$x" (not preferred)
 == html: <div data-computed="x "></div>
+bare-name 20-21 warning: JavaScript has no variable x, unless a script on the page declares it. For a signal, write $x.
+  fix "Change to $x" 20-21 "$x" (not preferred)
 == html: <div data-computed="x ="></div>
 expression-syntax 23-24 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="x =>"></div>
@@ -4648,8 +4860,14 @@ expression-syntax 24-25 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="x => 1"></div>
 == dsl: <div data-computed="x => 1"></div>
 == html: <div data-computed="as"></div>
+bare-name 20-22 warning: JavaScript has no variable as, unless a script on the page declares it. For a signal, write $as.
+  fix "Change to $as" 20-22 "$as" (not preferred)
 == html: <div data-computed="asy"></div>
+bare-name 20-23 warning: JavaScript has no variable asy, unless a script on the page declares it. For a signal, write $asy.
+  fix "Change to $asy" 20-23 "$asy" (not preferred)
 == html: <div data-computed="asyn"></div>
+bare-name 20-24 warning: JavaScript has no variable asyn, unless a script on the page declares it. For a signal, write $asyn.
+  fix "Change to $asyn" 20-24 "$asyn" (not preferred)
 == html: <div data-computed="async"></div>
 == html: <div data-computed="async "></div>
 == html: <div data-computed="async ("></div>
@@ -4665,12 +4883,26 @@ expression-syntax 31-32 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="async () => 1"></div>
 == dsl: <div data-computed="async () => 1"></div>
 == html: <div data-computed="f"></div>
+bare-name 20-21 warning: JavaScript has no variable f, unless a script on the page declares it. For a signal, write $f.
+  fix "Change to $f" 20-21 "$f" (not preferred)
 == html: <div data-computed="fu"></div>
+bare-name 20-22 warning: JavaScript has no variable fu, unless a script on the page declares it. For a signal, write $fu.
+  fix "Change to $fu" 20-22 "$fu" (not preferred)
 == html: <div data-computed="fun"></div>
+bare-name 20-23 warning: JavaScript has no variable fun, unless a script on the page declares it. For a signal, write $fun.
+  fix "Change to $fun" 20-23 "$fun" (not preferred)
 == html: <div data-computed="func"></div>
+bare-name 20-24 warning: JavaScript has no variable func, unless a script on the page declares it. For a signal, write $func.
+  fix "Change to $func" 20-24 "$func" (not preferred)
 == html: <div data-computed="funct"></div>
+bare-name 20-25 warning: JavaScript has no variable funct, unless a script on the page declares it. For a signal, write $funct.
+  fix "Change to $funct" 20-25 "$funct" (not preferred)
 == html: <div data-computed="functi"></div>
+bare-name 20-26 warning: JavaScript has no variable functi, unless a script on the page declares it. For a signal, write $functi.
+  fix "Change to $functi" 20-26 "$functi" (not preferred)
 == html: <div data-computed="functio"></div>
+bare-name 20-27 warning: JavaScript has no variable functio, unless a script on the page declares it. For a signal, write $functio.
+  fix "Change to $functio" 20-27 "$functio" (not preferred)
 == html: <div data-computed="function"></div>
 expression-syntax 28-29 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="function("></div>
@@ -4682,6 +4914,8 @@ expression-syntax 31-32 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="function(){}"></div>
 == dsl: <div data-computed="function(){}"></div>
 == html: <div data-computed="ne"></div>
+bare-name 20-22 warning: JavaScript has no variable ne, unless a script on the page declares it. For a signal, write $ne.
+  fix "Change to $ne" 20-22 "$ne" (not preferred)
 == html: <div data-computed="new"></div>
 expression-syntax 23-24 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="new "></div>
@@ -4735,8 +4969,12 @@ expression-syntax 23-24 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="[f, 1"></div>
 expression-syntax 25-26 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="[f, 1]"></div>
+bare-name 21-22 warning: JavaScript has no variable f, unless a script on the page declares it. For a signal, write $f.
+  fix "Change to $f" 21-22 "$f" (not preferred)
 computed-value 20-26 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == dsl: <div data-computed="[f, 1]"></div>
+bare-name 99-100 warning: JavaScript has no variable f, unless a script on the page declares it. For a signal, write \\$f.
+  fix "Change to $f" 99-100 "\\$f" (not preferred)
 computed-value 98-104 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == html: <div data-computed="[."></div>
 expression-syntax 21-22 error: Datastar expression: Unexpected '.'
@@ -4753,11 +4991,19 @@ expression-syntax 26-27 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="[...a, 1"></div>
 expression-syntax 28-29 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="[...a, 1]"></div>
+bare-name 24-25 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 24-25 "$a" (not preferred)
 computed-value 20-29 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == dsl: <div data-computed="[...a, 1]"></div>
+bare-name 102-103 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 102-103 "\\$a" (not preferred)
 computed-value 98-107 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == html: <div data-computed="[f]"></div>
+bare-name 21-22 warning: JavaScript has no variable f, unless a script on the page declares it. For a signal, write $f.
+  fix "Change to $f" 21-22 "$f" (not preferred)
 == dsl: <div data-computed="[f]"></div>
+bare-name 99-100 warning: JavaScript has no variable f, unless a script on the page declares it. For a signal, write \\$f.
+  fix "Change to $f" 99-100 "\\$f" (not preferred)
 == html: <div data-computed="[["></div>
 expression-syntax 22-23 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="[[1"></div>
@@ -4775,9 +5021,17 @@ expression-syntax 22-23 error: Datastar expression: Unterminated template
 == html: <div data-computed="f`x`"></div>
 == dsl: <div data-computed="f`x`"></div>
 == html: <div data-computed="c"></div>
+bare-name 20-21 warning: JavaScript has no variable c, unless a script on the page declares it. For a signal, write $c.
+  fix "Change to $c" 20-21 "$c" (not preferred)
 == html: <div data-computed="cl"></div>
+bare-name 20-22 warning: JavaScript has no variable cl, unless a script on the page declares it. For a signal, write $cl.
+  fix "Change to $cl" 20-22 "$cl" (not preferred)
 == html: <div data-computed="cla"></div>
+bare-name 20-23 warning: JavaScript has no variable cla, unless a script on the page declares it. For a signal, write $cla.
+  fix "Change to $cla" 20-23 "$cla" (not preferred)
 == html: <div data-computed="clas"></div>
+bare-name 20-24 warning: JavaScript has no variable clas, unless a script on the page declares it. For a signal, write $clas.
+  fix "Change to $clas" 20-24 "$clas" (not preferred)
 == html: <div data-computed="class"></div>
 expression-syntax 25-26 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="class "></div>
@@ -4787,7 +5041,11 @@ expression-syntax 27-28 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="class {}"></div>
 == dsl: <div data-computed="class {}"></div>
 == html: <div data-computed="th"></div>
+bare-name 20-22 warning: JavaScript has no variable th, unless a script on the page declares it. For a signal, write $th.
+  fix "Change to $th" 20-22 "$th" (not preferred)
 == html: <div data-computed="thi"></div>
+bare-name 20-23 warning: JavaScript has no variable thi, unless a script on the page declares it. For a signal, write $thi.
+  fix "Change to $thi" 20-23 "$thi" (not preferred)
 == html: <div data-computed="this"></div>
 == dsl: <div data-computed="this"></div>
 == html: <div data-computed="x = "></div>
@@ -4904,8 +5162,16 @@ expression-syntax 24-25 error: Datastar expression: Unexpected end of input. If 
 == html: <div data-computed="a in "></div>
 expression-syntax 24-25 error: Datastar expression: Unexpected end of input. If data-computed is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
 == html: <div data-computed="a in b"></div>
+bare-name 20-21 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 20-21 "$a" (not preferred)
+bare-name 25-26 warning: JavaScript has no variable b, unless a script on the page declares it. For a signal, write $b.
+  fix "Change to $b" 25-26 "$b" (not preferred)
 computed-value 20-26 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == dsl: <div data-computed="a in b"></div>
+bare-name 98-99 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 98-99 "\\$a" (not preferred)
+bare-name 103-104 warning: JavaScript has no variable b, unless a script on the page declares it. For a signal, write \\$b.
+  fix "Change to $b" 103-104 "\\$b" (not preferred)
 computed-value 98-104 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == html: <div data-computed="a ins"></div>
 expression-syntax 22-25 error: Datastar expression: Unexpected 'ins'. If data-computed is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
@@ -4926,8 +5192,12 @@ expression-syntax 32-33 error: Datastar expression: Unexpected end of input. If 
 == html: <div data-computed="a instanceof "></div>
 expression-syntax 32-33 error: Datastar expression: Unexpected end of input. If data-computed is another library's here, data-ignore on the element, or an aliased bundle, keeps Datastar off it.
 == html: <div data-computed="a instanceof B"></div>
+bare-name 20-21 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 20-21 "$a" (not preferred)
 computed-value 20-34 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == dsl: <div data-computed="a instanceof B"></div>
+bare-name 98-99 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 98-99 "\\$a" (not preferred)
 computed-value 98-112 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == html: <div data-computed="1 <"></div>
 expression-syntax 23-24 error: Datastar expression: Unexpected end of input
@@ -4972,8 +5242,14 @@ computed-value 20-22 warning: Without a key, data-computed takes an object of fu
 == dsl: <div data-computed=".5"></div>
 computed-value 98-100 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == html: <div data-computed="aw"></div>
+bare-name 20-22 warning: JavaScript has no variable aw, unless a script on the page declares it. For a signal, write $aw.
+  fix "Change to $aw" 20-22 "$aw" (not preferred)
 == html: <div data-computed="awa"></div>
+bare-name 20-23 warning: JavaScript has no variable awa, unless a script on the page declares it. For a signal, write $awa.
+  fix "Change to $awa" 20-23 "$awa" (not preferred)
 == html: <div data-computed="awai"></div>
+bare-name 20-24 warning: JavaScript has no variable awai, unless a script on the page declares it. For a signal, write $awai.
+  fix "Change to $awai" 20-24 "$awai" (not preferred)
 == html: <div data-computed="await"></div>
 == html: <div data-computed="await "></div>
 == html: <div data-computed="await x"></div>
@@ -5186,8 +5462,12 @@ expression-syntax 41-42 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="{t: `a${b}`, u: () => 1"></div>
 expression-syntax 43-44 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="{t: `a${b}`, u: () => 1}"></div>
+bare-name 28-29 warning: JavaScript has no variable b, unless a script on the page declares it. For a signal, write $b.
+  fix "Change to $b" 28-29 "$b" (not preferred)
 computed-value 21-22 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == dsl: <div data-computed="{t: `a${b}`, u: () => 1}"></div>
+bare-name 107-108 warning: JavaScript has no variable b, unless a script on the page declares it. For a signal, write \\$b.
+  fix "Change to $b" 107-108 "\\$b" (not preferred)
 computed-value 99-100 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == html: <div data-computed="{t: /"></div>
 expression-syntax 25-26 error: Datastar expression: Unterminated regular expression
@@ -5761,7 +6041,11 @@ expression-syntax 43-44 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="{t: a ? 1 : 2, u: () => 1"></div>
 expression-syntax 45-46 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="{t: a ? 1 : 2, u: () => 1}"></div>
+bare-name 24-25 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 24-25 "$a" (not preferred)
 == dsl: <div data-computed="{t: a ? 1 : 2, u: () => 1}"></div>
+bare-name 102-103 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 102-103 "\\$a" (not preferred)
 == html: <div data-computed="{t: a |"></div>
 expression-syntax 27-28 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="{t: a ||"></div>
@@ -5795,7 +6079,11 @@ expression-syntax 40-41 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="{t: a || 1, u: () => 1"></div>
 expression-syntax 42-43 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="{t: a || 1, u: () => 1}"></div>
+bare-name 24-25 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 24-25 "$a" (not preferred)
 == dsl: <div data-computed="{t: a || 1, u: () => 1}"></div>
+bare-name 102-103 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 102-103 "\\$a" (not preferred)
 == html: <div data-computed="{t: a ??"></div>
 expression-syntax 28-29 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="{t: a ?? "></div>
@@ -5827,7 +6115,11 @@ expression-syntax 40-41 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="{t: a ?? 1, u: () => 1"></div>
 expression-syntax 42-43 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="{t: a ?? 1, u: () => 1}"></div>
+bare-name 24-25 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 24-25 "$a" (not preferred)
 == dsl: <div data-computed="{t: a ?? 1, u: () => 1}"></div>
+bare-name 102-103 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 102-103 "\\$a" (not preferred)
 == html: <div data-computed="{t: a &"></div>
 expression-syntax 27-28 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="{t: a &&"></div>
@@ -5861,7 +6153,11 @@ expression-syntax 40-41 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="{t: a && 1, u: () => 1"></div>
 expression-syntax 42-43 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="{t: a && 1, u: () => 1}"></div>
+bare-name 24-25 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 24-25 "$a" (not preferred)
 == dsl: <div data-computed="{t: a && 1, u: () => 1}"></div>
+bare-name 102-103 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 102-103 "\\$a" (not preferred)
 == html: <div data-computed="{t: a | "></div>
 expression-syntax 27-28 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="{t: a | 1"></div>
@@ -5904,8 +6200,12 @@ computed-value 21-22 error: Without a key, each value of data-computed must be a
 expression-syntax 41-42 error: Datastar expression: Unexpected end of input
 computed-value 21-22 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == html: <div data-computed="{t: a | 1, u: () => 1}"></div>
+bare-name 24-25 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 24-25 "$a" (not preferred)
 computed-value 21-22 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == dsl: <div data-computed="{t: a | 1, u: () => 1}"></div>
+bare-name 102-103 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 102-103 "\\$a" (not preferred)
 computed-value 99-100 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == html: <div data-computed="{t: !"></div>
 expression-syntax 25-26 error: Datastar expression: Unexpected end of input
@@ -5949,8 +6249,12 @@ computed-value 21-22 error: Without a key, each value of data-computed must be a
 expression-syntax 38-39 error: Datastar expression: Unexpected end of input
 computed-value 21-22 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == html: <div data-computed="{t: !a, u: () => 1}"></div>
+bare-name 25-26 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 25-26 "$a" (not preferred)
 computed-value 21-22 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == dsl: <div data-computed="{t: !a, u: () => 1}"></div>
+bare-name 103-104 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 103-104 "\\$a" (not preferred)
 computed-value 99-100 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == html: <div data-computed="{t: ty"></div>
 expression-syntax 26-27 error: Datastar expression: Unexpected end of input
@@ -6207,8 +6511,12 @@ computed-value 21-22 error: Without a key, each value of data-computed must be a
 expression-syntax 38-39 error: Datastar expression: Unexpected end of input
 computed-value 21-22 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == html: <div data-computed="{t: -a, u: () => 1}"></div>
+bare-name 25-26 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 25-26 "$a" (not preferred)
 computed-value 21-22 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == dsl: <div data-computed="{t: -a, u: () => 1}"></div>
+bare-name 103-104 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 103-104 "\\$a" (not preferred)
 computed-value 99-100 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == html: <div data-computed="{t: x"></div>
 expression-syntax 25-26 error: Datastar expression: Unexpected end of input
@@ -6656,8 +6964,12 @@ computed-value 21-22 error: Without a key, each value of data-computed must be a
 expression-syntax 42-43 error: Datastar expression: Unexpected end of input
 computed-value 21-22 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == html: <div data-computed="{t: [f, 1], u: () => 1}"></div>
+bare-name 25-26 warning: JavaScript has no variable f, unless a script on the page declares it. For a signal, write $f.
+  fix "Change to $f" 25-26 "$f" (not preferred)
 computed-value 21-22 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == dsl: <div data-computed="{t: [f, 1], u: () => 1}"></div>
+bare-name 103-104 warning: JavaScript has no variable f, unless a script on the page declares it. For a signal, write \\$f.
+  fix "Change to $f" 103-104 "\\$f" (not preferred)
 computed-value 99-100 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == html: <div data-computed="{t: [."></div>
 expression-syntax 25-26 error: Datastar expression: Unexpected '.'
@@ -6713,8 +7025,12 @@ computed-value 21-22 error: Without a key, each value of data-computed must be a
 expression-syntax 45-46 error: Datastar expression: Unexpected end of input
 computed-value 21-22 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == html: <div data-computed="{t: [...a, 1], u: () => 1}"></div>
+bare-name 28-29 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 28-29 "$a" (not preferred)
 computed-value 21-22 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == dsl: <div data-computed="{t: [...a, 1], u: () => 1}"></div>
+bare-name 106-107 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 106-107 "\\$a" (not preferred)
 computed-value 99-100 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == html: <div data-computed="{t: [f]"></div>
 expression-syntax 27-28 error: Datastar expression: Unexpected end of input
@@ -6743,7 +7059,11 @@ expression-syntax 37-38 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="{t: [f], u: () => 1"></div>
 expression-syntax 39-40 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="{t: [f], u: () => 1}"></div>
+bare-name 25-26 warning: JavaScript has no variable f, unless a script on the page declares it. For a signal, write $f.
+  fix "Change to $f" 25-26 "$f" (not preferred)
 == dsl: <div data-computed="{t: [f], u: () => 1}"></div>
+bare-name 103-104 warning: JavaScript has no variable f, unless a script on the page declares it. For a signal, write \\$f.
+  fix "Change to $f" 103-104 "\\$f" (not preferred)
 == html: <div data-computed="{t: [["></div>
 expression-syntax 26-27 error: Datastar expression: Unexpected end of input
 == html: <div data-computed="{t: [[1"></div>
@@ -7370,8 +7690,16 @@ computed-value 21-22 error: Without a key, each value of data-computed must be a
 expression-syntax 42-43 error: Datastar expression: Unexpected end of input
 computed-value 21-22 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == html: <div data-computed="{t: a in b, u: () => 1}"></div>
+bare-name 24-25 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 24-25 "$a" (not preferred)
+bare-name 29-30 warning: JavaScript has no variable b, unless a script on the page declares it. For a signal, write $b.
+  fix "Change to $b" 29-30 "$b" (not preferred)
 computed-value 21-22 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == dsl: <div data-computed="{t: a in b, u: () => 1}"></div>
+bare-name 102-103 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 102-103 "\\$a" (not preferred)
+bare-name 107-108 warning: JavaScript has no variable b, unless a script on the page declares it. For a signal, write \\$b.
+  fix "Change to $b" 107-108 "\\$b" (not preferred)
 computed-value 99-100 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == html: <div data-computed="{t: a ins"></div>
 expression-syntax 26-29 error: Datastar expression: Unexpected 'ins'
@@ -7431,8 +7759,12 @@ computed-value 21-22 error: Without a key, each value of data-computed must be a
 expression-syntax 50-51 error: Datastar expression: Unexpected end of input
 computed-value 21-22 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == html: <div data-computed="{t: a instanceof B, u: () => 1}"></div>
+bare-name 24-25 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 24-25 "$a" (not preferred)
 computed-value 21-22 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == dsl: <div data-computed="{t: a instanceof B, u: () => 1}"></div>
+bare-name 102-103 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 102-103 "\\$a" (not preferred)
 computed-value 99-100 error: Without a key, each value of data-computed must be a function, such as t: () => ...; Datastar raises ComputedExpectedFunction for t.
 == html: <div data-computed="{t: 1 <"></div>
 expression-syntax 27-28 error: Datastar expression: Unexpected end of input
@@ -7959,6 +8291,8 @@ fetch-event-type 53-64 warning: datastar-fetch is never dispatched with the type
   fix "Change to error" 54-63 "error" (not preferred)
   fix "Change to retrying" 54-63 "retrying" (not preferred)
   fix "Change to retries-failed" 54-63 "retries-failed" (not preferred)
+bare-name 66-67 warning: JavaScript has no variable x, unless a script on the page declares it. For a signal, write $x.
+  fix "Change to $x" 66-67 "$x" (not preferred)
 == html: <div data-on:datastar-fetch="if (evt.detail.type === 'fetch-err') x("></div>
 expression-syntax 68-69 error: Datastar expression: Unexpected end of input
 fetch-event-type 53-64 warning: datastar-fetch is never dispatched with the type 'fetch-err': Datastar dispatches started, finished, error, retrying, retries-failed, and datastar-patch-elements or datastar-patch-signals as the response sends one.
@@ -8812,6 +9146,8 @@ fetch-event-type 105-110 warning: datastar-fetch is never dispatched with the ty
   fix "Change to error" 106-109 "error" (not preferred)
   fix "Change to retrying" 106-109 "retrying" (not preferred)
   fix "Change to retries-failed" 106-109 "retries-failed" (not preferred)
+bare-name 77-78 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 77-78 "$a" (not preferred)
 == dsl: <div data-on:datastar-fetch="switch (evt.detail.type) { case 'nope': switch (a) { case 'inner': 1 } case 'zzz': 2; default: 3 }"></div>
 fetch-event-type 139-145 warning: datastar-fetch is never dispatched with the type 'nope': Datastar dispatches started, finished, error, retrying, retries-failed, and datastar-patch-elements or datastar-patch-signals as the response sends one.
   fix "Change to started" 140-144 "started" (not preferred)
@@ -8825,6 +9161,8 @@ fetch-event-type 183-188 warning: datastar-fetch is never dispatched with the ty
   fix "Change to error" 184-187 "error" (not preferred)
   fix "Change to retrying" 184-187 "retrying" (not preferred)
   fix "Change to retries-failed" 184-187 "retries-failed" (not preferred)
+bare-name 155-156 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 155-156 "\\$a" (not preferred)
 == html: <div data-on:datastar-fetch="switch (evt.detail.type) { case 'a"></div>
 expression-syntax 61-63 error: Datastar expression: Unterminated string constant
 == html: <div data-on:datastar-fetch="switch (evt.detail.type) { case 'a'"></div>
@@ -9154,6 +9492,8 @@ fetch-event-type 61-67 warning: datastar-fetch is never dispatched with the type
   fix "Change to error" 62-66 "error" (not preferred)
   fix "Change to retrying" 62-66 "retrying" (not preferred)
   fix "Change to retries-failed" 62-66 "retries-failed" (not preferred)
+bare-name 71-76 warning: JavaScript has no variable case1, unless a script on the page declares it. For a signal, write $case1.
+  fix "Change to $case1" 71-76 "$case1" (not preferred)
 == dsl: <div data-on:datastar-fetch="switch (evt.detail.type) { case 'nope': { case1 } }"></div>
 fetch-event-type 139-145 warning: datastar-fetch is never dispatched with the type 'nope': Datastar dispatches started, finished, error, retrying, retries-failed, and datastar-patch-elements or datastar-patch-signals as the response sends one.
   fix "Change to started" 140-144 "started" (not preferred)
@@ -9161,6 +9501,8 @@ fetch-event-type 139-145 warning: datastar-fetch is never dispatched with the ty
   fix "Change to error" 140-144 "error" (not preferred)
   fix "Change to retrying" 140-144 "retrying" (not preferred)
   fix "Change to retries-failed" 140-144 "retries-failed" (not preferred)
+bare-name 149-154 warning: JavaScript has no variable case1, unless a script on the page declares it. For a signal, write \\$case1.
+  fix "Change to $case1" 149-154 "\\$case1" (not preferred)
 == html: <div data-on:datastar-fetch="switch (evt.detail.type) { case 'nope': 1"></div>
 expression-syntax 70-71 error: Datastar expression: Unexpected end of input
 fetch-event-type 61-67 warning: datastar-fetch is never dispatched with the type 'nope': Datastar dispatches started, finished, error, retrying, retries-failed, and datastar-patch-elements or datastar-patch-signals as the response sends one.
@@ -10565,6 +10907,8 @@ fetch-event-type 61-67 warning: datastar-fetch is never dispatched with the type
   fix "Change to error" 62-66 "error" (not preferred)
   fix "Change to retrying" 62-66 "retrying" (not preferred)
   fix "Change to retries-failed" 62-66 "retries-failed" (not preferred)
+bare-name 73-74 warning: JavaScript has no variable s, unless a script on the page declares it. For a signal, write $s.
+  fix "Change to $s" 73-74 "$s" (not preferred)
 == html: <div data-on:datastar-fetch="switch (evt.detail.type) { case 'nope': 1 } sw"></div>
 fetch-event-type 61-67 warning: datastar-fetch is never dispatched with the type 'nope': Datastar dispatches started, finished, error, retrying, retries-failed, and datastar-patch-elements or datastar-patch-signals as the response sends one.
   fix "Change to started" 62-66 "started" (not preferred)
@@ -10572,6 +10916,8 @@ fetch-event-type 61-67 warning: datastar-fetch is never dispatched with the type
   fix "Change to error" 62-66 "error" (not preferred)
   fix "Change to retrying" 62-66 "retrying" (not preferred)
   fix "Change to retries-failed" 62-66 "retries-failed" (not preferred)
+bare-name 73-75 warning: JavaScript has no variable sw, unless a script on the page declares it. For a signal, write $sw.
+  fix "Change to $sw" 73-75 "$sw" (not preferred)
 == html: <div data-on:datastar-fetch="switch (evt.detail.type) { case 'nope': 1 } swi"></div>
 fetch-event-type 61-67 warning: datastar-fetch is never dispatched with the type 'nope': Datastar dispatches started, finished, error, retrying, retries-failed, and datastar-patch-elements or datastar-patch-signals as the response sends one.
   fix "Change to started" 62-66 "started" (not preferred)
@@ -10579,6 +10925,8 @@ fetch-event-type 61-67 warning: datastar-fetch is never dispatched with the type
   fix "Change to error" 62-66 "error" (not preferred)
   fix "Change to retrying" 62-66 "retrying" (not preferred)
   fix "Change to retries-failed" 62-66 "retries-failed" (not preferred)
+bare-name 73-76 warning: JavaScript has no variable swi, unless a script on the page declares it. For a signal, write $swi.
+  fix "Change to $swi" 73-76 "$swi" (not preferred)
 == html: <div data-on:datastar-fetch="switch (evt.detail.type) { case 'nope': 1 } swit"></div>
 fetch-event-type 61-67 warning: datastar-fetch is never dispatched with the type 'nope': Datastar dispatches started, finished, error, retrying, retries-failed, and datastar-patch-elements or datastar-patch-signals as the response sends one.
   fix "Change to started" 62-66 "started" (not preferred)
@@ -10586,6 +10934,8 @@ fetch-event-type 61-67 warning: datastar-fetch is never dispatched with the type
   fix "Change to error" 62-66 "error" (not preferred)
   fix "Change to retrying" 62-66 "retrying" (not preferred)
   fix "Change to retries-failed" 62-66 "retries-failed" (not preferred)
+bare-name 73-77 warning: JavaScript has no variable swit, unless a script on the page declares it. For a signal, write $swit.
+  fix "Change to $swit" 73-77 "$swit" (not preferred)
 == html: <div data-on:datastar-fetch="switch (evt.detail.type) { case 'nope': 1 } switc"></div>
 fetch-event-type 61-67 warning: datastar-fetch is never dispatched with the type 'nope': Datastar dispatches started, finished, error, retrying, retries-failed, and datastar-patch-elements or datastar-patch-signals as the response sends one.
   fix "Change to started" 62-66 "started" (not preferred)
@@ -10593,6 +10943,8 @@ fetch-event-type 61-67 warning: datastar-fetch is never dispatched with the type
   fix "Change to error" 62-66 "error" (not preferred)
   fix "Change to retrying" 62-66 "retrying" (not preferred)
   fix "Change to retries-failed" 62-66 "retries-failed" (not preferred)
+bare-name 73-78 warning: JavaScript has no variable switc, unless a script on the page declares it. For a signal, write $switc.
+  fix "Change to $switc" 73-78 "$switc" (not preferred)
 == html: <div data-on:datastar-fetch="switch (evt.detail.type) { case 'nope': 1 } switch"></div>
 expression-syntax 79-80 error: Datastar expression: Unexpected end of input
 fetch-event-type 61-67 warning: datastar-fetch is never dispatched with the type 'nope': Datastar dispatches started, finished, error, retrying, retries-failed, and datastar-patch-elements or datastar-patch-signals as the response sends one.
@@ -10964,16 +11316,34 @@ expression-syntax 104-105 error: Datastar expression: Unexpected end of input
 one-value 93-94 warning: postExpr writes the expression in parentheses, as one value, so JavaScript reads this comma as its comma operator and keeps only what follows it. The options go in the lambda after the call.
 == judged-values.json: dataOnClick(postExpr("x, y; z"))
 one-value 90-91 warning: postExpr writes the expression in parentheses, as one value, so JavaScript reads this comma as its comma operator and keeps only what follows it. The options go in the lambda after the call.
+bare-name 89-90 warning: JavaScript has no variable x, unless a script on the page declares it. For a signal, write \\$x.
+  fix "Change to $x" 89-90 "\\$x" (not preferred)
+bare-name 92-93 warning: JavaScript has no variable y, unless a script on the page declares it. For a signal, write \\$y.
+  fix "Change to $y" 92-93 "\\$y" (not preferred)
+bare-name 95-96 warning: JavaScript has no variable z, unless a script on the page declares it. For a signal, write \\$z.
+  fix "Change to $z" 95-96 "\\$z" (not preferred)
 == judged-values.json: dataOnClick(postExpr("'/a,b'"))
 == judged-values.json: dataOnClick(postExpr("f(a, b)"))
 == judged-values.json: dataOnClick(postExpr("`${'$'}{a, b}`"))
+bare-name 97-98 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 97-98 "\\$a" (not preferred)
+bare-name 100-101 warning: JavaScript has no variable b, unless a script on the page declares it. For a signal, write \\$b.
+  fix "Change to $b" 100-101 "\\$b" (not preferred)
 == judged-values.json: dataOnClick(postExpr("a => b, c"))
 one-value 95-96 warning: postExpr writes the expression in parentheses, as one value, so JavaScript reads this comma as its comma operator and keeps only what follows it. The options go in the lambda after the call.
+bare-name 94-95 warning: JavaScript has no variable b, unless a script on the page declares it. For a signal, write \\$b.
+  fix "Change to $b" 94-95 "\\$b" (not preferred)
+bare-name 97-98 warning: JavaScript has no variable c, unless a script on the page declares it. For a signal, write \\$c.
+  fix "Change to $c" 97-98 "\\$c" (not preferred)
 == judged-values.json: dataOnClick(postExpr("@get(1), 2"))
 one-value 96-97 warning: postExpr writes the expression in parentheses, as one value, so JavaScript reads this comma as its comma operator and keeps only what follows it. The options go in the lambda after the call.
 action-argument 94-95 warning: @get takes a string as uri, and 1 is a number, so Datastar throws FetchNoUrlProvided and sends nothing.
 == judged-values.json: dataOnClick(postExpr("/a,b/"))
 == judged-values.json: dataOnClick(postExpr("a /* , */ + b"))
+bare-name 89-90 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 89-90 "\\$a" (not preferred)
+bare-name 101-102 warning: JavaScript has no variable b, unless a script on the page declares it. For a signal, write \\$b.
+  fix "Change to $b" 101-102 "\\$b" (not preferred)
 == judged-values.json: dataOnClick(postExpr("'/a', $x"))
 kotlin-interpolation 95-97 error: Kotlin fills in $x here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$x.
   fix "Make it a $$ literal, where $x is a signal" 88-98 "$$\"'/a', $x\""
@@ -10987,12 +11357,20 @@ one-value 93-94 warning: postExpr writes the expression in parentheses, as one v
 == judged-values.json: dataOnClick(postExpr("'/' + ${1}, 2"))
 one-value 99-100 warning: postExpr writes the expression in parentheses, as one value, so JavaScript reads this comma as its comma operator and keeps only what follows it. The options go in the lambda after the call.
 == judged-values.json: dataOnClick(postExpr("(a, b)"))
+bare-name 90-91 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 90-91 "\\$a" (not preferred)
+bare-name 93-94 warning: JavaScript has no variable b, unless a script on the page declares it. For a signal, write \\$b.
+  fix "Change to $b" 93-94 "\\$b" (not preferred)
 == judged-values.json: dataOnClick(postExpr("{a: 1, b: 2}"))
 == judged-values.json: dataOnClick(postExpr("a, (b"))
 one-value 90-91 warning: postExpr writes the expression in parentheses, as one value, so JavaScript reads this comma as its comma operator and keeps only what follows it. The options go in the lambda after the call.
 expression-syntax 94-95 error: Datastar expression: Unexpected end of input
 == judged-values.json: dataOnClick(peekFunction("a, b"))
 one-value 94-95 warning: peekFunction writes the expression in parentheses, as one value, so JavaScript reads this comma as its comma operator and keeps only what follows it.
+bare-name 93-94 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write \\$a.
+  fix "Change to $a" 93-94 "\\$a" (not preferred)
+bare-name 96-97 warning: JavaScript has no variable b, unless a script on the page declares it. For a signal, write \\$b.
+  fix "Change to $b" 96-97 "\\$b" (not preferred)
 == judged-values.json: dataOnClick(setAllExpr("1, {}"))
 one-value 92-93 warning: setAllExpr writes the expression in parentheses, as one value, so JavaScript reads this comma as its comma operator and keeps only what follows it.
 == judged-values.json: dataOnClick("{a: 1, b: @get(1)}")
@@ -11471,6 +11849,8 @@ computed-value 20-33 warning: Without a key, data-computed takes an object of fu
 == dsl: <div data-computed="/*c*/ 1 /*d*/"></div>
 computed-value 98-111 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
 == judged-values.json: dataOnClick(postExpr("`${'$'}{`x}`, b}`"))
+bare-name 103-104 warning: JavaScript has no variable b, unless a script on the page declares it. For a signal, write \\$b.
+  fix "Change to $b" 103-104 "\\$b" (not preferred)
 == corpus/actions-audit-kotlin.json: an Int template in a DSL call's action URL leaves its options judged
 unknown-option 103-108 warning: @get has no option retyr, so Datastar ignores it. Did you mean retry?
   fix "Change to retry" 103-108 "retry"
@@ -11583,19 +11963,32 @@ prefix-mismatch 7-16 warning: The prefix is set to data-star-, so Datastar ignor
   fix "Change to data-star-bind" 7-12 "data-star-"
 == corpus/attributes.json: an init whose request is not sent as it runs: later, on an event, or a string that only names it
 == corpus/attributes.json: a keyed computed whose value is a function it never calls
+computed-value 22-34 warning: With a key, data-computed takes the value itself. This stores the function in the signal, and nothing calls it.
 == corpus/attributes.json: the functions of the object form run, and a function they return does not
 computed-value 30-32 warning: data-computed must not change signals, and this changes $k. Datastar runs it only when something reads the signal, and again after each change to a signal it reads. Use data-effect for a side effect.
 == corpus/attributes.json: data-ignore: nothing inside is Datastar's, as the client skips it
 missing-key 106-113 error: data-on needs a key, e.g. data-on:click="...".
+bare-name 115-116 warning: JavaScript has no variable y, unless a script on the page declares it. For a signal, write $y.
+  fix "Change to $y" 115-116 "$y" (not preferred)
 == corpus/attributes.json: data-ignore__self: the element alone is skipped, its children are read
 missing-key 41-48 error: data-on needs a key, e.g. data-on:click="...".
+bare-name 50-51 warning: JavaScript has no variable y, unless a script on the page declares it. For a signal, write $y.
+  fix "Change to $y" 50-51 "$y" (not preferred)
 == corpus/attributes.json: data-ignore on a void element skips that element alone
 missing-key 37-44 error: data-on needs a key, e.g. data-on:click="...".
+bare-name 46-47 warning: JavaScript has no variable y, unless a script on the page declares it. For a signal, write $y.
+  fix "Change to $y" 46-47 "$y" (not preferred)
 == corpus/attributes.json: data-ignore under an alias
 missing-key 64-76 error: data-star-on needs a key, e.g. data-star-on:click="...".
+bare-name 78-79 warning: JavaScript has no variable y, unless a script on the page declares it. For a signal, write $y.
+  fix "Change to $y" 78-79 "$y" (not preferred)
 == corpus/attributes.json: data-ignore ends with its element, implied end tags counted
 missing-key 56-63 error: data-on needs a key, e.g. data-on:click="...".
+bare-name 65-66 warning: JavaScript has no variable y, unless a script on the page declares it. For a signal, write $y.
+  fix "Change to $y" 65-66 "$y" (not preferred)
 missing-key 71-78 error: data-on needs a key, e.g. data-on:click="...".
+bare-name 80-81 warning: JavaScript has no variable z, unless a script on the page declares it. For a signal, write $z.
+  fix "Change to $z" 80-81 "$z" (not preferred)
 == corpus/attributes.json: a DOM event written with capitals is the event the browser fires once lowercased
 key-case 13-20 hint: The browser lowercases attribute names, so this listens for keydown, the DOM event. Write data-on:keydown.
   fix "Change to keydown" 13-20 "keydown"
@@ -11988,6 +12381,10 @@ empty-expression 0-2 warning: This expression is empty, so it does nothing. Writ
 == corpus/expression.json: a regular expression after an if head
 == corpus/expression.json: a dynamic import
 == corpus/expression.json: a for-in over a sequence expression
+bare-name 14-15 warning: JavaScript has no variable y, unless a script on the page declares it. For a signal, write $y.
+  fix "Change to $y" 14-15 "$y" (not preferred)
+bare-name 17-18 warning: JavaScript has no variable z, unless a script on the page declares it. For a signal, write $z.
+  fix "Change to $z" 17-18 "$z" (not preferred)
 == corpus/expression.json: nullish coalescing mixed with or
 expression-syntax 9-11 error: Datastar expression: Logical expressions and coalesce expressions cannot be mixed. Wrap either by parentheses
 == corpus/expression.json: nullish coalescing mixed with or in parentheses
@@ -12053,6 +12450,7 @@ literal-rewritten 18-20 warning: Datastar rewrites $x in a regular expression in
 == corpus/expression.json: division after a number, with a signal between the slashes
 == corpus/expression.json: an action that holds a signal, in the code of a template literal
 expression-syntax 3-7 error: An action is called with parentheses: @foo(...).
+bare-name 4-11 warning: Datastar rewrites $bar where it stands, right after foo, so the browser reads a variable named foo$, which no page has. Put an operator between the two.
 == corpus/expression.json: a signal in a single-quoted string the client opens elsewhere, whose rewrite ends the string
 expression-syntax 17-18 error: Datastar expression: Unexpected 'b'
 literal-rewritten 17-19 warning: Datastar rewrites $b in a string into $['b'], because its pattern takes the ' in a regular expression before it for the start of a string. The ' it writes ends the string, so the browser cannot parse the expression. Write it as \\x27 in the regular expression.
@@ -12153,6 +12551,8 @@ option-value 21-22 warning: include takes a regular expression or a string, and 
 == corpus/expression.json: every option written as the client reads it
 == corpus/expression.json: values that are expressions are not judged
 == corpus/expression.json: a spread, a computed key and a shorthand are not judged
+bare-name 31-36 warning: JavaScript has no variable retry, unless a script on the page declares it. For a signal, write $retry.
+  fix "Change to $retry" 31-36 "retry: $retry" (not preferred)
 == corpus/expression.json: an action with more arguments than it takes
 action-arity 15-19 warning: @get takes at most 2 arguments, as in @get(uri, options?), and Datastar ignores the rest.
 == corpus/expression.json: an action with fewer arguments than it needs
@@ -12574,6 +12974,7 @@ key-case 16-28 warning: The browser lowercases attribute names, so this sets --b
 == corpus/html.json: a kebab-case signal the page declares as written
 == corpus/html.json: the object form of data-computed
 == corpus/html.json: a numeric reference without its semicolon, and a hex one that takes the a after it as a digit: &#x24a is U+024A, not $a
+bare-name 28-34 warning: JavaScript has no variable Ɋ, unless a script on the page declares it.
 == corpus/html.json: a signal as an arrow parameter, which the client rewrites to a bracket
 expression-syntax 27-29 error: $i is a signal here. Name the variable without the $.
 == corpus/html.json: a long object of signals
@@ -12673,6 +13074,8 @@ signal-name 18-23 warning: data-bind declares the signal $user, as written, whic
 signal-name 20-29 warning: In an object literal __proto__ sets the object's prototype, so Datastar gets no signal from it.
 == corpus/html.json: a key cut short by a template construct
 == corpus/html.json: data-computed values that may give a function
+bare-name 149-152 warning: JavaScript has no variable fns, unless a script on the page declares it. For a signal, write $fns.
+  fix "Change to $fns" 149-152 "$fns" (not preferred)
 == corpus/html.json: data-computed values that give no function
 computed-value 21-22 error: Without a key, each value of data-computed must be a function, such as a: () => ...; Datastar raises ComputedExpectedFunction for a.
 computed-value 28-29 error: Without a key, each value of data-computed must be a function, such as b: () => ...; Datastar raises ComputedExpectedFunction for b.
@@ -12796,8 +13199,15 @@ unknown-modifier 89-92 warning: Unknown modifier __foo on data-on, which Datasta
 == corpus/html.json: patch where only on-signal-patch hands it over, and evt anywhere
 scope-name 16-21 warning: patch is not defined in data-text: Datastar hands an expression patch only in data-on-signal-patch, so here it throws a ReferenceError.
 == corpus/html.json: patch as a signal, a property, a string, an action, a key and a parameter
+bare-name 45-52 warning: JavaScript has no variable \ud835\udc65patch, unless a script on the page declares it.
 == corpus/html.json: patch joined to a letter beyond ASCII
+bare-name 16-23 warning: Datastar runs the value as code, and JavaScript has no variable patch\ud835\udc65, unless a script on the page declares it. For the text, write 'patch\ud835\udc65'.
+  fix "Change to 'patch\ud835\udc65'" 16-23 "'patch\ud835\udc65'" (not preferred)
 == corpus/html.json: patch bound by the expression itself, and in a Pro attribute
+bare-name 53-54 warning: JavaScript has no variable b, unless a script on the page declares it. For a signal, write $b.
+  fix "Change to $b" 53-54 "$b" (not preferred)
+bare-name 57-63 warning: JavaScript has no variable patch2, unless a script on the page declares it. For a signal, write $patch2.
+  fix "Change to $patch2" 57-63 "$patch2" (not preferred)
 pro-attribute 70-81 hint: data-on-raf is a Datastar Pro attribute; it needs the Pro bundle.
 == corpus/html.json: the content of an xmp and a noembed is text
 == corpus/html.json: a noscript holds elements, as the client parses a patch with scripting off
@@ -13013,9 +13423,21 @@ repeated-attribute 62-75 warning: The browser keeps the first data-on:click of a
 signal-name 18-23 warning: Datastar's client reads this key as the signal beløp, which no $name reaches: Datastar reads only ASCII letters, digits and _ after a $, so the browser looks for a JavaScript variable instead; only the bracket form $['beløp'] reads it.
 repeated-attribute 69-78 warning: The browser keeps the first data-show of an element and drops this one, so Datastar never reads it. Keep one of them.
 == corpus/html.json: a JavaScript template literal in a value leaves the tag's other attributes judged
+bare-name 48-49 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 48-49 "$a" (not preferred)
+bare-name 62-63 warning: JavaScript has no variable b, unless a script on the page declares it. For a signal, write $b.
+  fix "Change to $b" 62-63 "$b" (not preferred)
 repeated-attribute 51-60 warning: The browser keeps the first data-show of an element and drops this one, so Datastar never reads it. Keep one of them.
 == corpus/html.json: a directive word in a value leaves the tag to the engine, since it may decide what is written
+bare-name 39-40 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 39-40 "$a" (not preferred)
+bare-name 53-54 warning: JavaScript has no variable b, unless a script on the page declares it. For a signal, write $b.
+  fix "Change to $b" 53-54 "$b" (not preferred)
 == corpus/html.json: template syntax between the attributes still leaves the tag to the engine
+bare-name 23-24 warning: JavaScript has no variable a, unless a script on the page declares it. For a signal, write $a.
+  fix "Change to $a" 23-24 "$a" (not preferred)
+bare-name 37-38 warning: JavaScript has no variable b, unless a script on the page declares it. For a signal, write $b.
+  fix "Change to $b" 37-38 "$b" (not preferred)
 == corpus/html.json: a section that opens in one value and closes in another leaves the tag to the engine
 == corpus/html.json: a FreeMarker if across values leaves the tag to the engine
 == corpus/html.json: two indicators on different elements that write the same signal
@@ -13823,6 +14245,70 @@ script-close 97-104 warning: executeScript takes JavaScript and writes the <scri
     edit 129-138 ""
 script-close 180-187 warning: executeScript takes JavaScript and writes the <script> element around it, so a tag here is a syntax error and nothing runs. Write the code alone.
 script-close 239-246 warning: executeScript takes JavaScript and writes the <script> element around it, so a tag here is a syntax error and nothing runs. Write the code alone.
+== corpus/kotlin-slips.json: an action without its @
+bare-name 113-116 warning: JavaScript has no function get, unless a script on the page declares one. Datastar's action is @get(...).
+  fix "Change to @get" 113-113 "@"
+== corpus/kotlin-slips.json: a signal counted without its $
+bare-name 143-148 warning: Without its \\$ this is a JavaScript variable named count, and not the signal. Write \\$count.
+  fix "Change to $count" 143-148 "\\$count"
+== corpus/kotlin-slips.json: a signal shown without its $
+bare-name 135-140 warning: Without its \\$ this is a JavaScript variable named count, and not the signal. Write \\$count.
+  fix "Change to $count" 135-140 "\\$count"
+== corpus/kotlin-slips.json: a slip in an event's name
+unknown-event 107-113 warning: No browser sends an event named clik. Did you mean click?
+  fix "Change to click" 108-112 "click"
+== corpus/kotlin-slips.json: a load event on an element that gets none
+unknown-event 97-103 warning: The browser sends no load event to a <div>, so this never runs. Write dataInit for what runs as the element appears.
+== corpus/kotlin-slips.json: words before js without quotes
+expression-syntax 104-123 error: Datastar runs the value as code, so the text beside js needs quotes of its own: 'Hello ' + ${js("Bo")}.
+== corpus/kotlin-slips.json: a signal handed to @peek
+action-argument 111-118 warning: @peek takes a function, as in @peek(() => expr), and $count is a value, so Datastar throws a TypeError as it calls it.
+  fix "Add () =>" 111-111 "() => "
+== corpus/kotlin-slips.json: a word that may be a text or a signal
+bare-name 105-110 warning: Datastar runs the value as code, and JavaScript has no variable count, unless a script on the page declares it. For the text, write 'count'; for a signal, \\$count.
+  fix "Change to 'count'" 105-110 "'count'" (not preferred)
+  fix "Change to $count" 105-110 "\\$count" (not preferred)
+== corpus/kotlin-slips.json: a signal without its $ in a raw string
+bare-name 137-142 warning: Without its ${'$'} this is a JavaScript variable named count, and not the signal. Write ${'$'}count.
+  fix "Change to $count" 137-142 "${'$'}count"
+== corpus/kotlin-slips.json: a signal without its $ in a $$ string
+bare-name 137-142 warning: Without its $ this is a JavaScript variable named count, and not the signal. Write $count.
+  fix "Change to $count" 137-142 "$count"
+== corpus/kotlin-slips.json: a signal without its $ through attributes
+bare-name 152-157 warning: Without its \\$ this is a JavaScript variable named count, and not the signal. Write \\$count.
+  fix "Change to $count" 152-157 "\\$count"
+== corpus/kotlin-slips.json: a string for data-class
+object-expected 108-123 warning: data-class without a key takes an object that says when each class is on, such as {active: \\$open}. From a string Datastar makes classes named 0, 1, 2 and on.
+== corpus/kotlin-slips.json: a function under a key of dataComputed
+computed-value 116-129 warning: With a key, data-computed takes the value itself. This stores the function in the signal, and nothing calls it. Write the expression without () =>.
+  fix "Remove () =>" 116-122 ""
+== corpus/kotlin-slips.json: a submit on the button of a form
+unknown-event 107-113 warning: The browser sends submit to the form, not to the <button> in it, so this never runs. Put dataOn on the form.
+== corpus/kotlin-slips.json: dataOnSubmit on the button of a form
+unknown-event 107-119 warning: The browser sends submit to the form, not to the <button> in it, so this never runs. Put dataOnSubmit on the form.
+== corpus/kotlin-slips.json: dataOnSubmit on the form
+== corpus/kotlin-slips.json: an indicator after an effect that sends
+indicator-order 123-136 warning: dataIndicator comes after dataEffect, which starts its first request as Datastar applies it, before the indicator exists, so the signal stays false for that one. Call dataIndicator first.
+== corpus/kotlin-slips.json: words after js without quotes
+expression-syntax 104-125 error: Datastar runs the value as code, so the text beside js needs quotes of its own: ${js("Bo")} + ' is here'.
+== corpus/kotlin-slips.json: words beside js in quotes
+== corpus/kotlin-slips.json: js in a comparison
+== corpus/kotlin-slips.json: a property the DSL writes in kebab-case
+== corpus/kotlin-slips.json: a key by position and its expression by name
+attribute-name-case 106-115 error: Streamlord refuses "viewBox" at runtime: it has a capital, which the browser lowercases in an attribute name; SVG reads viewBox, so write the object form dataAttr("{viewBox: ...}").
+  fix "Use the object form" 106-141 "\"{viewBox: '0 0 1 1'}\""
+== corpus/kotlin-slips.json: an id without its # as a patch's selector
+selector-element 200-206 warning: The selector list matches elements named <list>, and HTML has none. Write #list for an id, or .list for a class.
+  fix "Change to #list" 201-201 "#"
+  fix "Change to .list" 201-201 "." (not preferred)
+== corpus/kotlin-slips.json: the name of an element as a selector
+== corpus/kotlin-slips.json: an id with its # as a selector
+== corpus/kotlin-slips.json: an id without its # in a removal
+selector-element 176-182 warning: The selector list matches elements named <list>, and HTML has none. Write #list for an id, or .list for a class.
+  fix "Change to #list" 177-177 "#"
+  fix "Change to .list" 177-177 "." (not preferred)
+== corpus/kotlin-slips.json: a custom element's name as a selector
+== corpus/kotlin-slips.json: a selector of two names
 == corpus/kotlin-value-as-expression.json: a String handed whole to dataText is a warning, with a fix that moves it into a data-* attribute
 value-as-expression 120-128 warning: Datastar runs data-text as code, and nothing shows that `userName` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-user-name, and read it with el.dataset.userName. An expression your own code hands it is right: say so with @Suppress("KotlinInterpolationInspection").
   fix "Move the value into data-user-name" 120-128 "\"el.dataset.userName\"" (not preferred)
@@ -14044,6 +14530,8 @@ attribute-name-case 18-31 error: Streamlord refuses "strokeWidth" at runtime: it
 == corpus/kotlin.json: a lowercase key ending in _ before ifMissing
 key-refused 18-24 error: Streamlord refuses "foo_" at runtime: it ends in _, which runs into the __ of the modifiers after it, so Datastar's client would read the key as foo.
 == corpus/kotlin.json: a lowercase key ending in _ before an explicit case
+bare-name 23-24 warning: JavaScript has no variable x, unless a script on the page declares it. For a signal, write \\$x.
+  fix "Change to $x" 23-24 "\\$x" (not preferred)
 key-refused 16-20 error: Streamlord refuses "a_" at runtime: it ends in _, which runs into the __ of the modifiers after it, so Datastar's client would read the key as a.
 == corpus/kotlin.json: a key ending in _ before the modifiers of a lambda
 key-refused 13-21 error: Streamlord refuses "click_" at runtime: it ends in _, which runs into the __ of the modifiers after it, so Datastar's client would read the key as click.
@@ -14091,6 +14579,8 @@ key-refused 59-71 error: Streamlord refuses "foo-bar__x" at runtime: it contains
 key-refused 91-99 error: Streamlord refuses "a-b__y" at runtime: it contains __, where Datastar starts reading modifiers.
 == corpus/kotlin.json: a key with a space, a quote or = is refused, and so is a blank name
 key-refused 34-39 error: Streamlord refuses "a b" at runtime: it contains whitespace, NUL, quotes or a character that ends an attribute or its name.
+bare-name 68-69 warning: JavaScript has no variable x, unless a script on the page declares it. For a signal, write \\$x.
+  fix "Change to $x" 68-69 "\\$x" (not preferred)
 key-refused 59-65 error: Streamlord refuses "a"b" at runtime: it contains whitespace, NUL, quotes or a character that ends an attribute or its name.
 key-refused 82-87 error: Streamlord refuses "a=b" at runtime: it contains whitespace, NUL, quotes or a character that ends an attribute or its name.
 key-refused 108-113 error: Streamlord refuses "a b" at runtime: it contains whitespace, NUL, quotes or a character that ends an attribute or its name.
@@ -14281,6 +14771,9 @@ show-with-hidden 21-29 warning: dataShow sets only style.display, so the hidden 
 == corpus/kotlin.json: dataNonce on another element
 wrong-element 6-15 warning: dataNonce writes an attribute that only works on <html>.
 == corpus/kotlin.json: dataStyle with a vendor prefix
+bare-name 36-37 warning: Datastar runs the value as code, and JavaScript has no variable x, unless a script on the page declares it. For the text, write 'x'; for a signal, \\$x.
+  fix "Change to 'x'" 36-37 "'x'" (not preferred)
+  fix "Change to $x" 36-37 "\\$x" (not preferred)
 key-case-wire 16-33 hint: Written on the wire as data-style:-webkit-transform, which Datastar reads back as the property -webkit-transform: the browser lowercases attribute names, so a key is kebab-case. In HTML or a template you write it that way yourself. A CSS property is written in kebab-case: data-style:-webkit-transform.
 == corpus/kotlin.json: the DSL's text without quotes and its objects without braces are told what to write
 expression-syntax 64-75 error: Datastar runs the value as code, so text needs quotes of its own: 'Hello world'.
@@ -14445,6 +14938,113 @@ unknown-signal 161-166 warning: No markup or code in the project defines the sig
 unknown-signal 68-74 warning: No markup or code in the project defines the signal 'other'. A page outside this project may declare it, or JSON built elsewhere may patch it.
 == corpus/references.json: a name that holds a dollar is never the one meant, since no read reaches it
 unknown-signal 81-86 warning: No markup or code in the project defines the signal 'busy'. A page outside this project may declare it, or JSON built elsewhere may patch it.
+== corpus/slips.json: an action without its @
+bare-name 23-26 warning: JavaScript has no function get, unless a script on the page declares one. Datastar's action is @get(...).
+  fix "Change to @get" 23-23 "@"
+== corpus/slips.json: an action without its @, behind a condition
+bare-name 29-33 warning: JavaScript has no function post, unless a script on the page declares one. Datastar's action is @post(...).
+  fix "Change to @post" 29-29 "@"
+== corpus/slips.json: a signal counted without its $
+bare-name 51-56 warning: Without its $ this is a JavaScript variable named count, and not the signal. Write $count.
+  fix "Change to $count" 51-56 "$count"
+== corpus/slips.json: a signal set without its $
+bare-name 51-56 warning: Without its $ this is a JavaScript variable named count, and not the signal. Write $count.
+  fix "Change to $count" 51-56 "$count"
+== corpus/slips.json: a signal shown without its $
+bare-name 42-47 warning: Without its $ this is a JavaScript variable named count, and not the signal. Write $count.
+  fix "Change to $count" 42-47 "$count"
+== corpus/slips.json: a signal named as a function of the window
+bare-name 45-49 warning: Without its $ this is window.open, which every page has, and not the signal. Write $open.
+  fix "Change to $open" 45-49 "$open"
+== corpus/slips.json: a name no file defines, counted
+bare-name 23-28 warning: JavaScript has no variable count, unless a script on the page declares it. For a signal, write $count.
+  fix "Change to $count" 23-28 "$count" (not preferred)
+== corpus/slips.json: a slip in an event's name
+unknown-event 16-20 warning: No browser sends an event named clik. Did you mean click?
+  fix "Change to click" 16-20 "click"
+== corpus/slips.json: an event of the page's own
+== corpus/slips.json: the DOM's own handler as a data attribute
+unknown-attribute 8-20 warning: data-onclick is not a Datastar attribute, so its value never runs. Did you mean data-on:click?
+  fix "Change to data-on:click" 8-20 "data-on:click"
+== corpus/slips.json: a load event on an element that gets none
+unknown-event 5-17 warning: The browser sends no load event to a <div>, so this never runs. What runs as the element appears goes in data-init.
+  fix "Change to data-init" 5-17 "data-init"
+== corpus/slips.json: a load event on an image
+== corpus/slips.json: a submit on the button of a form
+unknown-event 8-22 warning: The browser sends submit to the form, not to the <button> in it, so this never runs. Put data-on:submit on the form.
+== corpus/slips.json: a text without quotes as a signal's value
+bare-name 24-26 warning: Datastar runs the value as code, and JavaScript has no variable Bo, unless a script on the page declares it. For the text, write 'Bo'; for a signal, $Bo.
+  fix "Change to 'Bo'" 24-26 "'Bo'" (not preferred)
+  fix "Change to $Bo" 24-26 "$Bo" (not preferred)
+== corpus/slips.json: a property with a capital in data-bind
+key-case 25-38 warning: The browser lowercases attribute names, so Datastar binds to valueasnumber, a property no element has. Write __prop.value-as-number.
+  fix "Change to value-as-number" 25-38 "value-as-number"
+== corpus/slips.json: a signal handed to @peek
+action-argument 20-26 warning: @peek takes a function, as in @peek(() => expr), and $count is a value, so Datastar throws a TypeError as it calls it.
+  fix "Add () =>" 20-20 "() => "
+== corpus/slips.json: a signal right after a name
+bare-name 14-21 warning: Datastar rewrites $bar where it stands, right after foo, so the browser reads a variable named foo$, which no page has. Put an operator between the two.
+== corpus/slips.json: a function under a key of data-computed
+computed-value 22-34 warning: With a key, data-computed takes the value itself. This stores the function in the signal, and nothing calls it. Write the expression without () =>.
+  fix "Remove () =>" 22-28 ""
+== corpus/slips.json: an indicator after an interval that runs at once
+indicator-order 56-75 warning: data-indicator comes after data-on-interval, which starts its first request as Datastar applies it, before the indicator exists, so the signal stays false for that one. Put data-indicator first.
+  fix "Move data-indicator before data-on-interval" 5-75 "data-indicator:busy data-on-interval__duration.5s.leading=\"@get('/x')\""
+== corpus/slips.json: the name of an element as a form's selector
+== corpus/slips.json: a class key with a bare name
+bare-name 24-30 warning: JavaScript has no variable active, unless a script on the page declares it. For a signal, write $active.
+  fix "Change to $active" 24-30 "$active" (not preferred)
+== corpus/slips.json: JavaScript's delete for the action
+bare-name 23-29 warning: This is JavaScript's delete operator, which sends nothing. Datastar's action is @delete(...).
+  fix "Change to @delete" 23-23 "@"
+== corpus/slips.json: a load event heard on its way down
+== corpus/slips.json: a load event of the window
+== corpus/slips.json: a submit on the form
+== corpus/slips.json: a property in kebab-case
+== corpus/slips.json: a property in one case
+== corpus/slips.json: a string for data-class
+object-expected 44-64 warning: data-class without a key takes an object that says when each class is on, such as {active: $open}. From a string Datastar makes classes named 0, 1, 2 and on.
+== corpus/slips.json: a string for data-style
+object-expected 22-33 warning: data-style without a key takes an object that gives each CSS property its value, such as {color: $shade}. From a string Datastar makes no style.
+== corpus/slips.json: a string for data-attr
+object-expected 21-28 warning: data-attr without a key takes an object that gives each attribute its value, such as {title: $text}. From a string Datastar makes attributes named 0, 1, 2 and on.
+== corpus/slips.json: an indicator before an interval that runs at once
+== corpus/slips.json: an indicator after an effect that sends
+indicator-order 30-49 warning: data-indicator comes after data-effect, which starts its first request as Datastar applies it, before the indicator exists, so the signal stays false for that one. Put data-indicator first.
+  fix "Move data-indicator before data-effect" 5-49 "data-indicator:busy data-effect=\"@get('/x')\""
+== corpus/slips.json: a form's id without its #
+selector-element 95-98 warning: The selector f matches elements named <f>, and HTML has none. For an id, write #f.
+  fix "Change to #f" 96-96 "#"
+== corpus/slips.json: a variable set and asked the typeof
+bare-name 23-28 warning: This sets a JavaScript variable named count, and no signal. For a signal, write $count; for the variable, window.count.
+  fix "Change to $count" 23-28 "$count" (not preferred)
+== corpus/slips.json: names a script of the page declares
+== corpus/slips.json: functions and objects of scripts elsewhere
+== corpus/slips.json: variables of the expression's own
+== corpus/slips.json: an element read by its id
+== corpus/slips.json: the window's location beside a signal of that name
+== corpus/slips.json: events named like the DOM's in the past tense, and the window's
+== corpus/slips.json: a name the attribute hands over
+== corpus/slips.json: a shorthand property of a signal
+bare-name 48-54 warning: Without its $ this is a JavaScript variable named active, and not the signal. Write $active.
+  fix "Change to $active" 48-54 "active: $active"
+== corpus/slips.json: a comparison of a name no file defines
+bare-name 14-17 warning: JavaScript has no variable tab, unless a script on the page declares it. For a signal, write $tab.
+  fix "Change to $tab" 14-17 "$tab" (not preferred)
+== corpus/slips.json: a property read of a signal without its $
+bare-name 53-57 warning: Without its $ this is a JavaScript variable named user, and not the signal. Write $user.
+  fix "Change to $user" 53-57 "$user"
+== corpus/slips.json: a string behind a condition for data-class
+object-expected 17-28 warning: data-class without a key takes an object that says when each class is on, such as {active: $open}. From a string Datastar makes classes named 0, 1, 2 and on.
+== corpus/slips.json: objects for data-class and data-attr
+== corpus/slips.json: the browser's own names
+== corpus/slips.json: a load on its way down, and on a custom element
+== corpus/slips.json: constants alone
+== corpus/slips.json: an effect that waits for a signal, before the indicator
+== corpus/slips.json: a tagged template, an async function and a name every object has
+== corpus/slips.json: a signal of the window's name read under an operator
+bare-name 61-65 warning: Without its $ this is window.name, which every page has, and not the signal. Write $name.
+  fix "Change to $name" 61-65 "$name"
 == corpus/stray-template-end.json: a </template> that ends no <template> of the file is a warning on the end tag, and what follows it is not judged
 stray-template-end 38-49 warning: This </template> ends no <template> the file opened, so it ends the one Datastar parses the patch in, and Datastar patches in nothing after it. Remove it, or, where another file opens the template it ends, silence it with <!--suppress StreamlordMarkupInspection -->.
 == corpus/stray-template-end.json: it ends Datastar's template from inside an element left open
@@ -16341,6 +16941,8 @@ prefix-mismatch 30-43 warning: The prefix is set to data-star-, so Datastar igno
   fix "Change to data-star-on:click" 30-35 "data-star-"
 == real/aliased/aliased-5.html
 missing-key 141-153 error: data-star-on needs a key, e.g. data-star-on:click="...".
+bare-name 155-156 warning: JavaScript has no variable y, unless a script on the page declares it. For a signal, write $y.
+  fix "Change to $y" 155-156 "$y" (not preferred)
 signal-name-expected 185-200 warning: data-star-bind takes a signal name, not an expression. If data-star-bind is another library's here, data-star-ignore on the element keeps Datastar off it.
 == real/drawn/html/computed-value-1.html
 computed-value 20-26 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
@@ -16387,6 +16989,10 @@ signal-kebab 937-941 warning: Datastar reads $e-f as one signal named e-f, and n
   fix "Write $e - $f" 937-941 "$e - $f"
 expression-syntax 992-993 error: Datastar expression: Unexpected ':'
 empty-expression 1034-1036 warning: This expression is empty, so it does nothing. Write one, or remove the attribute.
+bare-name 1273-1274 warning: JavaScript has no variable y, unless a script on the page declares it. For a signal, write $y.
+  fix "Change to $y" 1273-1274 "$y" (not preferred)
+bare-name 1276-1277 warning: JavaScript has no variable z, unless a script on the page declares it. For a signal, write $z.
+  fix "Change to $z" 1276-1277 "$z" (not preferred)
 expression-syntax 1327-1329 error: Datastar expression: Logical expressions and coalesce expressions cannot be mixed. Wrap either by parentheses
 expression-syntax 1429-1430 error: Datastar expression: Unexpected end of input
 expression-syntax 1466-1471 error: Datastar expression: break outside a loop or switch
@@ -16413,6 +17019,7 @@ signal-not-read 2759-2762 warning: Datastar reads only ASCII letters, digits and
 literal-rewritten 2873-2875 warning: Datastar rewrites $x in a regular expression into $['x'], which changes the pattern. Build the pattern with new RegExp('...'): Datastar leaves a quoted string as written.
 literal-rewritten 2930-2932 warning: Datastar rewrites $x in a regular expression into $['x'], which changes the pattern. Build the pattern with new RegExp('...'): Datastar leaves a quoted string as written.
 expression-syntax 3130-3134 error: An action is called with parentheses: @foo(...).
+bare-name 3131-3138 warning: Datastar rewrites $bar where it stands, right after foo, so the browser reads a variable named foo$, which no page has. Put an operator between the two.
 expression-syntax 3197-3198 error: Datastar expression: Unexpected 'b'
 literal-rewritten 3197-3199 warning: Datastar rewrites $b in a string into $['b'], because its pattern takes the ' in a regular expression before it for the start of a string. The ' it writes ends the string, so the browser cannot parse the expression. Write it as \\x27 in the regular expression.
 literal-rewritten 3252-3254 warning: Datastar rewrites $b in a string into $['b'], because its pattern takes the " in a regular expression before it for the start of a string, so the string holds that. Write it as \\x22 in the regular expression.
@@ -16503,6 +17110,10 @@ modifier-args 22-33 warning: Datastar knows only ms and s, and reads __debounce.
 == real/drawn/html/prefix-mismatch-1.html
 prefix-mismatch 5-23 warning: This is an aliased Datastar attribute, but the prefix is set to data-. Check the Streamlord attribute prefix setting.
 == real/drawn/html/pro-attribute-2.html
+bare-name 53-54 warning: JavaScript has no variable b, unless a script on the page declares it. For a signal, write $b.
+  fix "Change to $b" 53-54 "$b" (not preferred)
+bare-name 57-63 warning: JavaScript has no variable patch2, unless a script on the page declares it. For a signal, write $patch2.
+  fix "Change to $patch2" 57-63 "$patch2" (not preferred)
 pro-attribute 70-81 hint: data-on-raf is a Datastar Pro attribute; it needs the Pro bundle.
 == real/drawn/html/scope-name-1.html
 scope-name 16-21 warning: patch is not defined in data-text: Datastar hands an expression patch only in data-on-signal-patch, so here it throws a ReferenceError.
@@ -16538,6 +17149,8 @@ signal-not-read 34-42 warning: Datastar evaluates the value of data-json-signals
 == real/drawn/html/silent-5.html
 == real/drawn/html/silent-6.html
 == real/drawn/html/silent-7.html
+bare-name 149-152 warning: JavaScript has no variable fns, unless a script on the page declares it. For a signal, write $fns.
+  fix "Change to $fns" 149-152 "$fns" (not preferred)
 == real/drawn/html/silent-8.html
 == real/drawn/html/statement-split-1.html
 statement-split 41-42 warning: Datastar splits this value at every ; outside quotes, also this one inside brackets, so the value is lost. Start the expression with return, and Datastar leaves it whole.
@@ -16645,6 +17258,8 @@ option-value 398-399 warning: contentType takes 'json' | 'form', and with 1 Data
 option-value 410-413 warning: headers takes an object, and 'x' is a string, whose characters Datastar reads as keys named by their places, 0, 1 and on.
 == real/html/attributes.html
 missing-key 266-273 error: data-on needs a key, e.g. data-on:click="...".
+bare-name 275-276 warning: JavaScript has no variable y, unless a script on the page declares it. For a signal, write $y.
+  fix "Change to $y" 275-276 "$y" (not preferred)
 key-case 424-431 hint: The browser lowercases attribute names, so this listens for keydown, the DOM event. Write data-on:keydown.
   fix "Change to keydown" 424-431 "keydown"
 key-case 447-452 hint: The browser lowercases attribute names, so this listens for click, the DOM event. Write data-on:click.
@@ -16783,6 +17398,7 @@ expression-syntax 1060-1061 error: Datastar expression: Unexpected end of input
 expression-syntax 1129-1130 error: Datastar expression: Unexpected ','
 computed-value 1226-1230 warning: data-computed must not call actions, and this calls @get. Datastar runs it only when something reads the signal, and again after each change to a signal it reads. Use data-effect for a side effect.
 computed-value 1247-1249 warning: data-computed must not change signals, and this changes $a. Datastar runs it only when something reads the signal, and again after each change to a signal it reads. Use data-effect for a side effect.
+computed-value 1331-1341 warning: With a key, data-computed takes the value itself. This stores the function in the signal, and nothing calls it.
 indicator-order 1515-1529 warning: data-indicator comes after data-init, which starts its request as Datastar applies it, before the indicator exists, so the signal stays false. Put data-indicator first.
   fix "Move data-indicator before data-init" 1492-1536 "data-indicator=\"busy\" data-init=\"@get('/x')\""
 option-value 1748-1749 warning: include takes a regular expression or a string, and 1 is a number, so Datastar throws a TypeError as it matches a signal.

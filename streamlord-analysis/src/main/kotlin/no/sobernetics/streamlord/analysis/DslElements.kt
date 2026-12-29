@@ -16,7 +16,7 @@ import no.sobernetics.streamlord.core.client.regex
  */
 
 /** The names of HTML's elements, as kotlinx.html names its builders after them. */
-private val HTML_ELEMENTS: Set<String> =
+internal val HTML_ELEMENTS: Set<String> =
     (
         "a abbr address area article aside audio b base bdi bdo blockquote body br button canvas caption cite code col colgroup " +
             "data datalist dd del details dfn dialog div dl dt em embed fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 " +
@@ -172,6 +172,11 @@ internal fun Analyzer.dslElementIssues(
                     "${site.name} writes an attribute that only works on <${only.joinToString(">, <")}>.",
                     IssueCode.WRONG_ELEMENT,
                 )
+        }
+        val event = dslEvent(site)?.takeIf { !site.trailingLambda }
+        neverReaches(event.orEmpty(), e.name)?.let { (why, init) ->
+            val instead = if (init) "Write dataInit for what runs as the element appears." else "Put ${site.name} on the form."
+            out += issue(site, "$why $instead", IssueCode.UNKNOWN_EVENT)
         }
         if (site.name in showNames && own.none { it.name in attrNames } && holds(e, HIDDEN_TRUE) && !holds(e, DISPLAY_STYLE)) {
             val arg = catalog.expressionCallSites[site.name]?.let { site.selectArg(it.arg, it.named) }?.string

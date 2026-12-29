@@ -28,7 +28,7 @@ class OwnTemplateTest {
             "statements(get(\"/x\") { opts(name) })",
             "setExpr(\"q\", name)",
         )) {
-            assertEquals(listOf(IssueCode.UNSAFE_INTERPOLATION), codes("dataText(\"a + \${$call}\")"), call)
+            assertEquals(listOf(IssueCode.UNSAFE_INTERPOLATION), codes("dataText(\"\\\$a + \${$call}\")"), call)
         }
     }
 

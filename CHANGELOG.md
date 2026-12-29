@@ -13,6 +13,20 @@ All notable changes to Streamlord are recorded here. The format follows
   a `;` in it. `signal("a;alert(1)")` ran the alert, so a name from outside could run code. Names, dots
   and brackets, `form.name`, `items[0]`, `items[$i+1]` and `form['first-name']`, are as before.
 
+### Added
+
+- The editors and the `check` tasks report mistakes that compiled and did nothing, or the wrong thing, without a word.
+  Each was run in Chromium with Datastar 1.0.5:
+  - `bare-name`: a signal without its `$` or an action without its `@`: `count++`, `data-show="open"`,
+    `get('/x')`, `delete('/x')`, `foo$bar`, and `data-signals:name="Bo"`, which needs quotes.
+  - `unknown-event`: `data-on:clik`, `data-on:load` on an element that gets no load event, and `data-on:submit` on
+    the button of a form.
+  - `selector-element`: `selector = "list"`, which lacks a `#` or a dot, in a patch, a removal and the options of an action.
+  - `object-expected`: a string for `data-class`, `data-attr` or `data-style` without a key.
+- `unknown-attribute` recognises `data-onclick`, `computed-value` a function under a key, `action-argument` a
+  signal handed to `@peek`, `key-case` `__prop.valueAsNumber`, `indicator-order` an effect and an interval that send at once,
+  and `expression-syntax` words beside `${js(name)}` without quotes.
+
 ### Fixed
 
 - `kotlin-interpolation` advises what its first quick fix writes. `dataOnClick("$count++")` was told to

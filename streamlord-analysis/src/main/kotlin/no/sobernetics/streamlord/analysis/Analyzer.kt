@@ -203,7 +203,7 @@ private val OFFICIAL_CALLS = setOf("patchElements", "executeScript")
 
 private const val OFFICIAL_STREAM = "ServerSentEventGenerator"
 
-private val INDICATOR_ORDER_CALLS = setOf("dataInit", "dataIndicator")
+private val INDICATOR_ORDER_CALLS = setOf("dataInit", "dataEffect", "dataIndicator")
 
 /** The codes of what Kotlin writes into a string, whatever the client then makes of it. */
 private val KOTLIN_OWN =
@@ -211,6 +211,12 @@ private val KOTLIN_OWN =
         IssueCode.KOTLIN_INTERPOLATION,
         IssueCode.UNSAFE_INTERPOLATION,
     )
+
+/** Words of a sentence before or after a value: no quote, bracket or operator. */
+private val WORDS_BESIDE = regex("""[\p{L}\p{M}\p{Nd} ,.!:]*""")
+
+/** A word JavaScript takes a value after. */
+private val JS_OPERATOR_WORD = regex("""^\s*(?:typeof|void|await|new|return)\b|\b(?:in|instanceof)\s*$""")
 
 /** The words every message of a refusal of the DSL's as the page renders has. */
 private val STREAMLORD_REFUSES = regex("""Streamlord (?:refuses|throws)|as the page renders""")
@@ -426,7 +432,7 @@ public class Analyzer {
         val out = ArrayList<SiteIssues>()
         val lex = lex(src)
         val foreign = foreignCalls(opts)
-        val hyphenated = hyphenatedSignals(src, SourceLanguage.KOTLIN, opts.prefix, namesakes(opts), lex)
+        val page = pageNames(src, SourceLanguage.KOTLIN, opts.prefix, namesakes(opts), lex)
         val dsl = opts.modules.htmlDsl
         val eventCalls = EventCalls(src, lex.mask)
         // At a DSL call the DSL is there; an import from elsewhere may still take a helper's name.
@@ -469,7 +475,7 @@ public class Analyzer {
             val issues = ArrayList<Issue>()
             // An expression handed over whole, `dataText(userName)`, which no literal is.
             catalog.expressionCallSites[site.name]?.let { issues += valueAsExpressionIssues(site, it, src, lex, opts) }
-            catalog.expressionCallSites[site.name]?.let { issues += checkExpressionSite(site, it, src, lex, hyphenated, opts, siteHelpers) }
+            catalog.expressionCallSites[site.name]?.let { issues += checkExpressionSite(site, it, src, lex, page, opts, siteHelpers) }
             if (site.name in catalog.scriptCallSites &&
                 sends(site)
             ) {
@@ -480,7 +486,7 @@ public class Analyzer {
             if (!answer) catalog.scriptCallSites[site.name]?.let { issues += checkScriptSite(site, it) }
             catalog.htmlCallSites[site.name]?.let { issues += checkPatchSite(site, it, opts, src, lex, eventCalls) }
             val event = site.name in eventCallNames && site.name !in htmlSiteNames
-            if (event) issues += eventArgumentIssues(site, null, eventCalls, opts.prefix)
+            if (event) issues += eventArgumentIssues(site, null, eventCalls, opts.prefix, src)
             issues += checkKeyCaseSite(site, src, lex, opts)
             issues += modifierLambdaIssues(site, src, lex)
             if (issues.isNotEmpty()) out += SiteIssues(site, null, issues)
@@ -488,7 +494,7 @@ public class Analyzer {
         // The calls whose arguments core alone judges, those the loop above has not read.
         for (site in findCallSites(src, eventOnlyNames, lex)) {
             if (foreign(site.name, site.nameStart)) continue
-            val issues = eventArgumentIssues(site, null, eventCalls, opts.prefix)
+            val issues = eventArgumentIssues(site, null, eventCalls, opts.prefix, src)
             if (issues.isNotEmpty()) out += SiteIssues(site, null, issues)
         }
         out += indicatorOrderIssues(src, lex, foreign)
@@ -507,13 +513,13 @@ public class Analyzer {
         for (m in attributesForm(opts.prefix).index.findAll(src)) {
             if (!lex.mask[m.range.first]) continue
             val value = attributesIndexValue(src, m, lex)
-            val issues = checkAttributesIndex(m, value, opts, src, hyphenated, helpers)
+            val issues = checkAttributesIndex(m, value, opts, src, page, helpers)
             if (issues.isNotEmpty()) out += SiteIssues(null, value, issues)
         }
         for (o in expressionOptions(src, lex)) {
             if (foreign(o.name, o.nameStart)) continue
             // FetchOptions writes each expression option in parentheses.
-            val issues = expressionIssues(o.value, src, opts, hyphenated, siteHelpers, "the expression of ${o.name}", null, null, o.name)
+            val issues = expressionIssues(o.value, src, opts, page, siteHelpers, "the expression of ${o.name}", null, null, o.name)
             if (issues.isNotEmpty()) out += SiteIssues(null, o.value, issues)
         }
 
@@ -590,7 +596,7 @@ public class Analyzer {
                     code = IssueCode.MODE_NEEDS_SELECTOR,
                 )
         }
-        issues += eventArgumentIssues(site, selectorArg, eventCalls, opts.prefix)
+        issues += eventArgumentIssues(site, selectorArg, eventCalls, opts.prefix, src)
         if (s != null && modeKnown != null && eventCalls.ours(site)) {
             blankElementsIssue(site, eventCalls, s, modeKnown, selectorArg)?.let { issues += it }
         }
@@ -617,7 +623,7 @@ public class Analyzer {
         foreign: (name: String, nameStart: Int) -> Boolean,
     ): List<SiteIssues> {
         val sites = findCallSites(src, INDICATOR_ORDER_CALLS, lex).filter { !foreign(it.name, it.nameStart) }
-        if (sites.none { it.name == "dataInit" } || sites.none { it.name == "dataIndicator" }) return emptyList()
+        if (sites.none { it.name != "dataIndicator" } || sites.none { it.name == "dataIndicator" }) return emptyList()
 
         val blocks = Innermost(lex.blocks(src)) { it }
 
@@ -627,15 +633,21 @@ public class Analyzer {
             if (init.trailingLambda) return false
             val arg = init.positional.firstOrNull() ?: init.named("expression") ?: return false
             val s = arg.string
-            if (s != null) return !s.unterminated && s.interpolations.isEmpty() && markup.sendsAtOnce(s.text)
+            if (s !=
+                null
+            ) {
+                return !s.unterminated && s.interpolations.isEmpty() &&
+                    (if (init.name == "dataEffect") markup.effectSends(s.text) else markup.sendsAtOnce(s.text))
+            }
             return backendHelper.matchAt(arg.text, 0) != null
         }
-        val sending = sites.filter { it.name == "dataInit" && sendsAtOnce(it) }.map { blockOf(it.nameStart) to it }
+        val sending = sites.filter { it.name != "dataIndicator" && sendsAtOnce(it) }.map { blockOf(it.nameStart) to it }
         return sites
             .filter { it.name == "dataIndicator" }
             .mapNotNull { ind ->
                 val block = blockOf(ind.nameStart) ?: return@mapNotNull null
                 val init = sending.firstOrNull { it.first == block && it.second.nameStart < ind.nameStart } ?: return@mapNotNull null
+                val again = init.second.name != "dataInit"
                 SiteIssues(
                     ind,
                     null,
@@ -643,8 +655,8 @@ public class Analyzer {
                         Issue(
                             ind.nameStart,
                             ind.nameStart + ind.name.length,
-                            "dataIndicator comes after dataInit, which starts its request as Datastar applies it, " +
-                                "before the indicator exists, so the signal stays false. Call dataIndicator first.",
+                            "dataIndicator comes after ${init.second.name}, which starts its ${if (again) "first " else ""}request as " +
+                                "Datastar applies it, before the indicator exists, so the signal stays false${if (again) " for that one" else ""}. Call dataIndicator first.",
                             Severity.WARNING,
                             IssueCode.INDICATOR_ORDER,
                             listOfNotNull(callFirst(src, lex, ind, init.second)),
@@ -847,27 +859,15 @@ public class Analyzer {
             it.end > first.end && it.literals.none { l -> l.unterminated } && STATEMENT_END.matchesAt(src, it.end)
         }
 
-    /**
-     * The signals with a hyphen [src] declares as the client stores them, so `$my-value` is not a slip
-     * there: `data-signals:my-value__case.kebab`, `data-bind="my-value"`, `{'my-value': 1}`, or
-     * `data-signals:a-1`, which camel casing leaves as it is.
-     */
-    private fun hyphenatedSignals(
+    /** What [src] says of its page. A signal it declares with a hyphen, `data-signals:my-value__case.kebab`, is there as the client stores it. */
+    private fun pageNames(
         src: String,
         language: SourceLanguage,
         prefix: String,
         foreign: (String, Int) -> Boolean = { _, _ -> false },
         lex: KotlinLex? = null,
         engine: TemplateEngine? = null,
-    ): Set<String> =
-        collectSignalDefinitions(
-            src,
-            language,
-            foreign,
-            lex,
-            prefix,
-            engine,
-        ).filter { '-' in it }.mapTo(HashSet()) { it.removePrefix(REFUSED) }
+    ): PageNames = PageNames(collectSignalDefinitions(src, language, foreign, lex, prefix, engine), src, language == SourceLanguage.KOTLIN)
 
     /**
      * `attributes["data-on:click"] = "$count++"` judged as the attribute it writes: the name as in
@@ -879,7 +879,7 @@ public class Analyzer {
         value: KotlinString?,
         opts: Reading,
         src: String,
-        hyphenated: Set<String>,
+        page: PageNames,
         helpers: Set<String>,
     ): List<Issue> {
         val name = m.groupValues[1]
@@ -908,7 +908,7 @@ public class Analyzer {
             } else {
                 value!!.toSource(start - valueStart, end - valueStart)
             }
-        for (i in markup.validateAttributes(tag, opts.prefix, null, hyphenated, kotlin = true, prefixSetting = opts.prefixSetting)) {
+        for (i in markup.validateAttributes(tag, opts.prefix, null, page, kotlin = true, prefixSetting = opts.prefixSetting)) {
             val inName = i.end <= name.length
             if (!inName && value == null) continue
             val r = range(i.start, i.end)
@@ -925,7 +925,8 @@ public class Analyzer {
                         f.copy(start = at.first, end = fixEnd, text = text)
                     }
                 }
-            issues += i.copy(start = r.first, end = r.last + 1, fixes = fixes)
+            issues +=
+                i.copy(start = r.first, end = r.last + 1, message = if (value == null) i.message else saidInKotlin(i, value), fixes = fixes)
         }
         return issues
     }
@@ -1087,13 +1088,13 @@ public class Analyzer {
         analyzeHtml(
             source.text,
             Reading(source, settle(source)),
-            hyphenatedSignals(source.text, SourceLanguage.HTML, source.prefix, engine = source.engine),
+            pageNames(source.text, SourceLanguage.HTML, source.prefix, engine = source.engine),
         )
 
     internal fun analyzeHtml(
         src: String,
         opts: Reading,
-        hyphenated: Set<String>,
+        page: PageNames,
         templates: Boolean = true,
     ): List<Issue> {
         val issues = ArrayList<Issue>()
@@ -1108,7 +1109,7 @@ public class Analyzer {
                     tag,
                     opts.prefix,
                     src.substring(tag.start, tag.end),
-                    hyphenated,
+                    page,
                     prefixSetting = opts.prefixSetting,
                     movable = templates,
                     engine = opts.source.engine,
@@ -1209,7 +1210,18 @@ public class Analyzer {
                         f.copy(start = fr.first, end = fr.last + 1, text = text)
                     }
                 }
-            i.copy(start = r.first, end = r.last + 1, fixes = fixes)
+            i.copy(start = r.first, end = r.last + 1, message = saidInKotlin(i, s), fixes = fixes)
+        }
+
+    /** The message of [issue] with the `$` of the signal it tells the author to write as [s] has to write it. */
+    private fun saidInKotlin(
+        issue: Issue,
+        s: KotlinString,
+    ): String =
+        when {
+            (issue.code != IssueCode.BARE_NAME && issue.code != IssueCode.OBJECT_EXPECTED) || s.dollars > 1 -> issue.message
+            s.raw -> issue.message.replace("$", "\${'$'}")
+            else -> issue.message.replace("$", "\\$")
         }
 
     /**
@@ -1269,7 +1281,7 @@ public class Analyzer {
         spec: CallSiteSpec,
         src: String,
         lex: KotlinLex,
-        hyphenated: Set<String>,
+        page: PageNames,
         opts: Reading,
         helpers: Set<String>,
     ): List<Issue> {
@@ -1278,6 +1290,8 @@ public class Analyzer {
         val named = attribute?.let { opts.prefix + it.name } ?: "the expression of ${site.name}"
         val strings = listOfNotNull(expressionString(site, spec, src, lex)) + site.moreStrings(spec)
         val oneValue = site.name.takeIf { spec.oneValue }
+        // dataAttr("viewBox", expression = "...") has its key all the same.
+        val objectForm = !site.keyed && (site.named("expression") == null || site.positional.isEmpty())
         return strings.flatMap { s ->
             // An attribute's expression passes ExpressionGuard as the page renders, which refuses an empty one.
             if (attribute != null && !s.unterminated && s.interpolations.isEmpty() && s.text.isBlank()) {
@@ -1291,7 +1305,7 @@ public class Analyzer {
                     ),
                 )
             } else {
-                expressionIssues(s, src, opts, hyphenated, helpers, named, attribute, dslEvent(site), oneValue, !site.keyed)
+                expressionIssues(s, src, opts, page, helpers, named, attribute, dslEvent(site), oneValue, objectForm)
             }
         }
     }
@@ -1324,7 +1338,7 @@ public class Analyzer {
         s: KotlinString,
         src: String,
         opts: Reading,
-        hyphenated: Set<String>,
+        page: PageNames,
         helpers: Set<String>,
         named: String,
         attribute: AttributeSpec?,
@@ -1339,12 +1353,14 @@ public class Analyzer {
         val judged =
             expressions.validate(
                 s.text,
-                hyphenatedSignals = hyphenated,
+                page = page,
                 attribute = attribute,
                 event = event,
                 prefix = opts.prefix,
                 objectForm = objectForm && attribute?.keyed == true,
             )
+        val beside = if (attribute?.name in TEXT_ATTRIBUTES) textBesideJs(s, src) else null
+        if (beside != null) return issues + beside
         val simple = s.interpolations.filter { it.kind == InterpolationKind.SIMPLE }.mapTo(HashSet()) { it.decodedStart }
         val dollars = if (attribute?.keyed == true) dollarKeys(s.text, judged) else emptyList()
         issues += mapIssues(s, src, dollars.ifEmpty { aroundPlaceholders(s.text, judged) { it in simple } })
@@ -1419,6 +1435,30 @@ public class Analyzer {
         }
         return out
     }
+
+    /** `dataText("Hello ${js(name)}")`: js writes `'Bo'`, a string of its own, and the words beside it have no quotes. */
+    private fun textBesideJs(
+        s: KotlinString,
+        src: String,
+    ): Issue? {
+        val ip = s.interpolations.singleOrNull()?.takeIf { it.text.trim().startsWith("js(") } ?: return null
+        val before = s.text.substring(0, ip.decodedStart)
+        val after = s.text.substring(ip.decodedStart + PLACEHOLDER.length)
+        if (WORDS_BESIDE.matchEntire(before) == null || WORDS_BESIDE.matchEntire(after) == null) return null
+        if ((before + after).none { it.isLetter() } || JS_OPERATOR_WORD.containsMatchIn(before)) return null
+        val written = listOf(before.quoted(), src.substring(ip.start, ip.end), after.quoted()).filter { it != "''" }.joinToString(" + ")
+        val fix = if (s.literals.size == 1) Fix("Change to $written", s.contentStart, s.contentEnd, written) else null
+        return Issue(
+            s.start,
+            s.end,
+            "Datastar runs the value as code, so the text beside js needs quotes of its own: $written.",
+            Severity.ERROR,
+            IssueCode.EXPRESSION_SYNTAX,
+            listOfNotNull(fix),
+        )
+    }
+
+    private fun String.quoted() = "'$this'"
 
     /**
      * The DSL writes a camelCase key as the kebab-case key Datastar reads back as that name, with
@@ -1532,6 +1572,19 @@ public class Analyzer {
                     severity = Severity.WARNING,
                     code = IssueCode.KEY_CASE_WIRE,
                     fixes = listOf(Fix("Change to $bare", key.contentStart, key.contentEnd, bare)),
+                ),
+            )
+        }
+        val near = if (spec.name == "on" && explicitCase == null) catalog.nearDomEvent(name.asciiLowercase()) else null
+        if (near != null) {
+            return listOf(
+                Issue(
+                    start = key.start,
+                    end = key.end,
+                    message = "No browser sends an event named $name. Did you mean $near?",
+                    severity = Severity.WARNING,
+                    code = IssueCode.UNKNOWN_EVENT,
+                    fixes = listOf(Fix("Change to $near", key.contentStart, key.contentEnd, near)),
                 ),
             )
         }

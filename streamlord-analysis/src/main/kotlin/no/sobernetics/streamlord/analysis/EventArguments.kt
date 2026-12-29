@@ -1,6 +1,7 @@
 package no.sobernetics.streamlord.analysis
 
 import no.sobernetics.streamlord.core.InternalStreamlordApi
+import no.sobernetics.streamlord.core.client.asciiLowercase
 import no.sobernetics.streamlord.core.client.regex
 import no.sobernetics.streamlord.core.domain.ElementPatchMode
 import no.sobernetics.streamlord.core.domain.EventRules
@@ -69,6 +70,7 @@ internal fun eventArgumentIssues(
     selector: Arg?,
     calls: EventCalls,
     prefix: String,
+    src: String,
 ): List<Issue> {
     val name = calls.nameOf(site) ?: return emptyList()
     val call = EVENT_CALLS.getValue(name)
@@ -100,8 +102,10 @@ internal fun eventArgumentIssues(
                     else -> " Put it on one line."
                 }
             refused(s.start, s.end, line, if (blank) IssueCode.BLANK_SELECTOR else IssueCode.SELECTOR_NEWLINE, advice)
-        } else if (call.response) {
+        } else if (call.response && EventRules.headerSelector(s.text) != null) {
             refused(s.start, s.end, EventRules.headerSelector(s.text))
+        } else if (calls.ours(site)) {
+            bareSelectorIssue(s, src)?.let { out += it }
         }
     }
     val takes = call.takes ?: return out
@@ -157,6 +161,37 @@ internal fun eventArgumentIssues(
     }
     return out
 }
+
+/**
+ * `selector = "list"`, an id or a class without its `#` or its dot: a word alone matches elements of that name, and HTML has
+ * none of this one. A name with a hyphen may be a custom element's, and is told only where [src] gives an element that id.
+ */
+private fun bareSelectorIssue(
+    s: KotlinString,
+    src: String,
+): Issue? {
+    val word = s.text.trim()
+    if (!namesNoElement(word)) return null
+    val known = collectSelectors(src)
+    if ('-' in word && word !in known.ids) return null
+    val at = s.toSource(s.text.indexOf(word), s.text.indexOf(word) + word.length)
+    val id = Fix("Change to #$word", at.first, at.first, "#", preferred = word !in known.classes)
+    val cls = Fix("Change to .$word", at.first, at.first, ".", preferred = word in known.classes)
+    return Issue(
+        s.start,
+        s.end,
+        "The selector $word matches elements named <$word>, and HTML has none. Write #$word for an id, or .$word for a class.",
+        Severity.WARNING,
+        IssueCode.SELECTOR_ELEMENT,
+        if (word in known.classes && word !in known.ids) listOf(cls, id) else listOf(id, cls),
+    )
+}
+
+/** Whether the selector [word] is a name alone, and that of no element of HTML or SVG. A custom element's has a hyphen. */
+internal fun namesNoElement(word: String): Boolean =
+    BARE_WORD.matchEntire(word) != null && word.asciiLowercase().let { it !in HTML_ELEMENTS && !isSvgElement(it) }
+
+private val BARE_WORD = regex("""[A-Za-z][\w-]*""")
 
 /**
  * A `viewTransitionSelector` that [site] gives without `useViewTransition = true`: the client reads

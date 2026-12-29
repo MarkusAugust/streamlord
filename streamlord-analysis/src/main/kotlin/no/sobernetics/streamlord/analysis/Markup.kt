@@ -768,7 +768,7 @@ private val SVG_ELEMENTS =
         .toSet()
 
 /** Whether [name], a tag's name in lower case, is an SVG element's: one of [SVG_ELEMENTS] or a filter primitive, `fe...`. */
-private fun isSvgElement(name: String): Boolean = name in SVG_ELEMENTS || (name.startsWith("fe") && name.length > 2)
+internal fun isSvgElement(name: String): Boolean = name in SVG_ELEMENTS || (name.startsWith("fe") && name.length > 2)
 
 /** The `<` or `</` of a tag whose name is a Kotlin template's placeholder, which the browser would read as a name. */
 private val KOTLIN_TAG_NAME = regex("""(</?)__kt__""")
@@ -1020,6 +1020,11 @@ internal fun rawKeyNote(
         " A CSS property is written in kebab-case: $prefix${spec.name}:$css."
     }
 }
+
+private const val PROPERTY_MODIFIER = "__prop."
+
+/** The modifiers of `data-on` with which it hears events sent to other elements than its own. */
+private val LISTENS_ELSEWHERE = setOf("window", "document", "outside", "capture")
 
 /** The markup and attribute rules, bound to one catalog. */
 @InternalStreamlordApi
@@ -1366,7 +1371,7 @@ public class MarkupValidator(
         tag: Tag,
         prefix: String,
         tagSource: String?,
-        hyphenatedSignals: Set<String> = emptySet(),
+        page: PageNames = PageNames.NONE,
         kotlin: Boolean = false,
         prefixSetting: String = PREFIX_SETTING,
         movable: Boolean = true,
@@ -1438,6 +1443,19 @@ public class MarkupValidator(
                 val former = dottedAttribute(attr, parsed.base, prefix) ?: hyphenForColon(attr, parsed, prefix)
                 if (former != null) {
                     issues += former
+                } else if (parsed.key == null && catalog.eventWithoutOn(parsed.base) != null &&
+                    readsAsDatastar(decodeEntities(attr.value.orEmpty()).text)
+                ) {
+                    val meant = "${prefix}on:" + catalog.eventWithoutOn(parsed.base)
+                    issues +=
+                        Issue(
+                            attr.nameStart,
+                            nameEnd,
+                            "$prefix${parsed.base} is not a Datastar attribute, so its value never runs. Did you mean $meant?",
+                            Severity.WARNING,
+                            IssueCode.UNKNOWN_ATTRIBUTE,
+                            listOf(Fix("Change to $meant", attr.nameStart, baseEnd, meant)),
+                        )
                 } else if (parsed.key == null && parsed.modifiers.isEmpty()) {
                     val meant = meantAttribute(parsed.base, attr)
                     (if (meant != null) nearName(meant, sure = false) else ownAttribute(attr, parsed.base, prefix))?.let { issues += it }
@@ -1522,6 +1540,7 @@ public class MarkupValidator(
                 issues += early
                 continue
             }
+            if (spec.name == "bind" && !templated) propertyCase(attr)?.let { issues += it }
             if (parsed.key != null && !templated) issues += validateKeyCase(attr, parsed, spec, prefix, tag.name)
             val named = validateSignalNames(attr, parsed, spec, prefix, templated)
             issues += named
@@ -1771,7 +1790,7 @@ public class MarkupValidator(
                 val judged =
                     expressions.validate(
                         decoded.text,
-                        hyphenatedSignals = hyphenatedSignals,
+                        page = page,
                         attribute = spec,
                         event = event,
                         prefix = prefix,
@@ -2273,12 +2292,49 @@ public class MarkupValidator(
         }
     }
 
+    /** `data-bind:age__prop.valueAsNumber`: the browser lowercases the name, and an element has no property valueasnumber. */
+    private fun propertyCase(attr: Attribute): Issue? {
+        val at = attr.name.asciiLowercase().indexOf(PROPERTY_MODIFIER)
+        if (at < 0) return null
+        val from = at + PROPERTY_MODIFIER.length
+        val property =
+            attr.name
+                .substring(from)
+                .substringBefore("__")
+                .substringBefore('.')
+        if (!HAS_CAPITAL.containsMatchIn(property) || !HAS_LOWERCASE.containsMatchIn(property)) return null
+        val kebab = ClientCasing.kebab(property)
+        val start = attr.nameStart + from
+        return Issue(
+            start,
+            start + property.length,
+            "The browser lowercases attribute names, so Datastar binds to ${property.asciiLowercase()}, a property no element has. " +
+                "Write $PROPERTY_MODIFIER$kebab.",
+            Severity.WARNING,
+            IssueCode.KEY_CASE,
+            listOf(Fix("Change to $kebab", start, start + property.length, kebab)),
+        )
+    }
+
+    /** Whether an effect's [js] sends a request as it first runs. One behind a condition, `$q && @get('/x')`, may wait for the signal. */
+    internal fun effectSends(js: String): Boolean = backendAction.matchAt(js, js.indexOfFirst { !isJsSpace(it) }.coerceAtLeast(0)) != null
+
+    /** Whether the client runs the attribute [name] as it applies it: `data-init`, `data-effect`, and an interval whose first run is `.leading`. */
+    private fun runsAtOnce(
+        name: String,
+        prefix: String,
+    ): Boolean {
+        if (name == "${prefix}init" || name == "${prefix}effect") return true
+        val interval = catalog.parseAttributeName(name, prefix)?.takeIf { it.spec?.name == "on-interval" } ?: return false
+        return interval.modifiers.any { it.name == "duration" && "leading" in it.args }
+    }
+
     /**
      * `data-init` that sends a request, before `data-indicator` on the same element: the client
      * applies an element's attributes in their order, and `data-init` runs at once, so the request
      * has started before the indicator listens for it, and the signal stays false. With a modifier
      * the init waits, a delay or a view transition, and the indicator is there in time. The fix moves
-     * the indicator before the init; where the text is not [movable], a Kotlin string that may write a
+     * the indicator before the init; `data-effect` and an interval with `.leading` run at once too. Where the text is not [movable], a Kotlin string that may write a
      * quote, a backslash or a dollar escaped, only when it holds none.
      */
     private fun indicatorAfterInit(
@@ -2296,8 +2352,19 @@ public class MarkupValidator(
         if (at < 0) return emptyList()
         val init =
             attrs.subList(0, at).firstOrNull {
-                it.name.asciiLowercase() == "${prefix}init" && it.value != null && sendsAtOnce(decodeEntities(it.value).text)
+                runsAtOnce(it.name.asciiLowercase(), prefix) && it.value != null &&
+                    decodeEntities(it.value).text.let { js ->
+                        if (it.name.asciiLowercase() ==
+                            "${prefix}effect"
+                        ) {
+                            effectSends(js)
+                        } else {
+                            sendsAtOnce(js)
+                        }
+                    }
             } ?: return emptyList()
+        val first = init.name.asciiLowercase().substringBefore("__")
+        val again = first != "${prefix}init"
         if (tagSource != null && tagHasTemplateSyntax(tag, tagSource)) return emptyList()
         val indicator = attrs[at]
         val fix =
@@ -2312,7 +2379,7 @@ public class MarkupValidator(
                 val between = source.substring(space, local(indicator.nameStart)).ifEmpty { " " }
                 val text = moved + between + source.substring(local(init.nameStart), space)
                 // In a Kotlin string a quote, a backslash or a dollar may be written escaped, which this text does not know.
-                Fix("Move ${prefix}indicator before ${prefix}init", init.nameStart, end, text, certain = true).takeIf {
+                Fix("Move ${prefix}indicator before $first", init.nameStart, end, text, certain = true).takeIf {
                     movable || replaced.none { c -> c == '"' || c == '\\' || c == '$' || c == '\n' }
                 }
             }
@@ -2320,8 +2387,8 @@ public class MarkupValidator(
             Issue(
                 indicator.nameStart,
                 indicator.nameEnd,
-                "${prefix}indicator comes after ${prefix}init, which starts its request as Datastar applies it, " +
-                    "before the indicator exists, so the signal stays false. Put ${prefix}indicator first.",
+                "${prefix}indicator comes after $first, which starts its ${if (again) "first " else ""}request as Datastar applies it, " +
+                    "before the indicator exists, so the signal stays false${if (again) " for that one" else ""}. Put ${prefix}indicator first.",
                 Severity.WARNING,
                 IssueCode.INDICATOR_ORDER,
                 listOfNotNull(fix),
@@ -2815,6 +2882,28 @@ public class MarkupValidator(
         val bare = if (event) catalog.eventWithoutOn(lower) else null
         if (bare != null) {
             return onKey("The event is $bare, without on. Write $name:$bare.", changeTo(bare))
+        }
+        val near = if (event) catalog.nearDomEvent(lower) else null
+        if (near != null) {
+            val fix = Fix("Change to $near", keyStart, keyStart + key.length, near)
+            val message = "No browser sends an event named $lower. Did you mean $near?"
+            return listOf(Issue(keyStart, keyStart + key.length, message, Severity.WARNING, IssueCode.UNKNOWN_EVENT, listOf(fix)))
+        }
+        // __window listens elsewhere, and __capture hears what is sent to the elements inside.
+        if (event && parsed.modifiers.none { it.name in LISTENS_ELSEWHERE }) {
+            neverReaches(lower, tagName)?.let { (why, init) ->
+                val instead = if (init) "What runs as the element appears goes in ${prefix}init." else "Put ${prefix}on:$lower on the form."
+                val kept =
+                    catalog.attributesByName
+                        .getValue("init")
+                        .modifiers
+                        .map { it.name }
+                val modifiers = parsed.modifiers.filter { it.name in kept }.joinToString("") { "__${it.text}" }
+                val fix = Fix("Change to ${prefix}init", attr.nameStart, attr.nameEnd, "${prefix}init$modifiers").takeIf { init }
+                return listOf(
+                    Issue(attr.nameStart, attr.nameEnd, "$why $instead", Severity.WARNING, IssueCode.UNKNOWN_EVENT, listOfNotNull(fix)),
+                )
+            }
         }
         if (!HAS_CAPITAL.containsMatchIn(key)) return emptyList()
         // HTML written in capitals (DATA-ON:CLICK) is not camelCase: lowercased, the key is what the author meant.

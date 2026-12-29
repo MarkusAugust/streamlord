@@ -181,6 +181,9 @@ private class HandedIn(
      */
     val undefinedElsewhere: Map<String, List<String>> = handing(catalog) { it in catalog.compiledParameters }
 
+    /** Every name some attribute's expression is handed. */
+    val names: Set<String> = attributes.keys + undefinedElsewhere.keys + catalog.compiledParameters
+
     private fun handing(
         catalog: Catalog,
         which: (String) -> Boolean,
@@ -821,8 +824,8 @@ public class ExpressionValidator(
     /**
      * The issues of [text]. With [returnsValue] known, the syntax is judged on the script Datastar
      * compiles, see [clientScript]; without it, on the text as a script, with an object literal
-     * allowed to open it. A `$my-value` named in [hyphenatedSignals] is a declared signal, not a
-     * kebab-case slip. With the [attribute] it is the value of, whose [AttributeSpec.returnsValue]
+     * allowed to open it. The [page] says which signals the file
+     * defines: a `$my-value` among them is no kebab-case slip, and a `count` there lacks its dollar ([bareNameIssues]). With the [attribute] it is the value of, whose [AttributeSpec.returnsValue]
      * stands in for [returnsValue], a name only another attribute's expression is handed is flagged
      * too ([scopeNameIssues]). With the [event] a data-on listens for, a type compared with
      * `evt.detail.type` that datastar-fetch never comes with is flagged too ([fetchTypeIssues]).
@@ -832,13 +835,13 @@ public class ExpressionValidator(
     public fun validate(
         text: String,
         returnsValue: Boolean? = null,
-        hyphenatedSignals: Set<String> = emptySet(),
+        page: PageNames = PageNames.NONE,
         attribute: AttributeSpec? = null,
         event: String? = null,
         prefix: String = CatalogNames.PREFIX,
         objectForm: Boolean = false,
     ): List<Issue> =
-        validateText(text, returnsValue ?: attribute?.returnsValue, hyphenatedSignals, event, attribute, prefix, objectForm) +
+        validateText(text, returnsValue ?: attribute?.returnsValue, page, event, attribute, prefix, objectForm) +
             (attribute?.let { computedSideEffects(text, it, prefix) } ?: emptyList())
 
     /**
@@ -893,7 +896,7 @@ public class ExpressionValidator(
     private fun validateText(
         text: String,
         returnsValue: Boolean?,
-        hyphenatedSignals: Set<String>,
+        page: PageNames,
         event: String?,
         attribute: AttributeSpec?,
         prefix: String,
@@ -1023,10 +1026,28 @@ public class ExpressionValidator(
                 continue
             }
             if (r.signal) {
+                val before = js.getOrNull(r.start - 1)
+                if (before.isJsNamePart() && before != '$') {
+                    var from = r.start
+                    while (js.getOrNull(from - 1).isJsNamePart()) from--
+                    val head = js.substring(from, r.start)
+                    // $a$b is two signals with nothing between them, which the parser tells of.
+                    if ('$' !in head) {
+                        issues +=
+                            Issue(
+                                fromScript(from),
+                                end,
+                                "Datastar rewrites $written where it stands, right after $head, so the browser reads a variable " +
+                                    "named $head$, which no page has. Put an operator between the two.",
+                                Severity.WARNING,
+                                IssueCode.BARE_NAME,
+                            )
+                    }
+                }
                 if ('-' in r.name) {
                     val changed = ASSIGNS_AFTER.matchAt(js, r.end) != null || updatedBefore(js, r.start)
                     val called = js.getOrNull(r.end) == '('
-                    kebabIssue(r, written, start, end, hyphenatedSignals, bound, changed, called)?.let { issues += it }
+                    kebabIssue(r, written, start, end, page.hyphenated, bound, changed, called)?.let { issues += it }
                 }
                 continue
             }
@@ -1115,6 +1136,9 @@ public class ExpressionValidator(
         issues += filterPatternIssues(text, objects.flatMap { it.items }, ::toText, false)
         if (event == DATASTAR_FETCH) issues += fetchTypeIssues(catalog, text, parsed, ::toText)
         if (attribute != null) issues += scopeNameIssues(text, attribute, handed, prefix, parsed, ::toText)
+        issues += bareNameIssues(text, attribute, !objectForm, catalog, handed.names, page, parsed, ::toText)
+        if (objectForm && attribute != null) objectExpectedIssue(attribute, prefix, parsed, ::toText)?.let { issues += it }
+        if (!objectForm && attribute?.name == "computed") computedFunctionIssue(text, prefix, parsed)?.let { issues += it }
         return issues
     }
 

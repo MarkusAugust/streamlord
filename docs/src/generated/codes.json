@@ -56,6 +56,10 @@
     "inspection": "DatastarExpressionInspection"
   },
   {
+    "code": "bare-name",
+    "inspection": "DatastarExpressionInspection"
+  },
+  {
     "code": "unknown-option",
     "inspection": "DatastarExpressionInspection"
   },
@@ -160,6 +164,14 @@
     "inspection": "DatastarAttributeInspection"
   },
   {
+    "code": "object-expected",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "unknown-event",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
     "code": "filter-pattern",
     "inspection": "DatastarAttributeInspection"
   },
@@ -225,6 +237,10 @@
   },
   {
     "code": "selector-newline",
+    "inspection": "StreamlordMarkupInspection"
+  },
+  {
+    "code": "selector-element",
     "inspection": "StreamlordMarkupInspection"
   },
   {

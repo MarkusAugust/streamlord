@@ -88,11 +88,11 @@ same findings in every 1.x:
 | `@Suppress` name | Codes |
 |---|---|
 | `KotlinInterpolationInspection` | `kotlin-interpolation`, `unsafe-interpolation`, `value-as-expression` |
-| `DatastarExpressionInspection` | `expression-syntax`, `empty-expression`, `one-value`, `unknown-action`, `action-space`, `pro-action`, `signal-kebab`, `literal-rewritten`, `signal-not-read`, `statement-split`, `scope-name`, `unknown-option`, `option-value`, `action-arity`, `action-argument`, `fetch-event-type` |
-| `DatastarAttributeInspection` | `unknown-attribute`, `unknown-modifier`, `modifier-args`, `missing-key`, `unexpected-key`, `wrong-element`, `signal-name-expected`, `unexpected-value`, `missing-value`, `key-and-value`, `missing-key-or-value`, `pro-attribute`, `prefix-mismatch`, `indicator-without-action`, `indicator-order`, `indicator-shared`, `indicator-invalid-form`, `show-with-hidden`, `repeated-attribute`, `signal-name`, `computed-value`, `filter-pattern`, `signal-null`, `missing-nonce`, `invalid-nonce`, `unneeded-unsafe-eval` |
+| `DatastarExpressionInspection` | `expression-syntax`, `empty-expression`, `one-value`, `unknown-action`, `action-space`, `pro-action`, `signal-kebab`, `literal-rewritten`, `signal-not-read`, `statement-split`, `scope-name`, `bare-name`, `unknown-option`, `option-value`, `action-arity`, `action-argument`, `fetch-event-type` |
+| `DatastarAttributeInspection` | `unknown-attribute`, `unknown-modifier`, `modifier-args`, `missing-key`, `unexpected-key`, `wrong-element`, `signal-name-expected`, `unexpected-value`, `missing-value`, `key-and-value`, `missing-key-or-value`, `pro-attribute`, `prefix-mismatch`, `indicator-without-action`, `indicator-order`, `indicator-shared`, `indicator-invalid-form`, `show-with-hidden`, `repeated-attribute`, `signal-name`, `computed-value`, `object-expected`, `unknown-event`, `filter-pattern`, `signal-null`, `missing-nonce`, `invalid-nonce`, `unneeded-unsafe-eval` |
 | `UnknownSignalInspection` | `unknown-signal`, `signal-never-declared`, `signal-property-renamed` |
 | `DatastarKeyCaseInspection` | `key-case`, `key-case-wire`, `signal-name-hyphen`, `attribute-name-case`, `key-refused` |
-| `StreamlordMarkupInspection` | `mode-needs-selector`, `selector-without-transition`, `blank-selector`, `selector-newline`, `script-close`, `event-refused`, `stray-template-end` |
+| `StreamlordMarkupInspection` | `mode-needs-selector`, `selector-without-transition`, `blank-selector`, `selector-newline`, `selector-element`, `script-close`, `event-refused`, `stray-template-end` |
 
 The wording of a message may change in any release. Match on the code, never on the text.
 

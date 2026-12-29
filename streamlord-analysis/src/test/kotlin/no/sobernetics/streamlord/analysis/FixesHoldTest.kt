@@ -80,6 +80,7 @@ class FixesHoldTest {
                         IssueCode.COMPUTED_VALUE,
                         IssueCode.UNKNOWN_MODIFIER,
                         IssueCode.PRO_ATTRIBUTE,
+                        IssueCode.BARE_NAME,
                     ),
                 IssueCode.UNKNOWN_ACTION to setOf(IssueCode.PRO_ACTION),
                 IssueCode.UNKNOWN_OPTION to setOf(IssueCode.OPTION_VALUE, IssueCode.FILTER_PATTERN),

@@ -2,6 +2,7 @@
 export interface LibDom {
   version: string;
   text: string;
+  libraries: string[];
 }
 
 export function pinnedLibDom(): LibDom;

@@ -272,6 +272,35 @@ Quick fix: remove an extra `$`.
 
 More: [Read and write signals](/signals/#names).
 
+### `bare-name`
+
+A name without its `$` or its `@` is JavaScript's own. `count++` counts a variable no script has
+declared, and `data-show="open"` reads `window.open`, which every page has, so the element always
+shows. `get('/rides')` calls a function that does not exist, and `delete('/rides')` is JavaScript's
+`delete` operator, which sends nothing.
+
+Severity: Warning.
+
+Quick fix: write the `$` or the `@`, or put quotes around a word that is a text.
+
+```html
+<!-- wrong -->
+<div data-signals:count="0">
+  <button data-on:click="count++; get('/rides')">Ride</button>
+</div>
+<!-- right -->
+<div data-signals:count="0">
+  <button data-on:click="$count++; @get('/rides')">Ride</button>
+</div>
+```
+
+A function or an object of your own, `openModal()` and `chart.reset()`, is not reported, and neither
+is a name a script in the same file declares. A variable that a script in another file declares, read
+as a value of its own, is: write `window.limit`.
+
+More: [Read and write signals](/signals/#names) and [Datastar
+expressions](https://data-star.dev/guide/datastar_expressions).
+
 ### `signal-kebab`
 
 Datastar reads `$total-1` as one signal named `total-1`, not as a subtraction.
@@ -698,10 +727,51 @@ Move the second value into the first.
 
 More: [Datastar: data-show](https://data-star.dev/reference/attributes#data-show).
 
+### `object-expected`
+
+`data-class`, `data-attr` and `data-style` without a key take an object. Datastar goes through a
+string one character at a time, so the element gets classes or attributes named `0`, `1` and `2`,
+or no style.
+
+Severity: Warning.
+
+```html
+<!-- wrong -->
+<div data-class="$open ? 'wide' : 'narrow'"></div>
+<!-- right -->
+<div data-class="{wide: $open, narrow: !$open}"></div>
+```
+
+More: [Datastar: data-class](https://data-star.dev/reference/attributes#data-class).
+
+### `unknown-event`
+
+Nothing sends this event to the element. The name is one slip from an event of the browser, or the
+browser sends the event elsewhere: `load` goes to an image, a script or a frame and not to a `<div>`,
+and `submit` goes to the form and not to the button in it.
+
+Severity: Warning.
+
+Quick fix: change to the nearest event, or `data-on:load` to `data-init`.
+
+```html
+<!-- wrong -->
+<div data-on:load="@get('/rides')"></div>
+<button data-on:clik="@get('/rides')"></button>
+<!-- right -->
+<div data-init="@get('/rides')"></div>
+<button data-on:click="@get('/rides')"></button>
+```
+
+An event of your own is not reported when its name has a hyphen, or is further from the browser's.
+
+More: [Datastar: data-on](https://data-star.dev/reference/attributes#data-on) and [Datastar:
+data-init](https://data-star.dev/reference/attributes#data-init).
+
 ### `computed-value`
 
 Datastar does not accept this `data-computed` value. Without a key it must be an object of
-functions, and it must not change signals or call actions.
+functions, with a key it is the value itself, and it must not change signals or call actions.
 
 Severity: Error where a value in the object is no function, since Datastar then raises
 `ComputedExpectedFunction`. Warning where the whole value is no object, so that Datastar declares
@@ -741,6 +811,9 @@ More: [Live views and loading indicators](/live-views/#show-that-a-request-is-ru
 exist yet and its signal stays false.
 
 Severity: Warning.
+
+`data-effect` and `data-on-interval` with `.leading` run at once too, and there only the first request
+is missed.
 
 Quick fix: move the indicator before it. In the DSL it is offered where `dataIndicator("busy")` and
 `dataInit` are statements of the same block.
@@ -943,7 +1016,8 @@ cannot see it. More: [Signals from properties](/signals/#signals-from-properties
 ### `key-case`
 
 The browser lowercases attribute names, so a camel-case key reaches Datastar lowercased.
-`__case.camel` has Datastar read a hyphenated key as camelCase.
+`__case.camel` has Datastar read a hyphenated key as camelCase. A property is written the same way:
+`__prop.value-as-number`.
 
 Severity: Warning. A hint where the lowercased name is the right one, such as `tabIndex`, or a
 DOM event the browser fires in lowercase.
@@ -1145,6 +1219,26 @@ removeElements("")
 // right
 removeElements("#rider")
 ```
+
+More: [Patch modes and the wire](/protocol/#removing-elements).
+
+### `selector-element`
+
+The selector is a word alone, which matches elements of that name, and HTML has none. An id needs its
+`#`, and a class its dot.
+
+Severity: Warning.
+
+Quick fix: write the `#`, or the dot.
+
+```kotlin sample=none
+// wrong
+removeElements("rider")
+// right
+removeElements("#rider")
+```
+
+It is reported in the `selector` of a form request as well: `@post('/ride', {contentType: 'form', selector: 'rider'})`.
 
 More: [Patch modes and the wire](/protocol/#removing-elements).
 
