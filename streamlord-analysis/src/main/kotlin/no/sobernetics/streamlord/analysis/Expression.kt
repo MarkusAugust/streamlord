@@ -83,6 +83,18 @@ internal class QuoteScan(
     }
 }
 
+/** What an empty expression comes to in [attribute]. */
+internal fun emptyExpression(attribute: AttributeSpec?): String {
+    val gives =
+        when (attribute?.name) {
+            "text" -> "the text becomes undefined"
+            "show" -> "the element is hidden"
+            "computed" -> "the signal is undefined"
+            else -> "it does nothing"
+        }
+    return "This expression is empty, so $gives. Write one, or remove the attribute."
+}
+
 /** What a character of an expression is to JavaScript; see [jsRegions]. */
 internal object Region {
     const val CODE: Byte = 0
@@ -766,7 +778,8 @@ internal fun filterPatternIssues(
         val flags = content.substring(slash + 1)
         if (!content.startsWith("/") || slash <= 0 || REGEX_FLAGS.matchEntire(flags) == null) return@mapNotNull null
         val pattern = content.substring(1, slash)
-        val literal = "/${literalBody(pattern)}/$flags"
+        // With g or y a regular expression starts where its last match ended, so the client's test skips signals.
+        val literal = "/${literalBody(pattern)}/${flags.filter { it !in "gy" }}"
         val valid = validFlags(flags)
         val advice =
             when {
@@ -885,15 +898,7 @@ public class ExpressionValidator(
     ): List<Issue> {
         val issues = ArrayList<Issue>()
         if (text.isBlank()) {
-            val gives =
-                when (attribute?.name) {
-                    "text" -> "the text becomes undefined"
-                    "show" -> "the element is hidden"
-                    "computed" -> "the signal is undefined"
-                    else -> "it does nothing"
-                }
-            val message = "This expression is empty, so $gives. Write one, or remove the attribute."
-            return listOf(Issue(0, maxOf(text.length, 1), message, Severity.WARNING, IssueCode.EMPTY_EXPRESSION))
+            return listOf(Issue(0, maxOf(text.length, 1), emptyExpression(attribute), Severity.WARNING, IssueCode.EMPTY_EXPRESSION))
         }
         // As the client does it: the statements split and wrapped first, the signals and actions rewritten after.
         val script = returnsValue?.let { clientScript(text, it) } ?: ClientScript(text, IntArray(text.length + 1) { it })

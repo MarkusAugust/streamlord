@@ -1108,7 +1108,6 @@ internal fun signalPathProblem(
     objectUnder: Boolean = false,
 ): String? {
     val parts = path.split('.')
-    if (parts.any { it.isEmpty() }) return "has an empty part, which no \$ reference reaches"
     return parts
         .withIndex()
         .firstOrNull { (i, p) -> p == "__proto__" || (p in SignalNames.PROTOTYPE_NAMES && (i < parts.lastIndex || objectUnder)) }
@@ -1136,7 +1135,13 @@ internal fun signalNameProblem(
 ): String? {
     // What the client reads after a `$`: ASCII letters, digits and `_`, in parts joined by `.` or `-`.
     if (CLIENT_SIGNAL.matchEntire("$" + name) != null) return null
-    if (name.startsWith("$")) return "holds the \$ itself, so \$${name.drop(1)} does not reach it: that reads the signal ${name.drop(1)}"
+    if (name.startsWith("$$")) return "starts with \$\$, and no \$name reaches such a name. Write ${name.trimStart('$')}"
+    if (name.startsWith("$")) return "holds the \$ itself, so $name does not reach it: that reads the signal ${name.drop(1)}"
+    if (parts.any { it.isEmpty() }) {
+        return "has an empty part, which only the bracket form reads, as ${bracketRead(
+            parts,
+        )}; drop the extra dot"
+    }
     val bracket = "only the bracket form ${bracketRead(parts)} reads it"
     return if (name.any { it > '\u007F' }) {
         "no \$name reaches: Datastar reads only ASCII letters, digits and _ after a \$, so the browser looks for a JavaScript variable instead; $bracket"

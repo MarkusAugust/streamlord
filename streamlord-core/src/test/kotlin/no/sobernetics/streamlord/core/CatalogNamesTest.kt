@@ -33,6 +33,14 @@ class CatalogNamesTest {
         assertEquals(names("expression"), CatalogNames.expressionAttributes.toList())
         assertEquals(names("filter"), CatalogNames.filterAttributes.toList())
         assertEquals(names("signal"), CatalogNames.signalAttributes.toList())
+        assertEquals(
+            catalog
+                .array("attributes")!!
+                .objects()
+                .filter { it.boolean("keyed") == true }
+                .map { it.string("name")!! },
+            CatalogNames.keyedAttributes.toList(),
+        )
     }
 
     @Test

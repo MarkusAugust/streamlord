@@ -1969,24 +1969,24 @@ expression-syntax 87-88 error: Datastar expression: Unexpected end of input
 expression-syntax 88-89 error: Datastar expression: Unexpected end of input
 filter-pattern 64-70 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /i stays in it and is matched as text, not read as flags. Write the regular expression literal /a/i.
   fix "Change to /a/i" 64-70 "/a/i"
-filter-pattern 81-87 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/g.
-  fix "Change to /b/g" 81-87 "/b/g"
+filter-pattern 81-87 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/.
+  fix "Change to /b/" 81-87 "/b/"
 == html: <div data-on:click="@get('/x', {filterSignals: {include /*c*/ : '/a/i', exclude: `/b/g`}}"></div>
 expression-syntax 89-90 error: Datastar expression: Unexpected end of input
 filter-pattern 64-70 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /i stays in it and is matched as text, not read as flags. Write the regular expression literal /a/i.
   fix "Change to /a/i" 64-70 "/a/i"
-filter-pattern 81-87 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/g.
-  fix "Change to /b/g" 81-87 "/b/g"
+filter-pattern 81-87 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/.
+  fix "Change to /b/" 81-87 "/b/"
 == html: <div data-on:click="@get('/x', {filterSignals: {include /*c*/ : '/a/i', exclude: `/b/g`}})"></div>
 filter-pattern 64-70 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /i stays in it and is matched as text, not read as flags. Write the regular expression literal /a/i.
   fix "Change to /a/i" 64-70 "/a/i"
-filter-pattern 81-87 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/g.
-  fix "Change to /b/g" 81-87 "/b/g"
+filter-pattern 81-87 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/.
+  fix "Change to /b/" 81-87 "/b/"
 == dsl: <div data-on:click="@get('/x', {filterSignals: {include /*c*/ : '/a/i', exclude: `/b/g`}})"></div>
 filter-pattern 142-148 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /i stays in it and is matched as text, not read as flags. Write the regular expression literal /a/i.
   fix "Change to /a/i" 142-148 "/a/i"
-filter-pattern 159-165 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/g.
-  fix "Change to /b/g" 159-165 "/b/g"
+filter-pattern 159-165 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/.
+  fix "Change to /b/" 159-165 "/b/"
 == html: <div data-on:click="@get('/x', {filterSignals: {include: '/a/i' "></div>
 expression-syntax 63-64 error: Datastar expression: Unexpected end of input
 == html: <div data-on:click="@get('/x', {filterSignals: {include: '/a/i' +"></div>
@@ -2171,11 +2171,11 @@ expression-syntax 55-55 error: Datastar filter: Unexpected end of input
 == html: <div data-json-signals="{include: /a/, exclude: ('/b/g')"></div>
 expression-syntax 56-56 error: Datastar filter: Unexpected end of input
 == html: <div data-json-signals="{include: /a/, exclude: ('/b/g')}"></div>
-filter-pattern 49-55 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/g.
-  fix "Change to /b/g" 49-55 "/b/g"
+filter-pattern 49-55 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/.
+  fix "Change to /b/" 49-55 "/b/"
 == dsl: <div data-json-signals="{include: /a/, exclude: ('/b/g')}"></div>
-filter-pattern 127-133 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/g.
-  fix "Change to /b/g" 127-133 "/b/g"
+filter-pattern 127-133 warning: Datastar cuts one / from each end of a string exclude and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /b/.
+  fix "Change to /b/" 127-133 "/b/"
 == html: <div data-on:datastar-fetch="evt.detail.type == '$"></div>
 expression-syntax 48-50 error: Datastar expression: Unterminated string constant
 == html: <div data-on:datastar-fetch="evt.detail.type == '$f"></div>
@@ -11560,10 +11560,8 @@ prefix-mismatch 36-59 warning: The prefix is set to data-star-, so Datastar igno
 prefix-mismatch 69-78 warning: The prefix is set to data-star-, so Datastar ignores data-show. Check the Streamlord attribute prefix setting.
   fix "Change to data-star-show" 69-74 "data-star-"
 == corpus/attributes.json: a key written after a hyphen on an attribute that takes none
-unknown-attribute 5-18 hint: data-text-foo is not a Datastar attribute. Did you mean data-text?
-  fix "Change to data-text" 5-18 "data-text"
-unknown-attribute 24-38 hint: data-show-more is not a Datastar attribute. Did you mean data-show?
-  fix "Change to data-show" 24-38 "data-show"
+unknown-attribute 5-18 hint: data-text-foo is not a Datastar attribute, so Datastar does not run its value. To set the attribute from a signal, write data-attr:data-text-foo="$a".
+unknown-attribute 24-38 hint: data-show-more is not a Datastar attribute, so Datastar does not run its value. To set the attribute from a signal, write data-attr:data-show-more="$open".
 unknown-attribute 47-58 hint: data-init-x is not a Datastar attribute. Did you mean data-init?
   fix "Change to data-init" 47-58 "data-init"
 == corpus/attributes.json: a computed that changes signals or calls an action
@@ -11588,16 +11586,16 @@ prefix-mismatch 7-16 warning: The prefix is set to data-star-, so Datastar ignor
 == corpus/attributes.json: the functions of the object form run, and a function they return does not
 computed-value 30-32 warning: data-computed must not change signals, and this changes $k. Datastar runs it only when something reads the signal, and again after each change to a signal it reads. Use data-effect for a side effect.
 == corpus/attributes.json: data-ignore: nothing inside is Datastar's, as the client skips it
-missing-key 106-113 error: data-on needs a key, e.g. data-on:<event>="expr".
+missing-key 106-113 error: data-on needs a key, e.g. data-on:click="...".
 == corpus/attributes.json: data-ignore__self: the element alone is skipped, its children are read
-missing-key 41-48 error: data-on needs a key, e.g. data-on:<event>="expr".
+missing-key 41-48 error: data-on needs a key, e.g. data-on:click="...".
 == corpus/attributes.json: data-ignore on a void element skips that element alone
-missing-key 37-44 error: data-on needs a key, e.g. data-on:<event>="expr".
+missing-key 37-44 error: data-on needs a key, e.g. data-on:click="...".
 == corpus/attributes.json: data-ignore under an alias
-missing-key 64-76 error: data-star-on needs a key, e.g. data-on:<event>="expr".
+missing-key 64-76 error: data-star-on needs a key, e.g. data-star-on:click="...".
 == corpus/attributes.json: data-ignore ends with its element, implied end tags counted
-missing-key 56-63 error: data-on needs a key, e.g. data-on:<event>="expr".
-missing-key 71-78 error: data-on needs a key, e.g. data-on:<event>="expr".
+missing-key 56-63 error: data-on needs a key, e.g. data-on:click="...".
+missing-key 71-78 error: data-on needs a key, e.g. data-on:click="...".
 == corpus/attributes.json: a DOM event written with capitals is the event the browser fires once lowercased
 key-case 13-20 hint: The browser lowercases attribute names, so this listens for keydown, the DOM event. Write data-on:keydown.
   fix "Change to keydown" 13-20 "keydown"
@@ -11653,7 +11651,7 @@ expression-syntax 20-25 error: await is only valid in an async function, and Dat
 pro-attribute 5-26 hint: data-on-raf is a Datastar Pro attribute; it needs the Pro bundle.
 pro-attribute 34-59 hint: data-on-resize is a Datastar Pro attribute; it needs the Pro bundle.
 == corpus/attributes.json: data-ignore itself is still judged, though what it covers is not
-unexpected-value 18-21 warning: data-ignore takes no value.
+unexpected-value 18-21 warning: data-ignore takes no value, and works whatever the value is. To turn it off, remove the attribute.
 == corpus/attributes.json: the foreign note is for an attribute with no key, which another library's would be
 expression-syntax 30-31 error: Datastar expression: Unexpected end of input
 == corpus/attributes.json: a prefixed event the browser fires in mixed case keeps it, and one written in lower case is no event
@@ -11690,6 +11688,233 @@ key-case 15-23 warning: This sets view-box, but SVG reads viewBox, a name with a
 key-case 54-62 warning: This sets view-box, but SVG reads viewBox, a name with a capital, which the object form keeps: data-attr="{viewBox: ...}".
 key-case 93-101 warning: This sets view-box, but SVG reads viewBox, a name with a capital, which the object form keeps: data-attr="{viewBox: ...}".
   fix "Use the object form" 83-112 "data-attr=\"{viewBox: ($a, $b)}\""
+== corpus/attributes.json: a double underscore in a class name
+unknown-modifier 20-25 warning: Datastar reads __ as the start of a modifier, so this sets the class card, not card__title. Write a name with __ in the object form: data-class="{card__title: ...}".
+== corpus/attributes.json: a double underscore in a signal name
+unknown-modifier 22-26 warning: Datastar reads __ as the start of a modifier, so this declares the signal $user, not $user__name. Write a name with __ in the object form: data-signals="{user__name: ...}".
+== corpus/attributes.json: a double underscore in a bound signal name
+unknown-modifier 23-27 warning: Datastar reads __ as the start of a modifier, so this declares the signal $user, not $user__name. Write a name with __ as the value: data-bind="user__name".
+== corpus/attributes.json: a case written as a modifier of its own
+unknown-modifier 25-31 warning: Unknown modifier __pascal on data-signals, which Datastar ignores. Did you mean __case.pascal?
+  fix "Change to __case.pascal" 25-31 "case.pascal"
+== corpus/attributes.json: ifmissing written as missing
+unknown-modifier 21-28 warning: Unknown modifier __missing on data-signals, which Datastar ignores. Did you mean __ifmissing?
+  fix "Change to __ifmissing" 21-28 "ifmissing"
+== corpus/attributes.json: a modifier two letters off is no guess
+unknown-modifier 15-20 warning: Unknown modifier __event on data-on, which Datastar ignores, so it listens for the event my.
+== corpus/attributes.json: a guessed modifier that needs an argument
+unknown-modifier 22-30 warning: Unknown modifier __treshold on data-on-intersect, which Datastar ignores.
+unknown-modifier 55-62 warning: Unknown modifier __debonce on data-on, which Datastar ignores, so it listens for the event click. Did you mean __debounce?
+  fix "Change to __debounce" 55-62 "debounce"
+== corpus/attributes.json: a dotted modifier with an argument
+unknown-modifier 11-31 error: Datastar reads click.debounce.500ms as the event click.debounce.500ms, dots and all, so the expression never runs on click. A modifier follows two underscores: data-on:click__debounce.500ms.
+  fix "Change to click__debounce.500ms" 11-31 "click__debounce.500ms"
+== corpus/attributes.json: a dotted modifier of another library
+unknown-modifier 11-26 error: Datastar reads click.away.stop as the event click.away.stop, dots and all, so the expression never runs on click. A modifier follows two underscores: data-on:click__outside__stop.
+  fix "Change to click__outside__stop" 11-26 "click__outside__stop"
+== corpus/attributes.json: a dotted key name
+unknown-modifier 15-28 error: Datastar reads keydown.enter as the event keydown.enter, dots and all, so the expression never runs on keydown. No modifier picks a key: test it in the expression, as evt.key === 'Enter' &&.
+== corpus/attributes.json: a custom event with dots
+== corpus/attributes.json: durations in units Datastar has not
+modifier-args 18-28 warning: Datastar knows only ms and s, and reads __delay.2sec as 2 ms. Write __delay.2s.
+  fix "Change to __delay.2s" 23-28 ".2s"
+== corpus/attributes.json: a duration in minutes
+modifier-args 21-32 warning: Datastar knows only ms and s, and reads __duration.5m as 5 ms. Write __duration.300s.
+  fix "Change to __duration.300s" 29-32 ".300s"
+== corpus/attributes.json: a duration in hours
+modifier-args 18-38 warning: Datastar knows only ms and s, and reads __throttle.1h as 1 ms. Write __throttle.3600s.
+  fix "Change to __throttle.3600s" 26-29 ".3600s"
+== corpus/attributes.json: a duration with an unknown unit
+modifier-args 18-26 warning: Datastar knows only ms and s, and reads __delay.5x as 5 ms.
+== corpus/attributes.json: milliseconds with a letter short
+modifier-args 18-28 warning: Datastar reads __delay.500m as 500 ms. Write __delay.500ms.
+  fix "Change to __delay.500ms" 23-28 ".500ms"
+== corpus/attributes.json: a negative duration
+modifier-args 18-27 warning: Datastar reads __delay.-5s as -5000 ms and does not wait. Write a duration such as __delay.5s.
+== corpus/attributes.json: an interval with a flag and no duration
+modifier-args 21-37 warning: Datastar runs the interval every 0 ms with __duration.leading, as often as the browser allows. Write a duration such as __duration.1s.leading.
+== corpus/attributes.json: a threshold written as a fraction without its zero
+modifier-args 22-34 error: Datastar reads the first argument of __threshold, which is empty here, and not .5. Write __threshold.50.
+  fix "Change to __threshold.50" 31-34 ".50"
+== corpus/attributes.json: a second name for __prop
+modifier-args 20-38 warning: Datastar reads only the first, .checked, and ignores .value.
+== corpus/attributes.json: an event with a colon for __event
+== corpus/attributes.json: an unknown case for a signal
+modifier-args 25-35 warning: Unknown value .kebob for __case, which Datastar ignores, so it declares the signal $foo-bar, not $fooBar. Allowed: .camel, .kebab, .snake, .pascal.
+== corpus/attributes.json: a capital beside __case without a value
+modifier-args 24-28 warning: Datastar ignores __case without a value, so it declares the signal $foobar. Allowed: .camel, .kebab, .snake, .pascal.
+== corpus/attributes.json: data-attr:ariaLabel
+key-case 15-24 warning: The browser lowercases attribute names, so this sets arialabel, not aria-label. Write data-attr:aria-label.
+  fix "Change to aria-label" 15-24 "aria-label"
+== corpus/attributes.json: data-attr:ariaLabelledBy
+key-case 15-29 warning: The browser lowercases attribute names, so this sets arialabelledby, not aria-labelledby. Write data-attr:aria-labelledby.
+  fix "Change to aria-labelledby" 15-29 "aria-labelledby"
+== corpus/attributes.json: data-attr:aria-Label
+key-case 15-25 hint: The browser lowercases attribute names, so this sets aria-label. Write data-attr:aria-label.
+  fix "Change to aria-label" 15-25 "aria-label"
+== corpus/attributes.json: data-attr:tabIndex
+key-case 15-23 hint: The browser lowercases attribute names, so this sets tabindex. Write data-attr:tabindex.
+  fix "Change to tabindex" 15-23 "tabindex"
+== corpus/attributes.json: data-attr:className
+key-case 15-24 warning: The browser lowercases attribute names, so this sets classname, not class. Write data-attr:class.
+  fix "Change to class" 15-24 "class"
+== corpus/attributes.json: data-attr:htmlFor
+key-case 17-24 warning: The browser lowercases attribute names, so this sets htmlfor, not for. Write data-attr:for.
+  fix "Change to for" 17-24 "for"
+== corpus/attributes.json: data-attr:strokeWidth
+key-case 18-29 warning: The browser lowercases attribute names, so this sets strokewidth, not stroke-width. Write data-attr:stroke-width.
+  fix "Change to stroke-width" 18-29 "stroke-width"
+== corpus/attributes.json: data-attr:viewBox
+key-case 15-22 warning: The browser lowercases attribute names, so this sets viewbox, but SVG reads viewBox, a name with a capital, which the object form keeps: data-attr="{viewBox: ...}".
+  fix "Use the object form" 5-27 "data-attr=\"{viewBox: $x}\""
+== corpus/attributes.json: data-style:background-Color
+key-case 14-30 hint: The browser lowercases attribute names, so this sets background-color. Write data-style:background-color.
+  fix "Change to background-color" 14-30 "background-color"
+== corpus/attributes.json: data-style:WebkitTransform
+key-case 14-29 warning: The browser lowercases attribute names, so this sets webkittransform, not -webkit-transform. Write data-style:-webkit-transform.
+  fix "Change to -webkit-transform" 14-29 "-webkit-transform"
+== corpus/attributes.json: data-style:msTransform
+key-case 14-25 warning: The browser lowercases attribute names, so this sets mstransform, not -ms-transform. Write data-style:-ms-transform.
+  fix "Change to -ms-transform" 14-25 "-ms-transform"
+== corpus/attributes.json: data-style:backgroundColor
+key-case 14-29 warning: The browser lowercases attribute names, so this sets backgroundcolor, not background-color. Write data-style:background-color.
+  fix "Change to background-color" 14-29 "background-color"
+== corpus/attributes.json: data-persist with a capital
+pro-attribute 3-21 hint: data-persist is a Datastar Pro attribute; it needs the Pro bundle.
+key-case 16-21 warning: The browser lowercases attribute names, so the storage key is mykey, not myKey.
+== corpus/attributes.json: data-on-signal-change is no event
+unknown-attribute 3-24 warning: Unknown Datastar attribute data-on-signal-change. Did you mean data-on-signal-patch?
+  fix "Change to data-on-signal-patch" 3-24 "data-on-signal-patch"
+== corpus/attributes.json: data-on-signals-patch is no event
+unknown-attribute 3-24 warning: Unknown Datastar attribute data-on-signals-patch. Did you mean data-on-signal-patch?
+  fix "Change to data-on-signal-patch" 3-24 "data-on-signal-patch"
+== corpus/attributes.json: data-on-intersects is no event
+unknown-attribute 3-21 warning: Unknown Datastar attribute data-on-intersects. Did you mean data-on-intersect?
+  fix "Change to data-on-intersect" 3-21 "data-on-intersect"
+== corpus/attributes.json: data-on-visible is no event
+unknown-attribute 3-18 warning: Unknown Datastar attribute data-on-visible. Did you mean data-on-intersect?
+  fix "Change to data-on-intersect" 3-18 "data-on-intersect"
+== corpus/attributes.json: data-on-intervals is no event
+unknown-attribute 3-20 warning: Unknown Datastar attribute data-on-intervals. Did you mean data-on-interval?
+  fix "Change to data-on-interval" 3-20 "data-on-interval"
+== corpus/attributes.json: data-on-interval-1s is no event
+unknown-attribute 3-22 warning: Unknown Datastar attribute data-on-interval-1s. Did you mean data-on-interval__duration.1s?
+  fix "Change to data-on-interval__duration.1s" 3-22 "data-on-interval__duration.1s"
+== corpus/attributes.json: data-bind-fooBar in pre-1.0 syntax
+unknown-attribute 3-19 warning: data-bind-foobar is Datastar's pre-1.0 syntax, which 1.0 ignores. The key follows a colon: data-bind:foo-bar.
+  fix "Change to data-bind:foo-bar" 3-19 "data-bind:foo-bar"
+== corpus/attributes.json: data-class-isOpen in pre-1.0 syntax
+unknown-attribute 3-20 warning: data-class-isopen is Datastar's pre-1.0 syntax, which 1.0 ignores. The key follows a colon: data-class:is-open__case.camel.
+  fix "Change to data-class:is-open__case.camel" 3-20 "data-class:is-open__case.camel"
+== corpus/attributes.json: data-on-widgetLoaded in pre-1.0 syntax
+unknown-attribute 3-23 warning: data-on-widgetloaded is Datastar's pre-1.0 syntax, which 1.0 ignores. The key follows a colon: data-on:widget-loaded__case.camel.
+  fix "Change to data-on:widget-loaded__case.camel" 3-23 "data-on:widget-loaded__case.camel"
+== corpus/attributes.json: data-on-keyDown in pre-1.0 syntax
+unknown-attribute 3-18 warning: data-on-keydown is Datastar's pre-1.0 syntax, which 1.0 ignores. The key follows a colon: data-on:keydown.
+  fix "Change to data-on:keydown" 3-18 "data-on:keydown"
+== corpus/attributes.json: data-attr-ariaLabel in pre-1.0 syntax
+unknown-attribute 3-22 warning: data-attr-arialabel is Datastar's pre-1.0 syntax, which 1.0 ignores. The key follows a colon: data-attr:aria-label.
+  fix "Change to data-attr:aria-label" 3-22 "data-attr:aria-label"
+== corpus/attributes.json: data-on-click.prevent in pre-1.0 syntax
+unknown-attribute 3-24 warning: data-on-click.prevent is Datastar's pre-1.0 syntax, which 1.0 ignores. The key follows a colon: data-on:click__prevent.
+  fix "Change to data-on:click__prevent" 3-24 "data-on:click__prevent"
+== corpus/attributes.json: data-on-load__once in pre-1.0 syntax
+unknown-attribute 3-21 warning: data-on-load is Datastar's pre-1.0 syntax, which 1.0 ignores. An expression run when the element appears is data-init.
+  fix "Change to data-init" 3-21 "data-init"
+== corpus/attributes.json: data-on-load__delay.1s in pre-1.0 syntax
+unknown-attribute 3-25 warning: data-on-load is Datastar's pre-1.0 syntax, which 1.0 ignores. An expression run when the element appears is data-init.
+  fix "Change to data-init" 3-25 "data-init__delay.1s"
+== corpus/attributes.json: data-signals-foo in pre-1.0 syntax
+unknown-attribute 3-19 warning: data-signals-foo is Datastar's pre-1.0 syntax, which 1.0 ignores. The key follows a colon: data-signals:foo.
+  fix "Change to data-signals:foo" 3-19 "data-signals:foo"
+== corpus/attributes.json: data-on-saved in pre-1.0 syntax
+unknown-attribute 3-16 warning: data-on-saved is Datastar's pre-1.0 syntax, which 1.0 ignores. The key follows a colon: data-on:saved.
+  fix "Change to data-on:saved" 3-16 "data-on:saved"
+== corpus/attributes.json: data-on-text is the author's own
+== corpus/attributes.json: data-on-label is the author's own
+== corpus/attributes.json: data-ref-id is the author's own
+== corpus/attributes.json: data-bind-id is the author's own
+== corpus/attributes.json: data-class-name is the author's own
+== corpus/attributes.json: data-style-id is the author's own
+== corpus/attributes.json: data-indicator-color is the author's own
+== corpus/attributes.json: a hyphenated name that starts as an attribute
+unknown-attribute 3-17 hint: data-show-more is not a Datastar attribute, so Datastar does not run its value. To set the attribute from a signal, write data-attr:data-show-more="$open".
+== corpus/attributes.json: data-show-if
+unknown-attribute 3-15 hint: data-show-if is not a Datastar attribute. Did you mean data-show?
+  fix "Change to data-show" 3-15 "data-show"
+== corpus/attributes.json: a near name that takes no such key, data-test:foo="x"
+== corpus/attributes.json: a near name that takes no such key, data-texts:foo="x"
+== corpus/attributes.json: a near name that takes no such key, data-refs:foo="x"
+== corpus/attributes.json: a near name that takes no such key, data-kind:foo="x"
+== corpus/attributes.json: data-refs with a key alone
+unknown-attribute 3-16 warning: Unknown Datastar attribute data-refs. Did you mean data-ref?
+  fix "Change to data-ref" 3-12 "data-ref"
+== corpus/attributes.json: data-on:onClick
+key-case 11-18 warning: The event is click, without on. Write data-on:click.
+  fix "Change to click" 11-18 "click"
+== corpus/attributes.json: data-on:onclick
+key-case 11-18 warning: The event is click, without on. Write data-on:click.
+  fix "Change to click" 11-18 "click"
+== corpus/attributes.json: a dollar before a key of the object form
+expression-syntax 18-22 error: A key is written without the $: Datastar rewrites $foo here to $['foo'], which is no key, so the expression does not compile. Write foo.
+  fix "Change to foo" 18-19 ""
+== corpus/attributes.json: a dollar before a class of the object form
+expression-syntax 16-21 error: A key is written without the $: Datastar rewrites $open here to $['open'], which is no key, so the expression does not compile. Write open.
+  fix "Change to open" 16-17 ""
+== corpus/attributes.json: two dollars in a bound name
+signal-name 18-23 warning: data-bind declares the signal $$foo, as written, which starts with $$, and no $name reaches such a name. Write foo.
+  fix "Change to foo" 18-20 ""
+== corpus/attributes.json: a dollar before a signal key
+signal-name 16-20 warning: Datastar's client reads this key as the signal $foo, which holds the $ itself, so $foo does not reach it: that reads the signal foo.
+  fix "Change to foo" 16-17 ""
+== corpus/attributes.json: an empty part in a signal key
+signal-name 16-20 warning: Datastar's client reads this key as the signal a..b, which has an empty part, which only the bracket form reads, as $['a']['']['b']; drop the extra dot.
+== corpus/attributes.json: a signal named by spaces
+signal-name 18-19 error: data-bind declares a signal named by spaces alone. Write the signal's name, such as data-bind="name".
+== corpus/attributes.json: a key that starts with two underscores
+unknown-attribute 3-25 warning: Datastar reads __ as the start of a modifier, so this has no key. Write a name with __ in the object form: data-signals="{__private: ...}".
+== corpus/attributes.json: a signal without a value under a key with a capital
+key-case 16-22 warning: The browser lowercases attribute names, so this reaches Datastar as the signal $foobar, not fooBar. Write data-signals:foo-bar: keys are kebab-case, and Datastar reads a kebab-case signal key as camelCase.
+  fix "Change to foo-bar" 16-22 "foo-bar"
+signal-null 3-22 warning: data-signals:fooBar has no value, so it does not declare foobar: Datastar removes foobar if it is there. Give it the value it starts as, such as data-signals:foo-bar="''".
+== corpus/attributes.json: a quoted key of data-computed that is no function
+computed-value 19-24 error: Without a key, each value of data-computed must be a function, such as 'x-y': () => ...; Datastar raises ComputedExpectedFunction for x-y.
+== corpus/attributes.json: data-text with a key
+unexpected-key 3-16 error: data-text does not take a key; Datastar raises KeyNotAllowed and does not run it. Write data-text="...".
+== corpus/attributes.json: data-ignore with a key
+unexpected-key 3-18 error: data-ignore does not take a key, so Datastar does not read this one. Write data-ignore.
+== corpus/attributes.json: data-ignore with a value
+unexpected-value 16-21 warning: data-ignore takes no value, and works whatever the value is. To turn it off, remove the attribute.
+== corpus/attributes.json: a repeated data-text
+repeated-attribute 18-27 warning: The browser keeps the first data-text of an element and drops this one, so Datastar never reads it. Keep one of them.
+== corpus/attributes.json: a blank data-text
+empty-expression 14-15 warning: This expression is empty, so the text becomes undefined. Write one, or remove the attribute.
+== corpus/attributes.json: the event key data-on needs under an alias
+missing-key 3-15 error: data-star-on needs a key, e.g. data-star-on:click="...".
+== corpus/attributes.json: data-show beside hidden
+show-with-hidden 3-9 warning: data-show sets only style.display, so the hidden attribute keeps this element hidden when it is shown. Write data-attr:hidden="!($open)" instead of data-show.
+  fix "Change to data-attr:hidden" 10-27 "data-attr:hidden=\"!($open)\""
+== corpus/attributes.json: data-show beside hidden and a display of its own
+== corpus/attributes.json: a form action beside the indicator
+indicator-invalid-form 34-47 warning: Datastar never ends this request while the form is invalid, so the indicator stays on. Move both the action and data-indicator to the form, with data-on:submit, which the browser fires only for a valid form.
+== corpus/attributes.json: a nonce no policy takes
+invalid-nonce 18-21 warning: 'a b' is not a valid CSP nonce; it must be a base64 value, as CSP Level 3 section 2.3.1 defines one. A browser ignores such a nonce in the policy and blocks what it would allow.
+== corpus/attributes.json: a policy whose script-src-elem lacks the nonce
+missing-nonce 81-132 error: This <meta> policy does not allow scripts by the data-nonce on <html>, so it blocks the scripts Datastar compiles expressions through: every expression fails. Add 'nonce-abd' to its script-src-elem.
+== corpus/attributes.json: a filter pattern with g
+filter-pattern 32-38 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. Write the regular expression literal /x/.
+  fix "Change to /x/" 32-38 "/x/"
+== corpus/attributes.json: a filter pattern with g and i
+filter-pattern 32-39 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /gi stays in it and is matched as text, not read as flags. Write the regular expression literal /x/i.
+  fix "Change to /x/i" 32-39 "/x/i"
+== corpus/attributes.json: a modifier of another attribute, which is no part of a name
+unknown-modifier 20-34 warning: Unknown modifier __debounce on data-bind, which Datastar ignores.
+== corpus/attributes.json: a path with a double underscore, which the object form would read as one name
+unknown-modifier 25-28 warning: Unknown modifier __baz on data-signals, which Datastar ignores.
+== corpus/attributes.json: a double underscore after a key in kebab-case
+unknown-modifier 24-27 warning: Datastar reads __ as the start of a modifier, so this declares the signal $myKey, not $myKey__sub. Write a name with __ in the object form: data-signals="{myKey__sub: ...}".
+== corpus/attributes.json: a key on data-preserve-attr
+unexpected-key 5-27 error: data-preserve-attr does not take a key, so Datastar does not read this one. Write data-preserve-attr="...".
 == corpus/expression.json: a plain signal expression
 == corpus/expression.json: a numeric segment in a signal path
 == corpus/expression.json: numeric segments next to a number literal
@@ -12034,13 +12259,12 @@ unknown-attribute 79-93 warning: Unknown Datastar attribute data-txt. Did you me
   fix "Change to data-text" 79-87 "data-text"
 == corpus/html.json: a bare number as a duration
 == corpus/html.json: a tag the client reads by its number, and a duration missing
-modifier-args 22-33 warning: Datastar reads __debounce.5x as 5 ms. Write __debounce.5ms.
-  fix "Change to __debounce.5ms" 30-33 ".5ms"
+modifier-args 22-33 warning: Datastar knows only ms and s, and reads __debounce.5x as 5 ms.
 modifier-args 58-66 warning: __debounce without a duration waits 0 ms. Write a duration such as __debounce.500ms or __debounce.1s.
   fix "Add .500ms" 66-66 ".500ms"
 == corpus/html.json: character references in expressions
-repeated-attribute 65-74 warning: The browser keeps the first data-show of an element and drops this one, so Datastar never reads it. Move its value into the first.
-repeated-attribute 87-96 warning: The browser keeps the first data-text of an element and drops this one, so Datastar never reads it. Move its value into the first.
+repeated-attribute 65-74 warning: The browser keeps the first data-show of an element and drops this one, so Datastar never reads it. Keep one of them.
+repeated-attribute 87-96 warning: The browser keeps the first data-text of an element and drops this one, so Datastar never reads it. Keep one of them.
 == corpus/html.json: issues after character references
 signal-kebab 32-36 warning: Datastar reads $a-b as one signal named a-b, and nothing here declares it. A key a-b is the signal $aB: write $aB. To subtract, write $a - $b.
   fix "Change to $aB" 32-36 "$aB"
@@ -12323,7 +12547,7 @@ expression-syntax 30-31 error: Datastar expression: Unexpected '}'
 == corpus/html.json: a named reference that is no character of an expression
 expression-syntax 16-17 error: Datastar expression: Unexpected '&'
 == corpus/html.json: a capital in an attribute name, kept by the object form
-key-case 15-22 warning: The browser lowercases attribute names, so this sets viewbox, not viewBox. For a name that really has capitals, such as SVG's viewBox, use the object form: data-attr="{viewBox: ...}".
+key-case 15-22 warning: The browser lowercases attribute names, so this sets viewbox, but SVG reads viewBox, a name with a capital, which the object form keeps: data-attr="{viewBox: ...}".
   fix "Use the object form" 5-36 "data-attr=\"{viewBox: '0 0 10 10'}\""
 == corpus/html.json: a capital in a style property, which no form keeps
 key-case 16-28 warning: The browser lowercases attribute names, so this sets --brandcolor, not --brandColor. No form keeps a capital in a custom property: name it in kebab-case, here and in the CSS, as --brand-color.
@@ -12362,6 +12586,7 @@ signal-name 24-29 warning: data-indicator declares the signal $busy, as written,
   fix "Change to busy" 24-25 ""
 == corpus/html.json: a dollar in a signal key
 signal-name 18-24 warning: Datastar's client reads this key as the signal $count, which holds the $ itself, so $count does not reach it: that reads the signal count.
+  fix "Change to count" 18-19 ""
 == corpus/html.json: a prototype path in the value of data-bind
 signal-name 18-36 error: data-bind declares the signal __proto__.polluted, as written, which has the part __proto__, which every object already has, so the client writes into the built-in one instead of holding a signal.
 == corpus/html.json: a prototype path in the value of data-ref
@@ -12396,7 +12621,7 @@ statement-split 41-42 warning: Datastar splits this value at every ; outside quo
   fix "Start with return" 16-16 "return "
 == corpus/html.json: a semicolon inside a function without parameters, called at once
 == corpus/html.json: a camelCase style property
-key-case 16-31 warning: The browser lowercases attribute names, so this sets backgroundcolor, not backgroundColor. A CSS property is written in kebab-case: data-style:background-color.
+key-case 16-31 warning: The browser lowercases attribute names, so this sets backgroundcolor, not background-color. Write data-style:background-color.
   fix "Change to background-color" 16-31 "background-color"
 == corpus/html.json: a flag before the duration
 modifier-args 23-45 error: Datastar reads the first argument of __debounce as its duration, so with .leading first it reads none and does not wait. The duration comes first: __debounce.500ms.leading.
@@ -12415,7 +12640,7 @@ signal-name 18-31 error: Datastar's client reads this key as the signal construc
 == corpus/html.json: __proto__ as the last part of a name
 signal-name 18-29 error: data-bind declares the signal a.__proto__, as written, which has the part __proto__, which every object already has, so the client writes into the built-in one instead of holding a signal.
 == corpus/html.json: an empty part in a key
-signal-name 18-22 error: Datastar's client reads this key as the signal a..b, which has an empty part, which no $ reference reaches.
+signal-name 18-22 warning: Datastar's client reads this key as the signal a..b, which has an empty part, which only the bracket form reads, as $['a']['']['b']; drop the extra dot.
 == corpus/html.json: a key that no $name reaches, which the bracket form does
 signal-name 20-28 warning: This declares the signal my key, as written, which no $name reaches: Datastar reads ASCII letters, digits and _ after a $, in parts joined by . or -; only the bracket form $['my key'] reads it.
 signal-name 40-52 warning: This declares the signal user.first name, as written, which no $name reaches: Datastar reads ASCII letters, digits and _ after a $, in parts joined by . or -; only the bracket form $['user']['first name'] reads it.
@@ -12443,7 +12668,7 @@ computed-value 126-133 warning: Without a key, data-computed takes an object of 
 filter-pattern 34-44 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /i stays in it and is matched as text, not read as flags. Write the regular expression literal /^user/i.
   fix "Change to /^user/i" 34-44 "/^user/i"
 == corpus/html.json: a pattern with a flag in json, which holds no regular expression
-filter-pattern 36-46 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. JSON holds no regular expression: write the value as JavaScript, with the literal /^user/g.
+filter-pattern 36-46 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /g stays in it and is matched as text, not read as flags. JSON holds no regular expression: write the value as JavaScript, with the literal /^user/.
 == corpus/html.json: a pattern with a flag and an escape, which a literal would read otherwise
 filter-pattern 34-45 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /i stays in it and is matched as text, not read as flags. Write the regular expression literal /^a\\\\.b/i.
 == corpus/html.json: a dollar in a string of a filter
@@ -12504,36 +12729,33 @@ modifier-args 23-41 warning: Unknown flag .foo for __debounce, which Datastar ig
 == corpus/html.json: a flag on a delay, which takes none
 modifier-args 16-31 warning: Unknown flag .foo for __delay, which Datastar ignores. Allowed: none.
 == corpus/html.json: a tag the client reads by its number, with a flag it does not know
-modifier-args 23-38 warning: Datastar reads __debounce.5x as 5 ms. Write __debounce.5ms.
-  fix "Change to __debounce.5ms" 31-34 ".5ms"
+modifier-args 23-38 warning: Datastar knows only ms and s, and reads __debounce.5x as 5 ms.
 modifier-args 23-38 warning: Unknown flag .foo for __debounce, which Datastar ignores. Allowed: .leading, .notrailing.
 == corpus/html.json: a case the client does not know, which leaves the key as written
-modifier-args 26-34 error: __case needs one of: .camel, .kebab, .snake, .pascal.
+modifier-args 26-34 warning: Unknown value .foo for __case, which Datastar ignores, so it declares the signal $my-key, not $myKey. Allowed: .camel, .kebab, .snake, .pascal.
 == corpus/html.json: an empty key on an attribute that takes one or a value
-unknown-attribute 6-21 warning: data-indicator: has an empty key, so Datastar reads indicator: as an attribute it does not have and does nothing with it. It needs a signal, as the key after the colon, e.g. data-indicator:<signal>, or as the value without the colon, e.g. data-indicator="signal"; without one Datastar raises KeyOrValueRequired.
+unknown-attribute 6-21 warning: data-indicator: has an empty key, so Datastar reads indicator: as an attribute it does not have and does nothing with it. It needs a signal, as the key after the colon, e.g. data-indicator:name, or as the value without the colon, e.g. data-indicator="name"; without one Datastar raises KeyOrValueRequired.
 unknown-attribute 35-50 warning: data-indicator: has an empty key, so Datastar reads indicator: as an attribute it does not have and does nothing with it. Without the colon it is data-indicator.
   fix "Change to data-indicator" 49-50 ""
 == corpus/html.json: an empty key on an attribute that needs one
-unknown-attribute 5-13 warning: data-on: has an empty key, so Datastar reads on: as an attribute it does not have and does nothing with it. The key follows the colon, e.g. data-on:<event>="expr".
+unknown-attribute 5-13 warning: data-on: has an empty key, so Datastar reads on: as an attribute it does not have and does nothing with it. The key follows the colon, e.g. data-on:click="...".
 == corpus/html.json: an empty key on attributes that take none
 unknown-attribute 5-18 warning: data-signals: has an empty key, so Datastar reads signals: as an attribute it does not have and does nothing with it. Without the colon it is data-signals.
   fix "Change to data-signals" 17-18 ""
 unknown-attribute 39-49 warning: data-text: has an empty key, so Datastar reads text: as an attribute it does not have and does nothing with it. Without the colon it is data-text.
   fix "Change to data-text" 48-49 ""
 == corpus/html.json: an empty key before a modifier
-unknown-attribute 5-32 warning: data-indicator: has an empty key, so Datastar reads indicator: as an attribute it does not have and does nothing with it. It needs a signal, as the key after the colon, e.g. data-indicator:<signal>, or as the value without the colon, e.g. data-indicator="signal"; without one Datastar raises KeyOrValueRequired.
+unknown-attribute 5-32 warning: data-indicator: has an empty key, so Datastar reads indicator: as an attribute it does not have and does nothing with it. It needs a signal, as the key after the colon, e.g. data-indicator:name, or as the value without the colon, e.g. data-indicator="name"; without one Datastar raises KeyOrValueRequired.
 == corpus/html.json: two underscores in an event name
-unknown-modifier 17-22 warning: Unknown modifier __event on data-on, which Datastar ignores, so it listens for the event my. Did you mean __prevent?
-  fix "Change to __prevent" 17-22 "prevent"
+unknown-modifier 17-22 warning: Unknown modifier __event on data-on, which Datastar ignores, so it listens for the event my.
 == corpus/html.json: two underscores in an event name with __case, which recases the name
-unknown-modifier 23-28 warning: Unknown modifier __event on data-on, which Datastar ignores, so it listens for the event myThing. Did you mean __prevent?
-  fix "Change to __prevent" 23-28 "prevent"
+unknown-modifier 23-28 warning: Unknown modifier __event on data-on, which Datastar ignores, so it listens for the event myThing.
 == corpus/html.json: an empty key on an attribute that needs a value, where dropping the colon alone raises ValueRequired
 unknown-attribute 5-15 warning: data-text: has an empty key, so Datastar reads text: as an attribute it does not have and does nothing with it. Without the colon it is data-text, which also needs a value; without one Datastar raises ValueRequired.
 unknown-attribute 27-37 warning: data-attr: has an empty key, so Datastar reads attr: as an attribute it does not have and does nothing with it. Without the colon it is data-attr, which also needs a value; without one Datastar raises ValueRequired.
 == corpus/html.json: an empty key on an attribute that needs a signal, where dropping the colon alone raises KeyOrValueRequired
-unknown-attribute 7-17 warning: data-bind: has an empty key, so Datastar reads bind: as an attribute it does not have and does nothing with it. It needs a signal, as the key after the colon, e.g. data-bind:<signal>, or as the value without the colon, e.g. data-bind="signal"; without one Datastar raises KeyOrValueRequired.
-unknown-attribute 23-32 warning: data-ref: has an empty key, so Datastar reads ref: as an attribute it does not have and does nothing with it. It needs a signal, as the key after the colon, e.g. data-ref:<signal>, or as the value without the colon, e.g. data-ref="signal"; without one Datastar raises KeyOrValueRequired.
+unknown-attribute 7-17 warning: data-bind: has an empty key, so Datastar reads bind: as an attribute it does not have and does nothing with it. It needs a signal, as the key after the colon, e.g. data-bind:name, or as the value without the colon, e.g. data-bind="name"; without one Datastar raises KeyOrValueRequired.
+unknown-attribute 23-32 warning: data-ref: has an empty key, so Datastar reads ref: as an attribute it does not have and does nothing with it. It needs a signal, as the key after the colon, e.g. data-ref:name, or as the value without the colon, e.g. data-ref="name"; without one Datastar raises KeyOrValueRequired.
 == corpus/html.json: an empty key on attributes that run without a value
 unknown-attribute 5-23 warning: data-json-signals: has an empty key, so Datastar reads json-signals: as an attribute it does not have and does nothing with it. Without the colon it is data-json-signals.
   fix "Change to data-json-signals" 22-23 ""
@@ -12544,7 +12766,7 @@ modifier-args 23-31 warning: Unknown value .foo for __case, which Datastar ignor
 == corpus/html.json: a case the client does not know on a class, which sets the class as written
 modifier-args 24-32 warning: Unknown value .foo for __case, which Datastar ignores. Allowed: .camel, .kebab, .snake, .pascal.
 == corpus/html.json: a case the client does not know on a computed signal, which leaves the key as written instead of camelCase
-modifier-args 27-35 error: __case needs one of: .camel, .kebab, .snake, .pascal.
+modifier-args 27-35 warning: Unknown value .foo for __case, which Datastar ignores, so it declares the signal $my-key, not $myKey. Allowed: .camel, .kebab, .snake, .pascal.
 == corpus/html.json: a second case value the client has no function for
 modifier-args 23-37 warning: Unknown value .foo for __case, which Datastar ignores, so it listens for the event myEvent. Allowed: .camel, .kebab, .snake, .pascal.
 == corpus/html.json: a second case value the client applies as well
@@ -12659,8 +12881,7 @@ key-case 13-23 warning: The browser lowercases attribute names, so this reaches 
 key-case 16-28 warning: The browser lowercases attribute names, so this reaches Datastar as the event widgetloaded, not widgetLoaded. Write data-on:widget-loaded__case.camel: keys are kebab-case.
   fix "Change to widget-loaded__case.camel" 16-28 "widget-loaded__case.camel"
 == corpus/html.json: a tag the client reads by its number, alone
-modifier-args 22-33 warning: Datastar reads __debounce.5x as 5 ms. Write __debounce.5ms.
-  fix "Change to __debounce.5ms" 30-33 ".5ms"
+modifier-args 22-33 warning: Datastar knows only ms and s, and reads __debounce.5x as 5 ms.
 == corpus/html.json: a template literal in an expression is left to rendering, and the value it writes is value-as-expression
 value-as-expression 16-23 warning: Datastar runs data-text as code, and the template writes `${name}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-name, and read it with el.dataset.name.
 == corpus/html.json: an empty modifier
@@ -12677,9 +12898,9 @@ key-case 83-95 warning: The browser lowercases attribute names, so this reaches 
   fix "Change to widget-loaded__case.camel" 83-95 "widget-loaded__case.camel"
 key-case 113-119 warning: The browser lowercases attribute names, so this reaches Datastar as the class isopen, not isOpen. Write data-class:is-open__case.camel: keys are kebab-case.
   fix "Change to is-open__case.camel" 113-119 "is-open__case.camel"
-key-case 138-147 warning: The browser lowercases attribute names, so this sets arialabel, not ariaLabel. For a name that really has capitals, such as SVG's viewBox, use the object form: data-attr="{ariaLabel: ...}".
-  fix "Use the object form" 128-153 "data-attr=\"{ariaLabel: 'x'}\""
-key-case 165-180 warning: The browser lowercases attribute names, so this sets backgroundcolor, not backgroundColor. A CSS property is written in kebab-case: data-style:background-color.
+key-case 138-147 warning: The browser lowercases attribute names, so this sets arialabel, not aria-label. Write data-attr:aria-label.
+  fix "Change to aria-label" 138-147 "aria-label"
+key-case 165-180 warning: The browser lowercases attribute names, so this sets backgroundcolor, not background-color. Write data-style:background-color.
   fix "Change to background-color" 165-180 "background-color"
 == corpus/html.json: keys in kebab-case and names outside keys
 == corpus/html.json: capitals in keys with an explicit __case
@@ -12701,8 +12922,7 @@ value-as-expression 23-35 warning: Datastar runs data-on as code, and the templa
 key-case 23-29 warning: The browser lowercases attribute names, so this reaches Datastar as the signal $foobar, not fooBar. Write data-star-signals:foo-bar: keys are kebab-case, and Datastar reads a kebab-case signal key as camelCase.
   fix "Change to foo-bar" 23-29 "foo-bar"
 == corpus/html.json: an underscore after a flag, or after a name that is no modifier, gets no dotted fix
-unknown-modifier 18-27 warning: Unknown modifier __prevent_x on data-on, which Datastar ignores, so it listens for the event click. Did you mean __prevent?
-  fix "Change to __prevent" 18-27 "prevent"
+unknown-modifier 18-27 warning: Unknown modifier __prevent_x on data-on, which Datastar ignores, so it listens for the event click.
 unknown-modifier 47-53 warning: Unknown modifier __nope_5 on data-on, which Datastar ignores, so it listens for the event click.
 == corpus/html.json: an indicator beside a form sent with @put is fine
 == corpus/html.json: a tag that is no number is no duration, and a hexadecimal one is
@@ -12749,10 +12969,10 @@ unknown-attribute 164-172 hint: data-tex is not a Datastar attribute. Did you me
 empty-expression 23-25 warning: This expression is empty, so it does nothing. Write one, or remove the attribute.
 empty-expression 52-53 warning: This expression is empty, so the text becomes undefined. Write one, or remove the attribute.
 == corpus/html.json: an empty value and a blank one get a verdict alike, whatever the attribute
-empty-expression 5-17 warning: Empty Datastar expression.
+empty-expression 5-17 warning: This expression is empty, so it does nothing. Write one, or remove the attribute.
 signal-null 32-48 warning: data-signals:foo has no value, so it does not declare foo: Datastar removes foo if it is there. Give it the value it starts as, such as data-signals:foo="''".
 empty-expression 77-79 warning: This expression is empty, so it does nothing. Write one, or remove the attribute.
-signal-name 105-107 error: data-bind declares a signal named by spaces alone, which no expression can read.
+signal-name 105-107 error: data-bind declares a signal named by spaces alone. Write the signal's name, such as data-bind="name".
 missing-key-or-value 116-125 error: data-bind needs a signal, as a key or as a value; without one Datastar raises KeyOrValueRequired.
 == corpus/html.json: a second data-signals on one element, which the browser drops
 repeated-attribute 27-39 warning: The browser keeps the first data-signals of an element and drops this one, so Datastar never reads it. Move its value into the first.
@@ -12771,9 +12991,9 @@ repeated-attribute 62-75 warning: The browser keeps the first data-on:click of a
 == corpus/html.json: a tag still being typed above one with the same attribute has not repeated it
 == corpus/html.json: a repeated attribute beside a key in other letters, a bound class and an underscore
 signal-name 18-23 warning: Datastar's client reads this key as the signal beløp, which no $name reaches: Datastar reads only ASCII letters, digits and _ after a $, so the browser looks for a JavaScript variable instead; only the bracket form $['beløp'] reads it.
-repeated-attribute 69-78 warning: The browser keeps the first data-show of an element and drops this one, so Datastar never reads it. Move its value into the first.
+repeated-attribute 69-78 warning: The browser keeps the first data-show of an element and drops this one, so Datastar never reads it. Keep one of them.
 == corpus/html.json: a JavaScript template literal in a value leaves the tag's other attributes judged
-repeated-attribute 51-60 warning: The browser keeps the first data-show of an element and drops this one, so Datastar never reads it. Move its value into the first.
+repeated-attribute 51-60 warning: The browser keeps the first data-show of an element and drops this one, so Datastar never reads it. Keep one of them.
 == corpus/html.json: a directive word in a value leaves the tag to the engine, since it may decide what is written
 == corpus/html.json: template syntax between the attributes still leaves the tag to the engine
 == corpus/html.json: a section that opens in one value and closes in another leaves the tag to the engine
@@ -12781,9 +13001,10 @@ repeated-attribute 51-60 warning: The browser keeps the first data-show of an el
 == corpus/html.json: two indicators on different elements that write the same signal
 indicator-shared 76-90 warning: Another data-indicator writes the signal isBusy too. Each counts only its own element's requests, so the first to end sets isBusy false while the other still runs. Give each its own signal.
 == corpus/html.json: an indicator beside a form sent from an event other than submit
-indicator-invalid-form 60-73 warning: Datastar never ends this request while the form is invalid, so the indicator stays on. Send it from data-on:submit on the form, which the browser fires only for a valid form.
+indicator-invalid-form 60-73 warning: Datastar never ends this request while the form is invalid, so the indicator stays on. Move both the action and data-indicator to the form, with data-on:submit, which the browser fires only for a valid form.
 == corpus/html.json: data-show on an element with the hidden attribute
-show-with-hidden 3-9 warning: data-show sets only style.display, so the hidden attribute keeps this element hidden when it is shown. Toggle hidden with data-attr:hidden instead.
+show-with-hidden 3-9 warning: data-show sets only style.display, so the hidden attribute keeps this element hidden when it is shown. Write data-attr:hidden="!($open)" instead of data-show.
+  fix "Change to data-attr:hidden" 10-27 "data-attr:hidden=\"!($open)\""
 == corpus/html.json: a meta policy with a nonce and no data-nonce on html
 missing-nonce 1-5 error: The <meta> policy allows scripts by nonce, and <html> has no data-nonce, so Datastar compiles expressions with Function, which the policy blocks: every expression fails. Put the nonce on <html> as data-nonce.
   fix "Add data-nonce" 5-5 " data-nonce=\"abc123\""
@@ -12795,7 +13016,7 @@ missing-nonce 1-5 error: The <meta> policy allows scripts by nonce, and <html> h
   fix "Add data-nonce" 5-5 " data-nonce=\"abc123\""
 == corpus/html.json: unsafe-eval in one meta policy of two, the other blocking it, is left alone
 == corpus/html.json: novalidate on the button that sends a form does not stop the check
-indicator-invalid-form 71-84 warning: Datastar never ends this request while the form is invalid, so the indicator stays on. Send it from data-on:submit on the form, which the browser fires only for a valid form.
+indicator-invalid-form 71-84 warning: Datastar never ends this request while the form is invalid, so the indicator stays on. Move both the action and data-indicator to the form, with data-on:submit, which the browser fires only for a valid form.
 == corpus/html.json: after a form inside a form the indicator's form is not known, so it is left alone
 == corpus/html.json: a form inside a form, ended, leaves data-ignore around what follows
 == corpus/html.json: the end tag of a form inside a form in a table cell leaves the cell and its data-ignore open
@@ -12809,7 +13030,7 @@ signal-not-read 68-69 warning: Datastar rewrites $bad and leaves the $ before it
 == corpus/html.json: an indicator inside a novalidate form is left alone
 == corpus/html.json: an indicator that sends a form with no form around it is left alone, as the request ends at once
 == corpus/html.json: an indicator that sends the form a selector names
-indicator-invalid-form 74-87 warning: Datastar never ends this request while the form is invalid, so the indicator stays on. Send it from data-on:submit on the form, which the browser fires only for a valid form.
+indicator-invalid-form 74-87 warning: Datastar never ends this request while the form is invalid, so the indicator stays on. Move both the action and data-indicator to the form, with data-on:submit, which the browser fires only for a valid form.
 == corpus/html.json: an indicator that sends a novalidate form a selector names is left alone
 == corpus/html.json: an indicator that sends a form by a selector the page does not resolve is left alone
 == corpus/html.json: two indicators in the branches of a Handlebars if are left alone
@@ -12817,22 +13038,23 @@ indicator-invalid-form 74-87 warning: Datastar never ends this request while the
 == corpus/html.json: two indicators under th:if and th:unless are left alone
 == corpus/html.json: two indicators in two template elements are left alone
 == corpus/html.json: a data-attr that does not write hidden does not stop the check
-show-with-hidden 3-9 warning: data-show sets only style.display, so the hidden attribute keeps this element hidden when it is shown. Toggle hidden with data-attr:hidden instead.
+show-with-hidden 3-9 warning: data-show sets only style.display, so the hidden attribute keeps this element hidden when it is shown. Write data-attr:hidden="!($o)" instead of data-show.
+  fix "Change to data-attr:hidden" 10-24 "data-attr:hidden=\"!($o)\""
 == corpus/html.json: data-attr in its object form may write hidden, and is left alone
 == corpus/html.json: a meta policy Datastar runs under is left alone
 == corpus/html.json: a meta policy in the body, which the browser ignores, is left alone
 == corpus/html.json: a meta policy that does not allow the data-nonce blocks the scripts Datastar compiles through
-missing-nonce 84-115 error: This <meta> policy does not allow scripts by the data-nonce on <html>, so it blocks the scripts Datastar compiles expressions through: every expression fails. Add 'nonce-abc123' to it.
+missing-nonce 84-115 error: This <meta> policy does not allow scripts by the data-nonce on <html>, so it blocks the scripts Datastar compiles expressions through: every expression fails. Add 'nonce-abc123' to its script-src.
 == corpus/html.json: a meta policy that allows another nonce than the data-nonce blocks every expression
-missing-nonce 84-130 error: This <meta> policy does not allow scripts by the data-nonce on <html>, so it blocks the scripts Datastar compiles expressions through: every expression fails. Add 'nonce-abc123' to it.
+missing-nonce 84-130 error: This <meta> policy does not allow scripts by the data-nonce on <html>, so it blocks the scripts Datastar compiles expressions through: every expression fails. Add 'nonce-abc123' to its script-src.
 == corpus/html.json: a nonce is compared by its case
-missing-nonce 84-109 error: This <meta> policy does not allow scripts by the data-nonce on <html>, so it blocks the scripts Datastar compiles expressions through: every expression fails. Add 'nonce-abc123' to it.
+missing-nonce 84-109 error: This <meta> policy does not allow scripts by the data-nonce on <html>, so it blocks the scripts Datastar compiles expressions through: every expression fails. Add 'nonce-abc123' to its script-src.
 == corpus/html.json: script-src-elem rules the nonce scripts over script-src
-missing-nonce 84-133 error: This <meta> policy does not allow scripts by the data-nonce on <html>, so it blocks the scripts Datastar compiles expressions through: every expression fails. Add 'nonce-abc123' to it.
+missing-nonce 84-133 error: This <meta> policy does not allow scripts by the data-nonce on <html>, so it blocks the scripts Datastar compiles expressions through: every expression fails. Add 'nonce-abc123' to its script-src-elem.
 == corpus/html.json: a second meta policy without the nonce blocks the nonce scripts too
-missing-nonce 163-194 error: This <meta> policy does not allow scripts by the data-nonce on <html>, so it blocks the scripts Datastar compiles expressions through: every expression fails. Add 'nonce-abc123' to it.
+missing-nonce 163-194 error: This <meta> policy does not allow scripts by the data-nonce on <html>, so it blocks the scripts Datastar compiles expressions through: every expression fails. Add 'nonce-abc123' to its script-src.
 == corpus/html.json: unsafe-inline does not count beside a nonce source
-missing-nonce 84-125 error: This <meta> policy does not allow scripts by the data-nonce on <html>, so it blocks the scripts Datastar compiles expressions through: every expression fails. Add 'nonce-abc123' to it.
+missing-nonce 84-125 error: This <meta> policy does not allow scripts by the data-nonce on <html>, so it blocks the scripts Datastar compiles expressions through: every expression fails. Add 'nonce-abc123' to its script-src.
 == corpus/html.json: unsafe-inline lets the nonce scripts run, so unsafe-eval is not needed
 unneeded-unsafe-eval 118-131 warning: With data-nonce on <html>, Datastar compiles expressions through nonce scripts and never needs 'unsafe-eval', which lets any script on the page run eval. Drop it unless something else needs it.
 == corpus/html.json: strict-dynamic lets the scripts Datastar adds run, so unsafe-eval is not needed
@@ -13113,6 +13335,15 @@ script-close 122-130 warning: `</script` in the code of a script. Streamlord wri
 == corpus/kotlin-meant.json: signals that are no JSON, and a raw selector on two lines
 selector-newline 149-171 error: removeElements throws: selector must not contain line breaks or NUL characters. Put it on one line, or add .trim().
 event-refused 116-128 error: patchSignals throws: signals must be one JSON object: Datastar's client runs signals that are not JSON as JavaScript. Write strict JSON, such as {"count": 1}, or pairs, patchSignals("count" to 1).
+== corpus/kotlin-meant.json: an event named as the DOM's property, and a key with a dollar, in the DSL
+key-case-wire 109-118 warning: dataOn("onClick") listens for onClick, which no browser fires: the event is click, without on.
+  fix "Change to click" 110-117 "click"
+key-case-wire 142-151 warning: dataOn("onclick") listens for onclick, which no browser fires: the event is click, without on.
+  fix "Change to click" 143-150 "click"
+expression-syntax 214-219 error: A key is written without the $: Datastar rewrites $foo here to $['foo'], which is no key, so the expression does not compile. Write foo.
+  fix "Change to foo" 214-216 ""
+expression-syntax 246-252 error: A key is written without the $: Datastar rewrites $open here to $['open'], which is no key, so the expression does not compile. Write open.
+  fix "Change to open" 246-248 ""
 == corpus/kotlin-modifiers.json: modifiers the DSL refuses as it renders
 modifier-args 143-157 error: Streamlord throws at render: leading needs duration, which is not set.
 modifier-args 199-214 error: Streamlord throws at render: threshold must be between 0 and 100.
@@ -13356,7 +13587,7 @@ signal-name-hyphen 69-75 error: A signal name holds no hyphen: Datastar's client
   fix "Change to myX" 70-74 "myX"
 == corpus/kotlin-sdk.json: dataNonce is somebody else's without the DSL
 == corpus/kotlin-sdk.json: dataNonce of the DSL refuses an empty nonce
-wrong-element 6-15 warning: dataNonce writes data-nonce, which only works on <html>.
+wrong-element 6-15 warning: dataNonce writes an attribute that only works on <html>.
 missing-nonce 16-18 error: The CSP nonce is empty. Datastar raises NonceRequired for an empty data-nonce and does not start. dataNonce refuses it as the page renders.
 == corpus/kotlin-sdk.json: a dataNonce the host knows is somebody else's is not checked
 == corpus/kotlin-sdk.json: peek is the DSL's, so a receiver's peek is somebody else's without it
@@ -13563,20 +13794,17 @@ expression-syntax 19-21 error: This attribute needs a value, and if is a stateme
 filter-pattern 51-61 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /i stays in it and is matched as text, not read as flags. Write the regular expression literal /^user/i.
   fix "Change to /^user/i" 51-61 "/^user/i"
 == corpus/kotlin.json: a camelCase attribute name in dataAttr
-attribute-name-case 15-24 error: Streamlord refuses "viewBox" at runtime: it has a capital, which the browser lowercases in an attribute name; write it as HTML has it, view-box or viewbox, or, for an attribute that has capitals such as SVG's viewBox, the object form dataAttr("{viewBox: ...}").
-  fix "Change to view-box" 16-23 "view-box"
-  fix "Change to viewbox" 16-23 "viewbox"
+attribute-name-case 15-24 error: Streamlord refuses "viewBox" at runtime: it has a capital, which the browser lowercases in an attribute name; SVG reads viewBox, so write the object form dataAttr("{viewBox: ...}").
+  fix "Use the object form" 15-37 "\"{viewBox: '0 0 1 1'}\""
 == corpus/kotlin.json: an attribute name with a hyphen and a capital
-attribute-name-case 15-27 error: Streamlord refuses "aria-Label" at runtime: it has a capital, which the browser lowercases in an attribute name; write it as HTML has it, aria-label, or, for an attribute that has capitals such as SVG's viewBox, the object form dataAttr("{'aria-Label': ...}").
+attribute-name-case 15-27 error: Streamlord refuses "aria-Label" at runtime: it has a capital, which the browser lowercases in an attribute name; write aria-label.
   fix "Change to aria-label" 16-26 "aria-label"
 == corpus/kotlin.json: an attribute name passed by name
-attribute-name-case 22-32 error: Streamlord refuses "tabIndex" at runtime: it has a capital, which the browser lowercases in an attribute name; write it as HTML has it, tab-index or tabindex, or, for an attribute that has capitals such as SVG's viewBox, the object form dataAttr("{tabIndex: ...}").
-  fix "Change to tab-index" 23-31 "tab-index"
+attribute-name-case 22-32 error: Streamlord refuses "tabIndex" at runtime: it has a capital, which the browser lowercases in an attribute name; write tabindex.
   fix "Change to tabindex" 23-31 "tabindex"
 == corpus/kotlin.json: a camelCase attribute name in dataAnimate
-attribute-name-case 18-31 error: Streamlord refuses "strokeWidth" at runtime: it has a capital, which the browser lowercases in an attribute name; write it as HTML has it, stroke-width or strokewidth, or, for an attribute that has capitals such as SVG's viewBox, the object form dataAnimate("{strokeWidth: ...}").
+attribute-name-case 18-31 error: Streamlord refuses "strokeWidth" at runtime: it has a capital, which the browser lowercases in an attribute name; write stroke-width.
   fix "Change to stroke-width" 19-30 "stroke-width"
-  fix "Change to strokewidth" 19-30 "strokewidth"
 == corpus/kotlin.json: the object form of dataAttr keeps its capitals
 == corpus/kotlin.json: a key ending in _ before the case modifier
 key-refused 16-25 error: Streamlord refuses "isOpen_" at runtime: it ends in _, which runs into the __ of the modifiers after it, so Datastar's client would read the key as is-open.
@@ -13589,12 +13817,11 @@ scope-name 16-21 warning: patch is not defined in data-text: Datastar hands an e
 == corpus/kotlin.json: an attribute name holding __
 key-refused 15-21 error: Streamlord refuses "x__y" at runtime: it contains __, where Datastar starts reading modifiers.
 == corpus/kotlin.json: an attribute name with a hyphen and a capital, its message
-attribute-name-case 15-27 error: Streamlord refuses "aria-Label" at runtime: it has a capital, which the browser lowercases in an attribute name; write it as HTML has it, aria-label, or, for an attribute that has capitals such as SVG's viewBox, the object form dataAttr("{'aria-Label': ...}").
+attribute-name-case 15-27 error: Streamlord refuses "aria-Label" at runtime: it has a capital, which the browser lowercases in an attribute name; write aria-label.
   fix "Change to aria-label" 16-26 "aria-label"
 == corpus/kotlin.json: a camelCase attribute name in dataAnimate, its message
-attribute-name-case 18-31 error: Streamlord refuses "strokeWidth" at runtime: it has a capital, which the browser lowercases in an attribute name; write it as HTML has it, stroke-width or strokewidth, or, for an attribute that has capitals such as SVG's viewBox, the object form dataAnimate("{strokeWidth: ...}").
+attribute-name-case 18-31 error: Streamlord refuses "strokeWidth" at runtime: it has a capital, which the browser lowercases in an attribute name; write stroke-width.
   fix "Change to stroke-width" 19-30 "stroke-width"
-  fix "Change to strokewidth" 19-30 "strokewidth"
 == corpus/kotlin.json: an attribute name as HTML has it
 == corpus/kotlin.json: a lowercase key ending in _ before ifMissing
 key-refused 18-24 error: Streamlord refuses "foo_" at runtime: it ends in _, which runs into the __ of the modifiers after it, so Datastar's client would read the key as foo.
@@ -13623,9 +13850,8 @@ key-refused 18-24 error: Streamlord refuses "a__b" at runtime: it contains __, w
 key-refused 24-28 error: Streamlord refuses "b_" at runtime: it ends in _, which runs into the __ of the modifiers after it, so Datastar's client would read the key as b.
 key-refused 62-66 error: Streamlord refuses "c_" at runtime: it ends in _, which runs into the __ of the modifiers after it, so Datastar's client would read the key as c.
 == corpus/kotlin.json: dataAttr with a named expression is the key form
-attribute-name-case 15-24 error: Streamlord refuses "viewBox" at runtime: it has a capital, which the browser lowercases in an attribute name; write it as HTML has it, view-box or viewbox, or, for an attribute that has capitals such as SVG's viewBox, the object form dataAttr("{viewBox: ...}").
-  fix "Change to view-box" 16-23 "view-box"
-  fix "Change to viewbox" 16-23 "viewbox"
+attribute-name-case 15-24 error: Streamlord refuses "viewBox" at runtime: it has a capital, which the browser lowercases in an attribute name; SVG reads viewBox, so write the object form dataAttr("{viewBox: ...}").
+  fix "Use the object form" 15-50 "\"{viewBox: '0 0 1 1'}\""
 == corpus/kotlin.json: a __ in the name a value holds
 key-refused 17-23 error: Streamlord refuses "a__b" at runtime: it contains __, where Datastar starts reading modifiers.
 key-refused 41-47 error: Streamlord refuses "c__d" at runtime: it contains __, where Datastar starts reading modifiers.
@@ -13726,7 +13952,7 @@ key-case-wire 173-183 hint: Written on the wire as data-signals:my-signal__case.
 key-case-wire 199-212 hint: Written on the wire as data-on:custom-event__case.kebab, which Datastar reads back as a kebab-cased name: the browser lowercases attribute names, so a key is kebab-case. In HTML or a template you write it that way yourself.
 fetch-event-type 376-385 warning: datastar-fetch is never dispatched with the type 'Started': Datastar dispatches started, finished, error, retrying, retries-failed, and datastar-patch-elements or datastar-patch-signals as the response sends one. Did you mean started?
   fix "Change to started" 377-384 "started"
-key-case-wire 503-510 hint: Written on the wire as data-persist:my-key, which Datastar reads back as the attribute my-key: the browser lowercases attribute names, so a key is kebab-case. In HTML or a template you write it that way yourself.
+key-case-wire 503-510 hint: Written on the wire as data-persist:my-key, which Datastar reads back as the storage key my-key: the browser lowercases attribute names, so a key is kebab-case. In HTML or a template you write it that way yourself.
 key-case-wire 529-539 hint: Written on the wire as data-match-media:is-mobile, which Datastar reads back as the signal $isMobile: the browser lowercases attribute names, so a key is kebab-case. In HTML or a template you write it that way yourself.
 == corpus/kotlin.json: a parameter annotation with a default before a string
 == corpus/kotlin.json: a hyphenated signal after a template escape
@@ -13811,6 +14037,33 @@ signal-name-hyphen 455-467 error: A signal name holds no hyphen: Datastar's clie
 value-as-expression 70-85 warning: Datastar runs data-text as code, and nothing shows that `signal("count")` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-value, and read it with el.dataset.value.
   fix "Move the value into data-value" 70-85 "\"el.dataset.value\"" (not preferred)
     edit 61-61 "attributes[\"data-value\"] = signal(\"count\"); "
+== corpus/kotlin.json: dataAttr with a name SVG has in capitals
+attribute-name-case 15-24 error: Streamlord refuses "viewBox" at runtime: it has a capital, which the browser lowercases in an attribute name; SVG reads viewBox, so write the object form dataAttr("{viewBox: ...}").
+  fix "Use the object form" 15-31 "\"{viewBox: \\$x}\""
+== corpus/kotlin.json: dataAttr with a name in capitals and an expression no literal holds
+value-as-expression 26-29 warning: Datastar runs data-attr as code, and nothing shows that `box` is your own: text from outside in it would run. Put the value in an attribute of its own, such as data-box, and read it with el.dataset.box.
+  fix "Move the value into data-box" 26-29 "\"el.dataset.box\"" (not preferred)
+    edit 6-6 "attributes[\"data-box\"] = box; "
+attribute-name-case 15-24 error: Streamlord refuses "viewBox" at runtime: it has a capital, which the browser lowercases in an attribute name; SVG reads viewBox, so write the object form dataAttr("{viewBox: ...}").
+== corpus/kotlin.json: dataAttr with tabIndex
+attribute-name-case 15-25 error: Streamlord refuses "tabIndex" at runtime: it has a capital, which the browser lowercases in an attribute name; write tabindex.
+  fix "Change to tabindex" 16-24 "tabindex"
+== corpus/kotlin.json: dataAttr with ariaLabel
+attribute-name-case 15-26 error: Streamlord refuses "ariaLabel" at runtime: it has a capital, which the browser lowercases in an attribute name; write aria-label.
+  fix "Change to aria-label" 16-25 "aria-label"
+== corpus/kotlin.json: an indicator beside data-effect that sends
+== corpus/kotlin.json: an indicator beside a call the text does not know
+== corpus/kotlin.json: an indicator beside attributes.put
+== corpus/kotlin.json: an indicator whose handler stands in a branch
+== corpus/kotlin.json: an indicator beside text and a child
+indicator-without-action 25-38 warning: dataIndicator tracks the requests this element sends, and nothing on it sends one. Put it on the element whose attribute calls @get, @post, @put, @patch, @delete, @query.
+== corpus/kotlin.json: a form action in a form the browser does not check
+== corpus/kotlin.json: dataShow beside hidden
+show-with-hidden 21-29 warning: dataShow sets only style.display, so the hidden attribute keeps this element hidden when it is shown. Write dataAttr("hidden", "!(\\$open)") instead of dataShow.
+== corpus/kotlin.json: dataNonce on another element
+wrong-element 6-15 warning: dataNonce writes an attribute that only works on <html>.
+== corpus/kotlin.json: dataStyle with a vendor prefix
+key-case-wire 16-33 hint: Written on the wire as data-style:-webkit-transform, which Datastar reads back as the property -webkit-transform: the browser lowercases attribute names, so a key is kebab-case. In HTML or a template you write it that way yourself. A CSS property is written in kebab-case: data-style:-webkit-transform.
 == corpus/markup-suppression.json: a suppress comment silences the inspection it names on the tag after it, and not on the next one
 value-as-expression 110-117 warning: Datastar runs data-text as code, and the template writes `{{ b }}` into it, where escaping cannot help: the browser undoes it first, and text from outside would run. Put the value in an attribute of its own, such as data-b, and read it with el.dataset.b.
   fix "Move the value into data-b" 109-118 "el.dataset.b" (not preferred)
@@ -13862,8 +14115,8 @@ stray-template-end 57-68 warning: This </template> ends no <template> the file o
 modifier-args 92-105 warning: Datastar clamps __threshold.150 to 100.
 unknown-modifier 133-140 warning: Unknown modifier __debunce on data-on, which Datastar ignores, so it listens for the event click. Did you mean __debounce?
   fix "Change to __debounce" 133-140 "debounce"
-missing-key 145-152 error: data-on needs a key, e.g. data-on:<event>="expr".
-unexpected-key 157-168 error: data-text does not take a key.
+missing-key 145-152 error: data-on needs a key, e.g. data-on:click="...".
+unexpected-key 157-168 error: data-text does not take a key; Datastar raises KeyNotAllowed and does not run it. Write data-text="...".
 unknown-attribute 173-188 warning: Unknown Datastar attribute data-signal. Did you mean data-signals?
   fix "Change to data-signals" 173-184 "data-signals"
 signal-name-expected 204-210 warning: data-bind takes a signal name, not an expression.
@@ -15558,7 +15811,7 @@ missing-nonce 6-21 error: The CSP nonce is empty. Datastar raises NonceRequired 
 prefix-mismatch 30-43 warning: The prefix is set to data-star-, so Datastar ignores data-on:click. Check the Streamlord attribute prefix setting.
   fix "Change to data-star-on:click" 30-35 "data-star-"
 == real/aliased/aliased-5.html
-missing-key 141-153 error: data-star-on needs a key, e.g. data-on:<event>="expr".
+missing-key 141-153 error: data-star-on needs a key, e.g. data-star-on:click="...".
 signal-name-expected 185-200 warning: data-star-bind takes a signal name, not an expression. If data-star-bind is another library's here, data-star-ignore on the element keeps Datastar off it.
 == real/drawn/html/computed-value-1.html
 computed-value 20-26 warning: Without a key, data-computed takes an object of functions, such as {total: () => $a + 1}: Datastar declares no signal from this value, and raises ComputedExpectedFunction when it is a string. Name the signal in the key instead: data-computed:total.
@@ -15702,8 +15955,8 @@ literal-rewritten 21-24 warning: Datastar rewrites $re in a regular expression i
 modifier-args 92-105 warning: Datastar clamps __threshold.150 to 100.
 unknown-modifier 133-140 warning: Unknown modifier __debunce on data-on, which Datastar ignores, so it listens for the event click. Did you mean __debounce?
   fix "Change to __debounce" 133-140 "debounce"
-missing-key 145-152 error: data-on needs a key, e.g. data-on:<event>="expr".
-unexpected-key 157-168 error: data-text does not take a key.
+missing-key 145-152 error: data-on needs a key, e.g. data-on:click="...".
+unexpected-key 157-168 error: data-text does not take a key; Datastar raises KeyNotAllowed and does not run it. Write data-text="...".
 unknown-attribute 173-188 warning: Unknown Datastar attribute data-signal. Did you mean data-signals?
   fix "Change to data-signals" 173-184 "data-signals"
 signal-name-expected 204-210 warning: data-bind takes a signal name, not an expression.
@@ -15717,8 +15970,7 @@ missing-nonce 6-16 error: The CSP nonce is empty. Datastar raises NonceRequired 
 == real/drawn/html/missing-nonce-2.html
 missing-nonce 6-16 error: The CSP nonce is empty. Datastar raises NonceRequired for an empty data-nonce and does not start.
 == real/drawn/html/modifier-args-1.html
-modifier-args 22-33 warning: Datastar reads __debounce.5x as 5 ms. Write __debounce.5ms.
-  fix "Change to __debounce.5ms" 30-33 ".5ms"
+modifier-args 22-33 warning: Datastar knows only ms and s, and reads __debounce.5x as 5 ms.
 == real/drawn/html/prefix-mismatch-1.html
 prefix-mismatch 5-23 warning: This is an aliased Datastar attribute, but the prefix is set to data-. Check the Streamlord attribute prefix setting.
 == real/drawn/html/pro-attribute-2.html
@@ -15771,8 +16023,7 @@ signal-kebab 48-52 warning: Datastar reads $b-c as one signal named b-c, and not
   fix "Change to $bC" 48-52 "$bC"
   fix "Write $b - $c" 48-52 "$b - $c"
 == real/drawn/html/unknown-modifier-1.html
-unknown-modifier 17-22 warning: Unknown modifier __event on data-on, which Datastar ignores, so it listens for the event my. Did you mean __prevent?
-  fix "Change to __prevent" 17-22 "prevent"
+unknown-modifier 17-22 warning: Unknown modifier __event on data-on, which Datastar ignores, so it listens for the event my.
 == real/drawn/html/wrong-element-1.html
 wrong-element 32-42 warning: data-nonce only works on <html>.
 == real/drawn/kotlin/blank-selector-1.kt
@@ -15863,7 +16114,7 @@ option-value 382-383 warning: requestCancellation takes 'auto' | 'cleanup' | 'di
 option-value 398-399 warning: contentType takes 'json' | 'form', and with 1 Datastar sends nothing: the action fails with FetchFailed, whose error is FetchInvalidContentType.
 option-value 410-413 warning: headers takes an object, and 'x' is a string, whose characters Datastar reads as keys named by their places, 0, 1 and on.
 == real/html/attributes.html
-missing-key 266-273 error: data-on needs a key, e.g. data-on:<event>="expr".
+missing-key 266-273 error: data-on needs a key, e.g. data-on:click="...".
 key-case 424-431 hint: The browser lowercases attribute names, so this listens for keydown, the DOM event. Write data-on:keydown.
   fix "Change to keydown" 424-431 "keydown"
 key-case 447-452 hint: The browser lowercases attribute names, so this listens for click, the DOM event. Write data-on:click.
@@ -15912,19 +16163,18 @@ unknown-action 259-265 warning: Datastar has no action @fetch, so the expression
 expression-syntax 346-347 error: Datastar expression: Unexpected end of input
 empty-expression 397-399 warning: This expression is empty, so it does nothing. Write one, or remove the attribute.
 missing-value 440-453 error: data-on needs a value; without one Datastar raises ValueRequired.
-missing-key 482-489 error: data-on needs a key, e.g. data-on:<event>="expr".
+missing-key 482-489 error: data-on needs a key, e.g. data-on:click="...".
 unknown-attribute 522-536 warning: Unknown Datastar attribute data-onn. Did you mean data-on?
   fix "Change to data-on" 522-530 "data-on"
 unknown-attribute 583-596 warning: data-on-click is Datastar's pre-1.0 syntax, which 1.0 ignores. The key follows a colon: data-on:click.
   fix "Change to data-on:click" 583-596 "data-on:click"
 unknown-modifier 657-670 warning: Unknown modifier __debunce on data-on, which Datastar ignores, so it listens for the event click. Did you mean __debounce?
   fix "Change to __debounce" 657-664 "debounce"
-modifier-args 731-742 warning: Datastar reads __debounce.5x as 5 ms. Write __debounce.5ms.
-  fix "Change to __debounce.5ms" 739-742 ".5ms"
+modifier-args 731-742 warning: Datastar knows only ms and s, and reads __debounce.5x as 5 ms.
 key-case 812-819 warning: The browser lowercases attribute names, so this reaches Datastar as the event myevent, not myEvent. Write data-on:my-event__case.camel: keys are kebab-case.
   fix "Change to my-event__case.camel" 812-819 "my-event__case.camel"
 prefix-mismatch 863-881 warning: This is an aliased Datastar attribute, but the prefix is set to data-. Check the Streamlord attribute prefix setting.
-unexpected-key 935-946 error: data-text does not take a key.
+unexpected-key 935-946 error: data-text does not take a key; Datastar raises KeyNotAllowed and does not run it. Write data-text="...".
 signal-kebab 1002-1011 warning: Datastar reads $my-draft as one signal named my-draft, and nothing here declares it. A key my-draft is the signal $myDraft: write $myDraft. To subtract, write $my - $draft.
   fix "Change to $myDraft" 1002-1011 "$myDraft"
   fix "Write $my - $draft" 1002-1011 "$my - $draft"
@@ -15942,7 +16192,7 @@ key-and-value 1557-1578 error: data-indicator takes the signal as a key or as a 
 indicator-without-action 1604-1623 warning: data-indicator tracks the requests this element sends, and nothing on it sends one. Put it on the element whose attribute calls @get, @post, @put, @patch, @delete, @query.
 filter-pattern 1668-1673 warning: Datastar cuts one / from each end of a string include and takes the rest as the pattern, so /i stays in it and is matched as text, not read as flags. Write the regular expression literal /(?:)/i.
   fix "Change to /(?:)/i" 1668-1673 "/(?:)/i"
-unexpected-value 1703-1706 warning: data-ignore takes no value.
+unexpected-value 1703-1706 warning: data-ignore takes no value, and works whatever the value is. To turn it off, remove the attribute.
 wrong-element 1749-1759 warning: data-nonce only works on <html>.
 modifier-args 1823-1828 warning: __delay without a duration waits 0 ms. Write a duration such as __delay.500ms or __delay.1s.
   fix "Add .500ms" 1828-1828 ".500ms"
@@ -15971,7 +16221,7 @@ unknown-attribute 559-568 hint: data-shwo is not a Datastar attribute. Did you m
   fix "Change to data-show" 559-568 "data-show"
 == real/html/property-signals.html
 == real/html/repeated.html
-repeated-attribute 110-119 warning: The browser keeps the first data-show of an element and drops this one, so Datastar never reads it. Move its value into the first.
+repeated-attribute 110-119 warning: The browser keeps the first data-show of an element and drops this one, so Datastar never reads it. Keep one of them.
 repeated-attribute 170-183 warning: The browser keeps the first data-on:click of an element and drops this one, so Datastar never reads it. Move its value into the first.
 == real/html/shop.html
 pro-attribute 3098-3125 hint: data-persist is a Datastar Pro attribute; it needs the Pro bundle.
@@ -16117,9 +16367,8 @@ key-refused 814-827 error: Streamlord refuses "my-event__x" at runtime: it conta
 key-case-wire 854-862 hint: Written on the wire as data-class:is-open__case.camel, which Datastar reads back as the class isOpen: the browser lowercases attribute names, so a key is kebab-case. In HTML or a template you write it that way yourself.
 key-refused 897-906 error: Streamlord refuses "isOpen_" at runtime: it ends in _, which runs into the __ of the modifiers after it, so Datastar's client would read the key as is-open.
 key-case-wire 934-951 hint: Written on the wire as data-style:background-color, which Datastar reads back as the property background-color: the browser lowercases attribute names, so a key is kebab-case. In HTML or a template you write it that way yourself. A CSS property is written in kebab-case: data-style:background-color.
-attribute-name-case 979-988 error: Streamlord refuses "viewBox" at runtime: it has a capital, which the browser lowercases in an attribute name; write it as HTML has it, view-box or viewbox, or, for an attribute that has capitals such as SVG's viewBox, the object form dataAttr("{viewBox: ...}").
-  fix "Change to view-box" 980-987 "view-box"
-  fix "Change to viewbox" 980-987 "viewbox"
+attribute-name-case 979-988 error: Streamlord refuses "viewBox" at runtime: it has a capital, which the browser lowercases in an attribute name; SVG reads viewBox, so write the object form dataAttr("{viewBox: ...}").
+  fix "Use the object form" 979-1001 "\"{viewBox: '0 0 1 1'}\""
 key-refused 1020-1026 error: Streamlord refuses "über" at runtime: it is not a name a $ reference reaches: Datastar reads ASCII letters, digits and _, in parts joined by dots.
 key-refused 1044-1049 error: Streamlord refuses "a:b" at runtime: it is not a name a $ reference reaches: Datastar reads ASCII letters, digits and _, in parts joined by dots.
 key-refused 1073-1086 error: Streamlord refuses "constructor" at runtime: it has the part constructor, which every object already has, so the client cannot hold a signal there.

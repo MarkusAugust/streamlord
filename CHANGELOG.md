@@ -524,6 +524,23 @@ every 1.x release. A fix before 1.0 ships as 1.0.0-rc2.
 - The advice for text Datastar rewrites inside `${...}` works there. `'/foo/i'` as a string in the
   filter of `@setAll` or `@toggleAll` is reported, as in `filterSignals`.
 - VS Code's command palette no longer shows "Streamlord: Streamlord:".
+- Attribute names with capitals get the name that works: `ariaLabel` is `aria-label`, `className` is
+  `class`, `strokeWidth` is `stroke-width`, and `viewBox` takes the object form. `dataAttr` says the
+  same when it refuses one. `dataStyle("WebkitTransform", ...)` writes `-webkit-transform`, which the
+  browser knows.
+- An unknown modifier is guessed only when one slip away. `data-class:card__title` says which class
+  Datastar really sets, and how to write the name. `data-on:click.debounce.500ms`, `.away` and
+  `keydown.enter` say what to write in Datastar.
+- Durations in seconds, minutes and hours are converted: `__delay.2sec` is `__delay.2s`, and
+  `__duration.5m` is `__duration.300s`, where the fix wrote 2 and 5 milliseconds.
+- Your own `data-on-label`, `data-ref-id` and `data-class-name` are no longer called old Datastar
+  syntax, and `dataAttr("test:x")` and other names of your own that look a little like Datastar's are
+  no longer refused. `data-on-signals-patch`, `data-on-intersects` and `data-on:onClick` get the right
+  name.
+- `{$foo: 1}` in the object form says that a key is written without the `$`.
+- `data-show` beside `hidden` has a quick fix. `dataIndicator` beside a request sent from another
+  attribute or a function gives no warning, and `filter-pattern` writes no `g` flag, which skipped
+  every other signal.
 - A template engine's comment opener that is something else to that engine no longer hides the
   markup after it, up to the engine's next comment, from the checks, completion and hover:
   `"@*"` in Razor's C#, `@{ var s = "@*"; }` or `@("@*")`, `{{--` in Blade's `@verbatim` or `@php`

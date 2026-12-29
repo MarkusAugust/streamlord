@@ -925,8 +925,8 @@ public class Analyzer {
             // A literal that is `$name` alone is the trap whatever the val holds, `val query = "q"`, `dataBind("$query")`, and
             // a number or a boolean alone names no signal at all; only a `const val` of text is a name written so on purpose.
             // A `$name` a part of the path starts with, `"$user.loading"` or `"form.$NAME"`, is the trap unless its value
-            // writes itself or, after a part written out, Kotlin has one of that name. A value after a part's first letters, `"row$i"`, is part of it on purpose, and judged as any
-            // value written into the path.
+            // writes itself or, after a part written out, Kotlin has one of that name. A value after a
+            // part's first letters, `"row$i"`, is part of it on purpose, and judged as any value written into the path.
             val fact = factOf(s, src, opts, ip).plain()
             val leading =
                 ip.kind == InterpolationKind.SIMPLE && ip.dollars == 1 && (ip.start == s.contentStart || src[ip.start - 1] == '.')
@@ -1303,7 +1303,8 @@ public class Analyzer {
                 prefix = opts.prefix,
             )
         val simple = s.interpolations.filter { it.kind == InterpolationKind.SIMPLE }.mapTo(HashSet()) { it.decodedStart }
-        issues += mapIssues(s, src, aroundPlaceholders(s.text, judged) { it in simple })
+        val dollars = if (attribute?.keyed == true) dollarKeys(s.text, judged) else emptyList()
+        issues += mapIssues(s, src, dollars.ifEmpty { aroundPlaceholders(s.text, judged) { it in simple } })
         return issues
     }
 
@@ -1446,6 +1447,19 @@ public class Analyzer {
                     severity = Severity.WARNING,
                     code = IssueCode.KEY_CASE_WIRE,
                     fixes = listOf(Fix("Change to $mixed", key.contentStart, key.contentEnd, mixed)),
+                ),
+            )
+        }
+        val bare = if (spec.name == "on" && explicitCase == null) catalog.eventWithoutOn(name.asciiLowercase()) else null
+        if (bare != null) {
+            return listOf(
+                Issue(
+                    start = key.start,
+                    end = key.end,
+                    message = "${site.name}(\"$name\") listens for $name, which no browser fires: the event is $bare, without on.",
+                    severity = Severity.WARNING,
+                    code = IssueCode.KEY_CASE_WIRE,
+                    fixes = listOf(Fix("Change to $bare", key.contentStart, key.contentEnd, bare)),
                 ),
             )
         }
@@ -1646,11 +1660,10 @@ public class Analyzer {
         )
 
     /**
-     * A capital in the key of `dataAttr` or `dataAnimate`, which the DSL refuses at runtime: the
-     * browser lowercases an attribute name, so `viewBox` could only reach `view-box`. The fixes are
-     * the spellings HTML may have, lowercased for a name with a hyphen already (`aria-Label`), else
-     * kebab-case or one word, which only the attribute tells apart (`aria-label`, `tabindex`); one
-     * that really has capitals, such as SVG's `viewBox`, the message sends to the object form.
+     * A capital in the key of `dataAttr` or `dataAnimate`, which the DSL refuses at runtime, since the
+     * browser lowercases an attribute name. The fix writes the name as HTML has it
+     * ([AttributeKeys.attributeName]), or for one SVG has with a capital the object form, where the
+     * expression is a literal it can carry over.
      */
     private fun attributeNameIssues(
         site: CallSite,
@@ -1671,21 +1684,14 @@ public class Analyzer {
             return listOfNotNull(AttributeKeys.runsIntoModifiers(name, modifiers)?.let { refusedKey(spec, key, name, it) })
         }
         val reason = AttributeKeys.capitalIn(name, site.name) ?: return emptyList()
-        val plain = src.substring(key.contentStart, key.contentEnd) == name
-        return listOf(
-            refusedKey(spec, key, name, reason).copy(
-                code = IssueCode.ATTRIBUTE_NAME_CASE,
-                fixes =
-                    if (plain) {
-                        AttributeKeys
-                            .spellings(
-                                name,
-                            ).map { Fix("Change to $it", key.contentStart, key.contentEnd, it) }
-                    } else {
-                        emptyList()
-                    },
-            ),
-        )
+        val right = AttributeKeys.attributeName(name)
+        val fix =
+            when {
+                src.substring(key.contentStart, key.contentEnd) != name -> null
+                HAS_CAPITAL.containsMatchIn(right) -> objectFormCall(site, right, src)
+                else -> Fix("Change to $right", key.contentStart, key.contentEnd, right)
+            }
+        return listOf(refusedKey(spec, key, name, reason).copy(code = IssueCode.ATTRIBUTE_NAME_CASE, fixes = listOfNotNull(fix)))
     }
 
     /**

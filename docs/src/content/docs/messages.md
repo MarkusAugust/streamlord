@@ -603,7 +603,7 @@ codecs](/signals/).
 
 ### `unexpected-value`
 
-The attribute takes no value.
+The attribute takes no value, and works whatever the value is. To turn it off, remove the attribute.
 
 Severity: Warning.
 
@@ -767,7 +767,7 @@ on.
 
 Severity: Warning.
 
-Send it from `data-on:submit` on the form.
+Move both the action and `data-indicator` to the form, with `data-on:submit`.
 
 ```html
 <!-- wrong -->
@@ -789,7 +789,7 @@ is shown.
 
 Severity: Warning.
 
-Toggle `hidden` with `data-attr:hidden`.
+Quick fix: change `data-show` to `data-attr:hidden`, with the expression negated.
 
 ```html
 <!-- wrong -->
@@ -925,9 +925,11 @@ cannot see it. More: [Signals from properties](/signals/#signals-from-properties
 The browser lowercases attribute names, so a camel-case key reaches Datastar lowercased.
 `__case.camel` has Datastar read a hyphenated key as camelCase.
 
-Severity: Warning. A hint where the key is a DOM event the browser fires in lowercase.
+Severity: Warning. A hint where the lowercased name is the right one, such as `tabIndex`, or a
+DOM event the browser fires in lowercase.
 
-Quick fix: write the kebab-case key with its `__case`, or use the object form.
+Quick fix: write the key as HTML, SVG, CSS or the DOM has it, or in kebab-case with its `__case`, or
+use the object form.
 
 ```html
 <!-- wrong -->
@@ -984,7 +986,8 @@ as the page renders.
 
 Severity: Error.
 
-Quick fix: change to `stroke-width` or `strokewidth`.
+Quick fix: change to the name HTML has, `stroke-width` or `aria-label`. For a name with capitals in
+SVG, such as `viewBox`, use the object form, `dataAttr("{viewBox: ...}")`.
 
 ```kotlin sample=none
 // wrong
