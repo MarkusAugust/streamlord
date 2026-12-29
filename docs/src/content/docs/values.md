@@ -65,9 +65,11 @@ button {
 
 The name stays text in `data-name`, and the click copies it into the signal `$hero`.
 
-Signal names are not checked for safety: `signal()`, `set()` and the text of
-`dataSignals("{...}")` go into the page as they stand, so a signal name taken from a request runs
-as code. Name your signals in your own code.
+A signal name may hold a value from outside, such as the id of one of several widgets on a page:
+`signal("open_$id")` and `set("open_$id", true)` throw `InvalidKeyException` for a name that is code
+and no signal's. The value still chooses which signal is read or set, so check it against the ids you
+know. The text of `dataSignals("{...}")` is not checked. It goes into the page as it stands, so
+never build it from a value from outside.
 
 ## Markup you built yourself
 
