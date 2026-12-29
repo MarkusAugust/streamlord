@@ -355,8 +355,8 @@ private fun chainStart(
     }
 }
 
-/** Kotlin's functions that give what they are called on, or nothing. */
-private val GIVE_RECEIVER = setOf("also", "apply", "takeIf", "takeUnless", "orEmpty")
+/** Kotlin's functions that give what they are called on, or nothing, or it without the blanks around it. */
+private val GIVE_RECEIVER = setOf("also", "apply", "takeIf", "takeUnless", "orEmpty", "trim", "trimIndent", "trimMargin")
 
 /** A name read on this class, or on one around it. */
 private val ON_THIS = regex("""^this(?:@[\p{L}_][\p{L}\p{Nd}_]*)?\s*\.\s*""")

@@ -305,6 +305,13 @@ class MarkedExpressionTest {
             "class W { $m val busy = signal(\"b\")\n fun FlowContent.x() { div { dataShow(this@W.busy) } } }" to emptyList(),
             "$m fun load(): String? = null\nfun FlowContent.x() { load()?.let { button { dataOnClick(it) } } }" to emptyList(),
             "fun FlowContent.x($m e: String?) { e?.takeIf { it != \"\" }?.let { div { dataShow(it) } } }" to emptyList(),
+            "fun HTMLTag.x($m e: String) { dataOnClick(e.trim()) }" to emptyList(),
+            // Under a helper in a string too.
+            "fun HTMLTag.x($m e: String) { dataOnClick(\"\\\$n; \${setExpr(\"x\", e)}\") }" to emptyList(),
+            "fun HTMLTag.x(e: String) { dataOnClick(\"\\\$n; \${setExpr(\"x\", e)}\") }" to listOf("\${setExpr(\"x\", e)}"),
+            "fun HTMLTag.x($m e: String, q: String) { dataOnClick(\"\\\$n; \${setExpr(q, e)}\") }" to listOf("\${setExpr(q, e)}"),
+            "fun HTMLTag.x(q: String) { dataOnClick(\"\\\$n; \${setExpr(\"x\", postExpr(q))}\") }" to
+                listOf("\${setExpr(\"x\", postExpr(q))}"),
             "fun FlowContent.x($m e: String?) { e?.let { if (a) { div { dataShow(it) } } } }" to emptyList(),
         )
     }

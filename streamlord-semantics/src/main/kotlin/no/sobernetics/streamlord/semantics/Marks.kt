@@ -126,9 +126,10 @@ private fun KaSession.dataProperty(
     return primaryParameters(callable.containingDeclaration, data = true).getOrNull(n - 1)
 }
 
-/** Kotlin's functions that give what they are called on, or nothing. */
+/** Kotlin's functions that give what they are called on, or nothing, or it without the blanks around it. */
 private val GIVE_RECEIVER =
-    setOf("kotlin.also", "kotlin.apply", "kotlin.takeIf", "kotlin.takeUnless", "kotlin.text.orEmpty")
+    setOf("kotlin.also", "kotlin.apply", "kotlin.takeIf", "kotlin.takeUnless") +
+        listOf("orEmpty", "trim", "trimIndent", "trimMargin").map { "kotlin.text.$it" }
 
 /** Those that lend it to their lambda. */
 private val LEND_RECEIVER = setOf("kotlin.let", "kotlin.also", "kotlin.takeIf", "kotlin.takeUnless")

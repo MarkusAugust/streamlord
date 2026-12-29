@@ -7,13 +7,13 @@ import no.sobernetics.streamlord.core.client.regex
  * of them. A mark whose declaration is not read here marks nothing, so what uses it is told of as before.
  */
 
-/** A class, an interface or an object as its head is written. The brackets are where they open, -1 where there are none. */
+/** A class, an interface or an object as its head is written. Its constructor's [brackets] and its [body] are where they open, or -1. */
 internal class ClassHead(
     /** Null for an object expression, `object : Loads { }`. */
     val name: String?,
     /** What stands before `class` or `interface`: `data`, `enum`, or the `fun` of a `fun interface`. */
     val kind: String,
-    val constructor: Int,
+    val brackets: Int,
     val body: Int,
     val supertypes: Set<String>,
 )
@@ -106,7 +106,9 @@ internal class MarkReader(
             around[k] = open.lastOrNull() ?: -1
             if (code[k] && src[k] in "([{") open += k
         }
-        for ((name, list) in functions) for (f in list) named[f.open] = name to f
+        for ((name, list) in functions) {
+            for (f in list) named[f.open] = name to f
+        }
         opens = named.keys.sorted()
         heads =
             CLASS_WORD
@@ -115,7 +117,7 @@ internal class MarkReader(
                 .mapNotNull { head(it) }
                 .toList()
         for (h in heads) {
-            if (h.constructor >= 0) byBracket[h.constructor] = h
+            if (h.brackets >= 0) byBracket[h.brackets] = h
             if (h.body >= 0) byBracket[h.body] = h
         }
     }
@@ -141,7 +143,7 @@ internal class MarkReader(
     private fun past(open: Int): Int = minOf(closeOf(open) + 1, src.length)
 
     /** Whether the bracket at [at] is of a declaration, a function's or a class's constructor's, and no call's. */
-    fun declares(at: Int): Boolean = at in named || byBracket[at]?.constructor == at
+    fun declares(at: Int): Boolean = at in named || byBracket[at]?.brackets == at
 
     /** Past white space and comments from [from]. */
     private fun skip(from: Int): Int {
@@ -174,7 +176,7 @@ internal class MarkReader(
         val name = nameAt(k)?.also { k = it.second }?.first
         if (name == null && (word != "object" || src.getOrNull(k).let { it != ':' && it != '{' })) return null
         if (types.getOrElse(k) { -1 } > k) k = types[k] + 1
-        var constructor = -1
+        var brackets = -1
         var body = -1
         val supertypes = LinkedHashSet<String>()
         while (true) {
@@ -185,8 +187,8 @@ internal class MarkReader(
                 }
 
                 '(' -> {
-                    if (constructor >= 0) break
-                    constructor = k
+                    if (brackets >= 0) break
+                    brackets = k
                     k = past(k)
                 }
 
@@ -206,7 +208,7 @@ internal class MarkReader(
                 }
             }
         }
-        return ClassHead(name, kind, constructor, body, supertypes)
+        return ClassHead(name, kind, brackets, body, supertypes)
     }
 
     /** Reads the supertypes written from [from] into [into], and gives where they end: at the class's body, or its statement's end. */

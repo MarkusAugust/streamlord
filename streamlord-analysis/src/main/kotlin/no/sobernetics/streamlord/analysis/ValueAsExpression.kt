@@ -203,7 +203,7 @@ private fun Analyzer.ownExpression(
  * Whether the value of [ip] in the string that starts at [at] is the author's own where it stands as code, outside any quotes
  * of JavaScript's: `js(name)`, `set("q", name)` or `get("/x/$name")`, each of which writes text as a string of its own.
  * What takes an expression, `setExpr("q", name)` or a `payloadExpr = name`, is no call the checks visit in a string, so its
- * value is judged here.
+ * value is judged here ([givenOwn]).
  */
 internal fun ownTemplate(
     src: String,
@@ -211,11 +211,26 @@ internal fun ownTemplate(
     ip: Interpolation,
     at: Int,
 ): Boolean {
-    if (ip.unread || TAKES_EXPRESSION.containsMatchIn(ip.text)) return false
+    if (ip.unread) return false
     val text = uncommented(ip.text).trim()
     val editor = opts.parts(ip.start, ip.end)
+    if (TAKES_EXPRESSION.containsMatchIn(text)) return givenOwn(src, opts, text, at, editor)
     if ('{' in text && !setsOptions(helperCall(src, text, at, opts.modules, editor))) return false
     return ownText(src, opts, text, at, editor, 0)
+}
+
+/** Whether [text] is a helper that takes an expression, `setExpr("q", part)`, and each argument the author's own, none such a helper itself. */
+private fun givenOwn(
+    src: String,
+    opts: Reading,
+    text: String,
+    at: Int,
+    editor: Editor,
+): Boolean {
+    val call = helperCall(src, text, at, opts.modules, editor)?.takeIf { it.name.endsWith("Expr") && it.options.isEmpty() } ?: return false
+    return call.arguments.map { it.replaceFirst(ARGUMENT_NAME, "").trim() }.all { a ->
+        '{' !in a && !TAKES_EXPRESSION.containsMatchIn(a) && ownText(src, opts, a, at, editor, 1)
+    }
 }
 
 /** Whether every lambda of [call] is read: its own, whose statements each set an option. A call in it may set any. */

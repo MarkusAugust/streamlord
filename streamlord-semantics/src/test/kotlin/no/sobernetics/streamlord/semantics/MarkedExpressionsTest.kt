@@ -191,6 +191,9 @@ class MarkedExpressionsTest {
                 "fun FlowContent.y(@DatastarExpression e: String?) { div { dataShow(e.orEmpty()) } }" to emptyList(),
                 "fun FlowContent.y(@DatastarExpression e: String?) { e?.takeIf { it != \"\" }?.let { div { dataShow(it) } } }" to
                     emptyList(),
+                "fun FlowContent.y(@DatastarExpression e: String) { div { dataShow(e.trim()) } }" to emptyList(),
+                "fun FlowContent.y(@DatastarExpression e: String) { div { dataInit(\"\\\$n; \${setExpr(\"x\", e)}\") } }" to emptyList(),
+                "fun FlowContent.y(e: String) { div { dataInit(\"\\\$n; \${setExpr(\"x\", e)}\") } }" to listOf("\${setExpr(\"x\", e)}"),
                 "fun FlowContent.y(o: Own) { o.let { div { dataShow(it) } } }" to listOf("it"),
             )
         val found = flagged(expected.keys.toList())

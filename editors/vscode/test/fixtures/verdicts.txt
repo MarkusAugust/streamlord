@@ -13781,8 +13781,7 @@ unsafe-interpolation 89-105 warning: Put the value in an attribute of its own, s
 unsafe-interpolation 89-107 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${setExpr("x", q)} could run: only a number or a boolean is safe there. If it is an expression your own code makes, mark what gives it with @DatastarExpression.
 == corpus/kotlin-helper-values.json: setExpr with a declared number is the author's own
 == corpus/kotlin-helper-values.json: a helper whose argument is a helper with a literal is the author's own
-== corpus/kotlin-helper-values.json: a helper whose argument is a helper with a String is a String
-unsafe-interpolation 89-115 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${setExpr("x", signal(q))} could run: only a number or a boolean is safe there. If it is an expression your own code makes, mark what gives it with @DatastarExpression.
+== corpus/kotlin-helper-values.json: a helper whose argument is a helper that writes a String safely
 == corpus/kotlin-helper-values.json: a named argument is judged by its value
 unsafe-interpolation 89-122 warning: Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${setExpr(name = "x", value = q)} could run: only a number or a boolean is safe there. If it is an expression your own code makes, mark what gives it with @DatastarExpression.
 == corpus/kotlin-helper-values.json: a helper whose argument is a const val is the author's own
