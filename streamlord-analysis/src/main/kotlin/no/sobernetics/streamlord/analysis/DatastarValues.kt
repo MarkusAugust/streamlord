@@ -412,7 +412,8 @@ internal fun escapedWith(
             // The JavaScript string as it is to be, where it is short enough to show.
             val all = src.substring(quoted.open, from) + before + shown + after + src.substring(to, quoted.close + 1)
             Escaped(
-                "$write ${if (all.length <= SHOWN) all else before + shown + after}: js writes the text as a quoted string of its own.",
+                "$write ${if (all.length <= SHOWN) all else before + shown + after}: js writes the text as a quoted string of its own" +
+                    (if (quoted.first && quoted.last) ", so the quotes around it go." else "."),
                 Fix(
                     if (inQuotes) "Take js out of the quotes" else "Write it with js",
                     from,

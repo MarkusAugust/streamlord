@@ -35,6 +35,7 @@ import org.jetbrains.kotlin.psi.KtConstructorCalleeExpression
 import org.jetbrains.kotlin.psi.KtDeclarationWithBody
 import org.jetbrains.kotlin.psi.KtDestructuringDeclarationEntry
 import org.jetbrains.kotlin.psi.KtElement
+import org.jetbrains.kotlin.psi.KtEnumEntry
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtFunctionLiteral
@@ -51,6 +52,7 @@ import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtReturnExpression
 import org.jetbrains.kotlin.psi.KtSimpleNameExpression
 import org.jetbrains.kotlin.psi.KtThisExpression
+import org.jetbrains.kotlin.psi.psiUtil.containingClass
 
 /*
  * What `@DatastarExpression` marks, as Kotlin resolves it: in the project's sources and in a library's class files alike.
@@ -316,7 +318,14 @@ fun KaSession.expressionPlaces(
             }
 
             is KtCallElement -> {
-                if ("invoke" in taking.orEmpty() || takes(calledName(element))) given(element, element.calleeExpression?.text)
+                if ("invoke" in taking.orEmpty() ||
+                    takes(calledName(element))
+                ) {
+                    given(
+                        element,
+                        calledName(element) ?: element.calleeExpression?.text?.ifEmpty { null } ?: enumOf(element),
+                    )
+                }
             }
 
             is KtLambdaExpression -> {
@@ -377,6 +386,9 @@ private fun KaSession.givesText(lambda: KtLambdaExpression): Boolean {
     val type = (lambda.expectedType ?: lambda.expressionType) as? KaFunctionType ?: return false
     return (type.returnType as? KaClassType)?.classId?.asFqNameString() == "kotlin.String"
 }
+
+/** The enum of the entry [call] makes, `A(...)`, which names no class. */
+private fun enumOf(call: KtCallElement): String? = PsiTreeUtil.getParentOfType(call, KtEnumEntry::class.java)?.containingClass()?.name
 
 /** The name [call] is written with; null for `this(...)`, `super(...)` and what is called without one. */
 private fun calledName(call: KtCallElement): String? {

@@ -814,6 +814,29 @@ internal fun filterPatternIssues(
         )
     }
 
+private val ADDRESS = regex("""\s*((?:https?://|/)[^\s'"`(){};$\\]+)\s*""")
+
+/** `data-on:click="/todos"`: an address where an action that sends a request to it is meant. */
+private fun addressIssue(text: String): Issue? {
+    val address =
+        ADDRESS
+            .matchEntire(text)
+            ?.groups
+            ?.get(1)
+            ?.value ?: return null
+    val start = text.indexOf(address)
+    val end = start + address.length
+    return Issue(
+        start,
+        end,
+        "Datastar runs the expression as code, and $address is an address. An action sends a request to it: " +
+            "@get('$address'), or @post('$address') where it changes something.",
+        Severity.ERROR,
+        IssueCode.EXPRESSION_SYNTAX,
+        listOf(Fix("Change to @get('$address')", start, end, "@get('$address')")),
+    )
+}
+
 /** The checks of one Datastar expression: syntax, kebab-case signals, unknown and Pro actions. */
 @InternalStreamlordApi
 public class ExpressionValidator(
@@ -995,7 +1018,8 @@ public class ExpressionValidator(
                 issues += split
             } else if (pos !in spaced) {
                 issues +=
-                    syntaxCause(text, returnsValue == true, js, script, rewritten, err, regions, closed, ::toText)
+                    addressIssue(text).takeIf { returnsValue != true }
+                        ?: syntaxCause(text, returnsValue == true, js, script, rewritten, err, regions, closed, ::toText)
                         ?: Issue(pos, end, "Datastar expression: $said", Severity.ERROR, IssueCode.EXPRESSION_SYNTAX)
             }
         }

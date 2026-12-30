@@ -1502,10 +1502,15 @@ public class Analyzer {
             }
         val dsl = helpers != null && "signal" in helpers
         val out = ArrayList<Issue>()
+        var past = -1
         for (ip in s.interpolations) {
+            // Told of with the template before it, whose signal it ends the name of.
+            if (ip.start < past) continue
             val trap = trapOf(ip)
             if (trap != null) {
-                out += trap
+                val whole = if (dsl && own(ip) == null) signalOfTwo(s, src, ip) else null
+                past = whole?.end ?: past
+                out += whole ?: trap
                 continue
             }
             val region = regions.getOrElse(ip.decodedStart) { Region.CODE }
@@ -1526,7 +1531,7 @@ public class Analyzer {
                     // Inside JavaScript's quotes it is text, an expression or not.
                     if (dsl && region == Region.CODE) {
                         issue.copy(
-                            message = "${issue.message} $MARK_YOUR_OWN",
+                            message = "${issue.message} ${if (ip.text == "this") MARK_RECEIVER else MARK_YOUR_OWN}",
                             fixes = issue.fixes + listOfNotNull(markFix(src, ip.text.trim(), ip.start)),
                         )
                     } else {
@@ -1535,6 +1540,30 @@ public class Analyzer {
                 }
         }
         return out
+    }
+
+    /** `"$open_$id"`: a signal whose name ends with a value, which the helper `signal` writes. */
+    private fun signalOfTwo(
+        s: KotlinString,
+        src: String,
+        ip: Interpolation,
+    ): Issue? {
+        val after = ip.decodedStart + PLACEHOLDER.length
+        val value = s.interpolations.firstOrNull { it.decodedStart == after } ?: return null
+        if (s.literals.isNotEmpty() || ip.dollars != 1) return null
+        val rest = s.text.substring(after + PLACEHOLDER.length).takeWhile { isWordPart(it) }
+        // A value written without braces would take the word after it as its own.
+        val text = if (rest.isEmpty()) src.substring(value.start, value.end) else "\${" + value.text + "}"
+        val written = "\${signal(\"" + ip.text + text + rest + "\")}"
+        val end = value.end + rest.length
+        return Issue(
+            ip.start,
+            end,
+            "Kotlin fills in \$${ip.text} here, so the browser never gets the signal. Write $written, which writes the whole name.",
+            Severity.ERROR,
+            IssueCode.KOTLIN_INTERPOLATION,
+            listOf(Fix("Write it with signal", ip.start, end, written, importEdits(src, HTML_PACKAGE, "signal"))),
+        )
     }
 
     /**

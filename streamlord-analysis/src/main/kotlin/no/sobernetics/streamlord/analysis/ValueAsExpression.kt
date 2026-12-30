@@ -181,10 +181,16 @@ internal fun Analyzer.valueAsExpressionIssue(
 }
 
 /** The advice where the value cannot be shown from an attribute of its own. */
-private const val THROUGH_HELPER = "Text from outside goes into an expression through a helper, such as get(url) or js(text)."
+private const val THROUGH_HELPER =
+    "Text from outside goes into an expression through a helper, such as js(text) or set(\"name\", text)."
 
 /** What is said to whoever hands over an expression their own code makes. */
-internal const val MARK_YOUR_OWN = "If it is an expression your own code makes, mark what gives it with @$EXPRESSION_MARK."
+internal const val MARK_YOUR_OWN =
+    "If it is an expression your own code makes, mark the function, property or parameter that gives it with @$EXPRESSION_MARK."
+
+/** The same said of `this`, which only the function's receiver gives. */
+internal const val MARK_RECEIVER =
+    "If it is an expression your own code makes, mark the receiver, fun @receiver:$EXPRESSION_MARK String.name()."
 
 /**
  * Whether the expression [arg] is the author's own, as far as the host or the text shows: what the host answers a constant,
