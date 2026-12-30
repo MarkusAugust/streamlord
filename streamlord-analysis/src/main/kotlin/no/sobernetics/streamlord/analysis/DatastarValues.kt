@@ -156,7 +156,12 @@ internal fun swallowed(
     onlyKotlins: () -> Boolean,
 ): Swallowed {
     val region = regions.getOrElse(ip.decodedStart) { Region.CODE }
-    if (!swallows(ip) || region == Region.STRING || region == Region.TEMPLATE || declares || names) return Swallowed.VALUE
+    // No signal is named `this`: `"!($this)"` writes the receiver.
+    if (ip.text == "this" || !swallows(ip) || region == Region.STRING || region == Region.TEMPLATE || declares ||
+        names
+    ) {
+        return Swallowed.VALUE
+    }
     // Beside a signal written as one, `\$slide == $i`, a name only Kotlin has is Kotlin's.
     if (!fact.writesItself()) return if (s.writesSignals && onlyKotlins()) Swallowed.VALUE else Swallowed.SIGNAL
     if (fact.isConstant() && SCREAMING_NAME.matchEntire(ip.text) != null) return Swallowed.VALUE

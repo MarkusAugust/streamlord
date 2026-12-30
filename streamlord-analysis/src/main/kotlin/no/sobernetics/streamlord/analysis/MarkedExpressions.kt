@@ -58,6 +58,8 @@ public data class MarkedNames(
     val lambdas: Map<String, String> = emptyMap(),
     /** The class each type alias names. */
     val aliases: Map<String, String> = emptyMap(),
+    /** The functions whose receiver is marked. */
+    val receivers: Set<String> = emptySet(),
 ) {
     /** The overrides by name of which no supertype is seen to mark one: something else's. */
     private val unrelated: Set<String> by lazy { overrides.filterNot(::overridesMarked).mapTo(HashSet()) { it.name } }
@@ -103,6 +105,7 @@ public data class MarkedNames(
     ): Boolean {
         if (this == now) return false
         if (values != now.values || parameters != now.parameters || owners != now.owners || lambdas != now.lambdas) return true
+        if (receivers != now.receivers) return true
         val names = project.values + project.parameters.keys
         if (names.isEmpty()) return false
         return supertypes != now.supertypes || aliases != now.aliases || others.filter {
@@ -133,7 +136,8 @@ public data class MarkedNames(
                 aliases += f.aliases
             }
             val supertypes = joined(files) { it.supertypes }
-            return MarkedNames(values, others, parameters, joined(files) { it.owners }, overrides, supertypes, lambdas, aliases)
+            val receivers = files.flatMapTo(HashSet()) { it.receivers }
+            return MarkedNames(values, others, parameters, joined(files) { it.owners }, overrides, supertypes, lambdas, aliases, receivers)
         }
 
         private fun <T> joined(
@@ -175,6 +179,9 @@ internal class MarksInSight(
 
     /** The functions of the file that are marked, by where their brackets open. */
     val functions: Set<Int> = file.functions + overriding.filter { it.function && it.overrides.name in all.values }.map { it.at }
+
+    /** The functions of the file whose receiver is. */
+    val receivers: Set<Int> = file.receivers
 
     /** The properties and parameters of the file that are, by where they are declared. */
     val declared: Set<Int> =
@@ -233,7 +240,17 @@ internal fun givenToMarked(
                     else -> listOfNotNull(site.args.getOrNull(p.index)?.takeIf { it.named == null })
                 }
             // A spread hands on what it names, `*updates`.
-            given.mapTo(out) { ExpressionPlace(if (src[it.start] == '*') it.start + 1 else it.start, it.end, name) }
+            for (a in given) {
+                // A marked `() -> String` gives what its lambda does.
+                if (src[a.start] == '{') {
+                    out += reader.lambdaGives(a.start, name, name)
+                } else {
+                    out += ExpressionPlace(if (src[a.start] == '*') a.start + 1 else a.start, a.end, name)
+                }
+            }
+            if (given.isEmpty() && site.trailingLambda && p.index + 1 == p.most) {
+                src.indexOf('{', site.closeParen + 1).takeIf { it >= 0 }?.let { out += reader.lambdaGives(it, name, name) }
+            }
         }
     }
     val operands = Operands(src, code, facts.types)
@@ -283,6 +300,9 @@ internal fun givenToMarked(
                 out += ExpressionPlace(chainStart(src, code, from - 2), i, name)
             } else if (opens) {
                 if (!reader.declares(next)) call(name, next)
+            } else if (src.getOrNull(next) == '{' && taking.getValue(name).any { it.required <= 1 && it.index + 1 == it.most }) {
+                // `button { load() }`, whose only argument is the lambda.
+                if (reader.holder(next + 1) == null) out += reader.lambdaGives(next, name, name)
             } else if (taking.getValue(name).any { it.infix } && '\n' !in src.substring(before + 1, from) &&
                 VALUE_BEFORE.containsMatchIn(src.substring(before, before + 1)) &&
                 src.getOrNull(next).let { it != null && it !in "=.,;:)]}?<>&|*/%+!" }
@@ -378,15 +398,26 @@ internal fun markedValue(
     if (marks.all.values.isEmpty() && marks.declared.isEmpty()) return false
     val name = t.removeSuffix("!!")
     if (KOTLIN_NAME.matchEntire(name) != null) {
+        if (name == "this") return fileFacts(src).reader.receiverAt(at).let { it != null && it in marks.receivers }
         lent(src, name, at)?.let { return markedValue(src, opts, it.text, it.start, editor) }
-        declarationOf(src, name, at)?.let { return it.at in marks.declared }
+        declarationOf(src, name, at)?.let { d ->
+            // An element of a marked list, `updates.forEach { dataShow(it) }`.
+            return d.at in marks.declared || d.elementOf?.let { it != name && markedValue(src, opts, it, d.start - 1, editor) } == true
+        }
         return marks.all.has(name)
     }
     if (PROPERTY_CHAIN.matchEntire(name) != null) return marks.all.has(KOTLIN_NAME.findAll(name.replaceFirst(ON_THIS, "")).last().value)
     val on = name.replaceFirst(ON_THIS, "")
     if (KOTLIN_NAME.matchEntire(on) != null) return marks.all.has(on)
+    MAP_LOOKUP.matchEntire(on)?.let { return markedValue(src, opts, it.groupValues[1], at, editor) }
     val call = lastCall(on) ?: return false
-    if (call.receiver != null && call.name in GIVE_RECEIVER) return markedValue(src, opts, call.receiver, at, editor)
+    if (call.receiver != null && (call.name in GIVE_RECEIVER || call.name in ELEMENT_CALLS || call.name == "invoke")) {
+        return markedValue(src, opts, call.receiver, at, editor)
+    }
+    // `onClick()` of a marked `() -> String`, by its own name or the one a lambda is lent it by.
+    if (call.receiver == null && (lent(src, call.name, at) != null || declarationOf(src, call.name, at) != null)) {
+        if (markedValue(src, opts, call.name, at, editor)) return true
+    }
     // A function of the file that the name can only mean, one of the block around it before any other.
     if (call.receiver == null) {
         val own =

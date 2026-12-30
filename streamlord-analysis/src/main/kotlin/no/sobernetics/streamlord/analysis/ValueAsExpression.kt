@@ -80,7 +80,7 @@ private fun expressionArguments(
         spec.named?.let { site.named(it) } ?: when {
             spec.onlyIfStringArgs -> {
                 when {
-                    positional.size >= 2 && positional[0].string != null -> positional[1]
+                    positional.size >= 2 && site.givesExpression(spec) -> positional[1]
                     positional.size == 1 && positional[0].string == null -> positional[0].takeIf { typedString(opts, it) }
                     else -> null
                 }
@@ -167,6 +167,8 @@ internal fun Analyzer.valueAsExpressionIssue(
     opts: Reading,
 ): Issue? {
     if (arg.end <= arg.start || ownExpression(src, opts, arg)) return null
+    // A list that is marked holds expressions.
+    if (ownElements(src, opts, uncommented(arg.text).trim(), arg.start, opts.parts(arg.start, arg.end), 0)) return null
     return Issue(
         arg.start,
         arg.end,
@@ -212,11 +214,152 @@ internal fun ownTemplate(
     at: Int,
 ): Boolean {
     if (ip.unread) return false
-    val text = uncommented(ip.text).trim()
-    val editor = opts.parts(ip.start, ip.end)
+    return ownInString(src, opts, uncommented(ip.text).trim(), at, opts.parts(ip.start, ip.end), 0, emptyMap())
+}
+
+/** [ownText] of a template's value [text]: what is set in a string no check visits, so a helper that takes an expression is read here. */
+private fun ownInString(
+    src: String,
+    opts: Reading,
+    text: String,
+    at: Int,
+    editor: Editor,
+    depth: Int,
+    lent: Map<String, Boolean>,
+): Boolean {
     if (TAKES_EXPRESSION.containsMatchIn(text)) return givenOwn(src, opts, text, at, editor)
-    if ('{' in text && !setsOptions(helperCall(src, text, at, opts.modules, editor))) return false
-    return ownText(src, opts, text, at, editor, 0)
+    if ('{' in text && HELPER_CALL.containsMatchIn(text) && !setsOptions(helperCall(src, text, at, opts.modules, editor))) return false
+    return ownText(src, opts, text, at, editor, depth, lent)
+}
+
+/**
+ * Whether [s], one of the values an expression may be, `else "go(); $extra"`, is the author's own: where it stands as code each of its
+ * templates is, and in JavaScript's quotes each writes digits or a word of the author's.
+ */
+private fun ownLiteral(
+    src: String,
+    opts: Reading,
+    s: KotlinString,
+    at: Int,
+    editor: Editor,
+    depth: Int,
+    lent: Map<String, Boolean>,
+): Boolean {
+    if (s.unterminated || depth >= HELPER_DEPTH) return false
+    val regions = jsRegions(s.text)
+    return s.interpolations.all { ip ->
+        val text = uncommented(ip.text).trim()
+        !ip.unread &&
+            if (regions.getOrElse(ip.decodedStart) { Region.CODE } == Region.CODE) {
+                ownInString(src, opts, text, at, editor, depth + 1, lent)
+            } else {
+                valueKind(src, text, at, opts.constants, false, opts.modules, editor).writesItself()
+            }
+    }
+}
+
+/** What makes a list or an array of what it is given. */
+private val COLLECTS = setOf("listOf", "listOfNotNull", "arrayOf", "setOf", "sequenceOf", "emptyList", "emptyArray", "emptySet")
+
+/** What gives the elements it is called on, or some of them. */
+private val KEEPS_ELEMENTS =
+    setOf(
+        "filterNotNull",
+        "toTypedArray",
+        "toList",
+        "toSet",
+        "asList",
+        "asSequence",
+        "filter",
+        "filterNot",
+        "distinct",
+        "reversed",
+        "take",
+        "drop",
+    )
+
+/** Whether each element of the collection [text] is the author's own: one marked, or one made of such, `listOfNotNull(set("a", 1), extra)`. */
+private fun ownElements(
+    src: String,
+    opts: Reading,
+    text: String,
+    at: Int,
+    editor: Editor,
+    depth: Int,
+): Boolean =
+    depth < HELPER_DEPTH &&
+        templateValues(text).all { v ->
+            val t = v.text.trim()
+            val call = lastCall(t)
+            val held =
+                if (KOTLIN_NAME.matchEntire(t) != null) {
+                    declarationOf(src, t, at)?.takeUnless { it.mutable }?.setTo?.let { valueText(src, it) }
+                } else {
+                    null
+                }
+            when {
+                markedValue(src, opts, t, at, editor) -> {
+                    true
+                }
+
+                held != null -> {
+                    ownElements(src, opts, held.text, held.start, opts.parts(held.start, held.end), depth + 1)
+                }
+
+                call == null -> {
+                    false
+                }
+
+                call.receiver != null -> {
+                    call.name in KEEPS_ELEMENTS && ownElements(src, opts, call.receiver, at, editor, depth + 1)
+                }
+
+                call.name !in COLLECTS || call.lambda != null || callsFileFunction(src, call.name, at) -> {
+                    false
+                }
+
+                else -> {
+                    splitTop(call.args, ",").map { it.trim() }.filter { it.isNotEmpty() }.all { a ->
+                        if (a.startsWith("*")) {
+                            ownElements(src, opts, a.drop(1), at, editor, depth + 1)
+                        } else {
+                            ownText(src, opts, a, at, editor, depth + 1)
+                        }
+                    }
+                }
+            }
+        }
+
+/** Kotlin's functions that give what their lambda does, and lend it what they are called on: as `it`, and as `this`. */
+private val GIVES_RESULT = setOf("let", "run")
+
+/** Whether [call], `extra.let { "go(); $it" }`, gives the author's own; null where it is no such call. */
+private fun ownScope(
+    src: String,
+    opts: Reading,
+    call: Call,
+    at: Int,
+    editor: Editor,
+    depth: Int,
+    lent: Map<String, Boolean>,
+): Boolean? {
+    val lambda = call.lambda?.takeIf { call.name in GIVES_RESULT && call.args.isBlank() } ?: return null
+    val on = call.receiver ?: return null
+    // A lambda of more than its value may declare a name anew.
+    val result = statements(lambda.replaceFirst(LAMBDA_HEAD, "")).singleOrNull() ?: return null
+    val inside = lent + scope(src, lambda, call.name, ownText(src, opts, on, at, editor, depth + 1, lent))
+    return ownText(src, opts, result, at, editor, depth + 1, inside)
+}
+
+/** What each `append` of `buildString { append("go(); "); append(extra) }` is given; null for any other call, and for one that does more. */
+private fun appended(call: Call): List<String>? {
+    if (call.name != "buildString" || call.receiver != null || call.lambda == null) return null
+    return statements(call.lambda).map { s ->
+        val add =
+            lastCall(s)?.takeIf { it.name == "append" && (it.receiver == null || it.receiver == "this") && it.lambda == null }
+                ?: return null
+        splitTop(add.args, ",").singleOrNull() ?: return null
+    }
 }
 
 /** Whether [text] is a helper that takes an expression, `setExpr("q", part)`, and each argument the author's own, none such a helper itself. */
@@ -245,22 +388,48 @@ private fun ownText(
     at: Int,
     editor: Editor,
     depth: Int,
+    lent: Map<String, Boolean> = emptyMap(),
 ): Boolean =
     templateValues(text).all { v ->
+        val t = v.text.trim()
+        lent[t]?.let { return@all it }
         // Text joined with `+` is as much the author's own as each of its parts, whichever comes first: `signal("n") + " > 0"`.
         val parts = splitTop(v.text, "+").map { it.trim() }
         if (parts.size > 1 && parts.none { it.isEmpty() }) {
-            depth < HELPER_DEPTH && parts.all { ownText(src, opts, it, at, editor, depth + 1) }
+            // Of an operator, `table + 1`, only the whole is marked.
+            if (editor.typed && markedValue(src, opts, t, at, editor)) return@all true
+            depth < HELPER_DEPTH && parts.all { ownText(src, opts, it, at, editor, depth + 1, lent) }
         } else {
-            val name = v.text.trim().takeIf { depth < HELPER_DEPTH && KOTLIN_NAME.matchEntire(it) != null }
+            val name = t.takeIf { depth < HELPER_DEPTH && KOTLIN_NAME.matchEntire(it) != null }
             val held = name?.let { heldExpression(src, opts, it, at) }
             if (held != null) return@all ownText(src, opts, held.text, held.start, opts.parts(held.start, held.end), depth + 1)
-            // `names.joinToString("; ") { set(it, "") }`: what the lambda gives for each.
-            val each = if (depth < HELPER_DEPTH) joined(v.text) else null
-            if (each != null) return@all ownText(src, opts, each, at, editor, depth + 1)
-            if (markedValue(src, opts, v.text.trim(), at, editor)) return@all true
+            stringLiteral(t)?.takeIf { it.interpolations.isNotEmpty() }?.let {
+                if (ownLiteral(src, opts, it, at, editor, depth, lent)) return@all true
+            }
+            val call = if (depth < HELPER_DEPTH) lastCall(t) else null
+            if (call != null) {
+                // `names.joinToString("; ") { set(it, "") }`: what the lambda gives for each.
+                joined(call)?.let {
+                    return@all ownText(
+                        src,
+                        opts,
+                        it,
+                        at,
+                        editor,
+                        depth + 1,
+                        lent - scope(src, call.lambda!!, "let", false).keys,
+                    )
+                }
+                if (joins(call)) return@all ownElements(src, opts, call.receiver.orEmpty(), at, editor, depth + 1)
+                ownScope(src, opts, call, at, editor, depth, lent)?.let { return@all it }
+                appended(call)?.let { all -> return@all all.all { ownText(src, opts, it, at, editor, depth + 1, lent - "this") } }
+            }
+            // What a marked receiver is given by text is judged here, where its call is read.
+            val on = call?.takeIf { !editor.typed && it.name in opts.marks.all.receivers }?.receiver
+            if (on != null && !ownText(src, opts, on, at, editor, depth + 1, lent)) return@all false
+            if (markedValue(src, opts, t, at, editor)) return@all true
             // A helper is read by what it does with its arguments, so the host is asked of no more of them than that needs.
-            ownHelper(src, opts, v.text.trim(), at, editor, depth)
+            ownHelper(src, opts, t, at, editor, depth, lent)
                 // A number or a boolean is as safe written as text, `count.toString()`.
                 ?: valueKind(src, v.text.removeSuffix(TO_STRING), at, opts.constants, v.nonNull, opts.modules, editor)
                     .let { if (v.text.endsWith(TO_STRING)) it.digitsOrBoolean() else it.writesItself() }
@@ -280,6 +449,7 @@ private fun ownHelper(
     at: Int,
     editor: Editor,
     depth: Int,
+    lent: Map<String, Boolean>,
 ): Boolean? {
     val call = helperCall(src, t, at, opts.modules, editor) ?: return null
     return when (call.name) {
@@ -289,9 +459,9 @@ private fun ownHelper(
                     val e = a.replaceFirst(ARGUMENT_NAME, "").trim()
                     // `*updates` of a marked `vararg`, whose arguments are each judged where it is called.
                     if (e.startsWith("*")) {
-                        markedValue(src, opts, e.drop(1).trim(), at, editor)
+                        ownElements(src, opts, e.drop(1).trim(), at, editor, depth + 1)
                     } else {
-                        ownText(src, opts, e, at, editor, depth + 1)
+                        ownText(src, opts, e, at, editor, depth + 1, lent)
                     }
                 }
         }
@@ -302,15 +472,20 @@ private fun ownHelper(
     }
 }
 
+/** Whether [call] is a `joinToString` whose every argument is text written out. */
+private fun joins(call: Call): Boolean =
+    call.name == "joinToString" && call.receiver != null &&
+        splitTop(call.args, ",").all { a ->
+            a.isBlank() || stringLiteral(a.replaceFirst(ARGUMENT_NAME, "").trim())?.interpolations?.isEmpty() == true
+        }
+
 /** What `xs.joinToString("; ") { ... }` gives of each element, where the text between them is written out; null for any other. */
-private fun joined(t: String): String? {
-    val call = lastCall(t)?.takeIf { it.name == "joinToString" } ?: return null
-    if (splitTop(call.args, ",").any { it.isNotBlank() && stringLiteral(it.trim())?.interpolations?.isEmpty() != true }) return null
-    return call.lambda
+private fun joined(call: Call): String? =
+    call.lambda
+        ?.takeIf { joins(call) }
         ?.replaceFirst(LAMBDA_HEAD, "")
         ?.let(::lambdaResult)
         ?.takeIf { it.isNotBlank() }
-}
 
 /**
  * What the `val` [name] is set to where that is an expression for Datastar: a call of the DSL's helpers, `val query = signal("q")`,
@@ -326,29 +501,26 @@ internal fun heldExpression(
     val span = declarationOf(src, name, at)?.takeUnless { it.mutable }?.setTo ?: return null
     val held = valueText(src, span) ?: return null
 
-    /** Whether [t] is what a marked one gives, or a `val` that holds that. A host with types answers it of the name itself. */
-    fun holds(
-        t: String,
-        held: ValueText,
-    ): Boolean =
-        opts.source.expressions == null && links < HELPER_DEPTH &&
-            (
-                markedValue(src, opts, t, held.start, opts.parts(held.start, held.end)) ||
-                    (KOTLIN_NAME.matchEntire(t) != null && heldExpression(src, opts, t, held.start, links + 1) != null)
-            )
-    val expression =
-        templateValues(held.text).all { v ->
-            val s = stringLiteral(v.text.trim())
-            if (s !=
-                null
-            ) {
-                s.writesSignals
-            } else {
-                helperCall(src, v.text.trim(), held.start, opts.modules, null) != null ||
-                    holds(v.text.trim(), held)
-            }
-        }
-    return held.takeIf { expression }
+    /** Whether [t] is made of what the helpers give: `signal("n") + " > 0"`, `listOf(signal("a"), signal("b")).joinToString(" && ")`. */
+    fun joinsHelp(t: String): Boolean {
+        val parts = splitTop(t, "+").map { it.trim() }
+        if (parts.size > 1) return parts.any { helperCall(src, it, held.start, opts.modules, null) != null }
+        val call = lastCall(t) ?: return false
+        return (joins(call) || appended(call) != null) && HELPER_CALL.containsMatchIn(t)
+    }
+
+    /** Whether [t] is what a helper or a marked one gives, or a `val` that holds that. A host with types answers the last two of the name. */
+    fun helps(t: String): Boolean {
+        if (helperCall(src, t, held.start, opts.modules, null) != null || joinsHelp(t)) return true
+        if (opts.source.expressions != null || links >= HELPER_DEPTH) return false
+        return markedValue(src, opts, t, held.start, opts.parts(held.start, held.end)) ||
+            (KOTLIN_NAME.matchEntire(t) != null && heldExpression(src, opts, t, held.start, links + 1) != null)
+    }
+    val values = templateValues(held.text).map { it.text.trim() }
+    val literals = values.map { stringLiteral(it) }
+    // Beside one that is an expression, `if (all) toggle("x") else "go()"`, a literal is one too.
+    val expressions = values.indices.count { literals[it]?.writesSignals ?: helps(values[it]) }
+    return held.takeIf { expressions > 0 && values.indices.all { literals[it] != null || helps(values[it]) } }
 }
 
 /**

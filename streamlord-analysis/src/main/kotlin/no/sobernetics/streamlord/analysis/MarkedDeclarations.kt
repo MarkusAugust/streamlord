@@ -31,6 +31,8 @@ internal class FileMarks(
     val names: MarkedNames,
     val declared: Set<Int>,
     val functions: Set<Int>,
+    /** The functions whose receiver is marked, by where their brackets open. */
+    val receivers: Set<Int>,
     val places: List<ExpressionPlace>,
     val overriding: List<OverridingDeclaration>,
     /** For each function on its own brackets, where each of its parameters starts. */
@@ -324,6 +326,16 @@ internal class MarkReader(
         return if (end > start) listOf(ExpressionPlace(start, end, name)) else emptyList()
     }
 
+    /** Where the brackets of the function open whose receiver is `this` at [at]; null in a lambda, which may have one of its own. */
+    fun receiverAt(at: Int): Int? {
+        fun braceAround(k: Int): Int = generateSequence(around[k]) { around[it] }.first { it < 0 || src[it] == '{' }
+        val open = opens.lastOrNull { it < at } ?: return null
+        val body = bodyOf(open)
+        if (body < 0) return null
+        val own = if (src[body] == '=') at < valueEnd(skip(body + 1)) && braceAround(at) == braceAround(open) else braceAround(at) == body
+        return open.takeIf { own }
+    }
+
     /** What the body from the brace [open] gives each time it returns, from the function itself or to one of [labels]. */
     private fun returned(
         open: Int,
@@ -594,6 +606,7 @@ internal class MarkReader(
         val owners = HashMap<String, MutableSet<String>>()
         val lambdas = HashMap<String, String>()
         val markedFunctions = HashSet<Int>()
+        val receivers = HashMap<Int, String>()
         val declared = HashSet<Int>()
         val places = LinkedHashSet<ExpressionPlace>()
         val properties =
@@ -689,6 +702,12 @@ internal class MarkReader(
                         property(k)
                     }
 
+                    // Before a function's receiver, `fun @receiver:DatastarExpression String.negated()`.
+                    m.groups[1]?.value == "receiver" -> {
+                        val at = opens.getOrNull(opens.binarySearch(k).let { if (it < 0) -it - 1 else it }) ?: continue
+                        if ((k until at).none { code[it] && src[it] in "{};=" }) receivers[at] = named.getValue(at).first
+                    }
+
                     // On the getter, below its property.
                     m.groups[1] == null && ACCESSOR.matchAt(src, k)?.groupValues?.get(1) == "get" -> {
                         val i = properties.binarySearch(k).let { -it - 2 }
@@ -764,9 +783,11 @@ internal class MarkReader(
                 supertypes,
                 lambdas,
                 TYPE_ALIAS.findAll(src).filter { code[it.range.first] }.associate { it.groupValues[1] to it.groupValues[2] },
+                receivers.values.toSet(),
             ),
             declared,
             markedFunctions,
+            receivers.keys,
             places.toList(),
             overriding,
         ) { open -> partsOf(open).map { it.first } }

@@ -5,6 +5,7 @@ import no.sobernetics.streamlord.analysis.IssueCode
 import no.sobernetics.streamlord.analysis.Modules
 import no.sobernetics.streamlord.analysis.Source
 import no.sobernetics.streamlord.analysis.SourceLanguage
+import no.sobernetics.streamlord.core.json.JsonParser
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.session.analyze
 import java.io.File
@@ -41,6 +42,9 @@ class MarkedExpressionsTest {
         data class Pair2(val plain: String, @DatastarExpression val busy: String)
         class Own { fun let(f: (String) -> Unit) = f(readln()) }
         """.trimIndent()
+
+    private val told =
+        setOf(IssueCode.VALUE_AS_EXPRESSION, IssueCode.UNSAFE_INTERPOLATION, IssueCode.KOTLIN_INTERPOLATION, IssueCode.EXPRESSION_SYNTAX)
 
     /** The values told of in each of [codes], each a file by itself, all read in one session: a JVM takes no second one. */
     private fun flagged(codes: List<String>): Map<String, List<String>> {
@@ -82,7 +86,7 @@ class MarkedExpressionsTest {
                             Analyzer().answered(source) { asked -> analyze(file) { contextOf<KaSession>().valueAnswers(file, asked) } }
                         Analyzer()
                             .analyzeKotlin(source.copy(valueAnswer = { start, end -> answers[start to end] }))
-                            .filter { it.code == IssueCode.VALUE_AS_EXPRESSION || it.code == IssueCode.UNSAFE_INTERPOLATION }
+                            .filter { it.code in told }
                             .sortedBy { it.start }
                             .map { file.text.substring(it.start, it.end) }
                     }
@@ -196,7 +200,14 @@ class MarkedExpressionsTest {
                 "fun FlowContent.y(e: String) { div { dataInit(\"\\\$n; \${setExpr(\"x\", e)}\") } }" to listOf("\${setExpr(\"x\", e)}"),
                 "fun FlowContent.y(o: Own) { o.let { div { dataShow(it) } } }" to listOf("it"),
             )
-        val found = flagged(expected.keys.toList())
-        assertEquals(emptyList(), expected.filter { (code, values) -> found[code] != values }.map { "${it.key}: ${found[it.key]}" })
+        val shapes =
+            JsonParser
+                .parseObject(File("../editors/vscode/test/fixtures/cases/marked-shapes.json").readText())
+                .array("cases")!!
+                .objects()
+                .associate { it.string("source")!! to it.array("flagged")!!.strings() }
+        val all = expected + shapes
+        val found = flagged(all.keys.toList())
+        assertEquals(emptyList(), all.filter { (code, values) -> found[code]?.distinct() != values }.map { "${it.key}: ${found[it.key]}" })
     }
 }

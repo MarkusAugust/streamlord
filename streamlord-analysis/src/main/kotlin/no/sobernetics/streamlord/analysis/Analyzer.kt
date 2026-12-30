@@ -245,6 +245,15 @@ private fun attributesForm(prefix: String): AttributesForm =
 /** What may follow the value of an assignment: the end of the statement, or a comment before it, nothing more of an expression. */
 private val STATEMENT_END = regex("""[ \t]*(?:[;}\n\r]|//|/\*|$)""")
 
+/** The key of a pair and the `to` after it. */
+private val KEY_BEFORE = regex("""^(?s).*?\sto\s+""")
+
+/** The helpers that write an assignment. */
+private val ASSIGNS = setOf("set", "setExpr", "toggle")
+
+/** What a value after it is one operand of. */
+private val LOGICAL_BEFORE = regex("""(&&|\|\||\?\?)\s*$""")
+
 /** A declaration of the name that follows, `val payloadExpr = `, which sets no option. */
 private val DECLARED_BEFORE = regex("""\bva[lr]\s+\z""")
 
@@ -519,10 +528,17 @@ public class Analyzer {
         for (m in attributesForm(opts.prefix).index.findAll(src)) {
             if (!lex.mask[m.range.first]) continue
             val value = attributesIndexValue(src, m, lex)
-            val issues = checkAttributesIndex(m, value, opts, src, page, helpers)
+            val issues =
+                checkAttributesIndex(m, value, opts, src, page, helpers) +
+                    if (value == null) assignedToAttribute(m, opts, src, lex, page, siteHelpers) else emptyList()
             if (issues.isNotEmpty()) out += SiteIssues(null, value, issues)
         }
-        for (o in expressionOptions(src, lex)) {
+        for (assigned in assignedOptions(src, lex)) {
+            assigned.place?.let { place ->
+                val issues = markedPlaceIssues(place, opts, src, lex, page, siteHelpers)
+                if (issues.isNotEmpty()) out += SiteIssues(null, null, issues)
+            }
+            val o = assigned.literal ?: continue
             if (foreign(o.name, o.nameStart)) continue
             // FetchOptions writes each expression option in parentheses.
             val issues = expressionIssues(o.value, src, opts, page, siteHelpers, "the expression of ${o.name}", null, null, o.name)
@@ -786,9 +802,15 @@ public class Analyzer {
     internal fun expressionOptions(
         src: String,
         lex: KotlinLex = lex(src),
-    ): List<ExpressionOption> {
+    ): List<ExpressionOption> = assignedOptions(src, lex).mapNotNull { it.literal }
+
+    /** Each value an option of FetchOptions that takes an expression is set to in [src]: a literal, or a value of another kind. */
+    private fun assignedOptions(
+        src: String,
+        lex: KotlinLex,
+    ): List<AssignedOption> {
         val assigned = optionAssigned ?: return emptyList()
-        val out = ArrayList<ExpressionOption>()
+        val out = ArrayList<AssignedOption>()
         val maps by lazy(LazyThreadSafetyMode.NONE) { findCallSites(src, MAP_CALLS, lex) }
         val lambdas by lazy(LazyThreadSafetyMode.NONE) { optionLambdas(src, lex) }
         for (m in assigned.findAll(src)) {
@@ -799,19 +821,26 @@ public class Analyzer {
             val name = m.groupValues[1]
             val after = m.range.last + 1
             if ("map" !in catalog.expressionOptions.getValue(name)) {
-                val value = lex.stringAt(after + 1)?.takeIf { it.start == after } ?: continue
-                if (value.unterminated || STATEMENT_END.matchesAt(src, value.end)) {
-                    out += ExpressionOption(name, at, value)
-                } else {
-                    wholeChain(src, value, lex)?.let { out += ExpressionOption(name, at, it) }
-                }
+                val value = lex.stringAt(after + 1)?.takeIf { it.start == after }
+                val whole =
+                    value?.takeIf { it.unterminated || STATEMENT_END.matchesAt(src, it.end) } ?: value?.let { wholeChain(src, it, lex) }
+                out +=
+                    if (whole != null) {
+                        AssignedOption(ExpressionOption(name, at, whole), null)
+                    } else {
+                        AssignedOption(null, fileFacts(src).reader.value(after, name).firstOrNull() ?: continue)
+                    }
                 continue
             }
             val call = maps.firstOrNull { it.nameStart == after } ?: continue
             for (arg in call.args) {
-                val value = lex.stringsIn(arg.start, arg.end).lastOrNull() ?: continue
-                if (uncommented(src, arg).end == value.end && TO_BEFORE.containsMatchIn(src.substring(arg.start, value.start))) {
-                    out += ExpressionOption(name, at, value)
+                val value = lex.stringsIn(arg.start, arg.end).lastOrNull()
+                val end = uncommented(src, arg).end
+                if (value != null && end == value.end && TO_BEFORE.containsMatchIn(src.substring(arg.start, value.start))) {
+                    out += AssignedOption(ExpressionOption(name, at, value), null)
+                } else {
+                    val key = KEY_BEFORE.find(src.substring(arg.start, end)) ?: continue
+                    out += AssignedOption(null, ExpressionPlace(arg.start + key.value.length, end, name))
                 }
             }
         }
@@ -886,6 +915,23 @@ public class Analyzer {
         lex: KotlinLex? = null,
         engine: TemplateEngine? = null,
     ): PageNames = PageNames(collectSignalDefinitions(src, language, foreign, lex, prefix, engine), src, language == SourceLanguage.KOTLIN)
+
+    /** `attributes["data-on:click"] = onClick`: a value that is no literal, judged as one handed to the DSL's own call is. */
+    private fun assignedToAttribute(
+        m: MatchResult,
+        opts: Reading,
+        src: String,
+        lex: KotlinLex,
+        page: PageNames,
+        helpers: Set<String>,
+    ): List<Issue> {
+        val name = m.groupValues[1]
+        val spec = catalog.parseAttributeName(name.asciiLowercase(), opts.prefix)?.spec
+        // `data-signals` takes JSON, which the text does not tell from an expression.
+        if (spec?.valueKind != ValueKind.EXPRESSION || spec.name == "signals") return emptyList()
+        val place = fileFacts(src).reader.value(m.range.last + 1, name).firstOrNull() ?: return emptyList()
+        return markedPlaceIssues(place, opts, src, lex, page, helpers)
+    }
 
     /**
      * `attributes["data-on:click"] = "$count++"` judged as the attribute it writes: the name as in
@@ -1168,7 +1214,7 @@ public class Analyzer {
         for (site in findCallSites(src, allSiteNames, lex)) {
             if (foreign(site.name, site.nameStart)) continue
             catalog.expressionCallSites[site.name]?.let { spec ->
-                if (spec.onlyIfStringArgs && site.args.any { it.named == null && it.string == null }) return@let
+                if (!site.givesExpression(spec)) return@let
                 for (s in joinedExpressionStrings(
                     site,
                     spec,
@@ -1303,7 +1349,7 @@ public class Analyzer {
         opts: Reading,
         helpers: Set<String>,
     ): List<Issue> {
-        if (spec.onlyIfStringArgs && site.args.any { it.named == null && it.string == null }) return emptyList()
+        if (!site.givesExpression(spec)) return emptyList()
         val attribute = catalog.attributesByKotlin[site.name]
         val named = attribute?.let { opts.prefix + it.name } ?: "the expression of ${site.name}"
         val strings = listOfNotNull(expressionString(site, spec, src, lex)) + site.moreStrings(spec)
@@ -1346,6 +1392,8 @@ public class Analyzer {
         val arg = uncommented(src, Arg(start, place.end, null, src.substring(start, place.end), null))
         val s = lex.stringAt(arg.start + 1)?.takeIf { it.start == arg.start && it.end == arg.end } ?: joinedArg(src, arg, lex)
         if (s == null) return listOfNotNull(valueAsExpressionIssue(arg, named, src, opts))
+        // An optional expression is `""` where there is none.
+        if (s.text.isBlank()) return emptyList()
         // The object of a `data-class` is no expression of its own where nothing says which attribute it is for.
         if (s.text.trimStart().startsWith("{")) return expressionTemplates(s, src, opts, named, helpers)
         return expressionIssues(s, src, opts, page, helpers, named, null, null)
@@ -1460,10 +1508,11 @@ public class Analyzer {
                 out += trap
                 continue
             }
+            val region = regions.getOrElse(ip.decodedStart) { Region.CODE }
+            if (region == Region.CODE) assignedAfterOperator(s, src, opts, ip)?.let { out += it }
             // Kotlin writes the digits of an unsigned number, and `null` of a number or a boolean that may be null (#497).
             if (fact(ip).writesItself() || fact(ip) == ValueFact.NULLABLE) continue
             // js, set and the backend helpers write a string of their own, which only quotes around it would open.
-            val region = regions.getOrElse(ip.decodedStart) { Region.CODE }
             if (region == Region.CODE && ownTemplate(src, opts, ip, s.start)) continue
             // A date's text ends no string.
             if (region == Region.STRING && fact(ip) == ValueFact.FIXED_FORM) continue
@@ -1486,6 +1535,32 @@ public class Analyzer {
                 }
         }
         return out
+    }
+
+    /**
+     * `"evt.key === 'a' && ${set("open", false)}"`: JavaScript reads `a && $open = false` as an assignment to `a && $open`, which
+     * is none, so the browser runs nothing.
+     */
+    private fun assignedAfterOperator(
+        s: KotlinString,
+        src: String,
+        opts: Reading,
+        ip: Interpolation,
+    ): Issue? {
+        val operator = LOGICAL_BEFORE.find(s.text.substring(0, ip.decodedStart))?.groupValues?.get(1) ?: return null
+        val call = helperCall(src, uncommented(ip.text).trim(), ip.start, opts.modules, opts.parts(ip.start, ip.end)) ?: return null
+        if (call.name !in ASSIGNS) return null
+        val written = src.substring(ip.start, ip.end)
+        val grouped = if (written.startsWith("$")) "($written)" else "\"(\" + $written + \")\""
+        return Issue(
+            ip.start,
+            ip.end,
+            "${call.name} writes an assignment, and JavaScript takes none after $operator without parentheses: the browser runs " +
+                "nothing of the expression. Write $grouped.",
+            Severity.ERROR,
+            IssueCode.EXPRESSION_SYNTAX,
+            listOf(Fix("Put it in parentheses", ip.start, ip.end, grouped)),
+        )
     }
 
     /** `dataText("Hello ${js(name)}")`: js writes `'Bo'`, a string of its own, and the words beside it have no quotes. */
@@ -2049,6 +2124,12 @@ public class Analyzer {
         )
     }
 }
+
+/** What an option of FetchOptions is set to: a [literal] that is the whole of it, or any other value, at [place]. */
+private class AssignedOption(
+    val literal: ExpressionOption?,
+    val place: ExpressionPlace?,
+)
 
 /** An option of FetchOptions set to an expression: its [name], where the name starts, and the literal that is the expression. */
 internal data class ExpressionOption(

@@ -1,7 +1,10 @@
 package no.sobernetics.streamlord.analysis
 
+import no.sobernetics.streamlord.core.json.JsonParser
+import no.sobernetics.streamlord.fixtures.fixtureText
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** What `@DatastarExpression` says of a function, a property or a parameter of the author's own, as far as the text shows. */
 class MarkedExpressionTest {
@@ -9,8 +12,15 @@ class MarkedExpressionTest {
         val src = "import no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\n$code\n"
         return Analyzer()
             .analyzeKotlin(src)
-            .filter { it.code in setOf(IssueCode.VALUE_AS_EXPRESSION, IssueCode.UNSAFE_INTERPOLATION, IssueCode.KOTLIN_INTERPOLATION) }
-            .map { src.substring(it.start, it.end) }
+            .filter {
+                it.code in
+                    setOf(
+                        IssueCode.VALUE_AS_EXPRESSION,
+                        IssueCode.UNSAFE_INTERPOLATION,
+                        IssueCode.KOTLIN_INTERPOLATION,
+                        IssueCode.EXPRESSION_SYNTAX,
+                    )
+            }.map { src.substring(it.start, it.end) }
     }
 
     private fun silent(code: String) = assertEquals(emptyList(), flagged(code), code)
@@ -317,6 +327,19 @@ class MarkedExpressionTest {
     }
 
     @Test
+    fun `each shape a component library is written in is read by its text`() {
+        val cases = JsonParser.parseObject(fixtureText("editors/vscode/test/fixtures/cases/marked-shapes.json")).array("cases")!!.objects()
+        assertTrue(cases.size > 80)
+        val wrong =
+            cases.mapNotNull { c ->
+                val source = c.string("source")!!
+                val told = flagged(source).distinct()
+                "$source: $told".takeIf { told != (c.array("byText") ?: c.array("flagged")!!).strings() }
+            }
+        assertEquals(emptyList(), wrong)
+    }
+
+    @Test
     fun `a name of the block, or another's it, is not the marked one`() {
         each(
             "fun FlowContent.x($m e: String?) { e?.let { withUser { dataOnClick(it) } } }" to listOf("it"),
@@ -385,5 +408,18 @@ class MarkedExpressionTest {
             }
         val found = Analyzer().analyzeProject(tree).filter { it.issue.code == IssueCode.VALUE_AS_EXPRESSION }
         assertEquals(listOf("Page.kt user"), found.map { "${it.path} ${files.getValue(it.path).substring(it.issue.start, it.issue.end)}" })
+    }
+
+    @Test
+    fun `a value dataSignals is given after a property is an expression as one after a name is`() {
+        fun codes(call: String) =
+            Analyzer()
+                .analyzeKotlin("import no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\nfun DIV.x() { $call }\n")
+                .map { it.code }
+        assertEquals(listOf(IssueCode.BARE_NAME), codes("dataSignals(\"filter\", \"all\")"))
+        assertEquals(listOf(IssueCode.BARE_NAME), codes("dataSignals(Form::filter, \"all\")"))
+        assertEquals(listOf(IssueCode.BARE_NAME), codes("dataSignals(Form::address then Address::city, \"all\", true)"))
+        assertEquals(emptyList(), codes("dataSignals(Form::filter, \"'all'\")"))
+        assertEquals(emptyList(), codes("dataSignals(\"filter\" to \"all\", \"b\" to 1)"))
     }
 }

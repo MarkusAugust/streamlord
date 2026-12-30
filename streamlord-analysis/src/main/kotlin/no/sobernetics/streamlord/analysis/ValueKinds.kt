@@ -138,7 +138,7 @@ private val SAFE_PROPERTY = regex("""\?\.\s*[\p{L}_][\p{L}\p{Nd}_]*$""")
 private val MAY_GIVE_NULL = setOf("takeIf", "takeUnless", "find", "findLast")
 
 /** The calls that give an element of a collection, or a value of a map. */
-private val ELEMENT_CALLS = setOf("first", "last", "single", "random", "elementAt", "get")
+internal val ELEMENT_CALLS = setOf("first", "last", "single", "random", "elementAt", "get")
 
 /** A name indexed once, `m[key]`, with nothing after it. */
 internal val MAP_LOOKUP = regex("""([\p{L}_][\p{L}\p{Nd}_]*)\s*\[[^\[\]]*]""")
@@ -317,6 +317,9 @@ internal fun helperCall(
 
 /** A call of one of the DSL's helpers at the start of a value. */
 internal val CALLS_HELPER = regex("""^\s*(?:${VALUE_HELPERS.joinToString("|")})\s*\(""")
+
+/** One anywhere in a value. */
+internal val HELPER_CALL = regex("""(?<![\p{L}\p{Nd}_.])(?:${VALUE_HELPERS.joinToString("|")})\s*\(""")
 
 /** A name given to an argument, `value = `, which says nothing of the value. */
 internal val ARGUMENT_NAME = regex("""^\s*[\p{L}_][\p{L}\p{Nd}_]*\s*=(?!=)""")
@@ -757,7 +760,7 @@ private fun uncommented(
 }
 
 /** The statements of a lambda's body, without its parameters: a line that ends in an operator, or starts with one, goes on with the next. */
-private fun statements(body: String): List<String> {
+internal fun statements(body: String): List<String> {
     val b = uncommented(body).replaceFirst(LAMBDA_HEAD, "")
     val d = depths(b)
     // A lambda that returns to its label gives more than its last statement: it is not read.

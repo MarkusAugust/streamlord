@@ -13705,7 +13705,10 @@ unknown-attribute 211-224 warning: Unknown Datastar attribute data-no. Did you m
 unknown-action 97-106 warning: Unknown action @clipbord. Did you mean @clipboard?
   fix "Change to @clipboard" 97-106 "@clipboard"
 pro-attribute 133-145 hint: data-persist is a Datastar Pro attribute; it needs the Pro bundle.
-== corpus/kotlin-attribute-names.json: a name or a value that is not a literal is left alone
+== corpus/kotlin-attribute-names.json: a name that is not a literal is left alone, and a value that is none is judged as one handed to dataOnClick
+value-as-expression 169-176 warning: Datastar runs the expression of data-on:click as code, and nothing shows that `handler` is your own: text from outside in it would run. Text from outside goes into an expression through a helper, such as get(url) or js(text). If it is an expression your own code makes, mark what gives it with @DatastarExpression.
+  fix "Mark handler with @DatastarExpression" 58-58 "@DatastarExpression " (not preferred)
+    edit 21-21 "\nimport no.sobernetics.streamlord.html.DatastarExpression"
 == corpus/kotlin-attribute-names.json: a DOM event the dsl is handed with capitals listens for an event no element fires
 key-case-wire 56-65 warning: dataOn("keyDown") listens for keyDown, which no browser fires: the DOM event is keydown.
   fix "Change to keydown" 57-64 "keydown"
