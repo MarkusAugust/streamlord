@@ -17,6 +17,11 @@ class KotlinFileTimingTest {
     // A package of its own each time, so nothing of an earlier pass is cached for it.
     private fun file(body: (Int) -> String) = { n: Int -> "package p${copy++}\n" + (0 until n).joinToString("\n", transform = body) }
 
+    private fun importing(
+        name: String,
+        body: (Int) -> String,
+    ) = { n: Int -> file { "" }(0) + "import no.sobernetics.streamlord.html.$name\n" + (0 until n).joinToString("\n", transform = body) }
+
     private fun grows(
         what: String,
         size: Int,
@@ -47,6 +52,20 @@ class KotlinFileTimingTest {
             40,
             file { "fun T.f$it() = form { button { dataIndicator(\"n$it\"); dataOnClick(post(\"/x\")) } }" },
         )
+    }
+
+    @Test
+    fun `the imports are read once for all the fixes that need them`() {
+        grows("hidden elements with dataShow", 60, importing("dataShow") { "fun T.f$it() = div { hidden = true; dataShow(\"\\\$n$it\") }" })
+    }
+
+    @Test
+    fun `the elements of a marked list and the lambdas a marked parameter is given are found once each`() {
+        val list = importing("*") { "fun T.f$it(@DatastarExpression l: List<String>) { l.forEach { div { dataShow(it) } } }" }
+        grows("elements of a marked list", 40, list)
+        val lambda =
+            importing("*") { "fun T.f$it(@DatastarExpression g: () -> String) = dataShow(g())\nfun T.h$it(q: String) { f$it { q } }" }
+        grows("lambdas", 40, lambda)
     }
 
     @Test

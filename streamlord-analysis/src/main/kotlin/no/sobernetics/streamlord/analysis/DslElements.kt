@@ -86,6 +86,7 @@ internal fun Analyzer.dslElementIssues(
             .mapNotNullTo(HashSet()) { innermost.around(it) }
 
     val hidden by lazy(LazyThreadSafetyMode.NONE) { holding(HIDDEN_TRUE) }
+    val writesAttr by lazy(LazyThreadSafetyMode.NONE) { imports(src, "dataAttr") }
     val displayed by lazy(LazyThreadSafetyMode.NONE) { holding(DISPLAY_STYLE) }
     val unvalidated by lazy(LazyThreadSafetyMode.NONE) { holding(NOVALIDATE) }
 
@@ -192,7 +193,7 @@ internal fun Analyzer.dslElementIssues(
                     "${site.name} sets only style.display, so the hidden attribute keeps this element hidden when it is shown. " +
                         "Write dataAttr(\"hidden\", $negated) instead of ${site.name}.",
                     IssueCode.SHOW_WITH_HIDDEN,
-                    if (whole != null && !endsInLineComment(whole.text) && site.args.size == 1 && imports(src, "dataAttr")) {
+                    if (whole != null && !endsInLineComment(whole.text) && site.args.size == 1 && writesAttr) {
                         Fix("Change to dataAttr", site.nameStart, site.closeParen + 1, "dataAttr(\"hidden\", $negated)")
                     } else {
                         null
