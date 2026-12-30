@@ -170,6 +170,10 @@ A deploy cuts every open stream, shutdown hook or not, and Datastar brings every
 new instance together, after the wait above. Each deploy uses one of the action's retries, so set
 `retryMaxCount` above the deploys a page may live through.
 
+Spring Boot shuts down gracefully, so it waits for an open stream as for any other request: 30 seconds,
+since a live view never ends by itself. Set `spring.lifecycle.timeout-per-shutdown-phase=5s`, or what
+your longest other request needs.
+
 Each open stream holds one of the six HTTP/1.1 connections a browser opens to a site, across all its
 tabs: serve over HTTP/2, or keep to one or two streams per page.
 

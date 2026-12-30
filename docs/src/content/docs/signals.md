@@ -136,6 +136,7 @@ data class SearchSignals(val query: String = "", val page: Int = 1)
 post("/search") {
     val signals = call.readSignalsOr(SearchSignals())
     val hits = repository.search(signals.query)
+    call.respondText(hits.toString())
 }
 ```
 

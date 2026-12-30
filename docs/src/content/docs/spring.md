@@ -126,7 +126,8 @@ class PanelController(private val streamlord: Streamlord) {
 
 ## WebFlux
 
-On WebFlux you return a `Flow` of events, and `asDatastarResponse` turns it into the response:
+On WebFlux you return a `Flow` of events, and `asDatastarResponse` turns it into the response. Spring
+needs [two more libraries](/install/#spring-boot-4) for a `Flow` and for a `suspend` handler:
 
 ```kotlin sample=spring-controller
 @RestController

@@ -188,6 +188,15 @@ class CspNonceWebFilter : WebFilter {
 
 On WebFlux the filter is yours; Streamlord's part is `exchange.installCspNonce()`.
 
+The default policy allows scripts from your own server and those that carry the nonce. Datastar from
+a CDN is neither, so give its script the nonce too, or the page never starts:
+
+```kotlin sample=none
+script(type = "module", src = "https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js") {
+    attributes["nonce"] = nonce
+}
+```
+
 The default policy is strict and small. Replace it with your own as soon as you know what your page
 loads, and try it in report-only mode first, where the browser logs what it would block:
 

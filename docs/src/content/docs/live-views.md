@@ -33,12 +33,14 @@ fun FlowContent.archiveOrders() {
 <p hidden data-attr:hidden="!$orders._archiving">Archiving…</p>
 ```
 
-Three details:
+Four details:
 
 - The last part of the signal name starts with `_`, so it is never sent to the server.
 - The message starts `hidden`, so nobody sees it before Datastar has read the page; a strict CSP
   refuses `style="display: none"`. `data-attr:hidden` then shows it while the signal is `true`. If a
   class on it sets `display`, add `.that-class[hidden] { display: none }`.
+- Inside markup the server sends again, as a live view does, add `dataPreserveAttr("hidden")`. Without
+  it each patch sets `hidden` for a moment, and a field the reader is typing in loses the focus.
 - The signal follows only its own element's requests. A `data-on:datastar-fetch` listener hears
   every element's, so check `evt.detail.el === el`.
 
