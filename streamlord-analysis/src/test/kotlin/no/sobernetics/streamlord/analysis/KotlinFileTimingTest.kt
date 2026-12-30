@@ -40,6 +40,12 @@ class KotlinFileTimingTest {
     }
 
     @Test
+    fun `each element's hidden and novalidate are looked for in the element, not to the end of the file`() {
+        grows("elements with dataShow", 60, file { "fun T.f$it() = div { dataShow(\"\\\$n$it\") }" })
+        grows("forms with an indicator", 40, file { "fun T.f$it() = form { button { dataIndicator(\"n$it\"); dataOnClick(post(\"/x\")) } }" })
+    }
+
+    @Test
     fun `each attributes assignment finds its string without searching the strings before it`() {
         val assignments = file { "fun T.f$it() { attributes[\"data-on:click\"] = \"\\\$n$it++\" }" }
         grows("attributes assignments", 40, assignments)
