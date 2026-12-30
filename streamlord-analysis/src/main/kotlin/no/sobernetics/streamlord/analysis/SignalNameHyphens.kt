@@ -21,7 +21,7 @@ internal val NAMING_HELPERS: Set<String> = Catalog.default.namingHelpers
 internal val KEYED_OR_OBJECT = Catalog.default.signalsCall
 
 /** The helper with an object form of one argument and a keyed form of two. */
-private val COMPUTED = Catalog.default.computedCall
+internal val COMPUTED = Catalog.default.computedCall
 
 /** The expression helpers, whose name is JavaScript: a quoted key in brackets may hold a hyphen. */
 internal val EXPRESSION_HELPERS: Set<String> = Catalog.default.signalNameHelpers.keys
@@ -63,6 +63,11 @@ internal fun signalNameHyphenIssues(
         val s = (first ?: site.named("name"))?.string ?: return out
         SignalNames.withoutReferenceHyphens(s.text)?.let {
             out += hyphenIssue(s, src, it, SignalNames.bracketed(s.text), SignalNames.referenceAsSubtraction(s.text))
+        }
+        if (out.isEmpty() && s.interpolations.isEmpty()) {
+            SignalNames.referenceProblem(s.text)?.let {
+                out += Issue(s.start, s.end, "Streamlord refuses \"${s.text}\" at runtime: it $it.", Severity.ERROR, IssueCode.KEY_REFUSED)
+            }
         }
         return out
     }
@@ -190,7 +195,7 @@ private fun hyphenIssue(
                 } ?: ""
             )
         } else {
-            "Write it in camelCase"
+            if (s.interpolations.isEmpty()) "Write it in camelCase" else "Leave the hyphen out"
         }
     return Issue(
         start = s.start,

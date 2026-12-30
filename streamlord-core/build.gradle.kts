@@ -154,6 +154,9 @@ abstract class GenerateCatalogNames : DefaultTask() {
             |
             |    /** The attributes whose value is a signal path, `valueKind: "signal"`. */
             |    internal val signalAttributes: Set<String> =${set(kind("signal"))}
+            |
+            |    /** The attributes that take a key, `keyed: true`. */
+            |    internal val keyedAttributes: Set<String> =${set(attributes.filter { it["keyed"] == true }.map { it["name"] as String })}
             |}
             |
             """.trimMargin()

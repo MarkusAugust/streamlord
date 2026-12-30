@@ -247,10 +247,84 @@ class SignalDriftTest {
         assertEquals("querry", renamed.substring(issues[0].start, issues[0].end))
         assertEquals(
             "No markup declares the signal 'querry', so SearchSignals.querry will always be its default. Check the name " +
-                "against the page, or drop the property. Declared by pages outside this project, or patched from JSON text " +
-                "built elsewhere?",
+                "against the page, or drop the property. A page outside this project may declare it, or JSON built elsewhere may patch it.",
             issues[0].message,
         )
+    }
+
+    private fun messages(
+        page: String,
+        handler: String,
+    ) = drift("page.html" to html(page), "Routes.kt" to kotlin(handler))["Routes.kt"].orEmpty().map { it.message.substringBefore(" Check") }
+
+    @Test
+    fun `a property without a default fails the read, and goes by its name in Kotlin`() {
+        val handler =
+            """
+            @Serializable data class F(val a: Int, @SerialName("e_mail") val email: Map<String, Int>, val zip: String? = null, val b: String)
+            fun route() { call.readSignals<F>() }
+            """.trimIndent()
+        val fails = "has no default, so reading F fails on every request that leaves it out."
+        assertEquals(
+            listOf(
+                "No markup declares the signal 'e_mail', and F.email $fails",
+                "No markup declares the signal 'zip', so F.zip will always be its default.",
+                "No markup declares the signal 'b', and F.b $fails",
+            ),
+            messages("<p data-signals:a=\"1\"></p>", handler),
+        )
+    }
+
+    /** The Kotlin module reads a parameter that takes null as null where the request leaves it out. */
+    @Test
+    fun `a Jackson property that takes null needs no default`() {
+        val handler = "data class F(val a: String?, val b: List<Int>)\nfun route() { call.readSignals<F>() }"
+        assertEquals(
+            listOf(
+                "No markup declares the signal 'a', so F.a will always be its default.",
+                "No markup declares the signal 'b', and F.b has no default, so reading F fails on every request that leaves it out.",
+            ),
+            messages("<p></p>", handler),
+        )
+    }
+
+    @Test
+    fun `asking whether an undeclared signal is there is always false`() {
+        assertEquals(
+            listOf(
+                "No markup declares the signal 'nme', so this is always false.",
+                "No markup declares the signal 'nme', so this read will always be null.",
+            ),
+            messages(
+                "<p></p>",
+                "fun route() {\n    val signals = call.readSignals()\n    signals.has(\"nme\")\n    signals.string(\"nme\")\n}",
+            ),
+        )
+    }
+
+    @Test
+    fun `the keys an action sends as its payload count as declared, and a payload the code computes may hold any`() {
+        val read = "fun route() { val signals = call.readSignals(); signals.string(\"nme\"); signals.has(\"user\") }"
+        val unknown = listOf("No markup declares the signal 'nme', so this read will always be null.")
+        val computed = listOf("Not checked against the pages: an action sends a payload the code computes, which may hold any signal.")
+
+        fun page(options: String) = messages("<b data-on:click=\"@post('/x', $options)\"></b><p data-signals:user=\"1\"></p>", read)
+
+        fun dsl(options: String) =
+            messages("<p data-signals:user=\"1\"></p>", "$read\nfun DIV.f() { dataOnClick(post(\"/x\") { $options }) }")
+        assertEquals(emptyList(), page("{payload: {nme: 1, user: {id: 2}}}"))
+        assertEquals(unknown, page("{payload: {other: 1}}"))
+        assertEquals(unknown, page("{payload: null}"))
+        assertEquals(computed, page("{payload: \$form}"))
+        assertEquals(computed, page("{payload: {...\$form}}"))
+        assertEquals(computed, page("{payload: {{ json }}}"))
+        assertEquals(emptyList(), dsl("payload = mapOf(\"nme\" to 1)"))
+        assertEquals(unknown, dsl("payload = mapOf(\"other\" to 1)"))
+        assertEquals(computed, dsl("payload = mapOf(key to 1)"))
+        assertEquals(computed, dsl("payload = form"))
+        assertEquals(emptyList(), dsl("payloadExpr = \"{nme: 1}\""))
+        assertEquals(computed, dsl("payloadExpr = \"window.form\""))
+        assertEquals(unknown, messages("<p data-signals:user=\"1\"></p>", "$read\nfun f() { send(payload = form) }"))
     }
 
     @Test

@@ -115,7 +115,7 @@ A [VS Code extension](https://marketplace.visualstudio.com/items?itemName=Markus
 and an [IntelliJ IDEA plugin](https://plugins.jetbrains.com/plugin/34587-streamlord) mark it as
 you type, with `increment("heads")` one quick fix away. Here is the same trap in VS Code:
 
-![VS Code with dataText("$count") underlined in red, and the hover: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count").](docs/src/assets/editor-dollar-trap.png)
+![VS Code with dataText("$count") underlined in red, and the hover: Kotlin fills in $count here, so the browser never gets the signal. Write signal("count") instead of the string, or count.toString() if you mean Kotlin's value.](docs/src/assets/editor-dollar-trap.png)
 
 They read Datastar as a language in the kotlinx.html DSL, HTML and template files: diagnostics
 with quick fixes, completion, hover, highlighting that colours only the Datastar tokens, and a

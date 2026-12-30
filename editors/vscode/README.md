@@ -15,7 +15,7 @@ expressions of your kotlinx.html DSL alongside the Streamlord SDK.
 **Diagnostics** in the Datastar expressions of the DSL (`dataOnClick("...")`,
 `attributes["data-text"] = "..."`) and in `.html` and template files:
 
-- Kotlin interpolation of signals: `"$count++"` becomes `"++"` at runtime. Flagged as an error
+- Kotlin interpolation of signals: `"$count++"` reaches the browser as `3++`, never as a signal. Flagged as an error
   with the fix spelled out.
 - A Kotlin value written into a Datastar expression, judged by its Kotlin type: a `String`, a call,
   an index or a `var` is a warning, since a `'` in text from outside ends the string and the rest
@@ -65,7 +65,7 @@ Multi-dollar literals (`$$"""..."""`, Kotlin 2.2+) are read as Kotlin reads them
 text, so `$count` there is a signal and draws no interpolation warning.
 
 **Quick fixes** on the lightbulb: `$count` becomes `increment("count")`, `signal("count")`,
-`toggle("open")` or an escaped `${'$'}count`; `__debunce` becomes `__debounce`, `__debounce_150ms`
+`toggle("open")` or an escaped `\$count`; `__debunce` becomes `__debounce`, `__debounce_150ms`
 becomes `__debounce.150ms` and `__prevent.stop` becomes `__prevent__stop`; `@Post` becomes
 `@post`; `data-signal` becomes `data-signals`; a missing duration or `selector` is added.
 Every diagnostic links to its entry on Streamlord's page of editor messages.
@@ -91,8 +91,8 @@ calls, `@Serializable` classes and templates); `@` offers actions with snippets;
 offers attributes; `__` offers modifiers and their values; in the options object of a backend
 action, `@get('/x', {|})`, the options not yet written; after `data-on:`, Datastar's own events
 (`datastar-fetch`, `datastar-signal-patch`) and the DOM's, in any file. A value is read as the browser reads it, so all of this works
-over several lines and in single quotes, and in a Kotlin string a `\$` or `${'$'}` before a signal
-stays as written.
+over several lines and in single quotes. In a Kotlin string a signal picked after a plain `$` is
+written `\$count`, so Kotlin leaves it alone, and a `\$` or `${'$'}` stays as written.
 
 **Signal navigation**: Go to Definition (F12, or ⌘+click on macOS and Ctrl+click elsewhere) on
 `$count` goes to every place the workspace defines it: a `data-signals` on the page, a

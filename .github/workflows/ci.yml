@@ -497,7 +497,7 @@ jobs:
             -d '{"source":"dataOnClick(\"$count++\")"}' \
             http://localhost:8080/judge)
 
-          echo "$judge" | grep -q 'Kotlin interpolates $count here' \
+          echo "$judge" | grep -q 'Kotlin fills in $count here' \
             || { echo "::error::/judge gave no verdict. Is the catalog in the image?"; echo "$judge" | head -8; exit 1; }
           echo "$judge" | grep -q 'judge__fix' \
             || { echo "::error::/judge offered no fix"; exit 1; }

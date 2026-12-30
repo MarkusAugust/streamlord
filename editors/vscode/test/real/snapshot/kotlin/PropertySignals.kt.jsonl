@@ -1,11 +1,11 @@
 {"what":"file","language":"kotlin"}
-{"what":"diagnostic","code":"signal-property-renamed","link":"https://streamlord.sobernetics.no/messages/#signal-property-renamed","message":"The codec writes QuestSignals.questPage as the signal 'page_no', and the DSL names the signal 'questPage'. Write the name as a string, \"page_no\", or drop the rename.","range":"24:26-24:49","severity":"Error","source":"streamlord"}
-{"what":"hover","at":"21:9-21:20","answers":[{"contents":[{"value":"72a588cb09f2"}],"range":"21:9-21:20"}]}
-{"what":"hover","at":"22:17-22:25","answers":[{"contents":[{"value":"80df2f26c8cf"}],"range":"22:17-22:25"}]}
-{"what":"hover","at":"23:17-23:25","answers":[{"contents":[{"value":"80df2f26c8cf"}],"range":"23:17-23:25"}]}
-{"what":"hover","at":"24:17-24:25","answers":[{"contents":[{"value":"80df2f26c8cf"}],"range":"24:17-24:25"}]}
+{"what":"diagnostic","code":"signal-property-renamed","link":"https://streamlord.sobernetics.no/messages/#signal-property-renamed","message":"The codec writes QuestSignals.questPage as the signal 'page_no', and the DSL names the signal 'questPage'. Name the signal by a string instead, with page_no for questPage, or drop the rename.","range":"24:26-24:49","severity":"Error","source":"streamlord"}
+{"what":"hover","at":"21:9-21:20","answers":[{"contents":[{"value":"d49f6ec12e1e"}],"range":"21:9-21:20"}]}
+{"what":"hover","at":"22:17-22:25","answers":[{"contents":[{"value":"93d09749512f"}],"range":"22:17-22:25"}]}
+{"what":"hover","at":"23:17-23:25","answers":[{"contents":[{"value":"93d09749512f"}],"range":"23:17-23:25"}]}
+{"what":"hover","at":"24:17-24:25","answers":[{"contents":[{"value":"93d09749512f"}],"range":"24:17-24:25"}]}
 {"what":"hover","at":"25:16-25:24","answers":[{"contents":["**data-text**\n\nSets the element's text content from an expression.\n\n`data-text=\"expr\"`\n\n**Kotlin:** `dataText()`"],"range":"25:16-25:24"}]}
-{"what":"hover","at":"27:13-27:24","answers":[{"contents":[{"value":"06eca753cc8c"}],"range":"27:13-27:24"}]}
+{"what":"hover","at":"27:13-27:24","answers":[{"contents":[{"value":"33257b35af4b"}],"range":"27:13-27:24"}]}
 {"what":"definition","at":"8:29-8:33","answers":[{"file":"kotlin/PropertySignals.kt","range":"8:29-8:33"}]}
 {"what":"definition","at":"12:9-12:19","answers":[{"file":"kotlin/PropertySignals.kt","range":"12:9-12:19"},{"file":"kotlin/PropertySignals.kt","range":"22:26-22:50"},{"file":"kotlin/PropertySignals.kt","range":"27:40-27:64"}]}
 {"what":"definition","at":"13:9-13:20","answers":[{"file":"kotlin/JoinedExpressions.kt","range":"13:33-13:44"},{"file":"kotlin/PropertySignals.kt","range":"13:9-13:20"},{"file":"kotlin/PropertySignals.kt","range":"21:21-21:46"},{"file":"kotlin/PropertySignals.kt","range":"27:89-27:114"}]}

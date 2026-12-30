@@ -253,16 +253,15 @@ class HtmlDslTest {
         )
     }
 
-    // The browser lowercases an attribute name, so dataAttr("viewBox") could only set view-box.
+    // The browser lowercases an attribute name, so dataAttr("viewBox") could only set viewbox.
     @Test
-    fun `an attribute key with a capital is refused with the forms that work`() {
+    fun `an attribute key with a capital is refused with the form that works`() {
         val e = assertFailsWith<InvalidKeyException> { elements { div { dataAttr("viewBox", "'0 0 1 1'") } } }
-        assertTrue("write it as HTML has it, view-box or viewbox, or" in e.message!!, e.message)
-        assertTrue("""the object form dataAttr("{viewBox: ...}")""" in e.message!!, e.message)
-        assertFailsWith<InvalidKeyException> { elements { div { dataAttr("ariaLabel", "'x'") } } }
-        val hyphen = assertFailsWith<InvalidKeyException> { elements { div { dataAttr("aria-Label", "'x'") } } }
-        assertTrue("write it as HTML has it, aria-label, or" in hyphen.message!!, hyphen.message)
-        assertTrue("""dataAttr("{'aria-Label': ...}")""" in hyphen.message!!, hyphen.message)
+        assertTrue("""write the object form dataAttr("{viewBox: ...}").""" in e.message!!, e.message)
+        for ((name, right) in listOf("ariaLabel" to "aria-label", "aria-Label" to "aria-label", "tabIndex" to "tabindex")) {
+            val refused = assertFailsWith<InvalidKeyException> { elements { div { dataAttr(name, "'x'") } } }
+            assertTrue("in an attribute name; write $right." in refused.message!!, refused.message)
+        }
         // A name the client cannot hold is refused for that, before its capitals.
         assertTrue("capital" !in assertFailsWith<InvalidKeyException> { elements { div { dataAttr("a Label", "1") } } }.message!!)
         assertEquals(
@@ -429,6 +428,39 @@ class HtmlDslTest {
         val minus = assertFailsWith<InvalidKeyException> { signal("a['['].b-c") }
         assertTrue(minus.message!!.endsWith("write a['['].bC."), minus.message)
         assertFailsWith<InvalidKeyException> { signal("") }
+        // A reference is code: a name from outside can read a signal and do nothing more.
+        for (code in listOf(
+            "a;alert(1)",
+            "a=1",
+            "['x'+alert(1)+'']",
+            "a['x'](1)",
+            "a[alert(1)]",
+            "a[b=1]",
+            "a[b++]",
+            "a[`${'$'}{alert(1)}`]",
+            "a[b`x`]",
+            "a,b",
+            "a//",
+            "a['x",
+            "a[0",
+            "a]",
+            "a['@get(1)']",
+            "a['x']`y`",
+            "a?b:c",
+            "a[0]\"b",
+        )) {
+            assertFailsWith<InvalidKeyException>(code) { signal(code) }
+        }
+        for (name in listOf(
+            "a?.b",
+            "a[${'$'}i+1].b",
+            "a[i][j]",
+            "a['it\\'s']",
+            "a[b[0]]",
+            "a[${'$'}b.c]",
+        )) {
+            assertEquals("${'$'}$name", signal(name))
+        }
         assertFailsWith<InvalidKeyException> { signal("my signal") }
         assertFailsWith<InvalidKeyException> { elements { div { dataSignals("a b", "1") } } }
         // Index and bracket references, Tailwind variants and namespaced attributes are keys and names too.

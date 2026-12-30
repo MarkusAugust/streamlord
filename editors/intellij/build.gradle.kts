@@ -243,9 +243,9 @@ val generateHtmlLiveTemplates = tasks.register("generateHtmlLiveTemplates") {
             val keyed = a["keyed"] as? Boolean ?: false
             val keyRequired = a["keyRequired"] as? Boolean ?: false
             val valueKind = a["valueKind"] as String
-            val pro = a["pro"] as? Boolean ?: false
-            val doc = (if (pro) "Pro: " else "") + (a["doc"] as String)
-            val key = if (keyed && keyRequired) ":\$KEY\$" else ""
+            val doc = a["doc"] as String
+            // Without its key an attribute that takes an expression takes an object instead, so it is written with one.
+            val key = if (keyed && (keyRequired || valueKind == "expression")) ":\$KEY\$" else ""
             val value =
                 when (valueKind) {
                     "none" -> ""
@@ -260,8 +260,9 @@ val generateHtmlLiveTemplates = tasks.register("generateHtmlLiveTemplates") {
                 )}\" description=\"${esc(doc)}\" toReformat=\"false\" toShortenFQNames=\"false\">\n",
             )
             if (key.isNotEmpty()) {
+                val keyDefault = mapOf("on" to "click", "style" to "property", "animate" to "attribute")[name] ?: "name"
                 sb.append(
-                    "    <variable name=\"KEY\" expression=\"\" defaultValue=\"&quot;${if (name == "on") "click" else "name"}&quot;\" alwaysStopAt=\"true\" />\n",
+                    "    <variable name=\"KEY\" expression=\"\" defaultValue=\"&quot;$keyDefault&quot;\" alwaysStopAt=\"true\" />\n",
                 )
             }
             when (valueKind) {
@@ -306,7 +307,7 @@ val generateHtmlLiveTemplates = tasks.register("generateHtmlLiveTemplates") {
         sb.append(
             "  <template name=\"data-init-get\" value=\"${esc(
                 "data-init=\"@get('\$PATH\$')\"\$END\$",
-            )}\" description=\"Open a stream when the element appears.\" toReformat=\"false\" toShortenFQNames=\"false\">\n",
+            )}\" description=\"Open a stream when the page loads or the element is patched in.\" toReformat=\"false\" toShortenFQNames=\"false\">\n",
         )
         sb.append("    <variable name=\"PATH\" expression=\"\" defaultValue=\"&quot;/stream&quot;\" alwaysStopAt=\"true\" />\n")
         sb.append("    <context><option name=\"HTML\" value=\"true\" /></context>\n  </template>\n")

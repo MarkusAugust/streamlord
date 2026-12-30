@@ -68,7 +68,7 @@ class DeclarationElsewhereTest : StreamlordTestCase() {
                 "    dataOnClick(\"\"\"go('\${Tab.HOME}', '\${repo.names().joinToString(\"\")}')\"\"\")\n}",
         )
         assertEquals(
-            listOf("\${signal(Keys.loaded)}", "\${repo.names().joinToString(\"\")}"),
+            listOf("\${repo.names().joinToString(\"\")}"),
             myFixture.doHighlighting().filter { it.inspectionToolId == "KotlinInterpolationInspection" }.map { it.text },
         )
     }

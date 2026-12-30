@@ -1,4 +1,4 @@
-import { diagnose, type DriftFacts, type Issue } from "./analysis.ts";
+import { diagnose, type DriftFacts, type Issue, type Marked } from "./analysis.ts";
 
 /**
  * What the analysis finds in the documents the editor has open, each known by `key`. One the
@@ -10,10 +10,10 @@ export class Lint {
 
   constructor(private readonly log: (line: string) => void) {}
 
-  /** The issues of the document `key`, whose language id `language` names the template engine that writes into it, or else its name does. `withoutStreamlord` is what the index says of the workspace. */
-  issues(key: string, text: string, kotlin: boolean, prefix: string, constants: string[], defined: string[] | null, others: DriftFacts[] | null, language?: string, withoutStreamlord = false): Issue[] {
+  /** The issues of the document `key`, whose language id `language` names the template engine that writes into it, or else its name does. `withoutStreamlord` and `marked` are what the index says of the workspace. */
+  issues(key: string, text: string, kotlin: boolean, prefix: string, constants: string[], defined: string[] | null, others: DriftFacts[] | null, language?: string, withoutStreamlord = false, marked?: Marked): Issue[] {
     try {
-      const found = diagnose(text, kotlin, prefix, constants, defined, others, language ?? null, key, withoutStreamlord);
+      const found = diagnose(text, kotlin, prefix, constants, defined, others, language ?? null, key, withoutStreamlord, marked);
       this.failing.delete(key);
       return found;
     } catch (e) {

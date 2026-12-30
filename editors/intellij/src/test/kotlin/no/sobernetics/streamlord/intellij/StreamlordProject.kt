@@ -20,6 +20,7 @@ import kotlinx.html.TagConsumer
 import no.sobernetics.streamlord.core.domain.ElementPatchMode
 import no.sobernetics.streamlord.html.Casing
 import no.sobernetics.streamlord.intellij.analysis.StreamlordLibrary
+import no.sobernetics.streamlord.intellij.kit.CompiledTable
 import java.io.File
 import java.util.jar.JarEntry
 import java.util.jar.JarFile
@@ -86,6 +87,35 @@ abstract class LibrariesProject(
 }
 
 private fun jarOf(type: Class<*>): () -> File = { File(PathUtil.getJarPathForClass(type)) }
+
+/** [StreamlordProject] with a component library of its own, `kit`, compiled into a jar. */
+object CompiledKitProject : LibrariesProject(
+    *StreamlordProject.libraries.toTypedArray(),
+    "kit" to {
+        val classes = CompiledTable::class.java
+        val root = File(PathManager.getResourceRoot(classes.classLoader, classes.name.replace('.', '/') + ".class")!!)
+        val folder = classes.packageName.replace('.', '/')
+        File.createTempFile("kit", ".jar").also { jar ->
+            jar.deleteOnExit()
+            JarOutputStream(jar.outputStream()).use { out ->
+                val module =
+                    root
+                        .resolve("META-INF")
+                        .listFiles()
+                        .orEmpty()
+                        .filter { it.extension == "kotlin_module" }
+                for (f in root
+                    .resolve(folder)
+                    .listFiles()
+                    .orEmpty()
+                    .toList() + module) {
+                    out.putNextEntry(JarEntry(f.relativeTo(root).invariantSeparatorsPath))
+                    out.write(f.readBytes())
+                }
+            }
+        }
+    },
+)
 
 /** The jar or folder that holds [library]'s marker class on the test's class path, found by its class file. */
 fun markerJar(library: StreamlordLibrary): File? =

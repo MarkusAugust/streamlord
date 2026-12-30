@@ -1,12 +1,22 @@
 package no.sobernetics.streamlord.analysis
 
+import no.sobernetics.streamlord.core.client.asciiLowercase
 import no.sobernetics.streamlord.core.domain.ElementsGuard
+import no.sobernetics.streamlord.core.protocol.DatastarProtocol
 
 /*
  * The type a handler of datastar-fetch compares evt.detail.type with: one the client dispatches
  * (fetch.ts: started, finished, error, retrying, retries-failed, and every event of the response
  * whose name starts with datastar), or a string that never comes.
  */
+
+/** The events of a response, each of which comes as a type under its own name. */
+private val RESPONSE_EVENTS = listOf(DatastarProtocol.Events.PATCH_ELEMENTS, DatastarProtocol.Events.PATCH_SIGNALS)
+
+private const val FINISHED = "finished"
+
+/** The words an author writes for [FINISHED]. */
+private val ENDED = setOf("done", "end", "ended", "complete", "completed", "success")
 
 private val EQUALITY = setOf("===", "==", "!==", "!=")
 
@@ -55,22 +65,25 @@ internal fun fetchTypeIssues(
         if ('\\' in type || PLACEHOLDER in type || type in catalog.fetchEvents || type.startsWith("datastar")) continue
         val near =
             catalog.fetchEvents.singleOrNull { type.isNotEmpty() && it.startsWith(type) }
-                ?: catalog.fetchEvents.singleOrNull {
-                    ElementsGuard.oneEditAway(type, it, swaps = true) ||
-                        it.equals(type, ignoreCase = true)
+                ?: (catalog.fetchEvents + RESPONSE_EVENTS).singleOrNull {
+                    ElementsGuard.oneEditAway(type, it, swaps = true) || it.equals(type, ignoreCase = true) || it == "datastar-$type"
                 }
+        val ended = near == null && type.asciiLowercase() in ENDED
         out +=
             Issue(
                 start,
                 end,
                 "$DATASTAR_FETCH is never dispatched with the type ${text.substring(start, end)}: Datastar dispatches " +
-                    catalog.fetchEvents.joinToString(", ") + " and the datastar events the response sends." +
-                    (near?.let { " Did you mean $it?" } ?: ""),
+                    catalog.fetchEvents.joinToString(", ") + ", and ${RESPONSE_EVENTS.joinToString(" or ")} as the response sends one." +
+                    (near?.let { " Did you mean $it?" } ?: "") +
+                    if (ended) " $FINISHED comes when the request is over, after a failure too." else "",
                 Severity.WARNING,
                 IssueCode.FETCH_EVENT_TYPE,
                 // One near is the one to take; with none near, each type Datastar dispatches is offered, none before another.
                 near?.let { listOf(Fix("Change to $it", start + 1, end - 1, it)) }
-                    ?: catalog.fetchEvents.map { Fix("Change to $it", start + 1, end - 1, it, preferred = false) },
+                    ?: catalog.fetchEvents
+                        .sortedByDescending { ended && it == FINISHED }
+                        .map { Fix("Change to $it", start + 1, end - 1, it, preferred = false) },
             )
     }
     return out

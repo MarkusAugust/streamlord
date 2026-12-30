@@ -415,8 +415,8 @@ function html(cspSource: string): string {
   <aside>
     <h2>Signal store</h2>
     <div class="replay" role="group" aria-label="Replay of the signal store">
-      <button type="button" class="secondary" id="back" title="The store after the event before" disabled>Back</button>
-      <button type="button" class="secondary" id="forward" title="The store after the event after" disabled>Forward</button>
+      <button type="button" class="secondary" id="back" title="The signals as they were one event earlier" disabled>Back</button>
+      <button type="button" class="secondary" id="forward" title="The signals as they were one event later" disabled>Forward</button>
       <button type="button" class="secondary" id="live" title="The store as it is now" disabled>Live</button>
       <span id="replayAt" aria-live="polite">Live</span>
     </div>

@@ -119,6 +119,9 @@ public final class no/sobernetics/streamlord/html/DatastarAttributes {
 	public final fun write (Lkotlinx/html/HTMLTag;Ljava/lang/String;Ljava/lang/String;)V
 }
 
+public abstract interface annotation class no/sobernetics/streamlord/html/DatastarExpression : java/lang/annotation/Annotation {
+}
+
 public final class no/sobernetics/streamlord/html/ElementsKt {
 	public static final fun elements (Lkotlin/jvm/functions/Function1;)Ljava/lang/String;
 	public static final fun elementsResponse (Ljava/lang/String;Lno/sobernetics/streamlord/core/domain/ElementPatchMode;Lno/sobernetics/streamlord/core/domain/ElementNamespace;ZLjava/lang/String;Lkotlin/jvm/functions/Function1;)Lno/sobernetics/streamlord/core/domain/ElementsResponse;

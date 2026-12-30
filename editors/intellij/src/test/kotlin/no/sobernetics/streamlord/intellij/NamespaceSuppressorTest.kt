@@ -51,7 +51,11 @@ class NamespaceSuppressorTest : BasePlatformTestCase() {
         myFixture.configureByText("page.html", """<div data-text:x="1"></div><div data-on__window:click="x"></div>""")
         val found = myFixture.doHighlighting().mapNotNull { it.description }
         assertEmpty(found.filter { "is not bound" in it })
-        assertContainsElements(found, "data-text does not take a key. See https://streamlord.sobernetics.no/messages/#unexpected-key")
+        assertContainsElements(
+            found,
+            "data-text does not take a key; Datastar raises KeyNotAllowed and does not run it. Write data-text=\"...\". " +
+                "See https://streamlord.sobernetics.no/messages/#unexpected-key",
+        )
         assertTrue(found.toString(), found.any { it.startsWith("data-on needs a key") })
     }
 

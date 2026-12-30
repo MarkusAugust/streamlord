@@ -3,18 +3,13 @@ package no.sobernetics.streamlord.analysis
 import no.sobernetics.streamlord.core.catalog.CatalogNames
 import no.sobernetics.streamlord.core.client.ClientCasing
 import no.sobernetics.streamlord.core.client.regex
+import no.sobernetics.streamlord.core.domain.ElementsGuard
 
 /*
  * A DSL call handed a whole expression that is no literal, `dataText(userName)`: the value is written into code the browser
  * runs, and only what shows it to be the author's own keeps it quiet. A literal is judged by its templates instead
  * ([expressionTemplates]), so this reads only the arguments that are no literal.
  */
-
-/** The helpers whose first argument is the name of a signal, written into the expression as it is. */
-private val NAME_HELPERS: Set<String> = Catalog.default.signalNameHelpers.keys
-
-/** The parameters a name helper takes the name by, when it is given by name. */
-private val NAME_PARAMETERS = setOf("name", "property", "path")
 
 /** The helper whose arguments are each an expression it joins with `;`, as they are. */
 private const val STATEMENTS = "statements"
@@ -51,6 +46,15 @@ private fun setsText(
             ?.lowercase() ?: return false
     return name !in LINK_OR_CODE && !name.startsWith("on")
 }
+
+/** What writes what it is given as code: `setExpr`, `payloadExpr`, `headerExprs`, and the value of `fit` and `intl`. */
+private val TAKES_EXPRESSION = regex("""Exprs?\b|\b(?:fit|intl)\s*\(""")
+
+/** The lambda of a helper given in its brackets, `options = { ... }`. */
+private val LAMBDA_ARGUMENT = regex("""^\s*(?:\w+\s*=\s*)?\{""")
+
+/** What writes a value as text, whatever it is. */
+private const val TO_STRING = ".toString()"
 
 /** How deep [ownExpression] reads helpers given to helpers: `statements(statements(...))`. */
 private const val HELPER_DEPTH = 4
@@ -133,20 +137,52 @@ internal fun Analyzer.valueAsExpressionIssues(
                 helperCall(src, text, arg.start, opts.modules, null) == null &&
                 (attribute.name in TEXT_ATTRIBUTES || keyed) &&
                 (attribute.name != ATTR || setsText(site, whole))
+        val shows = attribute?.name in TEXT_ATTRIBUTES || attribute?.name in KEYED_TEXT_ATTRIBUTES
+        val advice =
+            if (shows) {
+                "Put the value in an attribute of its own, such as data-$name, and read it with $read."
+            } else {
+                THROUGH_HELPER
+            }
         val fix = if (fits) statementStart(src, lex, site)?.let { moveFix(src, arg, it, name, read) } else null
         out +=
             Issue(
                 arg.start,
                 arg.end,
                 "Datastar runs $named as code, and nothing shows that `${shortened(text)}` is your own: text from outside in it " +
-                    "would run. Put the value in an attribute of its own, such as data-$name, and read it with $read.",
+                    "would run. $advice $MARK_YOUR_OWN",
                 Severity.WARNING,
                 IssueCode.VALUE_AS_EXPRESSION,
-                listOfNotNull(fix),
+                listOfNotNull(fix, markFix(src, text, arg.start)),
             )
     }
     return out
 }
+
+/** The `value-as-expression` warning of [arg], which is [named] by a `@DatastarExpression`; null where it is the author's own. */
+internal fun Analyzer.valueAsExpressionIssue(
+    arg: Arg,
+    named: String,
+    src: String,
+    opts: Reading,
+): Issue? {
+    if (arg.end <= arg.start || ownExpression(src, opts, arg)) return null
+    return Issue(
+        arg.start,
+        arg.end,
+        "Datastar runs $named as code, and nothing shows that `${shortened(uncommented(arg.text).trim())}` is your own: text from " +
+            "outside in it would run. $THROUGH_HELPER $MARK_YOUR_OWN",
+        Severity.WARNING,
+        IssueCode.VALUE_AS_EXPRESSION,
+        listOfNotNull(markFix(src, uncommented(arg.text).trim(), arg.start)),
+    )
+}
+
+/** The advice where the value cannot be shown from an attribute of its own. */
+private const val THROUGH_HELPER = "Text from outside goes into an expression through a helper, such as get(url) or js(text)."
+
+/** What is said to whoever hands over an expression their own code makes. */
+internal const val MARK_YOUR_OWN = "If it is an expression your own code makes, mark what gives it with @$EXPRESSION_MARK."
 
 /**
  * Whether the expression [arg] is the author's own, as far as the host or the text shows: what the host answers a constant,
@@ -163,6 +199,45 @@ private fun Analyzer.ownExpression(
     return ownText(src, opts, uncommented(arg.text).trim(), arg.start, editor, 0)
 }
 
+/**
+ * Whether the value of [ip] in the string that starts at [at] is the author's own where it stands as code, outside any quotes
+ * of JavaScript's: `js(name)`, `set("q", name)` or `get("/x/$name")`, each of which writes text as a string of its own.
+ * What takes an expression, `setExpr("q", name)` or a `payloadExpr = name`, is no call the checks visit in a string, so its
+ * value is judged here ([givenOwn]).
+ */
+internal fun ownTemplate(
+    src: String,
+    opts: Reading,
+    ip: Interpolation,
+    at: Int,
+): Boolean {
+    if (ip.unread) return false
+    val text = uncommented(ip.text).trim()
+    val editor = opts.parts(ip.start, ip.end)
+    if (TAKES_EXPRESSION.containsMatchIn(text)) return givenOwn(src, opts, text, at, editor)
+    if ('{' in text && !setsOptions(helperCall(src, text, at, opts.modules, editor))) return false
+    return ownText(src, opts, text, at, editor, 0)
+}
+
+/** Whether [text] is a helper that takes an expression, `setExpr("q", part)`, and each argument the author's own, none such a helper itself. */
+private fun givenOwn(
+    src: String,
+    opts: Reading,
+    text: String,
+    at: Int,
+    editor: Editor,
+): Boolean {
+    val call = helperCall(src, text, at, opts.modules, editor)?.takeIf { it.name.endsWith("Expr") && it.options.isEmpty() } ?: return false
+    return call.arguments.map { it.replaceFirst(ARGUMENT_NAME, "").trim() }.all { a ->
+        '{' !in a && !TAKES_EXPRESSION.containsMatchIn(a) && ownText(src, opts, a, at, editor, 1)
+    }
+}
+
+/** Whether every lambda of [call] is read: its own, whose statements each set an option. A call in it may set any. */
+private fun setsOptions(call: HelperCall?): Boolean =
+    call != null && call.name != STATEMENTS && call.options.all { ARGUMENT_NAME.find(it) != null } &&
+        call.arguments.none { LAMBDA_ARGUMENT.find(it) != null }
+
 private fun ownText(
     src: String,
     opts: Reading,
@@ -177,18 +252,26 @@ private fun ownText(
         if (parts.size > 1 && parts.none { it.isEmpty() }) {
             depth < HELPER_DEPTH && parts.all { ownText(src, opts, it, at, editor, depth + 1) }
         } else {
+            val name = v.text.trim().takeIf { depth < HELPER_DEPTH && KOTLIN_NAME.matchEntire(it) != null }
+            val held = name?.let { heldExpression(src, opts, it, at) }
+            if (held != null) return@all ownText(src, opts, held.text, held.start, opts.parts(held.start, held.end), depth + 1)
+            // `names.joinToString("; ") { set(it, "") }`: what the lambda gives for each.
+            val each = if (depth < HELPER_DEPTH) joined(v.text) else null
+            if (each != null) return@all ownText(src, opts, each, at, editor, depth + 1)
+            if (markedValue(src, opts, v.text.trim(), at, editor)) return@all true
             // A helper is read by what it does with its arguments, so the host is asked of no more of them than that needs.
             ownHelper(src, opts, v.text.trim(), at, editor, depth)
-                ?: valueKind(src, v.text, at, opts.constants, v.nonNull, opts.modules, editor)
-                    .writesItself()
+                // A number or a boolean is as safe written as text, `count.toString()`.
+                ?: valueKind(src, v.text.removeSuffix(TO_STRING), at, opts.constants, v.nonNull, opts.modules, editor)
+                    .let { if (v.text.endsWith(TO_STRING)) it.digitsOrBoolean() else it.writesItself() }
         }
     }
 
 /**
- * Whether [t] is a call to one of Streamlord's helpers that writes nothing from outside as code: a name helper, `signal(...)`
- * and its like, given a name of the author's own; `statements(...)` given expressions each of the author's own; and any
- * other, which writes what it is given as a JavaScript string, `post(url)` or `js(text)`, or is an expression call of its
- * own, `postExpr(...)`, whose expression is judged where it is written. Null where [t] is no such call.
+ * Whether [t] is a call to one of Streamlord's helpers that writes nothing from outside as code: `statements(...)` given
+ * expressions each of the author's own; and any other, which refuses a name that is no signal's, `signal(name)`, writes what it
+ * is given as a JavaScript string, `post(url)` or `js(text)`, or is an expression call of its own, `postExpr(...)`, whose
+ * expression is judged where it is written. Null where [t] is no such call.
  */
 private fun ownHelper(
     src: String,
@@ -204,15 +287,13 @@ private fun ownHelper(
             depth < HELPER_DEPTH &&
                 call.arguments.all { a ->
                     val e = a.replaceFirst(ARGUMENT_NAME, "").trim()
-                    !e.startsWith("*") && ownText(src, opts, e, at, editor, depth + 1)
+                    // `*updates` of a marked `vararg`, whose arguments are each judged where it is called.
+                    if (e.startsWith("*")) {
+                        markedValue(src, opts, e.drop(1).trim(), at, editor)
+                    } else {
+                        ownText(src, opts, e, at, editor, depth + 1)
+                    }
                 }
-        }
-
-        in NAME_HELPERS -> {
-            val name =
-                call.arguments.firstOrNull { parameterOf(it) in NAME_PARAMETERS }
-                    ?: call.arguments.firstOrNull()?.takeIf { parameterOf(it) == null }
-            name != null && ownArgument(src, name, at, opts.constants, opts.modules, editor)
         }
 
         else -> {
@@ -221,13 +302,54 @@ private fun ownHelper(
     }
 }
 
-/** The parameter an argument is given to by name, `name` of `name = "x"`; null for one given by its place. */
-private fun parameterOf(argument: String): String? =
-    ARGUMENT_NAME
-        .find(argument)
-        ?.value
-        ?.substringBefore('=')
-        ?.trim()
+/** What `xs.joinToString("; ") { ... }` gives of each element, where the text between them is written out; null for any other. */
+private fun joined(t: String): String? {
+    val call = lastCall(t)?.takeIf { it.name == "joinToString" } ?: return null
+    if (splitTop(call.args, ",").any { it.isNotBlank() && stringLiteral(it.trim())?.interpolations?.isEmpty() != true }) return null
+    return call.lambda
+        ?.replaceFirst(LAMBDA_HEAD, "")
+        ?.let(::lambdaResult)
+        ?.takeIf { it.isNotBlank() }
+}
+
+/**
+ * What the `val` [name] is set to where that is an expression for Datastar: a call of the DSL's helpers, `val query = signal("q")`,
+ * text that reads a signal, `val many = "\$n > 3"`, or what a `@DatastarExpression` gives. Null for any other name.
+ */
+internal fun heldExpression(
+    src: String,
+    opts: Reading,
+    name: String,
+    at: Int,
+    links: Int = 0,
+): ValueText? {
+    val span = declarationOf(src, name, at)?.takeUnless { it.mutable }?.setTo ?: return null
+    val held = valueText(src, span) ?: return null
+
+    /** Whether [t] is what a marked one gives, or a `val` that holds that. A host with types answers it of the name itself. */
+    fun holds(
+        t: String,
+        held: ValueText,
+    ): Boolean =
+        opts.source.expressions == null && links < HELPER_DEPTH &&
+            (
+                markedValue(src, opts, t, held.start, opts.parts(held.start, held.end)) ||
+                    (KOTLIN_NAME.matchEntire(t) != null && heldExpression(src, opts, t, held.start, links + 1) != null)
+            )
+    val expression =
+        templateValues(held.text).all { v ->
+            val s = stringLiteral(v.text.trim())
+            if (s !=
+                null
+            ) {
+                s.writesSignals
+            } else {
+                helperCall(src, v.text.trim(), held.start, opts.modules, null) != null ||
+                    holds(v.text.trim(), held)
+            }
+        }
+    return held.takeIf { expression }
+}
 
 /**
  * The name of the `data-*` attribute the fix writes, by the value: a name, or the last of a chain of properties, in kebab case,
@@ -245,7 +367,7 @@ private fun Analyzer.attributeName(
 /**
  * The name of the `data-*` attribute a fix moves a value into, by [last], the last name of what the value is read from, in kebab
  * case: `display-name` of `displayName`, and `value` where there is none. One Datastar reads as its own, `data-text`, gets
- * `-value` after it.
+ * `-value` after it, and one that would read as its syntax before 1.0, `data-on-click`, or as a slip of it gets `value-` before it.
  */
 internal fun Catalog.datasetAttribute(
     last: String?,
@@ -254,17 +376,21 @@ internal fun Catalog.datasetAttribute(
     val kebab = last?.replaceFirstChar(Char::lowercaseChar)?.let(ClientCasing::kebab)
     val name = kebab?.takeIf { ATTRIBUTE_PART.matchEntire(it) != null } ?: "value"
 
-    fun taken(n: String) =
-        parseAttributeName("${CatalogNames.PREFIX}$n", CatalogNames.PREFIX)?.spec != null ||
-            parseAttributeName("${CatalogNames.PREFIX}$n", prefix)?.spec != null
-    return if (taken(name)) "$name-value" else name
+    val aliased = "$name-".startsWith("star-") || (prefix != CatalogNames.PREFIX && "${CatalogNames.PREFIX}$name".startsWith(prefix))
+    val spec = attributesByName[name]
+    val misread = attributes.any { it.keyed && "$name-".startsWith("${it.name}-") } || ElementsGuard.nearAttribute(name, "", true) != null
+    return when {
+        misread || aliased -> "value-$name"
+        spec != null -> "$name-value"
+        else -> name
+    }
 }
 
 /**
  * Where the statement [site] is starts, the call's own name, when it stands as a statement of its own, after a brace, a `;`
  * or a line that ends another; null where it has a receiver or stands in an expression or under an `if`.
  */
-private fun statementStart(
+internal fun statementStart(
     src: String,
     lex: KotlinLex,
     site: CallSite,

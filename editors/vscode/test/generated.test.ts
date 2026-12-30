@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { htmlElementInjectionGrammar, htmlInjectionGrammar, htmlPlaceholdersGrammar } from "../scripts/htmlGrammar.mjs";
 import { grammarText, kotlinDslInjectionGrammar, kotlinInjectionGrammar, kotlinTemplateInjectionGrammar } from "../scripts/kotlinGrammar.mjs";
 import { withExpressionWords } from "../scripts/expressionWords.mjs";
+import { diagnose } from "../src/analysis.ts";
 
 /** What `npm run build` writes from the catalog for VS Code's own HTML service and its snippets. */
 describe("generated files", () => {
@@ -23,6 +24,34 @@ describe("generated files", () => {
     assert.equal(snippets["data-preserve-attr"].body, 'data-preserve-attr="${2:value}"');
     const kotlin = JSON.parse(readFileSync(new URL("../snippets/kotlin.json", import.meta.url), "utf8"));
     assert.ok(Object.keys(kotlin).length >= 10);
+  });
+
+  it("an HTML snippet filled in as its placeholders suggest has no mistake in it", () => {
+    const snippets: Record<string, { body: string; description: string }> = JSON.parse(readFileSync(new URL("../snippets/html.json", import.meta.url), "utf8"));
+    // What two attributes need beside them: a request to follow, and the attribute that is filtered.
+    const beside: Record<string, string> = { "data-indicator": ` data-on:click="@get('/x')"`, "data-on-signal-patch-filter": ' data-on-signal-patch="x()"' };
+    const wrong = Object.entries(snippets).flatMap(([name, { body }]) => {
+      const filled = body.replace(/\$\{\d+:((?:\\\}|[^}])*)\}/g, (_, value: string) => value.replaceAll("\\}", "}"));
+      const tag = name === "data-nonce" ? "html" : "div";
+      const found = diagnose(`<${tag} ${filled}${beside[name] ?? ""}></${tag}>`, false, "data-", [], null, null, "html", "/page.html");
+      // That it needs Datastar Pro is so however it is filled in.
+      return found.filter((i) => i.code !== "pro-attribute").map((i) => `${filled}: [${i.code}] ${i.message}`);
+    });
+    assert.deepEqual(wrong, []);
+    assert.equal(snippets["data-computed"]?.body, 'data-computed:${1:name}="${2:expression}"');
+    assert.equal(snippets["data-style"]?.body, 'data-style:${1:property}="${2:expression}"');
+  });
+
+  it("says Pro once in the description of a Pro snippet", () => {
+    const snippets: Record<string, { description: string }> = JSON.parse(readFileSync(new URL("../snippets/html.json", import.meta.url), "utf8"));
+    assert.deepEqual(Object.values(snippets).map((s) => s.description).filter((d) => (d.match(/\bPro\b/g) ?? []).length > 1), []);
+    assert.match(snippets["data-persist"]?.description ?? "", /^Pro\. /);
+  });
+
+  // VS Code writes a command as its category, a colon and its title.
+  it("no command's title repeats its category", () => {
+    const { commands } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).contributes;
+    assert.deepEqual(commands.filter((c: { title: string; category: string }) => c.title.startsWith(c.category)), []);
   });
 
   // A hand edit to a generated grammar is lost at the next build: the generator is what to change.

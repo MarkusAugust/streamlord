@@ -56,6 +56,10 @@
     "inspection": "DatastarExpressionInspection"
   },
   {
+    "code": "bare-name",
+    "inspection": "DatastarExpressionInspection"
+  },
+  {
     "code": "unknown-option",
     "inspection": "DatastarExpressionInspection"
   },
@@ -136,6 +140,10 @@
     "inspection": "DatastarAttributeInspection"
   },
   {
+    "code": "indicator-loop",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
     "code": "indicator-shared",
     "inspection": "DatastarAttributeInspection"
   },
@@ -157,6 +165,14 @@
   },
   {
     "code": "computed-value",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "object-expected",
+    "inspection": "DatastarAttributeInspection"
+  },
+  {
+    "code": "unknown-event",
     "inspection": "DatastarAttributeInspection"
   },
   {
@@ -225,6 +241,10 @@
   },
   {
     "code": "selector-newline",
+    "inspection": "StreamlordMarkupInspection"
+  },
+  {
+    "code": "selector-element",
     "inspection": "StreamlordMarkupInspection"
   },
   {

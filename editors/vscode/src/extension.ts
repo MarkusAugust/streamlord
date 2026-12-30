@@ -88,7 +88,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }
     const signalsDefined = defined(document);
     const others = signalsDefined && kotlin ? signals.driftExcept(document.uri) : null;
-    const found = checks.issues(document.uri.toString(), document.getText(), kotlin, prefix(), kotlin ? signals.allConstants() : [], signalsDefined, others, document.languageId, signals.withoutStreamlord());
+    const found = checks.issues(document.uri.toString(), document.getText(), kotlin, prefix(), kotlin ? signals.allConstants() : [], signalsDefined, others, document.languageId, signals.withoutStreamlord(), kotlin ? signals.marked() : undefined);
     issues.set(document.uri, found);
     diagnostics.set(
       document.uri,

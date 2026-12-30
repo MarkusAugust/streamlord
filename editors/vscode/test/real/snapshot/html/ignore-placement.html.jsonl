@@ -1,5 +1,5 @@
 {"what":"file","language":"html"}
-{"what":"diagnostic","code":"unknown-signal","link":"https://streamlord.sobernetics.no/messages/#unknown-signal","message":"No markup or code in the project defines the signal 'hidden'. Declared by pages outside this project, or patched from JSON text built elsewhere? Open the folder that holds both, or turn the setting streamlord.diagnostics.unknownSignals off.","range":"16:18-16:25","severity":"Warning","source":"streamlord"}
+{"what":"diagnostic","code":"unknown-signal","link":"https://streamlord.sobernetics.no/messages/#unknown-signal","message":"No markup or code in the project defines the signal 'hidden'. If a page outside this project declares it, or JSON built elsewhere patches it, open the folder that holds both, or turn the setting streamlord.diagnostics.unknownSignals off.","range":"16:18-16:25","severity":"Warning","source":"streamlord"}
 {"what":"hover","at":"2:2-2:7","answers":[{"contents":[{"value":"fdc1be1c8ebe"}],"range":"2:2-2:7"}]}
 {"what":"hover","at":"2:8-2:19","answers":[{"contents":[{"value":"16e40a9dc5a3"}],"range":"2:8-2:19"}]}
 {"what":"hover","at":"2:21-2:24","answers":[{"contents":[{"value":"4a87e9ccd6f2"}],"range":"2:21-2:24"}]}

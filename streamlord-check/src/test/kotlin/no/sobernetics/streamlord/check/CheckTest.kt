@@ -54,6 +54,42 @@ class CheckTest {
     private val rows = "package shop\ndata class Row(val count: Int, val label: String)\nfun rows(): List<Row> = emptyList()\n"
 
     @Test
+    fun `a component library's marked helpers pass, and what they are given from outside does not`() {
+        write(
+            "src/main/kotlin/kit/Widget.kt",
+            """
+            package kit
+            import no.sobernetics.streamlord.html.*
+            import kotlinx.html.*
+            class Widget(private val id: String, private val url: String) {
+                @DatastarExpression
+                val busy = signal("loading_" + id)
+                @DatastarExpression
+                fun load(@DatastarExpression vararg updates: String): String = loadFrom(url, *updates)
+                @DatastarExpression
+                fun loadFrom(part: String, @DatastarExpression vararg updates: String): String =
+                    statements(*updates, set("loading_" + id, true), get(part))
+            }
+            fun FlowContent.runOnce(@DatastarExpression expression: String) { div { dataInit(expression) } }
+            """.trimIndent(),
+        )
+        val page =
+            "package page\nimport kit.*\nimport no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\n" +
+                "fun FlowContent.page(w: Widget, name: String) {\n    div { dataAttr(\"aria-busy\", w.busy + \" ? 'true' : 'false'\") }\n" +
+                "    button { dataOnClick(w.load(set(\"page\", 1))) }\n    runOnce(w.load())\n"
+        write("src/main/kotlin/page/Page.kt", "$page}\n")
+        val ran = check()
+        assertEquals(0, ran.exit, ran.out + ran.err)
+        write("src/main/kotlin/page/Page.kt", "$page    runOnce(name)\n    span { dataText(name) }\n    runOnce(w.load(name))\n}\n")
+        val outside = check()
+        assertEquals(1, outside.exit, outside.out)
+        assertEquals(
+            listOf("9:13", "10:21", "11:20"),
+            Regex("""Page\.kt:(\d+:\d+): warning""").findAll(outside.out).map { it.groupValues[1] }.toList(),
+        )
+    }
+
+    @Test
     fun `a value is judged by the type it has in another file`() {
         write("src/main/kotlin/shop/Rows.kt", rows)
         write(

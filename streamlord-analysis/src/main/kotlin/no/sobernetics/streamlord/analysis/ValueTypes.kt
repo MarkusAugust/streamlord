@@ -62,8 +62,8 @@ private fun resolvedFact(type: String): ValueFact? {
     }
 }
 
-/** The classes of java.time whose text has a fixed form: final, or an enum without bodies, so nothing writes another. */
-private val TIME_TYPES =
+/** The classes of a date, a time or a UUID whose text has a fixed form: final, or an enum without bodies, so nothing writes another. */
+internal val TIME_TYPES =
     listOf(
         "LocalDate",
         "LocalTime",
@@ -80,7 +80,9 @@ private val TIME_TYPES =
         "Period",
         "DayOfWeek",
         "Month",
-    ).mapTo(HashSet()) { "java.time.$it" }
+    ).mapTo(HashSet()) { "java.time.$it" } +
+        listOf("java.util.UUID", "kotlin.uuid.Uuid", "kotlin.time.Instant", "kotlin.time.Duration") +
+        listOf("Instant", "LocalDate", "LocalTime", "LocalDateTime").map { "kotlinx.datetime.$it" }
 
 /**
  * Whether a resolved [type], by its name in full as [ValueAnswer.type] has it, is one of Kotlin's numbers or its Boolean, which

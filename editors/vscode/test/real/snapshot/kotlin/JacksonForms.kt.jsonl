@@ -1,5 +1,5 @@
 {"what":"file","language":"kotlin"}
-{"what":"hover","at":"15:11-15:22","answers":[{"contents":[{"value":"72a588cb09f2"}],"range":"15:11-15:22"}]}
+{"what":"hover","at":"15:11-15:22","answers":[{"contents":[{"value":"d49f6ec12e1e"}],"range":"15:11-15:22"}]}
 {"what":"rename","at":"1:1-17:1","error":"No signal here to rename."}
 {"what":"scopes","line":5,"tokens":[["import","meta.dsl-file.streamlord identifier.kotlin"],[" ","meta.dsl-file.streamlord"],["no","meta.dsl-file.streamlord identifier.kotlin"],[".","meta.dsl-file.streamlord"],["sobernetics","meta.dsl-file.streamlord identifier.kotlin"],[".","meta.dsl-file.streamlord"],["streamlord","meta.dsl-file.streamlord identifier.kotlin"],[".","meta.dsl-file.streamlord"],["html","meta.dsl-file.streamlord identifier.kotlin"],[".*","meta.dsl-file.streamlord"]]}
 {"what":"scopes","line":6,"tokens":[["import","meta.dsl-file.streamlord identifier.kotlin"],[" ","meta.dsl-file.streamlord"],["kotlinx","meta.dsl-file.streamlord identifier.kotlin"],[".","meta.dsl-file.streamlord"],["html","meta.dsl-file.streamlord identifier.kotlin"],[".*","meta.dsl-file.streamlord"]]}

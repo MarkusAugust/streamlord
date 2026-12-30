@@ -1,7 +1,7 @@
 <html>
 <body>
 A signal that an expression reads but no file in the project defines: <code>data-on:click="$telefon++"</code> on a page whose
-<code>data-signals:teller</code> declares <code>$teller</code>. Datastar reads it as <code>undefined</code> and says nothing.
+<code>data-signals:teller</code> declares <code>$teller</code>. Datastar reads it as an empty string and says nothing.
 When a defined name is close, the quick fix writes it.
 <p>
 A signal is defined by a <code>data-signals</code>, <code>data-bind</code>, <code>data-ref</code>, <code>data-indicator</code>,
@@ -13,8 +13,8 @@ another repository, is reported too; suppress it there, or turn the inspection o
 <p>
 The other direction is reported in a Kotlin file: a signal the server reads, through a property of a <code>@Serializable</code>
 class that <code>readSignals</code> reads into or a lookup such as <code>signals.string("query")</code>, that no page in the project
-declares. The handler gets the default, or null, and nobody is told. This is the <code>signal-never-declared</code> check that
-<code>signalDrift</code> runs in your own tests. A handler that patches a class, <code>patchSignals(Form(...))</code>, declares
+declares. The handler gets the property's default, or null from a lookup, and nobody is told; a property without a default fails
+the read. This is <code>signal-never-declared</code>, which the check in the build finds too. A handler that patches a class, <code>patchSignals(Form(...))</code>, declares
 its properties as a page does. A page that declares its signals through a codec whose names the check cannot read turns
 the check off, and a hint on the first read of each file says so. So do signals written at run time and a patch of a class
 it cannot read, for a class without <code>@Serializable</code>.

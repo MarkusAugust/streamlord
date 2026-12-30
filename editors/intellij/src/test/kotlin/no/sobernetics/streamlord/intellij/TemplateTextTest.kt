@@ -38,7 +38,7 @@ class TemplateTextTest : BasePlatformTestCase() {
         assertEquals(
             listOf(
                 "Unknown Datastar attribute data-signal. Did you mean data-signals?",
-                "data-on needs a key, e.g. data-on:<event>=\"expr\".",
+                "data-on needs a key, e.g. data-on:click=\"...\".",
             ),
             descriptions("template.ftl"),
         )

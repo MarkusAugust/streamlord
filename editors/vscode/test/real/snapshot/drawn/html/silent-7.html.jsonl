@@ -1,4 +1,7 @@
 {"what":"file","language":"html"}
+{"what":"diagnostic","code":"bare-name","link":"https://streamlord.sobernetics.no/messages/#bare-name","message":"JavaScript has no variable fns, unless a script on the page declares it. For a signal, write $fns.","range":"1:150-1:153","severity":"Warning","source":"streamlord"}
+{"what":"action","at":"1:1-2:1","n":0,"after":"<div data-computed=\"{a: $x ? () => 1 : () => 2, b: new Function('return 7'), c: 'a' &amp;&amp; (() => 2), d: $f, e: f`x`}\"></div><div data-computed=\"$fns\"></div>\n","edits":[{"file":"drawn/html/silent-7.html","range":"1:150-1:153","text":"$fns"}],"kind":"quickfix","preferred":false,"title":"Change to $fns"}
+{"what":"action","at":"1:150-1:153","n":0,"after":"<div data-computed=\"{a: $x ? () => 1 : () => 2, b: new Function('return 7'), c: 'a' &amp;&amp; (() => 2), d: $f, e: f`x`}\"></div><div data-computed=\"$fns\"></div>\n","edits":[{"file":"drawn/html/silent-7.html","range":"1:150-1:153","text":"$fns"}],"kind":"quickfix","preferred":false,"title":"Change to $fns"}
 {"what":"hover","at":"1:2-1:5","answers":[{"contents":[{"value":"4a87e9ccd6f2"}],"range":"1:2-1:5"}]}
 {"what":"hover","at":"1:6-1:19","answers":[{"contents":[{"value":"f24d260f81ba"}],"range":"1:6-1:19"}]}
 {"what":"hover","at":"1:25-1:27","answers":[{"contents":["**$x**\n\nDatastar reads it as `$['x']`, the signal path x in its store."],"range":"1:25-1:27"}]}

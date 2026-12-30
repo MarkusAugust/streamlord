@@ -120,6 +120,7 @@ public enum class IssueCode(
     SIGNAL_NOT_READ("signal-not-read"),
     STATEMENT_SPLIT("statement-split"),
     SCOPE_NAME("scope-name"),
+    BARE_NAME("bare-name"),
     UNKNOWN_OPTION("unknown-option"),
     OPTION_VALUE("option-value"),
     ACTION_ARITY("action-arity"),
@@ -140,12 +141,15 @@ public enum class IssueCode(
     PREFIX_MISMATCH("prefix-mismatch"),
     INDICATOR_WITHOUT_ACTION("indicator-without-action"),
     INDICATOR_ORDER("indicator-order"),
+    INDICATOR_LOOP("indicator-loop"),
     INDICATOR_SHARED("indicator-shared"),
     INDICATOR_INVALID_FORM("indicator-invalid-form"),
     SHOW_WITH_HIDDEN("show-with-hidden"),
     REPEATED_ATTRIBUTE("repeated-attribute"),
     SIGNAL_NAME("signal-name"),
     COMPUTED_VALUE("computed-value"),
+    OBJECT_EXPECTED("object-expected"),
+    UNKNOWN_EVENT("unknown-event"),
     FILTER_PATTERN("filter-pattern"),
     SIGNAL_NULL("signal-null"),
     MISSING_NONCE("missing-nonce"),
@@ -163,6 +167,7 @@ public enum class IssueCode(
     SELECTOR_WITHOUT_TRANSITION("selector-without-transition"),
     BLANK_SELECTOR("blank-selector"),
     SELECTOR_NEWLINE("selector-newline"),
+    SELECTOR_ELEMENT("selector-element"),
     SCRIPT_CLOSE("script-close"),
     EVENT_REFUSED("event-refused"),
     STRAY_TEMPLATE_END("stray-template-end"),
@@ -221,7 +226,7 @@ public class Issue internal constructor(
 
     /**
      * The issue as one line in the form compilers write and IDEs and CI make clickable:
-     * `src/main/kotlin/Page.kt:12:5: error: Kotlin interpolates $count ... [kotlin-interpolation]`.
+     * `src/main/kotlin/Page.kt:12:5: error: Kotlin fills in $count ... [kotlin-interpolation]`.
      * [file] is written as given; [source] is the text the issue was found in.
      */
     public fun format(

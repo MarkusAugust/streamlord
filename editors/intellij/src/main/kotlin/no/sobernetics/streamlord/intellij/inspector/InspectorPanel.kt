@@ -170,8 +170,8 @@ class InspectorPanel(
     private val stopButton = JButton("Stop").apply { isEnabled = false }
 
     /** The replay of the store, as VS Code has it: buttons, so Tab reaches each and Space presses it, and where it is beside them. */
-    private val backButton = replayButton("Back", "The store after the event before") { history.back() }
-    private val forwardButton = replayButton("Forward", "The store after the event after") { history.forward() }
+    private val backButton = replayButton("Back", "The signals as they were one event earlier") { history.back() }
+    private val forwardButton = replayButton("Forward", "The signals as they were one event later") { history.forward() }
     private val liveButton = replayButton("Live", "The store as it is now") { history.toLive() }
     private val replayAt = Plain("Live", Font.PLAIN)
 

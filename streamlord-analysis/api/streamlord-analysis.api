@@ -24,6 +24,7 @@ public final class no/sobernetics/streamlord/analysis/IssueCode : java/lang/Enum
 	public static final field ACTION_ARITY Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field ACTION_SPACE Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field ATTRIBUTE_NAME_CASE Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field BARE_NAME Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field BLANK_SELECTOR Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field COMPUTED_VALUE Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field EMPTY_EXPRESSION Lno/sobernetics/streamlord/analysis/IssueCode;
@@ -32,6 +33,7 @@ public final class no/sobernetics/streamlord/analysis/IssueCode : java/lang/Enum
 	public static final field FETCH_EVENT_TYPE Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field FILTER_PATTERN Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field INDICATOR_INVALID_FORM Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field INDICATOR_LOOP Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field INDICATOR_ORDER Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field INDICATOR_SHARED Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field INDICATOR_WITHOUT_ACTION Lno/sobernetics/streamlord/analysis/IssueCode;
@@ -48,6 +50,7 @@ public final class no/sobernetics/streamlord/analysis/IssueCode : java/lang/Enum
 	public static final field MISSING_VALUE Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field MODE_NEEDS_SELECTOR Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field MODIFIER_ARGS Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field OBJECT_EXPECTED Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field ONE_VALUE Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field OPTION_VALUE Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field PREFIX_MISMATCH Lno/sobernetics/streamlord/analysis/IssueCode;
@@ -56,6 +59,7 @@ public final class no/sobernetics/streamlord/analysis/IssueCode : java/lang/Enum
 	public static final field REPEATED_ATTRIBUTE Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field SCOPE_NAME Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field SCRIPT_CLOSE Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field SELECTOR_ELEMENT Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field SELECTOR_NEWLINE Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field SELECTOR_WITHOUT_TRANSITION Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field SHOW_WITH_HIDDEN Lno/sobernetics/streamlord/analysis/IssueCode;
@@ -73,6 +77,7 @@ public final class no/sobernetics/streamlord/analysis/IssueCode : java/lang/Enum
 	public static final field UNEXPECTED_VALUE Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field UNKNOWN_ACTION Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field UNKNOWN_ATTRIBUTE Lno/sobernetics/streamlord/analysis/IssueCode;
+	public static final field UNKNOWN_EVENT Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field UNKNOWN_MODIFIER Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field UNKNOWN_OPTION Lno/sobernetics/streamlord/analysis/IssueCode;
 	public static final field UNKNOWN_SIGNAL Lno/sobernetics/streamlord/analysis/IssueCode;

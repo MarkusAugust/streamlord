@@ -1,9 +1,11 @@
 package no.sobernetics.streamlord.analysis
 
 import no.sobernetics.streamlord.core.InternalStreamlordApi
+import no.sobernetics.streamlord.core.client.asciiLowercase
 import no.sobernetics.streamlord.core.client.regex
 import no.sobernetics.streamlord.core.domain.ElementPatchMode
 import no.sobernetics.streamlord.core.domain.EventRules
+import no.sobernetics.streamlord.core.json.JsonParser
 import kotlin.time.Duration
 import kotlin.time.DurationUnit
 import kotlin.time.toDuration
@@ -68,6 +70,7 @@ internal fun eventArgumentIssues(
     selector: Arg?,
     calls: EventCalls,
     prefix: String,
+    page: PageNames,
 ): List<Issue> {
     val name = calls.nameOf(site) ?: return emptyList()
     val call = EVENT_CALLS.getValue(name)
@@ -79,8 +82,9 @@ internal fun eventArgumentIssues(
         end: Int,
         problem: String?,
         code: IssueCode = IssueCode.EVENT_REFUSED,
+        advice: String = "",
     ) {
-        if (problem != null) out += Issue(start, end, "$name throws: $problem.", Severity.ERROR, code)
+        if (problem != null) out += Issue(start, end, "$name throws: $problem.$advice", Severity.ERROR, code)
     }
 
     fun selectorIssue(
@@ -90,9 +94,18 @@ internal fun eventArgumentIssues(
         s ?: return
         val line = EventRules.selector(s.text, field)
         if (line != null) {
-            refused(s.start, s.end, line, if (s.text.isBlank()) IssueCode.BLANK_SELECTOR else IssueCode.SELECTOR_NEWLINE)
-        } else if (call.response) {
+            val blank = s.text.isBlank()
+            val advice =
+                when {
+                    blank -> ""
+                    s.raw && '\n' !in s.text.trim() -> " Put it on one line, or add .trim()."
+                    else -> " Put it on one line."
+                }
+            refused(s.start, s.end, line, if (blank) IssueCode.BLANK_SELECTOR else IssueCode.SELECTOR_NEWLINE, advice)
+        } else if (call.response && EventRules.headerSelector(s.text) != null) {
             refused(s.start, s.end, EventRules.headerSelector(s.text))
+        } else if (calls.ours(site)) {
+            bareSelectorIssue(s, page)?.let { out += it }
         }
     }
     val takes = call.takes ?: return out
@@ -106,7 +119,12 @@ internal fun eventArgumentIssues(
         }
 
         "signals" -> {
-            literal(first)?.let { refused(it.start, it.end, EventRules.signals(it.text)) }
+            literal(first)?.let {
+                // Text that is no JSON at all, `{a: 1}`: what else is refused, the reason names.
+                val json = runCatching { JsonParser.parse(it.text) }.isSuccess
+                val advice = if (json) "" else " Write strict JSON, such as {\"count\": 1}, or pairs, patchSignals(\"count\" to 1)."
+                refused(it.start, it.end, EventRules.signals(it.text), advice = advice)
+            }
         }
 
         "url" -> {
@@ -143,6 +161,45 @@ internal fun eventArgumentIssues(
     }
     return out
 }
+
+/**
+ * `selector = "list"`, an id or a class without its `#` or its dot: a word alone matches elements of that name, and HTML has
+ * none of this one. A name with a hyphen may be a custom element's, and is told only where the [page] gives an element that id.
+ */
+private fun bareSelectorIssue(
+    s: KotlinString,
+    page: PageNames,
+): Issue? {
+    val word = s.text.trim()
+    if (!namesNoElement(word)) return null
+    if (page.hasElement(word) || ('-' in word && !page.hasId(word))) return null
+    val at = s.toSource(s.text.indexOf(word), s.text.indexOf(word) + word.length)
+    val id = Fix("Change to #$word", at.first, at.first, "#", preferred = page.hasId(word))
+    val cls = Fix("Change to .$word", at.first, at.first, ".", preferred = page.hasClass(word))
+    return Issue(
+        s.start,
+        s.end,
+        "The selector $word matches elements named <$word>, and HTML has none. Write #$word for an id, or .$word for a class.",
+        Severity.WARNING,
+        IssueCode.SELECTOR_ELEMENT,
+        if (page.hasClass(word) && !page.hasId(word)) listOf(cls, id) else listOf(id, cls),
+    )
+}
+
+/** Whether the selector [word] is a name alone, and that of no element of HTML or SVG. A custom element's has a hyphen. */
+internal fun namesNoElement(word: String): Boolean =
+    BARE_WORD.matchEntire(word) != null && word.asciiLowercase().let { it !in HTML_ELEMENTS && it !in OTHER_ELEMENTS && !isSvgElement(it) }
+
+/** The elements browsers know beside [HTML_ELEMENTS]: HTML's obsolete and newest ones, and MathML's. */
+private val OTHER_ELEMENTS =
+    (
+        "acronym applet basefont bgsound big blink center dir font frame frameset geolocation image isindex keygen listing marquee " +
+            "menuitem multicol nextid nobr noembed noframes param permission plaintext portal rb rtc selectedcontent spacer strike tt " +
+            "xmp annotation annotation-xml maction math menclose merror mfenced mfrac mi mmultiscripts mn mo mover mpadded mphantom " +
+            "mprescripts mroot mrow ms mspace msqrt mstyle msub msubsup msup mtable mtd mtext mtr munder munderover none semantics"
+    ).split(' ').toSet()
+
+private val BARE_WORD = regex("""[A-Za-z][\w-]*""")
 
 /**
  * A `viewTransitionSelector` that [site] gives without `useViewTransition = true`: the client reads
@@ -196,7 +253,13 @@ internal fun blankElementsIssue(
     // A selector the code computes is taken to be one, which judges the fewest elements as none.
     val given = selector?.text?.takeIf { it != "null" }?.let { literal(selector)?.text ?: "#" }
     val problem = EventRules.elements(elements.text, mode, given, null, EVENT_CALLS.getValue(name).response) ?: return null
-    return Issue(elements.start, elements.end, "$name throws: $problem.", Severity.ERROR, IssueCode.EVENT_REFUSED)
+    val advice =
+        if (EVENT_CALLS.getValue(name).stream && mode != ElementPatchMode.INNER) {
+            " To remove an element, call removeElements(\"#id\"). To empty one, use mode = ElementPatchMode.INNER."
+        } else {
+            ""
+        }
+    return Issue(elements.start, elements.end, "$name throws: $problem.$advice", Severity.ERROR, IssueCode.EVENT_REFUSED)
 }
 
 /** The message of a patch in [mode] that [site] makes without a selector, in core's words. */

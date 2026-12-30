@@ -27,6 +27,18 @@ internal class JsSyntaxError(
     public val after: Int,
 ) : RuntimeException(message)
 
+/** What the parser says of a target of `=` or `++` that holds nothing to change. */
+internal const val NOT_ASSIGNABLE = "This cannot be assigned to"
+
+/** The same of a target read with `?.`. */
+internal const val ASSIGNED_THROUGH_CHAIN = "?. cannot be assigned through"
+
+/** What it says of a parameter that is no name and no pattern of names. */
+internal const val NOT_A_PARAMETER = "This cannot be a parameter"
+
+/** The most a message shows of the token it is about. */
+private const val LONGEST_SHOWN = 30
+
 internal object JsParser {
     /** The error for [source], or null when it parses. */
     public fun error(source: String): JsSyntaxError? = parse(source).error
@@ -49,11 +61,17 @@ internal object JsParser {
     ): Parsed {
         val parser = Parser(source)
         return try {
-            how(parser).let { Parsed(it, null, it, parser.bound) }
+            how(parser).let { Parsed(it, null, it, parser.declared, parser.assigned) }
         } catch (e: JsSyntaxError) {
-            Parsed(emptyList(), e, parser.made, parser.bound)
+            Parsed(emptyList(), e, parser.made, parser.declared, parser.assigned)
         } catch (_: StackExhausted) {
-            Parsed(emptyList(), JsSyntaxError("Not enough stack space to parse input", 0, source.length, -1), emptyList(), emptySet())
+            Parsed(
+                emptyList(),
+                JsSyntaxError("Not enough stack space to parse input", 0, source.length, -1),
+                emptyList(),
+                emptySet(),
+                emptySet(),
+            )
         }
     }
 }
@@ -73,12 +91,14 @@ internal class Parsed(
      * them, and what opened as an object may have turned out a block or a pattern had the text gone on.
      */
     val finished: List<JsNode>,
-    /**
-     * The names the source gives a meaning of its own somewhere: one it declares, a parameter, a function's
-     * name, a label, the target of an `=`. A read of one may be of that and not of a name from outside.
-     */
-    val bound: Set<String>,
-)
+    /** The names the source declares somewhere: a variable, a parameter, a function's name, a label, a name in a pattern. */
+    val declared: Set<String>,
+    /** The names the source sets with an `=`, which it need not declare. */
+    val assigned: Set<String>,
+) {
+    /** The names the source gives a meaning of its own somewhere. A read of one may be of that and not of a name from outside. */
+    val bound: Set<String> get() = declared + assigned
+}
 
 private enum class T { NAME, KEYWORD, NUM, STRING, TEMPLATE, REGEX, PUNCT, PRIVATE_NAME, EOF }
 
@@ -342,8 +362,11 @@ private class Parser(
     /** Every expression read, each after the nodes it holds. */
     val made = ArrayList<JsNode>()
 
-    /** [Parsed.bound]. */
-    val bound = HashSet<String>()
+    /** [Parsed.declared]. */
+    val declared = HashSet<String>()
+
+    /** [Parsed.assigned]. */
+    val assigned = HashSet<String>()
 
     fun parseProgram(): List<JsNode> {
         strict = strictDirective(0)
@@ -402,6 +425,9 @@ private class Parser(
         if (at == tok.start) {
             if (tok.type == T.EOF) raise(at, "Unexpected end of input")
             if (tok.type == T.KEYWORD) raise(at, "Unexpected keyword '${tok.value}'")
+            val line = src.substring(tok.start, tok.end).lineSequence().first()
+            val shown = if (line.length > LONGEST_SHOWN) line.take(LONGEST_SHOWN) + "..." else line
+            raise(at, if (tok.type == T.STRING) "Unexpected $shown" else "Unexpected '$shown'")
         }
         raise(at, "Unexpected token")
     }
@@ -508,7 +534,7 @@ private class Parser(
         if (ref == null) return
         if (ref.trailingComma > -1) raise(ref.trailingComma, "Comma is not permitted after the rest element")
         val parens = if (isAssign) ref.parenthesizedAssign else ref.parenthesizedBind
-        if (parens > -1) raise(parens, if (isAssign) "Assigning to rvalue" else "Parenthesized pattern")
+        if (parens > -1) raise(parens, if (isAssign) NOT_ASSIGNABLE else "Parenthesized pattern")
     }
 
     private fun checkExpressionErrors(
@@ -842,7 +868,7 @@ private class Parser(
         val startsWithName = tok.type == T.NAME
         val expr = parseExpression()
         if (startsWithName && expr.type == JsKind.IDENT && eat(":")) {
-            bound += maybeName
+            declared += maybeName
             parseLabeledStatement(start, maybeName, expr, context)
         } else {
             semicolon()
@@ -878,7 +904,10 @@ private class Parser(
                 (label == null || it.name == label) &&
                     ((it.kind != null && (isBreak || it.kind == "loop")) || (label != null && isBreak))
             }
-        if (!found) raise(start, "Unsyntactic $keyword")
+        if (!found) {
+            val outside = if (isBreak) "break outside a loop or switch" else "continue outside a loop"
+            raise(start, if (label == null) outside else "$keyword to $label, which labels nothing it can go to")
+        }
     }
 
     private fun parseLabeledStatement(
@@ -1147,7 +1176,7 @@ private class Parser(
         awaitPos = 0
         awaitIdentPos = 0
         enterScope(functionFlags(isAsync, generator))
-        if (statement and FUNC_STATEMENT == 0 && tok.type == T.NAME) id = parseIdent().also { bound += it.name }
+        if (statement and FUNC_STATEMENT == 0 && tok.type == T.NAME) id = parseIdent().also { declared += it.name }
         expect("(")
         val params = parseBindingList(")", allowEmpty = false, allowTrailingComma = true)
         checkYieldAwaitInDefaultParams()
@@ -1371,6 +1400,7 @@ private class Parser(
         when (node.type) {
             JsKind.IDENT -> {
                 if (inAsync() && node.name == "await") raise(node.start, "Cannot use 'await' as identifier inside an async function")
+                if (!isBinding) assigned += node.name
             }
 
             JsKind.OBJECT_PATTERN, JsKind.ARRAY_PATTERN, JsKind.ASSIGN_PATTERN, JsKind.REST -> {}
@@ -1413,12 +1443,12 @@ private class Parser(
             }
 
             JsKind.CHAIN -> {
-                raise(node.start, "Optional chaining cannot appear in left-hand side")
+                raise(node.start, ASSIGNED_THROUGH_CHAIN)
             }
 
             else -> {
                 // A member such as `a.b` can be assigned to, but a parameter cannot be one.
-                if (node.type != JsKind.MEMBER || isBinding) raise(node.start, "Assigning to rvalue")
+                if (node.type != JsKind.MEMBER || isBinding) raise(node.start, if (isBinding) NOT_A_PARAMETER else NOT_ASSIGNABLE)
             }
         }
         return node
@@ -1493,7 +1523,7 @@ private class Parser(
                     raise(expr.start, "${if (isBind) "Binding " else "Assigning to "}$name in strict mode")
                 }
                 if (isBind) {
-                    bound += name
+                    declared += name
                     if (bind == Bind.LEXICAL && name == "let") raise(expr.start, "let is disallowed as a lexically bound name")
                     if (clashes != null && !clashes.add(name)) raise(expr.start, "Argument name clash")
                     if (bind != Bind.OUTSIDE) declareName(name, bind, expr.start)
@@ -1501,7 +1531,7 @@ private class Parser(
             }
 
             JsKind.CHAIN -> {
-                raise(expr.start, "Optional chaining cannot appear in left-hand side")
+                raise(expr.start, ASSIGNED_THROUGH_CHAIN)
             }
 
             JsKind.MEMBER -> {
@@ -1509,7 +1539,7 @@ private class Parser(
             }
 
             else -> {
-                raise(expr.start, "${if (isBind) "Binding" else "Assigning to"} rvalue")
+                raise(expr.start, if (isBind) NOT_A_PARAMETER else NOT_ASSIGNABLE)
             }
         }
     }
@@ -1585,7 +1615,6 @@ private class Parser(
             // A shorthand default such as `{a = 1}` turned out to sit in a pattern after all.
             if (ref.shorthandAssign >= left.start) ref.shorthandAssign = -1
             if (op == "=") checkLValPattern(left) else checkLValSimple(left)
-            if (op == "=" && left.type == JsKind.IDENT) bound += left.name
             next()
             val right = parseMaybeAssign(forInit)
             if (oldDoubleProto > -1) ref.doubleProto = oldDoubleProto

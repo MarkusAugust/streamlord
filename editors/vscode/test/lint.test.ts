@@ -65,8 +65,8 @@ describe("what the analysis finds in the open documents", () => {
     assert.equal(issue?.code, "unknown-signal");
     assert.equal(
       issue!.message,
-      "No markup or code in the project defines the signal 'nope'. Declared by pages outside this project, or patched from JSON text built elsewhere? " +
-        "Open the folder that holds both, or turn the setting streamlord.diagnostics.unknownSignals off.",
+      "No markup or code in the project defines the signal 'nope'. If a page outside this project declares it, or JSON built elsewhere patches it, " +
+        "open the folder that holds both, or turn the setting streamlord.diagnostics.unknownSignals off.",
     );
   });
 
