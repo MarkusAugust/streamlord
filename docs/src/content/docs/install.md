@@ -76,7 +76,16 @@ dependencies {
 </dependencies>
 ```
 
-This works for WebMVC and for WebFlux.
+This works for WebMVC and for WebFlux. On WebFlux Spring itself needs two more libraries to answer
+with a `Flow` and to call a `suspend` handler, both in versions Boot manages:
+
+```kotlin sample=none
+implementation("org.jetbrains.kotlinx:kotlinx-coroutines-reactor")
+implementation("org.jetbrains.kotlin:kotlin-reflect")
+```
+
+Without them a stream is empty and the handler answers `500`, with a `NullPointerException` in the
+log.
 
 ### What each line is
 
@@ -163,6 +172,10 @@ library you already use:
 | kotlinx.serialization | `streamlord-json-kotlinx` |
 | Jackson 3, as Spring Boot 4 does | `streamlord-json-jackson` |
 | Jackson 2 | `streamlord-json-jackson2` |
+
+Jackson reads a Kotlin class only with its Kotlin module on the classpath:
+`tools.jackson.module:jackson-module-kotlin` for Jackson 3, and
+`com.fasterxml.jackson.module:jackson-module-kotlin` for Jackson 2.
 
 **Datastar Pro.** `streamlord-kotlinx-html-datastar-pro` adds DSL helpers for the Pro attributes, such as
 `dataPersist`. It does not include Pro: the helpers do nothing until you load the Pro script you

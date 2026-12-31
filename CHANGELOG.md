@@ -32,8 +32,24 @@ All notable changes to Streamlord are recorded here. The format follows
   marked parameter is given are judged like any other expression. `value-as-expression` names it, with a quick
   fix that adds it to a helper of the same file, called by its name alone. IntelliJ and the `check` tasks see it in a library too.
 
+- `expression-syntax` tells of an assignment helper after `&&`, `||` or `??`, `"evt.key === 'a' && " + set("open", false)`, which
+  JavaScript refuses without parentheses, with a quick fix.
+- `value-as-expression` judges more places where a value from outside becomes code: `payloadExpr = q` and the other options that
+  take an expression, also in your own function on `FetchOptions`, the expressions of a `SignalFilter`, `attributes["data-on:click"] = q`, `dataSignals(Form::email, q)`, a lambda given to a marked parameter, and what a
+  function with a marked receiver is called on. A build that has one of these now fails on it.
+
 ### Fixed
 
+- Expressions put together in ordinary Kotlin are read as your own: a template in a branch of `if`, `when` or `try`,
+  `listOfNotNull(...).joinToString("; ")`, `buildString`, `let` and `run`, `ids.map { get("/rows/$it") }`, `load ?: return`, a marked list and its elements, and a `val` set to
+  `signal("n") + " > 0"`, which was an error with a fix that broke the page. With types, a marked operator or infix function is read too.
+- `value-as-expression` and `unsafe-interpolation` say what can be marked, and advise `js(text)` or `set("name", text)`. `get(url)` was
+  advised too, but an address from outside chooses which server answers the page.
+- `dataOnClick("/todos")` was called an unterminated regular expression. The message now says that it is an address, and the
+  fix writes `@get('/todos')`. `"$open_$id"` is told to be written `${signal("open_$id")}`.
+- An empty default of a marked parameter, `onPick: String = ""`, and `"!($this)"` are no longer warned of as mistakes of their own.
+- `val path = "/api" + "/heroes/" + id`, with an `id` that is a number, is your own words, as `"/api/heroes/$id"` is.
+- The analysis of a file with thousands of elements that use `hidden`, and of an expression with thousands of `let`, takes a fraction of the time.
 - `kotlin-interpolation` advises what its first quick fix writes. `dataOnClick("$count++")` was told to
   write `signal("count")`, which counts nothing, while the fix wrote `increment("count")`; `!$open`,
   `$count--`, `$open = !$open` and `$user.name` got wrong advice the same way. The message is one

@@ -245,6 +245,23 @@ private fun attributesForm(prefix: String): AttributesForm =
 /** What may follow the value of an assignment: the end of the statement, or a comment before it, nothing more of an expression. */
 private val STATEMENT_END = regex("""[ \t]*(?:[;}\n\r]|//|/\*|$)""")
 
+/** The key of a pair and the `to` after it. */
+private val KEY_BEFORE = regex("""^[\s\S]*?\sto\s+""")
+
+/** The helpers that write an assignment. */
+private val ASSIGNS = setOf("set", "setExpr", "toggle")
+
+/** The filter of signals, and its arguments that are written into the page as code, each with its place. */
+private val FILTER_CALL = setOf("SignalFilter")
+private val FILTER_EXPRESSIONS = listOf(2 to "includeExpr", 3 to "excludeExpr", 4 to "filterExpr")
+
+/** Where a function on FetchOptions has its arguments, and where a lambda on it opens; and the block after those arguments. */
+private val OPTIONS_BLOCK = regex("""\bFetchOptions\s*\.\s*(?:\(\s*\)\s*->\s*Unit\s*=\s*\{|[\p{L}_][\p{L}\p{Nd}_]*\s*\()""")
+private val BLOCK_AFTER = regex("""\s*(?::\s*Unit\s*)?\{""")
+
+/** `this.` before a name, of the options themselves. */
+private val ON_THIS_BEFORE = regex("""\bthis\s*\.\s*\z""")
+
 /** A declaration of the name that follows, `val payloadExpr = `, which sets no option. */
 private val DECLARED_BEFORE = regex("""\bva[lr]\s+\z""")
 
@@ -519,10 +536,17 @@ public class Analyzer {
         for (m in attributesForm(opts.prefix).index.findAll(src)) {
             if (!lex.mask[m.range.first]) continue
             val value = attributesIndexValue(src, m, lex)
-            val issues = checkAttributesIndex(m, value, opts, src, page, helpers)
+            val issues =
+                checkAttributesIndex(m, value, opts, src, page, helpers) +
+                    if (value == null) assignedToAttribute(m, opts, src, lex, page, siteHelpers) else emptyList()
             if (issues.isNotEmpty()) out += SiteIssues(null, value, issues)
         }
-        for (o in expressionOptions(src, lex)) {
+        for (assigned in assignedOptions(src, lex)) {
+            assigned.place?.let { place ->
+                val issues = markedPlaceIssues(place, opts, src, lex, page, siteHelpers)
+                if (issues.isNotEmpty()) out += SiteIssues(null, null, issues)
+            }
+            val o = assigned.literal ?: continue
             if (foreign(o.name, o.nameStart)) continue
             // FetchOptions writes each expression option in parentheses.
             val issues = expressionIssues(o.value, src, opts, page, siteHelpers, "the expression of ${o.name}", null, null, o.name)
@@ -786,33 +810,65 @@ public class Analyzer {
     internal fun expressionOptions(
         src: String,
         lex: KotlinLex = lex(src),
-    ): List<ExpressionOption> {
+    ): List<ExpressionOption> = assignedOptions(src, lex).mapNotNull { it.literal }
+
+    /** Each value an option of FetchOptions that takes an expression is set to in [src]: a literal, or a value of another kind. */
+    private fun assignedOptions(
+        src: String,
+        lex: KotlinLex,
+    ): List<AssignedOption> {
         val assigned = optionAssigned ?: return emptyList()
-        val out = ArrayList<ExpressionOption>()
+        val out = ArrayList<AssignedOption>()
         val maps by lazy(LazyThreadSafetyMode.NONE) { findCallSites(src, MAP_CALLS, lex) }
         val lambdas by lazy(LazyThreadSafetyMode.NONE) { optionLambdas(src, lex) }
         for (m in assigned.findAll(src)) {
             val at = m.range.first
             if (!lex.mask[at] || DECLARED_BEFORE.containsMatchIn(src.substring(maxOf(0, at - 16), at))) continue
-            // Set in the lambda of a backend action's options, and on nothing else: `form.payloadExpr` is another's.
-            if (src.getOrNull(codeBefore(src, lex.mask, at)) == '.' || lambdas.none { at in it }) continue
+            // Set in the lambda of a backend action's options, and on nothing else: `form.payloadExpr` is another's, `this.payloadExpr` is not.
+            if (src.getOrNull(codeBefore(src, lex.mask, at)) == '.' &&
+                !ON_THIS_BEFORE.containsMatchIn(src.substring(maxOf(0, at - 16), at))
+            ) {
+                continue
+            }
+            if (lambdas.none { at in it }) continue
             val name = m.groupValues[1]
             val after = m.range.last + 1
             if ("map" !in catalog.expressionOptions.getValue(name)) {
-                val value = lex.stringAt(after + 1)?.takeIf { it.start == after } ?: continue
-                if (value.unterminated || STATEMENT_END.matchesAt(src, value.end)) {
-                    out += ExpressionOption(name, at, value)
-                } else {
-                    wholeChain(src, value, lex)?.let { out += ExpressionOption(name, at, it) }
-                }
+                val value = lex.stringAt(after + 1)?.takeIf { it.start == after }
+                val whole =
+                    value?.takeIf { it.unterminated || STATEMENT_END.matchesAt(src, it.end) } ?: value?.let { wholeChain(src, it, lex) }
+                out +=
+                    if (whole != null) {
+                        AssignedOption(ExpressionOption(name, at, whole), null)
+                    } else {
+                        AssignedOption(null, fileFacts(src).reader.value(after, name).firstOrNull() ?: continue)
+                    }
                 continue
             }
             val call = maps.firstOrNull { it.nameStart == after } ?: continue
             for (arg in call.args) {
-                val value = lex.stringsIn(arg.start, arg.end).lastOrNull() ?: continue
-                if (uncommented(src, arg).end == value.end && TO_BEFORE.containsMatchIn(src.substring(arg.start, value.start))) {
-                    out += ExpressionOption(name, at, value)
+                val value = lex.stringsIn(arg.start, arg.end).lastOrNull()
+                val end = uncommented(src, arg).end
+                if (value != null && end == value.end && TO_BEFORE.containsMatchIn(src.substring(arg.start, value.start))) {
+                    out += AssignedOption(ExpressionOption(name, at, value), null)
+                } else {
+                    // A key may hold the word too, `"go to x" to id`.
+                    val after = lex.stringAt(arg.start + 1)?.takeIf { it.start == arg.start }?.end ?: arg.start
+                    val key = KEY_BEFORE.find(src.substring(after, maxOf(after, end))) ?: continue
+                    out += AssignedOption(null, ExpressionPlace(after + key.value.length, end, name))
                 }
+            }
+        }
+        for (site in findCallSites(src, FILTER_CALL, lex)) {
+            for ((index, name) in FILTER_EXPRESSIONS) {
+                val arg = site.selectArg(index, name)?.takeUnless { it.text.trim() == "null" } ?: continue
+                val value = arg.string
+                out +=
+                    if (value != null) {
+                        AssignedOption(ExpressionOption(name, site.nameStart, value), null)
+                    } else {
+                        AssignedOption(null, ExpressionPlace(arg.start, arg.end, name))
+                    }
             }
         }
         return out
@@ -830,6 +886,16 @@ public class Analyzer {
         for (site in findCallSites(src, backendHelpers, lex)) {
             for (arg in site.args) if (src.getOrNull(arg.start) == '{') out += arg.start until arg.end
             trailingLambda(site, src, lex)?.let { out += it }
+        }
+        // Options a library names: `fun FetchOptions.auth(token: String) { }`, and a lambda held as `FetchOptions.() -> Unit`.
+        for (m in OPTIONS_BLOCK.findAll(src)) {
+            if (!lex.mask[m.range.first]) continue
+            var open = m.range.last
+            if (src[open] == '(') {
+                val close = matching(src, lex.mask, open).takeIf { it >= 0 } ?: continue
+                open = BLOCK_AFTER.matchAt(src, close + 1)?.range?.last ?: continue
+            }
+            out += open..matching(src, lex.mask, open, alone = true).let { if (it < 0) src.length - 1 else it }
         }
         return out
     }
@@ -886,6 +952,25 @@ public class Analyzer {
         lex: KotlinLex? = null,
         engine: TemplateEngine? = null,
     ): PageNames = PageNames(collectSignalDefinitions(src, language, foreign, lex, prefix, engine), src, language == SourceLanguage.KOTLIN)
+
+    /** `attributes["data-on:click"] = onClick`: a value that is no literal, judged as one handed to the DSL's own call is. */
+    private fun assignedToAttribute(
+        m: MatchResult,
+        opts: Reading,
+        src: String,
+        lex: KotlinLex,
+        page: PageNames,
+        helpers: Set<String>,
+    ): List<Issue> {
+        val name = m.groupValues[1]
+        val spec = catalog.parseAttributeName(name.asciiLowercase(), opts.prefix)?.spec
+        // `data-signals` takes JSON, which the text does not tell from an expression.
+        if (spec?.valueKind != ValueKind.EXPRESSION || spec.name == "signals") return emptyList()
+        // `attributes["data-show"] == null` compares.
+        if (src.getOrNull(m.range.last + 1) == '=') return emptyList()
+        val place = fileFacts(src).reader.value(m.range.last + 1, name).firstOrNull() ?: return emptyList()
+        return markedPlaceIssues(place, opts, src, lex, page, helpers)
+    }
 
     /**
      * `attributes["data-on:click"] = "$count++"` judged as the attribute it writes: the name as in
@@ -1168,7 +1253,7 @@ public class Analyzer {
         for (site in findCallSites(src, allSiteNames, lex)) {
             if (foreign(site.name, site.nameStart)) continue
             catalog.expressionCallSites[site.name]?.let { spec ->
-                if (spec.onlyIfStringArgs && site.args.any { it.named == null && it.string == null }) return@let
+                if (!site.givesExpression(spec)) return@let
                 for (s in joinedExpressionStrings(
                     site,
                     spec,
@@ -1303,7 +1388,7 @@ public class Analyzer {
         opts: Reading,
         helpers: Set<String>,
     ): List<Issue> {
-        if (spec.onlyIfStringArgs && site.args.any { it.named == null && it.string == null }) return emptyList()
+        if (!site.givesExpression(spec)) return emptyList()
         val attribute = catalog.attributesByKotlin[site.name]
         val named = attribute?.let { opts.prefix + it.name } ?: "the expression of ${site.name}"
         val strings = listOfNotNull(expressionString(site, spec, src, lex)) + site.moreStrings(spec)
@@ -1346,6 +1431,8 @@ public class Analyzer {
         val arg = uncommented(src, Arg(start, place.end, null, src.substring(start, place.end), null))
         val s = lex.stringAt(arg.start + 1)?.takeIf { it.start == arg.start && it.end == arg.end } ?: joinedArg(src, arg, lex)
         if (s == null) return listOfNotNull(valueAsExpressionIssue(arg, named, src, opts))
+        // An optional expression is `""` where there is none.
+        if (s.text.isBlank()) return emptyList()
         // The object of a `data-class` is no expression of its own where nothing says which attribute it is for.
         if (s.text.trimStart().startsWith("{")) return expressionTemplates(s, src, opts, named, helpers)
         return expressionIssues(s, src, opts, page, helpers, named, null, null)
@@ -1454,16 +1541,23 @@ public class Analyzer {
             }
         val dsl = helpers != null && "signal" in helpers
         val out = ArrayList<Issue>()
+        var past = -1
+        val values by lazy(LazyThreadSafetyMode.NONE) { s.interpolations.associateBy { it.decodedStart } }
         for (ip in s.interpolations) {
+            // Told of with the template before it, whose signal it ends the name of.
+            if (ip.start < past) continue
             val trap = trapOf(ip)
             if (trap != null) {
-                out += trap
+                val whole = if (dsl && own(ip) == null) signalOfTwo(s, src, ip, values) { own(it) != null } else null
+                past = whole?.end ?: past
+                out += whole ?: trap
                 continue
             }
+            val region = regions.getOrElse(ip.decodedStart) { Region.CODE }
+            if (region == Region.CODE) assignedAfterOperator(s, src, opts, ip)?.let { out += it }
             // Kotlin writes the digits of an unsigned number, and `null` of a number or a boolean that may be null (#497).
             if (fact(ip).writesItself() || fact(ip) == ValueFact.NULLABLE) continue
             // js, set and the backend helpers write a string of their own, which only quotes around it would open.
-            val region = regions.getOrElse(ip.decodedStart) { Region.CODE }
             if (region == Region.CODE && ownTemplate(src, opts, ip, s.start)) continue
             // A date's text ends no string.
             if (region == Region.STRING && fact(ip) == ValueFact.FIXED_FORM) continue
@@ -1477,7 +1571,7 @@ public class Analyzer {
                     // Inside JavaScript's quotes it is text, an expression or not.
                     if (dsl && region == Region.CODE) {
                         issue.copy(
-                            message = "${issue.message} $MARK_YOUR_OWN",
+                            message = "${issue.message} ${if (onReceiver(src, ip)) MARK_RECEIVER else MARK_YOUR_OWN}",
                             fixes = issue.fixes + listOfNotNull(markFix(src, ip.text.trim(), ip.start)),
                         )
                     } else {
@@ -1486,6 +1580,74 @@ public class Analyzer {
                 }
         }
         return out
+    }
+
+    /** Whether [ip] writes the receiver of the function around it, `"!($this)"` of `fun String.negated()`. */
+    private fun onReceiver(
+        src: String,
+        ip: Interpolation,
+    ): Boolean {
+        if (ip.text != "this") return false
+        val facts = fileFacts(src)
+        val open = facts.reader.receiverAt(ip.start) ?: return false
+        return facts.functions.values.any { all -> all.any { it.open == open && it.receiver } }
+    }
+
+    /** `"$open_$id"`: a signal whose name ends with a value, which the helper `signal` writes. */
+    private fun signalOfTwo(
+        s: KotlinString,
+        src: String,
+        ip: Interpolation,
+        values: Map<Int, Interpolation>,
+        declared: (Interpolation) -> Boolean,
+    ): Issue? {
+        if (s.literals.isNotEmpty() || ip.dollars != 1) return null
+        val after = ip.decodedStart + PLACEHOLDER.length
+        val next = values[after] ?: return null
+        // `$a$b` of names Kotlin has none of is two signals, and no name of one.
+        if (!ip.text.endsWith("_") && next.kind == InterpolationKind.SIMPLE && !declared(next)) return null
+        // Every value and word written on to it, `$open_${row}_$id`.
+        var at = after
+        while (at in values || isWordPart(s.text.getOrNull(at))) at += if (at in values) PLACEHOLDER.length else 1
+        val end = s.toSource(at - 1, at).last + 1
+        val written = "\${signal(\"" + ip.text + src.substring(ip.end, end) + "\")}"
+        return Issue(
+            ip.start,
+            end,
+            "Kotlin fills in \$${ip.text} here, so the browser never gets the signal. Write $written, which writes the whole name.",
+            Severity.ERROR,
+            IssueCode.KOTLIN_INTERPOLATION,
+            listOf(Fix("Write it with signal", ip.start, end, written, importEdits(src, HTML_PACKAGE, "signal"))),
+        )
+    }
+
+    /**
+     * `"evt.key === 'a' && ${set("open", false)}"`: JavaScript reads `a && $open = false` as an assignment to `a && $open`, which
+     * is none, so the browser runs nothing.
+     */
+    private fun assignedAfterOperator(
+        s: KotlinString,
+        src: String,
+        opts: Reading,
+        ip: Interpolation,
+    ): Issue? {
+        var end = ip.decodedStart
+        while (end > 0 && s.text[end - 1].isWhitespace()) end--
+        val operator = s.text.substring(maxOf(0, end - 2), end)
+        if (operator != "&&" && operator != "||" && operator != "??") return null
+        val call = helperCall(src, uncommented(ip.text).trim(), ip.start, opts.modules, opts.parts(ip.start, ip.end)) ?: return null
+        if (call.name !in ASSIGNS) return null
+        val written = src.substring(ip.start, ip.end)
+        val grouped = if (written.startsWith("$")) "($written)" else "\"(\" + $written + \")\""
+        return Issue(
+            ip.start,
+            ip.end,
+            "${call.name} writes an assignment, and JavaScript takes none after $operator without parentheses: the browser runs " +
+                "nothing of the expression. Write $grouped.",
+            Severity.ERROR,
+            IssueCode.EXPRESSION_SYNTAX,
+            listOf(Fix("Put it in parentheses", ip.start, ip.end, grouped)),
+        )
     }
 
     /** `dataText("Hello ${js(name)}")`: js writes `'Bo'`, a string of its own, and the words beside it have no quotes. */
@@ -2049,6 +2211,12 @@ public class Analyzer {
         )
     }
 }
+
+/** What an option of FetchOptions is set to: a [literal] that is the whole of it, or any other value, at [place]. */
+private class AssignedOption(
+    val literal: ExpressionOption?,
+    val place: ExpressionPlace?,
+)
 
 /** An option of FetchOptions set to an expression: its [name], where the name starts, and the literal that is the expression. */
 internal data class ExpressionOption(

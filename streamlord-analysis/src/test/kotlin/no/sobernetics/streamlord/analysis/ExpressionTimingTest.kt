@@ -62,6 +62,21 @@ class ExpressionTimingTest {
     }
 
     @Test
+    fun `an expression of many values, each looked at beside the text before and after it`() {
+        for (one in listOf("\$open_\$id", "a && \${set(\"x\", 1)}")) {
+            assertGrowsLinearly(
+                one,
+                40,
+                { n ->
+                    "import no.sobernetics.streamlord.html.*\nfun DIV.f(id: Int) { dataOnClick(\"${(0 until n).joinToString(
+                        "; ",
+                    ) { one }}\") }"
+                },
+            ) { analyzer.analyzeKotlin(it) }
+        }
+    }
+
+    @Test
     fun `a datastar-fetch handler of many switches over the event's type`() {
         assertGrowsLinearly(
             "switches over evt.detail.type",

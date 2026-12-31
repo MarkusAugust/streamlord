@@ -156,7 +156,12 @@ internal fun swallowed(
     onlyKotlins: () -> Boolean,
 ): Swallowed {
     val region = regions.getOrElse(ip.decodedStart) { Region.CODE }
-    if (!swallows(ip) || region == Region.STRING || region == Region.TEMPLATE || declares || names) return Swallowed.VALUE
+    // No signal is named `this`: `"!($this)"` writes the receiver.
+    if (ip.text == "this" || !swallows(ip) || region == Region.STRING || region == Region.TEMPLATE || declares ||
+        names
+    ) {
+        return Swallowed.VALUE
+    }
     // Beside a signal written as one, `\$slide == $i`, a name only Kotlin has is Kotlin's.
     if (!fact.writesItself()) return if (s.writesSignals && onlyKotlins()) Swallowed.VALUE else Swallowed.SIGNAL
     if (fact.isConstant() && SCREAMING_NAME.matchEntire(ip.text) != null) return Swallowed.VALUE
@@ -407,7 +412,8 @@ internal fun escapedWith(
             // The JavaScript string as it is to be, where it is short enough to show.
             val all = src.substring(quoted.open, from) + before + shown + after + src.substring(to, quoted.close + 1)
             Escaped(
-                "$write ${if (all.length <= SHOWN) all else before + shown + after}: js writes the text as a quoted string of its own.",
+                "$write ${if (all.length <= SHOWN) all else before + shown + after}: js writes the text as a quoted string of its own" +
+                    (if (quoted.first && quoted.last) ", so the quotes around it go." else "."),
                 Fix(
                     if (inQuotes) "Take js out of the quotes" else "Write it with js",
                     from,

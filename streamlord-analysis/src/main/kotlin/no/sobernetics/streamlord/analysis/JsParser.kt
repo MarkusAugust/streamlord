@@ -196,7 +196,7 @@ private class Scope(
     val flags: Int,
 ) {
     val vars = HashSet<String>()
-    val lexical = ArrayList<String>()
+    val lexical = LinkedHashSet<String>()
     val functions = HashSet<String>()
 }
 
@@ -633,7 +633,7 @@ private class Parser(
             else -> {
                 for (i in scopeStack.indices.reversed()) {
                     val s = scopeStack[i]
-                    val catchParameter = s.flags and SCOPE_SIMPLE_CATCH != 0 && s.lexical[0] == name
+                    val catchParameter = s.flags and SCOPE_SIMPLE_CATCH != 0 && s.lexical.first() == name
                     if ((name in s.lexical && !catchParameter) || (!treatFunctionsAsVar(s) && name in s.functions)) {
                         redeclared = true
                         break

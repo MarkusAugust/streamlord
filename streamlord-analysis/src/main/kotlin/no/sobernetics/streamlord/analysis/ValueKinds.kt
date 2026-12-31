@@ -318,6 +318,9 @@ internal fun helperCall(
 /** A call of one of the DSL's helpers at the start of a value. */
 internal val CALLS_HELPER = regex("""^\s*(?:${VALUE_HELPERS.joinToString("|")})\s*\(""")
 
+/** One anywhere in a value. */
+internal val HELPER_CALL = regex("""(?<![\p{L}\p{Nd}_.])(?:${VALUE_HELPERS.joinToString("|")})\s*\(""")
+
 /** A name given to an argument, `value = `, which says nothing of the value. */
 internal val ARGUMENT_NAME = regex("""^\s*[\p{L}_][\p{L}\p{Nd}_]*\s*=(?!=)""")
 
@@ -537,18 +540,18 @@ private fun oneOfOwnWords(
                 .indexOf(v.text, from)
                 .takeIf { it >= 0 }
                 ?.also { from = it + v.text.length } ?: 0
+
+        fun writesItself(text: String) =
+            depth < VALUE_DEPTH &&
+                valueKind(src, text, value.start + offset, constants, sdk = sdk, editor = editor, depth = depth + 1).writesItself()
+
+        fun own(text: String) =
+            stringLiteral(text)?.let { literal -> ownText(literal) && (literal.interpolations.isEmpty() || writesItself(text)) }
+        // `"/api" + "/heroes/" + id` is one text, which starts with a literal or a constant.
+        val joined = splitTop(v.text, "+").map { it.trim() }
         LITERAL.matchEntire(v.text) != null ||
-            stringLiteral(v.text)?.let { literal ->
-                ownText(literal) &&
-                    (
-                        literal.interpolations.isEmpty() ||
-                            (
-                                depth < VALUE_DEPTH &&
-                                    valueKind(src, v.text, value.start + offset, constants, sdk = sdk, editor = editor, depth = depth + 1)
-                                        .writesItself()
-                            )
-                    )
-            } == true
+            own(v.text) == true ||
+            (joined.size > 1 && joined.any { stringLiteral(it) != null } && joined.all { own(it) ?: writesItself(it) })
     }
 }
 
@@ -757,7 +760,7 @@ private fun uncommented(
 }
 
 /** The statements of a lambda's body, without its parameters: a line that ends in an operator, or starts with one, goes on with the next. */
-private fun statements(body: String): List<String> {
+internal fun statements(body: String): List<String> {
     val b = uncommented(body).replaceFirst(LAMBDA_HEAD, "")
     val d = depths(b)
     // A lambda that returns to its label gives more than its last statement: it is not read.

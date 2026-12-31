@@ -312,6 +312,22 @@ internal fun branches(expr: String): List<String>? {
         }
         return null
     }
+    if (wordAt(e, 0, "try")) {
+        var open = skipSpace(3)
+        val values = ArrayList<String>()
+        while (e.getOrNull(open) == '{') {
+            val close = closing(e, d, open)
+            if (close < 0) return null
+            values += expand(e.substring(open, close))
+            val next = skipSpace(close)
+            // What `finally` gives is dropped.
+            if (next == e.length || wordAt(e, next, "finally")) return values
+            if (!wordAt(e, next, "catch")) return null
+            val head = skipSpace(next + 5)
+            open = if (e.getOrNull(head) == '(') closing(e, d, head).let { if (it < 0) return null else skipSpace(it) } else return null
+        }
+        return null
+    }
     if (wordAt(e, 0, "when")) {
         var open = skipSpace(4)
         if (e.getOrNull(open) == '(') {

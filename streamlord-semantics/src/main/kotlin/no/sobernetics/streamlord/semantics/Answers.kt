@@ -366,7 +366,7 @@ private fun KaSession.ownElement(expr: KtExpression): Boolean {
 }
 
 /** What the element [ref] names is taken from: what a `for` goes through, or what a call such as `forEach` is called on. */
-private fun KaSession.iteratedBy(ref: KtNameReferenceExpression): KtExpression? {
+internal fun KaSession.iteratedBy(ref: KtNameReferenceExpression): KtExpression? {
     val declared = symbol(ref)?.psi
     // `it` is declared by the lambda itself, and `(k, v)` by the parameter they are taken from.
     if (declared is KtFunctionLiteral) return calledOn(declared.parent as? KtLambdaExpression ?: return null)

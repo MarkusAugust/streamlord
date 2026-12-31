@@ -78,16 +78,17 @@ internal fun Analyzer.dslElementIssues(
     }
     val byElement = sites.groupBy { elementOf(it.nameStart) }.filterKeys { it != null }.mapKeys { it.key!! }
 
-    // What the element's own block holds outside its children's: where `hidden = true` or `attributes[...]` stand.
-    fun own(
-        e: DslElement,
-        at: Int,
-    ): Boolean = lex.mask[at] && innermost.around(at) == e.block
+    // The blocks that hold [what] outside their children's: where `hidden = true` or `attributes[...]` stand.
+    fun holding(what: Regex): Set<IntRange> =
+        generateSequence(what.find(src)) { what.find(src, it.range.first + 1) }
+            .map { it.range.first }
+            .filter { lex.mask[it] }
+            .mapNotNullTo(HashSet()) { innermost.around(it) }
 
-    fun holds(
-        e: DslElement,
-        what: Regex,
-    ): Boolean = what.findAll(src, e.block.first).takeWhile { it.range.first <= e.block.last }.any { own(e, it.range.first) }
+    val hidden by lazy(LazyThreadSafetyMode.NONE) { holding(HIDDEN_TRUE) }
+    val writesAttr by lazy(LazyThreadSafetyMode.NONE) { imports(src, "dataAttr") }
+    val displayed by lazy(LazyThreadSafetyMode.NONE) { holding(DISPLAY_STYLE) }
+    val unvalidated by lazy(LazyThreadSafetyMode.NONE) { holding(NOVALIDATE) }
 
     val siteStarts = sites.mapTo(HashSet()) { it.nameStart }
     val indicatorNames =
@@ -178,7 +179,7 @@ internal fun Analyzer.dslElementIssues(
             val instead = if (init) "Write dataInit for what runs as the element appears." else "Put ${site.name} on the form."
             out += issue(site, "$why $instead", IssueCode.UNKNOWN_EVENT)
         }
-        if (site.name in showNames && own.none { it.name in attrNames } && holds(e, HIDDEN_TRUE) && !holds(e, DISPLAY_STYLE)) {
+        if (site.name in showNames && own.none { it.name in attrNames } && e.block in hidden && e.block !in displayed) {
             val arg = catalog.expressionCallSites[site.name]?.let { site.selectArg(it.arg, it.named) }?.string
             val whole = arg?.takeIf { it.interpolations.isEmpty() && JsParser.expression(clientRewrite(it.text).js).error == null }
             val negated =
@@ -192,7 +193,7 @@ internal fun Analyzer.dslElementIssues(
                     "${site.name} sets only style.display, so the hidden attribute keeps this element hidden when it is shown. " +
                         "Write dataAttr(\"hidden\", $negated) instead of ${site.name}.",
                     IssueCode.SHOW_WITH_HIDDEN,
-                    if (whole != null && !endsInLineComment(whole.text) && site.args.size == 1 && imports(src, "dataAttr")) {
+                    if (whole != null && !endsInLineComment(whole.text) && site.args.size == 1 && writesAttr) {
                         Fix("Change to dataAttr", site.nameStart, site.closeParen + 1, "dataAttr(\"hidden\", $negated)")
                     } else {
                         null
@@ -235,7 +236,7 @@ internal fun Analyzer.dslElementIssues(
         // A request that sends a form, from an event the browser fires for an invalid form too, inside a form.
         var ancestor: DslElement? = e
         while (ancestor != null && ancestor.name != "form") ancestor = parentOf(ancestor)
-        if (ancestor != null && !holds(ancestor, NOVALIDATE)) {
+        if (ancestor != null && ancestor.block !in unvalidated) {
             for (event in expressions) {
                 if (submits(event)) continue
                 val text = event.args.joinToString(" ") { it.text }

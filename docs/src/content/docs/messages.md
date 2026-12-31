@@ -98,6 +98,14 @@ words, or one of Streamlord's helpers. Those are silent whatever they are given:
 `signal("heads") + " > 0"`. IntelliJ and the check in the build know the types, so they are
 also silent for a value the compiler shows is yours, such as a `val` of words in another file.
 
+The same is judged wherever a value becomes part of an expression:
+
+- `attributes["data-on:click"] = value`;
+- the options of an action that take an expression, `payloadExpr`, `selectorExpr` and `headerExprs`, also in a
+  function of your own on `FetchOptions`;
+- `includeExpr`, `excludeExpr` and `filterExpr` of a `SignalFilter`;
+- what a function, a property or a parameter marked with `@DatastarExpression` returns or is given.
+
 In a template, a tag that writes a value into an attribute Datastar runs is the same mistake,
 wherever it stands in the expression: `data-text="'{{ name }}'"` or
 `data-on:click="@get('/cards/{{ id }}')"`. The engine escapes the value for HTML, the browser undoes
@@ -167,7 +175,10 @@ Severity: Error.
 
 The message names what the parser met, or, for the slips below, what to write.
 
-Quick fix: quotes around words in `data-text`, the missing braces of an object, `data-signals="count: 0"`
+An assignment after `&&`, `||` or `??` needs parentheses in JavaScript, and `set`, `setExpr` and `toggle` write one:
+`"evt.key === 'Escape' && (${set("open", false)})"`.
+
+Quick fix: the parentheses around such an assignment, quotes around words in `data-text`, the missing braces of an object, `data-signals="count: 0"`
 and `data-style="color: red"`, single quotes inside a value that a `"` cuts short, `@get("/x")`, and a
 signal without the `{{ }}` or `${ }` of another library, in a page no template engine writes.
 
