@@ -7,7 +7,7 @@ description: "What stays the same through every 1.x release, what is left out, a
 >
 > Gorvek of Bonereach
 
-Until 1.0.0, any release may break your code, a release candidate such as 1.0.0-rc1 included.
+Until 1.0.0, any release may break your code, a release candidate included.
 The [changelog](/changelog/) says what each one asks of you.
 
 From 1.0.0, every 1.x release keeps what this page lists. A minor release adds things, and a patch

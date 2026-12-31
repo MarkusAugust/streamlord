@@ -7,6 +7,34 @@ description: "What each release changed, and what it asks of your code."
 repository is authoritative and complete. This page carries what changes how you write code, and
 what to do.
 
+## 1.0.0-rc2
+
+**Mark the expressions of your own components.** A function, a property or a parameter whose
+`String` is a Datastar expression takes `@DatastarExpression`, and the warning `value-as-expression`
+no longer asks for a `@Suppress` where it is used:
+
+```kotlin sample=declarations
+@DatastarExpression
+fun closeDialog(id: String): String = set("open_$id", false)
+```
+
+Take the `@Suppress` out when you add the mark. VS Code still warns of a helper from a library, which
+IntelliJ and the `check` tasks know. [Components of your own](/values/#components-of-your-own) shows
+the rest.
+
+**The check in the build may fail on code it let through**, since `value-as-expression` judges more
+places: `payloadExpr` and the other options that take an expression, the expressions of a
+`SignalFilter`, and `attributes["data-on:click"] = value` with `put`, `putAll` and `+=`. Move a value
+from outside into a `data-*` attribute, as [Values from outside](/values/) shows, or mark the helper.
+
+**A signal's name that is code is refused.** `signal(name)`, `set`, `toggle` and `not` throw
+`InvalidKeyException` for a name with a call, an assignment or a `;` in it, since
+`signal("a;alert(1)")` ran the alert. `form.name`, `items[0]` and `form['first-name']` are as before.
+
+**Five new warnings** tell of mistakes that did nothing without a word, such as `count++` for
+`$count++` and `data-on:clik`. They do not fail the build. [Messages](/messages/) lists them:
+`bare-name`, `unknown-event`, `selector-element`, `indicator-loop` and `object-expected`.
+
 ## 1.0.0-rc1
 
 **New coordinates and packages.** Change the lines in your build, and the one prefix in your

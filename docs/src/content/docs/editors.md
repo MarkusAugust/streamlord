@@ -23,7 +23,7 @@ Both work in a project with Datastar's official SDK for Kotlin too, without the 
 - **IntelliJ IDEA** 2026.1 or newer, Community or Ultimate: open Settings, Plugins, Marketplace,
   search for `Streamlord`, install it, and restart.
 
-For 1.0.0-rc1 the plugins are pre-releases. In VS Code, choose Switch to Pre-Release Version; in
+Until 1.0.0 the plugins are pre-releases. In VS Code, choose Switch to Pre-Release Version; in
 IntelliJ IDEA, add
 `https://plugins.jetbrains.com/plugins/list?channel=eap&pluginId=io.github.markusaugust.streamlord`
 under Manage Plugin Repositories.
@@ -154,7 +154,7 @@ Apply the plugin to a Kotlin/JVM project. It needs Gradle 8.8 or newer, run by J
 
 ```kotlin sample=none
 plugins {
-    id("no.sobernetics.streamlord") version "1.0.0-rc1"
+    id("no.sobernetics.streamlord") version "1.0.0-rc2"
 }
 ```
 
@@ -227,7 +227,7 @@ Add the check to the build of a Kotlin project. It needs Maven 3.9 or newer, run
 <plugin>
   <groupId>no.sobernetics.streamlord</groupId>
   <artifactId>streamlord-check</artifactId>
-  <version>1.0.0-rc1</version>
+  <version>1.0.0-rc2</version>
   <executions>
     <execution>
       <goals><goal>check</goal></goals>
