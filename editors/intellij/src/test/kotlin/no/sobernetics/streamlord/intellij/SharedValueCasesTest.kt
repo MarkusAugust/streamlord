@@ -55,7 +55,9 @@ class SharedValueCasesTest : StreamlordTestCase() {
                         ValueAnswers.of(file, it)
                     }
                 }
-            if (answers != inBackground { analysis.valueAnswers(file) }) failed += "${case.string("name")}: the editor keeps other answers"
+            // The editor reads the file with its marked places known, which leaves fewer values to ask about.
+            val again = inBackground { analysis.analyzer.answered(analysis.judged(file)) { ValueAnswers.of(file, it) } }
+            if (again != inBackground { analysis.valueAnswers(file) }) failed += "${case.string("name")}: the editor keeps other answers"
             val given =
                 asked.map {
                     val answer = answers[it.start to it.end]
