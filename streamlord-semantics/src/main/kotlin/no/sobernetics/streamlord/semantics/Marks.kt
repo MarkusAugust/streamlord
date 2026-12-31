@@ -163,6 +163,10 @@ internal fun KaSession.givesExpression(
     if (links > VALUE_DEPTH) return false
     if (e is KtPostfixExpression && e.operationToken == KtTokens.EXCLEXCL) return givesExpression(e.baseExpression, links)
     if (e is KtThisExpression) return receiver(e)?.annotations?.contains(EXPRESSION) == true
+    if (e is KtBinaryExpression && e.operationToken == KtTokens.ELVIS) {
+        // `e ?: return` gives what is left of it.
+        return givesExpression(e.left, links + 1) && (e.right?.expressionType?.isNothingType == true || givesExpression(e.right, links + 1))
+    }
     val call = (e as? KtQualifiedExpression)?.selectorExpression as? KtCallExpression
     if (call != null) {
         val name = call.calleeExpression?.let { resolvedName(it) }

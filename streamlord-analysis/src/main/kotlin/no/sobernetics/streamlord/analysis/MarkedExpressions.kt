@@ -380,7 +380,7 @@ private fun chainStart(
 }
 
 /** Kotlin's functions that give what they are called on, or nothing, or it without the blanks around it. */
-private val GIVE_RECEIVER = setOf("also", "apply", "takeIf", "takeUnless", "orEmpty", "trim", "trimIndent", "trimMargin")
+internal val GIVE_RECEIVER = setOf("also", "apply", "takeIf", "takeUnless", "orEmpty", "trim", "trimIndent", "trimMargin")
 
 /** Kotlin's functions that give an element of what they are called on, where a list is marked. */
 @InternalStreamlordApi

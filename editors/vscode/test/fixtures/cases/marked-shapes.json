@@ -149,6 +149,27 @@
     {"source":"fun FlowContent.x() { div { dataOnClick(toggleAll(SignalFilter(filterExpr = signal(\"f\")))) } }","flagged":[]},
     {"source":"fun FlowContent.x(@DatastarExpression f: String) { div { dataOnClick(toggleAll(SignalFilter(filterExpr = f))) } }","flagged":[]},
     {"source":"fun FlowContent.x() { div { dataOnClick(toggleAll(SignalFilter(include = Regex(\"^a\")))) } }","flagged":[]},
-    {"source":"fun FetchOptions.auth(t: String) { headerExprs = mapOf(\"A\" to js(t)) }","flagged":[]}
+    {"source":"fun FetchOptions.auth(t: String) { headerExprs = mapOf(\"A\" to js(t)) }","flagged":[]},
+    {"source":"fun FlowContent.x(q: String) { div { dataText(js(q).takeIf { q.isNotEmpty() } ?: \"'none'\") } }","flagged":[]},
+    {"source":"fun FlowContent.x(q: String) { div { dataText(q.takeIf { q.isNotEmpty() } ?: \"'none'\") } }","flagged":["q.takeIf { q.isNotEmpty() } ?: \"'none'\""]},
+    {"source":"fun FlowContent.x(@DatastarExpression e: String?) { val shown = e ?: return; div { dataShow(shown) } }","flagged":[]},
+    {"source":"fun FlowContent.x(e: String?) { val shown = e ?: return; div { dataShow(shown) } }","flagged":["shown"]},
+    {"source":"fun FlowContent.x(@DatastarExpression e: String?) { div { dataShow(e ?: error(\"none\")) } }","flagged":[]},
+    {"source":"fun FlowContent.x(e: String?) { div { dataShow(e ?: error(\"none\")) } }","flagged":["e ?: error(\"none\")"]},
+    {"source":"fun error(s: String) = s\nfun FlowContent.x(@DatastarExpression e: String?, q: String) { div { dataShow(e ?: error(q)) } }","flagged":["e ?: error(q)"]},
+    {"source":"fun FlowContent.x(@DatastarExpression e: List<String>) { button { dataOnClick(e.map { \"($it)\" }.joinToString(\" && \")) } }","flagged":[]},
+    {"source":"fun FlowContent.x(e: List<String>) { button { dataOnClick(e.map { \"($it)\" }.joinToString(\" && \")) } }","flagged":["e.map { \"($it)\" }.joinToString(\" && \")"]},
+    {"source":"fun FlowContent.bar(@DatastarExpression e: List<String>) { button { dataOnClick(e.joinToString(\"; \")) } }\nfun FlowContent.x(ids: List<Int>) { bar(ids.map { get(\"/r/$it\") }) }","flagged":[]},
+    {"source":"fun FlowContent.bar(@DatastarExpression e: List<String>) { button { dataOnClick(e.joinToString(\"; \")) } }\nfun FlowContent.x(ids: List<String>) { bar(ids.map { \"go('$it')\" }) }","flagged":["ids.map { \"go('$it')\" }"]},
+    {"source":"fun FlowContent.bar(@DatastarExpression e: List<String>) { button { dataOnClick(e.joinToString(\"; \")) } }\nfun FlowContent.x(@DatastarExpression e: String, ids: List<String>) { bar(ids.map { val e = it; e }) }","flagged":["ids.map { val e = it; e }"]},
+    {"source":"fun FlowContent.x(@DatastarExpression e: String, ids: List<String>) { button { dataOnClick(ids.joinToString(\"; \") { val e = it; e }) } }","flagged":["ids.joinToString(\"; \") { val e = it; e }"]},
+    {"source":"fun FlowContent.bar(@DatastarExpression e: List<String>) { button { dataOnClick(e.joinToString(\"; \")) } }\nfun FlowContent.x() { bar(listOf(get(\"/b\")) + delete(\"/c\")) }","flagged":[]},
+    {"source":"fun FlowContent.bar(@DatastarExpression e: List<String>) { button { dataOnClick(e.joinToString(\"; \")) } }\nfun FlowContent.x(q: String) { bar(listOf(get(\"/b\")) + q) }","flagged":["listOf(get(\"/b\")) + q"]},
+    {"source":"fun FlowContent.bar(@DatastarExpression e: List<String>) { button { dataOnClick(e.joinToString(\"; \")) } }\nfun FlowContent.x(q: List<String>) { bar(listOf(get(\"/b\")) + q) }","flagged":["listOf(get(\"/b\")) + q"]},
+    {"source":"class T(val id: String) { @DatastarExpression fun load(p: Int) = get(\"/t/$id/$p\") }\nfun FlowContent.x(t: List<T>) { button { dataOnClick(statements(*t.map { it.load(1) }.toTypedArray())) } }","flagged":[]},
+    {"source":"fun FlowContent.x(names: List<String>) { button { dataOnClick(names.map { set(\"n\", it) }.joinToString(\"; \")) } }","flagged":[]},
+    {"source":"fun FlowContent.x(names: List<String>, @DatastarExpression it: String) { button { dataOnClick(names.map { it }.joinToString(\"; \")) } }","flagged":["names.map { it }.joinToString(\"; \")"]},
+    {"source":"fun FlowContent.x(@DatastarExpression e: String?, q: String) { val shown = e ?: q; div { dataShow(shown) } }","flagged":["shown"]},
+    {"source":"fun FlowContent.x(@DatastarExpression e: String?, @DatastarExpression f: String) { val shown = e ?: f; div { dataShow(shown) } }","flagged":[]}
   ]
 }

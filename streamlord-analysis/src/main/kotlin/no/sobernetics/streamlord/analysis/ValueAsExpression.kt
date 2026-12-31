@@ -281,6 +281,8 @@ private fun ownElements(
         templateValues(text).all { v ->
             val t = v.text.trim()
             val call = lastCall(t)
+            // `listOf(get("/b")) + extra`: each side a list of them, or one.
+            val parts = splitTop(t, "+").map { it.trim() }.takeIf { it.size > 1 && it.none { p -> p.isEmpty() } }
             val held =
                 if (KOTLIN_NAME.matchEntire(t) != null) {
                     declarationOf(
@@ -292,8 +294,15 @@ private fun ownElements(
                     null
                 }
             when {
-                markedValue(src, opts, t, at, editor) -> {
+                leaves(src, t, at) || markedValue(src, opts, t, at, editor) -> {
                     true
+                }
+
+                parts != null -> {
+                    ownElements(src, opts, parts[0], at, editor, depth + 1) &&
+                        parts.drop(1).all {
+                            ownElements(src, opts, it, at, editor, depth + 1) || ownText(src, opts, it, at, editor, depth + 1)
+                        }
                 }
 
                 held != null -> {
@@ -302,6 +311,12 @@ private fun ownElements(
 
                 call == null -> {
                     false
+                }
+
+                // `ids.map { get("/rows/$it") }`: what the lambda gives for each.
+                call.name == "map" && call.receiver != null && call.lambda != null && call.args.isBlank() -> {
+                    val each = lambdaResult(call.lambda.replaceFirst(LAMBDA_HEAD, ""))
+                    each.isNotBlank() && ownJoined(src, opts, t, call, each, at, editor, depth, emptyMap())
                 }
 
                 call.receiver != null -> {
@@ -323,6 +338,15 @@ private fun ownElements(
                 }
             }
         }
+
+/** What gives no value, `load ?: return`, `throw Gone()` or Kotlin's `error("none")`. */
+private val LEAVES = regex("""(?:return|throw|break|continue|error\s*(?=\())\b""")
+
+private fun leaves(
+    src: String,
+    t: String,
+    at: Int,
+): Boolean = LEAVES.matchesAt(t, 0) && !(t.startsWith("error") && callsFileFunction(src, "error", at))
 
 /** Kotlin's functions that give what their lambda does, and lend it what they are called on: as `it`, and as `this`. */
 private val GIVES_RESULT = setOf("let", "run")
@@ -396,15 +420,17 @@ private fun ownJoined(
     val start = whole + t.lastIndexOf(lambda)
     val own = ownElements(src, opts, call.receiver.orEmpty(), at, editor, depth + 1)
     val element = scope(src, lambda, "let", own)
-    val inside = start + (LAMBDA_HEAD.find(lambda)?.value?.length ?: 0)
+    // A lambda of more than its value may declare a name anew, so there each name is looked up where the value stands.
+    val alone = statements(lambda.replaceFirst(LAMBDA_HEAD, "")).size == 1
+    val names = if (alone) lent - element.keys + element.filterValues { it } else emptyMap()
     return ownText(
         src,
         opts,
         each,
-        inside,
+        start + maxOf(0, lambda.lastIndexOf(each)),
         opts.parts(start, start + lambda.length),
         depth + 1,
-        lent - element.keys + element.filterValues { it },
+        names,
     )
 }
 
@@ -420,6 +446,7 @@ internal fun ownText(
     templateValues(text).all { v ->
         val t = v.text.trim()
         lent[t]?.let { return@all it }
+        if (leaves(src, t, at)) return@all true
         // Text joined with `+` is as much the author's own as each of its parts, whichever comes first: `signal("n") + " > 0"`.
         val parts = splitTop(v.text, "+").map { it.trim() }
         if (parts.size > 1 && parts.none { it.isEmpty() }) {
@@ -439,6 +466,10 @@ internal fun ownText(
                 joined(call)?.let { return@all ownJoined(src, opts, t, call, it, at, editor, depth, lent) }
                 if (joins(call)) return@all ownElements(src, opts, call.receiver.orEmpty(), at, editor, depth + 1)
                 ownScope(src, opts, call, at, editor, depth, lent)?.let { return@all it }
+                // `js(name).takeIf { name.isNotEmpty() }` is what it is called on, or nothing.
+                if (call.receiver != null && call.lambda != null && call.name in GIVE_RECEIVER) {
+                    return@all ownText(src, opts, call.receiver, at, editor, depth + 1, lent)
+                }
                 appended(call)?.let { all ->
                     return@all all.all { ownText(src, opts, it, at, editor, depth + 1, lent + ("this" to false)) }
                 }
@@ -532,7 +563,7 @@ internal fun heldExpression(
         return markedValue(src, opts, t, held.start, opts.parts(held.start, held.end)) ||
             (KOTLIN_NAME.matchEntire(t) != null && heldExpression(src, opts, t, held.start, links + 1) != null)
     }
-    val values = templateValues(held.text).map { it.text.trim() }
+    val values = templateValues(held.text).map { it.text.trim() }.filter { !leaves(src, it, held.start) }
     val literals = values.map { stringLiteral(it) }
     // Beside one that is an expression, `if (all) toggle("x") else "go()"`, a literal is one too.
     val expressions = values.indices.count { literals[it]?.writesSignals ?: helps(values[it]) }

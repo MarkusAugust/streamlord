@@ -246,7 +246,7 @@ private fun attributesForm(prefix: String): AttributesForm =
 private val STATEMENT_END = regex("""[ \t]*(?:[;}\n\r]|//|/\*|$)""")
 
 /** The key of a pair and the `to` after it. */
-private val KEY_BEFORE = regex("""^(?s).*?\sto\s+""")
+private val KEY_BEFORE = regex("""^[\s\S]*?\sto\s+""")
 
 /** The helpers that write an assignment. */
 private val ASSIGNS = setOf("set", "setExpr", "toggle")

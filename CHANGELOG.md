@@ -41,7 +41,7 @@ All notable changes to Streamlord are recorded here. The format follows
 ### Fixed
 
 - Expressions put together in ordinary Kotlin are read as your own: a template in a branch of `if`, `when` or `try`,
-  `listOfNotNull(...).joinToString("; ")`, `buildString`, `let` and `run`, a marked list and its elements, and a `val` set to
+  `listOfNotNull(...).joinToString("; ")`, `buildString`, `let` and `run`, `ids.map { get("/rows/$it") }`, `load ?: return`, a marked list and its elements, and a `val` set to
   `signal("n") + " > 0"`, which was an error with a fix that broke the page. With types, a marked operator or infix function is read too.
 - `value-as-expression` and `unsafe-interpolation` say what can be marked, and advise `js(text)` or `set("name", text)`. `get(url)` was
   advised too, but an address from outside chooses which server answers the page.
