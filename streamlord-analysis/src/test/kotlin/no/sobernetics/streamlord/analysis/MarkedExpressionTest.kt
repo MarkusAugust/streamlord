@@ -340,6 +340,25 @@ class MarkedExpressionTest {
     }
 
     @Test
+    fun `a value still being typed is not told of past what is written`() {
+        val head = "import no.sobernetics.streamlord.html.*\nfun FlowContent.x(q: String) = div { "
+        for (typed in listOf(
+            "attributes += \"data-on:click\" to \"go(",
+            "attributes += \"data-on:click\" to \"\"\"go(",
+            "attributes += \"data-on:click\" to \"\\\$n +\n }",
+            "attributes.put(\"data-on:click\", \"go(",
+        )) {
+            assertEquals(emptyList(), Analyzer().analyzeKotlin(head + typed), typed)
+        }
+        val whole =
+            head + "attributes.put(\"data-text\", q); attributes += Pair(\"data-show\", \"\$q\"); val (a, b) = signal(\"a\") to q; " +
+                "dataOnClick(get(\"/a\") { headerExprs = buildMap { this[\"X\"] = q; put(\"Y\", js(b)) } + (\"Z\" to q) }) }"
+        for (end in 0..whole.length) {
+            for (i in Analyzer().analyzeKotlin(whole.substring(0, end))) assertTrue(i.start in 0..i.end && i.end <= end, "$end: $i")
+        }
+    }
+
+    @Test
     fun `a name of the block, or another's it, is not the marked one`() {
         each(
             "fun FlowContent.x($m e: String?) { e?.let { withUser { dataOnClick(it) } } }" to listOf("it"),

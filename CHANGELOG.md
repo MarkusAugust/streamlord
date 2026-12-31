@@ -39,7 +39,8 @@ All notable changes to Streamlord are recorded here. The format follows
   function with a marked receiver is called on. A build that has one of these now fails on it.
 - `attributes.put("data-on:click", q)`, `attributes.set(...)`, `attributes.putAll(...)`, `attributes += "data-text" to q` and
   `attributes[KEY] = q` with a constant of the file are judged as `attributes["data-text"] = q` is, name and value.
-  `headerExprs` is judged however the map is made: with `+`, `+=`, `Pair`, `buildMap`, `associateWith` or in a `val`.
+  Each value of `headerExprs` is judged where it is written, in `mapOf`, `buildMap`, `associateWith`, `+`, `+=` or a `val` that
+  holds the map. Any other map, such as a parameter, is warned of as a whole unless it is marked, also in a `check` task.
 
 ### Fixed
 

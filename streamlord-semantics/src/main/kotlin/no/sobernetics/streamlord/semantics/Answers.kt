@@ -450,7 +450,7 @@ private fun KaSession.ownCollection(
 }
 
 /** Whether [pair] is `a to b` with Kotlin's own `to`. */
-private fun KaSession.kotlinTo(pair: KtBinaryExpression): Boolean = resolvedName(pair) == "kotlin.to"
+internal fun KaSession.kotlinTo(pair: KtBinaryExpression): Boolean = resolvedName(pair) == "kotlin.to"
 
 /** Kotlin's calls that give some of the elements of what they are called on, in some order, and nothing else. */
 private val PARTS =

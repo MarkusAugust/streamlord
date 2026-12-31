@@ -217,6 +217,9 @@ private val KOTLIN_OWN =
         IssueCode.UNSAFE_INTERPOLATION,
     )
 
+/** What is said of a value where it is written, whatever it is handed to. */
+private val TOLD_ONCE = setOf(IssueCode.VALUE_AS_EXPRESSION, IssueCode.UNSAFE_INTERPOLATION)
+
 /** Words of a sentence before or after a value: no quote, bracket or operator. */
 private val WORDS_BESIDE = regex("""[\p{L}\p{M}\p{Nd} ,.!:]*""")
 
@@ -562,8 +565,14 @@ public class Analyzer {
                         catalog.parseAttributeName(m.groupValues[1].asciiLowercase(), opts.prefix)?.spec?.name == "ignore"
                 }.map { m -> m.range.first until (attributesIndexValue(src, m, lex)?.end ?: (m.range.last + 1)) }
                 .toList()
+        // A value a marked map and an option both hold is told of once.
+        val told = HashSet<Triple<Int, Int, IssueCode>>()
         return out.mapNotNull { s ->
-            val kept = s.issues.filter { !ignored(it.start) || ownIssue(it) || ignoring.any { r -> it.start in r } }
+            val kept =
+                s.issues.filter {
+                    (!ignored(it.start) || ownIssue(it) || ignoring.any { r -> it.start in r }) &&
+                        (it.code !in TOLD_ONCE || told.add(Triple(it.start, it.end, it.code)))
+                }
             if (kept.size == s.issues.size) s else s.copy(issues = kept).takeIf { kept.isNotEmpty() }
         }
     }
@@ -817,7 +826,7 @@ public class Analyzer {
     ): List<AssignedOption> {
         val assigned = optionAssigned ?: return emptyList()
         val out = ArrayList<AssignedOption>()
-        val maps by lazy(LazyThreadSafetyMode.NONE) { ExpressionMaps(src, lex) }
+        val maps by lazy(LazyThreadSafetyMode.NONE) { ExpressionMaps(src) }
         val lambdas by lazy(LazyThreadSafetyMode.NONE) { optionLambdas(src, lex) }
         for (m in assigned.findAll(src)) {
             val at = m.range.first
@@ -975,6 +984,12 @@ public class Analyzer {
         }
         val arg = Arg(place.start, place.end, null, src.substring(place.start, place.end), null)
         val value = lex.stringAt(arg.start + 1)?.takeIf { it.start == arg.start && it.end == arg.end } ?: joinedArg(src, arg, lex)
+        // A string still being typed runs to the end of its line.
+        if (value?.unterminated == true || value?.literals?.any { it.unterminated } == true ||
+            lex.stringAt(arg.end)?.unterminated == true
+        ) {
+            return checkAttributesIndex(given.name, given.nameStart, null, opts, src, page, helpers)
+        }
         return checkAttributesIndex(given.name, given.nameStart, value, opts, src, page, helpers) +
             if (value == null && runsValue(given.name, opts)) markedPlaceIssues(place, opts, src, lex, page, siteHelpers) else emptyList()
     }
@@ -1459,7 +1474,7 @@ public class Analyzer {
         val s = lex.stringAt(arg.start + 1)?.takeIf { it.start == arg.start && it.end == arg.end } ?: joinedArg(src, arg, lex)
         // A marked map holds expressions, where it can be given no more after it is made.
         if (s == null && !HOLDS_MORE.containsMatchIn(arg.text)) {
-            ExpressionMaps(src, lex).values(arg.start, arg.end, place.of)?.let { all ->
+            ExpressionMaps(src).values(arg.start, arg.end, place.of)?.let { all ->
                 return all.flatMap { markedPlaceIssues(it, opts, src, lex, page, helpers) }
             }
         }

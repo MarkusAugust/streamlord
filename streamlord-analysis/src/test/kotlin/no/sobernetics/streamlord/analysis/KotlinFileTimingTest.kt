@@ -105,6 +105,15 @@ class KotlinFileTimingTest {
     }
 
     @Test
+    fun `a map many options are given is read once, and one left open is not read to the end for each`() {
+        grows("options given one map", 40) { n ->
+            "package p${copy++}\nval H = mapOf(" + (0 until n).joinToString { "\"X$it\" to readln()" } + ")\n" +
+                (0 until n).joinToString("\n") { "fun T.f$it() = dataOnClick(get(\"/a\") { headerExprs = H })" }
+        }
+        grows("pairs left open", 40, file { "fun T.f$it(q: String) { attributes += \"data-text\" to js(q" })
+    }
+
+    @Test
     fun `the strings that are datastar's are named without reading the file again for each`() {
         val lines =
             file {

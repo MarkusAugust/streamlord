@@ -535,30 +535,6 @@ private fun notNull(
         ?.takeIf { it.isNotEmpty() }
 }
 
-/** What the name in the given place of a destructuring is set to, `signal("b")` of `val (a, b) = signal("a") to signal("b")`; null where it is no pair or list written there. */
-private fun componentText(
-    src: String,
-    component: Pair<Span, Int>,
-): ValueText? {
-    val (set, place) = component
-    val whole = valueText(src, set) ?: return null
-    val call = lastCall(whole.text)
-    val parts =
-        if (call != null && call.receiver == null && call.lambda == null && call.name in MAKES_PARTS && wholeCall(whole.text, call.name)) {
-            if (callsFileFunction(src, call.name, set.start) || fileFacts(src).declaresPair) return null
-            splitTop(call.args, ",")
-        } else {
-            splitTop(whole.text, " to ").takeIf { it.size == 2 }
-        }?.map { it.trim() } ?: return null
-    val part = parts.getOrNull(place)?.takeIf { it.isNotEmpty() && !it.startsWith("*") && ARGUMENT_NAME.find(it) == null } ?: return null
-    var at = set.start
-    for (k in 0..place) at = src.indexOf(parts[k], if (k == 0) at else at + parts[k - 1].length).takeIf { it >= 0 } ?: return null
-    return ValueText(part, at, at + part.length)
-}
-
-/** What makes the parts a destructuring takes, in their order. */
-private val MAKES_PARTS = setOf("Pair", "Triple", "listOf", "arrayOf")
-
 /** Whether [call] is a `joinToString` whose every argument is text written out. */
 private fun joins(call: Call): Boolean =
     call.name == "joinToString" && call.receiver != null &&
@@ -586,7 +562,9 @@ internal fun heldExpression(
     links: Int = 0,
 ): ValueText? {
     val declared = declarationOf(src, name, at)?.takeUnless { it.mutable } ?: return null
-    val held = declared.component?.let { componentText(src, it) } ?: valueText(src, declared.setTo ?: return null) ?: return null
+    val held =
+        declared.component?.let { ExpressionMaps(src).component(it.first, it.second) } ?: valueText(src, declared.setTo ?: return null)
+            ?: return null
 
     /** Whether [t] is made of what the helpers give: `signal("n") + " > 0"`, `listOf(signal("a"), signal("b")).joinToString(" && ")`. */
     fun joinsHelp(t: String): Boolean {

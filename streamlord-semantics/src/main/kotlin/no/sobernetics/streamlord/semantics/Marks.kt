@@ -175,6 +175,9 @@ internal fun KaSession.givesExpression(
             return givesExpression(e.receiverExpression, links + 1)
         }
     }
+    if (e is KtCallExpression && e.calleeExpression?.let { resolvedName(it) } in GIVE_ARGUMENT) {
+        return givesExpression(e.valueArguments.firstOrNull()?.getArgumentExpression(), links + 1)
+    }
     if (e is KtArrayAccessExpression && resolvedName(e) in GIVE_ELEMENTS) return givesExpression(e.arrayExpression, links + 1)
     // `button(::load)` hands on what the function gives. What one that takes an expression is given later is not seen.
     if (e is KtCallableReferenceExpression) {
@@ -231,12 +234,25 @@ internal fun KaSession.givesExpression(
     )
 }
 
+/** What makes the parts a destructuring takes, in their order, and what gives its argument. */
+private val MAKES_PARTS = setOf("kotlin.Pair", "kotlin.Triple", "kotlin.collections.listOf", "kotlin.arrayOf")
+private val GIVE_ARGUMENT = setOf("kotlin.requireNotNull", "kotlin.checkNotNull")
+
 /** What [entry] is set to where the pair is written there: `load` of `val (e, name) = load to "x"`. */
 private fun KaSession.component(entry: KtDestructuringDeclarationEntry): KtExpression? {
     val all = entry.parent as? KtDestructuringDeclaration ?: return null
-    val pair = all.initializer?.let { KtPsiUtil.safeDeparenthesize(it) } as? KtBinaryExpression ?: return null
-    if (resolvedName(pair.operationReference) != "kotlin.to") return null
-    return listOf(pair.left, pair.right).getOrNull(all.entries.indexOf(entry))
+    val at = all.entries.indexOf(entry)
+    val made = all.initializer?.let { KtPsiUtil.safeDeparenthesize(it) }
+    if (made is KtBinaryExpression) {
+        return if (kotlinTo(made)) listOf(made.left, made.right).getOrNull(at) else null
+    }
+    if (made !is KtCallExpression || made.valueArguments.any { it.isNamed() || it.isSpread }) return null
+    val constructor = made.resolveToCall()?.singleFunctionCallOrNull()?.symbol as? KaConstructorSymbol
+    val name = constructor?.containingClassId?.asFqNameString() ?: made.calleeExpression?.let { resolvedName(it) }
+    return made.valueArguments
+        .getOrNull(at)
+        ?.getArgumentExpression()
+        ?.takeIf { name in MAKES_PARTS }
 }
 
 /** The parameter of the primary constructor that declares [property]. A class file does not say, so there it is the one of its name. */

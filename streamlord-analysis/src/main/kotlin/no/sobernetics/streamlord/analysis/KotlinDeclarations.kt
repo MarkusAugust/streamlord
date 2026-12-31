@@ -95,6 +95,11 @@ internal class FileFacts(
     /** What the file marks with `@DatastarExpression`, read once. */
     val marks: FileMarks by lazy(LazyThreadSafetyMode.PUBLICATION) { reader.read(names) }
 
+    /** The source with a blank for each character of a comment. */
+    val withoutComments: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        buildString(src.length) { for (k in src.indices) append(if (comments[k]) ' ' else src[k]) }
+    }
+
     /** Whether the file has a class by the name of Kotlin's `Pair` or `Triple`, whose parts may come in another order. */
     val declaresPair: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) { DECLARES_PAIR.containsMatchIn(src) }
 
