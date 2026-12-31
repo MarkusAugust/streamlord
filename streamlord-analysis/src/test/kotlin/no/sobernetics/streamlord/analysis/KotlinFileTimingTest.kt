@@ -77,6 +77,43 @@ class KotlinFileTimingTest {
     }
 
     @Test
+    fun `the maps and pairs of expressions are read once each`() {
+        val given =
+            file {
+                "fun T.f$it(q: String) { attributes.put(\"data-text\", q); attributes += Pair(\"data-show\", q)\n" +
+                    "dataOnClick(get(\"/a\") { headerExprs = headerExprs + mapOf(\"X\" to q) }) }"
+            }
+        grows("attributes and headers given in maps", 40, given)
+        grows("entries of one map", 60) { n ->
+            "package p${copy++}\nfun T.f(q: String) = dataOnClick(get(\"/a\") { headerExprs = mapOf(" +
+                (0 until n).joinToString { "\"X$it\" to q" } + ") })"
+        }
+        grows("maps added together", 40) { n ->
+            "package p${copy++}\nfun T.f(q: String) = dataOnClick(get(\"/a\") { headerExprs = headerExprs" +
+                (0 until n).joinToString("") { " + (\"X$it\" to q)" } + " })"
+        }
+        grows("entries of a map being built", 40) { n ->
+            "package p${copy++}\nfun T.f(q: String) = dataOnClick(get(\"/a\") { headerExprs = buildMap {" +
+                (0 until n).joinToString("\n") { "put(\"X$it\", q)" } + "} })"
+        }
+    }
+
+    @Test
+    fun `the parts of a destructuring are found without reading the file again`() {
+        val parts = importing("*") { "fun T.f$it() { val (a, b) = Pair(signal(\"a\"), signal(\"b\")); dataShow(\"\$a && \$b\") }" }
+        grows("destructured pairs", 40, parts)
+    }
+
+    @Test
+    fun `a map many options are given is read once, and one left open is not read to the end for each`() {
+        grows("options given one map", 40) { n ->
+            "package p${copy++}\nval H = mapOf(" + (0 until n).joinToString { "\"X$it\" to readln()" } + ")\n" +
+                (0 until n).joinToString("\n") { "fun T.f$it() = dataOnClick(get(\"/a\") { headerExprs = H })" }
+        }
+        grows("pairs left open", 40, file { "fun T.f$it(q: String) { attributes += \"data-text\" to js(q" })
+    }
+
+    @Test
     fun `the strings that are datastar's are named without reading the file again for each`() {
         val lines =
             file {

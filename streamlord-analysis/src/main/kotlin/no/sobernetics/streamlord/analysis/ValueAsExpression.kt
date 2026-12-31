@@ -466,6 +466,7 @@ internal fun ownText(
                 joined(call)?.let { return@all ownJoined(src, opts, t, call, it, at, editor, depth, lent) }
                 if (joins(call)) return@all ownElements(src, opts, call.receiver.orEmpty(), at, editor, depth + 1)
                 ownScope(src, opts, call, at, editor, depth, lent)?.let { return@all it }
+                notNull(src, call, at)?.let { return@all ownText(src, opts, it, at, editor, depth + 1, lent) }
                 // `js(name).takeIf { name.isNotEmpty() }` is what it is called on, or nothing.
                 if (call.receiver != null && call.lambda != null && call.name in GIVE_RECEIVER) {
                     return@all ownText(src, opts, call.receiver, at, editor, depth + 1, lent)
@@ -519,6 +520,21 @@ private fun ownHelper(
     }
 }
 
+/** What `requireNotNull(e) { "none" }` of Kotlin's gives, its first argument; null for any other call. */
+private fun notNull(
+    src: String,
+    call: Call,
+    at: Int,
+): String? {
+    if (call.receiver != null || (call.name != "requireNotNull" && call.name != "checkNotNull")) return null
+    if (callsFileFunction(src, call.name, at)) return null
+    return splitTop(call.args, ",")
+        .firstOrNull()
+        ?.replaceFirst(ARGUMENT_NAME, "")
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+}
+
 /** Whether [call] is a `joinToString` whose every argument is text written out. */
 private fun joins(call: Call): Boolean =
     call.name == "joinToString" && call.receiver != null &&
@@ -545,8 +561,10 @@ internal fun heldExpression(
     at: Int,
     links: Int = 0,
 ): ValueText? {
-    val span = declarationOf(src, name, at)?.takeUnless { it.mutable }?.setTo ?: return null
-    val held = valueText(src, span) ?: return null
+    val declared = declarationOf(src, name, at)?.takeUnless { it.mutable } ?: return null
+    val held =
+        declared.component?.let { ExpressionMaps(src).component(it.first, it.second) } ?: valueText(src, declared.setTo ?: return null)
+            ?: return null
 
     /** Whether [t] is made of what the helpers give: `signal("n") + " > 0"`, `listOf(signal("a"), signal("b")).joinToString(" && ")`. */
     fun joinsHelp(t: String): Boolean {
@@ -556,9 +574,17 @@ internal fun heldExpression(
         return (joins(call) || appended(call) != null) && HELPER_CALL.containsMatchIn(t)
     }
 
+    /** What `name.let { js(it) }` or `requireNotNull(e)` gives; null for any other. */
+    fun handedOn(t: String): String? {
+        val call = lastCall(t) ?: return null
+        notNull(src, call, held.start)?.let { return it }
+        return call.lambda?.takeIf { call.receiver != null && call.name in GIVES_RESULT && call.args.isBlank() }?.let(::lambdaResult)
+    }
+
     /** Whether [t] is what a helper or a marked one gives, or a `val` that holds that. A host with types answers the last two of the name. */
     fun helps(t: String): Boolean {
         if (helperCall(src, t, held.start, opts.modules, null) != null || joinsHelp(t)) return true
+        handedOn(t)?.let { return it.isNotBlank() && links < HELPER_DEPTH && it != t && helps(it) }
         if (opts.source.expressions != null || links >= HELPER_DEPTH) return false
         return markedValue(src, opts, t, held.start, opts.parts(held.start, held.end)) ||
             (KOTLIN_NAME.matchEntire(t) != null && heldExpression(src, opts, t, held.start, links + 1) != null)

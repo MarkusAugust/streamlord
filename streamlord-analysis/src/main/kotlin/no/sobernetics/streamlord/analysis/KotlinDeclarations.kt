@@ -38,6 +38,8 @@ internal class Declaration(
     val elementOf: String? = null,
     /** For a parameter of a constructor, whether it is a `val` or a `var`, a property of the class. */
     val property: Boolean = false,
+    /** For a `val` of a destructuring, what the whole is set to, and its place among the names: `b` of `val (a, b) = x to y` is the second. */
+    val component: Pair<Span, Int>? = null,
 ) {
     /** Just past where it can last be seen. */
     var end: Int = Int.MAX_VALUE
@@ -92,6 +94,14 @@ internal class FileFacts(
 ) {
     /** What the file marks with `@DatastarExpression`, read once. */
     val marks: FileMarks by lazy(LazyThreadSafetyMode.PUBLICATION) { reader.read(names) }
+
+    /** The source with a blank for each character of a comment. */
+    val withoutComments: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        buildString(src.length) { for (k in src.indices) append(if (comments[k]) ' ' else src[k]) }
+    }
+
+    /** Whether the file has a class by the name of Kotlin's `Pair` or `Triple`, whose parts may come in another order. */
+    val declaresPair: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) { DECLARES_PAIR.containsMatchIn(src) }
 
     /** The brackets and heads of the file, for what is marked. */
     val reader: MarkReader by lazy(LazyThreadSafetyMode.PUBLICATION) { MarkReader(src, code, comments, types, functions) }
@@ -390,6 +400,7 @@ private val VAL_AFTER =
         """\s*((?:(?:$NAME|`[^`\n]+`)\s*\.\s*)*)($NAME|`[^`\n]+`)(?:\s*:\s*($TYPE))?""" +
             """(?:\s*=\s*(-?\d[\d_]*(?:\.\d+)?(?:[uU][lL]?|[LlFfDd])?|true|false)$VALUE_END)?""",
     )
+private val DECLARES_PAIR = regex("""\bclass\s+(?:Pair|Triple)\b""")
 private val DESTRUCTURED = regex("""\s*\(([^()]*)\)""")
 
 // What may follow a literal a declaration is set to, for the literal to be all it is set to.
@@ -1839,15 +1850,23 @@ private fun declarations(
         if (destructured != null) {
             val listStart = end + destructured.value.indexOf('(') + 1
             // What it is set to is its value.
-            SET_TO.matchAt(src, end + destructured.value.length)?.let {
-                f.begin(Span(it.range.last + 1))
-            }
-            for (n in NAMES.findAll(destructured.groupValues[1])) {
+            val set =
+                SET_TO.matchAt(src, end + destructured.value.length)?.let {
+                    f.begin(Span(it.range.last + 1))
+                }
+            for ((k, n) in NAMES.findAll(destructured.groupValues[1]).withIndex()) {
                 val at = listStart + n.range.first
                 val d =
                     add(
                         n.groupValues[1],
-                        Declaration(at, scopeStart(at), null, constant = constant, shared = shared),
+                        Declaration(
+                            at,
+                            scopeStart(at),
+                            null,
+                            constant = constant,
+                            shared = shared,
+                            component = if (word == "val") set?.let { it to k } else null,
+                        ),
                     )
                 if (owner.kind != "top") owner.ends += d
             }

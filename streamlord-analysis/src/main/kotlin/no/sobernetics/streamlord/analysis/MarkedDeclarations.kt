@@ -309,6 +309,11 @@ internal class MarkReader(
                     k = past(k)
                     continue
                 }
+                // The comma of `mapOf<String, String>(...)` ends nothing.
+                if (types[k] > k) {
+                    k = types[k] + 1
+                    continue
+                }
                 if (c in ")]},;" || (c == '\n' && lineEnds(src, code, comments, types, k))) break
             }
             k++
@@ -324,6 +329,12 @@ internal class MarkReader(
         val start = skip(from)
         val end = valueEnd(start)
         return if (end > start) listOf(ExpressionPlace(start, end, name)) else emptyList()
+    }
+
+    /** Whether the first bracket opened in [place] is closed, as one still being typed is not. */
+    fun closes(place: ExpressionPlace): Boolean {
+        val open = (place.start until place.end).firstOrNull { code[it] && src[it] in "([{" } ?: return true
+        return open in closes
     }
 
     /** Where the brackets of the function open whose receiver is `this` at [at]; null in a lambda, which may have one of its own. */

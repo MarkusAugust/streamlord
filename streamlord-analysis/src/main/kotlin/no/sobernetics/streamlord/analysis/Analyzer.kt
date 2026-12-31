@@ -217,6 +217,9 @@ private val KOTLIN_OWN =
         IssueCode.UNSAFE_INTERPOLATION,
     )
 
+/** What is said of a value where it is written, whatever it is handed to. */
+private val TOLD_ONCE = setOf(IssueCode.VALUE_AS_EXPRESSION, IssueCode.UNSAFE_INTERPOLATION)
+
 /** Words of a sentence before or after a value: no quote, bracket or operator. */
 private val WORDS_BESIDE = regex("""[\p{L}\p{M}\p{Nd} ,.!:]*""")
 
@@ -245,9 +248,6 @@ private fun attributesForm(prefix: String): AttributesForm =
 /** What may follow the value of an assignment: the end of the statement, or a comment before it, nothing more of an expression. */
 private val STATEMENT_END = regex("""[ \t]*(?:[;}\n\r]|//|/\*|$)""")
 
-/** The key of a pair and the `to` after it. */
-private val KEY_BEFORE = regex("""^[\s\S]*?\sto\s+""")
-
 /** The helpers that write an assignment. */
 private val ASSIGNS = setOf("set", "setExpr", "toggle")
 
@@ -264,9 +264,6 @@ private val ON_THIS_BEFORE = regex("""\bthis\s*\.\s*\z""")
 
 /** A declaration of the name that follows, `val payloadExpr = `, which sets no option. */
 private val DECLARED_BEFORE = regex("""\bva[lr]\s+\z""")
-
-/** The `to` before a value in a map an option is set to, `headerExprs = mapOf(...)`. */
-private val TO_BEFORE = regex("""\bto\s*\z""")
 
 private val CONSTANT_NAME = regex("""(?:^|\.)([A-Z]+)\s*$""")
 
@@ -343,7 +340,7 @@ public class Analyzer {
     private val optionAssigned: Regex? =
         catalog.expressionOptions.keys
             .takeIf { it.isNotEmpty() }
-            ?.let { regex("""\b(""" + it.joinToString("|") + """)\s*=(?!=)\s*""") }
+            ?.let { regex("""\b(""" + it.joinToString("|") + """)\s*(\+?)=(?!=)\s*""") }
 
     /** Names of all DSL functions the analysis recognises in Kotlin source. */
     internal val callSiteNames: Set<String> get() = allSiteNames
@@ -537,9 +534,13 @@ public class Analyzer {
             if (!lex.mask[m.range.first]) continue
             val value = attributesIndexValue(src, m, lex)
             val issues =
-                checkAttributesIndex(m, value, opts, src, page, helpers) +
+                checkAttributesIndex(m.groupValues[1], m.range.first + m.value.indexOf('"') + 1, value, opts, src, page, helpers) +
                     if (value == null) assignedToAttribute(m, opts, src, lex, page, siteHelpers) else emptyList()
             if (issues.isNotEmpty()) out += SiteIssues(null, value, issues)
+        }
+        for (given in attributesGiven(src, lex)) {
+            val issues = attributeGivenIssues(given, opts, src, lex, page, helpers, siteHelpers)
+            if (issues.isNotEmpty()) out += SiteIssues(null, null, issues)
         }
         for (assigned in assignedOptions(src, lex)) {
             assigned.place?.let { place ->
@@ -564,8 +565,14 @@ public class Analyzer {
                         catalog.parseAttributeName(m.groupValues[1].asciiLowercase(), opts.prefix)?.spec?.name == "ignore"
                 }.map { m -> m.range.first until (attributesIndexValue(src, m, lex)?.end ?: (m.range.last + 1)) }
                 .toList()
+        // A value a marked map and an option both hold is told of once.
+        val told = HashSet<Triple<Int, Int, IssueCode>>()
         return out.mapNotNull { s ->
-            val kept = s.issues.filter { !ignored(it.start) || ownIssue(it) || ignoring.any { r -> it.start in r } }
+            val kept =
+                s.issues.filter {
+                    (!ignored(it.start) || ownIssue(it) || ignoring.any { r -> it.start in r }) &&
+                        (it.code !in TOLD_ONCE || told.add(Triple(it.start, it.end, it.code)))
+                }
             if (kept.size == s.issues.size) s else s.copy(issues = kept).takeIf { kept.isNotEmpty() }
         }
     }
@@ -819,7 +826,7 @@ public class Analyzer {
     ): List<AssignedOption> {
         val assigned = optionAssigned ?: return emptyList()
         val out = ArrayList<AssignedOption>()
-        val maps by lazy(LazyThreadSafetyMode.NONE) { findCallSites(src, MAP_CALLS, lex) }
+        val maps by lazy(LazyThreadSafetyMode.NONE) { ExpressionMaps(src) }
         val lambdas by lazy(LazyThreadSafetyMode.NONE) { optionLambdas(src, lex) }
         for (m in assigned.findAll(src)) {
             val at = m.range.first
@@ -834,6 +841,8 @@ public class Analyzer {
             val name = m.groupValues[1]
             val after = m.range.last + 1
             if ("map" !in catalog.expressionOptions.getValue(name)) {
+                // What is added to an option is no expression alone.
+                if (m.groupValues[2].isNotEmpty()) continue
                 val value = lex.stringAt(after + 1)?.takeIf { it.start == after }
                 val whole =
                     value?.takeIf { it.unterminated || STATEMENT_END.matchesAt(src, it.end) } ?: value?.let { wholeChain(src, it, lex) }
@@ -845,18 +854,10 @@ public class Analyzer {
                     }
                 continue
             }
-            val call = maps.firstOrNull { it.nameStart == after } ?: continue
-            for (arg in call.args) {
-                val value = lex.stringsIn(arg.start, arg.end).lastOrNull()
-                val end = uncommented(src, arg).end
-                if (value != null && end == value.end && TO_BEFORE.containsMatchIn(src.substring(arg.start, value.start))) {
-                    out += AssignedOption(ExpressionOption(name, at, value), null)
-                } else {
-                    // A key may hold the word too, `"go to x" to id`.
-                    val after = lex.stringAt(arg.start + 1)?.takeIf { it.start == arg.start }?.end ?: arg.start
-                    val key = KEY_BEFORE.find(src.substring(after, maxOf(after, end))) ?: continue
-                    out += AssignedOption(null, ExpressionPlace(after + key.value.length, end, name))
-                }
+            val map = fileFacts(src).reader.value(after, name).firstOrNull() ?: continue
+            for (value in maps.values(map.start, map.end, name, self = name) ?: listOf(map)) {
+                val literal = lex.stringAt(value.start + 1)?.takeIf { it.start == value.start && it.end == value.end }
+                out += if (literal != null) AssignedOption(ExpressionOption(name, at, literal), null) else AssignedOption(null, value)
             }
         }
         for (site in findCallSites(src, FILTER_CALL, lex)) {
@@ -871,7 +872,8 @@ public class Analyzer {
                     }
             }
         }
-        return out
+        // A map held in a `val` is told of once, however many options it is given to.
+        return out.distinctBy { it.literal?.value?.start ?: it.place?.start }
     }
 
     /**
@@ -953,6 +955,45 @@ public class Analyzer {
         engine: TemplateEngine? = null,
     ): PageNames = PageNames(collectSignalDefinitions(src, language, foreign, lex, prefix, engine), src, language == SourceLanguage.KOTLIN)
 
+    /** Whether the attribute [name] runs what it is given. `data-signals` takes JSON, which the text does not tell from an expression. */
+    private fun runsValue(
+        name: String,
+        opts: Reading,
+    ): Boolean =
+        catalog.parseAttributeName(name.asciiLowercase(), opts.prefix)?.spec.let {
+            it?.valueKind == ValueKind.EXPRESSION &&
+                it.name != "signals"
+        }
+
+    /** `attributes.put("data-on:click", onClick)` and the other ways of [attributesGiven], judged as an assignment to `attributes[...]` is. */
+    private fun attributeGivenIssues(
+        given: AttributeGiven,
+        opts: Reading,
+        src: String,
+        lex: KotlinLex,
+        page: PageNames,
+        helpers: Set<String>,
+        siteHelpers: Set<String>,
+    ): List<Issue> {
+        if (!given.name.startsWith(opts.prefix) && !given.name.startsWith(CatalogNames.PREFIX)) return emptyList()
+        val place = ExpressionPlace(given.value.start, given.value.end, given.name)
+        if (given.nameStart <
+            0
+        ) {
+            return if (runsValue(given.name, opts)) markedPlaceIssues(place, opts, src, lex, page, siteHelpers) else emptyList()
+        }
+        val arg = Arg(place.start, place.end, null, src.substring(place.start, place.end), null)
+        val value = lex.stringAt(arg.start + 1)?.takeIf { it.start == arg.start && it.end == arg.end } ?: joinedArg(src, arg, lex)
+        // A string still being typed runs to the end of its line.
+        if (value?.unterminated == true || value?.literals?.any { it.unterminated } == true ||
+            lex.stringAt(arg.end)?.unterminated == true
+        ) {
+            return checkAttributesIndex(given.name, given.nameStart, null, opts, src, page, helpers)
+        }
+        return checkAttributesIndex(given.name, given.nameStart, value, opts, src, page, helpers) +
+            if (value == null && runsValue(given.name, opts)) markedPlaceIssues(place, opts, src, lex, page, siteHelpers) else emptyList()
+    }
+
     /** `attributes["data-on:click"] = onClick`: a value that is no literal, judged as one handed to the DSL's own call is. */
     private fun assignedToAttribute(
         m: MatchResult,
@@ -963,9 +1004,7 @@ public class Analyzer {
         helpers: Set<String>,
     ): List<Issue> {
         val name = m.groupValues[1]
-        val spec = catalog.parseAttributeName(name.asciiLowercase(), opts.prefix)?.spec
-        // `data-signals` takes JSON, which the text does not tell from an expression.
-        if (spec?.valueKind != ValueKind.EXPRESSION || spec.name == "signals") return emptyList()
+        if (!runsValue(name, opts)) return emptyList()
         // `attributes["data-show"] == null` compares.
         if (src.getOrNull(m.range.last + 1) == '=') return emptyList()
         val place = fileFacts(src).reader.value(m.range.last + 1, name).firstOrNull() ?: return emptyList()
@@ -978,15 +1017,14 @@ public class Analyzer {
      * value that is not a literal is taken for a template, so only the name is judged.
      */
     private fun checkAttributesIndex(
-        m: MatchResult,
+        name: String,
+        nameStart: Int,
         value: KotlinString?,
         opts: Reading,
         src: String,
         page: PageNames,
         helpers: Set<String>,
     ): List<Issue> {
-        val name = m.groupValues[1]
-        val nameStart = m.range.first + m.value.indexOf('"') + 1
         // The attribute in a space of its own, `name="value"`: the name at 0, the value after the `="`.
         val valueStart = name.length + 2
         val text = value?.text ?: PLACEHOLDER
@@ -1285,6 +1323,10 @@ public class Analyzer {
                 add(s, expressionSignalReferences(s.text), null)
             }
         }
+        for (given in attributesGiven(src, lex)) {
+            val s = lex.stringAt(given.value.start + 1)?.takeIf { it.start == given.value.start && it.end == given.value.end } ?: continue
+            if (!s.unterminated && runsValue(given.name, opts)) add(s, expressionSignalReferences(s.text), null)
+        }
         for (o in expressionOptions(src, lex)) {
             if (foreign(o.name, o.nameStart)) continue
             if (!o.value.unterminated) add(o.value, expressionSignalReferences(o.value.text), null)
@@ -1430,6 +1472,12 @@ public class Analyzer {
         val start = skipTrivia(src, place.start, place.end)
         val arg = uncommented(src, Arg(start, place.end, null, src.substring(start, place.end), null))
         val s = lex.stringAt(arg.start + 1)?.takeIf { it.start == arg.start && it.end == arg.end } ?: joinedArg(src, arg, lex)
+        // A marked map holds expressions, where it can be given no more after it is made.
+        if (s == null && !HOLDS_MORE.containsMatchIn(arg.text)) {
+            ExpressionMaps(src).values(arg.start, arg.end, place.of)?.let { all ->
+                return all.flatMap { markedPlaceIssues(it, opts, src, lex, page, helpers) }
+            }
+        }
         if (s == null) return listOfNotNull(valueAsExpressionIssue(arg, named, src, opts))
         // An optional expression is `""` where there is none.
         if (s.text.isBlank()) return emptyList()

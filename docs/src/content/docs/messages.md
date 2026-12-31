@@ -100,9 +100,11 @@ also silent for a value the compiler shows is yours, such as a `val` of words in
 
 The same is judged wherever a value becomes part of an expression:
 
-- `attributes["data-on:click"] = value`;
+- `attributes["data-on:click"] = value`, and the same with `attributes.put(...)`, `attributes.set(...)`,
+  `attributes.putAll(...)` and `attributes += "data-on:click" to value`;
 - the options of an action that take an expression, `payloadExpr`, `selectorExpr` and `headerExprs`, also in a
-  function of your own on `FetchOptions`;
+  function of your own on `FetchOptions`. Each value of the map `headerExprs` is given is judged where you write
+  it, in `mapOf`, `buildMap` or a `val` that holds the map. A map from somewhere else is warned of as a whole;
 - `includeExpr`, `excludeExpr` and `filterExpr` of a `SignalFilter`;
 - what a function, a property or a parameter marked with `@DatastarExpression` returns or is given.
 
