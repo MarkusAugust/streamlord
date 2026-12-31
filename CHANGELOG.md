@@ -49,7 +49,7 @@ All notable changes to Streamlord are recorded here. The format follows
   fix writes `@get('/todos')`. `"$open_$id"` is told to be written `${signal("open_$id")}`.
 - An empty default of a marked parameter, `onPick: String = ""`, and `"!($this)"` are no longer warned of as mistakes of their own.
 - `val path = "/api" + "/heroes/" + id`, with an `id` that is a number, is your own words, as `"/api/heroes/$id"` is.
-- The analysis of a file with thousands of elements that use `hidden` takes a fraction of the time.
+- The analysis of a file with thousands of elements that use `hidden`, and of an expression with thousands of `let`, takes a fraction of the time.
 - `kotlin-interpolation` advises what its first quick fix writes. `dataOnClick("$count++")` was told to
   write `signal("count")`, which counts nothing, while the fix wrote `increment("count")`; `!$open`,
   `$count--`, `$open = !$open` and `$user.name` got wrong advice the same way. The message is one
