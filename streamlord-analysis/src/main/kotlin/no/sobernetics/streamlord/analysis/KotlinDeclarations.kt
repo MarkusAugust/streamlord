@@ -68,6 +68,14 @@ internal class Span(
     var assignedAt = -1
 }
 
+/** A name written at [at] and given the value written from [from], by `=` or by [operator] and `=`; [bracketed] is `(name) =`. */
+internal class Write(
+    val at: Int,
+    val from: Int,
+    val operator: String,
+    val bracketed: Boolean,
+)
+
 /**
  * What the analysis needs of a whole file, read once: where the code is (template code included)
  * and the names it declares with their scopes.
@@ -98,6 +106,15 @@ internal class FileFacts(
     /** The source with a blank for each character of a comment. */
     val withoutComments: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
         buildString(src.length) { for (k in src.indices) append(if (comments[k]) ' ' else src[k]) }
+    }
+
+    /** Each place where a name with no receiver is followed by `=`, `+=` or the like, by the name. */
+    val writes: Map<String, List<Write>> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        WRITE
+            .findAll(withoutComments)
+            .filter { code[it.range.first] && src.getOrNull(codeBefore(src, code, it.range.first)) != '.' }
+            .map { m -> m.groupValues[1] to Write(m.range.first, m.range.last + 1, m.groupValues[3], ')' in m.groupValues[2]) }
+            .groupBy({ it.first }, { it.second })
     }
 
     /** Whether the file has a class by the name of Kotlin's `Pair` or `Triple`, whose parts may come in another order. */
@@ -400,6 +417,7 @@ private val VAL_AFTER =
         """\s*((?:(?:$NAME|`[^`\n]+`)\s*\.\s*)*)($NAME|`[^`\n]+`)(?:\s*:\s*($TYPE))?""" +
             """(?:\s*=\s*(-?\d[\d_]*(?:\.\d+)?(?:[uU][lL]?|[LlFfDd])?|true|false)$VALUE_END)?""",
     )
+private val WRITE = regex("""(?<![\p{L}\p{Nd}_])([\p{L}_][\p{L}\p{Nd}_]*)([`)\s]*)([-+*/%]?)=(?!=)""")
 private val DECLARES_PAIR = regex("""\bclass\s+(?:Pair|Triple)\b""")
 private val DESTRUCTURED = regex("""\s*\(([^()]*)\)""")
 

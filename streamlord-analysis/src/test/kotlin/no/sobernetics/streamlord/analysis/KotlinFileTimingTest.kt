@@ -105,6 +105,16 @@ class KotlinFileTimingTest {
     }
 
     @Test
+    fun `each value a var is given is found without reading the file again`() {
+        val one = importing("*") { "fun T.f$it(c: Boolean) { var e = signal(\"a\"); if (c) e = not(\"a\"); e += \" && b\"; dataShow(e) }" }
+        grows("vars given values", 40, one)
+        grows("values one var is given", 40) { n ->
+            "package p${copy++}\nimport no.sobernetics.streamlord.html.*\nfun T.f() { var e = signal(\"a\")\n" +
+                (0 until n).joinToString("\n") { "e += \" && b\"" } + "\ndataShow(e) }"
+        }
+    }
+
+    @Test
     fun `a map many options are given is read once, and one left open is not read to the end for each`() {
         grows("options given one map", 40) { n ->
             "package p${copy++}\nval H = mapOf(" + (0 until n).joinToString { "\"X$it\" to readln()" } + ")\n" +

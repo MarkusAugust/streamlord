@@ -457,6 +457,14 @@ internal fun ownText(
             val name = t.takeIf { depth < HELPER_DEPTH && KOTLIN_NAME.matchEntire(it) != null }
             val held = name?.let { heldExpression(src, opts, it, at) }
             if (held != null) return@all ownText(src, opts, held.text, held.start, opts.parts(held.start, held.end), depth + 1)
+            name?.let { varOf(src, it, at) }?.let { (declared, values) ->
+                // `e = e + " && " + more`: as much the author's own as the rest it is given.
+                val self = VAR_READ + declared
+                if (self in lent) return@all true
+                val reading = lent.filterKeys { it.startsWith(VAR_READ) } + (self to true)
+                val own = { v: ValueText -> ownText(src, opts, v.text, v.start, opts.parts(v.start, v.end), depth + 1, reading) }
+                if (reading.size <= VAR_DEPTH && values.all(own)) return@all true
+            }
             stringLiteral(t)?.takeIf { it.interpolations.isNotEmpty() }?.let {
                 if (ownLiteral(src, opts, it, at, editor, depth, lent)) return@all true
             }
@@ -533,6 +541,57 @@ private fun notNull(
         ?.replaceFirst(ARGUMENT_NAME, "")
         ?.trim()
         ?.takeIf { it.isNotEmpty() }
+}
+
+/** What marks a `var` among the names lent while the values it is given are read: no name of Kotlin's holds a blank. */
+private const val VAR_READ = "var "
+
+/** The most values a `var` is read with, and how many of them are read within one another: `e = f` where `f` is a `var` too. */
+private const val VAR_VALUES = 20
+private const val VAR_DEPTH = 2
+
+private val ELSE = regex("""(?<![\p{L}\p{Nd}_])(?:if|when|else)(?![\p{L}\p{Nd}_])""")
+
+/** [value] up to the `else` of an `if` before it: `not("a")` in `if (c) e = not("a") else e = signal("b")`. */
+private fun beforeElse(value: ValueText): ValueText {
+    val d = depths(value.text)
+    val word = ELSE.findAll(value.text).firstOrNull { d[it.range.first] == 0 }?.takeIf { it.value == "else" } ?: return value
+    val text = value.text.substring(0, word.range.first).trimEnd()
+    return ValueText(text, value.start, value.start + text.length)
+}
+
+/** A `var` whose value is a delegate's, `var e by lazy { }`. */
+private val DELEGATED = regex("""[\p{L}_][\p{L}\p{Nd}_]*\s*(?::[^=\n;]*?)?\sby\s""")
+
+/**
+ * Where the local `var` [name] is declared and every value it is given, by its declaration and by each `=` and `+=`; null for any
+ * other name, and where it may be given one that is not read.
+ */
+private fun varOf(
+    src: String,
+    name: String,
+    at: Int,
+): Pair<Int, List<ValueText>>? {
+    val d = declarationOf(src, name, at)?.takeIf { it.mutable && it.start == it.at } ?: return null
+    val facts = fileFacts(src)
+    if (DELEGATED.matchesAt(facts.withoutComments, d.at)) return null
+    val out = ArrayList<ValueText>()
+    d.assigned.firstOrNull { it.assignedAt < 0 }?.let { out += valueText(src, it) ?: return null }
+    for (w in facts.writes[name].orEmpty()) {
+        if (w.at <= d.at || w.at >= d.end || declarationOf(src, name, w.at)?.at != d.at) continue
+        if (w.bracketed || w.operator.let { it != "" && it != "+" }) return null
+        // `go(e = q)` names an argument.
+        if (src.getOrNull(facts.reader.openAround(w.at)) == '(') continue
+        val read = d.assigned.firstOrNull { it.assignedAt == w.at }
+        val span =
+            read ?: facts.reader
+                .value(w.from, name)
+                .firstOrNull()
+                ?.let { Span(it.start, it.end) } ?: return null
+        out += beforeElse(valueText(src, span) ?: return null)
+        if (out.size > VAR_VALUES) return null
+    }
+    return (d.at to out).takeIf { out.isNotEmpty() }
 }
 
 /** Whether [call] is a `joinToString` whose every argument is text written out. */
