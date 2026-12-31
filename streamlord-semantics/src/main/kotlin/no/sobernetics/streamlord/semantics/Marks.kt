@@ -175,8 +175,12 @@ internal fun KaSession.givesExpression(
         }
     }
     if (e is KtArrayAccessExpression && resolvedName(e) in GIVE_ELEMENTS) return givesExpression(e.arrayExpression, links + 1)
-    // `button(::load)` hands on what the function gives.
-    if (e is KtCallableReferenceExpression) return marked(named(e.callableReference as? KtNameReferenceExpression ?: return false))
+    // `button(::load)` hands on what the function gives. What one that takes an expression is given later is not seen.
+    if (e is KtCallableReferenceExpression) {
+        val function = named(e.callableReference as? KtNameReferenceExpression ?: return false)
+        return marked(function) && !takesExpression(function as? KaCallableSymbol) &&
+            (function as? KaFunctionSymbol)?.valueParameters?.any { marked(it) } != true
+    }
     val symbol = reference(e)?.let { named(it) }
     if (marked(symbol)) return e == null || !calledOnAnother(e)
     // `table()`, `table + 1`, `table[1]` and `one both other` call a function their text does not name.

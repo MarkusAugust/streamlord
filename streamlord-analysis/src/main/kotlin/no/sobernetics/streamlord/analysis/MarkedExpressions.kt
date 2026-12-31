@@ -446,8 +446,11 @@ internal fun markedValue(
         return marks.all.has(name)
     }
     if (PROPERTY_CHAIN.matchEntire(name) != null) return marks.all.has(KOTLIN_NAME.findAll(name.replaceFirst(ON_THIS, "")).last().value)
-    // `button(::load)` hands on what the function gives.
-    if (name.startsWith("::") && KOTLIN_NAME.matchEntire(name.drop(2)) != null) return marks.all.has(name.drop(2))
+    // `button(::load)` hands on what the function gives. What one that takes an expression is given later is not seen.
+    if (name.startsWith("::") && KOTLIN_NAME.matchEntire(name.drop(2)) != null) {
+        val of = name.drop(2)
+        return marks.all.has(of) && of !in marks.all.taking && of !in marks.all.receivers
+    }
     val on = name.replaceFirst(ON_THIS, "")
     if (KOTLIN_NAME.matchEntire(on) != null) return marks.all.has(on)
     MAP_LOOKUP.matchEntire(on)?.let { return markedValue(src, opts, it.groupValues[1], at, editor) }

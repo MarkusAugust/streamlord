@@ -170,6 +170,8 @@
     {"source":"fun FlowContent.x(names: List<String>) { button { dataOnClick(names.map { set(\"n\", it) }.joinToString(\"; \")) } }","flagged":[]},
     {"source":"fun FlowContent.x(names: List<String>, @DatastarExpression it: String) { button { dataOnClick(names.map { it }.joinToString(\"; \")) } }","flagged":["names.map { it }.joinToString(\"; \")"]},
     {"source":"fun FlowContent.x(@DatastarExpression e: String?, q: String) { val shown = e ?: q; div { dataShow(shown) } }","flagged":["shown"]},
-    {"source":"fun FlowContent.x(@DatastarExpression e: String?, @DatastarExpression f: String) { val shown = e ?: f; div { dataShow(shown) } }","flagged":[]}
+    {"source":"fun FlowContent.x(@DatastarExpression e: String?, @DatastarExpression f: String) { val shown = e ?: f; div { dataShow(shown) } }","flagged":[]},
+    {"source":"@DatastarExpression fun neg(@DatastarExpression e: String): String = \"!($e)\"\nfun FlowContent.x(q: String) { val f = ::neg; div { title = f(q) } }","flagged":["::neg"]},
+    {"source":"fun FlowContent.btn(@DatastarExpression f: (String) -> String, q: String) = button { dataOnClick(f(q)) }\n@DatastarExpression fun neg(@DatastarExpression e: String): String = \"!($e)\"\nfun FlowContent.x(q: String) { btn(::neg, q) }","flagged":["::neg"]}
   ]
 }
