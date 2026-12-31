@@ -491,6 +491,11 @@
           "fact": "string"
         },
         {
+          "text": "q",
+          "type": "kotlin.String",
+          "fact": "string"
+        },
+        {
           "text": "$y",
           "type": "kotlin.String",
           "declaredAt": "y by lazy { q }",

@@ -112,6 +112,10 @@ class KotlinFileTimingTest {
             "package p${copy++}\nimport no.sobernetics.streamlord.html.*\nfun T.f() { var e = signal(\"a\")\n" +
                 (0 until n).joinToString("\n") { "e += \" && b\"" } + "\ndataShow(e) }"
         }
+        grows("a var beside lambdas and arguments of its name", 40) { n ->
+            "package p${copy++}\nimport no.sobernetics.streamlord.html.*\nfun T.f(l: List<String>) { var e = signal(\"a\")\n" +
+                (0 until n).joinToString("\n") { "l.forEach { e -> println(e) }\ngo(e = \"x\"); dataShow(e)" } + " }"
+        }
     }
 
     @Test

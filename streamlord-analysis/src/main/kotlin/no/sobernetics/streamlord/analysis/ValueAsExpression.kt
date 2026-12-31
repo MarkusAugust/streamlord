@@ -546,8 +546,7 @@ private fun notNull(
 /** What marks a `var` among the names lent while the values it is given are read: no name of Kotlin's holds a blank. */
 private const val VAR_READ = "var "
 
-/** The most values a `var` is read with, and how many of them are read within one another: `e = f` where `f` is a `var` too. */
-private const val VAR_VALUES = 20
+/** How many `var`s are read within one another: `e = f` where `f` is a `var` too. */
 private const val VAR_DEPTH = 2
 
 private val ELSE = regex("""(?<![\p{L}\p{Nd}_])(?:if|when|else)(?![\p{L}\p{Nd}_])""")
@@ -560,38 +559,15 @@ private fun beforeElse(value: ValueText): ValueText {
     return ValueText(text, value.start, value.start + text.length)
 }
 
-/** A `var` whose value is a delegate's, `var e by lazy { }`. */
-private val DELEGATED = regex("""[\p{L}_][\p{L}\p{Nd}_]*\s*(?::[^=\n;]*?)?\sby\s""")
-
-/**
- * Where the local `var` [name] is declared and every value it is given, by its declaration and by each `=` and `+=`; null for any
- * other name, and where it may be given one that is not read.
- */
+/** Where the local `var` [name] is declared and every value it is given; null for any other name, and where one of them is not read. */
 private fun varOf(
     src: String,
     name: String,
     at: Int,
 ): Pair<Int, List<ValueText>>? {
-    val d = declarationOf(src, name, at)?.takeIf { it.mutable && it.start == it.at } ?: return null
-    val facts = fileFacts(src)
-    if (DELEGATED.matchesAt(facts.withoutComments, d.at)) return null
-    val out = ArrayList<ValueText>()
-    d.assigned.firstOrNull { it.assignedAt < 0 }?.let { out += valueText(src, it) ?: return null }
-    for (w in facts.writes[name].orEmpty()) {
-        if (w.at <= d.at || w.at >= d.end || declarationOf(src, name, w.at)?.at != d.at) continue
-        if (w.bracketed || w.operator.let { it != "" && it != "+" }) return null
-        // `go(e = q)` names an argument.
-        if (src.getOrNull(facts.reader.openAround(w.at)) == '(') continue
-        val read = d.assigned.firstOrNull { it.assignedAt == w.at }
-        val span =
-            read ?: facts.reader
-                .value(w.from, name)
-                .firstOrNull()
-                ?.let { Span(it.start, it.end) } ?: return null
-        out += beforeElse(valueText(src, span) ?: return null)
-        if (out.size > VAR_VALUES) return null
-    }
-    return (d.at to out).takeIf { out.isNotEmpty() }
+    val d = declarationOf(src, name, at)?.takeIf { it.mutable } ?: return null
+    val values = fileFacts(src).varValues[d.at] ?: return null
+    return d.at to values.map { beforeElse(valueText(src, it) ?: return null) }
 }
 
 /** Whether [call] is a `joinToString` whose every argument is text written out. */
@@ -624,7 +600,28 @@ internal fun heldExpression(
     val held =
         declared.component?.let { ExpressionMaps(src).component(it.first, it.second) } ?: valueText(src, declared.setTo ?: return null)
             ?: return null
+    return held.takeIf { isExpression(src, opts, it, links) }
+}
 
+/** Whether [name] is a `val` that holds an expression, or a `var` set to one anywhere: its `$name` in a text is no signal's. */
+internal fun namesExpression(
+    src: String,
+    opts: Reading,
+    name: String,
+    at: Int,
+): Boolean {
+    val declared = declarationOf(src, name, at) ?: return false
+    if (!declared.mutable) return heldExpression(src, opts, name, at) != null
+    return declared.assigned.take(VAR_VALUES).any { set -> valueText(src, set)?.let { isExpression(src, opts, beforeElse(it), 0) } == true }
+}
+
+/** Whether [held] is an expression for Datastar, as [heldExpression] tells. */
+private fun isExpression(
+    src: String,
+    opts: Reading,
+    held: ValueText,
+    links: Int,
+): Boolean {
     /** Whether [t] is made of what the helpers give: `signal("n") + " > 0"`, `listOf(signal("a"), signal("b")).joinToString(" && ")`. */
     fun joinsHelp(t: String): Boolean {
         val parts = splitTop(t, "+").map { it.trim() }
@@ -652,7 +649,7 @@ internal fun heldExpression(
     val literals = values.map { stringLiteral(it) }
     // Beside one that is an expression, `if (all) toggle("x") else "go()"`, a literal is one too.
     val expressions = values.indices.count { literals[it]?.writesSignals ?: helps(values[it]) }
-    return held.takeIf { expressions > 0 && values.indices.all { literals[it] != null || helps(values[it]) } }
+    return expressions > 0 && values.indices.all { literals[it] != null || helps(values[it]) }
 }
 
 /**
