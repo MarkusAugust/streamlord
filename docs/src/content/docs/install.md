@@ -9,7 +9,7 @@ description: "Add the adapter for your framework to your build and the Datastar 
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 dependencies {
-    implementation(platform("no.sobernetics.streamlord:streamlord-bom:1.0.0-rc1"))
+    implementation(platform("no.sobernetics.streamlord:streamlord-bom:1.0.0-rc2"))
     implementation("no.sobernetics.streamlord:streamlord-ktor")
     implementation("no.sobernetics.streamlord:streamlord-kotlinx-html")
 }
@@ -21,7 +21,7 @@ dependencies {
     <dependency>
       <groupId>no.sobernetics.streamlord</groupId>
       <artifactId>streamlord-bom</artifactId>
-      <version>1.0.0-rc1</version>
+      <version>1.0.0-rc2</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
@@ -46,7 +46,7 @@ Ktor itself is not included: your build has `ktor-server-core` and an engine, su
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 dependencies {
-    implementation(platform("no.sobernetics.streamlord:streamlord-bom:1.0.0-rc1"))
+    implementation(platform("no.sobernetics.streamlord:streamlord-bom:1.0.0-rc2"))
     implementation("no.sobernetics.streamlord:streamlord-spring")
     implementation("no.sobernetics.streamlord:streamlord-kotlinx-html")
 }
@@ -58,7 +58,7 @@ dependencies {
     <dependency>
       <groupId>no.sobernetics.streamlord</groupId>
       <artifactId>streamlord-bom</artifactId>
-      <version>1.0.0-rc1</version>
+      <version>1.0.0-rc2</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
@@ -139,7 +139,7 @@ Datastar expression or an unescaped value as you type. See [Install the plugin](
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 plugins {
-    id("no.sobernetics.streamlord") version "1.0.0-rc1"
+    id("no.sobernetics.streamlord") version "1.0.0-rc2"
 }
 ```
 
@@ -147,7 +147,7 @@ plugins {
 <plugin>
   <groupId>no.sobernetics.streamlord</groupId>
   <artifactId>streamlord-check</artifactId>
-  <version>1.0.0-rc1</version>
+  <version>1.0.0-rc2</version>
   <executions>
     <execution>
       <goals><goal>check</goal></goals>
