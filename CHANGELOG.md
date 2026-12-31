@@ -37,6 +37,9 @@ All notable changes to Streamlord are recorded here. The format follows
 - `value-as-expression` judges more places where a value from outside becomes code: `payloadExpr = q` and the other options that
   take an expression, also in your own function on `FetchOptions`, the expressions of a `SignalFilter`, `attributes["data-on:click"] = q`, `dataSignals(Form::email, q)`, a lambda given to a marked parameter, and what a
   function with a marked receiver is called on. A build that has one of these now fails on it.
+- `attributes.put("data-on:click", q)`, `attributes.set(...)`, `attributes.putAll(...)`, `attributes += "data-text" to q` and
+  `attributes[KEY] = q` with a constant of the file are judged as `attributes["data-text"] = q` is, name and value.
+  `headerExprs` is judged however the map is made: with `+`, `+=`, `Pair`, `buildMap`, `associateWith` or in a `val`.
 
 ### Fixed
 
@@ -48,6 +51,10 @@ All notable changes to Streamlord are recorded here. The format follows
 - `dataOnClick("/todos")` was called an unterminated regular expression. The message now says that it is an address, and the
   fix writes `@get('/todos')`. `"$open_$id"` is told to be written `${signal("open_$id")}`.
 - An empty default of a marked parameter, `onPick: String = ""`, and `"!($this)"` are no longer warned of as mistakes of their own.
+- `val (a, b) = signal("a") to signal("b")` followed by `"$a && $b"` was an error that told you to escape the dollars, which
+  broke the page. The parts of a pair or a list written there are now read as what they are set to.
+- `requireNotNull(e)` and `checkNotNull(e)` of an expression, a `val` set to `q.let { js(it) }`, and a marked function or
+  property that gives a map of expressions are no longer warned of.
 - `val path = "/api" + "/heroes/" + id`, with an `id` that is a number, is your own words, as `"/api/heroes/$id"` is.
 - The analysis of a file with thousands of elements that use `hidden`, and of an expression with thousands of `let`, takes a fraction of the time.
 - `kotlin-interpolation` advises what its first quick fix writes. `dataOnClick("$count++")` was told to

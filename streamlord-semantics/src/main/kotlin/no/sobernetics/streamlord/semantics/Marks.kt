@@ -39,6 +39,7 @@ import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtCallableReferenceExpression
 import org.jetbrains.kotlin.psi.KtConstructorCalleeExpression
 import org.jetbrains.kotlin.psi.KtDeclarationWithBody
+import org.jetbrains.kotlin.psi.KtDestructuringDeclaration
 import org.jetbrains.kotlin.psi.KtDestructuringDeclarationEntry
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtEnumEntry
@@ -197,6 +198,7 @@ internal fun KaSession.givesExpression(
         ) {
             return givesExpression(through.receiverExpression, links + 1)
         }
+        if (!declared.isVar && component(declared)?.let { givesExpression(it, links + 1) } == true) return true
         return !declared.isVar &&
             declared.references
                 .filterIsInstance<KtReference>()
@@ -227,6 +229,14 @@ internal fun KaSession.givesExpression(
         (lends.parent as? KtQualifiedExpression)?.takeIf { it.selectorExpression == lends }?.receiverExpression,
         links + 1,
     )
+}
+
+/** What [entry] is set to where the pair is written there: `load` of `val (e, name) = load to "x"`. */
+private fun KaSession.component(entry: KtDestructuringDeclarationEntry): KtExpression? {
+    val all = entry.parent as? KtDestructuringDeclaration ?: return null
+    val pair = all.initializer?.let { KtPsiUtil.safeDeparenthesize(it) } as? KtBinaryExpression ?: return null
+    if (resolvedName(pair.operationReference) != "kotlin.to") return null
+    return listOf(pair.left, pair.right).getOrNull(all.entries.indexOf(entry))
 }
 
 /** The parameter of the primary constructor that declares [property]. A class file does not say, so there it is the one of its name. */
