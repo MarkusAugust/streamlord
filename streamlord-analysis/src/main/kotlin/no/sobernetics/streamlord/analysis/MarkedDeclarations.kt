@@ -593,7 +593,10 @@ internal class MarkReader(
     ): MarkedParameter {
         val s = shape(open)
         val infix = INFIX_FUNCTION.containsMatchIn(src.substring(maxOf(0, open - MODIFIERS_REACH), open))
-        return MarkedParameter(s.names[index], index, index == s.vararg, s.required, if (s.vararg < 0) s.names.size else null, infix)
+        val part = partsOf(open)[index]
+        val type = src.substring(part.first, defaultOf(part).takeIf { it >= 0 } ?: (part.last + 1))
+        val most = if (s.vararg < 0) s.names.size else null
+        return MarkedParameter(s.names[index], index, index == s.vararg, s.required, most, infix, "->" in type)
     }
 
     /** Whether the function whose brackets open at [at] is written with `override`. */

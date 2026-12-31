@@ -251,8 +251,16 @@ private val KEY_BEFORE = regex("""^(?s).*?\sto\s+""")
 /** The helpers that write an assignment. */
 private val ASSIGNS = setOf("set", "setExpr", "toggle")
 
-/** What a value after it is one operand of. */
-private val LOGICAL_BEFORE = regex("""(&&|\|\||\?\?)\s*$""")
+/** The filter of signals, and its arguments that are written into the page as code, each with its place. */
+private val FILTER_CALL = setOf("SignalFilter")
+private val FILTER_EXPRESSIONS = listOf(2 to "includeExpr", 3 to "excludeExpr", 4 to "filterExpr")
+
+/** Where a function on FetchOptions has its arguments, and where a lambda on it opens; and the block after those arguments. */
+private val OPTIONS_BLOCK = regex("""\bFetchOptions\s*\.\s*(?:\(\s*\)\s*->\s*Unit\s*=\s*\{|[\p{L}_][\p{L}\p{Nd}_]*\s*\()""")
+private val BLOCK_AFTER = regex("""\s*(?::\s*Unit\s*)?\{""")
+
+/** `this.` before a name, of the options themselves. */
+private val ON_THIS_BEFORE = regex("""\bthis\s*\.\s*\z""")
 
 /** A declaration of the name that follows, `val payloadExpr = `, which sets no option. */
 private val DECLARED_BEFORE = regex("""\bva[lr]\s+\z""")
@@ -816,8 +824,13 @@ public class Analyzer {
         for (m in assigned.findAll(src)) {
             val at = m.range.first
             if (!lex.mask[at] || DECLARED_BEFORE.containsMatchIn(src.substring(maxOf(0, at - 16), at))) continue
-            // Set in the lambda of a backend action's options, and on nothing else: `form.payloadExpr` is another's.
-            if (src.getOrNull(codeBefore(src, lex.mask, at)) == '.' || lambdas.none { at in it }) continue
+            // Set in the lambda of a backend action's options, and on nothing else: `form.payloadExpr` is another's, `this.payloadExpr` is not.
+            if (src.getOrNull(codeBefore(src, lex.mask, at)) == '.' &&
+                !ON_THIS_BEFORE.containsMatchIn(src.substring(maxOf(0, at - 16), at))
+            ) {
+                continue
+            }
+            if (lambdas.none { at in it }) continue
             val name = m.groupValues[1]
             val after = m.range.last + 1
             if ("map" !in catalog.expressionOptions.getValue(name)) {
@@ -839,9 +852,23 @@ public class Analyzer {
                 if (value != null && end == value.end && TO_BEFORE.containsMatchIn(src.substring(arg.start, value.start))) {
                     out += AssignedOption(ExpressionOption(name, at, value), null)
                 } else {
-                    val key = KEY_BEFORE.find(src.substring(arg.start, end)) ?: continue
-                    out += AssignedOption(null, ExpressionPlace(arg.start + key.value.length, end, name))
+                    // A key may hold the word too, `"go to x" to id`.
+                    val after = lex.stringAt(arg.start + 1)?.takeIf { it.start == arg.start }?.end ?: arg.start
+                    val key = KEY_BEFORE.find(src.substring(after, maxOf(after, end))) ?: continue
+                    out += AssignedOption(null, ExpressionPlace(after + key.value.length, end, name))
                 }
+            }
+        }
+        for (site in findCallSites(src, FILTER_CALL, lex)) {
+            for ((index, name) in FILTER_EXPRESSIONS) {
+                val arg = site.selectArg(index, name)?.takeUnless { it.text.trim() == "null" } ?: continue
+                val value = arg.string
+                out +=
+                    if (value != null) {
+                        AssignedOption(ExpressionOption(name, site.nameStart, value), null)
+                    } else {
+                        AssignedOption(null, ExpressionPlace(arg.start, arg.end, name))
+                    }
             }
         }
         return out
@@ -859,6 +886,16 @@ public class Analyzer {
         for (site in findCallSites(src, backendHelpers, lex)) {
             for (arg in site.args) if (src.getOrNull(arg.start) == '{') out += arg.start until arg.end
             trailingLambda(site, src, lex)?.let { out += it }
+        }
+        // Options a library names: `fun FetchOptions.auth(token: String) { }`, and a lambda held as `FetchOptions.() -> Unit`.
+        for (m in OPTIONS_BLOCK.findAll(src)) {
+            if (!lex.mask[m.range.first]) continue
+            var open = m.range.last
+            if (src[open] == '(') {
+                val close = matching(src, lex.mask, open).takeIf { it >= 0 } ?: continue
+                open = BLOCK_AFTER.matchAt(src, close + 1)?.range?.last ?: continue
+            }
+            out += open..matching(src, lex.mask, open, alone = true).let { if (it < 0) src.length - 1 else it }
         }
         return out
     }
@@ -929,6 +966,8 @@ public class Analyzer {
         val spec = catalog.parseAttributeName(name.asciiLowercase(), opts.prefix)?.spec
         // `data-signals` takes JSON, which the text does not tell from an expression.
         if (spec?.valueKind != ValueKind.EXPRESSION || spec.name == "signals") return emptyList()
+        // `attributes["data-show"] == null` compares.
+        if (src.getOrNull(m.range.last + 1) == '=') return emptyList()
         val place = fileFacts(src).reader.value(m.range.last + 1, name).firstOrNull() ?: return emptyList()
         return markedPlaceIssues(place, opts, src, lex, page, helpers)
     }
@@ -1503,12 +1542,13 @@ public class Analyzer {
         val dsl = helpers != null && "signal" in helpers
         val out = ArrayList<Issue>()
         var past = -1
+        val values by lazy(LazyThreadSafetyMode.NONE) { s.interpolations.associateBy { it.decodedStart } }
         for (ip in s.interpolations) {
             // Told of with the template before it, whose signal it ends the name of.
             if (ip.start < past) continue
             val trap = trapOf(ip)
             if (trap != null) {
-                val whole = if (dsl && own(ip) == null) signalOfTwo(s, src, ip) else null
+                val whole = if (dsl && own(ip) == null) signalOfTwo(s, src, ip, values) { own(it) != null } else null
                 past = whole?.end ?: past
                 out += whole ?: trap
                 continue
@@ -1531,7 +1571,7 @@ public class Analyzer {
                     // Inside JavaScript's quotes it is text, an expression or not.
                     if (dsl && region == Region.CODE) {
                         issue.copy(
-                            message = "${issue.message} ${if (ip.text == "this") MARK_RECEIVER else MARK_YOUR_OWN}",
+                            message = "${issue.message} ${if (onReceiver(src, ip)) MARK_RECEIVER else MARK_YOUR_OWN}",
                             fixes = issue.fixes + listOfNotNull(markFix(src, ip.text.trim(), ip.start)),
                         )
                     } else {
@@ -1542,20 +1582,35 @@ public class Analyzer {
         return out
     }
 
+    /** Whether [ip] writes the receiver of the function around it, `"!($this)"` of `fun String.negated()`. */
+    private fun onReceiver(
+        src: String,
+        ip: Interpolation,
+    ): Boolean {
+        if (ip.text != "this") return false
+        val facts = fileFacts(src)
+        val open = facts.reader.receiverAt(ip.start) ?: return false
+        return facts.functions.values.any { all -> all.any { it.open == open && it.receiver } }
+    }
+
     /** `"$open_$id"`: a signal whose name ends with a value, which the helper `signal` writes. */
     private fun signalOfTwo(
         s: KotlinString,
         src: String,
         ip: Interpolation,
+        values: Map<Int, Interpolation>,
+        declared: (Interpolation) -> Boolean,
     ): Issue? {
-        val after = ip.decodedStart + PLACEHOLDER.length
-        val value = s.interpolations.firstOrNull { it.decodedStart == after } ?: return null
         if (s.literals.isNotEmpty() || ip.dollars != 1) return null
-        val rest = s.text.substring(after + PLACEHOLDER.length).takeWhile { isWordPart(it) }
-        // A value written without braces would take the word after it as its own.
-        val text = if (rest.isEmpty()) src.substring(value.start, value.end) else "\${" + value.text + "}"
-        val written = "\${signal(\"" + ip.text + text + rest + "\")}"
-        val end = value.end + rest.length
+        val after = ip.decodedStart + PLACEHOLDER.length
+        val next = values[after] ?: return null
+        // `$a$b` of names Kotlin has none of is two signals, and no name of one.
+        if (!ip.text.endsWith("_") && next.kind == InterpolationKind.SIMPLE && !declared(next)) return null
+        // Every value and word written on to it, `$open_${row}_$id`.
+        var at = after
+        while (at in values || isWordPart(s.text.getOrNull(at))) at += if (at in values) PLACEHOLDER.length else 1
+        val end = s.toSource(at - 1, at).last + 1
+        val written = "\${signal(\"" + ip.text + src.substring(ip.end, end) + "\")}"
         return Issue(
             ip.start,
             end,
@@ -1576,7 +1631,10 @@ public class Analyzer {
         opts: Reading,
         ip: Interpolation,
     ): Issue? {
-        val operator = LOGICAL_BEFORE.find(s.text.substring(0, ip.decodedStart))?.groupValues?.get(1) ?: return null
+        var end = ip.decodedStart
+        while (end > 0 && s.text[end - 1].isWhitespace()) end--
+        val operator = s.text.substring(maxOf(0, end - 2), end)
+        if (operator != "&&" && operator != "||" && operator != "??") return null
         val call = helperCall(src, uncommented(ip.text).trim(), ip.start, opts.modules, opts.parts(ip.start, ip.end)) ?: return null
         if (call.name !in ASSIGNS) return null
         val written = src.substring(ip.start, ip.end)

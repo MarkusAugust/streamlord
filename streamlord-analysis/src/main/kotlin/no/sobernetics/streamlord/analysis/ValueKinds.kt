@@ -138,7 +138,7 @@ private val SAFE_PROPERTY = regex("""\?\.\s*[\p{L}_][\p{L}\p{Nd}_]*$""")
 private val MAY_GIVE_NULL = setOf("takeIf", "takeUnless", "find", "findLast")
 
 /** The calls that give an element of a collection, or a value of a map. */
-internal val ELEMENT_CALLS = setOf("first", "last", "single", "random", "elementAt", "get")
+private val ELEMENT_CALLS = setOf("first", "last", "single", "random", "elementAt", "get")
 
 /** A name indexed once, `m[key]`, with nothing after it. */
 internal val MAP_LOOKUP = regex("""([\p{L}_][\p{L}\p{Nd}_]*)\s*\[[^\[\]]*]""")
@@ -540,18 +540,18 @@ private fun oneOfOwnWords(
                 .indexOf(v.text, from)
                 .takeIf { it >= 0 }
                 ?.also { from = it + v.text.length } ?: 0
+
+        fun writesItself(text: String) =
+            depth < VALUE_DEPTH &&
+                valueKind(src, text, value.start + offset, constants, sdk = sdk, editor = editor, depth = depth + 1).writesItself()
+
+        fun own(text: String) =
+            stringLiteral(text)?.let { literal -> ownText(literal) && (literal.interpolations.isEmpty() || writesItself(text)) }
+        // `"/api" + "/heroes/" + id` is one text, which starts with a literal or a constant.
+        val joined = splitTop(v.text, "+").map { it.trim() }
         LITERAL.matchEntire(v.text) != null ||
-            stringLiteral(v.text)?.let { literal ->
-                ownText(literal) &&
-                    (
-                        literal.interpolations.isEmpty() ||
-                            (
-                                depth < VALUE_DEPTH &&
-                                    valueKind(src, v.text, value.start + offset, constants, sdk = sdk, editor = editor, depth = depth + 1)
-                                        .writesItself()
-                            )
-                    )
-            } == true
+            own(v.text) == true ||
+            (joined.size > 1 && joined.any { stringLiteral(it) != null } && joined.all { own(it) ?: writesItself(it) })
     }
 }
 

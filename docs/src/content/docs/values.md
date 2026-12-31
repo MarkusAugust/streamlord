@@ -47,7 +47,8 @@ does. Escaping cannot help there:
 - a Datastar expression, as in `dataOnClick("@get('/greet/$name')")`, where a `'` in the name
   ends the string and the rest runs, or `dataText(name)`, where all of the name runs, and in a
   template `data-text="'{{ name }}'"`, where the browser undoes the engine's escaping first;
-- an event handler such as `onClick`, a `<script>` and `style`;
+- an event handler such as `onClick`, a `<script>` and `style`. The editors read what Datastar runs and the scripts
+  you send, and say nothing of `onClick`;
 - a link that starts with `javascript:`.
 
 Put the value where escaping is enough, in an attribute of its own, and let the expression read it
@@ -68,7 +69,8 @@ The name stays text in `data-name`, and the click copies it into the signal `$he
 A signal name may hold a value from outside, such as the id of one of several widgets on a page:
 `signal("open_$id")` and `set("open_$id", true)` throw `InvalidKeyException` for a name that is code
 and no signal's. The value still chooses which signal is read or set, so check it against the ids you
-know. The text of `dataSignals("{...}")` is not checked. It goes into the page as it stands, so
+know. In the same way `get(url)` writes any address as text, but an address from outside chooses which
+server gets the signals and answers the page. Keep the start of it your own, as in `get("/heroes/$id")`. The text of `dataSignals("{...}")` is not checked. It goes into the page as it stands, so
 never build it from a value from outside.
 
 ## Components of your own

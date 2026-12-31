@@ -422,4 +422,34 @@ class MarkedExpressionTest {
         assertEquals(emptyList(), codes("dataSignals(Form::filter, \"'all'\")"))
         assertEquals(emptyList(), codes("dataSignals(\"filter\" to \"all\", \"b\" to 1)"))
     }
+
+    /** The body [written] after the first fix of its first issue, or what it says where that has none. */
+    private fun fixed(written: String): String {
+        val src = "import no.sobernetics.streamlord.html.*\nimport kotlinx.html.*\nfun DIV.x(row: Int, id: Int) { $written }\n"
+        val fix =
+            Analyzer()
+                .analyzeKotlin(src)
+                .firstOrNull()
+                ?.fixes
+                ?.firstOrNull() ?: return "no fix"
+        return src.replaceRange(fix.start, fix.end, fix.text).substringAfter("{ ").substringBeforeLast(" }")
+    }
+
+    @Test
+    fun `a signal whose name ends with values is written whole by the helper`() {
+        val d = "$"
+        assertEquals("dataShow(\"$d{signal(\"open_${d}id\")}\")", fixed("dataShow(\"${d}open_${d}id\")"))
+        assertEquals("dataShow(\"$d{signal(\"open_$d{row}_${d}id\")} > 0\")", fixed("dataShow(\"${d}open_$d{row}_${d}id > 0\")"))
+        assertEquals("dataShow(\"$d{signal(\"open_${d}id\")}\")", fixed("dataShow(\"${d}open_$d{id}\")").replace("{id}", "id"))
+        // Two signals Kotlin has no names for are no one name.
+        val two = Analyzer().analyzeKotlin("import no.sobernetics.streamlord.html.*\nfun DIV.x() { dataShow(\"${d}a${d}b\") }\n")
+        assertEquals(2, two.count { it.code == IssueCode.KOTLIN_INTERPOLATION })
+    }
+
+    @Test
+    fun `an assignment after a logical operator is put in parentheses`() {
+        val d = "$"
+        val fix = fixed("dataOnClick(\"evt.shiftKey && $d{set(\"open\", false)}\")")
+        assertEquals("dataOnClick(\"evt.shiftKey && ($d{set(\"open\", false)})\")", fix)
+    }
 }

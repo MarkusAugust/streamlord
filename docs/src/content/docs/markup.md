@@ -156,7 +156,15 @@ div { dataNonce("abc123") }
 
 ## A template
 
-Render the template to a string and pass that on:
+Render the template to a string and pass that on. `pebble.render` in the examples is a helper of your own, since
+Pebble writes to a `Writer`:
+
+```kotlin sample=none
+fun PebbleEngine.render(template: String, values: Map<String, Any>): String =
+    StringWriter().also { getTemplate(template).evaluate(it, values) }.toString()
+```
+
+With it:
 
 ```kotlin sample=ktor-routing
 get("/cases") {

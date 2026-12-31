@@ -69,6 +69,9 @@ fun tallyView(count: Int): List<DatastarEvent> =
     )
 ```
 
+`patchElements` here gives an event, to put in a list or a flow. Inside `respondDatastar { }` the call of the same name
+sends the patch and gives nothing.
+
 ```kotlin sample=ktor-routing
 get("/tally/view") {
     call.respondDatastar {

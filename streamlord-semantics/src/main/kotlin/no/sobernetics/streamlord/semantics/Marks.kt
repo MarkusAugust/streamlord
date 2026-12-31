@@ -3,9 +3,15 @@ package no.sobernetics.streamlord.semantics
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.util.PsiTreeUtil
 import no.sobernetics.streamlord.analysis.ExpressionPlace
+import no.sobernetics.streamlord.analysis.GIVE_ELEMENT
+import no.sobernetics.streamlord.analysis.KEEP_ELEMENTS
 import org.jetbrains.kotlin.analysis.api.KaSession
+import org.jetbrains.kotlin.analysis.api.resolution.KaCallableMemberCall
 import org.jetbrains.kotlin.analysis.api.resolution.KaExplicitReceiverValue
+import org.jetbrains.kotlin.analysis.api.resolution.KaImplicitReceiverValue
+import org.jetbrains.kotlin.analysis.api.resolution.KaSmartCastedReceiverValue
 import org.jetbrains.kotlin.analysis.api.resolution.singleFunctionCallOrNull
+import org.jetbrains.kotlin.analysis.api.resolution.successfulCallOrNull
 import org.jetbrains.kotlin.analysis.api.resolution.symbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaBackingFieldSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
@@ -38,6 +44,7 @@ import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtEnumEntry
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFile
+import org.jetbrains.kotlin.psi.KtForExpression
 import org.jetbrains.kotlin.psi.KtFunctionLiteral
 import org.jetbrains.kotlin.psi.KtLabeledExpression
 import org.jetbrains.kotlin.psi.KtLambdaExpression
@@ -139,30 +146,7 @@ private val GIVE_RECEIVER =
 
 /** Those that give an element of what they are called on, and those that give some of them, or all. */
 private val GIVE_ELEMENTS =
-    listOf(
-        "first",
-        "firstOrNull",
-        "last",
-        "lastOrNull",
-        "single",
-        "singleOrNull",
-        "random",
-        "elementAt",
-        "get",
-        "getOrNull",
-        "getValue",
-        "filterNotNull",
-        "toTypedArray",
-        "toList",
-        "toSet",
-        "asList",
-        "filter",
-        "filterNot",
-        "distinct",
-        "reversed",
-        "take",
-        "drop",
-    ).flatMap { listOf("kotlin.collections.$it", "kotlin.$it") }.toSet()
+    (GIVE_ELEMENT + KEEP_ELEMENTS).flatMapTo(HashSet()) { listOf("kotlin.collections.$it", "kotlin.sequences.$it", "kotlin.$it") }
 
 /** Those that lend it to their lambda. */
 private val LEND_RECEIVER = setOf("kotlin.let", "kotlin.also", "kotlin.takeIf", "kotlin.takeUnless")
@@ -182,13 +166,15 @@ internal fun KaSession.givesExpression(
     val call = (e as? KtQualifiedExpression)?.selectorExpression as? KtCallExpression
     if (call != null) {
         val name = call.calleeExpression?.let { resolvedName(it) }
-        if (name in GIVE_RECEIVER || name in GIVE_ELEMENTS || (name == "invoke" && call.valueArguments.isEmpty())) {
+        if (name in GIVE_RECEIVER || name in GIVE_ELEMENTS || name == "kotlin.invoke") {
             return givesExpression(e.receiverExpression, links + 1)
         }
     }
     if (e is KtArrayAccessExpression && resolvedName(e) in GIVE_ELEMENTS) return givesExpression(e.arrayExpression, links + 1)
+    // `button(::load)` hands on what the function gives.
+    if (e is KtCallableReferenceExpression) return marked(named(e.callableReference as? KtNameReferenceExpression ?: return false))
     val symbol = reference(e)?.let { named(it) }
-    if (marked(symbol)) return true
+    if (marked(symbol)) return e == null || !calledOnAnother(e)
     // `table()`, `table + 1`, `table[1]` and `one both other` call a function their text does not name.
     if (e is KtBinaryExpression || e is KtArrayAccessExpression || e is KtCallExpression) {
         if (marked(e.resolveToCall()?.singleFunctionCallOrNull()?.symbol)) return true
@@ -196,6 +182,13 @@ internal fun KaSession.givesExpression(
     if (symbol == null) return false
     val declared = symbol.psi
     if (declared is KtDestructuringDeclarationEntry) {
+        // `for ((i, e) in marked.withIndex())`.
+        val through = (declared.parent.parent.parent as? KtForExpression)?.loopRange as? KtQualifiedExpression
+        if (through != null && declared.parent.children.lastOrNull() == declared &&
+            resolvedName(through) == "kotlin.collections.withIndex"
+        ) {
+            return givesExpression(through.receiverExpression, links + 1)
+        }
         return !declared.isVar &&
             declared.references
                 .filterIsInstance<KtReference>()
@@ -203,7 +196,16 @@ internal fun KaSession.givesExpression(
                 .any { marked(it) }
     }
     // An element of a marked list, `updates.forEach { dataShow(it) }`.
-    reference(e)?.let { iteratedBy(it) }?.let { return givesExpression(it, links + 1) }
+    reference(e)?.let { iteratedBy(it) }?.let { from ->
+        // The keys of a map are names.
+        val map =
+            (from.expressionType as? KaClassType)
+                ?.classId
+                ?.shortClassName
+                ?.asString()
+                ?.endsWith("Map") == true
+        return !map && givesExpression(from, links + 1)
+    }
     if (declared is KtProperty) return declared.isLocal && !declared.isVar && givesExpression(declared.initializer, links + 1)
     if (symbol !is KaValueParameterSymbol) return false
     val lambda = symbol.containingDeclaration?.psi as? KtFunctionLiteral ?: return false
@@ -291,12 +293,7 @@ fun KaSession.expressionPlaces(
         call.valueArgumentMapping.forEach { (argument, parameter) ->
             if (marked(parameter.symbol)) place(argument, name, element as? KtCallExpression)
         }
-        if (call.symbol.receiverParameter
-                ?.annotations
-                ?.contains(EXPRESSION) == true
-        ) {
-            place((call.extensionReceiver as? KaExplicitReceiverValue)?.expression, name)
-        }
+        if (takesExpression(call.symbol)) place((call.extensionReceiver as? KaExplicitReceiverValue)?.expression, name)
     }
     PsiTreeUtil.processElements(file, KtElement::class.java) { element ->
         when (element) {
@@ -365,6 +362,14 @@ fun KaSession.expressionPlaces(
                 }
             }
 
+            // `name.negated` of a property whose receiver is marked.
+            is KtQualifiedExpression -> {
+                val to = element.selectorExpression as? KtNameReferenceExpression
+                if (to != null && takes(to.getReferencedName()) && takesExpression(named(to) as? KaCallableSymbol)) {
+                    place(element.receiverExpression, to.getReferencedName())
+                }
+            }
+
             is KtArrayAccessExpression -> {
                 val set = (element.parent as? KtBinaryExpression)?.let { it.left == element && it.operationToken == KtTokens.EQ } == true
                 if (!set && takes("get")) given(element, "get")
@@ -375,16 +380,33 @@ fun KaSession.expressionPlaces(
     return out.toList()
 }
 
+/** Whether the receiver of [callable] is marked. */
+private fun takesExpression(callable: KaCallableSymbol?): Boolean = callable?.receiverParameter?.annotations?.contains(EXPRESSION) == true
+
+/**
+ * Whether [e] calls a function or reads a property whose marked receiver is one no text shows, `negated()` in `with(name) { }`, and
+ * that is no marked one itself.
+ */
+private fun KaSession.calledOnAnother(e: KtExpression): Boolean {
+    val on =
+        when (val call = e.resolveToCall()?.successfulCallOrNull<KaCallableMemberCall<*, *>>()) {
+            null -> return false
+            else -> call.partiallyAppliedSymbol.takeIf { takesExpression(it.symbol) }?.extensionReceiver ?: return false
+        }
+    val implicit = generateSequence(on) { (it as? KaSmartCastedReceiverValue)?.original }.last() as? KaImplicitReceiverValue ?: return false
+    return (implicit.symbol as? KaReceiverParameterSymbol)?.annotations?.contains(EXPRESSION) != true
+}
+
 /** What the receiver [e] names is, where that is an extension function's: `this` in `fun String.negated()`. */
 private fun KaSession.receiver(e: KtThisExpression): KaReceiverParameterSymbol? =
     e.instanceReference.references
         .filterIsInstance<KtReference>()
         .firstNotNullOfOrNull { it.resolveToSymbol() as? KaReceiverParameterSymbol }
 
-/** Whether [lambda] gives text, as one a marked parameter holds does, and not a block of markup. */
+/** Whether [lambda] gives a value, text or a list of it, as one a marked parameter holds does, and is no block of markup. */
 private fun KaSession.givesText(lambda: KtLambdaExpression): Boolean {
     val type = (lambda.expectedType ?: lambda.expressionType) as? KaFunctionType ?: return false
-    return (type.returnType as? KaClassType)?.classId?.asFqNameString() == "kotlin.String"
+    return !type.returnType.isUnitType
 }
 
 /** The enum of the entry [call] makes, `A(...)`, which names no class. */

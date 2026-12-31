@@ -24,6 +24,8 @@ public data class MarkedParameter(
     val required: Int = 0,
     val most: Int? = null,
     val infix: Boolean = false,
+    /** Whether it is written as a function type, `() -> String`, so a lambda may be given to it. */
+    val function: Boolean = false,
 )
 
 /**
@@ -248,7 +250,7 @@ internal fun givenToMarked(
                     out += ExpressionPlace(if (src[a.start] == '*') a.start + 1 else a.start, a.end, name)
                 }
             }
-            if (given.isEmpty() && site.trailingLambda && p.index + 1 == p.most) {
+            if (given.isEmpty() && site.trailingLambda && p.function && p.index + 1 == p.most) {
                 src.indexOf('{', site.closeParen + 1).takeIf { it >= 0 }?.let { out += reader.lambdaGives(it, name, name) }
             }
         }
@@ -300,7 +302,9 @@ internal fun givenToMarked(
                 out += ExpressionPlace(chainStart(src, code, from - 2), i, name)
             } else if (opens) {
                 if (!reader.declares(next)) call(name, next)
-            } else if (src.getOrNull(next) == '{' && taking.getValue(name).any { it.required <= 1 && it.index + 1 == it.most }) {
+            } else if (src.getOrNull(next) == '{' &&
+                taking.getValue(name).any { it.function && it.required <= 1 && it.index + 1 == it.most }
+            ) {
                 // `button { load() }`, whose only argument is the lambda.
                 if (reader.holder(next + 1) == null) out += reader.lambdaGives(next, name, name)
             } else if (taking.getValue(name).any { it.infix } && '\n' !in src.substring(before + 1, from) &&
@@ -378,6 +382,41 @@ private fun chainStart(
 /** Kotlin's functions that give what they are called on, or nothing, or it without the blanks around it. */
 private val GIVE_RECEIVER = setOf("also", "apply", "takeIf", "takeUnless", "orEmpty", "trim", "trimIndent", "trimMargin")
 
+/** Kotlin's functions that give an element of what they are called on, where a list is marked. */
+@InternalStreamlordApi
+public val GIVE_ELEMENT: Set<String> =
+    setOf(
+        "first",
+        "firstOrNull",
+        "last",
+        "lastOrNull",
+        "single",
+        "singleOrNull",
+        "random",
+        "elementAt",
+        "get",
+        "getOrNull",
+        "getValue",
+    )
+
+/** Those that give the elements they are called on, or some of them. */
+@InternalStreamlordApi
+public val KEEP_ELEMENTS: Set<String> =
+    setOf(
+        "filterNotNull",
+        "toTypedArray",
+        "toList",
+        "toSet",
+        "asList",
+        "asSequence",
+        "filter",
+        "filterNot",
+        "distinct",
+        "reversed",
+        "take",
+        "drop",
+    )
+
 /** A name read on this class, or on one around it. */
 private val ON_THIS = regex("""^this(?:@[\p{L}_][\p{L}\p{Nd}_]*)?\s*\.\s*""")
 
@@ -407,16 +446,24 @@ internal fun markedValue(
         return marks.all.has(name)
     }
     if (PROPERTY_CHAIN.matchEntire(name) != null) return marks.all.has(KOTLIN_NAME.findAll(name.replaceFirst(ON_THIS, "")).last().value)
+    // `button(::load)` hands on what the function gives.
+    if (name.startsWith("::") && KOTLIN_NAME.matchEntire(name.drop(2)) != null) return marks.all.has(name.drop(2))
     val on = name.replaceFirst(ON_THIS, "")
     if (KOTLIN_NAME.matchEntire(on) != null) return marks.all.has(on)
     MAP_LOOKUP.matchEntire(on)?.let { return markedValue(src, opts, it.groupValues[1], at, editor) }
     val call = lastCall(on) ?: return false
-    if (call.receiver != null && (call.name in GIVE_RECEIVER || call.name in ELEMENT_CALLS || call.name == "invoke")) {
+    if (call.receiver != null && (call.name in GIVE_RECEIVER || call.name in GIVE_ELEMENT || call.name == "invoke")) {
         return markedValue(src, opts, call.receiver, at, editor)
     }
     // `onClick()` of a marked `() -> String`, by its own name or the one a lambda is lent it by.
     if (call.receiver == null && (lent(src, call.name, at) != null || declarationOf(src, call.name, at) != null)) {
         if (markedValue(src, opts, call.name, at, editor)) return true
+    }
+    // What a function with a marked receiver gives is as much the author's own as what it is called on.
+    if (call.name in marks.all.receivers) {
+        val given =
+            if (call.receiver != null) ownText(src, opts, call.receiver, at, editor, 1) else markedValue(src, opts, "this", at, editor)
+        if (!given) return false
     }
     // A function of the file that the name can only mean, one of the block around it before any other.
     if (call.receiver == null) {

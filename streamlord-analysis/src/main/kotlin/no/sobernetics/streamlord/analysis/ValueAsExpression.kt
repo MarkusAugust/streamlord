@@ -264,25 +264,9 @@ private fun ownLiteral(
     }
 }
 
-/** What makes a list or an array of what it is given. */
-private val COLLECTS = setOf("listOf", "listOfNotNull", "arrayOf", "setOf", "sequenceOf", "emptyList", "emptyArray", "emptySet")
-
-/** What gives the elements it is called on, or some of them. */
-private val KEEPS_ELEMENTS =
-    setOf(
-        "filterNotNull",
-        "toTypedArray",
-        "toList",
-        "toSet",
-        "asList",
-        "asSequence",
-        "filter",
-        "filterNot",
-        "distinct",
-        "reversed",
-        "take",
-        "drop",
-    )
+/** What makes a list of what it is given, and what makes an array, which may be given another element later. */
+private val COLLECTS = setOf("listOf", "listOfNotNull", "setOf", "sequenceOf", "emptyList", "emptySet", "arrayOf", "emptyArray")
+private val MAKES_ARRAY = regex("""\b(?:arrayOf|emptyArray|toTypedArray)\b""")
 
 /** Whether each element of the collection [text] is the author's own: one marked, or one made of such, `listOfNotNull(set("a", 1), extra)`. */
 private fun ownElements(
@@ -299,7 +283,11 @@ private fun ownElements(
             val call = lastCall(t)
             val held =
                 if (KOTLIN_NAME.matchEntire(t) != null) {
-                    declarationOf(src, t, at)?.takeUnless { it.mutable }?.setTo?.let { valueText(src, it) }
+                    declarationOf(
+                        src,
+                        t,
+                        at,
+                    )?.takeUnless { it.mutable }?.setTo?.let { valueText(src, it) }?.takeUnless { MAKES_ARRAY.containsMatchIn(it.text) }
                 } else {
                     null
                 }
@@ -317,7 +305,7 @@ private fun ownElements(
                 }
 
                 call.receiver != null -> {
-                    call.name in KEEPS_ELEMENTS && ownElements(src, opts, call.receiver, at, editor, depth + 1)
+                    call.name in KEEP_ELEMENTS && ownElements(src, opts, call.receiver, at, editor, depth + 1)
                 }
 
                 call.name !in COLLECTS || call.lambda != null || callsFileFunction(src, call.name, at) -> {
@@ -387,7 +375,40 @@ private fun setsOptions(call: HelperCall?): Boolean =
     call != null && call.name != STATEMENTS && call.options.all { ARGUMENT_NAME.find(it) != null } &&
         call.arguments.none { LAMBDA_ARGUMENT.find(it) != null }
 
-private fun ownText(
+/**
+ * Whether what the lambda of [call], `names.joinToString("; ") { set(it, "") }`, gives for each, [each], is the author's own. It is read
+ * where the lambda stands, whose `it` may be another than the one around the value.
+ */
+private fun ownJoined(
+    src: String,
+    opts: Reading,
+    t: String,
+    call: Call,
+    each: String,
+    at: Int,
+    editor: Editor,
+    depth: Int,
+    lent: Map<String, Boolean>,
+): Boolean {
+    val lambda = call.lambda ?: return false
+    val whole = src.indexOf(t, at)
+    if (whole < 0) return false
+    val start = whole + t.lastIndexOf(lambda)
+    val own = ownElements(src, opts, call.receiver.orEmpty(), at, editor, depth + 1)
+    val element = scope(src, lambda, "let", own)
+    val inside = start + (LAMBDA_HEAD.find(lambda)?.value?.length ?: 0)
+    return ownText(
+        src,
+        opts,
+        each,
+        inside,
+        opts.parts(start, start + lambda.length),
+        depth + 1,
+        lent - element.keys + element.filterValues { it },
+    )
+}
+
+internal fun ownText(
     src: String,
     opts: Reading,
     text: String,
@@ -415,24 +436,13 @@ private fun ownText(
             val call = if (depth < HELPER_DEPTH) lastCall(t) else null
             if (call != null) {
                 // `names.joinToString("; ") { set(it, "") }`: what the lambda gives for each.
-                joined(call)?.let {
-                    return@all ownText(
-                        src,
-                        opts,
-                        it,
-                        at,
-                        editor,
-                        depth + 1,
-                        lent - scope(src, call.lambda!!, "let", false).keys,
-                    )
-                }
+                joined(call)?.let { return@all ownJoined(src, opts, t, call, it, at, editor, depth, lent) }
                 if (joins(call)) return@all ownElements(src, opts, call.receiver.orEmpty(), at, editor, depth + 1)
                 ownScope(src, opts, call, at, editor, depth, lent)?.let { return@all it }
-                appended(call)?.let { all -> return@all all.all { ownText(src, opts, it, at, editor, depth + 1, lent - "this") } }
+                appended(call)?.let { all ->
+                    return@all all.all { ownText(src, opts, it, at, editor, depth + 1, lent + ("this" to false)) }
+                }
             }
-            // What a marked receiver is given by text is judged here, where its call is read.
-            val on = call?.takeIf { !editor.typed && it.name in opts.marks.all.receivers }?.receiver
-            if (on != null && !ownText(src, opts, on, at, editor, depth + 1, lent)) return@all false
             if (markedValue(src, opts, t, at, editor)) return@all true
             // A helper is read by what it does with its arguments, so the host is asked of no more of them than that needs.
             ownHelper(src, opts, t, at, editor, depth, lent)
