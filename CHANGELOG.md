@@ -55,7 +55,8 @@ All notable changes to Streamlord are recorded here. The format follows
 - `val (a, b) = signal("a") to signal("b")` followed by `"$a && $b"` was an error that told you to escape the dollars, which
   broke the page. The parts of a pair or a list written there are now read as what they are set to.
 - A local `var` is read by every value it is given: `var e = signal("a"); if (c) e += " && " + signal("b")` is your own expression,
-  and one given a single value from outside is still warned of.
+  and one given a single value from outside is still warned of, as is one whose name stands for something else too where it is in
+  sight. `"$e = 1"` of such a `var` is no longer told to write `\$e`.
 - `requireNotNull(e)` and `checkNotNull(e)` of an expression, a `val` set to `q.let { js(it) }`, and a marked function or
   property that gives a map of expressions are no longer warned of.
 - `val path = "/api" + "/heroes/" + id`, with an `id` that is a number, is your own words, as `"/api/heroes/$id"` is.
