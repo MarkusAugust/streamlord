@@ -13962,9 +13962,7 @@ kotlin-interpolation 143-148 error: Kotlin fills in $name here, so the browser n
 unsafe-interpolation 179-184 warning: Write ${js(name)}: js writes the text as a quoted string. Datastar reads data-show as code or as a signal's path, so text in $name could run. If it is an expression your own code makes, mark the function, property or parameter that gives it with @DatastarExpression.
   fix "Mark name with @DatastarExpression" 81-81 "@DatastarExpression " (not preferred)
 == corpus/kotlin-meant.json: a var and a choice of signals
-kotlin-interpolation 142-144 error: Kotlin fills in $q here, so the browser never gets the signal. Make the string a $$"..." literal (Kotlin 2.2+), or escape the dollar as \\$q.
-  fix "Make it a $$ literal, where $q is a signal" 141-152 "$$\"$q !== ''\""
-  fix "Escape as \\$q" 142-144 "\\$q"
+unsafe-interpolation 142-144 warning: If it is text, write ${js(q)}: js writes the text as a quoted string. Datastar reads data-show as code or as a signal's path, so text in $q could run. If it is an expression your own code makes, mark the function, property or parameter that gives it with @DatastarExpression.
 value-as-expression 245-249 warning: Datastar runs the expression of setExpr as code, and nothing shows that `name` is your own: text from outside in it would run. Text from outside goes into an expression through a helper, such as js(text) or set("name", text). If it is an expression your own code makes, mark the function, property or parameter that gives it with @DatastarExpression.
 == corpus/kotlin-meant.json: js inside JavaScript's quotes
 unsafe-interpolation 122-133 warning: Write 'Hello ' + ${js(name)}: js writes the text as a quoted string of its own. Datastar reads data-text as code or as a signal's path, so text in ${js(name)} could run.

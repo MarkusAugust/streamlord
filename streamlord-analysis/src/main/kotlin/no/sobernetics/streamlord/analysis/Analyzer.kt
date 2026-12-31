@@ -1581,7 +1581,7 @@ public class Analyzer {
                     regions,
                     fact(it),
                     declares,
-                    namesSignal(s, src, it) || heldExpression(src, opts, it.text, it.start) != null ||
+                    namesSignal(s, src, it) || namesExpression(src, opts, it.text, it.start) ||
                         markedValue(src, opts, it.text, it.start, opts.parts(it.start, it.end)),
                 ) {
                     !showsNothing && own(it) != null && it.text !in fileFacts(src).signals(opts.prefix)

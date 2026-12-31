@@ -215,7 +215,7 @@ class StreamlordAnalysis(
      * [file] as its issues are found: with each place a `@DatastarExpression` makes an expression, which may be written in any
      * file or library. While the IDE indexes, and on the UI thread, where nothing is resolved, the text finds them.
      */
-    private fun judged(file: KtFile): Source {
+    internal fun judged(file: KtFile): Source {
         val source = source(file)
         if (ApplicationManager.getApplication().isDispatchThread) return source
         val places =

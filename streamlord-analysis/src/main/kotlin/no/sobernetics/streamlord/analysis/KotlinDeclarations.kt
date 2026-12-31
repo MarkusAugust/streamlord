@@ -100,6 +100,9 @@ internal class FileFacts(
         buildString(src.length) { for (k in src.indices) append(if (comments[k]) ' ' else src[k]) }
     }
 
+    /** Every value each local `var` is given, by where it is declared; one that may be given another that is not read is left out. */
+    val varValues: Map<Int, List<Span>> by lazy(LazyThreadSafetyMode.PUBLICATION) { VarReader(this).read() }
+
     /** Whether the file has a class by the name of Kotlin's `Pair` or `Triple`, whose parts may come in another order. */
     val declaresPair: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) { DECLARES_PAIR.containsMatchIn(src) }
 

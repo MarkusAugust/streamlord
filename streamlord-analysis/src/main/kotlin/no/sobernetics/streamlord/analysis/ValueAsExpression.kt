@@ -457,6 +457,14 @@ internal fun ownText(
             val name = t.takeIf { depth < HELPER_DEPTH && KOTLIN_NAME.matchEntire(it) != null }
             val held = name?.let { heldExpression(src, opts, it, at) }
             if (held != null) return@all ownText(src, opts, held.text, held.start, opts.parts(held.start, held.end), depth + 1)
+            name?.let { varOf(src, it, at) }?.let { (declared, values) ->
+                // `e = e + " && " + more`: as much the author's own as the rest it is given.
+                val self = VAR_READ + declared
+                if (self in lent) return@all true
+                val reading = lent.filterKeys { it.startsWith(VAR_READ) } + (self to true)
+                val own = { v: ValueText -> ownText(src, opts, v.text, v.start, opts.parts(v.start, v.end), depth + 1, reading) }
+                if (reading.size <= VAR_DEPTH && values.all(own)) return@all true
+            }
             stringLiteral(t)?.takeIf { it.interpolations.isNotEmpty() }?.let {
                 if (ownLiteral(src, opts, it, at, editor, depth, lent)) return@all true
             }
@@ -535,6 +543,33 @@ private fun notNull(
         ?.takeIf { it.isNotEmpty() }
 }
 
+/** What marks a `var` among the names lent while the values it is given are read: no name of Kotlin's holds a blank. */
+private const val VAR_READ = "var "
+
+/** How many `var`s are read within one another: `e = f` where `f` is a `var` too. */
+private const val VAR_DEPTH = 2
+
+private val ELSE = regex("""(?<![\p{L}\p{Nd}_])(?:if|when|else)(?![\p{L}\p{Nd}_])""")
+
+/** [value] up to the `else` of an `if` before it: `not("a")` in `if (c) e = not("a") else e = signal("b")`. */
+private fun beforeElse(value: ValueText): ValueText {
+    val d = depths(value.text)
+    val word = ELSE.findAll(value.text).firstOrNull { d[it.range.first] == 0 }?.takeIf { it.value == "else" } ?: return value
+    val text = value.text.substring(0, word.range.first).trimEnd()
+    return ValueText(text, value.start, value.start + text.length)
+}
+
+/** Where the local `var` [name] is declared and every value it is given; null for any other name, and where one of them is not read. */
+private fun varOf(
+    src: String,
+    name: String,
+    at: Int,
+): Pair<Int, List<ValueText>>? {
+    val d = declarationOf(src, name, at)?.takeIf { it.mutable } ?: return null
+    val values = fileFacts(src).varValues[d.at] ?: return null
+    return d.at to values.map { beforeElse(valueText(src, it) ?: return null) }
+}
+
 /** Whether [call] is a `joinToString` whose every argument is text written out. */
 private fun joins(call: Call): Boolean =
     call.name == "joinToString" && call.receiver != null &&
@@ -565,7 +600,28 @@ internal fun heldExpression(
     val held =
         declared.component?.let { ExpressionMaps(src).component(it.first, it.second) } ?: valueText(src, declared.setTo ?: return null)
             ?: return null
+    return held.takeIf { isExpression(src, opts, it, links) }
+}
 
+/** Whether [name] is a `val` that holds an expression, or a `var` set to one anywhere: its `$name` in a text is no signal's. */
+internal fun namesExpression(
+    src: String,
+    opts: Reading,
+    name: String,
+    at: Int,
+): Boolean {
+    val declared = declarationOf(src, name, at) ?: return false
+    if (!declared.mutable) return heldExpression(src, opts, name, at) != null
+    return declared.assigned.take(VAR_VALUES).any { set -> valueText(src, set)?.let { isExpression(src, opts, beforeElse(it), 0) } == true }
+}
+
+/** Whether [held] is an expression for Datastar, as [heldExpression] tells. */
+private fun isExpression(
+    src: String,
+    opts: Reading,
+    held: ValueText,
+    links: Int,
+): Boolean {
     /** Whether [t] is made of what the helpers give: `signal("n") + " > 0"`, `listOf(signal("a"), signal("b")).joinToString(" && ")`. */
     fun joinsHelp(t: String): Boolean {
         val parts = splitTop(t, "+").map { it.trim() }
@@ -593,7 +649,7 @@ internal fun heldExpression(
     val literals = values.map { stringLiteral(it) }
     // Beside one that is an expression, `if (all) toggle("x") else "go()"`, a literal is one too.
     val expressions = values.indices.count { literals[it]?.writesSignals ?: helps(values[it]) }
-    return held.takeIf { expressions > 0 && values.indices.all { literals[it] != null || helps(values[it]) } }
+    return expressions > 0 && values.indices.all { literals[it] != null || helps(values[it]) }
 }
 
 /**
