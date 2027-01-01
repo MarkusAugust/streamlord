@@ -144,16 +144,20 @@ plugins {
 ```
 
 ```xml tab="Maven" group=install
-<plugin>
-  <groupId>no.sobernetics.streamlord</groupId>
-  <artifactId>streamlord-check</artifactId>
-  <version>1.0.0-rc2</version>
-  <executions>
-    <execution>
-      <goals><goal>check</goal></goals>
-    </execution>
-  </executions>
-</plugin>
+<build>
+  <plugins>
+    <plugin>
+      <groupId>no.sobernetics.streamlord</groupId>
+      <artifactId>streamlord-check</artifactId>
+      <version>1.0.0-rc2</version>
+      <executions>
+        <execution>
+          <goals><goal>check</goal></goals>
+        </execution>
+      </executions>
+    </plugin>
+  </plugins>
+</build>
 ```
 
 `./gradlew check` or `mvn verify` then checks your pages, templates and Kotlin code. It needs Gradle
