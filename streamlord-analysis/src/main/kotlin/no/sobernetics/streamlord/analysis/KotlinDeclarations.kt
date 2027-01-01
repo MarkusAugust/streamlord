@@ -38,6 +38,8 @@ internal class Declaration(
     val elementOf: String? = null,
     /** For a parameter of a constructor, whether it is a `val` or a `var`, a property of the class. */
     val property: Boolean = false,
+    /** For a `val` of a destructuring, what the whole is set to, and its place among the names: `b` of `val (a, b) = x to y` is the second. */
+    val component: Pair<Span, Int>? = null,
 ) {
     /** Just past where it can last be seen. */
     var end: Int = Int.MAX_VALUE
@@ -90,6 +92,23 @@ internal class FileFacts(
     /** The body of each class, interface and object the file declares, by where it opens. */
     val classBodies: List<ClassBraces> = emptyList(),
 ) {
+    /** What the file marks with `@DatastarExpression`, read once. */
+    val marks: FileMarks by lazy(LazyThreadSafetyMode.PUBLICATION) { reader.read(names) }
+
+    /** The source with a blank for each character of a comment. */
+    val withoutComments: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        buildString(src.length) { for (k in src.indices) append(if (comments[k]) ' ' else src[k]) }
+    }
+
+    /** Every value each local `var` is given, by where it is declared; one that may be given another that is not read is left out. */
+    val varValues: Map<Int, List<Span>> by lazy(LazyThreadSafetyMode.PUBLICATION) { VarReader(this).read() }
+
+    /** Whether the file has a class by the name of Kotlin's `Pair` or `Triple`, whose parts may come in another order. */
+    val declaresPair: Boolean by lazy(LazyThreadSafetyMode.PUBLICATION) { DECLARES_PAIR.containsMatchIn(src) }
+
+    /** The brackets and heads of the file, for what is marked. */
+    val reader: MarkReader by lazy(LazyThreadSafetyMode.PUBLICATION) { MarkReader(src, code, comments, types, functions) }
+
     /** The body of the innermost class, interface or object whose braces hold [at], or null at the top level. */
     fun classAround(at: Int): ClassBraces? = classBodies.lastOrNull { at in it }
 
@@ -104,6 +123,12 @@ internal class FileFacts(
         val c = classes[cls]?.takeIf { it.declared == 1 } ?: return null
         return names[name]?.firstOrNull { it.start == c.body || (it.start == c.ctor && it.property) }
     }
+
+    private val signalsByPrefix: MutableMap<String, Set<String>> = sharedMap()
+
+    /** The signals the file puts on a page written with [prefix], read once. */
+    fun signals(prefix: String): Set<String> =
+        signalsByPrefix.getOrPut(prefix) { collectDeclaredSignals(src, SourceLanguage.KOTLIN, prefix) }
 
     /** Each `import` line of the file, read once: each fix that may take out an import asks for them. */
     val importLines: List<KeywordLine> by lazy(LazyThreadSafetyMode.PUBLICATION) { keywordLines(src, code, "import") }
@@ -277,6 +302,8 @@ public class DeclaredNames(
     public val constants: Set<String>,
     /** Every other `val` or `var`, at top level, in a class or in a constructor, getters included; a parameter or a local is seen in its file only. */
     public val others: Set<String>,
+    /** What the file marks with `@DatastarExpression`. */
+    public val marked: MarkedNames = MarkedNames(),
 )
 
 @Volatile
@@ -286,17 +313,14 @@ private var lastVisible: Pair<String, DeclaredNames>? = null
 @InternalStreamlordApi
 public fun declaredNames(src: String): DeclaredNames {
     lastVisible?.let { if (it.first == src) return it.second }
-    val names =
-        lastFacts?.takeIf { it.src == src }?.names
-            ?: codeMask(src, lexKotlin(src)).let { (code, comments) ->
-                declarations(src, code, comments, typeBrackets(src, code, comments))
-            }
+    val facts = fileFacts(src)
+    val names = facts.names
     val constants = HashSet<String>()
     val others = HashSet<String>()
     for ((name, list) in names) {
         for (d in list) if (d.shared) (if (d.constant) constants else others) += name
     }
-    return DeclaredNames(constants, others).also { lastVisible = src to it }
+    return DeclaredNames(constants, others, facts.marks.names).also { lastVisible = src to it }
 }
 
 /**
@@ -379,6 +403,7 @@ private val VAL_AFTER =
         """\s*((?:(?:$NAME|`[^`\n]+`)\s*\.\s*)*)($NAME|`[^`\n]+`)(?:\s*:\s*($TYPE))?""" +
             """(?:\s*=\s*(-?\d[\d_]*(?:\.\d+)?(?:[uU][lL]?|[LlFfDd])?|true|false)$VALUE_END)?""",
     )
+private val DECLARES_PAIR = regex("""\bclass\s+(?:Pair|Triple)\b""")
 private val DESTRUCTURED = regex("""\s*\(([^()]*)\)""")
 
 // What may follow a literal a declaration is set to, for the literal to be all it is set to.
@@ -459,7 +484,7 @@ private fun nameCharAt(
 }
 
 /** The first offset from [at] that is no white space. */
-private fun pastWhiteSpace(
+internal fun pastWhiteSpace(
     src: String,
     at: Int,
 ): Int {
@@ -572,6 +597,9 @@ private val EACH_BEFORE =
     )
 
 private const val WITH_INDEX = """\s*\.\s*withIndex\s*\(\s*\)"""
+
+/** A call before its lambda that hands it an index first: `rows.forEachIndexed`, `rows.mapIndexed`, `repeat(3)`. */
+private val INDEXED_CALL = regex("""(?:\.\s*(?:forEach|map|filter|flatMap)Indexed|(?<![.\p{L}\p{Nd}_])repeat\s*\([^(){}]*\))\s*$""")
 
 /**
  * Where the name of [all] at [k], the names a lambda or a loop declares, is given each element of [of]: the one name, or
@@ -1825,15 +1853,23 @@ private fun declarations(
         if (destructured != null) {
             val listStart = end + destructured.value.indexOf('(') + 1
             // What it is set to is its value.
-            SET_TO.matchAt(src, end + destructured.value.length)?.let {
-                f.begin(Span(it.range.last + 1))
-            }
-            for (n in NAMES.findAll(destructured.groupValues[1])) {
+            val set =
+                SET_TO.matchAt(src, end + destructured.value.length)?.let {
+                    f.begin(Span(it.range.last + 1))
+                }
+            for ((k, n) in NAMES.findAll(destructured.groupValues[1]).withIndex()) {
                 val at = listStart + n.range.first
                 val d =
                     add(
                         n.groupValues[1],
-                        Declaration(at, scopeStart(at), null, constant = constant, shared = shared),
+                        Declaration(
+                            at,
+                            scopeStart(at),
+                            null,
+                            constant = constant,
+                            shared = shared,
+                            component = if (word == "val") set?.let { it to k } else null,
+                        ),
                     )
                 if (owner.kind != "top") owner.ends += d
             }
@@ -2111,7 +2147,9 @@ private fun declarations(
                     val first = m.groupValues[1]
                     val list =
                         if (first.startsWith("(")) {
-                            listed(first.substring(1, first.length - 1)).map { it.first to null }
+                            listed(first.substring(1, first.length - 1)).mapIndexed { k, it ->
+                                it.first to "Int".takeIf { k == 0 && loopThrough(src, m.range.last + 1)?.second == true }
+                            }
                         } else {
                             // A loop through a range of numbers, `0..2`, `0 until n` or `rows.indices`, gives its variable an Int.
                             listOf(first to (m.groups[2]?.value ?: "Int".takeIf { INT_RANGE.matchAt(src, m.range.last + 1) != null }))
@@ -2180,7 +2218,10 @@ private fun declarations(
                         g.lambda = true
                         val all = lambdaNames(splitTopLevel(m.text, types, pastWhiteSpace(blank, i + 1)))
                         for ((k, named) in all.withIndex()) {
-                            g.ends += add(named.first, Declaration(i + 1, i, named.second, elementOf = elementName(each, all.size, k)))
+                            // The index an indexed call hands its lambda first, `forEachIndexed { i, x -> }`, and the one of `repeat`.
+                            val type =
+                                named.second ?: "Int".takeIf { k == 0 && INDEXED_CALL.containsMatchIn(src.substring(maxOf(0, i - 100), i)) }
+                            g.ends += add(named.first, Declaration(i + 1, i, type, elementOf = elementName(each, all.size, k)))
                         }
                     }
                 }
@@ -2744,7 +2785,9 @@ internal fun typeFact(
     val name = unticked(written).filterNot { it.isWhitespace() }.removeSuffix("?")
     // A class of the file takes the name before Kotlin's.
     if (name in fileFacts(src).classes) return null
-    return declaredFact(importedType(src, written), nonNull)
+    val imported = importedType(src, written)
+    if (imported in TIME_TYPES) return ValueFact.FIXED_FORM
+    return declaredFact(imported, nonNull)
 }
 
 /**

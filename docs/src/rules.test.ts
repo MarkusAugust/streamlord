@@ -36,6 +36,21 @@ describe("rules.txt", () => {
     expect(listed.length).toBe(codes.length)
   })
 
+  test("tells how to mark a helper of your own, before it tells how to silence a finding", () => {
+    expect(rules).toContain("@DatastarExpression\nfun ")
+    expect(rules).toContain(
+      "import no.sobernetics.streamlord.html.DatastarExpression",
+    )
+    expect(rules.indexOf("@DatastarExpression")).toBeLessThan(
+      rules.indexOf("@Suppress"),
+    )
+  })
+
+  test("gives the whole Maven command wherever it gives Gradle's", () => {
+    expect(rules).toContain("mvn verify -Dstreamlord.fix")
+    expect(rules).toContain("mvn -q streamlord:explain -Dstreamlord.code=")
+  })
+
   test("is short, and its links are whole addresses", () => {
     expect(rules.split("\n").length).toBeLessThan(200)
     expect(rules).not.toMatch(/\]\(\//)

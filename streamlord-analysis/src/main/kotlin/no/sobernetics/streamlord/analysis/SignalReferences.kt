@@ -1,8 +1,10 @@
 package no.sobernetics.streamlord.analysis
 
 import no.sobernetics.streamlord.core.InternalStreamlordApi
+import no.sobernetics.streamlord.core.client.asciiLowercase
 import no.sobernetics.streamlord.core.client.decodeEntities
 import no.sobernetics.streamlord.core.client.regex
+import no.sobernetics.streamlord.core.domain.ElementsGuard
 import kotlin.concurrent.Volatile
 
 /*
@@ -202,20 +204,46 @@ private fun isKnownPath(
     return defined.any { it.startsWith(inside) || it.startsWith(REFUSED + inside) }
 }
 
-/** The defined signal [name] most likely misspells, or null when none is close. */
+/**
+ * The defined signal [name] most likely misspells, or null when none is close: two letters off, or in a name of three or
+ * four one letter more, one less or two swapped. A name of one or two letters is near too many, and `row2` is no slip for `row1`.
+ */
 internal fun nearestSignal(
     name: String,
     defined: Set<String>,
 ): String? {
-    val limit = if (name.length <= 4) 1 else 2
-    return defined
-        .asSequence()
-        .filter { it != name && it != ANY_SIGNAL && ':' !in it }
+    if (name.length <= 2) return null
+    // Of `user.name` alone the object `user` is defined too, for `$usr.name`.
+    val names = if ('.' in name) defined.asSequence() else defined.asSequence().flatMap { listOf(it, it.substringBefore('.')) }.distinct()
+    return names
+        // Nor a name no `$name` reaches, `$busy` of data-indicator="$busy": the finding on the name says what to write.
+        .filter { it != name && it != ANY_SIGNAL && ':' !in it && !otherNumber(name, it) && signalNameProblem(it) == null }
         .map { it to distance(name.lowercase(), it.lowercase()) }
-        .filter { it.second <= limit }
+        .filter { (it, away) -> if (name.length <= 4) away == 0 || likelySlip(name, it, replaced = 5) else away <= 2 }
         // By name where two are as near: the set comes in the order the project happened to be read in.
         .minWithOrNull(compareBy({ it.second }, { it.first }))
         ?.first
+}
+
+/** Whether [a] and [b] are one name with other digits. */
+private fun otherNumber(
+    a: String,
+    b: String,
+): Boolean = a.filter { it.isDigit() } != b.filter { it.isDigit() } && a.filterNot { it.isDigit() } == b.filterNot { it.isDigit() }
+
+/**
+ * Whether [written] is [name] with one slip of the hand: a letter more or less, or two swapped, and one
+ * [replaced] by another only in a name of that many letters, since `min` is no slip for `max`, nor `@set` for `@get`.
+ */
+internal fun likelySlip(
+    written: String,
+    name: String,
+    replaced: Int,
+): Boolean {
+    val a = written.lowercase()
+    val b = name.lowercase()
+    return ElementsGuard.oneEditAway(a, b, swaps = true) &&
+        (written.length >= replaced || a.length != b.length || !ElementsGuard.oneEditAway(a, b, swaps = false))
 }
 
 /** A warning for each of [refs] that reads a signal the project never defines, [defined] being those it does. */
@@ -353,16 +381,24 @@ private fun unknownSignalIssue(
     val nearest = nearestSignal(misspelt, defined)
     // The fix rewrites the name and leaves the dollar as written, which in Kotlin may be `${'$'}`.
     // A helper writes its name as it stands, and only a plain name goes back into one.
-    val near = nearest?.takeIf { ref.site?.name !in HELPER_READ_CALLS || DOTTED_NAME.matchEntire(it) != null }
+    val helper = ref.site?.name in HELPER_READ_CALLS
+    val near = nearest?.takeIf { !helper || DOTTED_NAME.matchEntire(it) != null }
     val nameStart = ref.end - ref.name.length
     return Issue(
         start = ref.start,
         end = ref.end,
         message =
             "No markup or code in the project defines the signal '${ref.name}'." +
-                (near?.let { " Did you mean \$$it?" } ?: "") + outsideProject(switch),
+                (near?.let { " Did you mean ${if (helper) "" else "$"}$it?" } ?: "") + outsideProject(switch),
         severity = Severity.WARNING,
         code = IssueCode.UNKNOWN_SIGNAL,
-        fixes = near?.let { listOf(Fix("Change to \$$it", nameStart, nameStart + misspelt.length, it)) } ?: emptyList(),
+        fixes =
+            near?.let {
+                // The browser lowercased the key, data-bind:firstName, and that key is the one to mend.
+                val lowercased = it != misspelt && it == misspelt.asciiLowercase()
+                listOf(
+                    Fix("Change to ${if (helper) "" else "$"}$it", nameStart, nameStart + misspelt.length, it, preferred = !lowercased),
+                )
+            } ?: emptyList(),
     )
 }

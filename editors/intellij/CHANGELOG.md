@@ -2,6 +2,58 @@
 
 All notable changes to the Streamlord plugin for IntelliJ IDEA are recorded here.
 
+## 0.21.0
+
+**For Streamlord 1.0.0-rc2**
+
+**New messages**
+
+Warnings, for mistakes that compiled and did nothing, or the wrong thing, without a word:
+
+- `bare-name`: a signal without its `$` or an action without its `@`, such as `count++`,
+  `data-show="open"` and `get('/x')`.
+- `unknown-event`: `data-on:clik`, `data-on:load` on an element that gets no load event, and
+  `data-on:submit` on the button of a form.
+- `selector-element`: `selector = "list"`, which lacks a `#` or a dot.
+- `indicator-loop`: a request sent by `data-effect` on an element with `data-indicator`, which is
+  sent again and again.
+- `object-expected`: a string for `data-class`, `data-attr` or `data-style` without a key.
+
+**New**
+
+- `@DatastarExpression`, new in Streamlord 1.0.0-rc2, marks a function, a property or a parameter of
+  your own whose `String` is a Datastar expression, so a component library's helpers are no longer
+  `value-as-expression`. The mark is seen in a library too. What a marked function returns and what
+  a marked parameter is given are judged like any other expression, and a quick fix adds the mark
+  to a helper of the same file.
+- `value-as-expression` finds more places where a value from outside becomes code: `payloadExpr` and
+  the other options that take an expression, the expressions of a `SignalFilter`, and
+  `attributes["data-on:click"] = value`, `attributes.put(...)`, `attributes.putAll(...)` and `+=`.
+- `expression-syntax` tells of an assignment helper after `&&`, `||` or `??`, which JavaScript
+  refuses without parentheses, with a quick fix.
+
+**Fixes**
+
+- Expressions put together in ordinary Kotlin are read as your own: a `val` or a local `var` that
+  holds one, `if`, `when`, `let`, `joinToString` and `buildString`. Several of them were errors, with
+  quick fixes that broke the page.
+- `kotlin-interpolation` advises what its first quick fix writes, and is silent for a constant, a
+  number beside an escaped signal and a value that chooses the signal, `\$row$id`.
+- `unsafe-interpolation` shows the whole string to write, with a quick fix, and is silent for what
+  `js`, `set` and `get("/x/$name")` write, since they escape the text.
+- Messages, hover texts and quick fixes advise what Datastar runs: durations in seconds and minutes
+  are converted, `ariaLabel` is `aria-label`, `data-on:click.debounce.500ms` is told what to write,
+  and your own `data-on-label` is no longer called old Datastar syntax.
+- `dataOnClick("/todos")` is told that it is an address, and the fix writes `@get('/todos')`.
+- A signal picked from completion after `$` in a Kotlin string is written `\$count`, so that it
+  reaches the browser. Completion of modifiers says what each one does, and completion in the middle
+  of a name leaves what follows it alone.
+- Hovering `$count` in a plain Kotlin string no longer says that Datastar reads it as the signal.
+- JSON from a template engine's own filter in `data-signals`, `{{ state|json_encode }}`, is no longer
+  warned of.
+- Files with thousands of elements that use `hidden`, and expressions with thousands of `let`, are
+  read in a fraction of the time.
+
 ## 0.20.0
 
 **For Streamlord 1.0.0-rc1, under its new packages**

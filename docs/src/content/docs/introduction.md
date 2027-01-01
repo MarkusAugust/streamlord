@@ -47,7 +47,7 @@ or with a template engine.
 would only show up in the browser. Streamlord's plugins for VS Code and IntelliJ check it as you
 type:
 
-![VS Code with dataText("$count") underlined in red, and the hover: Kotlin interpolates $count here; the browser will never see a signal. Write signal("count").](../../assets/editor-dollar-trap.png)
+![VS Code with dataText("$count") underlined in red, and the hover: Kotlin fills in $count here, so the browser never gets the signal. Write signal("count") instead of the string, or count.toString() if you mean Kotlin's value.](../../assets/editor-dollar-trap.png)
 
 This code compiles, but Kotlin replaces `$count` with a number before the browser sees it. The
 editor marks it in red. The same check can also run as a test, so your CI catches it too.

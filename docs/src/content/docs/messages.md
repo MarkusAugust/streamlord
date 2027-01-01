@@ -21,20 +21,26 @@ Met most often: [`kotlin-interpolation`](#kotlin-interpolation) and
 
 Kotlin fills in `$count` itself, so the browser never gets a signal named `count`.
 
-If you mean the server's value, only a number or a boolean is safe in an expression. Put text in an
-attribute of its own, `data-label`, and read it with `el.dataset.label`.
+If you mean the server's value, a number or a boolean can stand in an expression as it is. Write text
+with `js(name)`.
 
 Severity: Error. Also in an attribute or a DSL call that takes a signal's name, such as `data-bind`
 or `dataBind("$query")`, where the name is written without the dollar. There `"$query"` alone is the
-trap whatever `query` holds, and so is a number or a boolean, which names no signal. Two forms stay
-silent, since they name a signal on purpose: a `const val` of text, `dataBind("$FIELD")` with
-`const val FIELD = "query"`, and a value that is only part of the name, `dataBind("row$i")`. The
-`const val` is let through only where a name is taken: in an expression, `dataShow("$LIMIT > 0")`
-is the trap whatever `LIMIT` holds.
+trap whatever `query` holds, a number or a boolean too. Two forms stay silent, since they name a
+signal on purpose: a `const val` of text, `dataBind("$FIELD")` with `const val FIELD = "query"`, and a
+value that is only part of the name, `dataBind("row$i")` or `dataBind("form.$field")`.
+
+In an expression, these are yours, and silent: a constant in capitals, `dataShow("$LIMIT > 0")`; a
+`val` that holds an expression, `"$query !== ''"` with `val query = signal("query")`; and a value
+beside a signal written as one, `\$slide === $index`. Where Kotlin has a number or a boolean of that
+name, as in `$count * 2`, either may be meant, so it is a hint. It is an error where the
+page declares a signal `count`, where the value is changed, `$count++`, and in `dataText("$count")`,
+which without a signal would show a number that never changes.
 
 Quick fix: write the helper that says it, `signal("count")`, or `increment("count")` for
-`$count++`; make the literal `$$"..."`; or escape the dollar. Where a name is taken, write it without
-the dollar.
+`$count++`. The message names the one that fits. Where none does, as for `$count + 1`, make the
+literal `$$"..."` or escape the dollar: `\$count`, or `${'$'}count` in a raw string. Where a name is
+taken, write it without the dollar.
 
 ```kotlin sample=none
 // wrong
@@ -59,7 +65,10 @@ and `call.readSignals().string("q")`, also held in a `val` or trimmed, hold what
 
 What to write instead:
 
-- In a Datastar expression: put the value in an attribute of its own and read it from there, as in
+- In a DSL call: `get("/heroes/$name")` for a whole request, and `js(name)` inside a longer
+  expression, joined to the text around it: `"'Hello ' + ${js(name)}"`, not `"'Hello $name'"`. Both
+  write the text as a JavaScript string of its own. The quick fix writes it so.
+- In an attribute written by hand: put the value in an attribute of its own and read it from there, as in
   `el.dataset.label`.
 - In a script you send with `executeScript` and its like: `JsonWriter.writeString`, outside the script's own
   quotes, as in `executeScript("say('Hi ' + ${JsonWriter.writeString(name)})")`. With Datastar's own Kotlin
@@ -72,10 +81,7 @@ a value written as a plain name or a chain of properties.
 // wrong
 button { dataOnClick("@get('/heroes/$name')") }
 // right
-button {
-    attributes["data-name"] = name
-    dataOnClick($$"$hero = el.dataset.name")
-}
+button { dataOnClick(get("/heroes/$name")) }
 ```
 
 More: [Values from outside](/values/#where-escaping-is-not-enough).
@@ -86,11 +92,21 @@ A DSL call that takes an expression was handed a value, not a literal: `dataText
 whatever `userName` holds into code the browser runs. If it holds text from outside, that text runs.
 
 It stays silent where the expression is shown to be yours: a constant, a `val` set to your own
-words, or one of Streamlord's helpers given your own names, such as `signal("count")`. The helpers
-that write their argument as a JavaScript string, `post(url)`, `set("name", value)` and `js(text)`,
-are silent whatever they are given, and so is text joined from such parts with `+`, in any order:
+words, or one of Streamlord's helpers. Those are silent whatever they are given: `signal(name)`,
+`toggle(name)` and `set(name, value)` refuse a name that is no signal's, and `post(url)` and
+`js(text)` write their argument as a JavaScript string. So is text joined from such parts with `+`, in any order:
 `signal("heads") + " > 0"`. IntelliJ and the check in the build know the types, so they are
 also silent for a value the compiler shows is yours, such as a `val` of words in another file.
+
+The same is judged wherever a value becomes part of an expression:
+
+- `attributes["data-on:click"] = value`, and the same with `attributes.put(...)`, `attributes.set(...)`,
+  `attributes.putAll(...)` and `attributes += "data-on:click" to value`;
+- the options of an action that take an expression, `payloadExpr`, `selectorExpr` and `headerExprs`, also in a
+  function of your own on `FetchOptions`. Each value of the map `headerExprs` is given is judged where you write
+  it, in `mapOf`, `buildMap` or a `val` that holds the map. A map from somewhere else is warned of as a whole;
+- `includeExpr`, `excludeExpr` and `filterExpr` of a `SignalFilter`;
+- what a function, a property or a parameter marked with `@DatastarExpression` returns or is given.
 
 In a template, a tag that writes a value into an attribute Datastar runs is the same mistake,
 wherever it stands in the expression: `data-text="'{{ name }}'"` or
@@ -100,21 +116,33 @@ that before Datastar reads the attribute, and a `'` in the value ends the string
 `{% if %}`, `{{#each}}` or a comment, is silent, and so is any tag in an attribute Datastar takes as
 a name or as text, such as `data-value="{{ name }}"`: that is the safe form.
 
-No escaping filter counts as safe in the expression. `|e('js')` escapes for JavaScript in Twig and
+JSON from the engine's own filter is the usual way to start a page's signals, so `data-signals` is
+silent about it: `data-signals="{{ state|json_encode }}"` in Twig, `|dump` in Nunjucks, `|json`,
+`{{ toJson .State }}` in Go, `<%= state.to_json %>` in Rails, `${page?c}` in FreeMarker. Jinja's
+`|tojson` leaves its `"` as they are, so it needs the attribute in single quotes:
+`data-signals='{{ signals|tojson }}'`. Any other value there, `{page: {{ page }}}`, goes in an attribute
+of its own and is read with `JSON.parse(el.dataset.page)`, since `el.dataset.page` alone is always
+text, and `"3" + 1` is `31`. The same goes for `data-show` and `data-class`: the text `"false"` counts as
+true there. A filter, `data-json-signals`, cannot read the element, so write its pattern in the template.
+
+No escaping filter counts as safe in another attribute. `|e('js')` escapes for JavaScript in Twig and
 Pebble but only for HTML in Nunjucks. The `"` that a JSON encoder such as `|tojson` writes, or
 that FreeMarker's `?js_string` leaves as `\"`, ends the attribute unless the engine also escapes
 it for HTML. The file shows neither, so the tag is warned of.
 
-Severity: Warning, which `checkProject` fails on too. A function of yours that passes its
-parameter on, `fun HTMLTag.label(e: String) = dataText(e)`, is warned of where it passes it:
-`@Suppress("KotlinInterpolationInspection")` on it says the expression is yours. In a template,
+Severity: Warning, which `checkProject` fails on too. A function of yours that gives an expression,
+or passes one on, `fun HTMLTag.label(e: String) = dataText(e)`, is warned of until you mark it with
+`@DatastarExpression`: `fun HTMLTag.label(@DatastarExpression e: String)`. What it returns or is given
+is then judged there, as [Components of your own](/values/#components-of-your-own) shows. In a template,
 where you know the value is safe, such as a number in `@delete('/rows/{{ row.id }}')`,
 `<!--suppress KotlinInterpolationInspection -->` right before the tag says so, in every editor and
 in the check.
 
-Quick fix, where the attribute shows or sets the value as text (`dataText`, and `dataAttr`,
+Quick fix, where the same file declares what gives the value and it is read by its name alone, `load()`
+and not `table.load()`: mark it with `@DatastarExpression`.
+Another, where the attribute shows or sets the value as text (`dataText`, and `dataAttr`,
 `dataStyle` and `dataComputed` with a key): move the value into a `data-*` attribute and read it
-with `el.dataset`. It is your choice, so it is not applied for you. There is none for `dataAttr`
+with `el.dataset`. Both are your choice, so neither is applied for you. The second is not offered for `dataAttr`
 into `href`, `src`, `srcdoc`, `style`, `action`, `formaction` or an `on*` attribute, where a value
 from outside is as unsafe read from `el.dataset`, as [Write markup](/markup/#a-template) says. In a
 template the fix is offered for a tag inside a JavaScript string of `data-text`, or of `data-attr`,
@@ -147,7 +175,14 @@ A Datastar attribute's value is not an expression the browser can parse.
 
 Severity: Error.
 
-The message names what the parser met.
+The message names what the parser met, or, for the slips below, what to write.
+
+An assignment after `&&`, `||` or `??` needs parentheses in JavaScript, and `set`, `setExpr` and `toggle` write one:
+`"evt.key === 'Escape' && (${set("open", false)})"`.
+
+Quick fix: the parentheses around such an assignment, quotes around words in `data-text`, the missing braces of an object, `data-signals="count: 0"`
+and `data-style="color: red"`, single quotes inside a value that a `"` cuts short, `@get("/x")`, and a
+signal without the `{{ }}` or `${ }` of another library, in a page no template engine writes.
 
 ```html
 <!-- wrong -->
@@ -197,11 +232,13 @@ More: [Write markup with the DSL](/markup/#the-kotlinxhtml-dsl).
 ### `statement-split`
 
 Where Datastar uses an expression's value, it splits it at each `;` outside a string or regular
-expression, inside brackets too, and returns only the last piece.
+expression, inside brackets too, and returns only the last piece. A `;` in brackets in a statement
+before the value does no harm.
 
-Severity: Warning.
+Severity: Error where what is left does not parse, otherwise warning.
 
-A function without parameters, called at once, is kept whole.
+Quick fix: start the expression with `return`, where no statement comes before the value. Datastar
+then leaves it whole. Otherwise put it all in a function without parameters, called at once.
 
 ```html
 <!-- wrong -->
@@ -215,12 +252,13 @@ More: [Datastar expressions](https://data-star.dev/guide/datastar_expressions).
 ### `literal-rewritten`
 
 Datastar rewrites a `$name` inside a regular expression, in the text of a template literal whose
-`${...}` holds a brace, or in some strings, into `$['name']`, which breaks the quote or changes the
-pattern.
+`${...}` holds a brace, in a string inside a `${...}`, or in some other strings, into `$['name']`,
+which breaks the quote or changes the pattern.
 
 Severity: Warning.
 
-Build the pattern with `new RegExp(...)`.
+Build the pattern with `new RegExp(...)`, before the template literal if it stands in one. In a
+string inside `${...}`, write `\x24name`.
 
 ```html
 <!-- wrong -->
@@ -250,13 +288,43 @@ Quick fix: remove an extra `$`.
 
 More: [Read and write signals](/signals/#names).
 
+### `bare-name`
+
+A name without its `$` or its `@` is JavaScript's own. `count++` counts a variable no script has
+declared, and `data-show="open"` reads `window.open`, which every page has, so the element always
+shows. `get('/rides')` calls a function that does not exist, and `delete('/rides')` is JavaScript's
+`delete` operator, which sends nothing.
+
+Severity: Warning.
+
+Quick fix: write the `$` or the `@`, or put quotes around a word that is a text.
+
+```html
+<!-- wrong -->
+<div data-signals:count="0">
+  <button data-on:click="count++; get('/rides')">Ride</button>
+</div>
+<!-- right -->
+<div data-signals:count="0">
+  <button data-on:click="$count++; @get('/rides')">Ride</button>
+</div>
+```
+
+A function or an object of your own, `openModal()` and `chart.reset()`, is not reported, and neither
+is a name that a script in the same file writes. A variable that a script in another file declares,
+read as a value of its own, is: write `window.limit`.
+
+More: [Read and write signals](/signals/#names) and [Datastar
+expressions](https://data-star.dev/guide/datastar_expressions).
+
 ### `signal-kebab`
 
 Datastar reads `$total-1` as one signal named `total-1`, not as a subtraction.
 
 Severity: Warning.
 
-Quick fix: write the camel-case signal, or add spaces for a subtraction.
+Quick fix: write the camel-case signal, or a subtraction with spaces and a `$` before the second
+signal. A name that is assigned to gets no subtraction.
 
 ```html
 <!-- wrong -->
@@ -394,19 +462,19 @@ Severity: Warning.
 <!-- wrong -->
 <button data-on:click="@get('/rides', {retry: 3})"></button>
 <!-- right -->
-<button data-on:click="@get('/rides', {retry: 'always'})"></button>
+<button data-on:click="@get('/rides', {retryMaxCount: 3})"></button>
 ```
 
 More: [Datastar: @get](https://data-star.dev/reference/actions#get).
 
 ### `fetch-event-type`
 
-`datastar-fetch` is never sent with that type, so the listener never runs.
+`datastar-fetch` is never sent with that type, so the comparison is never true.
 
 Severity: Warning.
 
-Quick fix: change to `started`, `finished`, `error`, `retrying` or `retries-failed`, whichever is
-nearest.
+Quick fix: change to the nearest type, such as `datastar-patch-elements` for `patch-elements`, or to
+any of `started`, `finished`, `error`, `retrying` and `retries-failed` where none is near.
 
 ```html
 <!-- wrong -->
@@ -445,7 +513,8 @@ The name looks like a Datastar attribute but is not one.
 
 Severity: Warning. A hint where the name could belong to another library.
 
-Quick fix: change to the nearest real attribute.
+Quick fix: change to the nearest real attribute, or write a modifier after a dot with two underscores:
+`data-on-interval.500ms` is `data-on-interval__duration.500ms`.
 
 ```html
 <!-- wrong -->
@@ -597,7 +666,7 @@ codecs](/signals/).
 
 ### `unexpected-value`
 
-The attribute takes no value.
+The attribute takes no value, and works whatever the value is. To turn it off, remove the attribute.
 
 Severity: Warning.
 
@@ -674,10 +743,52 @@ Move the second value into the first.
 
 More: [Datastar: data-show](https://data-star.dev/reference/attributes#data-show).
 
+### `object-expected`
+
+`data-class`, `data-attr` and `data-style` without a key take an object. Datastar goes through a
+string one character at a time, so the element gets classes or attributes named `0`, `1` and `2`,
+or no style.
+
+Severity: Warning.
+
+```html
+<!-- wrong -->
+<div data-class="$open ? 'wide' : 'narrow'"></div>
+<!-- right -->
+<div data-class="{wide: $open, narrow: !$open}"></div>
+```
+
+More: [Datastar: data-class](https://data-star.dev/reference/attributes#data-class).
+
+### `unknown-event`
+
+Nothing sends this event to the element. The name is one slip from an event of the browser, or the
+browser sends the event elsewhere: `load` goes to an image, a script or a frame and not to a `<div>`,
+and `submit` goes to the form and not to the button in it.
+
+Severity: Warning.
+
+Quick fix: change to the nearest event, or `data-on:load` to `data-init`.
+
+```html
+<!-- wrong -->
+<div data-on:load="@get('/rides')"></div>
+<button data-on:clik="@get('/rides')"></button>
+<!-- right -->
+<div data-init="@get('/rides')"></div>
+<button data-on:click="@get('/rides')"></button>
+```
+
+An event your own script dispatches is not reported when its name has a hyphen or is a word, such as
+`clone` and `preset`.
+
+More: [Datastar: data-on](https://data-star.dev/reference/attributes#data-on) and [Datastar:
+data-init](https://data-star.dev/reference/attributes#data-init).
+
 ### `computed-value`
 
 Datastar does not accept this `data-computed` value. Without a key it must be an object of
-functions, and it must not call actions.
+functions, with a key it is the value itself, and it must not change signals or call actions.
 
 Severity: Error where a value in the object is no function, since Datastar then raises
 `ComputedExpectedFunction`. Warning where the whole value is no object, so that Datastar declares
@@ -718,7 +829,10 @@ exist yet and its signal stays false.
 
 Severity: Warning.
 
-Quick fix: move the indicator before it.
+`data-on-interval` with `.leading` runs at once too, and there only the first request is missed.
+
+Quick fix: move the indicator before it. In the DSL it is offered where `dataIndicator("busy")` and
+`dataInit` are statements of the same block.
 
 ```html
 <!-- wrong -->
@@ -761,7 +875,7 @@ on.
 
 Severity: Warning.
 
-Send it from `data-on:submit` on the form.
+Move both the action and `data-indicator` to the form, with `data-on:submit`.
 
 ```html
 <!-- wrong -->
@@ -783,7 +897,7 @@ is shown.
 
 Severity: Warning.
 
-Toggle `hidden` with `data-attr:hidden`.
+Quick fix: change `data-show` to `data-attr:hidden`, with the expression negated.
 
 ```html
 <!-- wrong -->
@@ -792,7 +906,8 @@ Toggle `hidden` with `data-attr:hidden`.
 <p hidden data-attr:hidden="!$open"></p>
 ```
 
-In the kotlinx.html DSL too: `p { hidden = true; dataShow(signal("open")) }`.
+In the kotlinx.html DSL too: `p { hidden = true; dataShow("\$open") }`, where the fix writes `dataAttr` for
+an expression that is one literal.
 
 More: [Live views and loading indicators](/live-views/#show-that-a-request-is-running).
 
@@ -853,7 +968,7 @@ Nothing in the project declares the signal read here.
 
 Severity: Warning.
 
-Quick fix: change to the nearest declared signal.
+Quick fix: change to the nearest declared signal, where the name looks like a slip of the hand.
 
 ```html
 <!-- wrong -->
@@ -869,16 +984,18 @@ analysis](/editors/#signals-no-page-declares).
 
 No page declares a signal the server reads through a class
 (`call.readSignals<Ride>()` or `call.readSignalsOr(Ride())`) or a lookup (`signals.string("query")`),
-so it holds its default or null. The warning stands on the name: on the class's property, `seats` in
+so it holds its default or null, and `has` is false. Where the property has no default, reading the
+class fails. The warning stands on the name: on the class's property, `seats` in
 `class Ride(val seats: Int = 0)`, in the file that declares the class, not on the read; and on the
-name a lookup is given. A patch of a class, `patchSignals(Form(...))`, declares as a page does.
+name a lookup is given. A patch of a class, `patchSignals(Form(...))`, declares as a page does, and so
+do the keys of an action's `payload`.
 
 A class without `@Serializable` is checked too, since a Jackson mapper reads one.
 `KotlinxSignalsCodec` does not: reading such a class through it fails at run time.
 
 Severity: Warning. A hint, once a file, where a page declares signals by a codec whose names the check
 cannot read, or, for a class without `@Serializable` alone, by a patch of a class it cannot read, or at
-run time.
+run time, or where the code computes a `payload`.
 
 ```kotlin sample=none
 @Serializable
@@ -912,14 +1029,37 @@ fun page() = input { dataBind("page_no") }
 A naming strategy set on a Jackson mapper renames every property in the same way, and the check
 cannot see it. More: [Signals from properties](/signals/#signals-from-properties).
 
+### `indicator-loop`
+
+A request sent by `data-effect` never stops when the element has a `data-indicator`. The request sets
+the indicator's signal while the effect runs, so the effect reads that signal as well, and sends the
+request again each time it changes.
+
+Severity: Warning.
+
+Quick fix: change to `data-init`, or put the request in `@peek` where the effect reads a signal.
+
+```html
+<!-- wrong -->
+<div data-indicator:busy data-effect="$q && @get('/rides')"></div>
+<!-- right -->
+<div data-indicator:busy data-effect="$q && @peek(() => @get('/rides'))"></div>
+```
+
+More: [Live views and loading indicators](/live-views/#show-that-a-request-is-running) and
+[Datastar: data-indicator](https://data-star.dev/reference/attributes#data-indicator).
+
 ### `key-case`
 
 The browser lowercases attribute names, so a camel-case key reaches Datastar lowercased.
-`__case.camel` has Datastar read a hyphenated key as camelCase.
+`__case.camel` has Datastar read a hyphenated key as camelCase. A property is written the same way:
+`__prop.value-as-number`.
 
-Severity: Warning. A hint where the key is a DOM event the browser fires in lowercase.
+Severity: Warning. A hint where the lowercased name is the right one, such as `tabIndex`, or a
+DOM event the browser fires in lowercase.
 
-Quick fix: write the kebab-case key with its `__case`, or use the object form.
+Quick fix: write the key as HTML, SVG, CSS or the DOM has it, or in kebab-case with its `__case`, or
+use the object form.
 
 ```html
 <!-- wrong -->
@@ -936,7 +1076,7 @@ More: [Datastar: casing](https://data-star.dev/reference/attributes#attribute-ca
 A helper writes a key that does not come back as you wrote it.
 
 Severity: Warning where the event you name, such as `keyDown`, is one no browser fires. Hint for
-how the key is written and read back, and whether any spelling gives it back.
+how the key is written and read back.
 
 Quick fix: change to the event the browser fires.
 
@@ -976,7 +1116,8 @@ as the page renders.
 
 Severity: Error.
 
-Quick fix: change to `stroke-width` or `strokewidth`.
+Quick fix: change to the name HTML has, `stroke-width` or `aria-label`. For a name with capitals in
+SVG, such as `viewBox`, use the object form, `dataAttr("{viewBox: ...}")`.
 
 ```kotlin sample=none
 // wrong
@@ -991,10 +1132,14 @@ data-attr](https://data-star.dev/reference/attributes#data-attr).
 ### `key-refused`
 
 The helper throws as the page renders: the key ends in `_`, which runs into the `__` that starts
-the modifiers, holds a space, a quote or another character that ends an attribute name, or is a
-signal name `$` cannot reach.
+the modifiers, holds a space, a quote or another character that ends an attribute name, mixes
+capitals and hyphens so that no key gives it back, or is a signal name `$` cannot reach. `signal(name)`
+and its like also refuse a name that would run as code, `signal("open()")`.
 
 Severity: Error.
+
+Quick fix: where the name shows what you mean, as in `dataBind("\$name")`, change to it. For a class
+no key can hold, such as `card__title`, write `dataClass("{'card__title': $open}")`.
 
 ```kotlin sample=none
 // wrong
@@ -1071,8 +1216,6 @@ The patch mode adds to another element, so it needs a selector, and the call thr
 
 Severity: Error.
 
-Quick fix: add `selector = ""` for you to fill in.
-
 ```kotlin sample=none
 // wrong
 patchElements(mode = ElementPatchMode.APPEND) { li { id = "brann"; +"Brann" } }
@@ -1115,6 +1258,26 @@ removeElements("#rider")
 
 More: [Patch modes and the wire](/protocol/#removing-elements).
 
+### `selector-element`
+
+The selector is a word alone, which matches elements of that name, and HTML has none. An id needs its
+`#`, and a class its dot.
+
+Severity: Warning.
+
+Quick fix: write the `#`, or the dot.
+
+```kotlin sample=none
+// wrong
+removeElements("rider")
+// right
+removeElements("#rider")
+```
+
+It is reported in the `selector` of a form request as well: `@post('/ride', {contentType: 'form', selector: 'rider'})`.
+
+More: [Patch modes and the wire](/protocol/#removing-elements).
+
 ### `selector-newline`
 
 The selector holds a line break or a NUL character, and the call throws.
@@ -1148,18 +1311,21 @@ More: [Patch modes and the wire](/protocol/).
 
 ### `script-close`
 
-A `</script` inside a script is escaped to `<\/script`, which works only inside a JavaScript
-string or regular expression. There is no clean way to write it outside one.
+A `</script` inside a script is escaped to `<\/script`, which is the same text inside a JavaScript
+string or regular expression and a syntax error outside one.
 
 Severity: Warning.
 
-Write the `<\/` yourself inside a string.
+Put it in a string, or take it out. `executeScript` writes the `<script>` element itself, so given one it
+sends code that does not run.
+
+Quick fix: remove the `<script>` tags around the code.
 
 ```kotlin sample=none
 // wrong
-executeScript("el.innerHTML = </script>")
+executeScript("el.textContent = </script>")
 // right
-executeScript("el.innerHTML = '<\\/script>'")
+executeScript("el.textContent = '</script>'")
 ```
 
 More: [Security](/security/#check-where-you-redirect).

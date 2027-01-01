@@ -113,6 +113,96 @@ public object SignalNames {
     private val HYPHEN = regex("-+.?")
 
     /**
+     * Why [name] is no reference to a signal, or `null` when it is one: names, dots, and brackets that
+     * hold a quoted key or an index, `items[0]`, `form['first-name']`, `items[${'$'}i+1].name`. A
+     * reference is written into the page as code, so anything that could call, assign or end the
+     * expression is refused, and a name that came from outside can only ever read a signal.
+     */
+    public fun referenceProblem(name: String): String? {
+        // The client rewrites an action in a string too, `['@get(x)']`.
+        val at = if ('@' in name && '(' in name) name.indexOf('@') else referenceEnd(name, 0, null, 0)
+        if (at == name.length) return null
+        val what = if (at < 0) "is not closed" else "contains ${name[at]}"
+        return "$what, which no reference to a signal has: it is written into the page as code. A name, dots and brackets are, " +
+            "as in form.name, items[0] or form['first-name']"
+    }
+
+    /**
+     * Where the reference in [text] from [from] ends: at [close], at the end of the text, or at the first
+     * character no reference holds; -1 where a bracket or a quote is left open. [nested] counts what is around it.
+     */
+    private fun referenceEnd(
+        text: String,
+        from: Int,
+        close: Char?,
+        nested: Int,
+    ): Int {
+        var i = from
+        while (i < text.length) {
+            val c = text[i]
+            if (c == close) return i
+            if (c == '[' && nested < MOST_NESTED) {
+                val quote = text.getOrNull(i + 1)?.takeIf { it in "'\"`" }
+                val end = if (quote != null) quotedEnd(text, i + 2, quote, nested) else referenceEnd(text, i + 1, ']', nested + 1)
+                if (end < 0) return -1
+                val last = if (quote != null) end + 1 else end
+                if (text.getOrNull(last) != ']') return if (last < text.length) last else -1
+                i = last
+            } else if (!fits(text, i, inBrackets = close != null)) {
+                return i
+            }
+            i++
+        }
+        return if (close == null) text.length else -1
+    }
+
+    /** Whether the character of [text] at [i] can stand in a reference. Outside brackets [withoutReferenceHyphens] judges a hyphen. */
+    private fun fits(
+        text: String,
+        i: Int,
+        inBrackets: Boolean,
+    ): Boolean {
+        val c = text[i]
+        if (c == '_' || c == '.' || c.isLetterOrDigit()) return true
+        if (c == '?') return text.getOrNull(i + 1) == '.'
+        if (!inBrackets) return c == '-'
+        // `i+1`, and no `i++`, which changes what it reads.
+        return c in "$*%" || (c in "+-" && text[i - 1] != c)
+    }
+
+    /** Where the string of [text] from [from] ends, at its [quote]; the code in a template literal is read as a reference is. */
+    private fun quotedEnd(
+        text: String,
+        from: Int,
+        quote: Char,
+        nested: Int,
+    ): Int {
+        var i = from
+        while (i < text.length) {
+            when {
+                text[i] == quote -> {
+                    return i
+                }
+
+                text[i] == '\\' -> {
+                    i++
+                }
+
+                quote == '`' && text.startsWith("\${", i) -> {
+                    val end = referenceEnd(text, i + 2, '}', nested + 1)
+                    if (end < 0 || text.getOrNull(end) != '}') return end
+                    i = end
+                }
+            }
+            i++
+        }
+        return -1
+    }
+
+    /** How deep brackets in brackets are read in a reference. */
+    private const val MOST_NESTED = 8
+
+    /**
      * [name], a reference an expression writes after `$`, with its hyphens taken out, or `null`
      * when it has none that matter. The client reads `$` and [name] as it reads any expression, and
      * two kinds of hyphen go wrong there: one in a signal the client reads, as in `items[${'$'}i-1]`,

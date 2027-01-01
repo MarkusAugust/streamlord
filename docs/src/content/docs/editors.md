@@ -23,7 +23,7 @@ Both work in a project with Datastar's official SDK for Kotlin too, without the 
 - **IntelliJ IDEA** 2026.1 or newer, Community or Ultimate: open Settings, Plugins, Marketplace,
   search for `Streamlord`, install it, and restart.
 
-For 1.0.0-rc1 the plugins are pre-releases. In VS Code, choose Switch to Pre-Release Version; in
+Until 1.0.0 the plugins are pre-releases. In VS Code, choose Switch to Pre-Release Version; in
 IntelliJ IDEA, add
 `https://plugins.jetbrains.com/plugins/list?channel=eap&pluginId=io.github.markusaugust.streamlord`
 under Manage Plugin Repositories.
@@ -154,7 +154,7 @@ Apply the plugin to a Kotlin/JVM project. It needs Gradle 8.8 or newer, run by J
 
 ```kotlin sample=none
 plugins {
-    id("no.sobernetics.streamlord") version "1.0.0-rc1"
+    id("no.sobernetics.streamlord") version "1.0.0-rc2"
 }
 ```
 
@@ -224,21 +224,25 @@ comes from your project's repositories, so one that lets only some groups throug
 Add the check to the build of a Kotlin project. It needs Maven 3.9 or newer, run by Java 17 or newer:
 
 ```xml
-<plugin>
-  <groupId>no.sobernetics.streamlord</groupId>
-  <artifactId>streamlord-check</artifactId>
-  <version>1.0.0-rc1</version>
-  <executions>
-    <execution>
-      <goals><goal>check</goal></goals>
-    </execution>
-  </executions>
-</plugin>
+<build>
+  <plugins>
+    <plugin>
+      <groupId>no.sobernetics.streamlord</groupId>
+      <artifactId>streamlord-check</artifactId>
+      <version>1.0.0-rc2</version>
+      <executions>
+        <execution>
+          <goals><goal>check</goal></goals>
+        </execution>
+      </executions>
+    </plugin>
+  </plugins>
+</build>
 ```
 
 `mvn verify` now runs the same check as [the Gradle plugin](#with-gradle), by type and in a process of its
 own, after the code is compiled. `<maxHeapSize>` in the plugin's `<configuration>` sets the memory. `-Dstreamlord.skip` leaves it out of one run, and `<skip>true</skip>` there leaves it out of every run. Every finding is in
-`target/streamlord/main.txt`, and as JSON in `target/streamlord/main.jsonl`. `-Dstreamlord.fix` fixes as
+`target/streamlord/main.txt`, and as JSON in `target/streamlord/main.jsonl`. `mvn verify -Dstreamlord.fix` fixes as
 `--fix` does, and `mvn -q streamlord:explain -Dstreamlord.code=<code>` explains a code. The pages and templates of a resource folder
 are checked whole, whatever its `<excludes>` leave out. A Kotlin file among the resources is not compiled,
 so it is not read, with Maven or with Gradle.

@@ -543,8 +543,8 @@ class ClientOracleTest {
             val harmless = held && case.array("pollutes")!!.isEmpty()
             val problem = signalPathProblem(path)
             if (path.split('.').any { it.isEmpty() }) {
-                // Held, but no $ reference reaches it: the problem is the reading, as the KDoc says.
-                assertNotNull(problem, path)
+                // Held, but only the bracket form reads it: the problem is the name, not the path.
+                assertNotNull(signalNameProblem(path), path)
             } else if (harmless) {
                 assertNull(problem, path)
             } else {
@@ -594,7 +594,7 @@ class ClientOracleTest {
                 val written = names.firstOrNull { it.startsWith(prefix) }?.removePrefix(prefix) ?: continue
                 val parts = written.split("__")
                 val wire = parts[0] + parts.drop(1).filter { it.startsWith("case.") }.joinToString("") { "__$it" }
-                assertEquals(wire, wireKey(key, spec.keyCase, call.string("case")), case.string("name"))
+                assertEquals(wire, wireKey(key, spec, call.string("case")), case.string("name"))
                 if (call.string("case") == null && spec.keyCase != KeyCase.RAW) {
                     val read = if (spec.keyCase == KeyCase.CAMEL || "__case." in wire) ClientCasing.readKey(wire) else wire
                     assertEquals(key, read, case.string("name"))

@@ -25,6 +25,21 @@ A helper that takes a signal's name takes it without the dollar: \`dataBind("que
 
 The check judges a Kotlin value written into an expression or a script by its type. A number or a boolean is safe there, and so are your own words: a constant, a literal, the \`name\` of an enum value, or a \`val\` set to such words and numbers. Any other \`String\` is a value from outside, wherever it came from.
 
+A function, a property or a parameter of your own whose \`String\` is a Datastar expression is marked with \`@DatastarExpression\`:
+
+\`\`\`kotlin
+import no.sobernetics.streamlord.html.DatastarExpression
+
+@DatastarExpression
+fun load(page: Int): String = statements(set("page", page), get("/heroes"))
+
+fun FlowContent.runOnce(@DatastarExpression expression: String) {
+    div { dataInit(expression) }
+}
+\`\`\`
+
+Then \`dataOnClick(load(2))\` is no \`value-as-expression\`, and what \`load\` returns and \`runOnce\` is given is judged instead. Never mark a value from outside: the mark says that the text is code.
+
 ## Where a value from outside must never stand
 
 Escaping cannot save a value where the browser runs it:
@@ -63,7 +78,7 @@ With Gradle, \`plugins { id("no.sobernetics.streamlord") }\` at the release the 
 src/main/kotlin/Page.kt:12:40: error: ... [kotlin-interpolation]
 \`\`\`
 
-Every finding, with its fixes as edits, is in \`build/reports/streamlord/main.jsonl\` (Maven: \`target/streamlord/main.jsonl\`), one JSON object to a line. \`./gradlew streamlordCheck --fix\` (Maven: \`-Dstreamlord.fix\`) makes each fix that is the one right answer and prints the others, which are yours to choose. \`./gradlew -q streamlordExplain --code <code>\` (Maven: \`mvn -q streamlord:explain -Dstreamlord.code=<code>\`) prints a code's rule with a wrong and a right form.
+Every finding, with its fixes as edits, is in \`build/reports/streamlord/main.jsonl\` (Maven: \`target/streamlord/main.jsonl\`), one JSON object to a line. \`./gradlew streamlordCheck --fix\` (Maven: \`mvn verify -Dstreamlord.fix\`) makes each fix that is the one right answer and prints the others, which are yours to choose. \`./gradlew -q streamlordExplain --code <code>\` (Maven: \`mvn -q streamlord:explain -Dstreamlord.code=<code>\`) prints a code's rule with a wrong and a right form.
 
 Without a plugin, one test reads the text alone, with \`streamlord-analysis\` among the test dependencies:
 
@@ -72,7 +87,7 @@ Without a plugin, one test reads the text alone, with \`streamlord-analysis\` am
 fun \`markup holds\`() = Analyzer().checkProject()
 \`\`\`
 
-Silence one place with \`@Suppress\` and the inspection the list below names for its code. Match a finding on its code, never on its message.`
+Mark a helper that gives an expression rather than silence it. Silence one place you know is right with \`@Suppress\` and the inspection the list below names for its code. Match a finding on its code, never on its message.`
 
 /** The first sentence of the entry for [code] on the page of editor messages. */
 function summary(messages: string, code: string): string {

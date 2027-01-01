@@ -290,6 +290,7 @@ reads as `null`.
 ```kotlin tab="Ktor" group=read label="Framework" sample=ktor-routing
 post("/rest") {
     val hero = call.readSignals().string("hero") ?: "Gorvek"
+    call.respondText(hero)
 }
 ```
 
@@ -378,6 +379,7 @@ suspend inline fun <reified T : Any> ServerWebExchange.readSignalsOr(
 ```kotlin tab="Ktor" group=reador label="Framework" sample=ktor-routing
 post("/search") {
     val search = call.readSignalsOr(SearchSignals(query = "Merigall"))
+    call.respondText("Gorvek hears " + search.query)
 }
 ```
 

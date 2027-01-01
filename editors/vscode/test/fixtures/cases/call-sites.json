@@ -11,12 +11,12 @@
     {"name":"reads the selector and the mode by position when the markup is a trailing lambda (1)","src":"patchElements(\"#rows\") { li { +\"x\" } }","codes":[]},
     {"name":"reads the selector and the mode by position when the markup is a trailing lambda (2)","src":"stream.patchElements(\"#feed\", ElementPatchMode.APPEND) { li { } }","codes":[]},
     {"name":"reads the selector and the mode by position when the markup is a trailing lambda (3)","src":"import no.sobernetics.streamlord.core.port.driving.DatastarStream\npatchElements(null, ElementPatchMode.APPEND) { li { } }","codes":["mode-needs-selector"]},
-    {"name":"reads the selector and the mode by position when the markup is a trailing lambda (4)","src":"import no.sobernetics.streamlord.core.port.driving.DatastarStream\npatchElements(mode = ElementPatchMode.APPEND) { li { } }","codes":["mode-needs-selector"],"fix":{"title":"Add selector","result":"import no.sobernetics.streamlord.core.port.driving.DatastarStream\npatchElements(selector = \"\", mode = ElementPatchMode.APPEND) { li { } }"}},
+    {"name":"reads the selector and the mode by position when the markup is a trailing lambda (4)","src":"import no.sobernetics.streamlord.core.port.driving.DatastarStream\npatchElements(mode = ElementPatchMode.APPEND) { li { } }","codes":["mode-needs-selector"]},
     {"name":"finds the end of a script whatever comes before it","src":"executeScript(\"\u0130\u0130 x</SCRIPT>\")","spans":["</SCRIPT"],"codes":["script-close"]},
     {"name":"keeps the escape of a dollar when it renames the signal after it (1)","src":"dataText(\"\\$a-b\")","fix":{"title":"Change to","result":"dataText(\"\\$aB\")"}},
-    {"name":"keeps the escape of a dollar when it renames the signal after it (2)","src":"dataText(\"${'$'}a-b\")","fix":{"title":"Write","result":"dataText(\"${'$'}a - b\")"}},
+    {"name":"keeps the escape of a dollar when it renames the signal after it (2)","src":"dataText(\"${'$'}a-b\")","fix":{"title":"Write","result":"dataText(\"${'$'}a - \\$b\")"}},
     {"name":"keeps the escape of a dollar when it renames the signal after it (3)","src":"dataText($$\"$a-b\")","fix":{"title":"Change to","result":"dataText($$\"$aB\")"}},
-    {"name":"keeps a literal dollar in front of a template in the multi-dollar fix","src":"dataOnClick(\"$a + $$b\")","fix":{"on":"$a","title":"Make it","result":"dataOnClick($$$\"$a + $$$$b\")"}},
+    {"name":"keeps a literal dollar in front of a template in the multi-dollar fix","src":"dataOnClick(\"$a + $$b\")","fix":{"on":"$a","title":"Make it","result":"dataOnClick($$$\"$a + $$b\")"}},
     {"name":"replaces the trim call together with the literal when it offers a helper","src":"import no.sobernetics.streamlord.html.increment\n\ndataOnClick(\"\"\"$count++\"\"\".trimIndent())","fix":{"title":"Use","result":"import no.sobernetics.streamlord.html.increment\n\ndataOnClick(increment(\"count\"))"}}
   ]
 }

@@ -30,7 +30,7 @@ class InspectionTest : StreamlordTestCase() {
 
     fun `test kotlin interpolation is an error with the helper as the first fix`() {
         myFixture.configureByText("Routes.kt", "fun f() { dataOnClick(\"\$count++\") }")
-        val highlights = myFixture.doHighlighting().filter { it.description?.contains("Kotlin interpolates") == true }
+        val highlights = myFixture.doHighlighting().filter { it.description?.contains("Kotlin fills in") == true }
         assertEquals(1, highlights.size)
         assertEquals("\$count", highlights[0].text)
         val fix = myFixture.getAllQuickFixes().first { it.text == "Use increment(\"count\")" }
@@ -166,7 +166,7 @@ class InspectionTest : StreamlordTestCase() {
             }
             """.trimIndent(),
         )
-        val trapped = myFixture.doHighlighting().filter { it.description?.contains("Kotlin interpolates") == true }.map { it.text }
+        val trapped = myFixture.doHighlighting().filter { it.inspectionToolId == "KotlinInterpolationInspection" }.map { it.text }
         assertEquals(listOf("\$LIMIT", "\$DIGITS", "\$PLAIN", "\$count", "\$open"), trapped)
     }
 

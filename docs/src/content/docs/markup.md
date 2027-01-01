@@ -120,6 +120,14 @@ Also in the same shape: `dataOnSubmit`, `dataOnChange`, `dataOnInput`, `dataOnKe
 `dataViewTransition` and others; see [Datastar Pro](/install/#later-if-you-need-it)).
 `dataSignals("{count: 0}")` takes an object expression.
 
+What follows a signal's name in `dataSignals("filter", ...)` and `dataComputed` is an expression, so
+text needs JavaScript's quotes: `dataSignals("filter", "'all'")`. After `to` it is a Kotlin value and
+Streamlord writes the quotes: `dataSignals("filter" to "all")`.
+
+Call the `data*` helpers before the content of the element, as with every attribute in kotlinx.html.
+After a child or text, kotlinx.html has already written the tag and throws `You can't change tag
+attribute because it was already passed to the downstream`.
+
 <!-- Compiled with the site, not shown.
 
 ```kotlin sample=html
@@ -148,7 +156,15 @@ div { dataNonce("abc123") }
 
 ## A template
 
-Render the template to a string and pass that on:
+Render the template to a string and pass that on. `pebble.render` in the examples is a helper of your own, since
+Pebble writes to a `Writer`:
+
+```kotlin sample=none
+fun PebbleEngine.render(template: String, values: Map<String, Any>): String =
+    StringWriter().also { getTemplate(template).evaluate(it, values) }.toString()
+```
+
+With it:
 
 ```kotlin sample=ktor-routing
 get("/cases") {

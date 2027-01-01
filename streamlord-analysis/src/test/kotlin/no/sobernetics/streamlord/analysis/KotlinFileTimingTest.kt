@@ -17,6 +17,11 @@ class KotlinFileTimingTest {
     // A package of its own each time, so nothing of an earlier pass is cached for it.
     private fun file(body: (Int) -> String) = { n: Int -> "package p${copy++}\n" + (0 until n).joinToString("\n", transform = body) }
 
+    private fun importing(
+        name: String,
+        body: (Int) -> String,
+    ) = { n: Int -> file { "" }(0) + "import no.sobernetics.streamlord.html.$name\n" + (0 until n).joinToString("\n", transform = body) }
+
     private fun grows(
         what: String,
         size: Int,
@@ -40,11 +45,86 @@ class KotlinFileTimingTest {
     }
 
     @Test
+    fun `each element's hidden and novalidate are looked for in the element, not to the end of the file`() {
+        grows("elements with dataShow", 60, file { "fun T.f$it() = div { dataShow(\"\\\$n$it\") }" })
+        grows(
+            "forms with an indicator",
+            40,
+            file { "fun T.f$it() = form { button { dataIndicator(\"n$it\"); dataOnClick(post(\"/x\")) } }" },
+        )
+    }
+
+    @Test
+    fun `the imports are read once for all the fixes that need them`() {
+        grows("hidden elements with dataShow", 60, importing("dataShow") { "fun T.f$it() = div { hidden = true; dataShow(\"\\\$n$it\") }" })
+    }
+
+    @Test
+    fun `the elements of a marked list and the lambdas a marked parameter is given are found once each`() {
+        val list = importing("*") { "fun T.f$it(@DatastarExpression l: List<String>) { l.forEach { div { dataShow(it) } } }" }
+        grows("elements of a marked list", 40, list)
+        val lambda =
+            importing("*") { "fun T.f$it(@DatastarExpression g: () -> String) = dataShow(g())\nfun T.h$it(q: String) { f$it { q } }" }
+        grows("lambdas", 40, lambda)
+    }
+
+    @Test
     fun `each attributes assignment finds its string without searching the strings before it`() {
         val assignments = file { "fun T.f$it() { attributes[\"data-on:click\"] = \"\\\$n$it++\" }" }
         grows("attributes assignments", 40, assignments)
         // What the IntelliJ plugin's spelling asks of a file.
         assertGrowsLinearly("attributes assignments listed", 40, assignments) { analyzer.attributesIndexes(it, "data-") }
+    }
+
+    @Test
+    fun `the maps and pairs of expressions are read once each`() {
+        val given =
+            file {
+                "fun T.f$it(q: String) { attributes.put(\"data-text\", q); attributes += Pair(\"data-show\", q)\n" +
+                    "dataOnClick(get(\"/a\") { headerExprs = headerExprs + mapOf(\"X\" to q) }) }"
+            }
+        grows("attributes and headers given in maps", 40, given)
+        grows("entries of one map", 60) { n ->
+            "package p${copy++}\nfun T.f(q: String) = dataOnClick(get(\"/a\") { headerExprs = mapOf(" +
+                (0 until n).joinToString { "\"X$it\" to q" } + ") })"
+        }
+        grows("maps added together", 40) { n ->
+            "package p${copy++}\nfun T.f(q: String) = dataOnClick(get(\"/a\") { headerExprs = headerExprs" +
+                (0 until n).joinToString("") { " + (\"X$it\" to q)" } + " })"
+        }
+        grows("entries of a map being built", 40) { n ->
+            "package p${copy++}\nfun T.f(q: String) = dataOnClick(get(\"/a\") { headerExprs = buildMap {" +
+                (0 until n).joinToString("\n") { "put(\"X$it\", q)" } + "} })"
+        }
+    }
+
+    @Test
+    fun `the parts of a destructuring are found without reading the file again`() {
+        val parts = importing("*") { "fun T.f$it() { val (a, b) = Pair(signal(\"a\"), signal(\"b\")); dataShow(\"\$a && \$b\") }" }
+        grows("destructured pairs", 40, parts)
+    }
+
+    @Test
+    fun `each value a var is given is found without reading the file again`() {
+        val one = importing("*") { "fun T.f$it(c: Boolean) { var e = signal(\"a\"); if (c) e = not(\"a\"); e += \" && b\"; dataShow(e) }" }
+        grows("vars given values", 40, one)
+        grows("values one var is given", 40) { n ->
+            "package p${copy++}\nimport no.sobernetics.streamlord.html.*\nfun T.f() { var e = signal(\"a\")\n" +
+                (0 until n).joinToString("\n") { "e += \" && b\"" } + "\ndataShow(e) }"
+        }
+        grows("a var beside lambdas and arguments of its name", 40) { n ->
+            "package p${copy++}\nimport no.sobernetics.streamlord.html.*\nfun T.f(l: List<String>) { var e = signal(\"a\")\n" +
+                (0 until n).joinToString("\n") { "l.forEach { e -> println(e) }\ngo(e = \"x\"); dataShow(e)" } + " }"
+        }
+    }
+
+    @Test
+    fun `a map many options are given is read once, and one left open is not read to the end for each`() {
+        grows("options given one map", 40) { n ->
+            "package p${copy++}\nval H = mapOf(" + (0 until n).joinToString { "\"X$it\" to readln()" } + ")\n" +
+                (0 until n).joinToString("\n") { "fun T.f$it() = dataOnClick(get(\"/a\") { headerExprs = H })" }
+        }
+        grows("pairs left open", 40, file { "fun T.f$it(q: String) { attributes += \"data-text\" to js(q" })
     }
 
     @Test

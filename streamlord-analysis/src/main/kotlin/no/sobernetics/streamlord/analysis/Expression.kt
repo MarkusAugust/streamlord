@@ -83,6 +83,18 @@ internal class QuoteScan(
     }
 }
 
+/** What an empty expression comes to in [attribute]. */
+internal fun emptyExpression(attribute: AttributeSpec?): String {
+    val gives =
+        when (attribute?.name) {
+            "text" -> "the text becomes undefined"
+            "show" -> "the element is hidden"
+            "computed" -> "the signal is undefined"
+            else -> "it does nothing"
+        }
+    return "This expression is empty, so $gives. Write one, or remove the attribute."
+}
+
 /** What a character of an expression is to JavaScript; see [jsRegions]. */
 internal object Region {
     const val CODE: Byte = 0
@@ -168,6 +180,9 @@ private class HandedIn(
      * `evt`, which genRx passes as undefined (engine.ts:567) unless the plugin hands the event.
      */
     val undefinedElsewhere: Map<String, List<String>> = handing(catalog) { it in catalog.compiledParameters }
+
+    /** Every name some attribute's expression is handed. */
+    val names: Set<String> = attributes.keys + undefinedElsewhere.keys + catalog.compiledParameters
 
     private fun handing(
         catalog: Catalog,
@@ -549,10 +564,86 @@ private fun statementSplits(text: String): Set<Int> {
  * text: nobody names a signal that.
  */
 private fun templateAdvice(written: String): String {
-    val text = "\${'$'}" + written.drop(1)
-    val keep = "write $text or put the text in a quoted string, which Datastar leaves as written."
+    val keep = " To keep the text, write \${'$'}${written.drop(1)}."
     val digit = written.getOrNull(1)?.isDigit() == true
-    return if (digit) " To keep the text, $keep" else " Write \${$written} for the signal's value. To keep the text, $keep"
+    return if (digit) keep else " Write \${$written} for the signal's value.$keep"
+}
+
+/** The words that open a statement, which gives no value, where a value is wanted. */
+private val STATEMENT = regex("""(?:if|for|while|do|switch|try|throw|var|let|const|break|continue)(?![\w$])""")
+
+/**
+ * Where the client splits a value-returning text: where the statement whose value it returns starts, and the first `;` in
+ * that statement at which it splits all the same, inside brackets or in a comment.
+ */
+private class ValueSplit(
+    val start: Int,
+    val inside: Int?,
+)
+
+private fun valueSplit(
+    text: String,
+    regions: ByteArray,
+): ValueSplit {
+    val splits = statementSplits(text)
+    val last = text.indexOfLast { !isJsSpace(it) }
+    var start = 0
+    var inside: Int? = null
+    var depth = 0
+    for (k in text.indices) {
+        if (k in splits) {
+            if (depth > 0 || regions[k] != Region.CODE) {
+                inside = inside ?: k
+            } else if (k < last) {
+                start = k + 1
+                inside = null
+            }
+        }
+        if (regions[k] != Region.CODE) continue
+        when (text[k]) {
+            '(', '[', '{' -> depth++
+            ')', ']', '}' -> if (depth > 0) depth--
+        }
+    }
+    return ValueSplit(start + text.substring(start).indexOfFirst { !isJsSpace(it) }.coerceAtLeast(0), inside)
+}
+
+/** Whether what the client makes of [text] parses. */
+private fun parses(text: String): Boolean = scriptOrLiteral(clientRewrite(text).js).error == null
+
+/**
+ * The quotes the client's pattern pairs wrongly: for each of [runs], the quote that first threw the pairing off, an
+ * apostrophe in a comment for one, where the run does not open at a quote JavaScript opens a string with.
+ */
+private class StrayQuotes(
+    private val js: String,
+    private val regions: ByteArray,
+    starts: IntArray,
+    private val runs: List<Run>,
+) {
+    private val origin = IntArray(runs.size) { -1 }
+
+    init {
+        for ((n, run) in runs.withIndex()) {
+            val q = run.quote
+            val opens = if (js[q] == '`') regions[q] == Region.TEMPLATE else regions[q] == Region.STRING && starts[q] == q
+            if (!opens) origin[n] = if (n > 0 && origin[n - 1] >= 0) origin[n - 1] else q
+        }
+    }
+
+    /** Why the pairing is off at [at], and what mends it; null where nothing before it threw it off. */
+    fun before(at: Int): Pair<String, String>? {
+        val n = runs.binarySearch { if (it.quote <= at) -1 else 1 }.let { -it - 2 }
+        val quote = origin.getOrNull(n)?.takeIf { it >= 0 } ?: return null
+        val q = js[quote]
+        val mend =
+            when (regions[quote]) {
+                Region.COMMENT -> " Take the $q out of the comment."
+                Region.REGEX -> " Write it as \\x${q.code.toString(16)} in the regular expression."
+                else -> ""
+            }
+        return "its pattern takes the $q${placeOf(regions[quote])} before it for the start of a string" to mend
+    }
 }
 
 /**
@@ -587,9 +678,14 @@ private class TemplateReasons(
     private val lastTick = IntArray(js.length).also { for (k in js.indices) it[k] = if (js[k] == '`') k else it.getOrElse(k - 1) { -1 } }
     private val braced = HashMap<Int, Boolean>()
 
-    fun why(at: Int): String {
+    /** Whether [at] stands inside a `${...}` of a literal the client took whole, where it rewrites strings too. */
+    fun inside(at: Int): Boolean {
         val before = gaps.binarySearch { if (it.first < at) -1 else 1 }.let { -it - 2 }
-        if (before >= 0 && furthest[before] > at) {
+        return before >= 0 && furthest[before] > at
+    }
+
+    fun why(at: Int): String {
+        if (inside(at)) {
             return ", because it stands inside a \${...}, where Datastar rewrites the text of an inner template literal too, " +
                 "so the text holds that"
         }
@@ -685,7 +781,8 @@ internal fun filterPatternIssues(
         val flags = content.substring(slash + 1)
         if (!content.startsWith("/") || slash <= 0 || REGEX_FLAGS.matchEntire(flags) == null) return@mapNotNull null
         val pattern = content.substring(1, slash)
-        val literal = "/${literalBody(pattern)}/$flags"
+        // With g or y a regular expression starts where its last match ended, so the client's test skips signals.
+        val literal = "/${literalBody(pattern)}/${flags.filter { it !in "gy" }}"
         val valid = validFlags(flags)
         val advice =
             when {
@@ -717,6 +814,29 @@ internal fun filterPatternIssues(
         )
     }
 
+private val ADDRESS = regex("""\s*((?:https?://|/)[^\s'"`(){};$\\]+)\s*""")
+
+/** `data-on:click="/todos"`: an address where an action that sends a request to it is meant. */
+private fun addressIssue(text: String): Issue? {
+    val address =
+        ADDRESS
+            .matchEntire(text)
+            ?.groups
+            ?.get(1)
+            ?.value ?: return null
+    val start = text.indexOf(address)
+    val end = start + address.length
+    return Issue(
+        start,
+        end,
+        "Datastar runs the expression as code, and $address is an address. An action sends a request to it: " +
+            "@get('$address'), or @post('$address') where it changes something.",
+        Severity.ERROR,
+        IssueCode.EXPRESSION_SYNTAX,
+        listOf(Fix("Change to @get('$address')", start, end, "@get('$address')")),
+    )
+}
+
 /** The checks of one Datastar expression: syntax, kebab-case signals, unknown and Pro actions. */
 @InternalStreamlordApi
 public class ExpressionValidator(
@@ -727,22 +847,24 @@ public class ExpressionValidator(
     /**
      * The issues of [text]. With [returnsValue] known, the syntax is judged on the script Datastar
      * compiles, see [clientScript]; without it, on the text as a script, with an object literal
-     * allowed to open it. A `$my-value` named in [hyphenatedSignals] is a declared signal, not a
-     * kebab-case slip. With the [attribute] it is the value of, whose [AttributeSpec.returnsValue]
+     * allowed to open it. The [page] says which signals the file
+     * defines: a `$my-value` among them is no kebab-case slip, and a `count` there lacks its dollar ([bareNameIssues]). With the [attribute] it is the value of, whose [AttributeSpec.returnsValue]
      * stands in for [returnsValue], a name only another attribute's expression is handed is flagged
      * too ([scopeNameIssues]). With the [event] a data-on listens for, a type compared with
      * `evt.detail.type` that datastar-fetch never comes with is flagged too ([fetchTypeIssues]).
-     * Messages name attributes with the [prefix] the page is written with.
+     * Messages name attributes with the [prefix] the page is written with. [objectForm] says it is the value of an attribute
+     * that takes a key and is written without one, so it has to be an object.
      */
     public fun validate(
         text: String,
         returnsValue: Boolean? = null,
-        hyphenatedSignals: Set<String> = emptySet(),
+        page: PageNames = PageNames.NONE,
         attribute: AttributeSpec? = null,
         event: String? = null,
         prefix: String = CatalogNames.PREFIX,
+        objectForm: Boolean = false,
     ): List<Issue> =
-        validateText(text, returnsValue ?: attribute?.returnsValue, hyphenatedSignals, event, attribute, prefix) +
+        validateText(text, returnsValue ?: attribute?.returnsValue, page, event, attribute, prefix, objectForm) +
             (attribute?.let { computedSideEffects(text, it, prefix) } ?: emptyList())
 
     /**
@@ -785,7 +907,8 @@ public class ExpressionValidator(
                 Issue(
                     r.start,
                     r.start + written.length,
-                    "$message: Datastar runs it again each time a signal it reads changes. Use ${prefix}effect for a side effect.",
+                    "$message. Datastar runs it only when something reads the signal, and again after each change to a signal " +
+                        "it reads. Use ${prefix}effect for a side effect.",
                     Severity.WARNING,
                     IssueCode.COMPUTED_VALUE,
                 )
@@ -796,14 +919,15 @@ public class ExpressionValidator(
     private fun validateText(
         text: String,
         returnsValue: Boolean?,
-        hyphenatedSignals: Set<String>,
+        page: PageNames,
         event: String?,
         attribute: AttributeSpec?,
         prefix: String,
+        objectForm: Boolean,
     ): List<Issue> {
         val issues = ArrayList<Issue>()
         if (text.isBlank()) {
-            return listOf(Issue(0, maxOf(text.length, 1), "Empty Datastar expression.", Severity.WARNING, IssueCode.EMPTY_EXPRESSION))
+            return listOf(Issue(0, maxOf(text.length, 1), emptyExpression(attribute), Severity.WARNING, IssueCode.EMPTY_EXPRESSION))
         }
         // As the client does it: the statements split and wrapped first, the signals and actions rewritten after.
         val script = returnsValue?.let { clientScript(text, it) } ?: ClientScript(text, IntArray(text.length + 1) { it })
@@ -844,6 +968,7 @@ public class ExpressionValidator(
 
         // Without a known attribute an expression may also be an object literal, which a script reads as a block.
         val parsed = if (returnsValue == null) scriptOrLiteral(rewritten.js) else JsParser.parse(rewritten.js)
+        val bound by lazy(LazyThreadSafetyMode.NONE) { parsed.bound + SCOPE_NAMES + attribute?.argNames.orEmpty() }
         val err = parsed.error
         if (err != null) {
             val pos = minOf(toText(err.pos), text.length)
@@ -865,13 +990,37 @@ public class ExpressionValidator(
                         .lastOrNull() != '.' &&
                     parsed.finished.none { it.type == JsKind.MEMBER && it.end == awaitEnd }
             val awaitAt = if (awaited) toText(err.after) else null
-            if (awaitAt != null) {
-                val message =
-                    "Datastar expression: await is only valid in an async function, and Datastar compiles an expression as a plain one. " +
-                        "An action sends its request without it."
+            val meant = if (returnsValue == true && awaitAt == null) attribute?.let { meantValue(text, it, objectForm, prefix) } else null
+            val split = if (returnsValue == true) statementSplitIssue(text, attribute, parses = false) else null
+            if (meant != null) {
+                issues += meant
+            } else if (awaitAt != null) {
+                val instead =
+                    when {
+                        rewritten.js
+                            .substring(awaitEnd)
+                            .trimStart(::isJsSpace)
+                            .startsWith("__action(") -> {
+                            "An action sends its request without it."
+                        }
+
+                        returnsValue == true -> {
+                            "A value cannot wait: set a signal in ${prefix}init, (async () => { \$name = await ... })(), and read it here."
+                        }
+
+                        else -> {
+                            "Wrap the code in an async function: (async () => { ... })()."
+                        }
+                    }
+                val message = "await is only valid in an async function, and Datastar compiles an expression as a plain one. $instead"
                 issues += Issue(awaitAt, awaitAt + AWAIT.length, message, Severity.ERROR, IssueCode.EXPRESSION_SYNTAX)
+            } else if (split != null) {
+                issues += split
             } else if (pos !in spaced) {
-                issues += Issue(pos, end, "Datastar expression: $said", Severity.ERROR, IssueCode.EXPRESSION_SYNTAX)
+                issues +=
+                    addressIssue(text).takeIf { returnsValue != true }
+                        ?: syntaxCause(text, returnsValue == true, js, script, rewritten, err, regions, closed, ::toText)
+                        ?: Issue(pos, end, "Datastar expression: $said", Severity.ERROR, IssueCode.EXPRESSION_SYNTAX)
             }
         }
 
@@ -879,6 +1028,7 @@ public class ExpressionValidator(
 
         val starts by lazy { stringStarts(regions) }
         val templates by lazy { TemplateReasons(js, rewritten.runs) }
+        val strays by lazy { StrayQuotes(js, regions, starts, rewritten.runs) }
         for (r in rewritten.rewrites) {
             val region = regions[r.start]
             if (region == Region.COMMENT) continue
@@ -894,11 +1044,35 @@ public class ExpressionValidator(
                         start,
                         end,
                         if (region == Region.TEMPLATE) templates.why(r.start) else "",
+                        templates.inside(r.start),
+                        if (region == Region.STRING) strays.before(r.start) else null,
                     )
                 continue
             }
             if (r.signal) {
-                if ('-' in r.name) kebabIssue(r, written, start, end, hyphenatedSignals)?.let { issues += it }
+                val before = js.getOrNull(r.start - 1)
+                if (before.isJsNamePart() && before != '$') {
+                    var from = r.start
+                    while (js.getOrNull(from - 1).isJsNamePart()) from--
+                    val head = js.substring(from, r.start)
+                    // $a$b is two signals with nothing between them, which the parser tells of.
+                    if ('$' !in head && !page.inScript("$head$")) {
+                        issues +=
+                            Issue(
+                                fromScript(from),
+                                end,
+                                "Datastar rewrites $written where it stands, so the browser reads $head$ and then a property of it. " +
+                                    "Put an operator between $head and $written.",
+                                Severity.WARNING,
+                                IssueCode.BARE_NAME,
+                            )
+                    }
+                }
+                if ('-' in r.name) {
+                    val changed = ASSIGNS_AFTER.matchAt(js, r.end) != null || updatedBefore(js, r.start)
+                    val called = js.getOrNull(r.end) == '('
+                    kebabIssue(r, written, start, end, page.hyphenated, bound, changed, called)?.let { issues += it }
+                }
                 continue
             }
             issues += actionIssues(r.name, start)
@@ -933,6 +1107,7 @@ public class ExpressionValidator(
             if (WORD_CHAR_CLASS.matchEntire(next.toString()) != null) {
                 val written = CLIENT_SIGNAL.matchAt(js, p)?.value ?: "$"
                 val run = rewritten.runs.firstOrNull { p in it.range }
+                var advice = ""
                 val why =
                     run?.let {
                         // A later stretch of a literal the client took whole: JavaScript is still in the ${...} the client ended.
@@ -941,16 +1116,18 @@ public class ExpressionValidator(
                         ) {
                             return@let ": a } before it ends the \${...} for Datastar's pattern, which leaves what follows as written"
                         }
-                        val q = js[it.quote]
-                        ": its pattern takes the $q${placeOf(regions[it.quote])} before it for the start of a string, " +
-                            "and leaves everything up to the next $q as written"
+                        val (cause, mend) =
+                            strays.before(p) ?: ("its pattern takes the ${js[it.quote]} before it for the start of a string" to "")
+                        advice = mend
+                        ": $cause and leaves what follows up to a closing quote as written"
                     } ?: ""
                 val (start, end) = span(p, p + written.length)
                 issues +=
                     Issue(
                         start,
                         end,
-                        "Datastar does not rewrite $written$why. The browser reads $written as a JavaScript variable, not as the signal.",
+                        "Datastar does not rewrite $written$why. The browser reads $written as a JavaScript variable, " +
+                            "not as the signal.$advice",
                         Severity.WARNING,
                         IssueCode.SIGNAL_NOT_READ,
                     )
@@ -972,13 +1149,20 @@ public class ExpressionValidator(
         }
 
         // A `;` inside brackets splits the expression all the same, and what it computed is lost.
-        if (returnsValue == true && err == null && !opensWithReturn(text.trim(::isJsSpace))) issues += statementSplitIssue(text)
-        // An object under `filterSignals`, which the client reads with the same `toRegExp`: its properties are known for
-        // its own once it is closed.
-        val filters = parsed.finished.filter { it.key?.name == "filterSignals" && it.inner?.type == JsKind.OBJECT }
-        issues += filterPatternIssues(text, filters.flatMap { it.inner!!.items }, ::toText, false)
+        if (returnsValue == true && err == null) statementSplitIssue(text, attribute, parses = true)?.let { issues += it }
+        // The filter of `@setAll` and `@toggleAll`, and an object under `filterSignals`, which the client reads with the
+        // same `toRegExp`: its properties are known for its own once it is closed.
+        val given = actionCalls(rewritten, parsed) { ArgumentKind.FILTER in catalog.actionKinds[it].orEmpty() }
+        val filters =
+            parsed.finished.filter { it.key?.name == "filterSignals" }.map { it.inner } +
+                given.map { it.pieces.getOrNull(catalog.actionKinds.getValue(it.name).indexOf(ArgumentKind.FILTER)) }
+        val objects = filters.filterNotNull().filter { it.type == JsKind.OBJECT }
+        issues += filterPatternIssues(text, objects.flatMap { it.items }, ::toText, false)
         if (event == DATASTAR_FETCH) issues += fetchTypeIssues(catalog, text, parsed, ::toText)
         if (attribute != null) issues += scopeNameIssues(text, attribute, handed, prefix, parsed, ::toText)
+        issues += bareNameIssues(text, attribute, !objectForm, catalog, handed.names, page, parsed, ::toText)
+        if (objectForm && attribute != null) objectExpectedIssue(attribute, prefix, parsed, ::toText)?.let { issues += it }
+        if (!objectForm && attribute?.name == "computed") computedFunctionIssue(text, prefix, parsed, page)?.let { issues += it }
         return issues
     }
 
@@ -990,8 +1174,11 @@ public class ExpressionValidator(
         start: Int,
         end: Int,
         template: String,
+        inside: Boolean,
+        stray: Pair<String, String>?,
     ): Issue {
         val becomes = if (r.signal) r.written else "${r.written}...)"
+        val escaped = "\\x" + written[0].code.toString(16) + written.drop(1) + if (r.signal) "" else "(...)"
         val advice =
             when {
                 region == Region.TEMPLATE && r.signal -> {
@@ -999,15 +1186,23 @@ public class ExpressionValidator(
                 }
 
                 region == Region.TEMPLATE -> {
-                    " Put the text in a quoted string, which Datastar leaves as written."
+                    " To keep the text, write $escaped."
+                }
+
+                region == Region.REGEX && inside -> {
+                    " Build the pattern before the template literal: inside a \${...} Datastar rewrites a quoted string too."
                 }
 
                 region == Region.REGEX -> {
                     " Build the pattern with new RegExp('...'): Datastar leaves a quoted string as written."
                 }
 
+                inside -> {
+                    " Write $escaped, which is the same text."
+                }
+
                 else -> {
-                    ""
+                    stray?.second.orEmpty()
                 }
             }
         // The rewrite writes a quote of its own, which ends a string opened with the same one.
@@ -1022,13 +1217,19 @@ public class ExpressionValidator(
                     ", which changes the pattern"
                 }
 
-                quote == inserted -> {
-                    ", because its pattern pairs the quotes before it differently. The $inserted it writes ends the string, " +
-                        "so the browser cannot parse the expression"
-                }
-
                 else -> {
-                    ", because its pattern pairs the quotes before it differently, so the string holds that"
+                    val cause =
+                        when {
+                            inside -> "the string stands inside a \${...} of a template literal, where Datastar rewrites strings too"
+                            stray != null -> stray.first
+                            else -> "its pattern pairs the quotes before it differently"
+                        }
+                    ", because $cause" +
+                        if (quote == inserted) {
+                            ". The $inserted it writes ends the string, so the browser cannot parse the expression"
+                        } else {
+                            ", so the string holds that"
+                        }
                 }
             }
         return Issue(
@@ -1046,41 +1247,57 @@ public class ExpressionValidator(
         start: Int,
         end: Int,
         hyphenatedSignals: Set<String>,
+        names: Set<String>,
+        changed: Boolean,
+        called: Boolean,
     ): Issue? {
         // data-signals:my-value__case.kebab, data-bind="my-value" or {'my-value': 1} declares $my-value as written, and the expression reaches it.
         if (hyphenatedSignals.any { r.name == it || r.name.startsWith("$it.") }) return null
         val head = written.substringBefore('-')
         val rest = written.substringAfter('-')
-        // `-1`, `-2px`: nobody names a signal that; the author subtracts. `-bar`: a kebab-case key, or a subtraction of a variable.
-        val subtraction = rest.first().isDigit()
+        // `-1`: nobody names a signal that; the author subtracts, as with a name the expression binds or calls. `-bar`: a
+        // kebab-case key, or a subtraction of another signal.
+        val parts = rest.split('-')
+        val taken =
+            parts.withIndex().map { (n, part) ->
+                when {
+                    part.first().isDigit() -> JsParser.error(part) == null
+                    else -> part.substringBefore('.') in names || (called && n == parts.lastIndex)
+                }
+            }
+        val numbered = parts.indices.any { parts[it].first().isDigit() && !taken[it] }
+        val subtraction = !changed && taken.all { it }
         // The browser lowercases the key, dots and all, and the client raises only a lowercase letter
         // after a hyphen (caseFns.camel in text.ts): a key a-b-1 is the signal aB-1, a-b.c-d is aB.cD,
         // and foo-_bar keeps its name.
         val key = written.substring(1).asciiLowercase()
         val signal = ClientCasing.camel(key)
         val camel = "$" + signal
-        val spaced = written.replace("-", " - ")
-        val fixes = ArrayList<Fix>()
-        if (!subtraction && signal != key) fixes += Fix("Change to $camel", start, end, camel)
-        fixes += Fix("Write $spaced", start, end, spaced)
+        val spaced = parts.withIndex().fold(head) { left, (n, part) -> left + " - " + (if (taken[n]) "" else "$") + part }
+        // Neither the target of an assignment nor `2px` is anything to subtract.
+        val subtract = Fix("Write $spaced", start, end, spaced).takeUnless { changed || numbered }
+        // A key a-b-1 is the signal aB-1, which only a declaration makes a name of its own: undeclared, it is reported again.
+        val rename = Fix("Change to $camel", start, end, camel).takeIf { signal != key && ('-' !in signal || signal in hyphenatedSignals) }
+        val fixes = if (subtraction) listOfNotNull(subtract, rename) else listOfNotNull(rename, subtract)
         val reads = "Datastar reads $written as one signal named ${r.name}"
-        val subtract = "For a subtraction write $spaced, with spaces."
+        val orRename = if (rename != null) ": write $camel" else ""
+        val orSubtract = if (subtract != null) " To subtract, write $spaced." else ""
         return Issue(
             start = start,
             end = end,
             message =
                 when {
                     subtraction -> {
-                        "$reads, not as $head minus $rest. $subtract"
+                        "$reads, not as $head minus $rest. For a subtraction write $spaced, with spaces."
                     }
 
                     signal == key -> {
                         "$reads, and nothing here declares it: a key $key keeps that name, " +
-                            "since Datastar camel-cases only a lowercase letter after a hyphen. $subtract"
+                            "since Datastar camel-cases only a lowercase letter after a hyphen.$orSubtract"
                     }
 
                     else -> {
-                        "$reads, and nothing here declares it: a key $key is the signal \$$signal. $subtract"
+                        "$reads, and nothing here declares it. A key $key is the signal $camel$orRename.$orSubtract"
                     }
                 },
             severity = Severity.WARNING,
@@ -1101,12 +1318,28 @@ public class ExpressionValidator(
             val names = catalog.actions.map { it.name }
             val near =
                 names.firstOrNull { it.equals(name, ignoreCase = true) }
-                    ?: names.singleOrNull { ElementsGuard.oneEditAway(name, it, swaps = true) }
+                    ?: names.singleOrNull { likelySlip(name, it, replaced = 4) }
+            val free = catalog.actions.filter { !it.pro }.map { "@" + it.name }
+            val known = free.dropLast(1).joinToString(", ") + " and " + free.last()
             return listOf(
                 Issue(
                     start = start,
                     end = end,
-                    message = if (near != null) "Unknown action @$name. Did you mean @$near?" else "Unknown action @$name.",
+                    message =
+                        when {
+                            near != null -> {
+                                "Unknown action @$name. Did you mean @$near?"
+                            }
+
+                            name == "set" -> {
+                                "Datastar has no action @set. To set a signal write \$foo = 1; @setAll sets every signal a filter matches."
+                            }
+
+                            else -> {
+                                "Datastar has no action @$name, so the expression throws UndefinedAction, unless the page registers " +
+                                    "one by that name. It has $known."
+                            }
+                        },
                     severity = Severity.WARNING,
                     code = IssueCode.UNKNOWN_ACTION,
                     fixes = if (near != null) listOf(Fix("Change to @$near", start, end, "@$near")) else emptyList(),
@@ -1127,33 +1360,144 @@ public class ExpressionValidator(
         return emptyList()
     }
 
-    private fun statementSplitIssue(text: String): List<Issue> {
+    /**
+     * A `;` in the statement whose value [text] gives, inside brackets or in a comment, at which the client splits all the
+     * same. Where what it makes of the text no longer [parses], this is said only if the value kept whole does.
+     */
+    private fun statementSplitIssue(
+        text: String,
+        attribute: AttributeSpec?,
+        parses: Boolean,
+    ): Issue? {
+        if (opensWithReturn(text.trim(::isJsSpace))) return null
         val regions = jsRegions(text)
-        val splits = statementSplits(text)
-        var depth = 0
-        for (k in text.indices) {
-            if (k in splits && depth > 0) {
-                return listOf(
-                    Issue(
-                        k,
-                        k + 1,
-                        "Datastar splits an expression whose value is used at every ; outside quotes, this one inside brackets too, " +
-                            "and returns only what the last piece gives: the value is lost. " +
-                            "A function without parameters called at once, (() => { ... })(), is kept whole.",
-                        Severity.WARNING,
-                        IssueCode.STATEMENT_SPLIT,
-                    ),
-                )
+        val split = valueSplit(text, regions)
+        val at = split.inside ?: return null
+        val whole = JsParser.error(clientRewrite("return " + text.substring(split.start)).js) == null
+        if (!parses && !whole) return null
+        val alone = whole && split.start == text.indexOfFirst { !isJsSpace(it) }
+        val place = placeOf(regions[at]).ifEmpty { " inside brackets" }
+        val advice =
+            if (alone) {
+                "Start the expression with return, and Datastar leaves it whole."
+            } else {
+                "Put it all in a function without parameters, called at once, (() => { ... })(), which Datastar keeps whole, " +
+                    "and return the value there."
             }
-            if (regions[k] != Region.CODE) continue
-            when (text[k]) {
-                '(', '[', '{' -> depth++
-                ')', ']', '}' -> if (depth > 0) depth--
-            }
-        }
-        return emptyList()
+        // A return ends at a line break, which a comment may hold; and the analysis reads the signals an object declares only
+        // where the object opens the value.
+        val declares = text[split.start] == '{' && attribute?.name in catalog.signalKeyAttributes
+        val fixable = alone && regions[split.start] != Region.COMMENT && !declares
+        return Issue(
+            at,
+            at + 1,
+            "Datastar splits this value at every ; outside quotes, also this one$place, so the value is lost. $advice",
+            if (parses) Severity.WARNING else Severity.ERROR,
+            IssueCode.STATEMENT_SPLIT,
+            if (fixable) listOf(Fix("Start with return", split.start, split.start, "return ")) else emptyList(),
+        )
     }
 }
+
+/**
+ * What the author wrote that the parser stopped at with [err], where the text says it better than the parser, which read what
+ * the client made of the text; null where the parser's own words are the best there are. [regions] are those of [js], which
+ * is [closed] where the client wrote `);` after a value.
+ */
+@OptIn(InternalStreamlordApi::class)
+private fun syntaxCause(
+    text: String,
+    returnsValue: Boolean,
+    js: String,
+    script: ClientScript,
+    rewritten: ClientRewrite,
+    err: JsSyntaxError,
+    regions: ByteArray,
+    closed: Boolean,
+    toText: (Int) -> Int,
+): Issue? {
+    fun said(
+        start: Int,
+        end: Int,
+        message: String,
+    ) = Issue(start, end, message, Severity.ERROR, IssueCode.EXPRESSION_SYNTAX)
+
+    if (closed && regions[js.length - 2] == Region.COMMENT) {
+        var open = js.length - 2
+        while (open > 0 && regions[open - 1] == Region.COMMENT) open--
+        if (js.startsWith("//", open)) {
+            val message = "A // comment at the end hides the ) Datastar adds after the value. Use /* */ or remove it."
+            return said(script.toExpression(open), text.trimEnd(::isJsSpace).length, message)
+        }
+    }
+    val value = if (returnsValue) valueSplit(text, jsRegions(text)).start else 0
+    val word = if (returnsValue) STATEMENT.matchAt(text, value)?.value else null
+    if (word != null) {
+        val instead = if (word == "if") " Write condition ? a : b." else ""
+        return said(value, value + word.length, "This attribute needs a value, and $word is a statement.$instead")
+    }
+
+    val at = rewritten.toExpression(err.pos)
+    val n = rewritten.rewrites.indexOfFirst { it.start == at }
+    val r = rewritten.rewrites.getOrNull(n)?.takeIf { regions[it.start] == Region.CODE }
+    if (r != null) {
+        val start = script.toExpression(r.start)
+        val written = js.substring(r.start, if (r.signal) r.end else r.end - 1)
+        val opens = rewritten.writtenAt()[n] == err.pos
+        // Only where a name is bound is the $ the client writes read alone, and what follows it refused.
+        if (r.signal && (!opens || err.message == NOT_A_PARAMETER)) return said(start, start + written.length, nameWithout(written))
+        if (opens && err.message?.startsWith("Unexpected") == true) {
+            val apart =
+                if (parses(text.substring(value, start))) " Separate two statements with ;, or put an operator between two values." else ""
+            return said(start, start + written.length, "Unexpected $written.$apart")
+        }
+    }
+    val before = js.substring(0, at).trimEnd(::isJsSpace).length
+    val ended = rewritten.rewrites.lastOrNull { it.signal && it.end <= at }
+    if (ended != null) {
+        val start = script.toExpression(ended.start)
+        val written = js.substring(ended.start, ended.end)
+        if (ended.end == before && js.startsWith("=>", at)) return said(start, start + written.length, nameWithout(written))
+        if (ended.end == at && js.getOrNull(at).isJsNamePart()) {
+            var end = at
+            while (js.getOrNull(end).isJsNamePart()) end++
+            val message = "Datastar reads only ASCII letters, digits and _ in a signal's name, so it stops at $written."
+            return said(start, start + end - ended.start, message)
+        }
+    }
+    if (js.getOrNull(at) == '@' && regions[at] == Region.CODE) {
+        val name = ACTION_NAME.matchAt(js, at)?.value ?: return null
+        val start = script.toExpression(at)
+        return said(start, start + name.length, "An action is called with parentheses: $name(...).")
+    }
+    val start = toText(err.pos)
+    val end = minOf(toText(err.raisedAt), text.length)
+    return when (err.message) {
+        ASSIGNED_THROUGH_CHAIN -> {
+            val target = text.substring(start, end).replace(ASSIGNMENT_END, "")
+            val plain = target.replace("?.[", "[").replace("?.(", "(").replace("?.", ".")
+            said(start, start + target.length, "?. cannot be assigned through. Write $plain instead.")
+        }
+
+        NOT_ASSIGNABLE -> {
+            said(start, end, "$NOT_ASSIGNABLE.")
+        }
+
+        else -> {
+            null
+        }
+    }
+}
+
+private fun nameWithout(written: String) = "$written is a signal here. Name the variable without the \$."
+
+private val ACTION_NAME = regex("""@[A-Za-z_]\w*""")
+
+/** The operator after the target of an assignment, or the word after that of a loop. */
+private val ASSIGNMENT_END = regex("""(?:\s+(?:of|in)|\s*(?:[-+*/%&|^?<>]*=|\+\+|--))$""")
+
+/** The names an expression subtracts from a signal without binding them: what Datastar hands it, and the browser's most read. */
+private val SCOPE_NAMES = setOf("el", "evt", "window", "document", "Math")
 
 /** Where the client wrote each of its rewrites in the text it gives, in their order. */
 internal fun ClientRewrite.writtenAt(): IntArray {

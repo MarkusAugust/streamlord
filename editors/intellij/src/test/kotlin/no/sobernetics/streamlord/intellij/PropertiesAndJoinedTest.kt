@@ -42,7 +42,7 @@ class PropertiesAndJoinedTest : StreamlordTestCase() {
             "Page.kt",
             "import kotlinx.html.*\nfun FlowContent.f() { button { attributes[\"data-on:click\"] = \"evt.preventDefault(); \" + \"\$count++\" } }",
         )
-        assertEquals(listOf("\$count"), described("Kotlin interpolates"))
+        assertEquals(listOf("\$count"), described("Kotlin fills in"))
     }
 
     fun `test a joined expression that is right draws no problem`() {

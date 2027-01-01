@@ -160,14 +160,13 @@ public object Casing {
         return event
     }
 
-    /** The key for an attribute whose key is used as written (`style`, `persist`): `backgroundColor` -> `background-color`. */
+    /** The key for an attribute whose key is used as written (`persist`): `backgroundColor` -> `background-color`. */
     public fun plainKey(name: String): String = kebab(validate(name))
 
     /**
      * The key of `data-attr` and `data-animate`, the name of an HTML attribute as HTML has it. The
-     * browser lowercases an attribute name, so a capital could only reach another attribute, such
-     * as `view-box` for SVG's `viewBox`, and is refused with the two forms that work. [helper] is
-     * the DSL function the message names.
+     * browser lowercases an attribute name, so a capital never reaches the client, and is refused
+     * with the form that works. [helper] is the DSL function the message names.
      */
     public fun attributeKey(
         name: String,
@@ -181,8 +180,8 @@ public object Casing {
     /**
      * [name] as an expression refers to it, which is as written: `form.firstName`, `items[0]`, and
      * `['sub-total']` or `form['first-name']` for a key with a hyphen. A reference is JavaScript,
-     * so only blank names, whitespace, a first character Datastar does not read after a `$`, and a
-     * hyphen the client reads in a signal name or as a minus are refused: `$foo-bar` would read a
+     * so what is no reference is refused, a call or an assignment ([SignalNames.referenceProblem]), and a
+     * blank name, whitespace, a first character Datastar does not read after a `$`, and a hyphen the client reads in a signal name or as a minus are refused: `$foo-bar` would read a
      * signal no name declares, and `items[$i-1]` the signal `i-1` ([SignalNames.withoutReferenceHyphens]). A
      * hyphen before a digit or a `$` looks like a subtraction, and the advice says to write one in
      * the expression ([SignalNames.referenceAsSubtraction]).
@@ -207,6 +206,7 @@ public object Casing {
                     (SignalNames.bracketed(name)?.let { ", or $it for a key with a hyphen in it" } ?: ""),
             )
         }
+        SignalNames.referenceProblem(name)?.let { throw InvalidKeyException(name, it) }
         return name
     }
 }

@@ -87,7 +87,7 @@ fun KaSession.valueAnswers(
                     else -> (target as? KaCallableSymbol)?.callableId?.let { "package ${it.packageName.asString()}\n" }
                 }
             val name = (here as? PsiNameIdentifierOwner)?.nameIdentifier?.textRange?.startOffset
-            (q.start to q.end) to ValueAnswer(type, constant, declaration, name)
+            (q.start to q.end) to ValueAnswer(type, constant, declaration, name, givesExpression(e))
         }
 
 /**
@@ -217,8 +217,11 @@ private fun KaSession.fixedValues(
     return true
 }
 
-/** What `by lazy { "a" }` gives, Kotlin's own `lazy` read by Kotlin's own `getValue`, where its lambda is that one value. */
-private fun KaSession.lazyValue(property: KtProperty): KtExpression? {
+/** What `by lazy { "a" }` gives, where its lambda is that one value. */
+private fun KaSession.lazyValue(property: KtProperty): KtExpression? = lazyLambda(property)?.bodyExpression?.statements?.singleOrNull()
+
+/** The lambda of `by lazy { }`, Kotlin's own `lazy` read by Kotlin's own `getValue`. */
+internal fun KaSession.lazyLambda(property: KtProperty): KtLambdaExpression? {
     val call = property.delegateExpression as? KtCallExpression ?: return null
     if (resolvedName(call.calleeExpression ?: return null) != "kotlin.lazy") return null
     // A `getValue` of the code's own on Lazy would read it otherwise.
@@ -233,9 +236,6 @@ private fun KaSession.lazyValue(property: KtProperty): KtExpression? {
     return call.lambdaArguments
         .singleOrNull()
         ?.getLambdaExpression()
-        ?.bodyExpression
-        ?.statements
-        ?.singleOrNull()
 }
 
 /**
@@ -366,7 +366,7 @@ private fun KaSession.ownElement(expr: KtExpression): Boolean {
 }
 
 /** What the element [ref] names is taken from: what a `for` goes through, or what a call such as `forEach` is called on. */
-private fun KaSession.iteratedBy(ref: KtNameReferenceExpression): KtExpression? {
+internal fun KaSession.iteratedBy(ref: KtNameReferenceExpression): KtExpression? {
     val declared = symbol(ref)?.psi
     // `it` is declared by the lambda itself, and `(k, v)` by the parameter they are taken from.
     if (declared is KtFunctionLiteral) return calledOn(declared.parent as? KtLambdaExpression ?: return null)
@@ -410,7 +410,7 @@ private const val KOTLIN_COLLECTIONS = "kotlin.collections"
  * The function [call] resolves to, by its package and its name as declared: `kotlin.collections.forEach`. What an import alias or a
  * function of the code's own of the same name stands for is told apart, as the name written is not.
  */
-private fun KaSession.resolvedName(call: KtElement): String? {
+internal fun KaSession.resolvedName(call: KtElement): String? {
     val resolved =
         (call as? KtNameReferenceExpression)?.let { symbol(it) as? KaCallableSymbol }
             ?: call.resolveToCall()?.singleCallOrNull<KaCallableMemberCall<*, *>>()?.symbol
@@ -450,7 +450,7 @@ private fun KaSession.ownCollection(
 }
 
 /** Whether [pair] is `a to b` with Kotlin's own `to`. */
-private fun KaSession.kotlinTo(pair: KtBinaryExpression): Boolean = resolvedName(pair) == "kotlin.to"
+internal fun KaSession.kotlinTo(pair: KtBinaryExpression): Boolean = resolvedName(pair) == "kotlin.to"
 
 /** Kotlin's calls that give some of the elements of what they are called on, in some order, and nothing else. */
 private val PARTS =
@@ -481,7 +481,7 @@ private val PARTS =
 private val FIXED_COLLECTIONS = setOf("listOf", "setOf", "mapOf")
 
 /** How many `val`s the analysis follows a value through, as its own reading does. */
-private const val VALUE_DEPTH = 4
+internal const val VALUE_DEPTH = 4
 
 /**
  * `c.css` of an enum entry: a `val` of the enum's primary constructor, neither open nor overriding, which every entry calls

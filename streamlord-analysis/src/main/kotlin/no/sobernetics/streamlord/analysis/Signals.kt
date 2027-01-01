@@ -140,7 +140,7 @@ private val ASSIGNED_SIGNAL =
 private val BARE_SIGNAL = regex("""\$([A-Za-z_][A-Za-z0-9_.]*)""")
 
 /** The calls whose pairs and names declare signals, by the name they are written with: a companion's `remove` too. */
-private val PAIR_CALLS = Catalog.default.signalCalls.keys + removalCallNames
+private val PAIR_CALLS = Catalog.default.signalCalls.keys + COMPUTED + removalCallNames
 
 /** Whether the call whose name starts at [at] is made on a receiver: a `.` before it, past whitespace and line comments. */
 private fun onReceiver(
@@ -583,7 +583,7 @@ private fun writesIn(
     return false
 }
 
-private const val SIGNALS = "signals"
+internal const val SIGNALS = "signals"
 
 /** Whether the `signals` at [at], in the start tag from [tagStart], names an attribute that writes signals at run time. */
 private fun writesAt(
@@ -869,7 +869,7 @@ private fun declared(
             if (foreign(site.name, site.nameStart)) continue
             val removes = removesSignals(src, lex.mask, site)
             // A companion's removal is called by a name others use, `names.remove(...)`.
-            if (site.name !in Catalog.default.signalCalls && !removes) continue
+            if (site.name !in Catalog.default.signalCalls && site.name != COMPUTED && !removes) continue
             val positional = site.positional
             positional.forEachIndexed { idx, a ->
                 for (key in argumentKeys(a.text)) {
@@ -887,10 +887,10 @@ private fun declared(
                         }
                     }
                 }
-                // dataSignals("{quests: {urgent: 0}}") writes data-signals="{...}": its keys are the signals.
-                if (site.name == KEYED_OR_OBJECT && idx == 0 && !site.keyed) {
+                // dataSignals("{quests: {urgent: 0}}") writes data-signals="{...}": its keys are the signals, as dataComputed's are.
+                if ((site.name == KEYED_OR_OBJECT || site.name == COMPUTED) && idx == 0 && !site.keyed) {
                     // The object in one literal, or in literals joined with +, as the browser gets it.
-                    (a.string ?: joinedArg(src, a, lex))?.let { out += objectDeclarations(it, "") }
+                    (a.string ?: joinedArg(src, a, lex))?.let { out += objectDeclarations(it, "", spread) }
                 }
                 val name = NAME.find(a.text)?.let { NAME.groupAt(a.text, it, 1) } ?: return@forEachIndexed
                 // removeSignals("a", "b"), and dataSignals("name", "expression"), whose key the client reads back as the name.
@@ -1108,7 +1108,6 @@ internal fun signalPathProblem(
     objectUnder: Boolean = false,
 ): String? {
     val parts = path.split('.')
-    if (parts.any { it.isEmpty() }) return "has an empty part, which no \$ reference reaches"
     return parts
         .withIndex()
         .firstOrNull { (i, p) -> p == "__proto__" || (p in SignalNames.PROTOTYPE_NAMES && (i < parts.lastIndex || objectUnder)) }
@@ -1136,7 +1135,16 @@ internal fun signalNameProblem(
 ): String? {
     // What the client reads after a `$`: ASCII letters, digits and `_`, in parts joined by `.` or `-`.
     if (CLIENT_SIGNAL.matchEntire("$" + name) != null) return null
-    if (name.startsWith("$")) return "holds the \$ itself, so \$${name.drop(1)} does not reach it: that reads the signal ${name.drop(1)}"
+    if (name.startsWith("$$")) {
+        val bare = name.trimStart('$')
+        return "starts with \$\$, and no \$name reaches such a name" + if (bare.isEmpty()) "" else ". Write $bare"
+    }
+    if (name.startsWith("$")) return "holds the \$ itself, so $name does not reach it: that reads the signal ${name.drop(1)}"
+    if (parts.any { it.isEmpty() }) {
+        return "has an empty part, which only the bracket form reads, as ${bracketRead(
+            parts,
+        )}; drop the extra dot"
+    }
     val bracket = "only the bracket form ${bracketRead(parts)} reads it"
     return if (name.any { it > '\u007F' }) {
         "no \$name reaches: Datastar reads only ASCII letters, digits and _ after a \$, so the browser looks for a JavaScript variable instead; $bracket"
@@ -1159,12 +1167,14 @@ internal data class ObjectKey(
     val objectUnder: Boolean,
     /** Where [key] itself starts, inside its quotes if it has any. */
     val nameStart: Int = start,
+    /** Whether it is a method, `total() { ... }`, or an accessor, `get total() { ... }`, whose value starts at its parenthesis. */
+    val method: Boolean = false,
 )
 
 /** What a spread of a variable into the object form may declare: any signal. */
 internal const val ANY_SIGNAL: String = "*"
 
-/** Whether an object spreads something other than an object literal into itself. */
+/** Whether an object holds a key only running it tells: it spreads something other than an object literal, or computes a key, `['k' + 1]`. */
 internal class Spread {
     var any: Boolean = false
 }
@@ -1199,6 +1209,8 @@ internal fun objectKeys(
         if (expectKey && top != null) {
             expectKey = false
             skipSpace()
+            METHOD_WORDS.matchAt(body, i)?.let { i += it.value.length }
+            if (body.getOrNull(i) == '[' && top.isEmpty()) spread.any = true
             var key: String? = null
             val keyStart = i
             var nameStart = i
@@ -1226,6 +1238,9 @@ internal fun objectKeys(
                 skipSpace()
                 objectFor = if (body.getOrNull(i) == '{') parts else null
                 out += ObjectKey(parts.joinToString("."), parts, key, keyStart, keyEnd, i, objectFor != null, nameStart)
+            } else if (key != null && body.getOrNull(i) == '(') {
+                val parts = top + key
+                out += ObjectKey(parts.joinToString("."), parts, key, keyStart, keyEnd, i, false, nameStart, method = true)
             }
             continue
         }
@@ -1272,6 +1287,9 @@ internal fun objectKeys(
 }
 
 private val BARE_KEY = regex("""[A-Za-z0-9_$]+""")
+
+/** What stands before the name of a method or an accessor in an object: `async load() { }`, `get total() { }`, `*ids() { }`. */
+private val METHOD_WORDS = regex("""(?:(?:async|get|set)\s+(?=[\w$*'"\[]))?\*?\s*""")
 
 private val PAIR_KEY = regex("""^[\s(]*"""")
 private val PAIR_AFTER = regex("""\s+to\b""")

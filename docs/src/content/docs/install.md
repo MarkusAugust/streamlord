@@ -9,7 +9,7 @@ description: "Add the adapter for your framework to your build and the Datastar 
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 dependencies {
-    implementation(platform("no.sobernetics.streamlord:streamlord-bom:1.0.0-rc1"))
+    implementation(platform("no.sobernetics.streamlord:streamlord-bom:1.0.0-rc2"))
     implementation("no.sobernetics.streamlord:streamlord-ktor")
     implementation("no.sobernetics.streamlord:streamlord-kotlinx-html")
 }
@@ -21,7 +21,7 @@ dependencies {
     <dependency>
       <groupId>no.sobernetics.streamlord</groupId>
       <artifactId>streamlord-bom</artifactId>
-      <version>1.0.0-rc1</version>
+      <version>1.0.0-rc2</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
@@ -46,7 +46,7 @@ Ktor itself is not included: your build has `ktor-server-core` and an engine, su
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 dependencies {
-    implementation(platform("no.sobernetics.streamlord:streamlord-bom:1.0.0-rc1"))
+    implementation(platform("no.sobernetics.streamlord:streamlord-bom:1.0.0-rc2"))
     implementation("no.sobernetics.streamlord:streamlord-spring")
     implementation("no.sobernetics.streamlord:streamlord-kotlinx-html")
 }
@@ -58,7 +58,7 @@ dependencies {
     <dependency>
       <groupId>no.sobernetics.streamlord</groupId>
       <artifactId>streamlord-bom</artifactId>
-      <version>1.0.0-rc1</version>
+      <version>1.0.0-rc2</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
@@ -76,7 +76,16 @@ dependencies {
 </dependencies>
 ```
 
-This works for WebMVC and for WebFlux.
+This works for WebMVC and for WebFlux. On WebFlux Spring itself needs two more libraries to answer
+with a `Flow` and to call a `suspend` handler, both in versions Boot manages:
+
+```kotlin sample=none
+implementation("org.jetbrains.kotlinx:kotlinx-coroutines-reactor")
+implementation("org.jetbrains.kotlin:kotlin-reflect")
+```
+
+Without them a stream is empty and the handler answers `500`, with a `NullPointerException` in the
+log.
 
 ### What each line is
 
@@ -130,21 +139,25 @@ Datastar expression or an unescaped value as you type. See [Install the plugin](
 
 ```kotlin tab="Gradle" group=install label="Build tool" sample=none
 plugins {
-    id("no.sobernetics.streamlord") version "1.0.0-rc1"
+    id("no.sobernetics.streamlord") version "1.0.0-rc2"
 }
 ```
 
 ```xml tab="Maven" group=install
-<plugin>
-  <groupId>no.sobernetics.streamlord</groupId>
-  <artifactId>streamlord-check</artifactId>
-  <version>1.0.0-rc1</version>
-  <executions>
-    <execution>
-      <goals><goal>check</goal></goals>
-    </execution>
-  </executions>
-</plugin>
+<build>
+  <plugins>
+    <plugin>
+      <groupId>no.sobernetics.streamlord</groupId>
+      <artifactId>streamlord-check</artifactId>
+      <version>1.0.0-rc2</version>
+      <executions>
+        <execution>
+          <goals><goal>check</goal></goals>
+        </execution>
+      </executions>
+    </plugin>
+  </plugins>
+</build>
 ```
 
 `./gradlew check` or `mvn verify` then checks your pages, templates and Kotlin code. It needs Gradle
@@ -163,6 +176,10 @@ library you already use:
 | kotlinx.serialization | `streamlord-json-kotlinx` |
 | Jackson 3, as Spring Boot 4 does | `streamlord-json-jackson` |
 | Jackson 2 | `streamlord-json-jackson2` |
+
+Jackson reads a Kotlin class only with its Kotlin module on the classpath:
+`tools.jackson.module:jackson-module-kotlin` for Jackson 3, and
+`com.fasterxml.jackson.module:jackson-module-kotlin` for Jackson 2.
 
 **Datastar Pro.** `streamlord-kotlinx-html-datastar-pro` adds DSL helpers for the Pro attributes, such as
 `dataPersist`. It does not include Pro: the helpers do nothing until you load the Pro script you

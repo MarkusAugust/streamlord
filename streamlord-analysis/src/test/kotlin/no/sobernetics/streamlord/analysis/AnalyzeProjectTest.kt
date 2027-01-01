@@ -74,7 +74,7 @@ class AnalyzeProjectTest {
         val lines = assertFailsWith<AssertionError> { analyzer.checkProject(root) }.message!!.lines()
         assertEquals("2 findings in ${root.path}", lines[0])
         val click = root.resolve("kotlin/Click.kt").path
-        assertTrue(lines[1].startsWith("$click:3:24: error: Kotlin interpolates") && lines[1].endsWith(" [kotlin-interpolation]"), lines[1])
+        assertTrue(lines[1].startsWith("$click:3:24: error: Kotlin fills in") && lines[1].endsWith(" [kotlin-interpolation]"), lines[1])
         val cart = root.resolve("resources/cart.html").path
         assertTrue(lines[2].startsWith("$cart:2:27: error: Datastar expression: ") && lines[2].endsWith(" [expression-syntax]"), lines[2])
         assertEquals(3, lines.size)

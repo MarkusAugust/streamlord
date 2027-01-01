@@ -271,7 +271,8 @@ fun recordedOutput(runnable: Runnable<*>): String {
 
 private fun literal(value: Any): String = if (value is Int) value.toString() else JsonPrimitive(value.toString()).toString()
 
-/** The panel after an example's fence: the values, the button, one line of status, and the recorded output. */
+/** The panel after an example's fence: the values, the button, one line of status, and the recorded output. Its expressions are named by the runnable's id, which this project writes. */
+@Suppress("KotlinInterpolationInspection")
 fun runPanel(
     runnable: Runnable<*>,
     recorded: String,

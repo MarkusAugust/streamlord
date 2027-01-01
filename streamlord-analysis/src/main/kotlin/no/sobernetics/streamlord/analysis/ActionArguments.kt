@@ -19,7 +19,7 @@ internal enum class Written(
     STRING("a string"),
     NUMBER("a number"),
     BOOLEAN("a boolean"),
-    NULL("none"),
+    NULL("not one"),
     UNDEFINED(""),
     OBJECT("an object"),
     ARRAY("an array"),
@@ -183,7 +183,7 @@ private class Judge(
         val nan = kind == ArgumentKind.NUMBER && v.written in setOf(Written.STRING, Written.OBJECT, Written.REGEX, Written.FUNCTION)
         val what =
             when {
-                v.written == Written.NULL -> "none"
+                v.written == Written.NULL -> v.written.phrase
                 url && v.text == "" -> "empty"
                 url && v.written == Written.ARRAY -> "an empty array"
                 nan -> v.written.phrase + " Datastar reads as NaN"
@@ -299,7 +299,8 @@ private class Judge(
                     keyRange.last + 1,
                     unknown(key) + (near?.let { " Did you mean $it?" } ?: ""),
                     IssueCode.UNKNOWN_OPTION,
-                    listOfNotNull(near?.let { Fix("Change to $it", inner, inner + key.length, it) }),
+                    // {retyr} is retyr: retyr, and its value keeps the name.
+                    listOfNotNull(near?.let { Fix("Change to $it", inner, inner + key.length, if (property.plain) it else "$it: $key") }),
                 )
                 continue
             }
@@ -315,6 +316,16 @@ private class Judge(
                         v.end,
                         "${field.name} takes ${field.type}, and with ${shown(v)} ${field.otherwise}.",
                         IssueCode.OPTION_VALUE,
+                    )
+                }
+
+                field.name == "selector" && v.text != null && '-' !in v.text && namesNoElement(v.text) -> {
+                    issue(
+                        v.start,
+                        v.end,
+                        "The selector ${v.text} matches elements named <${v.text}>, and HTML has none. For an id, write #${v.text}.",
+                        IssueCode.SELECTOR_ELEMENT,
+                        listOf(Fix("Change to #${v.text}", v.start + 1, v.start + 1, "#")),
                     )
                 }
 
@@ -479,6 +490,20 @@ internal fun actionArgumentIssues(
                         )
                     }
 
+                    // `@peek($count)`: no signal comes from the server as a function.
+                    kind == ArgumentKind.FUNCTION && v.written == Written.EXPRESSION && piece.readsSignal() -> {
+                        issue(
+                            v.start,
+                            v.end,
+                            takes +
+                                "${shown(
+                                    v,
+                                )} is a value, so Datastar throws a TypeError as it calls it, unless the signal holds a function.",
+                            IssueCode.ACTION_ARGUMENT,
+                            listOf(Fix("Add () =>", v.start, v.start, "() => ")),
+                        )
+                    }
+
                     kind == ArgumentKind.OPTIONS && v.written == Written.OBJECT -> {
                         judgeObject(
                             piece,
@@ -522,5 +547,24 @@ internal fun filterValueIssues(
     }
     return judge.out
 }
+
+/** Whether a value is a signal's as the client writes one, `$['count']`, or is worked out with an operator, neither a function. */
+private fun JsNode.readsSignal(): Boolean =
+    when (type) {
+        JsKind.MEMBER -> {
+            generateSequence(inner) { it.takeIf { n -> n.type == JsKind.MEMBER }?.inner }.last().let {
+                it.type == JsKind.IDENT &&
+                    it.name == "$"
+            }
+        }
+
+        JsKind.BINARY -> {
+            name !in setOf("&&", "||", "??")
+        }
+
+        else -> {
+            false
+        }
+    }
 
 private fun count(n: Int): String = if (n == 1) "1 argument" else "$n arguments"

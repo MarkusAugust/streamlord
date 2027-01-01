@@ -2,7 +2,7 @@
   "name": "streamlord",
   "displayName": "Streamlord",
   "description": "Datastar as a language in your editor: expression and markup diagnostics with quick fixes, completion, hover docs and a live SSE stream inspector, in the kotlinx.html DSL, HTML and template files. Half of the Streamlord toolchain, and it needs no part of the other.",
-  "version": "0.22.0",
+  "version": "0.23.0",
   "publisher": "MarkusAugust",
   "license": "MIT",
   "private": true,
@@ -36,27 +36,27 @@
     "commands": [
       {
         "command": "streamlord.inspector.open",
-        "title": "Streamlord: Open Stream Inspector",
+        "title": "Open Stream Inspector",
         "category": "Streamlord"
       },
       {
         "command": "streamlord.reindexSignals",
-        "title": "Streamlord: Re-index signals",
+        "title": "Re-index signals",
         "category": "Streamlord"
       },
       {
         "command": "streamlord.colors.apply",
-        "title": "Streamlord: Apply recommended colors",
+        "title": "Apply recommended colors",
         "category": "Streamlord"
       },
       {
         "command": "streamlord.colors.remove",
-        "title": "Streamlord: Remove recommended colors",
+        "title": "Remove recommended colors",
         "category": "Streamlord"
       },
       {
         "command": "streamlord.inspector.openWith",
-        "title": "Streamlord: Open Stream Inspector with route",
+        "title": "Open Stream Inspector with route",
         "category": "Streamlord"
       }
     ],
@@ -79,7 +79,7 @@
         "streamlord.diagnostics.html": {
           "type": "boolean",
           "default": true,
-          "description": "Also validate data-* attributes in .html files (templates)."
+          "description": "Also validate data-* attributes in HTML and template files."
         },
         "streamlord.diagnostics.unknownSignals": {
           "type": "boolean",

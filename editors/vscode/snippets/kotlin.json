@@ -79,6 +79,6 @@
   "dataInit stream": {
     "prefix": "dataInit",
     "body": ["dataInit(get(\"${1:/stream}\"))"],
-    "description": "Open a stream when the element appears."
+    "description": "Open a stream when the page loads or the element is patched in."
   }
 }

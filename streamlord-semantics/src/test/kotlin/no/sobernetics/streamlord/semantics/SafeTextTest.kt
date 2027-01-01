@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 
 /**
  * A value whose text Kotlin says can only be the author's words and digits gets no message in a Datastar expression: a text of
- * words and numbers and a Kotlin enum that writes its entry's name. A date or a time of java.time is told of there.
+ * words and numbers, a Kotlin enum that writes its entry's name, and, in JavaScript's quotes, a date or a time of java.time.
  */
 class SafeTextTest {
     private val declarations =
@@ -35,8 +35,8 @@ class SafeTextTest {
     private val pages: Map<String, List<String>> =
         mapOf(
             "\${t.priority}" to emptyList(),
-            // A date is written as digits and dashes, but in an expression only a number, a boolean or a constant is let be.
-            "\${t.opened}', '\${t.at}" to listOf("unsafe-interpolation \${t.opened}", "unsafe-interpolation \${t.at}"),
+            // A date's text holds no quote, so it ends no JavaScript string.
+            "\${t.opened}', '\${t.at}" to emptyList(),
             "\${t.maybe}" to emptyList(),
             "\${loud}" to listOf("unsafe-interpolation \${loud}"),
             "\${entry}" to listOf("unsafe-interpolation \${entry}"),

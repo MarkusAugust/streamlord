@@ -1,7 +1,13 @@
 {"what":"file","language":"html"}
+{"what":"diagnostic","code":"bare-name","link":"https://streamlord.sobernetics.no/messages/#bare-name","message":"JavaScript has no variable b, unless a script on the page declares it. For a signal, write $b.","range":"1:54-1:55","severity":"Warning","source":"streamlord"}
+{"what":"diagnostic","code":"bare-name","link":"https://streamlord.sobernetics.no/messages/#bare-name","message":"JavaScript has no variable patch2, unless a script on the page declares it. For a signal, write $patch2.","range":"1:58-1:64","severity":"Warning","source":"streamlord"}
 {"what":"diagnostic","code":"pro-attribute","link":"https://streamlord.sobernetics.no/messages/#pro-attribute","message":"data-on-raf is a Datastar Pro attribute; it needs the Pro bundle.","range":"1:71-1:82","severity":"Hint","source":"streamlord"}
+{"what":"action","at":"1:1-2:1","n":0,"after":"<div data-init=\"let patch = 1; patch\" data-attr=\"{a: $b ? patch2 : 1}\" data-on-raf=\"patch\"></div>\n","edits":[{"file":"drawn/html/pro-attribute-2.html","range":"1:54-1:55","text":"$b"}],"kind":"quickfix","preferred":false,"title":"Change to $b"}
+{"what":"action","at":"1:1-2:1","n":1,"after":"<div data-init=\"let patch = 1; patch\" data-attr=\"{a: b ? $patch2 : 1}\" data-on-raf=\"patch\"></div>\n","edits":[{"file":"drawn/html/pro-attribute-2.html","range":"1:58-1:64","text":"$patch2"}],"kind":"quickfix","preferred":false,"title":"Change to $patch2"}
+{"what":"action","at":"1:54-1:55","n":0,"after":"<div data-init=\"let patch = 1; patch\" data-attr=\"{a: $b ? patch2 : 1}\" data-on-raf=\"patch\"></div>\n","edits":[{"file":"drawn/html/pro-attribute-2.html","range":"1:54-1:55","text":"$b"}],"kind":"quickfix","preferred":false,"title":"Change to $b"}
+{"what":"action","at":"1:58-1:64","n":0,"after":"<div data-init=\"let patch = 1; patch\" data-attr=\"{a: b ? $patch2 : 1}\" data-on-raf=\"patch\"></div>\n","edits":[{"file":"drawn/html/pro-attribute-2.html","range":"1:58-1:64","text":"$patch2"}],"kind":"quickfix","preferred":false,"title":"Change to $patch2"}
 {"what":"hover","at":"1:2-1:5","answers":[{"contents":[{"value":"4a87e9ccd6f2"}],"range":"1:2-1:5"}]}
-{"what":"hover","at":"1:6-1:15","answers":[{"contents":[{"value":"10c2ad9e94bd"}],"range":"1:6-1:15"}]}
+{"what":"hover","at":"1:6-1:15","answers":[{"contents":[{"value":"1d9464f3fc83"}],"range":"1:6-1:15"}]}
 {"what":"hover","at":"1:39-1:48","answers":[{"contents":["Sets one or more attributes from expressions.\n\n`data-attr:<name>=\"expr\"`\n`data-attr=\"{name: expr}\"`\n\n[Datastar reference](https://data-star.dev/reference/attributes#data-attr)"],"range":"1:39-1:48"}]}
 {"what":"hover","at":"1:71-1:82","answers":[{"contents":[{"value":"66a9ebb0ced1"}],"range":"1:71-1:82"}]}
 {"what":"hover","at":"1:93-1:96","answers":[{"contents":[{"value":"4a87e9ccd6f2"}],"range":"1:93-1:96"}]}

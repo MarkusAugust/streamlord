@@ -53,6 +53,17 @@ public data class CallSite(
     ): KotlinString? = selectArg(arg, named)?.string
 
     /**
+     * Whether the call hands over the expression of [spec]: `dataSignals` does alone, or after a signal's name or the property that
+     * names it, `dataSignals(Form::email, "''")`, and not where it is given pairs or JSON.
+     */
+    internal fun givesExpression(spec: CallSiteSpec): Boolean {
+        if (!spec.onlyIfStringArgs || named(spec.named.orEmpty()) != null) return true
+        val first = positional.firstOrNull() ?: return false
+        val second = positional.getOrNull(1) ?: return first.string != null
+        return (first.string != null || isPropertyPath(first.text)) && second.text.trim() !in setOf("true", "false")
+    }
+
+    /**
      * The argument a call-site spec points at: by its name, or at its place. Without a place it is a keyed call's,
      * `dataClass("hidden", expression, case)`: the argument after the key, or the only one where there is no key,
      * `dataClass(expression)`. The key is never the expression, nor is what comes after the expression.

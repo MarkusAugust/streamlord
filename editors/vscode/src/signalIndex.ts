@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { inSkippedFolder as skipped, languageOfFile, signalPlaces, workspaceFiles, WorkspaceIndex, type DriftFacts, type SignalPlaces } from "./analysis.ts";
+import { inSkippedFolder as skipped, languageOfFile, signalPlaces, workspaceFiles, WorkspaceIndex, type DriftFacts, type Marked, type SignalPlaces } from "./analysis.ts";
 
 /** The markup files read whatever language an extension gives them, the folders left unread with every hidden one, and the caps on what is listed, as the analysis has them. */
 const { markupExtensions: MARKUP_EXTENSIONS, skippedFolders: SKIPPED_FOLDERS, fileCap: FILE_CAP, sizeCap: SIZE_CAP, settingsGlob: SETTINGS_GLOB } = workspaceFiles();
@@ -239,6 +239,11 @@ export class SignalIndex implements vscode.Disposable {
   /** Every `const val` the workspace's Kotlin lets other files see and declares as nothing else. The same array until one changes. */
   allConstants(): string[] {
     return this.index.constants();
+  }
+
+  /** What the workspace's Kotlin marks with `@DatastarExpression`. */
+  marked(): Marked {
+    return this.index.marked();
   }
 
   /** Whether the workspace has Datastar's official SDK and nothing of Streamlord, as its imports say. */

@@ -297,7 +297,10 @@ public fun setAllExpr(
     return if (filter == null) "@setAll($value)" else "@setAll($value, ${filter.withInclude().toJs()})"
 }
 
-/** `@toggleAll(filter)`: flip every matching boolean signal. See [setAll] for the filter. */
+/**
+ * `@toggleAll(filter)`: negate every matching signal; a string or a number becomes `true` or `false`. See
+ * [setAll] for the filter.
+ */
 public fun toggleAll(filter: SignalFilter? = null): String =
     if (filter == null) "@toggleAll()" else "@toggleAll(${filter.withInclude().toJs()})"
 

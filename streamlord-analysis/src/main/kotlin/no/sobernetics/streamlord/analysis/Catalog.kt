@@ -248,6 +248,9 @@ public class Catalog private constructor(
     /** The DOM events an element can be listened to for, from `catalog/dom-events.json`, which no Datastar version changes. */
     internal val domEvents: List<DomEvent> get() = DOM_EVENTS
 
+    /** The names a page's code finds without declaring them, JavaScript's and the browser's, from the same file. */
+    internal val browserGlobals: Set<String> get() = BROWSER_GLOBALS
+
     /** The interfaces those events are handed, and CustomEvent, by name, from the same file. */
     internal val eventInterfaces: Map<String, EventInterface> get() = EVENT_INTERFACES
 
@@ -494,6 +497,8 @@ public class Catalog private constructor(
         private val DOM_EVENTS: List<DomEvent> by lazy {
             DOM_EVENTS_FILE.array("events")!!.objects().map { DomEvent(it.string("name")!!, it.string("mdn"), it.string("interface")!!) }
         }
+
+        private val BROWSER_GLOBALS: Set<String> by lazy { DOM_EVENTS_FILE.string("globals")!!.split(' ').toSet() }
 
         private val EVENT_INTERFACES: Map<String, EventInterface> by lazy {
             val all = DOM_EVENTS_FILE.obj("interfaces")!!

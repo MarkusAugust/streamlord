@@ -57,7 +57,7 @@
       "name": "data-effect",
       "description": {
         "kind": "markdown",
-        "value": "Runs an expression whenever a signal it reads changes.\n\n`data-effect=\"expr\"`"
+        "value": "Runs an expression on page load and whenever a signal it reads changes.\n\n`data-effect=\"expr\"`"
       },
       "references": [
         {
@@ -83,7 +83,7 @@
       "name": "data-ignore-morph",
       "description": {
         "kind": "markdown",
-        "value": "This element is never morphed.\n\n`data-ignore-morph`"
+        "value": "A patch leaves this element and its children as they are, as long as the element in the patch has the attribute too.\n\n`data-ignore-morph`"
       },
       "references": [
         {
@@ -96,7 +96,7 @@
       "name": "data-indicator",
       "description": {
         "kind": "markdown",
-        "value": "A boolean signal that is true while a fetch from this element is in flight.\n\n`data-indicator:<signal>`\n`data-indicator=\"signal\"`\n\n**Modifiers:** `__case.camel|kebab|snake|pascal`"
+        "value": "A boolean signal that is true from when this element's request starts until it finishes. It stays true when the response is JavaScript or an invalid form stops the request.\n\n`data-indicator:<signal>`\n`data-indicator=\"signal\"`\n\n**Modifiers:** `__case.camel|kebab|snake|pascal`"
       },
       "references": [
         {
@@ -109,7 +109,7 @@
       "name": "data-init",
       "description": {
         "kind": "markdown",
-        "value": "Runs an expression once when the element enters the DOM.\n\n`data-init=\"expr\"`\n\n**Modifiers:** `__delay.500ms`, `__viewtransition`"
+        "value": "Runs an expression when the element enters the DOM, and again when the attribute's value changes.\n\n`data-init=\"expr\"`\n\n**Modifiers:** `__delay.500ms`, `__viewtransition`"
       },
       "references": [
         {
@@ -187,7 +187,7 @@
       "name": "data-on-signal-patch-filter",
       "description": {
         "kind": "markdown",
-        "value": "Filters which signal patches trigger data-on-signal-patch.\n\n`data-on-signal-patch-filter=\"{include: /re/, exclude: /re/}\"`"
+        "value": "Filters which signal patches trigger data-on-signal-patch on the same element.\n\n`data-on-signal-patch-filter=\"{include: /re/, exclude: /re/}\"`"
       },
       "references": [
         {

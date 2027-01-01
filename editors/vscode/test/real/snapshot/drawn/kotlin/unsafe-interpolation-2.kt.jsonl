@@ -1,6 +1,6 @@
 {"what":"file","language":"kotlin"}
-{"what":"diagnostic","code":"unsafe-interpolation","link":"https://streamlord.sobernetics.no/messages/#unsafe-interpolation","message":"Put the value in an attribute of its own, such as data-label, and read it with el.dataset.label. Datastar reads data-on as code or as a signal's path, so text in ${Routes.save} could run: only a number or a boolean is safe there.","range":"3:48-3:62","severity":"Hint","source":"streamlord"}
-{"what":"hover","at":"3:28-3:39","answers":[{"contents":[{"value":"06eca753cc8c"}],"range":"3:28-3:39"}]}
+{"what":"diagnostic","code":"unsafe-interpolation","link":"https://streamlord.sobernetics.no/messages/#unsafe-interpolation","message":"Write post(\"${Routes.save}\"), which escapes the text, instead of the string. Datastar reads data-on as code or as a signal's path, so text in ${Routes.save} could run.","range":"3:48-3:62","severity":"Hint","source":"streamlord"}
+{"what":"hover","at":"3:28-3:39","answers":[{"contents":[{"value":"33257b35af4b"}],"range":"3:28-3:39"}]}
 {"what":"hover","at":"3:41-3:46","answers":[{"contents":[{"value":"89d492dd10ea"}],"range":"3:41-3:46"}]}
 {"what":"signature","at":"3:47-3:63","active":0,"parameter":0,"signatures":[{"documentation":"POST with signals in the body.","label":"@post(uri, options?)","parameters":[{"documentation":"A string. The address of the request; a relative one is read against the page.","label":[6,9]},{"documentation":"An object of options. contentType, filterSignals, headers and the others the reference lists; one left out takes its default.","label":[11,19]}]}]}
 {"what":"rename","at":"1:1-4:1","error":"No signal here to rename."}

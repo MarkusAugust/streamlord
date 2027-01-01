@@ -3,14 +3,16 @@
 Reports a Kotlin template in a Datastar expression handed to the DSL: <code>dataOnClick("...")</code>,
 <code>attributes["data-text"] = "..."</code> and their like, and in a script sent with <code>executeScript</code>.
 <p>
-A template where a Datastar signal was meant is an error: <code>"$count++"</code> becomes <code>"++"</code> at runtime, and the
-browser never sees a signal. In an attribute that takes a signal's name, <code>data-bind</code>, <code>$count</code> is an
+A template where a Datastar signal was meant is an error: Kotlin fills in its own <code>count</code>, so
+<code>"$count++"</code> reaches the browser as <code>3++</code>, and never as a signal. Where Kotlin has a number or a boolean of
+that name and either may be meant, <code>"$count * 2"</code>, it is a hint. In an attribute that takes a signal's name, <code>data-bind</code>, <code>$count</code> is an
 error too, since the name is written without the dollar.
 </p>
 <p>
 Any other template, <code>${expr}</code>, one inside a JavaScript string (<code>@post('/x/$id')</code>), or one in a
 <code>$$"..."</code> literal, writes the Kotlin value into code Datastar runs: a <code>'</code> in text from outside ends the
-string and the rest runs. Only a number or a boolean is safe there. Each value is judged by its Kotlin type: a
+string and the rest runs. A number or a boolean is safe there, and text is with <code>js(name)</code>, which writes it as a
+JavaScript string, quotes and all. Each value is judged by its Kotlin type: a
 <code>String</code>, a call, an index or a <code>var</code> is a warning, and a plain name or property chain whose type the IDE
 cannot tell is a hint. Nothing is reported for constants, literals, numbers, booleans, the <code>name</code> of an enum value, or a
 <code>val</code> set to the author's own words and numbers, <code>"row-${row.id}"</code>.
@@ -18,8 +20,9 @@ cannot tell is a hint. Nothing is reported for constants, literals, numbers, boo
 <p>
 A whole expression handed to the DSL that is no literal, <code>dataText(userName)</code>, writes what the value holds into
 code Datastar runs, and is a warning. Nothing is reported where the types show it is the author's own: a constant, a
-<code>val</code> of the author's words, or a helper of Streamlord's given the author's own names, <code>signal("count")</code>,
-or writing its argument as a string, <code>post(url)</code>. Where the attribute shows or sets the value as text, a quick fix
+<code>val</code> of the author's words, or a helper of Streamlord's: <code>signal(name)</code> refuses a name that is no signal's,
+and <code>post(url)</code> writes its argument as a string. An expression your own code hands a component is right too:
+<code>@Suppress("KotlinInterpolationInspection")</code> on the function says so. Where the attribute shows or sets the value as text, a quick fix
 moves it into a <code>data-*</code> attribute and reads it with <code>el.dataset</code>; not for <code>dataAttr</code> into a
 link, a script or a style, <code>href</code>, <code>src</code> or <code>onclick</code>, where it would be as unsafe.
 </p>
@@ -36,8 +39,8 @@ the tag silences it here, in VS Code and in the check in the build alike.
 <p>
 Quick fixes for a signal that was meant: the DSL helper (<code>increment("count")</code>, <code>signal("count")</code>,
 <code>toggle("open")</code>) with its import, where the module has streamlord-kotlinx-html and no import from elsewhere takes the
-helper's name; a <code>$$"..."</code> literal (Kotlin 2.2+) where a single dollar is text; and the <code>${'$'}count</code>
-escape. For a value from outside, put it in an attribute of its own, <code>data-label</code>, and read it with
+helper's name; a <code>$$"..."</code> literal (Kotlin 2.2+) where a single dollar is text; and the escape,
+<code>\$count</code>, or <code>${'$'}count</code> in a raw string. For text from outside, write <code>js(name)</code>, or put it in an attribute of its own, <code>data-label</code>, and read it with
 <code>el.dataset.label</code>.
 </p>
 <!-- tooltip end -->

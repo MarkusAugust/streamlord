@@ -1,5 +1,6 @@
 package no.sobernetics.streamlord.analysis
 
+import no.sobernetics.streamlord.core.client.clientRewrite
 import no.sobernetics.streamlord.core.client.regex
 
 /*
@@ -15,7 +16,7 @@ import no.sobernetics.streamlord.core.client.regex
  */
 
 /** The names of HTML's elements, as kotlinx.html names its builders after them. */
-private val HTML_ELEMENTS: Set<String> =
+internal val HTML_ELEMENTS: Set<String> =
     (
         "a abbr address area article aside audio b base bdi bdo blockquote body br button canvas caption cite code col colgroup " +
             "data datalist dd del details dfn dialog div dl dt em embed fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 " +
@@ -28,6 +29,16 @@ private val HTML_ELEMENTS: Set<String> =
 private val CONDITIONAL = regex("""\b(?:if|else|when|for|while)\b|->|\?:|&&|\|\|""")
 
 private val HIDDEN_TRUE = regex("""\bhidden\s*=\s*true\b""")
+
+private val DISPLAY_STYLE = regex("""\bstyle\s*=\s*"(?:[^"]*;)?\s*display\s*:""")
+
+private val NOVALIDATE = regex("""\bnovalidate\s*=\s*true\b|\battributes\s*\[\s*"novalidate"""")
+
+/** Functions of kotlinx.html that write text or a comment into an element, and so none of its attributes. */
+private val TEXT_BUILDERS = setOf("text", "comment", "unsafe")
+
+/** A name with what it is read of, `this.wire`, up to a parenthesis or a brace that calls it. */
+private val CALLED = regex("""([\p{L}_][\p{L}\p{Nd}_]*(?:\??\.[\p{L}_][\p{L}\p{Nd}_]*)*)[ \t]*[({]""")
 
 private val FORM_CONTENT = regex("""ContentType\.FORM\b|contentType\s*:\s*['"]form['"]""")
 
@@ -67,12 +78,19 @@ internal fun Analyzer.dslElementIssues(
     }
     val byElement = sites.groupBy { elementOf(it.nameStart) }.filterKeys { it != null }.mapKeys { it.key!! }
 
-    // What the element's own block holds outside its children's: where `hidden = true` or `attributes[...]` stand.
-    fun own(
-        e: DslElement,
-        at: Int,
-    ): Boolean = lex.mask[at] && innermost.around(at) == e.block
+    // The blocks that hold [what] outside their children's: where `hidden = true` or `attributes[...]` stand.
+    fun holding(what: Regex): Set<IntRange> =
+        generateSequence(what.find(src)) { what.find(src, it.range.first + 1) }
+            .map { it.range.first }
+            .filter { lex.mask[it] }
+            .mapNotNullTo(HashSet()) { innermost.around(it) }
 
+    val hidden by lazy(LazyThreadSafetyMode.NONE) { holding(HIDDEN_TRUE) }
+    val writesAttr by lazy(LazyThreadSafetyMode.NONE) { imports(src, "dataAttr") }
+    val displayed by lazy(LazyThreadSafetyMode.NONE) { holding(DISPLAY_STYLE) }
+    val unvalidated by lazy(LazyThreadSafetyMode.NONE) { holding(NOVALIDATE) }
+
+    val siteStarts = sites.mapTo(HashSet()) { it.nameStart }
     val indicatorNames =
         catalog.attributesByName["indicator"]
             ?.kotlin
@@ -93,11 +111,11 @@ internal fun Analyzer.dslElementIssues(
     val sendsByHelper =
         regex("""\s*(?:${backendActions.filter { it.kotlin.isNotEmpty() }.joinToString("|") { Regex.escape(it.kotlin) }})(?:Expr)?\s*\(""")
 
-    fun eventSite(site: CallSite): Boolean = site.name.startsWith("dataOn") || site.name == "dataInit"
-
-    // Whether the event's expression sends a backend action: true, false, or null where the text cannot tell.
+    // Whether the expression sends a backend action: true, false, or null where the text cannot tell.
     fun sends(site: CallSite): Boolean? {
         val spec = catalog.expressionCallSites[site.name] ?: return null
+        // The value of a pair is data, no expression.
+        if (pairKeys(site, src, lex).isNotEmpty()) return false
         val arg = site.selectArg(spec.arg, spec.named) ?: return null
         val s = arg.string ?: joinedArg(src, arg, lex)
         if (s != null) {
@@ -135,7 +153,12 @@ internal fun Analyzer.dslElementIssues(
         site: CallSite,
         message: String,
         code: IssueCode,
-    ) = SiteIssues(site, null, listOf(Issue(site.nameStart, site.nameStart + site.name.length, message, Severity.WARNING, code)))
+        fix: Fix? = null,
+    ) = SiteIssues(
+        site,
+        null,
+        listOf(Issue(site.nameStart, site.nameStart + site.name.length, message, Severity.WARNING, code, listOfNotNull(fix))),
+    )
 
     val out = ArrayList<SiteIssues>()
     val firstIndicator = HashMap<String, Pair<DslElement, CallSite>>()
@@ -147,26 +170,39 @@ internal fun Analyzer.dslElementIssues(
             out +=
                 issue(
                     site,
-                    "${site.name} writes ${spec.name.let { "data-$it" }}, which only works on <${only.joinToString(">, <")}>.",
+                    "${site.name} writes an attribute that only works on <${only.joinToString(">, <")}>.",
                     IssueCode.WRONG_ELEMENT,
                 )
         }
-        if (site.name in showNames && own.none { it.name in attrNames } &&
-            HIDDEN_TRUE.findAll(src, e.block.first).any { it.range.first <= e.block.last && own(e, it.range.first) }
-        ) {
+        val event = dslEvent(site)?.takeIf { !site.trailingLambda && site.args.size == if (site.name == "dataOn") 2 else 1 }
+        neverReaches(event.orEmpty(), e.name)?.let { (why, init) ->
+            val instead = if (init) "Write dataInit for what runs as the element appears." else "Put ${site.name} on the form."
+            out += issue(site, "$why $instead", IssueCode.UNKNOWN_EVENT)
+        }
+        if (site.name in showNames && own.none { it.name in attrNames } && e.block in hidden && e.block !in displayed) {
+            val arg = catalog.expressionCallSites[site.name]?.let { site.selectArg(it.arg, it.named) }?.string
+            val whole = arg?.takeIf { it.interpolations.isEmpty() && JsParser.expression(clientRewrite(it.text).js).error == null }
+            val negated =
+                arg?.takeIf { !it.unterminated }?.let { s ->
+                    src.substring(s.start, s.contentStart) + "!(" + src.substring(s.contentStart, s.contentEnd) + ")" +
+                        src.substring(s.contentEnd, s.end)
+                } ?: "\"!(...)\""
             out +=
                 issue(
                     site,
                     "${site.name} sets only style.display, so the hidden attribute keeps this element hidden when it is shown. " +
-                        "Toggle hidden with dataAttr(\"hidden\", ...) instead.",
+                        "Write dataAttr(\"hidden\", $negated) instead of ${site.name}.",
                     IssueCode.SHOW_WITH_HIDDEN,
+                    if (whole != null && !endsInLineComment(whole.text) && site.args.size == 1 && writesAttr) {
+                        Fix("Change to dataAttr", site.nameStart, site.closeParen + 1, "dataAttr(\"hidden\", $negated)")
+                    } else {
+                        null
+                    },
                 )
         }
         if (site.name !in indicatorNames) continue
-        val written = e.block.let { b -> src.substring(b.first, b.last + 1) }
-        val raw = "attributes[" in written
-        val events = own.filter { eventSite(it) }
-        if (!raw && events.all { sends(it) == false }) {
+        val expressions = own.filter { it.name in catalog.expressionCallSites }
+        if (expressions.all { sends(it) == false } && !mayWriteMore(src, lex, e.block, siteStarts)) {
             out +=
                 issue(
                     site,
@@ -200,8 +236,8 @@ internal fun Analyzer.dslElementIssues(
         // A request that sends a form, from an event the browser fires for an invalid form too, inside a form.
         var ancestor: DslElement? = e
         while (ancestor != null && ancestor.name != "form") ancestor = parentOf(ancestor)
-        if (ancestor != null) {
-            for (event in events) {
+        if (ancestor != null && ancestor.block !in unvalidated) {
+            for (event in expressions) {
                 if (submits(event)) continue
                 val text = event.args.joinToString(" ") { it.text }
                 if (!FORM_CONTENT.containsMatchIn(text) || "selector" in text) continue
@@ -209,13 +245,53 @@ internal fun Analyzer.dslElementIssues(
                     issue(
                         event,
                         "Datastar never ends this request while the form is invalid, so the indicator stays on. " +
-                            "Send it from dataOnSubmit on the form, which the browser fires only for a valid form.",
+                            "Move both the action and dataIndicator to the form, with dataOnSubmit, " +
+                            "which the browser fires only for a valid form.",
                         IssueCode.INDICATOR_INVALID_FORM,
                     )
             }
         }
     }
     return out
+}
+
+/**
+ * Whether a statement of [block], an element's, may write an attribute the text does not show: a call of a function that is
+ * neither one of the DSL calls at [known] nor an element, `saveOnClick()` or `attributes.put(...)`, an `if` or an `apply`
+ * whose block may hold one, or `attributes[...]`. A call whose value is assigned or written as text, `id = make()` or
+ * `+label()`, is none.
+ */
+private fun mayWriteMore(
+    src: String,
+    lex: KotlinLex,
+    block: IntRange,
+    known: Set<Int>,
+): Boolean {
+    var depth = 0
+    var i = block.first + 1
+    while (i < block.last) {
+        val c = src[i]
+        if (!lex.mask[i]) {
+            i++
+            continue
+        }
+        if (c in "([{") depth++
+        if (c in ")]}") depth--
+        if (depth > 0 || !(c.isLetter() || c == '_')) {
+            i++
+            continue
+        }
+        val call = CALLED.matchAt(src, i)
+        val name = call?.groupValues?.get(1)
+        val last = i + (name?.lastIndexOf('.') ?: 0) + 1
+        val value = src.lastNonSpaceBefore(i).let { it == '=' || it == '+' }
+        if (src.startsWith("attributes[", i)) return true
+        if (name != null && !value && last !in known && name !in HTML_ELEMENTS && name !in TEXT_BUILDERS) return true
+        // To the end of the name called, whose parenthesis is read next, or of the word.
+        i += name?.length ?: 1
+        while (i < block.last && (src[i].isLetterOrDigit() || src[i] == '_')) i++
+    }
+    return false
 }
 
 /** The innermost block that holds both [a] and [b], from [start], the block around the first of them. */
@@ -239,6 +315,14 @@ private fun statementStart(
     while (i >= 0 && src[i] != '\n' && src[i] != ';' && src[i] != '{') i--
     return i + 1
 }
+
+/** Whether [src] may call the DSL's [helper]: it imports the package whole, or the helper by name. */
+private fun imports(
+    src: String,
+    helper: String,
+): Boolean = DSL_IMPORT.findAll(src).any { it.groupValues[1] == "*" || it.groupValues[1] == helper }
+
+private val DSL_IMPORT = regex("""(?:^|(?<=\n))[ \t]*import[ \t]+no\.sobernetics\.streamlord\.html\.(\w+|\*)(?![ \t]+as\b)(?![\w.])""")
 
 /** The element whose block is [block], where the name of an HTML element stands before its `{`, its arguments between. */
 private fun elementBefore(

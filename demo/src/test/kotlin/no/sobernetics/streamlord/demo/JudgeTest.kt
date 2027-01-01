@@ -55,7 +55,7 @@ class JudgeTest {
             val body = judge("""dataOnClick("${'$'}count++")""").bodyAsText()
 
             assertTrue(body.contains("data: selector #verdict"), body)
-            assertTrue(body.contains("Kotlin interpolates \$count here"), body)
+            assertTrue(body.contains("Kotlin fills in \$count here"), body)
             assertTrue(body.contains("[kotlin-interpolation]"), body)
             assertTrue(body.contains("Read as Kotlin"), body)
 
@@ -96,7 +96,7 @@ class JudgeTest {
             val body =
                 judge(
                     """
-                    dataText("${'$'}{'${'$'}'}a - b")
+                    dataText("${'$'}{'${'$'}'}a - 1")
                     <button data-onn:click="1">
                     <div data-on:click.prevent="${'$'}go()">
                     """.trimIndent(),
@@ -111,11 +111,11 @@ class JudgeTest {
     @Test
     fun `a fix to a markup line puts back the whole paste, the Kotlin above it included`() =
         runBlocking {
-            val source = "dataText(\"x\")\n<div data-on:click.prevent=\"\$go()\">"
+            val source = "dataText(\"1\")\n<div data-on:click.prevent=\"\$go()\">"
             val finding = judge(source).findings.single()
             val fixed = finding.fixed.first().source
 
-            assertTrue(fixed.startsWith("dataText(\"x\")\n<div data-on:click__prevent"), fixed)
+            assertTrue(fixed.startsWith("dataText(\"1\")\n<div data-on:click__prevent"), fixed)
         }
 
     @Test
