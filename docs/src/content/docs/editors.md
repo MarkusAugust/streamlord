@@ -224,21 +224,25 @@ comes from your project's repositories, so one that lets only some groups throug
 Add the check to the build of a Kotlin project. It needs Maven 3.9 or newer, run by Java 17 or newer:
 
 ```xml
-<plugin>
-  <groupId>no.sobernetics.streamlord</groupId>
-  <artifactId>streamlord-check</artifactId>
-  <version>1.0.0-rc2</version>
-  <executions>
-    <execution>
-      <goals><goal>check</goal></goals>
-    </execution>
-  </executions>
-</plugin>
+<build>
+  <plugins>
+    <plugin>
+      <groupId>no.sobernetics.streamlord</groupId>
+      <artifactId>streamlord-check</artifactId>
+      <version>1.0.0-rc2</version>
+      <executions>
+        <execution>
+          <goals><goal>check</goal></goals>
+        </execution>
+      </executions>
+    </plugin>
+  </plugins>
+</build>
 ```
 
 `mvn verify` now runs the same check as [the Gradle plugin](#with-gradle), by type and in a process of its
 own, after the code is compiled. `<maxHeapSize>` in the plugin's `<configuration>` sets the memory. `-Dstreamlord.skip` leaves it out of one run, and `<skip>true</skip>` there leaves it out of every run. Every finding is in
-`target/streamlord/main.txt`, and as JSON in `target/streamlord/main.jsonl`. `-Dstreamlord.fix` fixes as
+`target/streamlord/main.txt`, and as JSON in `target/streamlord/main.jsonl`. `mvn verify -Dstreamlord.fix` fixes as
 `--fix` does, and `mvn -q streamlord:explain -Dstreamlord.code=<code>` explains a code. The pages and templates of a resource folder
 are checked whole, whatever its `<excludes>` leave out. A Kotlin file among the resources is not compiled,
 so it is not read, with Maven or with Gradle.

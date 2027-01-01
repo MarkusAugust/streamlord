@@ -6,8 +6,8 @@ description: "The rules in one file for a coding agent, the check's findings as 
 A coding agent makes the same mistakes as a person, faster, and telling it the rules is advice it may
 not follow. Give it the rules, and run [the check](/editors/#check-the-same-in-ci) as it writes:
 
-- [`rules.txt`](/rules.txt) holds the rules alone: the `$` trap, which values are yours, where a value
-  from outside must never stand, what throws, and the check, with every code it gives.
+- [`rules.txt`](/rules.txt) holds the rules alone: the `$` trap, which values are yours, how to mark an
+  expression of your own, where a value from outside must never stand, what throws, and the check, with every code it gives.
 - The check writes each finding as JSON too, with its fixes as edits.
 - A hook runs the check after each edit, and once more before the agent says it is done.
 
@@ -17,7 +17,7 @@ The gate is still the build in CI, which runs whatever the agent chose.
 
 In Claude Code, put this in `.claude/settings.json` in your project:
 
-```json
+```json tab="Gradle" group=install label="Build tool"
 {
   "hooks": {
     "PostToolUse": [
@@ -45,6 +45,34 @@ In Claude Code, put this in `.claude/settings.json` in your project:
 }
 ```
 
+```json tab="Maven" group=install
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && mvn -q compile streamlord:check >&2 || exit 2"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "grep -q '\"stop_hook_active\": *true' && exit 0; cd \"$CLAUDE_PROJECT_DIR\" && mvn -q compile streamlord:check >&2 || exit 2"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
 Where the check passes, the hook says nothing. Where it fails, the agent is given what the build
 printed, each finding on its line and the build's failure, and goes on from there:
 
@@ -57,9 +85,8 @@ FAILURE: Build failed with an exception.
 ```
 
 Before it stops, the check runs once more and the agent is told what is still wrong. Asked to stop a
-second time, it may: this is feedback, not a gate, since the agent can edit its own settings. With
-Maven, write `mvn -q compile streamlord:check` for `./gradlew -q streamlordCheck`. Any other harness that
-runs a command after an edit can run the same check, and read the JSON below.
+second time, it may: this is feedback, not a gate, since the agent can edit its own settings. Any
+other harness that runs a command after an edit can run the same check, and read the JSON below.
 
 ## Explain and fix
 
@@ -68,7 +95,7 @@ a right form, as its entry in [Editor messages](/messages/) has it. With Maven:
 `mvn -q streamlord:explain -Dstreamlord.code=kotlin-interpolation`. A name that is no code fails, and
 lists the codes.
 
-`./gradlew streamlordCheck --fix`, or `-Dstreamlord.fix` with Maven, makes each fix that is the one
+`./gradlew streamlordCheck --fix`, or `mvn verify -Dstreamlord.fix` with Maven, makes each fix that is the one
 right answer, such as taking out the space in `@get ('/rides')`, and prints the rest under their
 findings:
 
